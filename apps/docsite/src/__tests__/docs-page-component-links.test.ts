@@ -43,7 +43,6 @@ vi.mock('../components/component-detail/ExampleBlock', () => ({
     createElement('div', {id: entry.anchorId}),
 }));
 vi.mock('../components/docs/LayoutDemoBlock', () => ({
-  LayoutDemoBlock: () => null,
   LegendDemoBlock: () => null,
   LegendDirectionDemoBlock: () => null,
   LiveOrdersDemoBlock: () => null,

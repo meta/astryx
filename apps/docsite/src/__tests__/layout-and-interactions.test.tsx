@@ -15,7 +15,7 @@ import {
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import LineChart from '../components/docs/chart-types-examples/LineChart';
 import ChartAnatomy from '../components/docs/foundations-examples/ChartAnatomy';
-import ExploreOrders from '../components/docs/foundations-examples/ExploreOrders';
+import LegendDirection from '../components/docs/foundations-examples/LegendDirection';
 import OrderStates from '../components/docs/foundations-examples/OrderStates';
 import OrderValues from '../components/docs/foundations-examples/OrderValues';
 import ProductSeries from '../components/docs/foundations-examples/ProductSeries';
@@ -170,15 +170,21 @@ it('keeps zero and no report distinct in the chart and its built-in data table',
   render(<OrderValues />);
   act(() => observedSizes.forEach(notify => notify()));
   expect(
-    screen.getByRole('img', {name: 'Daily orders'}),
+    screen.getByRole('img', {name: 'Weekly orders'}),
   ).toHaveAccessibleDescription(
-    'Tuesday had no orders, and Wednesday was not reported.',
+    'The week of June 8 had zero orders, and the June 15 and June 29 reports are missing.',
   );
-  const table = screen.getByRole('table', {name: /Daily orders/});
+  const table = screen.getByRole('table', {name: /Weekly orders/});
   expect(screen.getAllByRole('table')).toEqual([table]);
-  expect(within(table).getByRole('row', {name: 'Tue 0'})).toBeInTheDocument();
+  expect(within(table).getByRole('row', {name: 'Jun 8 0'})).toBeInTheDocument();
   expect(
-    within(table).getByRole('row', {name: 'Wed No report'}),
+    within(table).getByRole('row', {name: 'Jun 15 No report'}),
+  ).toBeInTheDocument();
+  expect(
+    within(table).getByRole('row', {name: 'Jun 22 61'}),
+  ).toBeInTheDocument();
+  expect(
+    within(table).getByRole('row', {name: 'Jun 29 No report'}),
   ).toBeInTheDocument();
 });
 
@@ -218,95 +224,25 @@ it('announces retry loading through the spinner without a second live status', a
   });
 });
 
-it.each([
-  [
-    'selection',
-    'Week',
-    'Jun 8–14',
-    'Jun 8–14: 271 orders. The chart still shows all three weeks.',
-  ],
-  ['filter', 'Region', 'East', 'East · Sample order counts'],
-  ['drill', 'Week', 'Jun 8–14', 'West · Sample order counts'],
-] as const)(
-  'mounts the %s lesson status region empty and announces a change in it',
-  (lesson, label, option, announcement) => {
-    const {container} = render(<ExploreOrders lesson={lesson} />);
-    const statuses = () =>
-      Array.from(container.querySelectorAll('[role="status"]'));
-    const mounted = statuses();
-    expect(mounted.length).toBeGreaterThan(0);
-    for (const status of mounted) {
-      expect(status).toBeEmptyDOMElement();
-    }
-
-    fireEvent.click(screen.getByRole('button', {name: 'Filters'}));
-    fireEvent.click(screen.getByRole('combobox', {name: label}));
-    fireEvent.click(screen.getByRole('option', {name: option}));
-
-    const announcing = statuses().filter(
-      status => status.textContent === announcement,
-    );
-    expect(announcing).toHaveLength(1);
-    expect(mounted).toContain(announcing[0]);
+it.each([false, true])(
+  'keeps the ten-week legend above the plot (RTL: %s)',
+  rtl => {
+    render(<LegendDirection rtl={rtl} end />);
+    act(() => observedSizes.forEach(notify => notify()));
+    const chart = screen.getByRole('img', {
+      name: 'Weekly orders by sales channel',
+    });
+    expect(chart.closest('[dir]')).toHaveAttribute('dir', rtl ? 'rtl' : 'ltr');
+    const legend = screen.getByRole('list', {name: /legend/i});
+    expect(
+      legend.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    const table = screen.getByRole('table', {
+      name: /weekly orders by sales channel/i,
+    });
+    const rows = within(table).getAllByRole('row');
+    expect(rows).toHaveLength(11);
+    expect(rows[1]).toHaveTextContent('Jun 1');
+    expect(rows.at(-1)).toHaveTextContent('Aug 3');
   },
 );
-
-it.each(['selection', 'filter', 'drill'] as const)(
-  'draws channel bars side by side in the %s lesson',
-  lesson => {
-    render(<ExploreOrders lesson={lesson} />);
-    act(() => {
-      observedSizes.forEach(notify => notify());
-    });
-
-    expect(screen.getByRole('button', {name: 'Filters'})).toBeInTheDocument();
-    const chart = screen.getByRole('img', {name: /Online.*In-store/});
-    const bars = chart.querySelectorAll('g[clip-path] > g');
-    expect(bars).toHaveLength(2);
-    const online = bars[0].querySelectorAll('path');
-    const store = bars[1].querySelectorAll('path');
-    expect(online).toHaveLength(3);
-    expect(store).toHaveLength(3);
-
-    const xCoordinates = (path: SVGPathElement) => {
-      const coordinates = Array.from(
-        path.getAttribute('d')!.matchAll(/[MHQ](-?[\d.]+)/g),
-        match => Number(match[1]),
-      );
-      expect(coordinates.length).toBeGreaterThan(1);
-      return coordinates;
-    };
-    online.forEach((bar, index) => {
-      expect(Math.max(...xCoordinates(bar))).toBeLessThan(
-        Math.min(...xCoordinates(store[index])),
-      );
-    });
-  },
-);
-
-it('keeps hidden channels operable and updates the built-in data table', () => {
-  render(<ExploreOrders lesson="legend" />);
-  act(() => observedSizes.forEach(notify => notify()));
-  const table = screen.getByRole('table', {name: /Weekly orders/});
-  expect(
-    screen.queryByRole('button', {name: 'View order counts'}),
-  ).not.toBeInTheDocument();
-  expect(
-    within(table).getByRole('row', {name: 'Jun 1–7 148 98'}),
-  ).toBeInTheDocument();
-
-  const online = screen.getByRole('button', {name: 'Online'});
-  expect(online).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(online);
-  expect(online).toHaveAttribute('aria-pressed', 'false');
-  expect(online.querySelector('s')).toHaveTextContent('Online');
-  expect(online).toBeEnabled();
-  expect(
-    within(table).getByRole('row', {name: 'Jun 1–7 98'}),
-  ).toBeInTheDocument();
-  fireEvent.click(online);
-  expect(online).toHaveAttribute('aria-pressed', 'true');
-  expect(
-    within(table).getByRole('row', {name: 'Jun 1–7 148 98'}),
-  ).toBeInTheDocument();
-});

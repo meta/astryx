@@ -20,7 +20,6 @@ import {
 } from './BestPracticesBlock';
 import {DocPageLayout} from './DocPageLayout';
 import {
-  LayoutDemoBlock,
   LegendDemoBlock,
   LegendDirectionDemoBlock,
   LiveOrdersDemoBlock,
@@ -56,7 +55,7 @@ const layoutExamples = {
     anchorId: 'zero-and-missing-orders',
     previewWidth: 'min(520px, calc(100vw - 80px))',
     description:
-      'Tuesday recorded zero orders. Wednesday has no report, so it is shown as missing, not zero.',
+      'June 8 recorded zero orders. Missing reports on June 15 and June 29 leave gaps on either side of the June 22 value.',
     load: () => import('./foundations-examples/OrderValues'),
   },
   'Chart states': {
@@ -81,26 +80,11 @@ const layoutExamples = {
       'Hover over a day’s bars to see the Online and In-store counts without filtering the chart. Screen readers can read the same counts in the chart’s built-in data table.',
     load: () => import('./foundations-examples/InspectOrders'),
   },
-  'Explore orders': {
-    section: 'guidelines-interactions',
-    anchorId: 'explore-orders',
-    description:
-      'Use the dropdown in the card header to switch between four ways to explore the same orders. Hover over the chart for exact counts; the built-in data table provides those counts to screen readers.',
-    load: () => import('./foundations-examples/ExploreOrders'),
-  },
-  'Zoom range': {
-    section: 'guidelines-interactions',
-    anchorId: 'zoom-range',
-    previewWidth: 'min(520px, calc(100vw - 88px))',
-    description:
-      'Use Zoom in or Zoom out to change the dates shown without changing the full-week total. Select Reset to see the whole week again.',
-    load: () => import('./foundations-examples/OrderRange'),
-  },
   'Legend direction': {
     section: 'guidelines-rtl',
     anchorId: 'legend-reading-direction',
     description:
-      'Switch reading direction or move the legend to the end. The legend changes sides, but the weeks and data stay in order.',
+      'Switch reading direction or align the legend to the start or end. It stays above the plot, and the weeks remain in chronological order.',
     load: () => import('./foundations-examples/LegendDirection'),
   },
 };
@@ -284,9 +268,7 @@ export function ReferenceDocView({
                     <LegendDirectionDemoBlock key={blockIndex} entry={entry} />
                   );
                 }
-                return block.label === 'Explore orders' ? (
-                  <LayoutDemoBlock key={blockIndex} entry={entry} />
-                ) : (
+                return (
                   <ExampleBlock
                     key={blockIndex}
                     componentName="Chart"

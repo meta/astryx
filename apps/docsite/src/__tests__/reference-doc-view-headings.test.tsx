@@ -31,7 +31,6 @@ vi.mock('../components/component-detail/ExampleBlock', () => ({
   ExampleBlock: () => null,
 }));
 vi.mock('../components/docs/LayoutDemoBlock', () => ({
-  LayoutDemoBlock: () => null,
   LegendDemoBlock: () => null,
   LegendDirectionDemoBlock: () => null,
   LiveOrdersDemoBlock: () => null,

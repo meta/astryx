@@ -22,56 +22,7 @@ import type {ExampleEntry} from '../../generated/exampleRegistry';
 import {ExampleBlock} from '../component-detail/ExampleBlock';
 import type {LiveOrdersStep} from './foundations-examples/LiveOrdersPreview';
 import type {OrderChartState} from './foundations-examples/OrderStates';
-import {exploreOrdersSource} from './exploreOrdersSource';
 import {orderStateSource} from './orderStateSource';
-
-const ExploreOrders = lazy(
-  () => import('./foundations-examples/ExploreOrders'),
-);
-
-const lessons = [
-  {value: 'selection', label: 'Selection'},
-  {value: 'filter', label: 'Filtering'},
-  {value: 'drill', label: 'Drill-down'},
-  {value: 'legend', label: 'Legend toggle'},
-] as const;
-
-type Lesson = (typeof lessons)[number]['value'];
-
-export function LayoutDemoBlock({entry}: {entry: ExampleEntry}) {
-  const [lesson, setLesson] = useState<Lesson>('selection');
-  const source = exploreOrdersSource(entry.source, lesson);
-
-  return (
-    <ExampleBlock
-      componentName="Chart"
-      entry={{...entry, source}}
-      previewWidth="min(520px, calc(100vw - 88px))"
-      headerControls={
-        <Selector
-          label="Example"
-          isLabelHidden
-          size="sm"
-          variant="ghost"
-          width={160}
-          options={lessons.map(option => ({...option}))}
-          value={lesson}
-          onChange={value => {
-            const next = lessons.find(option => option.value === value);
-            if (next) {
-              setLesson(next.value);
-            }
-          }}
-        />
-      }
-      preview={
-        <Suspense fallback={<Spinner size="md" />}>
-          <ExploreOrders key={lesson} lesson={lesson} />
-        </Suspense>
-      }
-    />
-  );
-}
 
 const LegendLayout = lazy(() => import('./foundations-examples/LegendLayout'));
 
@@ -242,7 +193,7 @@ export function LegendDirectionDemoBlock({entry}: DemoProps) {
             onChange={value => setRtl(value === 'rtl')}
           />
           <Selector
-            label="Legend position"
+            label="Legend alignment"
             isLabelHidden
             size="sm"
             variant="ghost"

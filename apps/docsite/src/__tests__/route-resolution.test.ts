@@ -469,8 +469,6 @@ describe('route resolution', () => {
       'Chart states': 'OrderStates',
       'Keep a selection as data updates': 'LiveOrders',
       'Inspect orders': 'InspectOrders',
-      'Explore orders': 'ExploreOrders',
-      'Zoom range': 'OrderRange',
       'Legend direction': 'LegendDirection',
     };
     const sections =

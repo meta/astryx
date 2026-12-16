@@ -321,7 +321,7 @@ const VISUALIZATION_GUIDE_HREFS = new Map(
     Accessibility: '/docs/data-visualization-accessibility',
     'Bar chart': '/docs/data-visualization-chart-types#bar-charts',
     'Diverging bar chart':
-      '/docs/data-visualization-chart-types#example-diverging-bar-chart',
+      '/docs/data-visualization-chart-types#bar-charts-diverging-bar-chart',
     'Stacked bar chart':
       '/docs/data-visualization-chart-types#bar-charts-stacked-bar-chart',
     'Grouped bar chart':

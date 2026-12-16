@@ -10,16 +10,19 @@ test('zero and missing values are visible without interacting with the chart', a
   await page.goto(`${guide}#zero-and-missing-orders`);
   const card = page.locator('#zero-and-missing-orders');
   await expect(
-    card.getByText('Tuesday had no orders, and Wednesday was not reported.', {
-      exact: true,
-    }),
+    card.getByText(
+      'The week of June 8 had zero orders, and the June 15 and June 29 reports are missing.',
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible();
-  const table = card.getByRole('table', {name: /Daily orders/});
+  const table = card.getByRole('table', {name: /Weekly orders/});
   await expect(
-    table.getByRole('row', {name: 'Tue 0', exact: true}),
+    table.getByRole('row', {name: 'Jun 8 0', exact: true}),
   ).toBeAttached();
   await expect(
-    table.getByRole('row', {name: 'Wed No report', exact: true}),
+    table.getByRole('row', {name: 'Jun 15 No report', exact: true}),
   ).toBeAttached();
 });
 
@@ -45,50 +48,4 @@ test('clearing filters updates the same status region without an empty row', asy
     await status.evaluate((element, original) => element === original, before),
   ).toBe(true);
   await before.dispose();
-});
-
-test('filtering updates the chart and its built-in data table', async ({
-  page,
-}) => {
-  await page.goto(`${guide}#explore-orders`);
-  const card = page.locator('#explore-orders');
-  await card.getByRole('combobox', {name: 'Example'}).click();
-  await page.getByRole('option', {name: 'Filtering'}).click();
-  const table = card.getByRole('table', {name: /Online.*In-store/});
-  await expect(table.getByRole('row', {name: 'Jun 1–7 148 98'})).toBeAttached();
-  await card.getByRole('button', {name: 'Filters', exact: true}).click();
-  await page.getByRole('combobox', {name: 'Region'}).click();
-  await page.getByRole('option', {name: 'East'}).click();
-  await page.keyboard.press('Escape');
-  await expect(
-    card.locator('div:text-is("East · Sample order counts")'),
-  ).toBeVisible();
-  await expect(
-    card.getByRole('status').filter({hasText: 'East · Sample order counts'}),
-  ).toHaveCount(1);
-  await expect(table.getByRole('row', {name: 'Jun 1–7 106 68'})).toBeAttached();
-});
-
-test('series toggles show and hide bars without losing keyboard focus', async ({
-  page,
-}) => {
-  await page.goto(`${guide}#explore-orders`);
-  const card = page.locator('#explore-orders');
-  await card.getByRole('combobox', {name: 'Example'}).click();
-  await page.getByRole('option', {name: 'Legend toggle'}).click();
-  const table = card.getByRole('table', {name: /Weekly orders/});
-  const online = card.getByRole('button', {name: 'Online'});
-  const marks = card
-    .getByRole('img', {name: 'Weekly orders'})
-    .locator('g[clip-path] path[fill]');
-  await expect(online).toHaveAttribute('aria-pressed', 'true');
-  await expect(marks).toHaveCount(6);
-  await online.press('Space');
-  await expect(online).toBeFocused();
-  await expect(online).toHaveAttribute('aria-pressed', 'false');
-  await expect(marks).toHaveCount(3);
-  await expect(table.getByRole('row', {name: 'Jun 1–7 98'})).toBeAttached();
-  await online.press('Space');
-  await expect(online).toHaveAttribute('aria-pressed', 'true');
-  await expect(marks).toHaveCount(6);
 });
