@@ -8827,6 +8827,7 @@ jobs:
   # owner carries it into the release notes. The release-check join does not
   # wait for this job, and it never fails the release.
   release-first-load-report:
+    needs: [admission]
     if: github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check'
     runs-on: ubuntu-latest
     continue-on-error: true
@@ -8837,6 +8838,7 @@ jobs:
       # The base is a release tag, and the last one sits on the old release
       # branch, so the checkout takes every tag with full history.
       - uses: actions/checkout@v7
+        timeout-minutes: 10
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0

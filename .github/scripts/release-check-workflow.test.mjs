@@ -28,6 +28,8 @@ const releaseJobs = [
   'room',
   'admission',
   'release-authority',
+  // Report only beside the join (spec:AST-030 FR34); nothing waits for it.
+  'release-first-load-report',
   'test-registry-e2e',
   // Decides the pull-request opt-ins; on a release check it opts nothing in
   // and succeeds, so the owners that need it run.
