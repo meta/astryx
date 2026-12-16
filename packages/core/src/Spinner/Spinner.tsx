@@ -439,6 +439,10 @@ export function Spinner({
   // the catalog.
   const resolvedAriaLabel =
     callerAriaLabel ?? stringLabel ?? t('@astryx.spinner.loading');
+  const isNamedByLabel =
+    stringLabel != null &&
+    callerAriaLabel == null &&
+    !hasText(restProps['aria-labelledby']);
 
   // Only a standalone Spinner announces. A Core component that composes it
   // owns the task and silences it through the internal SpinnerOwnerContext;
@@ -464,8 +468,8 @@ export function Spinner({
 
   // The root is the one progressbar, with or without a label. An
   // indeterminate progress indicator has no aria-valuenow. The caller's props
-  // follow, so its aria-* props describe the progressbar, its aria-hidden
-  // hides all of it, and a caller role replaces progressbar, as it shipped.
+  // come last. Its `aria-*` props and `aria-hidden` apply to the whole
+  // progressbar, and its `role` replaces `progressbar`, as it shipped.
   const indicatorProps = {
     role: 'progressbar',
     'aria-label': resolvedAriaLabel,
@@ -576,9 +580,12 @@ export function Spinner({
       )}>
       {spinner}
       {typeof label === 'string' ? (
-        // The string is the progressbar's name. Chromium still exposes a
-        // progressbar's text children, so the visible copy is hidden.
-        <Text type="body" weight="bold" aria-hidden>
+        // When the string is the progressbar's name, its visible copy is
+        // hidden: Chromium still exposes a progressbar's text children.
+        <Text
+          type="body"
+          weight="bold"
+          aria-hidden={isNamedByLabel || undefined}>
           {label}
         </Text>
       ) : (

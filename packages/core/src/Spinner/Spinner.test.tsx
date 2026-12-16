@@ -935,18 +935,6 @@ describe('Spinner accessible name', () => {
     expect(indicator).toHaveAttribute('aria-label', 'Saving');
   });
 
-  it('gives a caller aria-labelledby to the indicator beside a label', () => {
-    render(
-      <>
-        <h2 id="upload-title">Uploading photos</h2>
-        <Spinner label="Saving" aria-labelledby="upload-title" />
-      </>,
-    );
-    const indicator = screen.getByRole('progressbar');
-    expect(indicator).toHaveAttribute('aria-labelledby', 'upload-title');
-    expect(indicator).toHaveAccessibleName('Uploading photos');
-  });
-
   it("names and describes a labelled Spinner from the caller's aria-labelledby and aria-describedby", () => {
     render(
       <>
@@ -980,6 +968,25 @@ describe('Spinner accessible name', () => {
     // The visible string is the name, so its copy is hidden and read once.
     expect(screen.getByText('Saving')).toHaveAttribute('aria-hidden', 'true');
   });
+
+  it.each([
+    ['an aria-label', {'aria-label': 'Uploading photos'}],
+    ['an aria-labelledby', {'aria-labelledby': 'upload-title'}],
+  ])(
+    'keeps a string label readable inside the progressbar when %s names it',
+    (_, naming) => {
+      render(
+        <>
+          <h2 id="upload-title">Uploading photos</h2>
+          <Spinner label="Saving" {...naming} />
+        </>,
+      );
+      expect(screen.getByRole('progressbar')).toHaveAccessibleName(
+        'Uploading photos',
+      );
+      expect(screen.getByText('Saving')).not.toHaveAttribute('aria-hidden');
+    },
+  );
 
   it('renders a rich label as supplied, inside the progressbar', () => {
     render(
