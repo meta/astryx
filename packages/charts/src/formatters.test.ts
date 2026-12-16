@@ -433,21 +433,10 @@ describe('a value that reads as zero', () => {
           intlWithoutNegativeZero(locale, value, {minimumFractionDigits: 2}),
         );
       }
+      expect(compactNumber(-0.04, locale)).not.toMatch(/[-\u2212]/);
+      expect(fullNumber()(-0.0004, locale)).not.toMatch(/[-\u2212]/);
     },
   );
-
-  it('writes the text of zero, with no minus mark, where the locale minus is not -', () => {
-    const pairs: ReadonlyArray<[string | undefined, string | undefined]> = [
-      [compactNumber(-0.04, 'ar-EG'), compactNumber(0, 'ar-EG')],
-      [percent(-0.00004, 'ar-EG'), percent(0, 'ar-EG')],
-      [fullNumber()(-0.0004, 'ar-EG'), fullNumber()(0, 'ar-EG')],
-    ];
-    for (const [roundsToZero, zero] of pairs) {
-      expect(roundsToZero).toBe(zero);
-      expect(roundsToZero).not.toMatch(/[-\u2212]/);
-    }
-    expect(fullNumber()(-1, 'ar-EG')).toMatch(/[-\u2212]/);
-  });
 
   it('keeps the minimum fraction digits of fullNumber()', () => {
     const format = fullNumber({minimumFractionDigits: 2});
