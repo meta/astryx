@@ -11,7 +11,8 @@ import {Heading, Text} from '@astryxdesign/core/Text';
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {colorVars, focusVars} from '@astryxdesign/core/theme/tokens.stylex';
 
-// Projected U.S. Atlas state boundaries, independent of the sales values.
+// Serve the companion U.S. Atlas geometry at this URL in your app.
+// The Styling guide links to the exact JSON file with its attribution.
 const boundaryPath = '/images/styling-us-states.json';
 type StateBoundary = {id: string; name: string; d: string};
 

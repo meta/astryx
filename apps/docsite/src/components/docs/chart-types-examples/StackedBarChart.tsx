@@ -6,6 +6,7 @@ import {
   Chart,
   ChartAxis,
   ChartGrid,
+  ChartLegend,
   bar,
   useChartColors,
 } from '@astryxdesign/charts';
@@ -29,25 +30,14 @@ const data = [
   },
 ];
 
-// A theme text-color outline keeps the bar edges and stack divisions visible
-// without replacing the fill colors used to identify each series.
-function outlinedBar(...args: Parameters<typeof bar>) {
-  const mark = bar(...args);
-  const renderBar = mark.render;
-  mark.render = (points, context) => (
-    <g stroke="var(--color-text-primary)" strokeWidth={1.5}>
-      {renderBar(points, context)}
-    </g>
-  );
-  return mark;
-}
-
 export default function StackedBarChart() {
   const blues = useChartColors().sequential.blue(5);
-  const online = blues[1];
-  const store = blues[3];
+  const items = [
+    {key: 'online', label: 'Online', color: blues[1]},
+    {key: 'store', label: 'In store', color: blues[3]},
+  ];
   return (
-    <VStack width="min(540px, calc(100vw - 88px))">
+    <VStack gap={4} width="min(540px, calc(100vw - 88px))">
       <Chart
         title="Orders by product and channel"
         data={data}
@@ -61,19 +51,12 @@ export default function StackedBarChart() {
             <ChartAxis position="bottom" />
           </>
         }
-        legend
-        series={[
-          outlinedBar('online', {
-            label: 'Online',
-            stack: 'orders',
-            color: online,
-          }),
-          outlinedBar('store', {
-            label: 'In store',
-            stack: 'orders',
-            color: store,
-          }),
-        ]}
+        series={items.map(({key, ...item}) =>
+          bar(key, {...item, stack: 'orders'}),
+        )}
+      />
+      <ChartLegend
+        items={items.map(({label, color}) => ({label, color, type: 'bar'}))}
       />
     </VStack>
   );

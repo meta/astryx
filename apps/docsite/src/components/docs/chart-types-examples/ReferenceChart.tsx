@@ -11,6 +11,7 @@ import {
   useChartColors,
 } from '@astryxdesign/charts';
 import {VStack} from '@astryxdesign/core/Layout';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 
 const data = [
   {
@@ -36,8 +37,8 @@ const data = [
 ];
 
 export default function ReferenceChart() {
-  const {categorical, sequential} = useChartColors();
-  const targetColor = categorical(3)[2];
+  const {sequential} = useChartColors();
+  const targetColor = `light-dark(${dataVars['--color-data-purple-5']}, ${dataVars['--color-data-purple-2']})`;
   const rangeColor = sequential.purple(5)[2];
   return (
     <VStack width="min(540px, calc(100vw - 88px))">

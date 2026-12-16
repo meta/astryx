@@ -6,6 +6,7 @@ import {
   Chart,
   ChartAxis,
   ChartGrid,
+  ChartLegend,
   bar,
   useChartColors,
 } from '@astryxdesign/charts';
@@ -35,28 +36,37 @@ const data = [
   },
 ];
 
-// A theme text-color outline keeps the bar edges and stack divisions visible
-// without replacing the fill colors used to identify each series.
-function outlinedBar(...args: Parameters<typeof bar>) {
-  const mark = bar(...args);
-  const renderBar = mark.render;
-  mark.render = (points, context) => (
-    <g stroke="var(--color-text-primary)" strokeWidth={1.5}>
-      {renderBar(points, context)}
-    </g>
-  );
-  return mark;
-}
-
 export default function GroupedStackedBarChart() {
   const colors = useChartColors();
   const channelColors = colors.categorical(5);
-  const online = channelColors[0];
-  const store = channelColors[4];
-  const previousOnline = colors.sequential.blue(5)[3];
-  const previousStore = colors.sequential.pink(5)[3];
+  const items = [
+    {
+      key: 'previousOnline',
+      label: '2025 Online',
+      color: colors.sequential.blue(5)[3],
+      stack: 'previous',
+    },
+    {
+      key: 'previousStore',
+      label: '2025 In store',
+      color: colors.sequential.pink(5)[3],
+      stack: 'previous',
+    },
+    {
+      key: 'online',
+      label: '2026 Online',
+      color: channelColors[0],
+      stack: 'current',
+    },
+    {
+      key: 'store',
+      label: '2026 In store',
+      color: channelColors[4],
+      stack: 'current',
+    },
+  ];
   return (
-    <VStack width="min(540px, calc(100vw - 88px))">
+    <VStack gap={4} width="min(540px, calc(100vw - 88px))">
       <Chart
         title="Orders by channel and year"
         subtitle="Left: 2025 · Right: 2026"
@@ -71,33 +81,12 @@ export default function GroupedStackedBarChart() {
             <ChartAxis position="bottom" />
           </>
         }
-        legend
-        series={[
-          outlinedBar('previousOnline', {
-            label: '2025 Online',
-            group: 'years',
-            stack: 'previous',
-            color: previousOnline,
-          }),
-          outlinedBar('previousStore', {
-            label: '2025 In store',
-            group: 'years',
-            stack: 'previous',
-            color: previousStore,
-          }),
-          outlinedBar('online', {
-            label: '2026 Online',
-            group: 'years',
-            stack: 'current',
-            color: online,
-          }),
-          outlinedBar('store', {
-            label: '2026 In store',
-            group: 'years',
-            stack: 'current',
-            color: store,
-          }),
-        ]}
+        series={items.map(({key, ...item}) =>
+          bar(key, {...item, group: 'years'}),
+        )}
+      />
+      <ChartLegend
+        items={items.map(({label, color}) => ({label, color, type: 'bar'}))}
       />
     </VStack>
   );

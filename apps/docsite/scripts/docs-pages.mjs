@@ -296,9 +296,8 @@ export function withoutResolvedTokens(sections) {
   }));
 }
 
-// Only the visualization overview has cross-links to tabbed sections and
-// subheadings that have no CLI guide of their own. Keep those destinations
-// here, while the authored docs use the typed CLI links.
+// Keep the overview’s site destinations here, while the authored docs use
+// typed links. Some guide links point into tabs or to subheadings.
 const OVERVIEW_GUIDE_HREFS = new Map(
   Object.entries({
     'Chart types': '/docs/visualization-chart-types',
@@ -350,13 +349,18 @@ const OVERVIEW_GUIDE_HREFS = new Map(
  * @param {string} text
  */
 export function visualizationOverviewLinks(text) {
-  return text.replace(
-    /\*\*([^*]+)\*\* \(see `astryx docs visualization\/[\w/-]+`\)/g,
-    (full, label) => {
-      const href = OVERVIEW_GUIDE_HREFS.get(label);
-      return href ? `[${label}](${href})` : full;
-    },
-  );
+  return text
+    .replaceAll(
+      /\*\*([^*]+)\*\* \(see `astryx docs visualization\/[\w/-]+`\)/g,
+      (full, label) => {
+        const href = OVERVIEW_GUIDE_HREFS.get(label);
+        return href ? `[${label}](${href})` : full;
+      },
+    )
+    .replaceAll(
+      /\*\*([^*]+)\*\* \(see `astryx component Table`\)/g,
+      '[$1](/components/Table)',
+    );
 }
 
 /**

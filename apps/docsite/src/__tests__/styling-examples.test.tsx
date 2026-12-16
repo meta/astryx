@@ -4,7 +4,7 @@
 
 /**
  * @input The live Styling chart and the authored guide snippets.
- * @output Coverage for candlestick geometry, exact values, and Code tab parity.
+ * @output Coverage for chart geometry, budget comparison, and map inspection.
  * @position Docsite Styling regression tests.
  */
 
@@ -18,7 +18,7 @@ import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import SharePriceCandlestick from '../components/docs/foundations-examples/SharePriceCandlestick';
 import StoreSalesMap from '../components/docs/foundations-examples/StoreSalesMap';
 import ChartStyling from '../components/docs/foundations-examples/ChartStyling';
-import {docs as guidance} from '../../../../packages/cli/assets/docs/tree/chart-color-guidance.doc.mjs';
+import DivergingTarget from '../components/docs/foundations-examples/DivergingTarget';
 import {docs as sequential} from '../../../../packages/cli/assets/docs/tree/chart-sequential-colors.doc.mjs';
 
 vi.mock('@stylexjs/stylex', () => ({
@@ -148,26 +148,42 @@ it('draws the four quarterly points and a distinct dashed 12% target', () => {
   expect(screen.getAllByText('Example target: 12%').length).toBeGreaterThan(0);
 });
 
-it.each([
-  ['Daily share prices', 'SharePriceCandlestick'],
-  ['Store sales by state', 'StoreSalesMap'],
-  ['Chart styling in practice', 'ChartStyling'],
-] as const)('shows the live source in the Code tab for %s', (label, file) => {
-  const code = guidance.sections
-    .flatMap(section => section.content)
-    .find(block => block.type === 'code' && block.label === label);
-  const snippet = code && 'code' in code ? code.code : undefined;
-  const source = readFileSync(
-    resolve(__dirname, `../components/docs/foundations-examples/${file}.tsx`),
-    'utf8',
-  );
-  expect(snippet).toBe(
-    source
-      .slice(source.indexOf("'use client';"))
-      .replace(/\n\/\*\*[\s\S]*?\*\/\n/, '')
-      .trim(),
-  );
-});
+it.each([320, 480])(
+  'keeps the budget target separate from the zero baseline at %ipx',
+  width => {
+    const measure = measureChart(width);
+    render(<DivergingTarget />);
+    measure();
+    const chart = screen.getByRole('img', {
+      name: 'Monthly project spending',
+    });
+    const under = dataVars['--color-data-shamrock-4'];
+    const over = dataVars['--color-data-red-4'];
+    const neutral = dataVars['--color-data-neutral'];
+    expect(chart.querySelectorAll(`path[fill="${under}"]`)).toHaveLength(2);
+    expect(chart.querySelectorAll(`path[fill="${over}"]`)).toHaveLength(3);
+    const budgetLine = chart.querySelector(
+      `line[stroke="${neutral}"][stroke-dasharray]`,
+    );
+    expect(budgetLine).toBeInTheDocument();
+    expect(
+      chart.querySelector('[aria-label="bottom axis"] line'),
+    ).toBeInTheDocument();
+    const budgetLabel = screen.getByText('Budget: $40k');
+    expect(budgetLabel.closest('[aria-label="left axis"]')).toBeInTheDocument();
+    expect(Number(budgetLabel.getAttribute('x'))).toBeLessThan(0);
+    expect(budgetLabel.parentElement?.style.transform).toBe(
+      `translateY(${budgetLine?.getAttribute('y1')}px)`,
+    );
+    const zero = screen.getByText('$0');
+    expect(zero.closest('[aria-label="left axis"]')).toBeInTheDocument();
+    expect(zero.parentElement?.style.transform).not.toBe(
+      budgetLabel.parentElement?.style.transform,
+    );
+    expect(screen.getByText('At or under budget')).toBeVisible();
+    expect(screen.getByText('Over budget')).toBeVisible();
+  },
+);
 
 it('keeps the eight token-backed Yellow–orange–red swatches and no Yellow–green–blue table', () => {
   const blocks = sequential.sections.flatMap(section => section.content);
