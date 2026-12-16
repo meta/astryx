@@ -585,6 +585,100 @@ describe('truncated text shows one tooltip, not two', () => {
     }
   });
 
+  it('counts grid rows and tree items only inside their grid or tree', async () => {
+    const restore = withOverflow();
+    try {
+      render(
+        <>
+          <div role="row" tabIndex={0}>
+            <Text type="body" maxLines={1}>
+              In a row outside a grid, wider than the space it has
+            </Text>
+          </div>
+          <div role="treeitem" tabIndex={0}>
+            <Text type="body" maxLines={1}>
+              In a tree item outside a tree, wider than the space it has
+            </Text>
+          </div>
+        </>,
+      );
+      for (const text of [
+        'In a row outside a grid, wider than the space it has',
+        'In a tree item outside a tree, wider than the space it has',
+      ]) {
+        await waitFor(() =>
+          expect(textElement(text)).toHaveAttribute('tabindex', '0'),
+        );
+      }
+    } finally {
+      restore();
+    }
+  });
+
+  it('counts only the control a pressable row delegates to, not every control in it', async () => {
+    const restore = withOverflow();
+    try {
+      render(
+        <div data-pressable-container="true" data-astryx-pressable="">
+          <button type="button">Not delegated</button>
+          <Text type="body" maxLines={1}>
+            Beside a control the row does not delegate to, wider than the space
+            it has
+          </Text>
+        </div>,
+      );
+      await waitFor(() =>
+        expect(
+          textElement(
+            'Beside a control the row does not delegate to, wider than the space it has',
+          ),
+        ).toHaveAttribute('tabindex', '0'),
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  it('decides again when the text measures again, so a control marked after it attached counts', async () => {
+    const restore = withOverflow();
+    try {
+      const {container, rerender} = render(
+        <div data-testid="row">
+          <input type="checkbox" aria-label="Pick" data-testid="control" />
+          <Text type="body" maxLines={1}>
+            A label far wider than the space it has been given
+          </Text>
+        </div>,
+      );
+      const text = textElement(
+        'A label far wider than the space it has been given',
+      );
+      await waitFor(() => expect(text).toHaveAttribute('tabindex', '0'));
+      // The row starts to delegate to its checkbox after the text attached.
+      const row = container.querySelector('[data-testid="row"]')!;
+      row.setAttribute('data-pressable-container', 'true');
+      row.setAttribute('data-astryx-pressable', '');
+      container
+        .querySelector('[data-testid="control"]')!
+        .setAttribute('data-astryx-press-delegate', '');
+      rerender(
+        <div data-testid="row">
+          <input type="checkbox" aria-label="Pick" data-testid="control" />
+          <Text type="body" maxLines={1}>
+            A new label far wider than the space it has been given
+          </Text>
+        </div>,
+      );
+      await waitFor(() =>
+        expect(
+          textElement('A new label far wider than the space it has been given'),
+        ).not.toHaveAttribute('tabindex'),
+      );
+    } finally {
+      restore();
+    }
+  });
+
   it('adds no tab stop inside an item whose own button or link takes focus', async () => {
     const restore = withOverflow();
     try {

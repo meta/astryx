@@ -56,6 +56,7 @@ import {composeEventHandlers} from '../utils/composeEventHandlers';
 import type {LayerPlacement} from '../Layer';
 import {mergeProps} from '../utils/mergeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {observeMutations} from '../utils/sharedMutationObserver';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
 import {
@@ -278,12 +279,37 @@ export function Text({
     maxLines > 0 &&
     hasTruncateTooltip !== false;
 
+  // A truncated Text is a tab stop, so its tooltip opens from the keyboard.
+  // It takes no stop when a control already takes the focus for it, or when
+  // it holds one. Text hidden from assistive technology (`aria-hidden`,
+  // `inert`) takes no stop either: focus would land on content a screen
+  // reader cannot perceive. A caller's own tabIndex wins. The answer is read
+  // again at each measurement, so a control that a container marks after the
+  // text attaches still counts once the text is cut.
+  const [isExcludedByAncestor, setIsExcludedByAncestor] = useState(false);
+  const decideTabStop = useCallback((element: HTMLElement) => {
+    setIsExcludedByAncestor(
+      element.closest(HIDDEN_SELECTOR) != null ||
+        focusOwnerOf(element) != null ||
+        holdsFocusTaker(element),
+    );
+  }, []);
+  const onMeasure = useCallback(
+    (element: HTMLElement, isTruncated: boolean) => {
+      if (isTruncated) {
+        decideTabStop(element);
+      }
+    },
+    [decideTabStop],
+  );
+
   // Truncation detection. Only the tooltip reads the measured overflow, so
   // with the tooltip off the text is clipped by CSS alone and nothing is
   // measured or observed.
   const truncation = useTruncationMeasure({
     maxLines: hasTruncateTooltip === false ? 0 : maxLines,
     measuresOnInterest,
+    onMeasure,
   });
 
   // Ref for the text element (used as tooltip anchor)
@@ -301,45 +327,44 @@ export function Text({
     textRef,
   );
 
-  // A truncated Text is a tab stop, so its tooltip opens from the keyboard.
-  // It takes no stop when a control already takes the focus for it, or when
-  // it holds one. Text hidden from assistive technology (`aria-hidden`,
-  // `inert`) takes no stop either: focus would land on content a screen
-  // reader cannot perceive. A caller's own tabIndex wins.
-  const [isExcludedByAncestor, setIsExcludedByAncestor] = useState(false);
-  const controlRef = useCallback((element: HTMLElement | null) => {
-    if (element == null) {
-      return;
-    }
-    const sharesControl =
-      focusOwnerOf(element) != null || holdsFocusTaker(element);
-    const update = () =>
-      setIsExcludedByAncestor(
-        sharesControl || element.closest(HIDDEN_SELECTOR) != null,
-      );
-    update();
-    // Content revealed later (a closed Overlay's inert scrim, a collapsed
-    // drawer) gets its stop when the hiding attribute goes away.
-    const hiddenAncestors: Element[] = [];
-    for (
-      let node = element.closest(HIDDEN_SELECTOR);
-      node != null;
-      node = node.parentElement?.closest(HIDDEN_SELECTOR) ?? null
-    ) {
-      hiddenAncestors.push(node);
-    }
-    if (hiddenAncestors.length === 0) {
-      return;
-    }
-    const observer = new MutationObserver(update);
-    for (const node of hiddenAncestors) {
-      observer.observe(node, {
-        attributes: true,
-        attributeFilter: ['aria-hidden', 'inert'],
+  // Content revealed later (a closed Overlay's inert scrim, a collapsed
+  // drawer) gets its stop when the hiding attribute goes away.
+  const controlRef = useCallback(
+    (element: HTMLElement | null) => {
+      if (element == null) {
+        return;
+      }
+      // A row marks the control it delegates to after this ref runs, in the
+      // same commit, so the answer waits until the commit ends.
+      let isAttached = true;
+      queueMicrotask(() => {
+        if (isAttached) {
+          decideTabStop(element);
+        }
       });
-    }
-    return () => observer.disconnect();
-  }, []);
+      const unobserves: (() => void)[] = [];
+      for (
+        let node = element.closest(HIDDEN_SELECTOR);
+        node != null;
+        node = node.parentElement?.closest(HIDDEN_SELECTOR) ?? null
+      ) {
+        unobserves.push(
+          observeMutations(
+            node,
+            {attributes: true, attributeFilter: ['aria-hidden', 'inert']},
+            () => decideTabStop(element),
+          ),
+        );
+      }
+      return () => {
+        isAttached = false;
+        for (const unobserve of unobserves) {
+          unobserve();
+        }
+      };
+    },
+    [decideTabStop],
+  );
   const isTabStop = tooltipEnabled && !isExcludedByAncestor;
 
   // Keep the merged ref stable across rerenders.
