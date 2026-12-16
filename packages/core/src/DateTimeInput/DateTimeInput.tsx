@@ -2190,12 +2190,16 @@ export function DateTimeInput(props: DateTimeInputProps) {
   // field's resting text, preset times, and the sheet wheels agree.
   const rest = {
     ...surfaceProps,
-    // A value whose date does not exist shows as no value, so caller data
-    // never stops the render.
+    // A value whose date does not exist shows as no value, and a bound whose
+    // date does not exist is no bound, so caller data never stops the render.
     value:
       props.value == null || hasExistingDate(props.value)
         ? props.value
         : undefined,
+    min:
+      props.min != null && hasExistingDate(props.min) ? props.min : undefined,
+    max:
+      props.max != null && hasExistingDate(props.max) ? props.max : undefined,
     calendar,
     hourFormat: resolveHourFormat(locale, props.hourFormat),
   };

@@ -31,6 +31,7 @@ import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {
+  isExistingISODate,
   plainDateFromISO,
   type PlainDate,
   DATE_FORMAT_SHORT,
@@ -523,12 +524,12 @@ export function DateRangeInput({
   isRequired = false,
   isDisabled = false,
   disabledMessage,
-  value,
+  value: valueProp,
   onChange,
   changeAction,
   isLoading = false,
-  min,
-  max,
+  min: minProp,
+  max: maxProp,
   dateConstraints,
   maxRangeSpan,
   minRangeSpan,
@@ -555,8 +556,8 @@ export function DateRangeInput({
 }: DateRangeInputProps) {
   if (
     process.env.NODE_ENV !== 'production' &&
-    value != null &&
-    (typeof value.start !== 'string' || typeof value.end !== 'string')
+    valueProp != null &&
+    (typeof valueProp.start !== 'string' || typeof valueProp.end !== 'string')
   ) {
     throw devPropError(
       'DateRangeInput',
@@ -564,6 +565,20 @@ export function DateRangeInput({
       "must be null or {start, end} with ISO date strings, for example value={{start: '2026-01-01', end: '2026-01-31'}}. Pass strings, not Date objects.",
     );
   }
+  // A range with a string end that is not a date that exists shows as no
+  // range, and a bound that is not one is no bound, so caller data never
+  // stops the render. A non-string end keeps the development error above.
+  const value =
+    valueProp != null &&
+    typeof valueProp.start === 'string' &&
+    typeof valueProp.end === 'string' &&
+    (!isExistingISODate(valueProp.start) || !isExistingISODate(valueProp.end))
+      ? null
+      : valueProp;
+  const min =
+    minProp != null && isExistingISODate(minProp) ? minProp : undefined;
+  const max =
+    maxProp != null && isExistingISODate(maxProp) ? maxProp : undefined;
   const {rest, container} = useFieldInputStyling('DateRangeInput', restProps, {
     containerXstyle,
     containerClassName,
