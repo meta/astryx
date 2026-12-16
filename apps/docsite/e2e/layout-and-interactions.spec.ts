@@ -8,16 +8,17 @@ test('zero and missing values are visible without interacting with the chart', a
   page,
 }) => {
   await page.goto(`${guide}#zero-and-missing-orders`);
-  const table = page
-    .locator('#zero-and-missing-orders')
-    .getByRole('table', {name: 'Daily order counts'});
-  await expect(table).toBeVisible();
+  const card = page.locator('#zero-and-missing-orders');
+  await expect(
+    card.getByText('Tuesday: 0 orders · Wednesday: no report', {exact: true}),
+  ).toBeVisible();
+  const table = card.getByRole('table', {name: /Daily orders/});
   await expect(
     table.getByRole('row', {name: 'Tue 0', exact: true}),
-  ).toBeVisible();
+  ).toBeAttached();
   await expect(
     table.getByRole('row', {name: 'Wed No report', exact: true}),
-  ).toBeVisible();
+  ).toBeAttached();
 });
 
 test('clearing filters updates the same status region without an empty row', async ({

@@ -36,37 +36,49 @@ const orders = [
   {day: 'Fri', orders: 76},
 ];
 
+const partialOrders = orders.map(row =>
+  row.day === 'Wed' ? {...row, orders: null} : row,
+);
+
+const emptyStates = {
+  'No data': {
+    title: 'No orders to show',
+    description: 'No orders were recorded during this period.',
+  },
+  'No matching results': {
+    title: 'No matching orders',
+    description: 'No orders match the West region filter.',
+  },
+  Error: {
+    title: 'Couldn’t load weekly orders',
+    description: 'Try loading the chart again.',
+  },
+};
+
 export default function OrderStates({
   initialState = 'Initial loading',
   onRetry,
 }: {initialState?: OrderChartState; onRetry?: () => void} = {}) {
-  const [state, setState] = useState(initialState);
-  const [filtered, setFiltered] = useState(true);
-  const noResults = state === 'No matching results' && filtered;
-  const chart =
-    state === 'Refreshing' ||
-    state === 'Partial data' ||
-    (state === 'No matching results' && !filtered);
-  const partial = state === 'Partial data';
+  const [state, setState] = useState<OrderChartState | 'Ready'>(initialState);
+  const empty =
+    state === 'No data' || state === 'No matching results' || state === 'Error'
+      ? emptyStates[state]
+      : undefined;
+  const showChart = !empty && state !== 'Initial loading';
   const title = 'Weekly orders';
-  const subtitle = noResults
-    ? 'This view covers June 1–5 for the West region.'
-    : 'This view covers June 1–5 across all regions.';
+  const subtitle =
+    state === 'No matching results'
+      ? 'This view covers June 1–5 for the West region.'
+      : 'This view covers June 1–5 across all regions.';
 
   return (
     <Card padding={4}>
       <VStack gap={4} minHeight={280}>
-        {chart ? (
+        {showChart ? (
           <Chart
             title={title}
             subtitle={subtitle}
-            data={
-              partial
-                ? orders.map(row =>
-                    row.day === 'Wed' ? {...row, orders: null} : row,
-                  )
-                : orders
-            }
+            data={state === 'Partial data' ? partialOrders : orders}
             xKey="day"
             yDomain={[0, 100]}
             height={chartHeight}
@@ -89,65 +101,52 @@ export default function OrderStates({
             </Text>
           </div>
         )}
-        {state === 'Initial loading' && (
+        {!showChart && (
           <Center minHeight={chartHeight} xstyle={styles.plotPlaceholder}>
-            <Spinner label="Loading weekly orders…" />
-          </Center>
-        )}
-        {(state === 'No data' || noResults) && (
-          <Center minHeight={chartHeight} xstyle={styles.plotPlaceholder}>
-            <EmptyState
-              icon={<Icon icon={Inbox} size="lg" />}
-              title={noResults ? 'No matching orders' : 'No orders to show'}
-              description={
-                noResults
-                  ? 'No orders match the West region filter.'
-                  : 'No orders were recorded during this period.'
-              }
-              isCompact
-              actions={
-                noResults ? (
-                  <Button
-                    label="Clear filters"
-                    onClick={() => setFiltered(false)}
-                  />
-                ) : undefined
-              }
-            />
-          </Center>
-        )}
-        {state === 'Error' && (
-          <Center minHeight={chartHeight} xstyle={styles.plotPlaceholder}>
-            <EmptyState
-              icon={<Icon icon={CircleX} size="lg" color="error" />}
-              title="Couldn’t load weekly orders"
-              description="Try loading the chart again."
-              isCompact
-              actions={
-                <Button
-                  label="Retry"
-                  onClick={() => {
-                    setState('Initial loading');
-                    onRetry?.();
-                  }}
-                />
-              }
-            />
+            {empty ? (
+              <EmptyState
+                {...empty}
+                icon={
+                  state === 'Error' ? (
+                    <Icon icon={CircleX} size="lg" color="error" />
+                  ) : (
+                    <Icon icon={Inbox} size="lg" />
+                  )
+                }
+                isCompact
+                actions={
+                  state === 'Error' ? (
+                    <Button
+                      label="Retry"
+                      onClick={() => {
+                        setState('Initial loading');
+                        onRetry?.();
+                      }}
+                    />
+                  ) : state === 'No matching results' ? (
+                    <Button
+                      label="Clear filters"
+                      onClick={() => setState('Ready')}
+                    />
+                  ) : undefined
+                }
+              />
+            ) : (
+              <Spinner label="Loading weekly orders…" />
+            )}
           </Center>
         )}
         {state === 'Refreshing' && (
           <Banner status="info" title="Updating · last updated 3:42 PM UTC" />
         )}
-        {partial && (
+        {state === 'Partial data' && (
           <Banner
             status="warning"
             title="Wednesday’s order data is unavailable."
           />
         )}
         <Text as="div" role="status" type="supporting" xstyle={styles.status}>
-          {state === 'No matching results' && !filtered
-            ? 'Showing all regions.'
-            : ''}
+          {state === 'Ready' ? 'Showing all regions.' : ''}
         </Text>
       </VStack>
     </Card>

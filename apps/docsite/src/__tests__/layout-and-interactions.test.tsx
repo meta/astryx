@@ -126,9 +126,14 @@ it('shows the Anatomy example with the chart legend and labeled target', () => {
   ).toBeInTheDocument();
 });
 
-it('renders zero and no report as separate exact values', () => {
+it('keeps zero and no report distinct in the chart and its built-in data table', () => {
   render(<OrderValues />);
-  const table = screen.getByRole('table', {name: 'Daily order counts'});
+  act(() => observedSizes.forEach(notify => notify()));
+  expect(
+    screen.getByRole('img', {name: 'Daily orders'}),
+  ).toHaveAccessibleDescription('Tuesday: 0 orders · Wednesday: no report');
+  const table = screen.getByRole('table', {name: /Daily orders/});
+  expect(screen.getAllByRole('table')).toEqual([table]);
   expect(within(table).getByRole('row', {name: 'Tue 0'})).toBeInTheDocument();
   expect(
     within(table).getByRole('row', {name: 'Wed No report'}),

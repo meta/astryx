@@ -43,11 +43,10 @@ export default function LegendLayout({
       xKey="week"
       yDomain={[0, 100]}
       height={180}
-      margin={{left: 36, right: 18}}
       grid={<ChartGrid horizontal />}
       axes={
         <>
-          <ChartAxis position="left" tickCount={4} />
+          <ChartAxis position="left" />
           <ChartAxis position="bottom" />
         </>
       }

@@ -82,11 +82,14 @@ const legendPositions = [
 export function LegendDemoBlock({entry}: {entry: ExampleEntry}) {
   const [position, setPosition] = useState<LegendPosition>('bottom');
   const [narrow, setNarrow] = useState(false);
+  const source = entry.source
+    .replace("position = 'bottom'", `position = '${position}'`)
+    .replace('narrow = false', `narrow = ${narrow}`);
 
   return (
     <ExampleBlock
       componentName="Chart"
-      entry={entry}
+      entry={{...entry, source}}
       previewWidth={
         narrow
           ? 'min(260px, calc(100vw - 88px))'
@@ -175,9 +178,14 @@ const states: OrderChartState[] = [
 
 export function OrderStatesDemoBlock({entry}: DemoProps) {
   const [state, setState] = useState<OrderChartState>('Initial loading');
+  const source = entry.source.replace(
+    "initialState = 'Initial loading'",
+    `initialState = '${state}'`,
+  );
+
   return (
     <ChartDemo
-      entry={entry}
+      entry={{...entry, source}}
       width="min(560px, calc(100vw - 80px))"
       controls={
         <Selector

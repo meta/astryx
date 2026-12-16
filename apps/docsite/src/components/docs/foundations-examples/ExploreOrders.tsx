@@ -120,6 +120,12 @@ export default function ExploreOrders({
     online: rows.reduce((total, row) => total + row.online, 0),
     store: rows.reduce((total, row) => total + row.store, 0),
   }));
+  function describeWeek(choice: (typeof weeklyRows)[number]) {
+    const period = choice.period.replace('Jun ', 'June ');
+    const orders = choice.online + choice.store;
+    return `${period} had ${orders} orders in the ${region} region. The chart still shows all three weeks.`;
+  }
+
   const selectedWeek = week === null ? null : weeklyRows[week];
   const isDaily = daily && week !== null;
   const rows = daily && week !== null ? dailyRows[week] : weeklyRows;
@@ -184,9 +190,7 @@ export default function ExploreOrders({
                           const choice =
                             index === null ? null : weeklyRows[index];
                           setAnnouncement(
-                            choice
-                              ? `${choice.period.replace('Jun ', 'June ')} had ${sum([choice], showOnline, showStore)} orders in the ${region} region. The chart still shows all three weeks.`
-                              : 'No week selected.',
+                            choice ? describeWeek(choice) : 'No week selected.',
                           );
                         }
                       }}
@@ -220,7 +224,7 @@ export default function ExploreOrders({
           {lesson === 'selection' ? (
             <Text as="div" type="supporting">
               {selectedWeek
-                ? `${selectedWeek.period.replace('Jun ', 'June ')} had ${sum([selectedWeek], showOnline, showStore)} orders in the ${region} region. The chart still shows all three weeks.`
+                ? describeWeek(selectedWeek)
                 : `Choose a week to see its total for the ${region} region without changing the chart.`}
             </Text>
           ) : (
@@ -237,12 +241,11 @@ export default function ExploreOrders({
         data={rows}
         xKey="period"
         height={175}
-        margin={{left: 35, right: 12}}
         yDomain={isDaily ? [0, 40] : [0, 200]}
         grid={<ChartGrid horizontal />}
         axes={
           <>
-            <ChartAxis position="left" tickCount={4} />
+            <ChartAxis position="left" />
             <ChartAxis position="bottom" />
           </>
         }

@@ -12,18 +12,9 @@ const data = [
 ];
 
 const series = [
-  line('sneakers', {
-    label: 'Sneakers',
-    color: dataVars['--color-data-categorical-blue'],
-  }),
-  line('jackets', {
-    label: 'Jackets',
-    color: dataVars['--color-data-categorical-orange'],
-  }),
-  line('bags', {
-    label: 'Bags',
-    color: dataVars['--color-data-categorical-purple'],
-  }),
+  line('sneakers', {label: 'Sneakers'}),
+  line('jackets', {label: 'Jackets'}),
+  line('bags', {label: 'Bags'}),
   line('other', {
     label: 'Other (7 products)',
     color: dataVars['--color-data-neutral'],

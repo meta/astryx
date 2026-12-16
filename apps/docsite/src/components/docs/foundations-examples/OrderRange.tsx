@@ -110,11 +110,10 @@ export default function OrderRange() {
         yDomain={[0, 100]}
         formatXValue={dateLabel}
         height={185}
-        margin={{left: 36, right: 24}}
         grid={<ChartGrid horizontal />}
         axes={
           <>
-            <ChartAxis position="left" tickCount={4} />
+            <ChartAxis position="left" />
             <ChartAxis
               position="bottom"
               tickCount={Math.min(4, end - start)}

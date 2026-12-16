@@ -70,11 +70,10 @@ export default function LiveOrders({
         xKey="time"
         yDomain={[0, 60]}
         height={185}
-        margin={{left: 36, right: 20}}
         grid={<ChartGrid horizontal />}
         axes={
           <>
-            <ChartAxis position="left" tickCount={3} />
+            <ChartAxis position="left" />
             <ChartAxis position="bottom" />
           </>
         }

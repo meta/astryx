@@ -31,10 +31,9 @@ export default function LegendDirection({
         xKey="week"
         height={180}
         yDomain={[0, 80]}
-        margin={{left: 32, right: 10}}
         axes={
           <>
-            <ChartAxis position="left" tickCount={3} />
+            <ChartAxis position="left" />
             <ChartAxis position="bottom" />
           </>
         }

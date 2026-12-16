@@ -467,6 +467,7 @@ describe('route resolution', () => {
         'utf8',
       )
         .replace(/^\/\/[^\n]*\n\n/, '')
+        .replace(/('use client';\n\n)\/\*\*\n \* @file[\s\S]*?\*\/\n\n/, '$1')
         .trimEnd();
       expect(snippets.find(block => block.label === label)?.code, label).toBe(
         source,
