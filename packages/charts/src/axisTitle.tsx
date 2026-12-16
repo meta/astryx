@@ -25,11 +25,10 @@ import type {ChartMargin} from './types';
 
 /**
  * Room for one line of title text outside an edge's base inset, in px. A
- * shortened title's target is as deep as the allowance, and its center line
- * sits 12px from the base inset. A target shorter than 24px along its edge,
- * such as one for a single character and an ellipsis, then meets the WCAG
- * 2.5.8 spacing exception: a 24px circle on its center reaches no plot and
- * no other target.
+ * shortened title's target is as deep as the allowance. Its center line sits
+ * 12px from the base inset. A target can be shorter than 24px along its edge,
+ * for one character and an ellipsis. It then meets the WCAG 2.5.8 spacing
+ * exception: a 24px circle on its center reaches no plot and no other target.
  */
 export const AXIS_TITLE_ALLOWANCE = 24;
 

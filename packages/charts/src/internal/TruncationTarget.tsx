@@ -10,9 +10,10 @@
  *   SVG, and `SvgTruncationTarget`, the same target inside the SVG for
  *   browsers without CSS anchor positioning. Each shows the full text in
  *   Core's truncation tooltip.
- * @position Shared by chart text that draws shortened inside an SVG, such as
- *   axis titles. The caller draws the text, estimates its box, names the SVG
- *   as a CSS anchor, and renders both targets: CSS shows one of them.
+ * @position Private to Chart's axis titles (`module:Chart/axisTitle`). Other
+ *   chart text uses it only once its own record admits it. The caller draws
+ *   the text, estimates its box, names the SVG as a CSS anchor, and renders
+ *   both targets: CSS shows one of them.
  */
 
 import {useRef, type ReactNode} from 'react';
