@@ -12,7 +12,7 @@
  * @position Testing for useContextMenu.tsx
  */
 
-import {act, fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {createContext, use, useState} from 'react';
 import {renderToString} from 'react-dom/server';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -255,7 +255,7 @@ describe('useContextMenu', () => {
     expect(isShowing('Region')).toBe(true);
   });
 
-  it('returns focus to its element on close, though focus was elsewhere when it opened', () => {
+  it('returns focus to its element on close, though focus was elsewhere when it opened', async () => {
     render(
       <>
         <button type="button">Elsewhere</button>
@@ -264,11 +264,16 @@ describe('useContextMenu', () => {
     );
     screen.getByRole('button', {name: 'Elsewhere'}).focus();
     rightClick(screen.getByTestId('row'));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('menuitem', {name: 'A', hidden: true}),
+      ).toHaveFocus();
+    });
     fireEvent.keyDown(document, {key: 'Escape'});
     expect(screen.getByTestId('row')).toHaveFocus();
   });
 
-  it('returns focus to its element inside a shadow root', () => {
+  it('returns focus to its element inside a shadow root', async () => {
     const host = document.createElement('div');
     document.body.append(host);
     const shadow = host.attachShadow({mode: 'open'});
@@ -282,7 +287,12 @@ describe('useContextMenu', () => {
       const row = shadow.querySelector<HTMLElement>('[data-testid="row"]')!;
       elsewhere.focus();
       rightClick(row);
-      fireEvent.keyDown(document, {key: 'Escape'});
+      await waitFor(() => {
+        expect(shadow.querySelector('[role="menuitem"]')).toBe(
+          shadow.activeElement,
+        );
+      });
+      act(() => controls.close());
       expect(shadow.activeElement).toBe(row);
     } finally {
       host.remove();
@@ -290,7 +300,7 @@ describe('useContextMenu', () => {
     }
   });
 
-  it('returns focus to what had it before, when its element takes no focus', () => {
+  it('returns focus to what had it before, when its element takes no focus', async () => {
     render(
       <>
         <button type="button">Elsewhere</button>
@@ -302,8 +312,54 @@ describe('useContextMenu', () => {
     const elsewhere = screen.getByRole('button', {name: 'Elsewhere'});
     elsewhere.focus();
     rightClick(screen.getByTestId('plain'));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('menuitem', {name: 'A', hidden: true}),
+      ).toHaveFocus();
+    });
     fireEvent.keyDown(document, {key: 'Escape'});
     expect(elsewhere).toHaveFocus();
+  });
+
+  it('returns focus inside a same-origin frame to that frame’s own element', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const inner = frame.contentDocument!;
+    const container = inner.createElement('div');
+    inner.body.append(container);
+    const elsewhere = document.createElement('button');
+    elsewhere.textContent = 'Elsewhere';
+    document.body.append(elsewhere);
+    try {
+      render(
+        <>
+          <button type="button">Inner</button>
+          <ContextMenu label="Framed" items={[{label: 'A'}]}>
+            <p data-testid="framed">Framed trigger</p>
+          </ContextMenu>
+        </>,
+        {container},
+      );
+      const innerButton = inner.querySelector('button')!;
+      const trigger = inner.querySelector<HTMLElement>(
+        '[data-testid="framed"]',
+      )!;
+      // The top document has its own focus; the frame keeps the element the
+      // menu must return to.
+      elsewhere.focus();
+      innerButton.focus();
+      rightClick(trigger);
+      await waitFor(() => {
+        expect(inner.querySelector('[role="menuitem"]')).toBe(
+          inner.activeElement,
+        );
+      });
+      fireEvent.keyDown(inner, {key: 'Escape'});
+      expect(inner.activeElement).toBe(innerButton);
+    } finally {
+      frame.remove();
+      elsewhere.remove();
+    }
   });
 
   it('a right click inside a menu rendered inside its element neither moves nor reopens it', () => {

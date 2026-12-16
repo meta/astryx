@@ -94,7 +94,14 @@ import {
 } from '../theme/tokens.stylex';
 import {mergeProps} from '../utils/mergeProps';
 import {containsAlongFlatTree, deepActiveElement} from '../utils/flatTree';
-import {ownsFocus} from '../utils/focusReturn';
+import {
+  cancelLayerFocus,
+  ownsFocus,
+  restoreLayerFocus,
+  takesFocusAsIs,
+  trackLayerFocus,
+  type LayerFocusRecord,
+} from '../utils/focusReturn';
 import {menuDirectionMirror} from '../DropdownMenu/menuDirectionMirror.stylex';
 import type {BaseProps} from '../BaseProps';
 import type {StyleXStyles} from '../theme/types';
@@ -236,6 +243,12 @@ const styles = stylex.create({
  * scroller whose edge meets the trigger's would clip it and hide the menu.
  * Any other point, inside the trigger or not, stays where it is.
  */
+/** Whether focus is inside the menu, through its document's shadow roots. */
+function holdsMenuFocus(menu: HTMLElement | null): boolean {
+  const active = deepActiveElement(menu?.ownerDocument);
+  return menu != null && active != null && containsAlongFlatTree(menu, active);
+}
+
 function keepAnchorInside(offset: number, size: number): number {
   return offset > size - 1 && offset <= size ? Math.max(size - 1, 0) : offset;
 }
@@ -484,13 +497,12 @@ export function useContextMenuEngine({
   const positionRef = useRef({x: 0, y: 0});
   const cursorAnchorRef = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLElement>(null);
-  // The trigger, and the element that had focus when the menu opened. When the
-  // menu closes, focus goes to the trigger, or to that element if it is inside
-  // the trigger. A trigger that takes no focus gives focus back to that
-  // element. So focus does not fall to <body> after Escape or a press outside.
-  const triggerFocusRef = useRef<
-    [trigger: HTMLElement | null, before: HTMLElement | null] | null
-  >(null);
+  // The shared layer focus return (`utils/focusReturn`), which Dialog, Drawer
+  // and the focus trap also run.
+  const focusRecordRef = useRef<LayerFocusRecord | null>(null);
+  // The menu element, for the hide, which runs before `listRef` exists in
+  // this scope.
+  const menuRef = useRef<HTMLDivElement | null>(null);
   // The gesture of the finger press that opened the menu (`Layer/
   // gestureCounter`), null when a mouse or the keyboard opened it: the
   // browser's compatibility mouse events for that same press are not presses
@@ -542,15 +554,16 @@ export function useContextMenuEngine({
     onHide: useCallback(() => {
       setIsOpen(false);
       onOpenChange?.(false);
-      const [trigger, before] = triggerFocusRef.current ?? [];
-      triggerFocusRef.current = null;
-      const target =
-        before && trigger && containsAlongFlatTree(trigger, before)
-          ? before
-          : trigger;
-      target?.focus();
-      if (target == null || !ownsFocus(target)) {
-        before?.focus();
+      const record = focusRecordRef.current;
+      focusRecordRef.current = null;
+      if (record != null) {
+        // The menu holds focus when it closes from inside it, which the
+        // document sees only as the host of a shadow root that holds it.
+        restoreLayerFocus(record, {
+          wasStranded: holdsMenuFocus(menuRef.current),
+          warnsWhenNothingQualifies: false,
+        });
+        cancelLayerFocus(record);
       }
     }, [onOpenChange]),
     onShow: useCallback(() => {
@@ -677,7 +690,7 @@ export function useContextMenuEngine({
     },
     [isOpen, closeMenu, usesBottomSheet],
   );
-  const popoverMenuRef = useMergedRefs(listRef, listenOutsideOpenMenu);
+  const popoverMenuRef = useMergedRefs(listRef, menuRef, listenOutsideOpenMenu);
 
   const listKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -741,6 +754,39 @@ export function useContextMenuEngine({
   // trigger (rather than storing viewport coordinates on the menu itself) is
   // what makes the menu context-relative: it scrolls with the content and the
   // browser auto-flips it against the viewport edges via CSS anchor positioning.
+  // Records where focus returns when the menu closes. The opener is the
+  // element focused inside the trigger, so focus stays where the caller put
+  // it; else the trigger, when the trigger takes focus; else the element
+  // that had focus, in its own document, which a menu inside a same-origin
+  // frame or a Picture-in-Picture window needs.
+  const trackFocusReturn = useCallback((trigger: HTMLElement | null) => {
+    const doc = trigger?.ownerDocument ?? document;
+    const active = deepActiveElement(doc);
+    const focused = active instanceof HTMLElement ? active : null;
+    const inside =
+      focused != null &&
+      trigger != null &&
+      containsAlongFlatTree(trigger, focused)
+        ? focused
+        : null;
+    const opener =
+      inside ??
+      (trigger != null && takesFocusAsIs(trigger) ? trigger : focused);
+    focusRecordRef.current = trackLayerFocus({
+      getLayer: () => menuRef.current,
+      opener,
+      // The shared return reads `document.activeElement`, which is the host
+      // of a shadow root that holds the opener. So the opener says whether
+      // it took focus, and the element that had focus stands in only when
+      // it did not.
+      getRestoreFallback: () =>
+        opener != null && ownsFocus(opener) ? null : focused,
+      doc,
+      // The menu runs its own return, from the layer's own hide.
+      isStandalone: true,
+    });
+  }, []);
+
   const openAtLocalPoint = useCallback(
     (localX: number, localY: number, focusEl: HTMLElement | null) => {
       const rect = getAnchorBaseRect();
@@ -752,10 +798,7 @@ export function useContextMenuEngine({
         anchorEl.style.left = `${x}px`;
         anchorEl.style.top = `${y}px`;
       }
-      triggerFocusRef.current = [
-        focusEl,
-        deepActiveElement(document) as HTMLElement | null,
-      ];
+      trackFocusReturn(focusEl);
       if (usesBottomSheet) {
         updateOpenState(true);
       } else {
@@ -766,7 +809,13 @@ export function useContextMenuEngine({
         layer.show();
       }
     },
-    [getAnchorBaseRect, layer, updateOpenState, usesBottomSheet],
+    [
+      getAnchorBaseRect,
+      layer,
+      trackFocusReturn,
+      updateOpenState,
+      usesBottomSheet,
+    ],
   );
 
   // `gesture` is the gesture of the finger press that opens the menu. It is
