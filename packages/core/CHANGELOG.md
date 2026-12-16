@@ -1,5 +1,36 @@
 # @astryxdesign/core
 
+# 0.7.26
+
+#### Fixes
+
+- Table column resize: a cancelled drag gives every resizable column the sizes it had before the drag, its declared width and floor, a saved width, or an earlier resize's width, and keeps a width written during the drag, by the app or a keyboard resize. Before, a cancel cleared every resizable column's sizes, so the columns fell to equal automatic widths and lost their floors.
+- `useFocusTrap` no longer pulls focus back in when you click outside after pressing Tab or Shift+Tab on its only tab stop. Before, the press wrapped focus to the control that already had it, and the next outside click was treated as a Tab escape.
+- InputGroup: an entry that a grouped DateInput, TimeInput, or NumberInput rejects now shows its message below the group, with the three exceptions this note names, so that rejection is identified in text and not by color alone (WCAG 2.2 1.4.1 Use of Color and 3.3.1 Error Identification). Before, a rejection inside an InputGroup set `aria-invalid` and was announced through the field's hidden alert; a sighted person saw at most a change of color, and no text. Now the group's status area shows the rejection's message as an `error` status: the row reflects `data-status="error"`, the row and each grouped input are described by the message, and the status announces it in place of the field's alert. Exception one: when more than one grouped field holds a rejection, only the first one in the group shows its message; each other one still sets `aria-invalid`, and its own alert announces it unless the status already announced it. When the first one clears, the status shows the next message and announces it, unless its words are the same. Exception two: a group `error` status with a message still shows in place of the field's message, and a rejection that starts under it is announced through the field's alert. A group `warning` or `success` status, or an `error` status without a message, no longer stays shown while a rejection stands: the rejection's message shows in its place and the group's own status returns when the rejection clears. Exception three: a grouped field's own `status` prop behaves as before, so where its `error` status with a message replaces the field's message in a standalone field, the group shows no message for that rejection. InputGroup's props, types, and exports do not change. No app code changes are needed.
+- RadioList: in a group with no value, a mouse, pen or touch press on an option's radio keeps focus on that radio. Before, a press on the radio of an option other than the first or last moved focus to the first option, which scrolled a long list back to the top and lost the press's click, so nothing was selected. Keyboard entry into an unselected group still lands on the first option, or the last on Shift+Tab.
+- TabList: a theme's tab padding written as a `padding` shorthand whose left and right match now sets the tab's selected indicator inset and TabList's edge inset, as `paddingInline` already did. A tab padding set only in a dark or light block now also sets TabList's edge inset in that mode; it already set the tab's own indicator. So under an outset value or `bleed`, the first and last labels reach the content line when the host's padding is at least that inset. A `paddingLeft` or `paddingRight`, or a shorthand whose left and right differ, still does not set them, and it clears what an earlier padding in the same block gave them. In another block, such as a dark-mode or selected-state block, the stop keeps the inset the theme's other padding gives it.
+
+#### Documentation
+
+- ListInput: the anatomy names the group that carries the `list-input` theming target, and the reorder handle entry says the handle can start the record and can always show, as the `reorderable` prop already allows.
+- TableHeader: the docs say to mark the header row `isHeaderRow`, so it takes no body-row stripe or hover.
+
+#### Other Changes
+
+- Under a theme with `reducedMotion: 'always'`, a press no longer scales Button or the Selector, MultiSelector and ComplexSelector triggers, and the TopNavMegaMenu panel no longer rises as it opens. No theme can set that option yet, so this changes nothing for anyone today.
+- Tab, TabMenu and TabList's edge treatment read one internal default tab inset instead of three copies of it. Nothing renders differently.
+- `useMediaQuery` reads the theme's reduced-motion signal, so once a theme can set `reducedMotion: 'always'`, a `(prefers-reduced-motion: reduce)` query matches under it, on the server too, and a `no-preference` query does not. No shipped theme sets it yet, so nothing changes for any app today.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @lumpen-mya
+- @nynexman4464
+
+---
+
 # 0.7.25
 
 #### New Features
