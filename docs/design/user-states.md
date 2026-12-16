@@ -46,7 +46,8 @@ deciding_specs: []
 ## User intent
 
 A pointer user holding or dragging an enabled control should receive immediate,
-consistent feedback on the surface being manipulated. The feedback must not imply
+consistent feedback on the surface being manipulated, and a pointer user moving
+over or pressing any surface should see it change, whatever paint it rests in. The feedback must not imply
 that a disabled control responded, and it must not erase a persistent selected
 surface.
 
@@ -64,6 +65,32 @@ surface.
   as UISegmentedControl's does (`component:SegmentedControl` FR14); under a fine
   primary pointer it stays unchanged. Its press timing follows `spec:AST-094`
   FR11.
+- **DR10 — Hover and press stay visible over every rest paint.** On every Core
+  surface that paints hover or a press (`architecture:press-feedback` INV2's
+  recipes), the state is a layer drawn over the surface's rest paint: its
+  fill, a stripe, a checked or selected fill, or an accent fill. It never
+  replaces that paint. The layer takes the rest paint's content colour: the
+  accent's content colour, `--color-on-accent`, over an accent fill, and the
+  surface's text colour over a surface. So a hover or a press lightens a dark
+  fill and darkens a light one. The layer changes the rest paint at least as
+  much as `--color-overlay-hover` and `--color-overlay-pressed` change the
+  default surface: about 1.1:1 for hover and 1.2:1 for press, rest against
+  state, in Core and the first-party themes. The TabList's menu trigger paints
+  the press layer, as a Tab does (DEC-4).
+
+  DR10 gap: on an enabled, editable, checked CheckboxList row, the checked
+  fill replaces the hover layer, so hover changes the row by 1.00:1.
+  DR10 gap: on a striped Table, a row's hover replaces the stripe, so in
+  Butter's light mode a striped row changes by 1.03:1 under the pointer.
+  DR10 gap: a primary Button's press layer uses the page's overlay colour
+  over the accent, so where the accent is near-black or near-white (Neutral,
+  Butter's dark mode) a press changes the button by 1.00:1 to 1.03:1, and
+  under a coarse pointer or Reduce Motion no press scale shows it either.
+  DR10 gap: a Slider thumb's press layer uses the page's overlay colour over
+  the accent, so a held thumb changes by 1.02:1 to 1.06:1 in Neutral and in
+  Butter's dark mode.
+  DR10 gap: the TabList's menu trigger has a hover layer and no press layer,
+  so a press shows its hover look.
 
 ## Anatomy and hierarchy
 
@@ -71,6 +98,7 @@ surface.
 | --------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------- |
 | interaction target          | Receives the pointer hold or drag        | Owns or controls the paint surface named in the matrix                           |
 | pressed overlay             | Confirms the active manipulation         | Composes over the existing fill without replacing content or persistent state    |
+| hover layer                 | Shows what the pointer is over           | Composes over the rest paint in its content colour, never replacing it (DR10)    |
 | persistent selected surface | Communicates an already-selected segment | Takes no pressed overlay during pointer hold; lifts under the touch presentation |
 
 ## State representation
@@ -86,8 +114,8 @@ surface.
 | RadioList        | Indicator paints `--color-overlay-pressed`                                                                                           | Indicator remains unchanged and selection does not change      |
 | SegmentedControl | An unselected item paints `--color-overlay-pressed`; the selected item keeps its raised surface, lifted under the touch presentation | Item surface remains unchanged and selection does not change   |
 
-This table is the complete current claim. It does not approve pressed treatment
-for other components or settle their state design.
+This table is the complete current claim for which part of these components
+paints a press. Every other surface that paints hover or a press follows DR10.
 
 ## Responsive and input behavior
 
@@ -125,6 +153,13 @@ viewport, story IDs, hashes, and exact PR-head SHA in the
 `pressed-state-evidence` artifact. Generated evidence validates this record but
 is not a normative design asset.
 
+DR10 evidence: a Chromium check of each surface in the DR10 gap lines, a
+secondary Button, and an unchecked row, in Core and the first-party themes, in
+light and dark mode, sampling one pixel inside the surface away from text at
+rest, under the pointer, and held, and comparing each state with rest. A state
+below the default surface's change, or a hover or press that replaces the rest
+paint, fails.
+
 ## Component contract links
 
 The `components` frontmatter list is the machine-readable adoption matrix for
@@ -151,16 +186,38 @@ A tapped text field shows its focus look at once, without a fade, matching the w
 
 The device's primary pointer decides the timing, so Tab on a tablet with a hardware keyboard shows the focus look at once too.
 
+### DEC-4 — Hover and press are a layer in the rest paint's content colour
+
+**Reference:** `design:user-states/DEC-4`
+**Decider:** `<owner>`, `<date>`
+
+A person moving over or pressing a surface sees it respond whatever paint it
+rests in: a checked row, a striped row, a primary Button, or a Slider thumb.
+One rule covers every surface, so a new rest paint gets visible hover and press
+without its own decision. The layer takes the rest paint's content colour, so
+it moves a near-black or near-white fill away from where it rests, and it is
+at least as visible as on the default surface (DR10). The TabList's menu
+trigger paints the press layer as a Tab does, a new pressed state on its
+public `tab-menu` theme target.
+
+Rejected: a public state token for each rest paint, such as an accent hover
+and pressed colour, because every theme would then tune each pair, and a pair
+a theme leaves unset or mistunes loses the state again. Rejected: a fix in each
+component with no shared rule, because it leaves the primary Button and the
+Slider thumb without one, and each new rest paint repeats the gap.
+
 ## Open questions
 
-None for the bounded pressed-state decision or DEC-2. Hover, focus beyond
+None for the bounded pressed-state decision, DEC-2 or DEC-4. Focus beyond
 DEC-2, selection treatments outside the selected-segment exception, and adoption
-by other components remain outside this record's current claim.
+of the pressed matrix by other components remain outside this record's current
+claim.
 
 ## Content boundary
 
 This file defines the approved cross-component pressed-state intent and its
-bounded adoption matrix, and a tapped text field's focus timing (DEC-2).
+bounded adoption matrix, a tapped text field's focus timing (DEC-2), and how
+hover and press show over every rest paint (DR10, DEC-4).
 Component implementations own selectors and event mechanics; architecture
 records own interaction modality and token behavior; tests and CI artifacts own
 current conformance evidence.
