@@ -6,8 +6,7 @@
  *   props
  * @output Checks a row menu on a ListItem: it opens from the row's own `li`,
  *   so the list keeps `ul > li` with no wrapper, and a right click opens the
- *   row's menu. ContextMenu.test.tsx has the control: ContextMenu's wrapper
- *   puts a `div` between the list and its row.
+ *   row's menu.
  * @position Testing for List.tsx and ListItem.tsx with useContextMenu
  */
 
