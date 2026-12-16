@@ -129,7 +129,9 @@ Both publication paths live in `.github/workflows/release.yml`, because npm perm
 one trusted GitHub workflow per package.
 
 - **Stable:** explicit dispatch from the immutable `vX.Y.Z` tag with the exact
-  release branch, version, head, tag, and plan digest. It publishes `latest`.
+  release branch, version, head, tag, and plan digest. It publishes `latest`, and
+  only for the release identity listed in `.github/RELEASE_OWNERS` on `main` (as
+  both the actor and the triggering actor); a dry run needs no listed identity.
 - **Canary:** at most hourly from main's tip, or on demand from `main` (a
   dispatch with `channel: canary`). It publishes
   `<declared-version>-canary.g<short-sha>` to `canary` only while the declaration is

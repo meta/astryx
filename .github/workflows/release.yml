@@ -142,6 +142,38 @@ jobs:
         with:
           fetch-depth: 0
 
+      # A stable publish runs only for the release identity that main's
+      # .github/RELEASE_OWNERS names, as both the actor and the triggering
+      # actor (a re-run). The list is read from main, never from the tag being
+      # published, so a release branch cannot name its own publisher. A dry run
+      # publishes nothing, so anyone may run one.
+      - name: Require the release identity for a stable publish
+        env:
+          DRY_RUN: ${{ inputs.dry-run }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          set -eu
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run: it publishes nothing, so no release identity is needed."
+            exit 0
+          fi
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
+          OWNERS=$(git show origin/main:.github/RELEASE_OWNERS 2>/dev/null \
+            | sed -e 's/#.*//' -e 's/[[:space:]]//g' | tr 'A-Z' 'a-z' | grep -v '^$' || true)
+          if [ -z "$OWNERS" ]; then
+            echo "::error::main's .github/RELEASE_OWNERS names no release identity, so no stable release can publish."
+            exit 1
+          fi
+          for who in "$ACTOR" "$TRIGGERING_ACTOR"; do
+            login=$(printf '%s' "$who" | tr 'A-Z' 'a-z')
+            if ! printf '%s\n' "$OWNERS" | grep -Fxq -- "$login"; then
+              echo "::error::Only the release identity named in main's .github/RELEASE_OWNERS publishes a stable release; $who is not listed."
+              exit 1
+            fi
+          done
+          echo "Release identity: $ACTOR."
+
       - name: Validate marked release branch, tag commit, and plan
         env:
           RELEASE_BRANCH: ${{ inputs['release-branch'] }}
