@@ -61,8 +61,8 @@ record of its own that builds on this one.
   FR1 gap: on iOS and on Android, the package's core carries a host network
   layer, per-namespace HTTP state (cookie jar, URL cache, sessions, and
   request handler) with its cookie and cross-origin rules, and a host
-  capability gate, which belong to an add-on, and its storage modules and file
-  caches keep their data by the runtime's namespace.
+  capability gate, and its storage modules and file caches keep their data by
+  the runtime's namespace.
 
 - **FR2 — Outside data and behavior enter through plug-in points named for
   their purpose.**
@@ -189,4 +189,4 @@ widens one shared object.
 
 - **OQ1 — Which add-on or app holds the host network layer and capability
   gate?** (`human-api`) Options: the app that hosts those runtimes; or an
-  add-on that app uses.
+  add-on outside Astryx that app uses.
