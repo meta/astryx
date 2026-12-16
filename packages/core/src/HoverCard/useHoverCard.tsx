@@ -86,7 +86,7 @@ export type HoverCardFocusTrigger =
   | 'auto'
   | 'always'
   | 'none'
-  /** @deprecated Use `'none'`. `astryx upgrade` rewrites it (DEP-0020). */
+  /** @deprecated Use `'none'`. `astryx upgrade` rewrites it. */
   | 'never';
 
 /**
@@ -125,7 +125,7 @@ export interface HoverCardOptions {
    *   focusable when focus arrives
    * - `always`: focus on the trigger or anything inside it
    * - `none`: no focus opens it (for composite widgets). The deprecated
-   *   `never` does the same. `astryx upgrade` rewrites it (DEP-0020).
+   *   `never` does the same. `astryx upgrade` rewrites it.
    *
    * @default 'auto'
    */
@@ -136,7 +136,7 @@ export interface HoverCardOptions {
    * - `auto`: tap opens the card, unless the trigger performs an action of its
    *   own (a button, a link, a form control) — that tap belongs to the control
    * - `always`: tap always opens the card, even on a trigger that acts. The
-   *   deprecated `tap` does the same. `astryx upgrade` rewrites it (DEP-0020).
+   *   deprecated `tap` does the same. `astryx upgrade` rewrites it.
    * - `none`: touch never opens the card
    *
    * @default 'auto'

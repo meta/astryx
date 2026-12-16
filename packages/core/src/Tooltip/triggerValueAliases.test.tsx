@@ -7,7 +7,7 @@
  * @output Checks that `none` acts as `never` did, and that each deprecated
  *   alias still acts the same with no runtime warning (`always` is covered by
  *   the Tooltip and HoverCard touch suites):
- *   a deprecated value warns only through its type (spec:AST-017 FR29a)
+ *   a deprecated value warns only through its type
  * @position Compatibility tests for packages/core/src/Tooltip and
  *   packages/core/src/HoverCard
  */

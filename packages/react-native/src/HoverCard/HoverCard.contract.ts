@@ -29,19 +29,19 @@ export interface HoverCardCoreProps extends AstryxSharedBaseProps {
   delay?: number;
   /** Hide delay in milliseconds. */
   hideDelay?: number;
-  /** When focus should open the hover card. auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a roving-tabindex member opens when the arrow keys reach it. */
+  /** When focus should open the hover card. auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a roving-tabindex member opens when the arrow keys reach it. always opens on focus on the trigger or inside it; none opens on no focus (the deprecated never does the same; astryx upgrade rewrites it). */
   focusTrigger?:
     | 'auto'
     | 'always'
     | 'none'
-    /** @deprecated Use `'none'`. `astryx upgrade` rewrites it (DEP-0020). */
+    /** @deprecated Use `'none'`. `astryx upgrade` rewrites it. */
     | 'never';
-  /** What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; an aria-disabled control performs none, so a tap on it opens its reason. always opens on every tap (the deprecated tap, DEP-0020, does the same; astryx upgrade rewrites it). none never opens on touch. A tap-opened card is dismissed by a tap outside it. */
+  /** What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; an aria-disabled control performs none, so a tap on it opens its reason. always opens on every tap (the deprecated tap does the same; astryx upgrade rewrites it). none never opens on touch. A tap-opened card is dismissed by a tap outside it. */
   touchTrigger?:
     | 'auto'
     | 'always'
     | 'none'
-    /** @deprecated Use `'always'`. `astryx upgrade` rewrites it (DEP-0020). */
+    /** @deprecated Use `'always'`. `astryx upgrade` rewrites it. */
     | 'tap';
   /** Enables or disables the hover and focus triggers. */
   isEnabled?: boolean;

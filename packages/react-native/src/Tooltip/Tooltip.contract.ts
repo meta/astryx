@@ -27,19 +27,19 @@ export interface TooltipCoreProps extends AstryxSharedBaseProps {
   delay?: number;
   /** Hide delay in milliseconds. */
   hideDelay?: number;
-  /** Controls when focus events trigger the tooltip. */
+  /** When focus opens the tooltip: auto on a focusable trigger, judged when focus arrives; always on focus on the trigger or inside it; none on no focus (the deprecated never does the same; astryx upgrade rewrites it). */
   focusTrigger?:
     | 'auto'
     | 'always'
     | 'none'
-    /** @deprecated Use `'none'`. `astryx upgrade` rewrites it (DEP-0020). */
+    /** @deprecated Use `'none'`. `astryx upgrade` rewrites it. */
     | 'never';
-  /** What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; an aria-disabled control performs none, so a tap on it opens its reason. always opens on every tap, for a button whose only job is to reveal the tooltip (the deprecated tap, DEP-0020, does the same; astryx upgrade rewrites it); for an info icon, use InfoTip. none never opens on touch. */
+  /** What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; an aria-disabled control performs none, so a tap on it opens its reason. always opens on every tap, for a button whose only job is to reveal the tooltip (the deprecated tap does the same; astryx upgrade rewrites it); for an info icon, use InfoTip. none never opens on touch. */
   touchTrigger?:
     | 'auto'
     | 'always'
     | 'none'
-    /** @deprecated Use `'always'`. `astryx upgrade` rewrites it (DEP-0020). */
+    /** @deprecated Use `'always'`. `astryx upgrade` rewrites it. */
     | 'tap';
   /** Enables or disables the tooltip triggers. */
   isEnabled?: boolean;

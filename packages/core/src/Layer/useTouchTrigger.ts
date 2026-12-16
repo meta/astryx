@@ -78,7 +78,7 @@ export type LayerTouchTrigger =
   | 'auto'
   | 'always'
   | 'none'
-  /** @deprecated Use `'always'`. `astryx upgrade` rewrites it (DEP-0020). */
+  /** @deprecated Use `'always'`. `astryx upgrade` rewrites it. */
   | 'tap';
 
 /** A touch trigger value with its deprecated alias resolved. */
@@ -236,7 +236,11 @@ function isEditable(element: HTMLElement): boolean {
 }
 
 export interface UseTouchTriggerOptions {
-  /** How the layer should behave on a touch pointer. */
+  /**
+   * How the layer should behave on a touch pointer: `auto`, `always` or
+   * `none`. The deprecated `tap` does the same as `always`.
+   * `astryx upgrade` rewrites it.
+   */
   touchTrigger: LayerTouchTrigger;
 
   /** Whether the layer's triggers are live at all. */
