@@ -97,9 +97,9 @@ values only.
 FR2 gap: on Android, the React Native Button draws md at a fixed height
 whatever the element size.
 
-FR2 gap: in the React Native library, the navigation header, the tab bar, and
-the tab bar's bottom accessory draw their contents without Neutral's platform
-rules.
+FR2 gap: in the React Native library, the drawn navigation header, the stack's
+search row, and the tab bar's bottom accessory draw their contents without
+Neutral's platform rules.
 
 ## Theme-local role definitions
 
