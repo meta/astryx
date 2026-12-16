@@ -20,8 +20,10 @@ import {Spinner} from '@astryxdesign/core/Spinner';
 import {ToggleButton} from '@astryxdesign/core/ToggleButton';
 import type {ExampleEntry} from '../../generated/exampleRegistry';
 import {ExampleBlock} from '../component-detail/ExampleBlock';
-import type {LiveOrdersStep} from './foundations-examples/LiveOrders';
+import type {LiveOrdersStep} from './foundations-examples/LiveOrdersPreview';
 import type {OrderChartState} from './foundations-examples/OrderStates';
+import {exploreOrdersSource} from './exploreOrdersSource';
+import {orderStateSource} from './orderStateSource';
 
 const ExploreOrders = lazy(
   () => import('./foundations-examples/ExploreOrders'),
@@ -38,11 +40,13 @@ type Lesson = (typeof lessons)[number]['value'];
 
 export function LayoutDemoBlock({entry}: {entry: ExampleEntry}) {
   const [lesson, setLesson] = useState<Lesson>('selection');
+  const source = exploreOrdersSource(entry.source, lesson);
 
   return (
     <ExampleBlock
       componentName="Chart"
-      entry={entry}
+      entry={{...entry, source}}
+      previewWidth="min(520px, calc(100vw - 88px))"
       headerControls={
         <Selector
           label="Example"
@@ -81,11 +85,19 @@ const legendPositions = [
 export function LegendDemoBlock({entry}: {entry: ExampleEntry}) {
   const [position, setPosition] = useState<LegendPosition>('bottom');
   const [narrow, setNarrow] = useState(false);
+  const source = entry.source
+    .replace("position = 'bottom'", `position = '${position}'`)
+    .replace('narrow = false', `narrow = ${narrow}`);
 
   return (
     <ExampleBlock
       componentName="Chart"
-      entry={entry}
+      entry={{...entry, source}}
+      previewWidth={
+        narrow
+          ? 'min(260px, calc(100vw - 88px))'
+          : 'min(520px, calc(100vw - 88px))'
+      }
       headerControls={
         <HStack gap={4} wrap="wrap" vAlign="center" justify="end">
           <Selector
@@ -129,7 +141,9 @@ const OrderStates = lazy(() => import('./foundations-examples/OrderStates'));
 const LegendDirection = lazy(
   () => import('./foundations-examples/LegendDirection'),
 );
-const LiveOrders = lazy(() => import('./foundations-examples/LiveOrders'));
+const LiveOrdersPreview = lazy(
+  () => import('./foundations-examples/LiveOrdersPreview'),
+);
 
 type DemoProps = {entry: ExampleEntry};
 
@@ -137,11 +151,13 @@ function ChartDemo({
   entry,
   controls,
   children,
-}: DemoProps & {controls?: ReactNode; children: ReactNode}) {
+  width,
+}: DemoProps & {controls?: ReactNode; children: ReactNode; width: string}) {
   return (
     <ExampleBlock
       componentName="Chart"
       entry={entry}
+      previewWidth={width}
       headerControls={controls}
       preview={<Suspense fallback={<Spinner size="md" />}>{children}</Suspense>}
     />
@@ -150,7 +166,7 @@ function ChartDemo({
 
 export function ProductSeriesDemoBlock({entry}: DemoProps) {
   return (
-    <ChartDemo entry={entry}>
+    <ChartDemo entry={entry} width="min(560px, calc(100vw - 88px))">
       <ProductSeries />
     </ChartDemo>
   );
@@ -167,9 +183,12 @@ const states: OrderChartState[] = [
 
 export function OrderStatesDemoBlock({entry}: DemoProps) {
   const [state, setState] = useState<OrderChartState>('Initial loading');
+  const source = orderStateSource(state);
+
   return (
     <ChartDemo
-      entry={entry}
+      entry={{...entry, source}}
+      width="min(560px, calc(100vw - 80px))"
       controls={
         <Selector
           label="Preview state"
@@ -199,9 +218,14 @@ export function OrderStatesDemoBlock({entry}: DemoProps) {
 export function LegendDirectionDemoBlock({entry}: DemoProps) {
   const [rtl, setRtl] = useState(false);
   const [end, setEnd] = useState(false);
+  const source = entry.source
+    .replace('rtl = false', `rtl = ${rtl}`)
+    .replace('end = false', `end = ${end}`);
+
   return (
     <ChartDemo
-      entry={entry}
+      entry={{...entry, source}}
+      width="min(540px, calc(100vw - 80px))"
       controls={
         <HStack gap={4} wrap="wrap" vAlign="center" justify="end">
           <Selector
@@ -242,6 +266,7 @@ export function LiveOrdersDemoBlock({entry}: DemoProps) {
   return (
     <ChartDemo
       entry={entry}
+      width="min(520px, calc(100vw - 88px))"
       controls={
         <Button
           label={step === 2 ? 'Start over' : 'Simulate update'}
@@ -252,7 +277,7 @@ export function LiveOrdersDemoBlock({entry}: DemoProps) {
           }
         />
       }>
-      <LiveOrders step={step} />
+      <LiveOrdersPreview step={step} />
     </ChartDemo>
   );
 }

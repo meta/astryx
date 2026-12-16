@@ -7,6 +7,7 @@ import {lazy, Suspense} from 'react';
 import {Card} from '@astryxdesign/core/Card';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {VStack} from '@astryxdesign/core/Layout';
+import {ComponentPreviewTheme} from '../component-detail/ComponentPreviewTheme';
 import {ExampleBlock} from '../component-detail/ExampleBlock';
 import {chartTypeExamples} from './chart-types-examples/examples';
 import {AnchorRedirect} from './AnchorRedirect';
@@ -53,6 +54,7 @@ const layoutExamples = {
   'Zero vs. missing': {
     section: 'guidelines-data-content',
     anchorId: 'zero-and-missing-orders',
+    previewWidth: 'min(520px, calc(100vw - 80px))',
     description:
       'Tuesday recorded zero orders. Wednesday has no report, so it is shown as missing, not zero.',
     load: () => import('./foundations-examples/OrderValues'),
@@ -74,20 +76,22 @@ const layoutExamples = {
   'Inspect orders': {
     section: 'guidelines-interactions',
     anchorId: 'inspect-orders-by-channel',
+    previewWidth: 'min(540px, calc(100vw - 80px))',
     description:
-      'To see how many orders came from each sales channel on a given day, hover over that day’s bars with a mouse, press Tab to focus them with a keyboard, or tap them on a touchscreen. This shows the counts without filtering the chart.',
+      'Hover over a day’s bars to see the Online and In-store counts without filtering the chart. Screen readers can read the same counts in the chart’s built-in data table.',
     load: () => import('./foundations-examples/InspectOrders'),
   },
   'Explore orders': {
     section: 'guidelines-interactions',
     anchorId: 'explore-orders',
     description:
-      'Use the dropdown in the card header to switch between four ways to explore the same orders. Open View order counts for exact values in the current view.',
+      'Use the dropdown in the card header to switch between four ways to explore the same orders. Hover over the chart for exact counts; the built-in data table provides those counts to screen readers.',
     load: () => import('./foundations-examples/ExploreOrders'),
   },
   'Zoom range': {
     section: 'guidelines-interactions',
     anchorId: 'zoom-range',
+    previewWidth: 'min(520px, calc(100vw - 88px))',
     description:
       'Use Zoom in or Zoom out to change the dates shown without changing the full-week total. Select Reset to see the whole week again.',
     load: () => import('./foundations-examples/OrderRange'),
@@ -215,13 +219,17 @@ export function ReferenceDocView({
               />
             )}
             {section.id === 'anatomy' && (
-              <Card id="annotated-chart">
-                <VStack gap={3} hAlign="center" padding={4}>
-                  <Suspense fallback={null}>
-                    <ChartAnatomy />
-                  </Suspense>
-                </VStack>
-              </Card>
+              <ComponentPreviewTheme>
+                <Card id="annotated-chart">
+                  <VStack gap={3} hAlign="center" padding={4}>
+                    <VStack width="min(540px, 100%)">
+                      <Suspense fallback={null}>
+                        <ChartAnatomy />
+                      </Suspense>
+                    </VStack>
+                  </VStack>
+                </Card>
+              </ComponentPreviewTheme>
             )}
             {section.content.map((block, blockIndex) => {
               const chartType =
@@ -234,6 +242,8 @@ export function ReferenceDocView({
                     key={blockIndex}
                     componentName="Chart"
                     showDescription={Boolean(chartType.description)}
+                    showTitle={false}
+                    previewWidth="min(540px, calc(100vw - 88px))"
                     entry={{
                       anchorId: chartType.anchorId,
                       name: block.label ?? '',
@@ -281,6 +291,12 @@ export function ReferenceDocView({
                     key={blockIndex}
                     componentName="Chart"
                     entry={entry}
+                    previewWidth={
+                      'previewWidth' in example &&
+                      typeof example.previewWidth === 'string'
+                        ? example.previewWidth
+                        : undefined
+                    }
                   />
                 );
               }
@@ -293,6 +309,7 @@ export function ReferenceDocView({
                   <ExampleBlock
                     key={blockIndex}
                     componentName="Chart"
+                    previewWidth="min(560px, calc(100vw - 88px))"
                     entry={{
                       anchorId: 'compare-related-charts',
                       name: block.label,

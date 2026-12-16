@@ -5,49 +5,53 @@
 import {bar, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';
 import {VStack} from '@astryxdesign/core/Layout';
 
-const weeks = ['Jun 1', 'Jun 8', 'Jun 15', 'Jun 22'];
+const data = [
+  {week: 'Jun 1', west: 390, east: 210, responseTime: 120},
+  {week: 'Jun 8', west: 470, east: 240, responseTime: 155},
+  {week: 'Jun 15', west: 430, east: 290, responseTime: 140},
+  {week: 'Jun 22', west: 520, east: 260, responseTime: 125},
+];
 const panels = [
   {
     title: 'West · Checkout requests',
     unit: 'Requests per week',
-    values: [390, 470, 430, 520],
+    key: 'west',
     max: 600,
   },
   {
     title: 'East · Checkout requests',
     unit: 'Requests per week',
-    values: [210, 240, 290, 260],
+    key: 'east',
     max: 600,
   },
   {
     title: 'Checkout response time',
     unit: 'Median response time (ms)',
-    values: [120, 155, 140, 125],
+    key: 'responseTime',
     max: 200,
   },
 ];
 
 export default function RelatedCharts() {
   return (
-    <VStack gap={4} width="min(560px, calc(100vw - 88px))">
-      {panels.map(({title, unit, values, max}) => (
+    <VStack gap={4}>
+      {panels.map(({title, unit, key, max}) => (
         <Chart
           key={title}
           title={title}
           subtitle={unit}
-          data={weeks.map((week, index) => ({week, value: values[index]}))}
+          data={data}
           xKey="week"
           height={150}
-          margin={{left: 50, right: 16}}
           yDomain={[0, max]}
           grid={<ChartGrid horizontal />}
           axes={
             <>
               <ChartAxis position="bottom" />
-              <ChartAxis position="left" tickCount={3} />
+              <ChartAxis position="left" />
             </>
           }
-          series={[bar('value', {label: unit})]}
+          series={[bar(key, {label: unit})]}
           tooltip
         />
       ))}

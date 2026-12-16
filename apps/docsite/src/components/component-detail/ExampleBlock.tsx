@@ -68,9 +68,6 @@ const styles = stylex.create({
 /** Room for a focus ring inside the preview's scroll box, in px. */
 const FOCUS_RING_ROOM = 5;
 
-/** The width a recovered example takes: the preview box's content width. */
-const RECOVERED = {width: '100%'};
-
 /**
  * The example's root: a clean layout boundary, with no padding of its own
  * (the Card's padding is the example's only frame). Nothing the docs page or
@@ -79,17 +76,17 @@ const RECOVERED = {width: '100%'};
  */
 function ExampleLayoutRoot({
   children,
-  recovered,
+  width,
 }: {
   children: ReactNode;
-  recovered: boolean;
+  width?: string;
 }) {
   return (
     <LayoutAreaContext value={null}>
       <LayoutDividerContext value={null}>
         <div
           {...stylex.props(overlayPaddingReset.reset, styles.exampleRoot)}
-          style={recovered ? RECOVERED : undefined}>
+          style={width === undefined ? undefined : {width}}>
           {children}
         </div>
       </LayoutDividerContext>
@@ -101,10 +98,12 @@ function LivePreview({
   entry,
   componentName,
   preview,
+  previewWidth,
 }: {
   entry: ExampleEntry;
   componentName: string;
   preview?: ReactNode;
+  previewWidth?: string;
 }) {
   const [loaded, setLoaded] = useState<{
     entry: ExampleEntry;
@@ -176,7 +175,8 @@ function LivePreview({
         justifyContent: 'safe center',
       }}
       {...previewNavigationProps}>
-      <ExampleLayoutRoot recovered={recovered}>
+      <ExampleLayoutRoot
+        width={previewWidth ?? (recovered ? '100%' : undefined)}>
         {hasCustomPreview ? preview : Component && <Component />}
       </ExampleLayoutRoot>
     </div>
@@ -188,7 +188,10 @@ interface ExampleBlockProps {
   componentName: string;
   headerControls?: ReactNode;
   preview?: ReactNode;
+  /** Preview-only width, not included in the copyable source. */
+  previewWidth?: string;
   showDescription?: boolean;
+  showTitle?: boolean;
 }
 
 export function ExampleBlock({
@@ -196,18 +199,20 @@ export function ExampleBlock({
   componentName,
   headerControls,
   preview,
+  previewWidth,
   showDescription = true,
+  showTitle = true,
 }: ExampleBlockProps) {
   const [selectedTab, setTab] = useState<string>(
     showDescription ? 'description' : '',
   );
   const tab =
     !showDescription && selectedTab === 'description' ? '' : selectedTab;
-  const title = (
+  const title = showTitle ? (
     <Text type="body" weight="medium">
       {entry.name}
     </Text>
-  );
+  ) : null;
 
   return (
     <ExampleAnchor id={entry.anchorId}>
@@ -223,7 +228,7 @@ export function ExampleBlock({
                 wrap="wrap"
                 vAlign="center"
                 width="100%"
-                justify="between">
+                justify={showTitle ? 'between' : 'end'}>
                 {title}
                 <div {...stylex.props(styles.headerControls)}>
                   {headerControls}
@@ -236,6 +241,7 @@ export function ExampleBlock({
               entry={entry}
               componentName={componentName}
               preview={preview}
+              previewWidth={previewWidth}
             />
           </VStack>
           <Section variant="muted" padding={1} dividers={['top']}>

@@ -13,9 +13,11 @@ import {
   within,
 } from '@testing-library/react';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
+import ChartAnatomy from '../components/docs/foundations-examples/ChartAnatomy';
 import ExploreOrders from '../components/docs/foundations-examples/ExploreOrders';
 import OrderStates from '../components/docs/foundations-examples/OrderStates';
 import OrderValues from '../components/docs/foundations-examples/OrderValues';
+import ProductSeries from '../components/docs/foundations-examples/ProductSeries';
 
 // Vitest does not run the docsite's StyleX transform. Astryx imports use the
 // built packages; browser tests cover painted output and keyboard input.
@@ -55,9 +57,83 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('renders zero and no report as separate exact values', () => {
+it('keeps the product chart to the three leaders and the Other total', () => {
+  render(<ProductSeries />);
+  act(() => {
+    observedSizes.forEach(notify => notify());
+  });
+
+  const legend = screen.getByRole('list', {name: /legend/i});
+  expect(
+    within(legend)
+      .getAllByRole('listitem')
+      .map(item => item.textContent),
+  ).toEqual(['Sneakers', 'Jackets', 'Bags', 'Other (7 products)']);
+  const table = screen.getByRole('table', {name: /Monthly product sales/i});
+  expect(
+    within(table).getByRole('row', {name: 'Apr 420 360 260 228'}),
+  ).toBeInTheDocument();
+  expect(
+    within(table).getByRole('row', {name: 'May 390 330 300 238'}),
+  ).toBeInTheDocument();
+  expect(
+    within(table).getByRole('row', {name: 'Jun 510 370 310 210'}),
+  ).toBeInTheDocument();
+});
+
+it('shows the Anatomy example with the chart legend and labeled target', () => {
+  const {container} = render(<ChartAnatomy />);
+  act(() => {
+    observedSizes.forEach(notify => notify());
+  });
+
+  const chart = screen.getByRole('img', {
+    name: 'Weekly orders by sales channel',
+  });
+  expect(chart).toHaveAccessibleDescription(
+    'June 1–28 · Weekly target: 80 orders per channel',
+  );
+  expect(within(chart).getByText('Target: 80 orders')).toBeInTheDocument();
+  const annotations = container.querySelector(
+    'svg[aria-hidden="true"][pointer-events="none"]',
+  );
+  expect(annotations).toBeInTheDocument();
+  expect(annotations?.querySelectorAll('circle')).toHaveLength(7);
+  expect(
+    [...(annotations?.querySelectorAll('text') ?? [])].map(
+      item => item.textContent,
+    ),
+  ).toEqual(['1', '2', '5', '3', '4', '7', '8']);
+  const markerX = (number: string) =>
+    Array.from(annotations?.querySelectorAll('text') ?? [])
+      .find(label => label.textContent === number)
+      ?.parentElement?.querySelector('circle')
+      ?.getAttribute('cx');
+  expect(markerX('8')).toBeDefined();
+  expect(markerX('8')).toBe(markerX('1'));
+  expect(markerX('8')).toBe(markerX('2'));
+  expect(markerX('8')).toBe(markerX('5'));
+  const legend = screen.getByRole('list', {name: /legend/i});
+  expect(
+    within(legend)
+      .getAllByRole('listitem')
+      .map(item => item.textContent),
+  ).toEqual(['Online', 'In-store']);
+  expect(
+    within(
+      screen.getByRole('table', {name: /weekly orders by sales channel/i}),
+    ).getByRole('row', {name: 'Jun 15 66 45'}),
+  ).toBeInTheDocument();
+});
+
+it('keeps zero and no report distinct in the chart and its built-in data table', () => {
   render(<OrderValues />);
-  const table = screen.getByRole('table', {name: 'Daily order counts'});
+  act(() => observedSizes.forEach(notify => notify()));
+  expect(
+    screen.getByRole('img', {name: 'Daily orders'}),
+  ).toHaveAccessibleDescription('Tuesday: 0 orders · Wednesday: no report');
+  const table = screen.getByRole('table', {name: /Daily orders/});
+  expect(screen.getAllByRole('table')).toEqual([table]);
   expect(within(table).getByRole('row', {name: 'Tue 0'})).toBeInTheDocument();
   expect(
     within(table).getByRole('row', {name: 'Wed No report'}),
@@ -108,6 +184,7 @@ it.each(['selection', 'filter', 'drill'] as const)(
       observedSizes.forEach(notify => notify());
     });
 
+    expect(screen.getByRole('button', {name: 'Filters'})).toBeInTheDocument();
     const chart = screen.getByRole('img', {name: /Online.*In-store/});
     const bars = chart.querySelectorAll('g[clip-path] > g');
     expect(bars).toHaveLength(2);
@@ -132,24 +209,23 @@ it.each(['selection', 'filter', 'drill'] as const)(
   },
 );
 
-it('exposes exact counts on demand and drops only the toggled channel', () => {
+it('keeps hidden channels operable and updates the built-in data table', () => {
   render(<ExploreOrders lesson="legend" />);
-  const disclose = screen.getByRole('button', {name: 'View order counts'});
-  expect(disclose).toHaveAttribute('aria-expanded', 'false');
-  fireEvent.click(disclose);
-  expect(disclose).toHaveAttribute('aria-expanded', 'true');
-  const table = screen.getByRole('table', {name: 'Order counts · West'});
+  act(() => observedSizes.forEach(notify => notify()));
+  const table = screen.getByRole('table', {name: /Weekly orders/});
+  expect(
+    screen.queryByRole('button', {name: 'View order counts'}),
+  ).not.toBeInTheDocument();
   expect(
     within(table).getByRole('row', {name: 'Jun 1–7 148 98'}),
   ).toBeInTheDocument();
 
-  const online = screen.getByRole('button', {name: 'Online', pressed: true});
+  const online = screen.getByRole('button', {name: 'Online'});
+  expect(online).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(online);
   expect(online).toHaveAttribute('aria-pressed', 'false');
+  expect(online.querySelector('s')).toHaveTextContent('Online');
   expect(online).toBeEnabled();
-  expect(
-    within(table).queryByRole('columnheader', {name: 'Online'}),
-  ).not.toBeInTheDocument();
   expect(
     within(table).getByRole('row', {name: 'Jun 1–7 98'}),
   ).toBeInTheDocument();

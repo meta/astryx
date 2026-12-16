@@ -34,8 +34,6 @@ export const chartTypeExamples: Partial<Record<string, ChartTypeExample>> = {
   'Orders by channel and year': {
     section: 'bar-charts',
     anchorId: 'example-grouped-stacked-bar-chart',
-    description:
-      'Jacket orders stayed at 80 in both years, but online orders rose from 34 to 54 while in-store orders fell. Online orders sit at the bottom of each stack.',
     load: () => import('./GroupedStackedBarChart'),
   },
   'Weekly online orders': {
@@ -78,7 +76,7 @@ export const chartTypeExamples: Partial<Record<string, ChartTypeExample>> = {
     section: 'combining-marks',
     anchorId: 'example-reference-chart',
     description:
-      'The dashed purple line marks the 60-order target. The shaded band shows the near-target range of 55 to 65 orders.',
+      'The dashed line marks the 60-order target. The shaded band shows the near-target range of 55 to 65 orders.',
     load: () => import('./ReferenceChart'),
   },
   'Product views and orders': {

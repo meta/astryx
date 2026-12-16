@@ -7,9 +7,9 @@ import {
   ChartAxis,
   ChartGrid,
   bar,
+  currency,
   useChartColors,
 } from '@astryxdesign/charts';
-import {VStack} from '@astryxdesign/core/Layout';
 
 const data = [
   {month: 'Jan', profit: -12_000},
@@ -19,43 +19,40 @@ const data = [
   {month: 'May', profit: 12_000},
 ];
 
-function formatDollars(value: number) {
-  if (value === 0) {
-    return '$0';
-  }
-  return `${value < 0 ? '−' : '+'}$${Math.abs(value) / 1_000}k`;
-}
+const formatDollars = currency();
 
 export default function DivergingBarChart() {
   const {positive, negative} = useChartColors().semantic;
+  const series = [
+    bar('profit', {
+      label: 'Profit or loss',
+      color: datum => (Number(datum.profit) < 0 ? negative : positive),
+      formatValue: formatDollars,
+    }),
+  ];
   return (
-    <VStack width="min(540px, calc(100vw - 88px))">
-      <Chart
-        title="Monthly profit and loss"
-        subtitle="Illustrative data · US dollars"
-        data={data}
-        xKey="month"
-        height={220}
-        yDomain={[-20_000, 20_000]}
-        grid={<ChartGrid horizontal />}
-        axes={
-          <>
-            <ChartAxis
-              position="left"
-              formatTick={value => formatDollars(Number(value))}
-            />
-            <ChartAxis position="bottom" />
-          </>
-        }
-        tooltip
-        series={[
-          bar('profit', {
-            label: 'Profit or loss',
-            color: datum => (Number(datum.profit) < 0 ? negative : positive),
-            formatValue: value => formatDollars(Number(value)),
-          }),
-        ]}
-      />
-    </VStack>
+    <Chart
+      title="Monthly profit and loss"
+      subtitle="Illustrative data · US dollars"
+      data={data}
+      xKey="month"
+      height={220}
+      yDomain={[-20_000, 20_000]}
+      grid={<ChartGrid horizontal />}
+      axes={
+        <>
+          <ChartAxis position="left" formatTick={formatDollars} />
+          <ChartAxis position="bottom" />
+        </>
+      }
+      legend={{
+        items: [
+          {label: 'Profit', color: positive, type: 'bar'},
+          {label: 'Loss', color: negative, type: 'bar'},
+        ],
+      }}
+      tooltip
+      series={series}
+    />
   );
 }

@@ -1,5 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import {readdirSync, readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {
   docAnchorRedirects,
@@ -409,6 +410,70 @@ describe('route resolution', () => {
     expect(hrefs).toContain(
       '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
     );
+  });
+
+  it('serves the live Chart types examples as Code tab source', () => {
+    const directory = new URL(
+      '../components/docs/chart-types-examples/',
+      import.meta.url,
+    );
+    const sourceByTitle = new Map<string, string>();
+    for (const file of readdirSync(directory).filter(name =>
+      name.endsWith('.tsx'),
+    )) {
+      const source = readFileSync(new URL(file, directory), 'utf8');
+      const title = source.match(/\btitle="([^"]+)"/)?.[1];
+      if (!title || sourceByTitle.has(title)) {
+        throw new Error(`Expected a unique chart title in ${file}`);
+      }
+      sourceByTitle.set(title, source.replace(/^\/\/[^\n]*\n\n/, '').trimEnd());
+    }
+    const sections =
+      pageBySlug.get('visualization-chart-types')?.sections ?? [];
+    const snippets = sections.flatMap(section =>
+      section.content.filter(block => block.type === 'code'),
+    );
+    expect(snippets).toHaveLength(sourceByTitle.size);
+    for (const {label, code} of snippets) {
+      expect(code, label).toBe(sourceByTitle.get(label ?? ''));
+    }
+  });
+
+  it('keeps each Layout and interactions Code snippet in sync with its preview', () => {
+    const files = {
+      'Legend placement': 'LegendLayout',
+      'Compare related charts': 'RelatedCharts',
+      'Keep product series consistent': 'ProductSeries',
+      'Zero vs. missing': 'OrderValues',
+      'Chart states': 'OrderStates',
+      'Keep a selection as data updates': 'LiveOrders',
+      'Inspect orders': 'InspectOrders',
+      'Explore orders': 'ExploreOrders',
+      'Zoom range': 'OrderRange',
+      'Legend direction': 'LegendDirection',
+    };
+    const sections =
+      pageBySlug.get('visualization-layout-and-interactions')?.sections ?? [];
+    const snippets = sections.flatMap(section =>
+      section.content.filter(block => block.type === 'code'),
+    );
+    expect(snippets.map(({label}) => label)).toEqual(Object.keys(files));
+    for (const [label, file] of Object.entries(files)) {
+      const source = readFileSync(
+        new URL(
+          `../components/docs/foundations-examples/${file}.tsx`,
+          import.meta.url,
+        ),
+        'utf8',
+      )
+        .replace(/^\/\/[^\n]*\n\n/, '')
+        .replace(/('use client';\n\n)\/\*\*\n \* @file[\s\S]*?\*\/\n\n/, '$1')
+        .trimEnd();
+      expect(snippets.find(block => block.label === label)?.code, label).toBe(
+        source,
+      );
+      expect(source, label).not.toContain('100vw');
+    }
   });
 
   it('opens the choose-a-chart and chart-anatomy guides on the data visualization page, from their old slugs and anchors too', () => {
