@@ -164,7 +164,6 @@
     "!platform/android/src/test",
     "!platform/android/src/*/test",
     "!platform/android/src/androidTest",
-    "platform/resources/",
     "platform/include/",
     "platform/common/",
     "!platform/common/**/tests",
