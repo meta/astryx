@@ -66,12 +66,18 @@ export function validateReleasePlan(plan, currentManifest, failures = []) {
 /**
  * The pixelmatch threshold for a story: the value of the first
  * `storyThresholds` pattern that names it (a story id, or a prefix ending in
- * `*`), else `fallback`.
+ * `*`, the `excludeStories` grammar), else `fallback`.
  * @param {string} storyId
  * @param {Record<string, number>} storyThresholds
  * @param {number} fallback
  */
 export function thresholdFor(storyId, storyThresholds, fallback) {
+  for (const [rule, threshold] of Object.entries(storyThresholds ?? {})) {
+    const matches = rule.endsWith('*')
+      ? storyId.startsWith(rule.slice(0, -1))
+      : storyId === rule;
+    if (matches) return threshold;
+  }
   return fallback;
 }
 
@@ -112,6 +118,7 @@ function comparePartition(workerData) {
  * @param {object} options.currentManifest
  * @param {string} options.diffDir - where diff PNGs are written
  * @param {number} options.threshold - pixelmatch per-pixel colour threshold
+ * @param {Record<string, number>} [options.storyThresholds] - a tighter threshold for the stories each pattern names (thresholdFor)
  * @param {number} options.maxDiffPixels - pixels allowed to differ before a shot counts as changed
  * @param {number} [options.concurrency] - bounded CPU workers for PNG decoding and pixel comparison
  * @returns {Promise<{changes: Change[], added: string[], removed: string[], unchanged: string[]}>}
@@ -123,6 +130,7 @@ export async function compareCaptures({
   currentManifest,
   diffDir,
   threshold,
+  storyThresholds = {},
   maxDiffPixels,
   concurrency = 2,
 }) {
@@ -145,6 +153,16 @@ export async function compareCaptures({
     else pixelKeys.push(key);
   }
 
+  const thresholds = Object.fromEntries(
+    pixelKeys.map(key => [
+      key,
+      thresholdFor(
+        currentManifest.shots[key].storyId ?? '',
+        storyThresholds,
+        threshold,
+      ),
+    ]),
+  );
   const workerResults = (
     await Promise.all(
       partitionComparisonKeys(pixelKeys, concurrency).map(keys =>
@@ -154,6 +172,7 @@ export async function compareCaptures({
           currentDir,
           diffDir,
           threshold,
+          thresholds,
           maxDiffPixels,
         }),
       ),

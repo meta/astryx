@@ -25,6 +25,12 @@
   "$compareConcurrency": "PNG decoding and pixel comparison run on two CPU workers after browser capture closes.",
   "compareConcurrency": 2,
   "threshold": 0.1,
+  "$storyThresholds": "A tighter pixelmatch threshold for the stories each pattern names (a story id, or a prefix ending in *); the first match wins, and every other story keeps threshold. 0.1 lets a recolour of up to about 26 grey levels through as unchanged; 0.02 reports one of about 5. These stories render theme colours, where such a recolour is the change under review.",
+  "storyThresholds": {
+    "core-themes-*": 0.02,
+    "core-theme-motion-tempo--*": 0.02,
+    "core-card--theme-added-variant": 0.02
+  },
   "maxDiffPixels": 0,
   "excludeStories": {
     "lab-chartstreamgl--*": "Streams live data on a setInterval; every frame is a different chart.",
