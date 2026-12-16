@@ -82,7 +82,10 @@ function FoundationsTabs({
       ? 'color-sets-multi-hue-ramps'
       : savedHash === 'color-sets-heatmap'
         ? 'color-sets-online-orders-by-day-and-time-of-day'
-        : undefined;
+        : savedHash === 'chart-styling-daily-share-prices' ||
+            savedHash === 'color-sets-compare-spending-with-budget'
+          ? 'color-sets-daily-share-prices'
+          : undefined;
   const stylingHash = legacyHash ?? `chart-styling-${savedHash}`;
   const hash =
     requested === 'tokens' &&

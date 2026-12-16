@@ -3,6 +3,7 @@
 'use client';
 
 import {Fragment, type ComponentType} from 'react';
+import dynamic from 'next/dynamic';
 import {VStack} from '@astryxdesign/core/Layout';
 import type {DocSection} from '../../generated/docsRegistry';
 import {ExampleBlock} from '../component-detail/ExampleBlock';
@@ -10,30 +11,57 @@ import {AnchorHeading} from './AnchorHeading';
 import {ContentBlockRenderer} from './ContentBlockRenderer';
 import {buildOutline, normalizeHeadingLevel} from './docOutline';
 
-const exampleLoaders: Record<string, () => Promise<{default: ComponentType}>> =
-  {
-    'Chart styling in practice': () =>
-      import('./foundations-examples/ChartStyling'),
-    'Compare revenue and costs': () => import('./FoundationsRevenueExample'),
-    'Sequential colors by age': () =>
-      import('./foundations-examples/UsageTiers'),
-    'Compare spending with budget': () =>
-      import('./foundations-examples/DivergingTarget'),
-    'Daily share prices': () =>
-      import('./foundations-examples/SharePriceCandlestick'),
-    'Online orders by day and time of day': () =>
-      import('./foundations-examples/Heatmap'),
-  };
+const examples = {
+  'Chart styling in practice': {
+    load: () => import('./foundations-examples/ChartStyling'),
+    Preview: dynamic(() => import('./foundations-examples/ChartStyling')),
+  },
+  'Compare revenue and costs': {
+    load: () => import('./FoundationsRevenueExample'),
+    Preview: dynamic(() => import('./FoundationsRevenueExample')),
+  },
+  'Sequential colors by response time': {
+    load: () => import('./foundations-examples/ResponseTimeDistribution'),
+    Preview: dynamic(
+      () => import('./foundations-examples/ResponseTimeDistribution'),
+    ),
+  },
+  'Daily share prices': {
+    load: () => import('./foundations-examples/SharePriceCandlestick'),
+    Preview: dynamic(
+      () => import('./foundations-examples/SharePriceCandlestick'),
+    ),
+  },
+  'Online orders by day and time of day': {
+    load: () => import('./foundations-examples/Heatmap'),
+    Preview: dynamic(() => import('./foundations-examples/HeatmapPreview')),
+  },
+} satisfies Record<
+  string,
+  {load: () => Promise<{default: ComponentType}>; Preview: ComponentType}
+>;
+
+// The guide owns preview sizing; copied examples fit their own containers.
+const previewWidths: Record<string, string> = {
+  'Chart styling in practice': 'min(560px, calc(100vw - 72px))',
+  'Compare revenue and costs': 'min(400px, calc(100vw - 64px))',
+  'Sequential colors by response time': 'min(640px, calc(100vw - 72px))',
+  'Daily share prices': 'min(640px, calc(100vw - 72px))',
+  'Online orders by day and time of day': 'min(560px, calc(100vw - 72px))',
+};
+
+function isExampleTitle(
+  title: string | undefined,
+): title is keyof typeof examples {
+  return title !== undefined && Object.hasOwn(examples, title);
+}
 
 function isExampleCode(
   block: DocSection['content'][number] | undefined,
   title?: string,
 ) {
   return (
-    block?.type === 'code' &&
-    block.label === title &&
-    title !== undefined &&
-    Object.hasOwn(exampleLoaders, title)
+    block?.type === 'code' && block.label === title && isExampleTitle(title)
   );
 }
 
@@ -59,18 +87,21 @@ export function FoundationsColorSets({
     const previous = section.content[index - 1];
     const next = section.content[index + 1];
     if (block.type === 'heading' && anchor) {
-      if (block.text && isExampleCode(next, block.text)) {
+      if (isExampleTitle(block.text) && isExampleCode(next, block.text)) {
+        const {load, Preview} = examples[block.text];
         return (
           <ExampleBlock
             key={index}
             componentName="Chart"
+            preview={<Preview />}
+            previewWidth={previewWidths[block.text]}
             entry={{
               anchorId: anchor,
               name: block.text,
               description: section.content[index + 2]?.text ?? '',
               source: next?.code ?? '',
               registryItemPath: null,
-              load: exampleLoaders[block.text],
+              load,
             }}
           />
         );
