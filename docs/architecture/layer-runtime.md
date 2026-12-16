@@ -565,7 +565,8 @@ layers use Layer rendering without joining Escape/platform dismissal.
   box (`placeAfresh` in `Layer/useLayer.tsx`), after a `scrollend` or a 150 ms
   still timer; for a layer that keeps its
   anchor clear whose anchor is out of view, it runs the cover check, which
-  reads the anchor's and the layer's boxes (`keepAnchorClear`).
+  reads the anchor's and the layer's boxes (`keepAnchorClear`). With nothing
+  at a scroll stop, in Chrome 134 to 158, a layer that the gutter holds at the viewport edge when a scroll starts can stay partly cut off after the scroll stops, until it reopens; Chrome 159 keeps the clamp (`spec:AST-059` FR4 gap).
 - **INV13 — One exit copy per closing layer.** A layer's close plays on at most
   one exit copy, made by `placeLayerExitCopy`: drawn where the layer was drawn,
   inert, hidden from assistive technology, without ids, form names, or form
@@ -689,7 +690,8 @@ layers use Layer rendering without joining Escape/platform dismissal.
   layer's box and forces a layout (`placeAfresh` in
   `Layer/useLayer.tsx`), and the runtime reads the anchor's visibility, holds
   an out-of-view layer and runs the keep-clear cover check
-  (`keepAnchorClear`) instead of leaving them to CSS.
+  (`keepAnchorClear`) instead of leaving them to CSS. With nothing at a
+  scroll stop, in Chrome 134 to 158, a layer that the gutter holds at the viewport edge when a scroll starts can stay partly cut off after the scroll stops, until it reopens; Chrome 159 keeps the clamp (`spec:AST-059` FR4 gap).
 
 - **INV22 — A layer never inherits its trigger's press transform.** Press
   feedback scales only the trigger's own visual; a layer renders outside that
