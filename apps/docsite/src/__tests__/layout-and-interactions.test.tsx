@@ -82,7 +82,7 @@ it('keeps the product chart to the three leaders and the Other total', () => {
 });
 
 it('shows the Anatomy example with the chart legend and labeled target', () => {
-  render(<ChartAnatomy />);
+  const {container} = render(<ChartAnatomy />);
   act(() => {
     observedSizes.forEach(notify => notify());
   });
@@ -94,6 +94,16 @@ it('shows the Anatomy example with the chart legend and labeled target', () => {
     'June 1–28 · Weekly target: 80 orders per channel',
   );
   expect(within(chart).getByText('Target: 80 orders')).toBeInTheDocument();
+  const annotations = container.querySelector(
+    'svg[aria-hidden="true"][pointer-events="none"]',
+  );
+  expect(annotations).toBeInTheDocument();
+  expect(annotations?.querySelectorAll('circle')).toHaveLength(7);
+  expect(
+    [...(annotations?.querySelectorAll('text') ?? [])].map(
+      item => item.textContent,
+    ),
+  ).toEqual(['1', '2', '5', '3', '4', '7', '8']);
   const legend = screen.getByRole('list', {name: /legend/i});
   expect(
     within(legend)

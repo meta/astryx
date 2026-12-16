@@ -8,6 +8,7 @@
  * @position Live example in the Data visualization Anatomy guide.
  */
 
+import * as stylex from '@stylexjs/stylex';
 import {
   Chart,
   ChartAxis,
@@ -16,6 +17,14 @@ import {
   referenceLine,
   useChartColors,
 } from '@astryxdesign/charts';
+import {useRef} from 'react';
+import {AnatomyAnnotations} from './AnatomyAnnotations';
+
+const styles = stylex.create({
+  chart: {position: 'relative'},
+});
+
+const title = 'Weekly orders by sales channel';
 
 const data = [
   {week: 'Jun 1', online: 35, store: 23},
@@ -25,8 +34,10 @@ const data = [
 ];
 
 const target = 80;
+const subtitle = `June 1–28 · Weekly target: ${target} orders per channel`;
 
 export default function ChartAnatomy() {
+  const chartRef = useRef<HTMLDivElement>(null);
   const colors = useChartColors();
   const [online, store] = colors.categorical(2);
   const series = [
@@ -41,8 +52,10 @@ export default function ChartAnatomy() {
 
   return (
     <Chart
-      title="Weekly orders by sales channel"
-      subtitle={`June 1–28 · Weekly target: ${target} orders per channel`}
+      ref={chartRef}
+      xstyle={styles.chart}
+      title={title}
+      subtitle={subtitle}
       data={data}
       xKey="week"
       yDomain={[0, 100]}
@@ -56,7 +69,13 @@ export default function ChartAnatomy() {
       }
       legend
       tooltip
-      series={series}
-    />
+      series={series}>
+      <AnatomyAnnotations
+        hostRef={chartRef}
+        title={title}
+        subtitle={subtitle}
+        target={target}
+      />
+    </Chart>
   );
 }
