@@ -137,7 +137,6 @@ type FullNumberOptions = Pick<
   'minimumFractionDigits' | 'maximumFractionDigits'
 >;
 
-/** One cached standard-notation formatter per locale for these options. */
 function fullNumberFormats(
   options: FullNumberOptions,
 ): (locale: Locale | undefined) => Intl.NumberFormat {
@@ -204,12 +203,13 @@ export function fullNumber(options: FullNumberOptions = {}): {
   return format;
 }
 
-/**
- * Options for `currency()`. `compact: false` writes the full amount, and only
- * then do the fraction-digit options of `fullNumber()` apply.
- */
 type CurrencyOptions =
-  {compact?: true} | ({compact: false} & FullNumberOptions);
+  | {
+      compact?: true;
+      minimumFractionDigits?: never;
+      maximumFractionDigits?: never;
+    }
+  | ({compact: false} & FullNumberOptions);
 
 /**
  * Currency formatter factory. Returns a value format function.

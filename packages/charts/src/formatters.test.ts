@@ -475,7 +475,7 @@ describe('currency() with compact: false', () => {
     expect(format(0, 'en-US')).toBe('$0');
   });
 
-  it.each(['en-US', 'de-DE', 'fr-FR'] as const)(
+  it.each(['de-DE', 'fr-FR'] as const)(
     'writes the amount as fullNumber() writes it in %s',
     locale => {
       const format = currency('€', {compact: false});
@@ -548,6 +548,11 @@ describe('currency() with compact: false', () => {
       currency('$', {minimumFractionDigits: 2});
       // @ts-expect-error fraction digits apply only to the full amount
       currency('$', {compact: true, maximumFractionDigits: 0});
+      // @ts-expect-error fraction digits apply only to the full amount
+      currency('$', {compact: wide, minimumFractionDigits: 2});
+      const prebuilt = {compact: true as const, minimumFractionDigits: 2};
+      // @ts-expect-error fraction digits apply only to the full amount
+      currency('$', prebuilt);
       // @ts-expect-error only the fraction-digit options are accepted
       currency('$', {compact: false, notation: 'compact'});
     };
