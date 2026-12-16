@@ -20,8 +20,8 @@ test('a moved section anchor on the overview opens that section on the Styling p
   page,
 }) => {
   await page.goto(`/docs/visualization#${SECTION}`);
-  await page.waitForURL(`**/docs/visualization-styling#${SECTION}`);
-  expect(new URL(page.url()).pathname).toBe('/docs/visualization-styling');
+  await page.waitForURL(`**/docs/data-visualization-styling#${SECTION}`);
+  expect(new URL(page.url()).pathname).toBe('/docs/data-visualization-styling');
   expect(new URL(page.url()).hash).toBe(`#${SECTION}`);
   const heading = page.locator(`[id="${SECTION}"]`);
   await expect(heading).toBeInViewport();
@@ -37,12 +37,16 @@ test('an anchor that did not move stays on the overview', async ({page}) => {
   ).toBeVisible();
   // Give the client a moment to forward, as it would a moved anchor.
   await page.waitForTimeout(1_000);
-  expect(new URL(page.url()).pathname).toBe('/docs/visualization');
+  expect(new URL(page.url()).pathname).toBe('/docs/data-visualization');
   expect(new URL(page.url()).hash).toBe('#overview');
 });
 
-test('the old Styling URL keeps its tab and section', async ({page}) => {
-  await page.goto('/docs/visualization-foundations?tab=tokens#sequential');
-  await page.waitForURL('**/docs/visualization-styling?tab=tokens#sequential');
-  await expect(page.locator('#sequential')).toBeInViewport();
-});
+for (const oldSlug of ['visualization-styling', 'visualization-foundations']) {
+  test(`${oldSlug} keeps its tab and section`, async ({page}) => {
+    await page.goto(`/docs/${oldSlug}?tab=tokens#sequential`);
+    await page.waitForURL(
+      '**/docs/data-visualization-styling?tab=tokens#sequential',
+    );
+    await expect(page.locator('#sequential')).toBeInViewport();
+  });
+}

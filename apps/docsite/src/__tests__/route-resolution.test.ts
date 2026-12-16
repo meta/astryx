@@ -100,8 +100,7 @@ describe('route resolution', () => {
     // `cli-experimental-export-pages` is the experimental export guide and
     // `cli-experimental-share-a-page` the task guide that uses it;
     // `calendars` is the calendar systems page.
-    // `visualization` is the data visualization overview page, and its five
-    // sub-pages (`visualization-…`) sit under it.
+    // The four Data visualization guides sit under the overview.
     // `styling` shows under `styling-overview`, and
     // `cli-experimental-icon-sets` and `cli-experimental-icon-set-files`
     // under Icons in Foundations.
@@ -130,18 +129,18 @@ describe('route resolution', () => {
         'styling-overview',
         'theme',
         'use-integrations',
-        'visualization',
-        'visualization-accessibility',
-        'visualization-chart-types',
-        'visualization-styling',
-        'visualization-layout-and-interactions',
+        'data-visualization',
+        'data-visualization-accessibility',
+        'data-visualization-chart-types',
+        'data-visualization-styling',
+        'data-visualization-layout-and-interactions',
         'working-with-ai',
       ].sort(),
     );
   });
 
   it('shows data visualization as an overview page with four sub-pages under it', () => {
-    const root = pageBySlug.get('visualization');
+    const root = pageBySlug.get('data-visualization');
     expect(root?.category).toBe('guide');
     // The overview, then the choose-a-chart and chart-anatomy guides.
     expect(root?.sections.map(section => section.title)).toEqual([
@@ -158,16 +157,16 @@ describe('route resolution', () => {
       'Annotations',
     ]);
     const subpages = [
-      ['visualization-chart-types', 'Chart types'],
-      ['visualization-layout-and-interactions', 'Layout & interactions'],
-      ['visualization-styling', 'Styling'],
-      ['visualization-accessibility', 'Accessibility'],
+      ['data-visualization-chart-types', 'Chart types'],
+      ['data-visualization-layout-and-interactions', 'Layout & interactions'],
+      ['data-visualization-styling', 'Styling'],
+      ['data-visualization-accessibility', 'Accessibility'],
     ];
     for (const [slug, title] of subpages) {
       const page = pageBySlug.get(slug);
       expect(page?.title, slug).toBe(title);
       expect(page?.category, slug).toBe('guide');
-      expect(page?.parent, slug).toBe('visualization');
+      expect(page?.parent, slug).toBe('data-visualization');
     }
     const overviewLinks = root?.sections[0]?.content.find(
       block => block.type === 'list',
@@ -243,16 +242,30 @@ describe('route resolution', () => {
     ]);
     // The sidebar lists the sub-pages under the overview.
     const entry = docsSidebarGroups(docTopics).guide.find(
-      ({page}) => page.topic === 'visualization',
+      ({page}) => page.topic === 'data-visualization',
     );
     expect(entry?.children.map(child => [child.topic, child.title])).toEqual(
       subpages,
     );
   });
 
+  it('keeps each renamed page reachable from its previous URL', () => {
+    for (const slug of [
+      'visualization',
+      'visualization-chart-types',
+      'visualization-layout-and-interactions',
+      'visualization-styling',
+      'visualization-accessibility',
+    ]) {
+      expect(pageBySlug.has(slug), slug).toBe(false);
+      expect(docRedirects[slug], slug).toBe(`/docs/data-${slug}`);
+    }
+  });
+
   it('puts the palettes and semantic examples in the Styling Tokens tab', () => {
     expect(pageBySlug.has('visualization-references')).toBe(false);
-    const sections = pageBySlug.get('visualization-styling')?.sections ?? [];
+    const sections =
+      pageBySlug.get('data-visualization-styling')?.sections ?? [];
     expect(
       sections
         .filter(section => section.id?.startsWith('tokens-'))
@@ -269,7 +282,7 @@ describe('route resolution', () => {
     expect(
       sections.filter(section => section.id?.startsWith('accessibility-')),
     ).toHaveLength(0);
-    expect(pageBySlug.has('visualization-accessibility')).toBe(true);
+    expect(pageBySlug.has('data-visualization-accessibility')).toBe(true);
     expect(
       sections
         .find(section => section.id === 'tokens-categorical')
@@ -295,7 +308,7 @@ describe('route resolution', () => {
       '{@swatch --color-data-yellow-4 light}',
       '{@swatch --color-data-yellow-4 dark}',
     ]);
-    const target = '/docs/visualization-styling?tab=tokens';
+    const target = '/docs/data-visualization-styling?tab=tokens';
     expect(docRedirects['visualization-references']).toBe(target);
     for (const id of ['categorical', 'sequential', 'diverging', 'semantic']) {
       expect(
@@ -305,7 +318,7 @@ describe('route resolution', () => {
     expect(
       docRedirects['visualization-references-chart-reference-colors'],
     ).toBe(
-      '/docs/visualization-styling?tab=guidelines#chart-styling-chart-marks',
+      '/docs/data-visualization-styling?tab=guidelines#chart-styling-chart-marks',
     );
     const referenceSwatch = (
       block: (typeof sections)[number]['content'][number],
@@ -347,12 +360,12 @@ describe('route resolution', () => {
         ),
     ).toBe(false);
     expect(docRedirects['visualization-references-chart-marks-tokens']).toBe(
-      '/docs/visualization-styling?tab=guidelines#chart-styling-chart-marks',
+      '/docs/data-visualization-styling?tab=guidelines#chart-styling-chart-marks',
     );
   });
 
   it('shows the chart types guide on the Chart types page, from its old slugs too', () => {
-    const page = pageBySlug.get('visualization-chart-types');
+    const page = pageBySlug.get('data-visualization-chart-types');
     const titles = page?.sections.map(section => section.title) ?? [];
     // The page opens with the guide's first chart type; the namespace has no
     // intro.
@@ -363,7 +376,7 @@ describe('route resolution', () => {
       'Combining marks',
       'Scatter charts',
     ]);
-    const start = '/docs/visualization-chart-types#bar-charts';
+    const start = '/docs/data-visualization-chart-types#bar-charts';
     expect(docRedirects['visualization-chart-types-common-chart-types']).toBe(
       start,
     );
@@ -371,7 +384,7 @@ describe('route resolution', () => {
     // and `…/chart-types`.
     expect(pageBySlug.has('visualization-chart-types-and-anatomy')).toBe(false);
     expect(docRedirects['visualization-chart-types-and-anatomy']).toBe(
-      '/docs/visualization-chart-types',
+      '/docs/data-visualization-chart-types',
     );
     expect(
       docRedirects['visualization-chart-types-and-anatomy-chart-types'],
@@ -380,7 +393,7 @@ describe('route resolution', () => {
 
   it('pairs every Chart types code block with a live example and valid page links', () => {
     const sections =
-      pageBySlug.get('visualization-chart-types')?.sections ?? [];
+      pageBySlug.get('data-visualization-chart-types')?.sections ?? [];
     const examples = sections.flatMap(section =>
       section.content
         .filter(block => block.type === 'code')
@@ -413,10 +426,10 @@ describe('route resolution', () => {
       ).toBe(true);
     }
     expect(hrefs).toContain(
-      '/docs/visualization-styling?tab=guidelines#chart-styling-chart-marks',
+      '/docs/data-visualization-styling?tab=guidelines#chart-styling-chart-marks',
     );
     expect(hrefs).toContain(
-      '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
+      '/docs/data-visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
     );
   });
 
@@ -437,7 +450,7 @@ describe('route resolution', () => {
       sourceByTitle.set(title, source.replace(/^\/\/[^\n]*\n\n/, '').trimEnd());
     }
     const sections =
-      pageBySlug.get('visualization-chart-types')?.sections ?? [];
+      pageBySlug.get('data-visualization-chart-types')?.sections ?? [];
     const snippets = sections.flatMap(section =>
       section.content.filter(block => block.type === 'code'),
     );
@@ -461,7 +474,8 @@ describe('route resolution', () => {
       'Legend direction': 'LegendDirection',
     };
     const sections =
-      pageBySlug.get('visualization-layout-and-interactions')?.sections ?? [];
+      pageBySlug.get('data-visualization-layout-and-interactions')?.sections ??
+      [];
     const snippets = sections.flatMap(section =>
       section.content.filter(block => block.type === 'code'),
     );
@@ -485,15 +499,15 @@ describe('route resolution', () => {
   });
 
   it('opens the choose-a-chart and chart-anatomy guides on the data visualization page, from their old slugs and anchors too', () => {
-    const root = pageBySlug.get('visualization');
-    const chartTypes = pageBySlug.get('visualization-chart-types');
+    const root = pageBySlug.get('data-visualization');
+    const chartTypes = pageBySlug.get('data-visualization-chart-types');
     const rootIds = buildOutline(root?.sections ?? []);
     const chartTypesIds = buildOutline(chartTypes?.sections ?? []);
     for (const [guide, anchor] of [
       ['choose-a-chart', 'choose-a-chart'],
       ['chart-anatomy', 'anatomy'],
     ]) {
-      const target = `/docs/visualization#${anchor}`;
+      const target = `/docs/data-visualization#${anchor}`;
       expect(rootIds.sectionIds).toContain(anchor);
       expect(docRedirects[`visualization-${guide}`], guide).toBe(target);
       // The guide's slug from when it sat under Chart types.
@@ -506,7 +520,7 @@ describe('route resolution', () => {
     // The page's old slug redirects to its new one and the browser keeps the
     // anchor, so the forwards sit on the new slug. Every anchor on the data
     // visualization page after the overview is one of theirs.
-    const moved = docAnchorRedirects['visualization-chart-types'] ?? {};
+    const moved = docAnchorRedirects['data-visualization-chart-types'] ?? {};
     expect(docAnchorRedirects['visualization-chart-types-and-anatomy']).toBe(
       undefined,
     );
@@ -517,7 +531,7 @@ describe('route resolution', () => {
     expect(guideAnchors).toContain('tooltips-do-and-don-t');
     expect(Object.keys(moved).sort()).toEqual([...guideAnchors].sort());
     for (const anchor of guideAnchors) {
-      expect(moved[anchor], anchor).toBe(`/docs/visualization#${anchor}`);
+      expect(moved[anchor], anchor).toBe(`/docs/data-visualization#${anchor}`);
     }
     // The Chart types page's own anchors stay on it.
     for (const anchor of [
@@ -528,7 +542,7 @@ describe('route resolution', () => {
     }
     // No anchor on the data visualization page forwards to Foundations as a
     // data-colors anchor.
-    const dataColors = docAnchorRedirects['visualization'] ?? {};
+    const dataColors = docAnchorRedirects['data-visualization'] ?? {};
     for (const anchor of [
       ...rootIds.sectionIds,
       ...rootIds.blockIds.values(),
@@ -538,9 +552,9 @@ describe('route resolution', () => {
   });
 
   it('opens the data-colors guide on the Foundations page, from its old slug too', () => {
-    const foundations = pageBySlug.get('visualization-styling');
+    const foundations = pageBySlug.get('data-visualization-styling');
     expect(docRedirects['visualization-foundations']).toBe(
-      '/docs/visualization-styling',
+      '/docs/data-visualization-styling',
     );
     expect(pageBySlug.has('visualization-foundations')).toBe(false);
     expect(foundations?.sections.map(section => section.title)).toContain(
@@ -548,7 +562,7 @@ describe('route resolution', () => {
     );
     const ids = buildOutline(foundations?.sections ?? []).sectionIds;
     const target =
-      '/docs/visualization-styling#choose-how-your-chart-renderer-reads-data-colors';
+      '/docs/data-visualization-styling#choose-how-your-chart-renderer-reads-data-colors';
     expect(ids).toContain('choose-how-your-chart-renderer-reads-data-colors');
     expect(
       docRedirects['visualization-foundations-data-colors-in-renderers'],
@@ -559,7 +573,7 @@ describe('route resolution', () => {
     );
     // A saved link to any of the guide's sections on the old root page
     // forwards to the same section on the Foundations page.
-    const moved = docAnchorRedirects['visualization'] ?? {};
+    const moved = docAnchorRedirects['data-visualization'] ?? {};
     const guideTitles = [
       'Choose how your chart renderer reads data colors',
       'Color SVG charts with dataVars',
@@ -571,7 +585,7 @@ describe('route resolution', () => {
         .replace(/^-+|-+$/g, '');
       expect(ids).toContain(anchor);
       expect(moved[anchor], anchor).toBe(
-        `/docs/visualization-styling#${anchor}`,
+        `/docs/data-visualization-styling#${anchor}`,
       );
     }
     const guideAnchors = buildOutline(
@@ -585,7 +599,7 @@ describe('route resolution', () => {
     expect(Object.keys(moved).sort()).toEqual(guideAnchors.sort());
     expect(
       pageBySlug
-        .get('visualization')
+        .get('data-visualization')
         ?.sections.some(
           section =>
             section.title ===
@@ -595,7 +609,7 @@ describe('route resolution', () => {
   });
 
   it('shows the Accessibility guides on its page, with each guide slug redirecting into it', () => {
-    const page = pageBySlug.get('visualization-accessibility');
+    const page = pageBySlug.get('data-visualization-accessibility');
     const titles = page?.sections.map(section => section.title) ?? [];
     // The page opens with its first guide; the namespace has no intro.
     expect(titles).toEqual([
@@ -629,7 +643,7 @@ describe('route resolution', () => {
     ]) {
       expect(ids).toContain(anchor);
       expect(docRedirects[`visualization-accessibility-${guide}`]).toBe(
-        `/docs/visualization-accessibility#${anchor}`,
+        `/docs/data-visualization-accessibility#${anchor}`,
       );
     }
   });

@@ -104,7 +104,7 @@ export default async function DocPage({
 
   const topic = docTopics.find(d => d.topic === slug);
   if (topic) {
-    if (topic.topic === 'visualization-styling') {
+    if (topic.topic === 'data-visualization-styling') {
       return (
         <FoundationsDocView
           title={topic.title}
@@ -113,7 +113,7 @@ export default async function DocPage({
         />
       );
     }
-    if (topic.topic === 'visualization-layout-and-interactions') {
+    if (topic.topic === 'data-visualization-layout-and-interactions') {
       return (
         <LayoutInteractionsDocView
           title={topic.title}
