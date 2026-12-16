@@ -10,7 +10,6 @@ import {
   follow,
   line,
 } from '@astryxdesign/charts';
-import {VStack} from '@astryxdesign/core/Layout';
 
 const data = [
   {
@@ -41,27 +40,26 @@ const data = [
 
 export default function ConfidenceBandChart() {
   const estimate = line('estimate', {label: 'Estimated orders'});
+  const series = [
+    band({series: follow(estimate), lower: 'low', upper: 'high'}),
+    estimate,
+  ];
   return (
-    <VStack width="min(540px, calc(100vw - 88px))">
-      <Chart
-        title="Estimated orders and confidence band"
-        subtitle="Orders per week · Pointwise 95% confidence band"
-        data={data}
-        xKey="week"
-        height={220}
-        yDomain={[0, 150]}
-        grid={<ChartGrid horizontal />}
-        axes={
-          <>
-            <ChartAxis position="left" />
-            <ChartAxis position="bottom" />
-          </>
-        }
-        series={[
-          band({series: follow(estimate), lower: 'low', upper: 'high'}),
-          estimate,
-        ]}
-      />
-    </VStack>
+    <Chart
+      title="Estimated orders and confidence band"
+      subtitle="Orders per week · Pointwise 95% confidence band"
+      data={data}
+      xKey="week"
+      height={220}
+      yDomain={[0, 150]}
+      grid={<ChartGrid horizontal />}
+      axes={
+        <>
+          <ChartAxis position="left" />
+          <ChartAxis position="bottom" />
+        </>
+      }
+      series={series}
+    />
   );
 }

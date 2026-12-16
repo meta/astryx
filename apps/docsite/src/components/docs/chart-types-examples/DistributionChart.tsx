@@ -3,7 +3,6 @@
 'use client';
 
 import {Chart, ChartAxis, ChartGrid, dot} from '@astryxdesign/charts';
-import {VStack} from '@astryxdesign/core/Layout';
 
 const data = [
   {
@@ -82,23 +81,21 @@ const data = [
 
 export default function DistributionChart() {
   return (
-    <VStack width="min(540px, calc(100vw - 88px))">
-      <Chart
-        title="Delivery times by shipping method"
-        subtitle="Days from order to delivery"
-        data={data}
-        xKey="method"
-        height={220}
-        yDomain={[0, 6]}
-        grid={<ChartGrid horizontal />}
-        axes={
-          <>
-            <ChartAxis position="left" />
-            <ChartAxis position="bottom" />
-          </>
-        }
-        series={[dot('days', {label: 'Days to delivery', dodge: true})]}
-      />
-    </VStack>
+    <Chart
+      title="Delivery times by shipping method"
+      subtitle="Days from order to delivery"
+      data={data}
+      xKey="method"
+      height={220}
+      yDomain={[0, 6]}
+      grid={<ChartGrid horizontal />}
+      axes={
+        <>
+          <ChartAxis position="left" />
+          <ChartAxis position="bottom" />
+        </>
+      }
+      series={[dot('days', {label: 'Days to delivery', dodge: true})]}
+    />
   );
 }

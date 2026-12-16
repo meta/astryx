@@ -9,7 +9,6 @@ import {
   bar,
   useChartColors,
 } from '@astryxdesign/charts';
-import {VStack} from '@astryxdesign/core/Layout';
 
 const data = [
   {month: 'Jan', profit: -12_000},
@@ -28,34 +27,33 @@ function formatDollars(value: number) {
 
 export default function DivergingBarChart() {
   const {positive, negative} = useChartColors().semantic;
+  const series = [
+    bar('profit', {
+      label: 'Profit or loss',
+      color: datum => (Number(datum.profit) < 0 ? negative : positive),
+      formatValue: value => formatDollars(Number(value)),
+    }),
+  ];
   return (
-    <VStack width="min(540px, calc(100vw - 88px))">
-      <Chart
-        title="Monthly profit and loss"
-        subtitle="Illustrative data · US dollars"
-        data={data}
-        xKey="month"
-        height={220}
-        yDomain={[-20_000, 20_000]}
-        grid={<ChartGrid horizontal />}
-        axes={
-          <>
-            <ChartAxis
-              position="left"
-              formatTick={value => formatDollars(Number(value))}
-            />
-            <ChartAxis position="bottom" />
-          </>
-        }
-        tooltip
-        series={[
-          bar('profit', {
-            label: 'Profit or loss',
-            color: datum => (Number(datum.profit) < 0 ? negative : positive),
-            formatValue: value => formatDollars(Number(value)),
-          }),
-        ]}
-      />
-    </VStack>
+    <Chart
+      title="Monthly profit and loss"
+      subtitle="Illustrative data · US dollars"
+      data={data}
+      xKey="month"
+      height={220}
+      yDomain={[-20_000, 20_000]}
+      grid={<ChartGrid horizontal />}
+      axes={
+        <>
+          <ChartAxis
+            position="left"
+            formatTick={value => formatDollars(Number(value))}
+          />
+          <ChartAxis position="bottom" />
+        </>
+      }
+      tooltip
+      series={series}
+    />
   );
 }

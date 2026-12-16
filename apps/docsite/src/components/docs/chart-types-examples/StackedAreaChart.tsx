@@ -3,7 +3,6 @@
 'use client';
 
 import {Chart, ChartAxis, ChartGrid, area} from '@astryxdesign/charts';
-import {VStack} from '@astryxdesign/core/Layout';
 
 const data = [
   {
@@ -34,28 +33,27 @@ const data = [
 ];
 
 export default function StackedAreaChart() {
+  const series = [
+    area('online', {label: 'Online', stack: 'orders', opacity: 0.4}),
+    area('store', {label: 'In-store', stack: 'orders', opacity: 0.4}),
+  ];
   return (
-    <VStack width="min(540px, calc(100vw - 88px))">
-      <Chart
-        title="Total order volume by channel"
-        subtitle="Orders per week"
-        data={data}
-        xKey="week"
-        height={220}
-        yDomain={[0, 130]}
-        grid={<ChartGrid horizontal />}
-        axes={
-          <>
-            <ChartAxis position="left" />
-            <ChartAxis position="bottom" />
-          </>
-        }
-        legend
-        series={[
-          area('online', {label: 'Online', stack: 'orders', opacity: 0.4}),
-          area('store', {label: 'In-store', stack: 'orders', opacity: 0.4}),
-        ]}
-      />
-    </VStack>
+    <Chart
+      title="Total order volume by channel"
+      subtitle="Orders per week"
+      data={data}
+      xKey="week"
+      height={220}
+      yDomain={[0, 130]}
+      grid={<ChartGrid horizontal />}
+      axes={
+        <>
+          <ChartAxis position="left" />
+          <ChartAxis position="bottom" />
+        </>
+      }
+      legend
+      series={series}
+    />
   );
 }

@@ -3,7 +3,6 @@
 'use client';
 
 import {Chart, ChartAxis, ChartGrid, dot} from '@astryxdesign/charts';
-import {VStack} from '@astryxdesign/core/Layout';
 
 const data = [
   {
@@ -58,24 +57,22 @@ const data = [
 
 export default function ScatterChart() {
   return (
-    <VStack width="min(540px, calc(100vw - 88px))">
-      <Chart
-        title="Product views and orders"
-        subtitle="Product views (hundreds) · Orders"
-        data={data}
-        xKey="views"
-        xDomain={[20, 110]}
-        height={220}
-        yDomain={[0, 60]}
-        grid={<ChartGrid horizontal />}
-        axes={
-          <>
-            <ChartAxis position="left" />
-            <ChartAxis position="bottom" />
-          </>
-        }
-        series={[dot('orders', {label: 'Orders'})]}
-      />
-    </VStack>
+    <Chart
+      title="Product views and orders"
+      subtitle="Product views (hundreds) · Orders"
+      data={data}
+      xKey="views"
+      xDomain={[20, 110]}
+      height={220}
+      yDomain={[0, 60]}
+      grid={<ChartGrid horizontal />}
+      axes={
+        <>
+          <ChartAxis position="left" />
+          <ChartAxis position="bottom" />
+        </>
+      }
+      series={[dot('orders', {label: 'Orders'})]}
+    />
   );
 }

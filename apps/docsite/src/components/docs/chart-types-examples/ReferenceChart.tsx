@@ -10,7 +10,6 @@ import {
   referenceLine,
   useChartColors,
 } from '@astryxdesign/charts';
-import {VStack} from '@astryxdesign/core/Layout';
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 
 const data = [
@@ -40,38 +39,37 @@ export default function ReferenceChart() {
   const {sequential} = useChartColors();
   const targetColor = `light-dark(${dataVars['--color-data-purple-5']}, ${dataVars['--color-data-purple-2']})`;
   const rangeColor = sequential.purple(5)[2];
+  const series = [
+    referenceLine({
+      y: 55,
+      y2: 65,
+      color: rangeColor,
+      bandOpacity: 0.16,
+    }),
+    line('online', {label: 'Online orders', dots: true}),
+    referenceLine({
+      y: 60,
+      color: targetColor,
+      label: 'Target: 60',
+      strokeDasharray: '4 4',
+    }),
+  ];
   return (
-    <VStack width="min(540px, calc(100vw - 88px))">
-      <Chart
-        title="Orders against a weekly target"
-        subtitle="Orders per week · Near target: 55–65"
-        data={data}
-        xKey="week"
-        height={220}
-        yDomain={[0, 100]}
-        grid={<ChartGrid horizontal />}
-        axes={
-          <>
-            <ChartAxis position="left" />
-            <ChartAxis position="bottom" />
-          </>
-        }
-        series={[
-          referenceLine({
-            y: 55,
-            y2: 65,
-            color: rangeColor,
-            bandOpacity: 0.16,
-          }),
-          line('online', {label: 'Online orders', dots: true}),
-          referenceLine({
-            y: 60,
-            color: targetColor,
-            label: 'Target: 60',
-            strokeDasharray: '4 4',
-          }),
-        ]}
-      />
-    </VStack>
+    <Chart
+      title="Orders against a weekly target"
+      subtitle="Orders per week · Near target: 55–65"
+      data={data}
+      xKey="week"
+      height={220}
+      yDomain={[0, 100]}
+      grid={<ChartGrid horizontal />}
+      axes={
+        <>
+          <ChartAxis position="left" />
+          <ChartAxis position="bottom" />
+        </>
+      }
+      series={series}
+    />
   );
 }

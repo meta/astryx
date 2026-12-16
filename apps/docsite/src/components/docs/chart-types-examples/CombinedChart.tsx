@@ -3,7 +3,6 @@
 'use client';
 
 import {Chart, ChartAxis, ChartGrid, bar, line} from '@astryxdesign/charts';
-import {VStack} from '@astryxdesign/core/Layout';
 
 const data = [
   {
@@ -34,28 +33,27 @@ const data = [
 ];
 
 export default function CombinedChart() {
+  const series = [
+    bar('placed', {label: 'Orders placed'}),
+    line('shipped', {label: 'Orders shipped', dots: true}),
+  ];
   return (
-    <VStack width="min(540px, calc(100vw - 88px))">
-      <Chart
-        title="Orders placed and shipped"
-        subtitle="Orders per week"
-        data={data}
-        xKey="week"
-        height={220}
-        yDomain={[0, 130]}
-        grid={<ChartGrid horizontal />}
-        axes={
-          <>
-            <ChartAxis position="left" />
-            <ChartAxis position="bottom" />
-          </>
-        }
-        legend
-        series={[
-          bar('placed', {label: 'Orders placed'}),
-          line('shipped', {label: 'Orders shipped', dots: true}),
-        ]}
-      />
-    </VStack>
+    <Chart
+      title="Orders placed and shipped"
+      subtitle="Orders per week"
+      data={data}
+      xKey="week"
+      height={220}
+      yDomain={[0, 130]}
+      grid={<ChartGrid horizontal />}
+      axes={
+        <>
+          <ChartAxis position="left" />
+          <ChartAxis position="bottom" />
+        </>
+      }
+      legend
+      series={series}
+    />
   );
 }

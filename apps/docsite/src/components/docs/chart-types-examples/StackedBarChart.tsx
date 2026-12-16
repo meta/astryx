@@ -34,8 +34,20 @@ const columns: TableColumn<(typeof data)[number]>[] = [
 export default function StackedBarChart() {
   const online = `light-dark(${dataVars['--color-data-blue-4']}, ${dataVars['--color-data-blue-3']})`;
   const store = `light-dark(${dataVars['--color-data-blue-3']}, ${dataVars['--color-data-blue-1']})`;
+  const series = [
+    bar('online', {
+      label: 'Online',
+      stack: 'orders',
+      color: online,
+    }),
+    bar('store', {
+      label: 'In-store',
+      stack: 'orders',
+      color: store,
+    }),
+  ];
   return (
-    <VStack width="min(540px, calc(100vw - 88px))">
+    <VStack>
       <Chart
         title="Orders by product and channel"
         data={data}
@@ -50,18 +62,7 @@ export default function StackedBarChart() {
           </>
         }
         legend
-        series={[
-          bar('online', {
-            label: 'Online',
-            stack: 'orders',
-            color: online,
-          }),
-          bar('store', {
-            label: 'In-store',
-            stack: 'orders',
-            color: store,
-          }),
-        ]}
+        series={series}
       />
       <Table
         aria-label="Order counts by product and channel"

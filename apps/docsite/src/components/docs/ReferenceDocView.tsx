@@ -239,7 +239,8 @@ export function ReferenceDocView({
                     key={blockIndex}
                     componentName="Chart"
                     showDescription={Boolean(chartType.description)}
-                    showTitle={chartType.showTitle}
+                    showTitle={false}
+                    previewWidth="min(540px, calc(100vw - 88px))"
                     entry={{
                       anchorId: chartType.anchorId,
                       name: block.label ?? '',

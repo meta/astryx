@@ -3,7 +3,6 @@
 'use client';
 
 import {Chart, ChartAxis, ChartGrid, bar, errorBar} from '@astryxdesign/charts';
-import {VStack} from '@astryxdesign/core/Layout';
 
 const data = [
   {
@@ -27,27 +26,26 @@ const data = [
 ];
 
 export default function ErrorBarChart() {
+  const series = [
+    bar('mean', {label: 'Average orders'}),
+    errorBar({low: 'low', high: 'high'}),
+  ];
   return (
-    <VStack width="min(540px, calc(100vw - 88px))">
-      <Chart
-        title="Average orders with error bars"
-        subtitle="95% confidence intervals"
-        data={data}
-        xKey="product"
-        height={220}
-        yDomain={[0, 100]}
-        grid={<ChartGrid horizontal />}
-        axes={
-          <>
-            <ChartAxis position="left" />
-            <ChartAxis position="bottom" />
-          </>
-        }
-        series={[
-          bar('mean', {label: 'Average orders'}),
-          errorBar({low: 'low', high: 'high'}),
-        ]}
-      />
-    </VStack>
+    <Chart
+      title="Average orders with error bars"
+      subtitle="95% confidence intervals"
+      data={data}
+      xKey="product"
+      height={220}
+      yDomain={[0, 100]}
+      grid={<ChartGrid horizontal />}
+      axes={
+        <>
+          <ChartAxis position="left" />
+          <ChartAxis position="bottom" />
+        </>
+      }
+      series={series}
+    />
   );
 }
