@@ -3,16 +3,16 @@
 /**
  * @file BottomSheetStacking.test.tsx
  * @input Uses vitest, @testing-library/react, react-dom/server, BottomSheet,
- *   BottomSheetSwitcher, Dialog, and the private bottom-sheet stack registry
+ *   Dialog, and the private bottom-sheet stack registry
  * @output Tests for stacked bottom sheets, one group per requirement: no new
  *   API, open order, same-commit opens, covered sheets, dismissal, one scrim,
  *   closing a covered sheet, focus, the native top layer, concurrent React,
  *   non-modal sheets, and unchanged standalone behaviour
  * @position Core testing; validates bottomSheetStack.ts and the stacking
- *   behaviour of BottomSheet.tsx and BottomSheetSwitcher.tsx
+ *   behaviour of BottomSheet.tsx
  *
- * SYNC: When bottomSheetStack.ts, BottomSheet.tsx or BottomSheetSwitcher.tsx
- * change their stacking behaviour, update these tests to match.
+ * SYNC: When bottomSheetStack.ts or BottomSheet.tsx change their stacking
+ * behaviour, update these tests to match.
  */
 
 import {act, fireEvent, render, screen} from '@testing-library/react';
@@ -33,7 +33,6 @@ import {Popover} from '../Popover';
 import {subscribeModalOutlets} from '../Layer/modalOutlet';
 import * as BottomSheetModule from './index';
 import {BottomSheet} from './BottomSheet';
-import {BottomSheetSwitcher} from './BottomSheetSwitcher';
 import {
   BOTTOM_SHEET_STACK_STATE_FOR_TESTS,
   getBottomSheetStackForTests,
@@ -52,8 +51,7 @@ function pressScrim(dialog: HTMLElement) {
 
 /**
  * Every native showModal/show/close, in order, with the dialog. The label is
- * read when a test asks, because a switcher labels its dialog from state its
- * items register in the same commit that shows it.
+ * read when a test asks.
  */
 let nativeLog: {
   call: 'showModal' | 'show' | 'close' | 'showPopover' | 'hidePopover';
@@ -251,27 +249,6 @@ function finishExit(dialog: HTMLElement) {
   }
 }
 
-/**
- * Complete a switcher handoff: the entering step's panel finishes its
- * transform, the retained step fades, and its dialog closes.
- */
-function finishHandoff(entering: HTMLElement, retained: HTMLElement) {
-  for (const panel of Array.from(
-    entering.querySelectorAll<HTMLElement>('.astryx-bottom-sheet'),
-  )) {
-    if (panel.closest('dialog') === entering) {
-      fireEvent.transitionEnd(panel, {propertyName: 'transform'});
-    }
-  }
-  for (const panel of Array.from(
-    retained.querySelectorAll<HTMLElement>('.astryx-bottom-sheet'),
-  )) {
-    if (panel.closest('dialog') === retained) {
-      fireEvent.transitionEnd(panel, {propertyName: 'opacity'});
-    }
-  }
-}
-
 function pressEscape(): KeyboardEvent {
   const event = new KeyboardEvent('keydown', {
     key: 'Escape',
@@ -425,11 +402,8 @@ function Nested({
 // ---------------------------------------------------------------------------
 
 describe('R1 no new public API', () => {
-  it('exports exactly BottomSheet and BottomSheetSwitcher', () => {
-    expect(Object.keys(BottomSheetModule).sort()).toEqual([
-      'BottomSheet',
-      'BottomSheetSwitcher',
-    ]);
+  it('exports exactly BottomSheet', () => {
+    expect(Object.keys(BottomSheetModule).sort()).toEqual(['BottomSheet']);
   });
 
   it('a sheet on its own carries no stack state and behaves as before', () => {
@@ -569,144 +543,6 @@ describe('R2 order is open order', () => {
     expect(topLayerOrder()).toEqual(['A', 'B', 'C']);
   });
 
-  it('a whole switcher is one level, and switching its step keeps its place', () => {
-    function App() {
-      const [isAOpen, setIsAOpen] = useState(false);
-      const [step, setStep] = useState<string | null>(null);
-      const [isCOpen, setIsCOpen] = useState(false);
-      return (
-        <>
-          <button type="button" onClick={() => setIsAOpen(true)}>
-            Open A
-          </button>
-          <button type="button" onClick={() => setStep('one')}>
-            Open switcher
-          </button>
-          <button type="button" onClick={() => setStep('two')}>
-            Step two
-          </button>
-          <button type="button" onClick={() => setIsCOpen(true)}>
-            Open C
-          </button>
-          <BottomSheet isOpen={isAOpen} onOpenChange={setIsAOpen} label="A">
-            a
-          </BottomSheet>
-          <BottomSheetSwitcher activeSheet={step} onActiveSheetChange={setStep}>
-            <BottomSheet sheetId="one" label="One">
-              one
-            </BottomSheet>
-            <BottomSheet sheetId="two" label="Two">
-              two
-            </BottomSheet>
-          </BottomSheetSwitcher>
-          <BottomSheet isOpen={isCOpen} onOpenChange={setIsCOpen} label="C">
-            c
-          </BottomSheet>
-        </>
-      );
-    }
-    render(<App />);
-    fireEvent.click(screen.getByRole('button', {name: 'Open A'}));
-    fireEvent.click(screen.getByRole('button', {name: 'Open switcher'}));
-    expect(stackSummary()).toEqual(['A:covered:1', 'One:top:0']);
-    expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledTimes(2);
-
-    fireEvent.click(screen.getByRole('button', {name: 'Step two'}));
-    // Each step owns its dialog: the entering step's is presented above the
-    // retained one, and the flow's level is now that dialog; its place in
-    // the stack is unchanged.
-    expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledTimes(3);
-    expect(stackSummary()).toEqual(['A:covered:1', 'Two:top:0']);
-    finishHandoff(getDialog('Two'), getDialog('One'));
-    expect(stackSummary()).toEqual(['A:covered:1', 'Two:top:0']);
-    expect(getDialog('One')).not.toHaveAttribute('open');
-
-    fireEvent.click(screen.getByRole('button', {name: 'Open C'}));
-    expect(stackSummary()).toEqual(['A:covered:2', 'Two:covered:1', 'C:top:0']);
-    const switcherDialog = getDialog('Two');
-    expect(switcherDialog).toHaveAttribute('data-sheet-stack', 'covered');
-    expect(switcherDialog).toHaveAttribute('data-sheet-stack-depth', '1');
-    expect(switcherDialog).toHaveAttribute('inert');
-    expect(switcherDialog).toHaveAttribute('aria-hidden', 'true');
-    // The step's positioner recedes with the switcher.
-    for (const positioner of Array.from(
-      switcherDialog.querySelectorAll<HTMLElement>('.astryx-bottom-sheet'),
-    ).map(panel => panel.parentElement!)) {
-      expect(getComputedStyle(positioner).transform).toContain('scale(.96)');
-    }
-    // One scrim: A, the bottom sheet, owns it; the step and C are clear.
-    expect(scrim(getDialog('A'))).toBe('1');
-    expect(scrim(switcherDialog)).toBe('0');
-    expect(scrim(getDialog('C'))).toBe('0');
-  });
-
-  it('a sheet over a switcher flow keeps the field being typed in when the flow changes step from code (the re-show lands on it, no panel focus)', () => {
-    function App() {
-      const [step, setStep] = useState<string | null>('one');
-      const [isCOpen, setIsCOpen] = useState(false);
-      return (
-        <>
-          <button type="button" onClick={() => setStep('two')}>
-            Step two
-          </button>
-          <button type="button" onClick={() => setIsCOpen(true)}>
-            Open C
-          </button>
-          <BottomSheetSwitcher activeSheet={step} onActiveSheetChange={setStep}>
-            <BottomSheet sheetId="one" label="One">
-              one
-            </BottomSheet>
-            <BottomSheet sheetId="two" label="Two">
-              two
-            </BottomSheet>
-          </BottomSheetSwitcher>
-          <BottomSheet isOpen={isCOpen} onOpenChange={setIsCOpen} label="C">
-            <label>
-              Note <input aria-label="Note" />
-            </label>
-          </BottomSheet>
-        </>
-      );
-    }
-    render(<App />);
-    fireEvent.click(screen.getByRole('button', {name: 'Open C'}));
-    expect(stackSummary()).toEqual(['One:covered:1', 'C:top:0']);
-    const note = screen.getByRole('textbox', {name: 'Note'});
-    note.focus();
-    fireEvent.change(note, {target: {value: 'hel'}});
-    expect(note).toHaveFocus();
-    const focusEvents: string[] = [];
-    note.addEventListener('blur', () => focusEvents.push('blur'));
-    note.addEventListener('focus', () => focusEvents.push('focus'));
-    const showsBefore = vi.mocked(HTMLDialogElement.prototype.showModal).mock
-      .calls.length;
-
-    // The flow beneath changes step from code: its level is a new dialog, so
-    // C is closed and shown again to stay on top.
-    fireEvent.click(screen.getByRole('button', {name: 'Step two'}));
-    const cShows = vi
-      .mocked(HTMLDialogElement.prototype.showModal)
-      .mock.contexts.slice(showsBefore)
-      .filter(dialog => dialog === getDialog('C')).length;
-    expect(cShows).toBe(1);
-    expect(stackSummary()).toEqual(['Two:covered:1', 'C:top:0']);
-    // Focus is still in the field; the next keystrokes land there, and the
-    // delegate attribute the re-show used is gone again.
-    expect(note).toHaveFocus();
-    expect(note).not.toHaveAttribute('autofocus');
-    expect((note as HTMLInputElement).value).toBe('hel');
-    // At most one blur and one focus reached the field (the top layer is
-    // append-only: a re-show closes the dialog first); never a focus on the
-    // panel in between.
-    expect(focusEvents.filter(e => e === 'blur').length).toBeLessThanOrEqual(1);
-    expect(focusEvents.filter(e => e === 'focus').length).toBeLessThanOrEqual(
-      1,
-    );
-    expect(
-      getDialog('C').querySelector('.astryx-bottom-sheet'),
-    ).not.toHaveFocus();
-  });
-
   it('a Popover presented as a BottomSheet, opened from a sheet, is one level of the stack: it covers the sheet, Escape reaches only it, and focus returns into the sheet', async () => {
     function App() {
       const [isAOpen, setIsAOpen] = useState(false);
@@ -753,33 +589,6 @@ describe('R2 order is open order', () => {
     expect(getDialog('A')).not.toHaveAttribute('data-sheet-stack');
     // Focus returns into A, to the control that opened the Popover.
     expect(filter).toHaveFocus();
-  });
-
-  it('a standalone sheet inside a switcher step stacks above the switcher', () => {
-    function App() {
-      const [isNestedOpen, setIsNestedOpen] = useState(false);
-      return (
-        <BottomSheetSwitcher
-          activeSheet="details"
-          onActiveSheetChange={() => {}}>
-          <BottomSheet sheetId="details" label="Details">
-            <button type="button" onClick={() => setIsNestedOpen(true)}>
-              Open nested
-            </button>
-            <BottomSheet
-              isOpen={isNestedOpen}
-              onOpenChange={setIsNestedOpen}
-              label="Nested">
-              nested
-            </BottomSheet>
-          </BottomSheet>
-        </BottomSheetSwitcher>
-      );
-    }
-    render(<App />);
-    fireEvent.click(screen.getByRole('button', {name: 'Open nested'}));
-    expect(stackSummary()).toEqual(['Details:covered:1', 'Nested:top:0']);
-    expect(topLayerOrder()).toEqual(['Details', 'Nested']);
   });
 
   it('opening out of tree order puts the later-opened sheet on top', () => {
@@ -1305,54 +1114,6 @@ describe('R7 closing a covered sheet', () => {
     expect(openDialogs()).toEqual(['A', 'B']);
   });
 
-  it('a switcher flow in a sheet’s content leaves with the sheet and returns with it; its state is never written', () => {
-    const onActiveSheetChange = vi.fn();
-    function App() {
-      const [isAOpen, setIsAOpen] = useState(true);
-      const [step, setStep] = useState<string | null>('one');
-      return (
-        <>
-          <button type="button" onClick={() => setIsAOpen(false)}>
-            Close A
-          </button>
-          <button type="button" onClick={() => setIsAOpen(true)}>
-            Reopen A
-          </button>
-          <BottomSheet isOpen={isAOpen} onOpenChange={setIsAOpen} label="A">
-            <BottomSheetSwitcher
-              activeSheet={step}
-              onActiveSheetChange={next => {
-                onActiveSheetChange(next);
-                setStep(next);
-              }}>
-              <BottomSheet sheetId="one" label="One">
-                one
-              </BottomSheet>
-              <BottomSheet sheetId="two" label="Two">
-                two
-              </BottomSheet>
-            </BottomSheetSwitcher>
-          </BottomSheet>
-        </>
-      );
-    }
-    render(<App />);
-    expect(stackSummary()).toEqual(['A:covered:1', 'One:top:0']);
-    fireEvent.click(screen.getByRole('button', {name: 'Close A'}));
-    // The flow leaves with its host, through its own exit, without its
-    // state being written.
-    expect(onActiveSheetChange).not.toHaveBeenCalled();
-    expect(stackSummary()).toEqual(['A:exiting:0', 'One:exiting:0']);
-    finishExit(getDialog('One'));
-    finishExit(getDialog('A'));
-    expect(openDialogs()).toEqual([]);
-    expect(onActiveSheetChange).not.toHaveBeenCalled();
-    // The flow's state still names its step, so it comes back with the host.
-    fireEvent.click(screen.getByRole('button', {name: 'Reopen A'}));
-    expect(stackSummary()).toEqual(['A:covered:1', 'One:top:0']);
-    expect(openDialogs()).toEqual(['A', 'One']);
-  });
-
   it('a sheet in a closed sheet’s content keeps its state and presents when that sheet opens', () => {
     const onInnerChange = vi.fn();
     function App() {
@@ -1444,45 +1205,6 @@ describe('R7 closing a covered sheet', () => {
     finishExit(getDialog('B'));
     expect(openDialogs()).toEqual([]);
   });
-
-  it('a sheet in a switcher step leaves when the step is left', () => {
-    const onNestedChange = vi.fn();
-    function App() {
-      const [step, setStep] = useState<string | null>('one');
-      const [isNestedOpen, setIsNestedOpen] = useState(true);
-      return (
-        <>
-          <button type="button" onClick={() => setStep('two')}>
-            Step two
-          </button>
-          <BottomSheetSwitcher activeSheet={step} onActiveSheetChange={setStep}>
-            <BottomSheet sheetId="one" label="One">
-              <BottomSheet
-                isOpen={isNestedOpen}
-                onOpenChange={value => {
-                  onNestedChange(value);
-                  setIsNestedOpen(value);
-                }}
-                label="Nested">
-                nested
-              </BottomSheet>
-            </BottomSheet>
-            <BottomSheet sheetId="two" label="Two">
-              two
-            </BottomSheet>
-          </BottomSheetSwitcher>
-        </>
-      );
-    }
-    render(<App />);
-    expect(stackSummary()).toEqual(['One:covered:1', 'Nested:top:0']);
-    fireEvent.click(screen.getByRole('button', {name: 'Step two'}));
-    // The nested sheet leaves with the step; its state stays its owner's.
-    expect(onNestedChange).not.toHaveBeenCalled();
-    expect(stackSummary()).toEqual(['Two:top:0', 'Nested:exiting:0']);
-    finishExit(getDialog('Nested'));
-    expect(stackSummary()).toEqual(['Two:top:0']);
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -1530,47 +1252,6 @@ describe('R8 focus', () => {
     expect(openB).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', {name: 'Close B'}));
     finishExit(getDialog('B'));
-    expect(getPanel(getDialog('A'))).toHaveFocus();
-  });
-
-  it('a switcher flow closing over a sheet focuses that sheet’s panel when the opener is gone', () => {
-    // The flow leaves the registry in the same commit its dialog closes
-    // (React runs the registration cleanup first), so the close must have
-    // read the sheet beneath before that.
-    function App() {
-      const [isAOpen, setIsAOpen] = useState(true);
-      const [step, setStep] = useState<string | null>(null);
-      return (
-        <>
-          <BottomSheet isOpen={isAOpen} onOpenChange={setIsAOpen} label="A">
-            {step == null && (
-              <button type="button" onClick={() => setStep('one')}>
-                Open flow
-              </button>
-            )}
-          </BottomSheet>
-          <BottomSheetSwitcher activeSheet={step} onActiveSheetChange={setStep}>
-            <BottomSheet sheetId="one" label="One">
-              <button type="button" onClick={() => setStep(null)}>
-                Close flow
-              </button>
-            </BottomSheet>
-          </BottomSheetSwitcher>
-        </>
-      );
-    }
-    render(<App />);
-    const openFlow = screen.getByRole('button', {name: 'Open flow'});
-    openFlow.focus();
-    fireEvent.click(openFlow);
-    expect(openFlow).not.toBeInTheDocument();
-    expect(stackSummary()).toEqual(['A:covered:1', 'One:top:0']);
-    // The flow's dialog is labelled by its active step; keep a handle.
-    const flowDialog = getDialog('One');
-    fireEvent.click(screen.getByRole('button', {name: 'Close flow'}));
-    finishExit(flowDialog);
-    expect(flowDialog).not.toHaveAttribute('open');
-    expect(stackSummary()).toEqual(['A:top:0']);
     expect(getPanel(getDialog('A'))).toHaveFocus();
   });
 
@@ -1890,53 +1571,6 @@ describe('R8 focus', () => {
       } finally {
         target.remove();
       }
-    });
-
-    it('a switcher flow on top closes with the sheet beneath it, focus to the bottom sheet’s opener', () => {
-      function App() {
-        const [isAOpen, setIsAOpen] = useState(false);
-        const [step, setStep] = useState<string | null>(null);
-        return (
-          <>
-            <button type="button" onClick={() => setIsAOpen(true)}>
-              Open A
-            </button>
-            <BottomSheet isOpen={isAOpen} onOpenChange={setIsAOpen} label="A">
-              <button type="button" onClick={() => setStep('one')}>
-                Open flow
-              </button>
-            </BottomSheet>
-            <BottomSheetSwitcher
-              activeSheet={step}
-              onActiveSheetChange={setStep}>
-              <BottomSheet sheetId="one" label="One">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStep(null);
-                    setIsAOpen(false);
-                  }}>
-                  Close all
-                </button>
-              </BottomSheet>
-            </BottomSheetSwitcher>
-          </>
-        );
-      }
-      render(<App />);
-      const openA = screen.getByRole('button', {name: 'Open A'});
-      openA.focus();
-      fireEvent.click(openA);
-      fireEvent.click(screen.getByRole('button', {name: 'Open flow'}));
-      expect(stackSummary()).toEqual(['A:covered:1', 'One:top:0']);
-      const flowDialog = getDialog('One');
-      withModalFocusBlocking(() => {
-        fireEvent.click(screen.getByRole('button', {name: 'Close all'}));
-        finishExit(getDialog('A'));
-        finishExit(flowDialog);
-      });
-      expect(openDialogs()).toEqual([]);
-      expect(openA).toHaveFocus();
     });
 
     it('non-modal sheets closing together keep their own rule: the opener only while focus was inside', () => {
@@ -3056,163 +2690,8 @@ describe('R13 registry state', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Requirement 12 — existing behaviour: the standalone and switcher contracts
+// Requirement 12 — existing behaviour: the standalone contract
 // ---------------------------------------------------------------------------
-
-describe('R14 a switcher flow stacked with standalone sheets', () => {
-  function Mixed() {
-    const [isAOpen, setIsAOpen] = useState(false);
-    const [step, setStep] = useState<string | null>(null);
-    const [isCOpen, setIsCOpen] = useState(false);
-    return (
-      <>
-        <button type="button" onClick={() => setIsAOpen(true)}>
-          Open A
-        </button>
-        <button type="button" onClick={() => setStep('one')}>
-          Open flow
-        </button>
-        <button type="button" onClick={() => setStep('two')}>
-          Step two
-        </button>
-        <button type="button" onClick={() => setStep(null)}>
-          Close flow
-        </button>
-        <button type="button" onClick={() => setIsCOpen(true)}>
-          Open C
-        </button>
-        <BottomSheet isOpen={isAOpen} onOpenChange={setIsAOpen} label="A">
-          <button type="button" onClick={() => setStep('one')}>
-            Open flow from A
-          </button>
-        </BottomSheet>
-        <BottomSheetSwitcher activeSheet={step} onActiveSheetChange={setStep}>
-          <BottomSheet sheetId="one" label="One">
-            <button type="button" onClick={() => setIsCOpen(true)}>
-              Open C from one
-            </button>
-          </BottomSheet>
-          <BottomSheet sheetId="two" label="Two">
-            two
-          </BottomSheet>
-        </BottomSheetSwitcher>
-        <BottomSheet isOpen={isCOpen} onOpenChange={setIsCOpen} label="C">
-          <button type="button" onClick={() => setIsCOpen(false)}>
-            Close C
-          </button>
-        </BottomSheet>
-      </>
-    );
-  }
-
-  it('a flow over a standalone sheet: one scrim (the sheet’s), the sheet recedes, the flow’s steps stay clear through a handoff', () => {
-    render(<Mixed />);
-    fireEvent.click(screen.getByRole('button', {name: 'Open A'}));
-    fireEvent.click(screen.getByRole('button', {name: 'Open flow from A'}));
-    expect(stackSummary()).toEqual(['A:covered:1', 'One:top:0']);
-    expect(topLayerOrder()).toEqual(['A', 'One']);
-    expect(scrim(getDialog('A'))).toBe('1');
-    expect(scrim(getDialog('One'))).toBe('0');
-    expect(getDialog('A')).toHaveAttribute('data-sheet-stack', 'covered');
-    expect(getDialog('A')).toHaveAttribute('inert');
-    expect(getDialog('One')).toHaveAttribute('data-sheet-stack', 'top');
-    expect(getDialog('One')).not.toHaveAttribute('inert');
-
-    fireEvent.click(screen.getByRole('button', {name: 'Step two'}));
-    // Neither step dims: A still owns the stack's scrim.
-    expect(scrim(getDialog('One'))).toBe('0');
-    expect(scrim(getDialog('Two'))).toBe('0');
-    expect(topLayerOrder()).toEqual(['A', 'One', 'Two']);
-    finishHandoff(getDialog('Two'), getDialog('One'));
-    expect(stackSummary()).toEqual(['A:covered:1', 'Two:top:0']);
-    expect(scrim(getDialog('A'))).toBe('1');
-    expect(scrim(getDialog('Two'))).toBe('0');
-    expect(getDialog('A')).toHaveAttribute('data-sheet-stack', 'covered');
-
-    // Escape reaches the flow, not the covered sheet.
-    act(() => {
-      pressEscape();
-    });
-    expect(stackSummary()).toEqual(['A:top:0', 'Two:exiting:0']);
-    finishExit(getDialog('Two'));
-    expect(stackSummary()).toEqual(['A:top:0']);
-    expect(getDialog('A')).not.toHaveAttribute('data-sheet-stack');
-    expect(getDialog('A')).not.toHaveAttribute('inert');
-    expect(scrim(getDialog('A'))).toBe('1');
-  });
-
-  it('a flow closing over a standalone sheet returns focus into that sheet', () => {
-    render(<Mixed />);
-    fireEvent.click(screen.getByRole('button', {name: 'Open A'}));
-    const opener = screen.getByRole('button', {name: 'Open flow from A'});
-    opener.focus();
-    fireEvent.click(opener);
-    expect(stackSummary()).toEqual(['A:covered:1', 'One:top:0']);
-    fireEvent.click(screen.getByRole('button', {name: 'Close flow'}));
-    finishExit(getDialog('One'));
-    expect(stackSummary()).toEqual(['A:top:0']);
-    // The opener is inside the revealed sheet, so it takes focus back.
-    expect(opener).toHaveFocus();
-  });
-
-  it('a standalone sheet over a flow: the flow owns the one scrim and recedes as a whole; the sheet is clear', () => {
-    render(<Mixed />);
-    fireEvent.click(screen.getByRole('button', {name: 'Open flow'}));
-    fireEvent.click(screen.getByRole('button', {name: 'Open C from one'}));
-    expect(stackSummary()).toEqual(['One:covered:1', 'C:top:0']);
-    expect(topLayerOrder()).toEqual(['One', 'C']);
-    expect(scrim(getDialog('One'))).toBe('1');
-    expect(scrim(getDialog('C'))).toBe('0');
-    const stepDialog = getDialog('One');
-    expect(stepDialog).toHaveAttribute('data-sheet-stack', 'covered');
-    expect(stepDialog).toHaveAttribute('data-sheet-stack-depth', '1');
-    expect(stepDialog).toHaveAttribute('inert');
-    expect(stepDialog).toHaveAttribute('aria-hidden', 'true');
-    expect(
-      getComputedStyle(getPanel(stepDialog).parentElement!).transform,
-    ).toContain('scale(.96)');
-
-    // Escape reaches C, the top sheet; the covered flow stands down.
-    act(() => {
-      pressEscape();
-    });
-    expect(stackSummary()).toEqual(['One:top:0', 'C:exiting:0']);
-    finishExit(getDialog('C'));
-    expect(stackSummary()).toEqual(['One:top:0']);
-    expect(stepDialog).not.toHaveAttribute('data-sheet-stack');
-    expect(stepDialog).not.toHaveAttribute('inert');
-    expect(scrim(stepDialog)).toBe('1');
-  });
-
-  it('a step switch while the flow is covered keeps the covering sheet on top', () => {
-    render(<Mixed />);
-    fireEvent.click(screen.getByRole('button', {name: 'Open flow'}));
-    fireEvent.click(screen.getByRole('button', {name: 'Open C'}));
-    expect(topLayerOrder()).toEqual(['One', 'C']);
-    // Only code can switch a covered flow; the new step's dialog is presented
-    // on top, and the registry puts C back above it in the same commit.
-    fireEvent.click(screen.getByRole('button', {name: 'Step two'}));
-    expect(topLayerOrder()).toEqual(['One', 'Two', 'C']);
-    expect(stackSummary()).toEqual(['Two:covered:1', 'C:top:0']);
-    expect(scrim(getDialog('C'))).toBe('0');
-    finishHandoff(getDialog('Two'), getDialog('One'));
-    expect(topLayerOrder()).toEqual(['Two', 'C']);
-    expect(scrim(getDialog('Two'))).toBe('1');
-    expect(getDialog('Two')).toHaveAttribute('inert');
-  });
-
-  it('a standalone sheet closing over a flow returns focus into the flow’s active step', () => {
-    render(<Mixed />);
-    fireEvent.click(screen.getByRole('button', {name: 'Open flow'}));
-    const opener = screen.getByRole('button', {name: 'Open C from one'});
-    opener.focus();
-    fireEvent.click(opener);
-    fireEvent.click(screen.getByRole('button', {name: 'Close C'}));
-    finishExit(getDialog('C'));
-    expect(stackSummary()).toEqual(['One:top:0']);
-    expect(opener).toHaveFocus();
-  });
-});
 
 describe('R12 existing behaviour', () => {
   it('a standalone sheet presented alone keeps its full contract after a stack has come and gone', () => {
@@ -3233,36 +2712,5 @@ describe('R12 existing behaviour', () => {
     expect(stackSummary()).toEqual(['A:exiting:0']);
     finishExit(a);
     expect(openDialogs()).toEqual([]);
-  });
-
-  it('a switcher on its own presents each step in its own dialog, hands its scrim over, and carries no stack state', () => {
-    function Flow() {
-      const [step, setStep] = useState<string | null>('one');
-      return (
-        <BottomSheetSwitcher activeSheet={step} onActiveSheetChange={setStep}>
-          <BottomSheet sheetId="one" label="One">
-            <button type="button" onClick={() => setStep('two')}>
-              Next
-            </button>
-          </BottomSheet>
-          <BottomSheet sheetId="two" label="Two">
-            two
-          </BottomSheet>
-        </BottomSheetSwitcher>
-      );
-    }
-    render(<Flow />);
-    expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', {name: 'Next'}));
-    expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledTimes(2);
-    const dialog = getDialog('Two');
-    // The retained step keeps the flow's scrim through the handoff.
-    expect(scrim(getDialog('One'))).toBe('1');
-    expect(scrim(dialog)).toBe('0');
-    finishHandoff(dialog, getDialog('One'));
-    expect(dialog).not.toHaveAttribute('data-sheet-stack');
-    expect(dialog).not.toHaveAttribute('inert');
-    expect(scrim(dialog)).toBe('1');
-    expect(getDialog('One')).not.toHaveAttribute('open');
   });
 });

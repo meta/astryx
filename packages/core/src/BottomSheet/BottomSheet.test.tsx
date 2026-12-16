@@ -31,7 +31,6 @@ import {
 import {BottomSheet} from './BottomSheet';
 import {BottomSheetEscapeContext} from './bottomSheetEscape';
 import {resetBottomSheetStackForTests} from './bottomSheetStack';
-import {BottomSheetSwitcher} from './BottomSheetSwitcher';
 import {getFocusableElements} from '../hooks/useFocusTrap';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {__focusTakeoverCallersForTest} from '../keyboard/keyboardHeight';
@@ -3763,39 +3762,22 @@ describe('BottomSheet', () => {
     );
 
     it.each([
-      ['standalone no-scrim', 'standalone', false],
-      ['modal switcher', 'switcher', true],
-      ['no-scrim switcher', 'switcher', false],
+      ['modal', true],
+      ['no-scrim', false],
     ] as const)(
       'supports Tall internal keyboard scrolling in a %s presentation',
-      (_label, host, hasScrim) => {
+      (_label, hasScrim) => {
         mockVisualViewport(500);
-        const content = <input aria-label="Comment" />;
-        const result =
-          host === 'standalone'
-            ? render(
-                <BottomSheet
-                  isOpen
-                  onOpenChange={() => {}}
-                  label="Add a comment"
-                  height="tall"
-                  hasScrim={hasScrim}>
-                  {content}
-                </BottomSheet>,
-              )
-            : render(
-                <BottomSheetSwitcher
-                  activeSheet="comment"
-                  onActiveSheetChange={() => {}}
-                  hasScrim={hasScrim}>
-                  <BottomSheet
-                    sheetId="comment"
-                    label="Add a comment"
-                    height="tall">
-                    {content}
-                  </BottomSheet>
-                </BottomSheetSwitcher>,
-              );
+        const result = render(
+          <BottomSheet
+            isOpen
+            onOpenChange={() => {}}
+            label="Add a comment"
+            height="tall"
+            hasScrim={hasScrim}>
+            <input aria-label="Comment" />
+          </BottomSheet>,
+        );
         const body = getBody();
         const input = screen.getByRole('textbox', {name: 'Comment'});
         vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(
@@ -4325,19 +4307,24 @@ describe('BottomSheet', () => {
       expect(keyboardInsetOf(body)).toBe(0);
     });
 
-    it('retains Tall keyboard scroll space through a switcher handoff until the viewport recovers', () => {
+    it('retains Tall keyboard scroll space through a replace until the viewport recovers', () => {
       const viewport = mockVisualViewport(500);
-      const content = (activeSheet: string) => (
-        <BottomSheetSwitcher
-          activeSheet={activeSheet}
-          onActiveSheetChange={() => {}}>
-          <BottomSheet sheetId="comment" label="Add a comment" height="tall">
+      const content = (step: string) => (
+        <>
+          <BottomSheet
+            isOpen={step === 'comment'}
+            onOpenChange={() => {}}
+            label="Add a comment"
+            height="tall">
             <input aria-label="Comment" />
           </BottomSheet>
-          <BottomSheet sheetId="confirmation" label="Confirmation">
+          <BottomSheet
+            isOpen={step === 'confirmation'}
+            onOpenChange={() => {}}
+            label="Confirmation">
             Confirmation
           </BottomSheet>
-        </BottomSheetSwitcher>
+        </>
       );
       const {rerender} = render(content('comment'));
       const body = getBody();
@@ -5172,8 +5159,8 @@ describe('BottomSheet', () => {
         return (
           <BottomSheet
             isOpen={isOpen}
-            // The documented replacement for the switcher's onCancel: ignore
-            // implicit closes while the step must stay open.
+            // A guarded onOpenChange ignores implicit closes while the step
+            // must stay open.
             onOpenChange={next => {
               if (!next && isGuarded) {
                 return;
@@ -5296,24 +5283,6 @@ describe('BottomSheet', () => {
         ),
       ).toBe('var(--spacing-0)');
       expect(getSheet().hasAttribute('padding')).toBe(false);
-    });
-
-    it('passes padding to the content box of a switcher sheet', () => {
-      render(
-        <BottomSheetSwitcher
-          activeSheet="details"
-          onActiveSheetChange={() => {}}>
-          <BottomSheet sheetId="details" label="Details" padding={2}>
-            <span data-testid="switcher-child">Content</span>
-          </BottomSheet>
-        </BottomSheetSwitcher>,
-      );
-      const box = screen.getByTestId('switcher-child').parentElement!;
-      expect(
-        getComputedStyle(box).getPropertyValue(
-          '--container-padding-inline-start',
-        ),
-      ).toBe('var(--spacing-2)');
     });
   });
 });

@@ -13,6 +13,10 @@ import {requireNatively} from '../../../test-utils/native-require.mjs';
 const require = requireNatively(import.meta.url);
 /** @type {typeof import('../../../test-utils/run-cli.mjs')} */
 const {runCli} = require('../../../test-utils/run-cli.mjs');
+/** @type {typeof import('../../../test-utils/deprecated-component-fixture.mjs')} */
+const {makeDeprecatedComponentFixture, removeDeprecatedComponentFixture} = require(
+  '../../../test-utils/deprecated-component-fixture.mjs',
+);
 
 // Run against the monorepo root so @astryxdesign/core is discoverable.
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -48,17 +52,23 @@ describe('build kit text fields mirror the JSON keys', () => {
   }, SLOW);
 
   it("prints a deprecated component's `deprecated` field, as search does", async () => {
-    const idea = 'step by step wizard in a bottom sheet';
-    const json = await runCli(['build', idea, '--json', '--verbose'], REPO);
-    expect(json.status).toBe(0);
-    const {domain} = JSON.parse(json.stdout).data;
-    const deprecated = domain.find(entry => entry.deprecated);
-    expect(deprecated, 'the idea reaches a deprecated component').toBeDefined();
-    const line = `deprecated:  use ${deprecated.deprecated.replacement}: `;
-    for (const args of [['build', idea, '--verbose'], ['build', idea]]) {
-      const human = await runCli(args, REPO);
-      expect(human.status).toBe(0);
-      expect(human.stdout, args.join(' ')).toContain(line);
+    // An integration in the project documents the deprecated component.
+    const project = makeDeprecatedComponentFixture();
+    try {
+      const idea = 'tile columns wizard';
+      const json = await runCli(['build', idea, '--json', '--verbose'], project);
+      expect(json.status).toBe(0);
+      const {domain} = JSON.parse(json.stdout).data;
+      const deprecated = domain.find(entry => entry.deprecated);
+      expect(deprecated, 'the idea reaches a deprecated component').toBeDefined();
+      const line = `deprecated:  use ${deprecated.deprecated.replacement}: `;
+      for (const args of [['build', idea, '--verbose'], ['build', idea]]) {
+        const human = await runCli(args, project);
+        expect(human.status).toBe(0);
+        expect(human.stdout, args.join(' ')).toContain(line);
+      }
+    } finally {
+      removeDeprecatedComponentFixture(project);
     }
   }, SLOW);
 

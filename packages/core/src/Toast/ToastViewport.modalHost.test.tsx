@@ -21,7 +21,7 @@ import {describe, it, expect, vi, afterEach, beforeEach} from 'vitest';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {ToastViewport} from './ToastViewport';
 import {useToast} from './useToast';
-import {BottomSheet, BottomSheetSwitcher} from '../BottomSheet';
+import {BottomSheet} from '../BottomSheet';
 import {Dialog} from '../Dialog';
 import {Drawer} from '../Drawer/Drawer';
 import {getActiveModalOutlet} from '../Layer/modalOutlet';
@@ -924,7 +924,7 @@ describe('ToastViewport above a Drawer', () => {
   });
 });
 
-describe('ToastViewport above a BottomSheetSwitcher flow', () => {
+describe('ToastViewport above a flow of sheets', () => {
   function finishHandoff(entering: HTMLElement, retained: HTMLElement) {
     for (const panel of Array.from(
       entering.querySelectorAll<HTMLElement>('.astryx-bottom-sheet'),
@@ -938,35 +938,38 @@ describe('ToastViewport above a BottomSheetSwitcher flow', () => {
     }
   }
 
-  function Flow({hasScrim = true}: {hasScrim?: boolean}) {
+  function Flow() {
     const [step, setStep] = useState<string | null>(null);
+    const stepProps = (own: string) => ({
+      isOpen: step === own,
+      onOpenChange: (isOpen: boolean) => {
+        if (!isOpen) {
+          setStep(current => (current === own ? null : current));
+        }
+      },
+    });
     return (
       <>
         <button type="button" onClick={() => setStep('one')}>
           Open flow
         </button>
-        <BottomSheetSwitcher
-          activeSheet={step}
-          onActiveSheetChange={setStep}
-          hasScrim={hasScrim}>
-          <BottomSheet sheetId="one" label="One">
-            <button type="button" onClick={() => setStep('two')}>
-              Next
-            </button>
-            <ToastButton label="Toast from one" />
-          </BottomSheet>
-          <BottomSheet sheetId="two" label="Two">
-            <button type="button" onClick={() => setStep(null)}>
-              Done
-            </button>
-            <ToastButton label="Toast from two" />
-          </BottomSheet>
-        </BottomSheetSwitcher>
+        <BottomSheet {...stepProps('one')} label="One">
+          <button type="button" onClick={() => setStep('two')}>
+            Next
+          </button>
+          <ToastButton label="Toast from one" />
+        </BottomSheet>
+        <BottomSheet {...stepProps('two')} label="Two">
+          <button type="button" onClick={() => setStep(null)}>
+            Done
+          </button>
+          <ToastButton label="Toast from two" />
+        </BottomSheet>
       </>
     );
   }
 
-  it('is hosted by the active step of a modal flow, follows a handoff, and returns when the flow closes', () => {
+  it('is hosted by the open step of a modal flow, follows a replace, and returns when the flow closes', () => {
     const {container} = render(
       <ToastViewport>
         <Flow />
@@ -978,7 +981,7 @@ describe('ToastViewport above a BottomSheetSwitcher flow', () => {
     fireEvent.click(screen.getByRole('button', {name: 'Toast from one'}));
     const toast = screen.getByText('Saved');
     expect(toast.closest('dialog')).toBe(getDialog('One'));
-    // The handoff moves the host to the entering step; the retained step,
+    // The replace moves the host to the entering step; the retained step,
     // inert and fading, never hosts.
     fireEvent.click(screen.getByRole('button', {name: 'Next'}));
     expect(getActiveModalOutlet()).toBe(getDialog('Two'));
@@ -993,162 +996,10 @@ describe('ToastViewport above a BottomSheetSwitcher flow', () => {
     expect(getViewport().closest('dialog')).toBeNull();
     expect(container.contains(getViewport())).toBe(true);
   });
-
-  it('a modal flow stacked over a standalone sheet is the latest outlet; the sheet takes it back when the flow closes', () => {
-    function Mixed() {
-      const [isAOpen, setIsAOpen] = useState(false);
-      const [step, setStep] = useState<string | null>(null);
-      return (
-        <>
-          <button type="button" onClick={() => setIsAOpen(true)}>
-            Open A
-          </button>
-          <BottomSheet isOpen={isAOpen} onOpenChange={setIsAOpen} label="A">
-            <button type="button" onClick={() => setStep('one')}>
-              Open flow
-            </button>
-          </BottomSheet>
-          <BottomSheetSwitcher activeSheet={step} onActiveSheetChange={setStep}>
-            <BottomSheet sheetId="one" label="One">
-              <button type="button" onClick={() => setStep(null)}>
-                Done
-              </button>
-            </BottomSheet>
-          </BottomSheetSwitcher>
-        </>
-      );
-    }
-    render(
-      <ToastViewport>
-        <Mixed />
-      </ToastViewport>,
-    );
-    fireEvent.click(screen.getByRole('button', {name: 'Open A'}));
-    expect(getActiveModalOutlet()).toBe(getDialog('A'));
-    fireEvent.click(screen.getByRole('button', {name: 'Open flow'}));
-    expect(getActiveModalOutlet()).toBe(getDialog('One'));
-    expect(getViewport().closest('[inert]')).toBeNull();
-    fireEvent.click(screen.getByRole('button', {name: 'Done'}));
-    expect(getActiveModalOutlet()).toBe(getDialog('A'));
-  });
-
-  it('a standalone sheet opened from a step is the latest outlet while the covered flow keeps supplying', () => {
-    function Mixed() {
-      const [step, setStep] = useState<string | null>(null);
-      const [isCOpen, setIsCOpen] = useState(false);
-      return (
-        <>
-          <button type="button" onClick={() => setStep('one')}>
-            Open flow
-          </button>
-          <BottomSheetSwitcher activeSheet={step} onActiveSheetChange={setStep}>
-            <BottomSheet sheetId="one" label="One">
-              <button type="button" onClick={() => setIsCOpen(true)}>
-                Open C
-              </button>
-            </BottomSheet>
-          </BottomSheetSwitcher>
-          <BottomSheet isOpen={isCOpen} onOpenChange={setIsCOpen} label="C">
-            <button type="button" onClick={() => setIsCOpen(false)}>
-              Close C
-            </button>
-          </BottomSheet>
-        </>
-      );
-    }
-    render(
-      <ToastViewport>
-        <Mixed />
-      </ToastViewport>,
-    );
-    fireEvent.click(screen.getByRole('button', {name: 'Open flow'}));
-    fireEvent.click(screen.getByRole('button', {name: 'Open C'}));
-    expect(getActiveModalOutlet()).toBe(getDialog('C'));
-    expect(getDialog('One')).toHaveAttribute('inert');
-    fireEvent.click(screen.getByRole('button', {name: 'Close C'}));
-    expect(getActiveModalOutlet()).toBe(getDialog('One'));
-  });
-
-  it('the top sheet stays the latest outlet when the covered flow beneath it changes step from code: a toast raised from the sheet lands in it, not in the inert step', () => {
-    function Mixed() {
-      const [step, setStep] = useState<string | null>(null);
-      const [isCOpen, setIsCOpen] = useState(false);
-      return (
-        <>
-          <button type="button" onClick={() => setStep('one')}>
-            Open flow
-          </button>
-          <button type="button" onClick={() => setStep('two')}>
-            Step two
-          </button>
-          <BottomSheetSwitcher activeSheet={step} onActiveSheetChange={setStep}>
-            <BottomSheet sheetId="one" label="One">
-              <button type="button" onClick={() => setIsCOpen(true)}>
-                Open C
-              </button>
-            </BottomSheet>
-            <BottomSheet sheetId="two" label="Two">
-              two
-            </BottomSheet>
-          </BottomSheetSwitcher>
-          <BottomSheet isOpen={isCOpen} onOpenChange={setIsCOpen} label="C">
-            <ToastButton label="Toast from C" />
-            <button type="button" onClick={() => setIsCOpen(false)}>
-              Close C
-            </button>
-          </BottomSheet>
-        </>
-      );
-    }
-    render(
-      <ToastViewport>
-        <Mixed />
-      </ToastViewport>,
-    );
-    const {showPopover, hidePopover} = trackPopoverState();
-    fireEvent.click(screen.getByRole('button', {name: 'Open flow'}));
-    fireEvent.click(screen.getByRole('button', {name: 'Open C'}));
-    expect(getActiveModalOutlet()).toBe(getDialog('C'));
-    const viewport = getViewport();
-    const onViewport = (spy: typeof showPopover) =>
-      spy.mock.contexts.filter(context => context === viewport).length;
-    const hidesBefore = onViewport(hidePopover);
-    const showsBefore = onViewport(showPopover);
-    // The flow's level becomes step two's dialog, re-supplied while C stays
-    // on top: the re-supply goes beneath C, which keeps the outlet.
-    fireEvent.click(screen.getByRole('button', {name: 'Step two'}));
-    expect(getDialog('Two')).toHaveAttribute('inert');
-    expect(getDialog('C')).not.toHaveAttribute('inert');
-    expect(getActiveModalOutlet()).toBe(getDialog('C'));
-    // C was closed and shown again to stay on top, carrying the viewport's
-    // popover back beneath it in the top layer: the viewport re-entered
-    // (hide, then show) so toasts paint above the re-shown C.
-    expect(onViewport(hidePopover)).toBe(hidesBefore + 1);
-    expect(onViewport(showPopover)).toBe(showsBefore + 1);
-    fireEvent.click(screen.getByRole('button', {name: 'Toast from C'}));
-    const toast = screen.getByText('Saved');
-    expect(toast.closest('dialog')).toBe(getDialog('C'));
-    // Closing C hands the outlet to the flow's current step.
-    fireEvent.click(screen.getByRole('button', {name: 'Close C'}));
-    expect(getActiveModalOutlet()).toBe(getDialog('Two'));
-  });
-
-  it('a non-modal flow supplies no outlet', () => {
-    trackPopoverState();
-    const {container} = render(
-      <ToastViewport>
-        <Flow hasScrim={false} />
-      </ToastViewport>,
-    );
-    fireEvent.click(screen.getByRole('button', {name: 'Open flow'}));
-    expect(getActiveModalOutlet()).toBeNull();
-    expect(getViewport().closest('dialog')).toBeNull();
-    expect(container.contains(getViewport())).toBe(true);
-  });
 });
 
 describe('ToastViewport leaves each kind of modal before the paint', () => {
-  type ModalKind = 'Dialog' | 'Drawer' | 'BottomSheet' | 'BottomSheetSwitcher';
+  type ModalKind = 'Dialog' | 'Drawer' | 'BottomSheet';
 
   /** A modal of `kind` named "Edit", with a button inside that closes it. */
   function EditModal({
@@ -1183,16 +1034,6 @@ describe('ToastViewport leaves each kind of modal before the paint', () => {
           <BottomSheet isOpen={isOpen} onOpenChange={onClose} label="Edit">
             {close}
           </BottomSheet>
-        );
-      case 'BottomSheetSwitcher':
-        return (
-          <BottomSheetSwitcher
-            activeSheet={isOpen ? 'edit' : null}
-            onActiveSheetChange={onClose}>
-            <BottomSheet sheetId="edit" label="Edit">
-              {close}
-            </BottomSheet>
-          </BottomSheetSwitcher>
         );
     }
   }
@@ -1261,12 +1102,7 @@ describe('ToastViewport leaves each kind of modal before the paint', () => {
     return {...result, places};
   }
 
-  const kinds: ModalKind[] = [
-    'Dialog',
-    'Drawer',
-    'BottomSheet',
-    'BottomSheetSwitcher',
-  ];
+  const kinds: ModalKind[] = ['Dialog', 'Drawer', 'BottomSheet'];
 
   it.each(kinds)(
     'returns to its place in the commit that closes a %s',

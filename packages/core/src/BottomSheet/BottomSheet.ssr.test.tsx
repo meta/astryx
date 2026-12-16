@@ -16,7 +16,6 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {createRoot, hydrateRoot} from 'react-dom/client';
 import {renderToString} from 'react-dom/server';
 import {BottomSheet} from './BottomSheet';
-import {BottomSheetSwitcher} from './BottomSheetSwitcher';
 
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = vi.fn(function (
@@ -118,7 +117,7 @@ describe('BottomSheet: open on the server (FR17)', () => {
     await act(async () => root.unmount());
   });
 
-  it('opens a sheet and a switcher flow nested in a server-open sheet settled too (spec:AST-013 FR13)', async () => {
+  it('opens sheets nested in a server-open sheet settled too (spec:AST-013 FR13)', async () => {
     // While the host hydrates it reads as closed to the sheets inside it, so
     // each latches on its own request.
     const nested = (
@@ -126,11 +125,9 @@ describe('BottomSheet: open on the server (FR17)', () => {
         <BottomSheet isOpen onOpenChange={() => {}} label="Inner">
           <p>Inner body</p>
         </BottomSheet>
-        <BottomSheetSwitcher activeSheet="step" onActiveSheetChange={() => {}}>
-          <BottomSheet sheetId="step" label="Step">
-            <p>Step body</p>
-          </BottomSheet>
-        </BottomSheetSwitcher>
+        <BottomSheet isOpen onOpenChange={() => {}} label="Step">
+          <p>Step body</p>
+        </BottomSheet>
       </BottomSheet>
     );
     const container = document.createElement('div');

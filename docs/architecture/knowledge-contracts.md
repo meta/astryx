@@ -165,6 +165,9 @@ Every record is either:
 - `draft`: useful for review, but not a rule;
 - `current`: explicitly approved and safe to rely on;
 - `archived`: retained for history and linked to its replacement when one exists.
+  An archived component or module record can outlive the code it describes, so
+  the knowledge check does not require its name or theming anatomy to match a
+  live component.
 
 ## Boundaries and invariants
 

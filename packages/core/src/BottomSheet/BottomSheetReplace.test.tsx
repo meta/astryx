@@ -2,14 +2,14 @@
 
 /**
  * @file BottomSheetReplace.test.tsx
- * @input Uses vitest, @testing-library/react, BottomSheet, BottomSheetSwitcher
- *   and the private bottom-sheet stack registry
+ * @input Uses vitest, @testing-library/react, BottomSheet and the private
+ *   bottom-sheet stack registry
  * @output Tests for the replace handoff between standalone sheets: when a
  *   close and an open in one update are a replace and when they are not, the
  *   retained sheet's motion (covered, aligning, fading), one steady scrim,
  *   inertness and dismissal order, focus and the inherited opener, rapid
- *   reversal and dismissal during a handoff, non-modal sheets, and that
- *   switcher flows and lone sheets are untouched
+ *   reversal and dismissal during a handoff, non-modal sheets, and that lone
+ *   sheets are untouched
  * @position Core testing; validates the replace path of bottomSheetStack.ts
  *   and BottomSheet.tsx
  *
@@ -21,7 +21,6 @@ import {act, fireEvent, render, screen} from '@testing-library/react';
 import {useEffect, useRef, useState} from 'react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {BottomSheet} from './BottomSheet';
-import {BottomSheetSwitcher} from './BottomSheetSwitcher';
 import {
   getBottomSheetStackForTests,
   resetBottomSheetStackForTests,
@@ -427,42 +426,6 @@ describe('BottomSheet replace: recognising a replace', () => {
     ]);
   });
 
-  it('a switcher flow closing while a standalone sheet opens is never paired', () => {
-    function Harness() {
-      const [active, setActive] = useState<string | null>('step');
-      const [isSheetOpen, setIsSheetOpen] = useState(false);
-      return (
-        <>
-          <button
-            type="button"
-            onClick={() => {
-              setActive(null);
-              setIsSheetOpen(true);
-            }}>
-            Leave flow for sheet
-          </button>
-          <BottomSheetSwitcher
-            activeSheet={active}
-            onActiveSheetChange={setActive}
-            aria-label="Flow">
-            <BottomSheet sheetId="step" label="Step">
-              x
-            </BottomSheet>
-          </BottomSheetSwitcher>
-          <BottomSheet
-            isOpen={isSheetOpen}
-            onOpenChange={setIsSheetOpen}
-            label="Sheet">
-            x
-          </BottomSheet>
-        </>
-      );
-    }
-    render(<Harness />);
-    fireEvent.click(screen.getByRole('button', {name: 'Leave flow for sheet'}));
-    expect(summary()).toEqual(['Flow:exiting:1', 'Sheet:top:0']);
-  });
-
   it('a sheet on its own carries no replace state', () => {
     render(<Flow />);
     openFlow();
@@ -812,7 +775,7 @@ describe('BottomSheet replace: focus and dismissal', () => {
     fireEvent.click(screen.getByRole('button', {name: 'Continue to two'}));
     fireEvent.click(screen.getByRole('button', {name: 'Back to one'}));
     // One was already in place: its entrance completes at once and two
-    // fades straight away, as a switcher step coming back does.
+    // fades straight away.
     expect(summary()).toEqual(['Two:replaced-fading:0', 'One:replacing:0']);
     const one = getDialog('One');
     const two = getDialog('Two');

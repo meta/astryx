@@ -3,7 +3,7 @@
   "type": "search",
   "data": {
     "query": "close",
-    "matchCount": 61,
+    "matchCount": 60,
     "results": [
       {
         "domain": "hook",
@@ -36,6 +36,17 @@
         "description": "<text>",
         "import": "@astryxdesign/core/NavMenu",
         "command": "astryx hook useNavHeadingMenuContext",
+        "mentions": []
+      },
+      {
+        "domain": "component",
+        "name": "Drawer",
+        "package": "@astryxdesign/core",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "import": "@astryxdesign/core/Drawer",
+        "command": "astryx component Drawer",
         "mentions": []
       },
       {
@@ -73,21 +84,6 @@
       },
       {
         "domain": "component",
-        "name": "BottomSheetSwitcher",
-        "package": "@astryxdesign/core",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "import": "@astryxdesign/core/BottomSheet",
-        "command": "astryx component BottomSheetSwitcher",
-        "deprecated": {
-          "replacement": "<text>",
-          "description": "<text>"
-        },
-        "mentions": []
-      },
-      {
-        "domain": "component",
         "name": "DialogHeader",
         "package": "@astryxdesign/core",
         "score": "<text>",
@@ -95,17 +91,6 @@
         "description": "<text>",
         "import": "@astryxdesign/core/Dialog",
         "command": "astryx component DialogHeader",
-        "mentions": []
-      },
-      {
-        "domain": "component",
-        "name": "Drawer",
-        "package": "@astryxdesign/core",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "import": "@astryxdesign/core/Drawer",
-        "command": "astryx component Drawer",
         "mentions": []
       },
       {
@@ -233,6 +218,18 @@
         "title": "<text>",
         "command": "astryx docs browser-support how-these-tiers-move-over-time",
         "parent": "astryx docs browser-support --index",
+        "mentions": []
+      },
+      {
+        "domain": "doc",
+        "name": "cli/api/functions/build",
+        "package": "@astryxdesign/cli",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "title": "<text>",
+        "command": "astryx docs cli/api/functions/build",
+        "parent": "astryx docs cli/api/functions",
         "mentions": []
       }
     ]

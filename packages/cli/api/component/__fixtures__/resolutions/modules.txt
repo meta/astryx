@@ -7,7 +7,6 @@ BaseTable BaseTable Table/Table.doc.mjs Table/BaseTable.tsx
 BottomSheetEdgeTint BottomSheetEdgeTint BottomSheet/BottomSheet.doc.mjs BottomSheet/BottomSheetEdgeTint.tsx
 BottomSheetHostContext BottomSheetHostContext BottomSheet/BottomSheet.doc.mjs BottomSheet/BottomSheetHostContext.ts
 BottomSheetPanel BottomSheetPanel BottomSheet/BottomSheet.doc.mjs BottomSheet/BottomSheetPanel.tsx
-BottomSheetSwitcherContext BottomSheetSwitcherContext BottomSheet/BottomSheet.doc.mjs BottomSheet/BottomSheetSwitcherContext.ts
 ButtonGroupContext ButtonGroupContext ButtonGroup/ButtonGroup.doc.mjs ButtonGroup/ButtonGroupContext.ts
 ChatContext ChatContext Chat/Chat.doc.mjs Chat/ChatContext.tsx
 ChatPastedTextToken ChatPastedTextToken Chat/Chat.doc.mjs Chat/ChatPastedTextToken.tsx

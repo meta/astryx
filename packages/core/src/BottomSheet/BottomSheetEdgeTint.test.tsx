@@ -2,10 +2,10 @@
 
 /**
  * @file BottomSheetEdgeTint.test.tsx
- * @input Uses vitest, @testing-library/react, BottomSheet, BottomSheetSwitcher
+ * @input Uses vitest, @testing-library/react, BottomSheet
  * @output Tests which sheets carry the iOS Safari bottom edge tint, and pins
  *   the declarations WebKit's edge sampler reads
- * @position Core testing; validates BottomSheetEdgeTint.tsx and its two hosts
+ * @position Core testing; validates BottomSheetEdgeTint.tsx and its host
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/BottomSheet/BottomSheetEdgeTint.tsx
@@ -14,7 +14,6 @@
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {render} from '@testing-library/react';
 import {BottomSheet} from './BottomSheet';
-import {BottomSheetSwitcher} from './BottomSheetSwitcher';
 
 // jsdom doesn't implement <dialog> open/close or pointer capture; stub them.
 beforeEach(() => {
@@ -127,56 +126,45 @@ describe('BottomSheetEdgeTint', () => {
     expect(tints()).toHaveLength(0);
   });
 
-  // Each switcher step owns a dialog and tints it while presented: one tint
-  // at rest, one per open dialog through a handoff (the retained dialog's
-  // sits beneath the entering dialog), none for a sheet that is not
-  // presented.
-  it('gives a non-modal switcher flow exactly one tint', () => {
-    render(
-      <BottomSheetSwitcher
-        activeSheet="comment"
-        hasScrim={false}
-        onActiveSheetChange={() => {}}>
-        <BottomSheet sheetId="comment" label="Add a comment">
+  // Each step of a flow is its own sheet and tints its dialog while
+  // presented: one tint at rest, one per open dialog through a replace (the
+  // retained dialog's sits beneath the entering dialog), none for a sheet
+  // that is not presented.
+  function Flow({step, hasScrim}: {step: string; hasScrim?: boolean}) {
+    return (
+      <>
+        <BottomSheet
+          isOpen={step === 'comment'}
+          onOpenChange={() => {}}
+          hasScrim={hasScrim}
+          label="Add a comment">
           Comment
         </BottomSheet>
-        <BottomSheet sheetId="confirmation" label="Confirmation">
+        <BottomSheet
+          isOpen={step === 'confirmation'}
+          onOpenChange={() => {}}
+          hasScrim={hasScrim}
+          label="Confirmation">
           Confirmation
         </BottomSheet>
-      </BottomSheetSwitcher>,
+      </>
     );
+  }
+
+  it('gives a non-modal flow exactly one tint', () => {
+    render(<Flow step="comment" hasScrim={false} />);
     expect(tints()).toHaveLength(1);
   });
 
-  it('gives a modal switcher flow exactly one tint at rest, and one per presented dialog through a handoff', () => {
-    const {rerender} = render(
-      <BottomSheetSwitcher activeSheet="comment" onActiveSheetChange={() => {}}>
-        <BottomSheet sheetId="comment" label="Add a comment">
-          Comment
-        </BottomSheet>
-        <BottomSheet sheetId="confirmation" label="Confirmation">
-          Confirmation
-        </BottomSheet>
-      </BottomSheetSwitcher>,
-    );
+  it('gives a modal flow exactly one tint at rest, and one per presented dialog through a replace', () => {
+    const {rerender} = render(<Flow step="comment" />);
     expect(tints()).toHaveLength(1);
     expect(tints()[0]?.closest('dialog')?.getAttribute('aria-label')).toBe(
       'Add a comment',
     );
 
-    rerender(
-      <BottomSheetSwitcher
-        activeSheet="confirmation"
-        onActiveSheetChange={() => {}}>
-        <BottomSheet sheetId="comment" label="Add a comment">
-          Comment
-        </BottomSheet>
-        <BottomSheet sheetId="confirmation" label="Confirmation">
-          Confirmation
-        </BottomSheet>
-      </BottomSheetSwitcher>,
-    );
-    // Mid-handoff both dialogs are presented; each carries its own tint.
+    rerender(<Flow step="confirmation" />);
+    // Mid-replace both dialogs are presented; each carries its own tint.
     expect(
       tints().map(tint => tint.closest('dialog')?.getAttribute('aria-label')),
     ).toEqual(['Add a comment', 'Confirmation']);

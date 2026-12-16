@@ -3,10 +3,10 @@
 
 /**
  * @file BottomSheetNativeModal.a11y.browser.spec.ts
- * @input The `Core/BottomSheetSwitcher` stories in a built Storybook, and
+ * @input The `Core/BottomSheetReplace` stories in a built Storybook, and
  *   real Chromium/WebKit wheel, keyboard, and pointer input.
- * @output Browser evidence for a flow whose every sheet owns a native modal
- *   dialog: the flow's one page scroll lock (the shared hook, as Dialog)
+ * @output Browser evidence for a flow of standalone sheets, each owning a
+ *   native modal dialog: the page scroll lock (the shared hook, as Dialog)
  *   holding while two sheet dialogs are open through a handoff and under a
  *   Core Dialog opened from a step, never released between steps nor when
  *   that Dialog closes, and the page never moving; Tab landing inside the entering sheet's dialog
@@ -21,7 +21,7 @@
  *   transitions as they start, and its timers are frozen, so neither case
  *   depends on how fast the machine runs.
  * @position Cross-browser proof; jsdom presents no dialog and contains no
- *   focus, so BottomSheetSwitcher.test.tsx can only assert the calls. WebKit
+ *   focus, so BottomSheetReplace.test.tsx can only assert the calls. WebKit
  *   here is desktop WebKit under Playwright, not iOS Safari.
  */
 
@@ -64,13 +64,13 @@ test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 const OPENER = 'Set up notifications';
 
 /**
- * Open a switcher story with the flow closed and the page made scrollable:
+ * Open a flow story with the flow closed and the page made scrollable:
  * a tall spacer below the story, scrolled part way down, so a lock that
  * fails would show as a change in `scrollY`.
  */
 async function mountScrollable(page: Page, story = 'hug-content') {
   await page.goto(
-    `${storybook.origin}/iframe.html?id=core-bottomsheetswitcher--${story}&viewMode=story`,
+    `${storybook.origin}/iframe.html?id=core-bottomsheetreplace--${story}&viewMode=story`,
   );
   // The story's play function opens the flow; start from closed.
   await expect(page.locator('dialog[open]')).toHaveCount(1);
@@ -176,7 +176,7 @@ async function openFlow(page: Page) {
   await page.waitForTimeout(500);
 }
 
-test('the flow holds one page scroll lock through a handoff and under a Core Dialog opened from a step, never released between steps, and never moves the page', async ({
+test('the flow holds the page scroll lock through a handoff and under a Core Dialog opened from a step, never released between steps, and never moves the page', async ({
   page,
   browserName,
 }) => {
@@ -199,8 +199,7 @@ test('the flow holds one page scroll lock through a handoff and under a Core Dia
   expect(state.overflow).toBe('hidden');
   expect(state.scrollY).toBe(300);
   await expect(page.locator('dialog[open]')).toHaveCount(1, {timeout: 3000});
-  // One lock for the flow: the handoff released nothing, and the page never
-  // moved between steps.
+  // The handoff released nothing, and the page never moved between steps.
   state = await lockState(page);
   expect(state.overflow).toBe('hidden');
   expect(state.scrollEvents).toBe(0);
@@ -429,7 +428,7 @@ test('the lock holds a backdrop drag when the flow renders inside a scrolling co
 const ENTERING = 'Notification frequency';
 
 /**
- * Prepares the switcher's handoff to be held phase by phase, so however busy
+ * Prepares the replace handoff to be held phase by phase, so however busy
  * the machine, nothing moves it on until the test ends a phase. Once the open
  * sheet is at rest, the page's timers are frozen (the panels' backstop for a
  * `transitionend` that never comes among them). From here on, every

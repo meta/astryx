@@ -1,4 +1,4 @@
-Results for "close" (20 of 61)
+Results for "close" (20 of 60)
 name:        useDropdownMenuContext
 domain:      hook
 package:     @astryxdesign/core
@@ -14,6 +14,11 @@ domain:      hook
 package:     @astryxdesign/core
 import:      @astryxdesign/core/NavMenu
 command:     pnpm exec astryx hook useNavHeadingMenuContext
+name:        Drawer
+domain:      component
+package:     @astryxdesign/core
+import:      @astryxdesign/core/Drawer
+command:     pnpm exec astryx component Drawer
 name:        DrawerHeader
 domain:      component
 package:     @astryxdesign/core
@@ -29,21 +34,11 @@ domain:      component
 package:     @astryxdesign/core
 import:      @astryxdesign/core/BottomSheet
 command:     pnpm exec astryx component BottomSheet
-name:        BottomSheetSwitcher
-domain:      component
-package:     @astryxdesign/core
-import:      @astryxdesign/core/BottomSheet
-command:     pnpm exec astryx component BottomSheetSwitcher
 name:        DialogHeader
 domain:      component
 package:     @astryxdesign/core
 import:      @astryxdesign/core/Dialog
 command:     pnpm exec astryx component DialogHeader
-name:        Drawer
-domain:      component
-package:     @astryxdesign/core
-import:      @astryxdesign/core/Drawer
-command:     pnpm exec astryx component Drawer
 name:        DropdownMenuSubMenu
 domain:      component
 package:     @astryxdesign/core
@@ -102,3 +97,8 @@ domain:      doc
 package:     @astryxdesign/cli
 command:     pnpm exec astryx docs browser-support how-these-tiers-move-over-time
 parent:      pnpm exec astryx docs browser-support --index
+name:        cli/api/functions/build
+domain:      doc
+package:     @astryxdesign/cli
+command:     pnpm exec astryx docs cli/api/functions/build
+parent:      pnpm exec astryx docs cli/api/functions

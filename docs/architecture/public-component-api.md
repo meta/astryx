@@ -780,7 +780,7 @@ Known verification gaps:
   `isAllExpanded`; hook forms such as `usePopover` `hasLightDismiss`; Tooltip, HoverCard, and Popover `isEnabled`; Overlay `showOn`;
   Thumbnail `showRemoveOn`; Popover `hasLightDismiss`, `hasEscapeDismiss`, and
   `isModal`; Dialog, Drawer, and BottomSheet `purpose`; Banner `isDismissable`;
-  Drawer, BottomSheet, and BottomSheetSwitcher `hasScrim`; CommandPalette
+  Drawer and BottomSheet `hasScrim`; CommandPalette
   `isInline`; Carousel `hasLoop` and `useListFocus` `wrap`; NumberInput
   `isWheelEnabled`; Outline `hasScrollOnClick`; `useTableRowExpansion` and
   `useTableTreeData` `hasRowClickExpansion`; `useTableSortable`

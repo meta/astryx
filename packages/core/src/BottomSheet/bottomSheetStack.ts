@@ -9,12 +9,11 @@
  * @output The private bottom-sheet stack registry: host registration,
  *   open-order ranking, top-layer reconciliation, one view per host, the
  *   replace handoff, and the shared native show/hide and focus helpers
- * @position Internal to BottomSheet, used by the standalone host in
- *   BottomSheet.tsx and by BottomSheetSwitcher. No public API reaches it.
+ * @position Internal to BottomSheet, used by the host in BottomSheet.tsx.
+ *   No public API reaches it.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/BottomSheet/BottomSheet.tsx
- * - /packages/core/src/BottomSheet/BottomSheetSwitcher.tsx
  * - /packages/core/src/BottomSheet/BottomSheetStacking.test.tsx
  * - /packages/core/src/BottomSheet/BottomSheetReplace.test.tsx
  * - /packages/core/src/BottomSheet/BottomSheet.doc.mjs
@@ -40,7 +39,7 @@
 //
 // A replace is one sheet closing and another opening in the same commit,
 // where the closing sheet was the top open sheet and the last press or focus
-// was inside it. The registry then runs the switcher's handoff on the two
+// was inside it. The registry then runs the replace handoff on the two
 // dialogs. The retained sheet is inert at once and lends its opener to the
 // entering sheet. A covered sheet closing, a close in another update, or a
 // change driven from outside the closing sheet is never a replace. Non-modal
@@ -141,10 +140,12 @@ export interface BottomSheetStackRegistration {
   getElement: () => HTMLDialogElement | null;
   /**
    * The element whose place in the tree orders this level against the other
-   * sheets of its commit, when it is not the dialog itself: a switcher flow
-   * is realized by whichever step dialog is active, so its flow wrapper — the
-   * one element that contains every step — stands for it, and a handoff
-   * cannot reorder the flow against a sheet opened in the same commit.
+   * sheets of its commit, when it is not the dialog itself. The hosts in this
+   * copy never set it. A host from another copy of the package that speaks
+   * this protocol can: a flow of steps is realized by whichever step dialog
+   * is active, so its flow wrapper — the one element that contains every
+   * step — stands for it, and a handoff cannot reorder the flow against a
+   * sheet opened in the same commit.
    */
   getTreeAnchor?: () => Element | null;
   /** Present the dialog modally (`showModal()`), capturing the opener first. */
@@ -162,8 +163,9 @@ export interface BottomSheetStackRegistration {
   /** Receive this host's view whenever it changes. */
   onView: (view: BottomSheetStackView) => void;
   /**
-   * What a host must supply to take part in a replace. A host without it (a
-   * switcher flow, which replaces its own steps) is never paired.
+   * What a host must supply to take part in a replace. Every host in this
+   * copy supplies it. A host without it (a flow of steps from another copy,
+   * which replaces its own steps) is never paired.
    */
   replaceable?: BottomSheetReplaceable;
 }
@@ -286,9 +288,9 @@ interface StackState {
   nextSeq: number;
   isBatchDirty: boolean;
   isSealScheduled: boolean;
-  // The element a step present blurred while the person was in a sheet above
-  // the flow; the next top-layer reconcile lands focus on it again. Per
-  // document, within one commit.
+  // The element a flow host from another copy blurred to present a step
+  // while the person was in a sheet above the flow; the next top-layer
+  // reconcile lands focus on it again. Per document, within one commit.
   focusToKeep: WeakMap<Document, HTMLElement>;
   // Non-modal sheets presented by `show()` because a modal outside them was
   // open, waiting to enter the top layer, with the watchers that look again
@@ -530,8 +532,8 @@ function stopListeningForPresses(doc: Document): void {
  * sheet it landed in has been replaced or has closed — its target sits in
  * an inert or no longer presented dialog — or once a replace has consumed
  * it: a step advanced by code shortly after a Submit press (a "Processing"
- * interstitial) is then judged by where focus is, inside the step, and
- * hands off as DEP-0015 promises.
+ * interstitial) is then judged by where focus is, inside the step, so the
+ * step still hands off.
  */
 const PRESS_ACTOR_WINDOW_MS = 1000;
 
@@ -717,58 +719,6 @@ function computeViews(order: Entry[], isModal: boolean): void {
   for (const entry of changed) {
     entry.onView(entry.view);
   }
-}
-
-/**
- * Present a switcher step's dialog modally with no focus to return to.
- * showModal() records the element focused at that moment and close() moves
- * focus back to it, in Chromium and WebKit even when focus is in another
- * dialog by then. For a step that element is the control that advanced the
- * flow (Continue, Back) or the flow's opener, and the dialog closes a fade
- * later, while the user is in the next step: the return would pull focus
- * off the active panel with no user action. Blurring first leaves nothing
- * recorded, so the close moves nothing; the entering step then focuses its
- * own panel, and the switcher returns focus to the opener itself when the
- * flow ends. The blur happens in the same task as the present, so no frame
- * paints without focus.
- */
-export function presentStepModally(dialog: HTMLDialogElement): void {
-  const doc = dialog.ownerDocument;
-  const focused = doc.activeElement;
-  if (focused instanceof HTMLElement && focused !== doc.body) {
-    // Focus in another open dialog that does not contain this step — a sheet
-    // stacked over the flow, with the person typing in it while code moves
-    // the flow on — is theirs to keep: the registry puts that sheet back on
-    // top right after this and lands focus on this element again.
-    const focusedDialog = focused.closest('dialog');
-    if (
-      focusedDialog != null &&
-      focusedDialog !== dialog &&
-      !focusedDialog.contains(dialog) &&
-      !dialog.contains(focusedDialog) &&
-      isSheetHostPresented(focusedDialog)
-    ) {
-      state.focusToKeep.set(doc, focused);
-    }
-    focused.blur();
-  }
-  dialog.showModal();
-}
-
-/**
- * Present a switcher dialog whose backdrop must start, and stay, clear: the
- * opacity is set with the scrim transition pinned to 0s, the dialog is
- * presented, and the pin is lifted only after a style flush has applied the
- * clear backdrop, so no frame eases from a previous backdrop value.
- */
-export function presentWithClearScrim(dialog: HTMLDialogElement): void {
-  dialog.style.setProperty('--_sheet-scrim-duration', '0s');
-  dialog.style.setProperty('--_sheet-scrim-opacity', '0');
-  presentStepModally(dialog);
-  if (typeof getComputedStyle === 'function') {
-    void getComputedStyle(dialog, '::backdrop').opacity;
-  }
-  dialog.style.removeProperty('--_sheet-scrim-duration');
 }
 
 /** The pending restore of a dialog's scrim transition; one per host. */
@@ -1214,9 +1164,9 @@ export function closeDialogKeepingFocus(
  * the conditions check:
  *
  * - exactly one sheet closed and exactly one opened in this update;
- * - both are standalone sheets of one group — one document, both modal or
- *   both non-modal (a switcher flow replaces its own steps and is never
- *   paired);
+ * - both are replaceable sheets of one group — one document, both modal or
+ *   both non-modal (a flow of steps from another copy replaces its own steps
+ *   and is never paired);
  * - the closing sheet was the top sheet of its stack once the opening sheet
  *   is set aside — a covered sheet closing while a sheet opens is a pop
  *   beneath a push;
@@ -1288,7 +1238,7 @@ function detectReplace(): void {
     return;
   }
   // A third sheet the closing sheet was itself replacing is dropped at once,
-  // the way a switcher drops a step that is left mid-handoff. The sheet it
+  // as a step that is left mid-handoff is dropped. The sheet it
   // was replacing may instead be the one coming back now (a reversal): then
   // the roles swap and nothing is dropped.
   if (replaced.replacing != null && replaced.replacing !== replacer) {
@@ -1461,7 +1411,7 @@ export function reportBottomSheetMotion(
         replace.isAlignmentComplete = false;
       }
       // A sheet that came back while fading is already where it belongs:
-      // its entrance is over as soon as it starts, like a switcher step's.
+      // its entrance is over as soon as it starts.
       if (entry.isEnteringInPlace) {
         entry.isEnteringInPlace = false;
         replace.isEnteringComplete = true;
@@ -1509,8 +1459,8 @@ export function reportBottomSheetMotion(
  * sheet beneath it keeps its backdrop and any motion in flight. Runs inside
  * the commit, so a wrong intermediate order never paints. Focus moves into
  * the top open sheet when anything was shown — unless the person was already
- * in a sheet that is only re-shown to keep its place (a switcher flow it
- * covers changed step from code, say): the element they were in, a field
+ * in a sheet that is only re-shown to keep its place (a sheet it covers
+ * changed from code, say): the element they were in, a field
  * being typed in, is the dialog's focus delegate for that `showModal()` and
  * is focused again right after it, so the keystrokes that follow still land
  * there. The top layer is append-only, so the re-show has to close the dialog
@@ -1744,31 +1694,6 @@ export function registerBottomSheet(
 }
 
 /**
- * The dialog that realizes a level changed: a switcher flow handed off to a
- * step with its own dialog, which its host presented on top of the top layer
- * in this same commit. The level keeps its rank; the registry records the new
- * dialog as the most recently shown and puts the sheets that belong above it
- * back on top before paint. A level on its own, or already on top, is left
- * alone.
- */
-export function notifyBottomSheetHostChanged(key: object): void {
-  const entry = state.entries.find(candidate => candidate.key === key);
-  if (entry == null || !entry.isModal) {
-    return;
-  }
-  const element = entry.getElement();
-  if (element == null || !isSheetHostPresented(element)) {
-    return;
-  }
-  const shown = getShownOrder(entry.doc, true).filter(
-    shownEntry => shownEntry !== entry,
-  );
-  shown.push(entry);
-  setShownOrder(entry.doc, true, shown);
-  update(entry.doc, true);
-}
-
-/**
  * Report the controlled open state of a registered sheet. Closing keeps the
  * sheet's place while it slides out; reopening takes a new rank, so the sheet
  * returns on top.
@@ -1807,9 +1732,8 @@ export function setBottomSheetOpen(key: object, isOpen: boolean): void {
     scheduleSeal();
     recordFlip(entry, 'closed');
     entry.isEnteringInPlace = false;
-    // A replacing sheet that closes drops the sheet it was replacing, the way
-    // a switcher hides a retained step when the flow is left — unless that
-    // sheet is the one coming back in this same update (Continue pressed
+    // A replacing sheet that closes drops the sheet it was replacing, so the
+    // retained step is hidden when the flow is left — unless that sheet is the one coming back in this same update (Continue pressed
     // during a Back handoff), which `detectReplace` pairs as the reverse
     // replace. The other flips of this commit may not have arrived yet, so
     // the drop waits for the seal; a paired sheet is no longer `replace`d by
@@ -1910,8 +1834,8 @@ export function focusSheetPanel(
   }
   // A covered sheet takes no focus: its dialog is inert (the stack marks it
   // so, and a modal above it blocks it in the browser anyway), so a step that
-  // enters beneath a sheet on top — a covered switcher flow changing step from
-  // code — leaves the person where they are, in the sheet on top.
+  // enters beneath a sheet on top — a covered flow changing step from code —
+  // leaves the person where they are, in the sheet on top.
   const host = panel.closest('dialog');
   if (
     host != null &&

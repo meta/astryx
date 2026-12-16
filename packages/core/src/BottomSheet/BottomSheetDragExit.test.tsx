@@ -7,8 +7,7 @@
  *   spring from where the finger left the sheet, and a reopen takes it back.
  *   The scrim fades for as long as that close plays and along its spring,
  *   decided before the scrim starts to clear. Under reduced motion no spring plays, and the
- *   sheet stays where the finger left it while it fades out. Each holds on a
- *   standalone sheet and on a switcher flow
+ *   sheet stays where the finger left it while it fades out
  * @position The jsdom side of the drag exit; the Chromium release spec reads
  *   the curve the browser plays.
  */
@@ -21,7 +20,6 @@ import type * as AnimatorModule from '../motion/animator';
 import {solveSpring, toSpring} from '../motion/spring';
 import {springs} from '../motion/uikit/springs';
 import {BottomSheet} from './BottomSheet';
-import {BottomSheetSwitcher} from './BottomSheetSwitcher';
 import {resetBottomSheetStackForTests} from './bottomSheetStack';
 
 interface RecordedExit {
@@ -459,44 +457,6 @@ it("decides the scrim's fade before the scrim starts to clear", () => {
   layOutSheet();
   flickDown();
   expectFadeBeforeClear(writes);
-});
-
-function Flow() {
-  const [activeSheet, setActiveSheet] = useState<string | null>('steps');
-  return (
-    <BottomSheetSwitcher
-      activeSheet={activeSheet}
-      onActiveSheetChange={setActiveSheet}>
-      <BottomSheet sheetId="steps" label="Steps">
-        Content
-      </BottomSheet>
-    </BottomSheetSwitcher>
-  );
-}
-
-it("fades a switcher flow's scrim for as long as the close plays when a drag closes it", () => {
-  const writes = recordStyleWrites();
-  render(<Flow />);
-  layOutSheet('Steps');
-  flickDown('Steps');
-  expect(exits).toHaveLength(1);
-  const [exit] = exits;
-  const close = solveSpring(toSpring(springs.sheetDismissSwipe), {
-    from: 0,
-    to: exit.values.y,
-    velocity: exit.options.velocity?.y,
-  });
-  expect(scrimFade('Steps')).toBe(
-    `${close.settleTime(SETTLE_THRESHOLD.y) * 1000}ms`,
-  );
-  expectFadeBeforeClear(writes);
-});
-
-it("holds a switcher flow's sheet where the finger left it while a reduced-motion close fades it out", () => {
-  preferReducedMotion();
-  render(<Flow />);
-  layOutSheet('Steps');
-  expectFadesInPlace(flickDownFromHeld('Steps'), 'Steps');
 });
 
 it("clears the scrim's fade when the drag exit ends", async () => {

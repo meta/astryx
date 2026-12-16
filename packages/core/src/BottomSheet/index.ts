@@ -2,7 +2,7 @@
 
 /**
  * @file index.ts
- * @input BottomSheet.tsx, BottomSheetSwitcher.tsx
+ * @input BottomSheet.tsx
  * @output Re-exports the BottomSheet public API
  * @position Component entry point; re-exported by /packages/core/src/index.ts
  */
@@ -13,5 +13,3 @@ export type {
   BottomSheetProps,
   BottomSheetSnapPoint,
 } from './BottomSheet';
-export {BottomSheetSwitcher} from './BottomSheetSwitcher';
-export type {BottomSheetSwitcherProps} from './BottomSheetSwitcher';

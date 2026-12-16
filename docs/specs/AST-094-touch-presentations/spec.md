@@ -751,7 +751,7 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   Lightbox, MUST NOT close it, scroll the page, move focus, or reach anything
   beneath it; the presentation finishes entering and stays open. Around a non-modal sheet
   only a tap or a drag on the sheet is held; the page stays live
-  (`component:BottomSheet` FR11, `component:BottomSheetSwitcher` FR5). Only pointer
+  (`component:BottomSheet` FR11). Only pointer
   input is held: keys and assistive technology stay live, and the content stays
   in the accessibility tree. A pinch still zooms the page (FR10). During an entrance this
   rule applies instead of FR6's catch: the entrance finishes first. A mouse
@@ -1042,15 +1042,14 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   (FR35) starts on the first frame after the open, so a touch that lands
   within that frame reaches the page.
 - `component:AlertDialog`, `component:Dialog`, `component:BottomSheet`,
-  `component:BottomSheetSwitcher`, `component:Drawer`, `component:MobileNav`
-  and `component:Lightbox`: under a finger, a tap or a drag during the
+  `component:Drawer`, `component:MobileNav` and `component:Lightbox`: under a finger, a tap or a drag during the
   entrance is held (FR35), an exception during the entrance to
-  `component:BottomSheet` FR7, `component:BottomSheetSwitcher` FR6,
+  `component:BottomSheet` FR7,
   `component:Popover` DEC-8 (a Popover presented as a sheet),
   `component:MobileNav` FR4 and `family:overlay-dismissal` AV4, which otherwise
   let a scrim or overlay tap close at any time (`spec:AST-003` FR10 and
-  `architecture:layer-runtime` INV14 leave dismissal to the component). Toast and a non-modal sheet (`component:BottomSheetSwitcher` FR5 and its
-  Non-modal state) do not hold the page: the page behind them stays live, and
+  `architecture:layer-runtime` INV14 leave dismissal to the component). Toast and a non-modal sheet (`component:BottomSheet` FR11) do not hold the
+  page: the page behind them stays live, and
   only the sheet itself holds a tap or a drag while it enters. Dialog, Drawer,
   MobileNav and DropdownMenu hold an entrance only under a coarse primary
   pointer: where the primary pointer is fine and the screen also takes touch

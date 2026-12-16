@@ -5,10 +5,10 @@
 /**
  * @file BottomSheet.tsx
  * @input React, StyleX, core hooks, shared layer dismissal, the modal outlet
- *   registry, interaction modality, BottomSheetPanel, the switcher and host
- *   contexts, and the private bottom-sheet stack registry
+ *   registry, interaction modality, BottomSheetPanel, the host context, and
+ *   the private bottom-sheet stack registry
  * @output Exports BottomSheet component and BottomSheetProps
- * @position Public BottomSheet router plus private standalone/switcher hosts
+ * @position Public BottomSheet; each sheet hosts its own native dialog
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/BottomSheet/BottomSheetPanel.tsx
@@ -18,8 +18,6 @@
  * - /packages/core/src/BottomSheet/BottomSheet.doc.mjs
  * - /packages/core/src/BottomSheet/BottomSheet.test.tsx
  * - /packages/core/src/BottomSheet/BottomSheetStacking.test.tsx
- * - /packages/core/src/BottomSheet/BottomSheetSwitcher.tsx
- * - /packages/core/src/BottomSheet/BottomSheetSwitcher.test.tsx
  * - /packages/core/src/Layer/layerDismissalFamilies.test.tsx
  * - /packages/core/src/Layer/layerDismissalInvariants.test.tsx
  * - /packages/core/src/Toast/ToastViewport.modalHost.test.tsx
@@ -29,10 +27,8 @@
  * - /packages/cli/assets/templates/blocks/components/BottomSheet/BottomSheetShowcase.tsx
  */
 
-// BottomSheet picks one of two hosts. A standalone host owns its native
-// dialog and joins the shared layer dismissal stack. A switcher item also
-// owns a native dialog, but its parent switcher owns the lifecycle, the scrim
-// and dismissal. Both render BottomSheetPanel, which owns presentation,
+// Each BottomSheet owns its native dialog and joins the shared layer
+// dismissal stack. It renders BottomSheetPanel, which owns presentation,
 // padding, gestures, the mobile keyboard and motion.
 //
 // A scrim sheet uses showModal(), so the browser makes the page inert, keeps
@@ -45,7 +41,8 @@
 // while it is presented. A modal sheet opened over another stacks on top, and
 // the covered sheet recedes. The stack keeps the top layer in open order,
 // also when several sheets open in one commit. A sheet that closes as another
-// opens, from a control inside it, is replaced with the switcher's handoff.
+// opens, from a control inside it, is replaced: the entering sheet rises
+// above it, and it fades once the entering sheet has arrived.
 // Non-modal sheets (`hasScrim={false}`) are manual popovers. They never
 // stack, but they replace each other. Each open modal sheet is an outlet for
 // toasts (Layer/modalOutlet.ts), in stack order.
@@ -81,7 +78,6 @@ import {useDevWarning} from '../hooks/useDevWarning';
 import {useScrollLock} from '../hooks/useScrollLock';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {holdInput} from '../Layer/inputHold';
-import {mergeProps} from '../utils/mergeProps';
 import {LayerDepthProvider} from '../Layer/LayerDepthContext';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
 import {useModalOutlet} from '../Layer/modalOutlet';
@@ -113,8 +109,6 @@ import {
   hideSheetHost,
   isClosingTogether,
   isSheetHostPresented,
-  presentStepModally,
-  presentWithClearScrim,
   registerBottomSheet,
   reportBottomSheetMotion,
   reportClosedTogether,
@@ -125,11 +119,6 @@ import {
   type BottomSheetScrimWrite,
   type BottomSheetStackView,
 } from './bottomSheetStack';
-import {
-  BottomSheetSwitcherContext,
-  type BottomSheetSwitcherContextValue,
-  type BottomSheetSwitcherPhase,
-} from './BottomSheetSwitcherContext';
 
 export type {BottomSheetHeight, BottomSheetSnapPoint} from './BottomSheetPanel';
 import type {BottomSheetHeight, BottomSheetSnapPoint} from './BottomSheetPanel';
@@ -180,14 +169,6 @@ const styles = stylex.create({
     width: '100%',
     height: '100%',
   },
-  dialogNonModalItem: {
-    pointerEvents: 'none',
-    width: '100%',
-    height: '100%',
-  },
-  dialogNonModalItemTop: {
-    zIndex: 1,
-  },
   scrim: {
     '::backdrop': {
       backgroundColor: colorVars['--color-overlay'],
@@ -226,24 +207,9 @@ const styles = stylex.create({
       transitionTimingFunction: 'var(--_sheet-scrim-easing, linear)',
     },
   },
-  positioner: {
-    position: 'absolute',
-    insetInline: 0,
-    insetBlockEnd: 0,
-    display: 'flex',
-    justifyContent: 'center',
-    pointerEvents: 'none',
-  },
-  positionerHidden: {
-    display: 'none',
-  },
-  positionerTop: {
-    zIndex: 1,
-  },
   // A sheet in a stack recedes and returns with CSS motion only; the style
   // stays on while another sheet is presented so the return animates too.
-  // On a standalone sheet these apply to the dialog itself (its panel's
-  // positioner); on a switcher step, to the step's positioner.
+  // These apply to the dialog itself, which positions the panel.
   positionerStackMotion: {
     transformOrigin: '50% 0',
     transitionProperty: 'transform',
@@ -264,7 +230,7 @@ const styles = stylex.create({
   },
 });
 
-/** Positioner styles for a sheet's place in the stack; the switcher items share them. */
+/** Positioner styles for a sheet's place in the stack. */
 function stackPositionerStyles(view: BottomSheetStackView) {
   return [
     view.isStacked && styles.positionerStackMotion,
@@ -371,7 +337,7 @@ interface BottomSheetSharedProps extends BaseProps<HTMLDivElement> {
   purpose?: DialogPurpose;
 }
 
-interface StandaloneBottomSheetProps extends BottomSheetSharedProps {
+export interface BottomSheetProps extends BottomSheetSharedProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   hasScrim?: boolean;
@@ -383,49 +349,14 @@ interface StandaloneBottomSheetProps extends BottomSheetSharedProps {
    * it, else the revealed sheet's panel), because the page is still inert.
    */
   finalFocusRef?: RefObject<HTMLElement | null>;
-  sheetId?: never;
 }
 
-interface SwitcherBottomSheetProps extends BottomSheetSharedProps {
-  /**
-   * @deprecated `BottomSheetSwitcher` is deprecated; give each step its own
-   * standalone sheet with `isOpen` instead. Keeps working until a future
-   * minor release removes the switcher.
-   */
-  sheetId: string;
-  isOpen?: never;
-  onOpenChange?: never;
-  hasScrim?: never;
-}
-
-export type BottomSheetProps =
-  StandaloneBottomSheetProps | SwitcherBottomSheetProps;
-
-function panelStateForSwitcherPhase(
-  phase: BottomSheetSwitcherPhase,
-  alignmentOffset: number,
-): BottomSheetPanelState {
-  switch (phase) {
-    case 'active':
-      return {kind: 'open', entering: false};
-    case 'entering':
-      return {kind: 'open', entering: true};
-    case 'covered':
-    case 'aligning':
-    case 'fading':
-      return {kind: 'retained', motion: phase, alignmentOffset};
-    case 'exiting':
-      return {kind: 'exiting'};
-    case 'hidden':
-      return {kind: 'hidden'};
-  }
-}
-
-function focusPanel(panel: HTMLElement | null, isModal: boolean): void {
-  focusSheetPanel(panel, 'open', isModal);
-}
-
-function StandaloneBottomSheet({
+/**
+ * A mobile touch sheet that owns a native dialog. A multi-step flow gives
+ * each step its own sheet; closing one and opening the next in the same
+ * update replaces it in place.
+ */
+export function BottomSheet({
   ref,
   isOpen: isOpenProp,
   onOpenChange,
@@ -438,7 +369,7 @@ function StandaloneBottomSheet({
   purpose = 'info',
   xstyle,
   ...props
-}: StandaloneBottomSheetProps) {
+}: BottomSheetProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
@@ -1034,7 +965,7 @@ function StandaloneBottomSheet({
         });
       }}
       // Presses inside the sheet do not reach handlers around where it is
-      // written. The dialog, not the panel, is the root, as in a switcher.
+      // written. The dialog, not the panel, is the root.
       {...layerClickBoundary({onClick: backdropPress.onClick})}
       onPointerDownCapture={backdropPress.onPointerDownCapture}
       onPointerUpCapture={backdropPress.onPointerUpCapture}
@@ -1081,420 +1012,6 @@ function StandaloneBottomSheet({
       {shouldPresent && <BottomSheetEdgeTint />}
     </dialog>
   );
-}
-
-interface SwitcherBottomSheetItemProps extends SwitcherBottomSheetProps {
-  switcher: BottomSheetSwitcherContextValue;
-}
-
-function SwitcherBottomSheetItem({
-  switcher,
-  ref,
-  sheetId,
-  label,
-  children,
-  height = 'capped',
-  snapPoints,
-  purpose = 'info',
-  xstyle,
-  ...props
-}: SwitcherBottomSheetItemProps) {
-  const {
-    activeSheet,
-    hasScrim,
-    onActiveSheetChange,
-    getSheetPhase,
-    getSheetAlignmentOffset,
-    hostSheet,
-    isScrimOwner,
-    isFlowClosing,
-    registerSheetElement,
-    registerSheetDialog,
-    registerSheetPurpose,
-    onBeforeSheetPresent,
-    onBeforeSheetShow,
-    isCoveredInTopLayer,
-    onSheetEnterStart,
-    onSheetTransitionComplete,
-    onSheetScrimOpacityChange,
-    stackView,
-    dialogProps,
-    onDialogCancel,
-    onDialogClick,
-    onDialogKeyDown,
-    onDialogPointerDownCapture,
-    onDialogPointerUpCapture,
-    onDialogPointerCancelCapture,
-    settledSheet,
-    releaseSettledSheet,
-  } = switcher;
-  const hasValidSheetId = typeof sheetId === 'string' && sheetId.length > 0;
-  const phase = hasValidSheetId ? getSheetPhase(sheetId) : 'hidden';
-  const alignmentOffset = hasValidSheetId
-    ? getSheetAlignmentOffset(sheetId)
-    : 0;
-  const panelState = panelStateForSwitcherPhase(phase, alignmentOffset);
-  const isInteractive = phase === 'active' || phase === 'entering';
-  const isInactive =
-    phase === 'covered' ||
-    phase === 'aligning' ||
-    phase === 'fading' ||
-    phase === 'exiting';
-  const isPresented = phase !== 'hidden';
-  // The step open on the server opens settled.
-  const isEntrySettled =
-    hasValidSheetId && isPresented && settledSheet === sheetId;
-  const isTopSheet = phase === 'active' || phase === 'entering';
-  const ownsScrim = hasValidSheetId && isScrimOwner(sheetId);
-  // The flow is one level of the bottom-sheet stack; a sheet outside the flow
-  // covering it blocks every step dialog, the way a covered standalone sheet
-  // is blocked. A step is also inactive on its own terms during a handoff.
-  const isBlocked = isInactive || (hasScrim && stackView.isBlocked);
-  const isHostSheet = hasValidSheetId && hostSheet === sheetId;
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const dialogModeRef = useRef<'modal' | 'non-modal' | null>(null);
-  const panelRef = useRef<HTMLDivElement | null>(null);
-  const previousPhaseRef = useRef(phase);
-  const previousPhase = previousPhaseRef.current;
-  const hasPresentedRef = useRef(false);
-
-  useLayoutEffect(() => {
-    previousPhaseRef.current = phase;
-  }, [phase]);
-
-  const dismissOnSwipe = useCallback(() => {
-    if (purpose === 'info' && hasValidSheetId && activeSheet === sheetId) {
-      onActiveSheetChange(null);
-    }
-  }, [activeSheet, hasValidSheetId, onActiveSheetChange, purpose, sheetId]);
-  const handlePanelElementChange = useCallback(
-    (element: HTMLDivElement | null) => {
-      panelRef.current = element;
-      if (hasValidSheetId) {
-        registerSheetElement(sheetId, element);
-      }
-    },
-    [hasValidSheetId, registerSheetElement, sheetId],
-  );
-  const handleDialogElementChange = useCallback(
-    (element: HTMLDialogElement | null) => {
-      dialogRef.current = element;
-      if (hasValidSheetId) {
-        registerSheetDialog(sheetId, element);
-      }
-    },
-    [hasValidSheetId, registerSheetDialog, sheetId],
-  );
-  const handleMotionStart = useCallback(
-    (motion: BottomSheetPanelMotion) => {
-      if (motion === 'entering' && hasValidSheetId) {
-        onSheetEnterStart(sheetId);
-      }
-    },
-    [hasValidSheetId, onSheetEnterStart, sheetId],
-  );
-  const handleMotionComplete = useCallback(
-    (motion: BottomSheetPanelMotion) => {
-      if (hasValidSheetId) {
-        onSheetTransitionComplete({sheetId, phase: motion});
-      }
-    },
-    [hasValidSheetId, onSheetTransitionComplete, sheetId],
-  );
-  const handleScrimOpacity = useCallback(
-    (opacity: number) => {
-      if (hasValidSheetId) {
-        onSheetScrimOpacityChange(sheetId, opacity);
-      }
-    },
-    [hasValidSheetId, onSheetScrimOpacityChange, sheetId],
-  );
-  // The fade a touch drag's close wrote on this step's dialog, until that
-  // close ends. The step a drag closes becomes the flow's retained step, so
-  // its backdrop is the flow's scrim.
-  const scrimFadeRef = useRef<string | null>(null);
-  const handleScrimFade = useCallback(
-    (panel: HTMLElement, fade: ScrimFade | null) => {
-      writeScrimFade(panel.closest('dialog'), fade, scrimFadeRef);
-    },
-    [],
-  );
-
-  useLayoutEffect(() => {
-    if (!hasValidSheetId) {
-      return;
-    }
-    registerSheetPurpose(sheetId, purpose);
-    return () => registerSheetPurpose(sheetId, null);
-  }, [hasValidSheetId, purpose, registerSheetPurpose, sheetId]);
-
-  // Present this sheet's own dialog while the switcher keeps the sheet on
-  // screen, and close it once the sheet is hidden. A scrim flow presents
-  // modally: an entering dialog is shown above the retained one in the top
-  // layer, and the retained dialog closes only after its panel has faded. A
-  // modal dialog that is still open beneath a newer one -- the user went back
-  // to a sheet that was still fading -- re-presents to become topmost again:
-  // the document is blocked by the topmost modal dialog, so a lower one is
-  // inert whatever the switcher calls it.
-  //
-  // Every present blurs first, so no step dialog records an element to
-  // return focus to: a close while another sheet is active moves nothing,
-  // and when the flow ends the switcher focuses the flow's opener itself.
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog == null || !hasValidSheetId) {
-      return;
-    }
-    if (!isPresented) {
-      if (dialog.open) {
-        dialog.close();
-      }
-      dialogModeRef.current = null;
-      return;
-    }
-    const nextMode = hasScrim ? 'modal' : 'non-modal';
-    if (dialog.open && dialogModeRef.current !== nextMode) {
-      dialog.close();
-    }
-    if (
-      dialog.open &&
-      hasScrim &&
-      isInteractive &&
-      isCoveredInTopLayer(sheetId)
-    ) {
-      dialog.close();
-    }
-    if (!dialog.open) {
-      if (hasScrim) {
-        onBeforeSheetPresent(sheetId);
-        if (ownsScrim) {
-          presentStepModally(dialog);
-        } else {
-          // Entering above a retained dialog whose backdrop already dims the
-          // page: present with a clear backdrop so the page is not dimmed
-          // twice and the previous panel stays undimmed beneath this one.
-          // Pinned to 0s across the present: a dialog re-presented from the
-          // retained position (the user went back while it was fading)
-          // closed with its backdrop at 1, and would otherwise ease it down
-          // over the scrim duration on top of the new owner's backdrop.
-          presentWithClearScrim(dialog);
-        }
-      } else {
-        onBeforeSheetShow();
-        dialog.show();
-      }
-    }
-    dialogModeRef.current = nextMode;
-  }, [
-    hasScrim,
-    hasValidSheetId,
-    isCoveredInTopLayer,
-    isInteractive,
-    isPresented,
-    onBeforeSheetPresent,
-    onBeforeSheetShow,
-    ownsScrim,
-    sheetId,
-  ]);
-
-  // A sheet removed while presented -- a consumer unmounts the closing sheet
-  // in the same update that closes the flow -- takes its dialog out of the
-  // top layer with it, but the element would keep its `open` state. Close it
-  // while it is still attached so the native lifecycle ends cleanly.
-  useLayoutEffect(
-    () => () => {
-      const dialog = dialogRef.current;
-      if (dialog?.open) {
-        dialog.close();
-      }
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (isInteractive) {
-      const wasInteractive =
-        previousPhase === 'active' || previousPhase === 'entering';
-      if (!hasPresentedRef.current || !wasInteractive) {
-        focusPanel(panelRef.current, hasScrim);
-      }
-      hasPresentedRef.current = true;
-    } else if (phase === 'hidden') {
-      hasPresentedRef.current = false;
-    }
-  }, [hasScrim, isInteractive, phase, previousPhase]);
-
-  useDevWarning(
-    'BottomSheet',
-    'requires a non-empty `label` for an accessible name; the open sheet ' +
-      'has no built-in heading to derive one from.',
-    isInteractive && !label,
-  );
-
-  // The switcher's dialog surface applies to every sheet dialog, except the
-  // attributes that identify one element: those render on the host dialog
-  // only, the one the switcher's ref resolves to. Of the attributes set
-  // explicitly below, only `role` has a consumer value to keep: a required
-  // step forces `alertdialog`, otherwise the switcher's `role` stands, as on
-  // a shared dialog. `aria-label`/`aria-labelledby` keep consumer precedence
-  // above; `aria-modal`, `aria-hidden`, and `inert` are the host's own state.
-  const {
-    className: switcherClassName,
-    style: switcherStyle,
-    xstyle: switcherXstyle,
-    'aria-label': switcherAriaLabel,
-    'aria-labelledby': switcherAriaLabelledBy,
-    id: switcherId,
-    'data-testid': switcherTestId,
-    ...switcherDialogProps
-  } = dialogProps;
-  const dialogPresentationProps = mergeProps(
-    stylex.props(
-      styles.dialog,
-      isPresented && styles.dialogOpen,
-      hasScrim && styles.scrim,
-      hasScrim && isEntrySettled && styles.scrimSettled,
-      hasScrim && ownsScrim && isFlowClosing && styles.scrimClosing,
-      !hasScrim && styles.dialogNonModalItem,
-      !hasScrim && isTopSheet && styles.dialogNonModalItemTop,
-      switcherXstyle,
-    ),
-    switcherClassName,
-    switcherStyle,
-  );
-
-  return (
-    <dialog
-      {...switcherDialogProps}
-      {...dialogPresentationProps}
-      id={isHostSheet ? switcherId : undefined}
-      data-testid={isHostSheet ? switcherTestId : undefined}
-      ref={handleDialogElementChange}
-      aria-label={
-        switcherAriaLabel ??
-        (switcherAriaLabelledBy == null ? label : undefined)
-      }
-      aria-labelledby={switcherAriaLabelledBy}
-      aria-modal={hasScrim && isInteractive ? 'true' : undefined}
-      aria-hidden={isBlocked ? 'true' : undefined}
-      inert={isBlocked ? true : undefined}
-      data-sheet-stack={
-        hasScrim && isPresented
-          ? stackStateAttribute(stackView, activeSheet != null)
-          : undefined
-      }
-      data-sheet-stack-depth={
-        hasScrim && isPresented && stackView.depth > 0
-          ? stackView.depth
-          : undefined
-      }
-      role={purpose === 'required' ? 'alertdialog' : switcherDialogProps.role}
-      onCancel={onDialogCancel}
-      onKeyDown={onDialogKeyDown}
-      // Presses inside the sheet do not reach handlers around where it is
-      // written. The step's dialog, not the panel, is the root, because the
-      // switcher's handlers sit here and must still run.
-      {...layerClickBoundary({
-        ...switcherDialogProps,
-        onClick: onDialogClick,
-      })}
-      onPointerDownCapture={onDialogPointerDownCapture}
-      onPointerUpCapture={onDialogPointerUpCapture}
-      onPointerCancelCapture={onDialogPointerCancelCapture}>
-      <div
-        {...stylex.props(
-          styles.positioner,
-          !isPresented && styles.positionerHidden,
-          isTopSheet && styles.positionerTop,
-          ...(hasScrim ? stackPositionerStyles(stackView) : []),
-        )}
-        hidden={!isPresented}
-        aria-hidden={isBlocked ? 'true' : undefined}
-        inert={isBlocked ? true : undefined}>
-        <BottomSheetPanel
-          {...props}
-          ref={ref}
-          state={panelState}
-          isEntrySettled={isEntrySettled}
-          onEntrySettled={releaseSettledSheet}
-          isOpenRequested={hasValidSheetId && activeSheet === sheetId}
-          height={height}
-          label={label}
-          snapPoints={snapPoints}
-          isSwipeDismissAllowed={purpose === 'info'}
-          isPageScrollLocked={hasScrim}
-          xstyle={xstyle}
-          onDismiss={dismissOnSwipe}
-          onScrimOpacity={handleScrimOpacity}
-          onScrimFade={handleScrimFade}
-          onElementChange={handlePanelElementChange}
-          onMotionStart={handleMotionStart}
-          onMotionComplete={handleMotionComplete}>
-          {/* A switcher item consumes its parent controller. Its content starts a
-              fresh ownership scope so a nested BottomSheet is standalone unless
-              it establishes a nested BottomSheetSwitcher of its own. A
-              standalone sheet in this step's content is presented only while
-              the step is the interactive one: it leaves when the step is left,
-              keeps its own isOpen, and returns with the step while still open. */}
-          <BottomSheetSwitcherContext value={null}>
-            <ModalAnnounceProvider
-              dialogRef={dialogRef}
-              isOpen={isPresented && hasScrim}>
-              <LayerDepthProvider>
-                {/* A sheet opened inside this one starts from Escape on. */}
-                <BottomSheetEscapeContext value>
-                  <BottomSheetHostContext
-                    value={
-                      isInteractive
-                        ? OPEN_BOTTOM_SHEET_HOST
-                        : CLOSED_BOTTOM_SHEET_HOST
-                    }>
-                    {children}
-                  </BottomSheetHostContext>
-                </BottomSheetEscapeContext>
-              </LayerDepthProvider>
-            </ModalAnnounceProvider>
-          </BottomSheetSwitcherContext>
-        </BottomSheetPanel>
-      </div>
-      {isPresented && <BottomSheetEdgeTint />}
-    </dialog>
-  );
-}
-
-/**
- * A mobile touch sheet that owns a native dialog. Given a sheetId inside a
- * BottomSheetSwitcher, that switcher coordinates the dialog's lifecycle.
- */
-export function BottomSheet(props: BottomSheetProps) {
-  const switcher = use(BottomSheetSwitcherContext);
-  const runtimeSheetId = (props as {sheetId?: string}).sheetId;
-  const hasValidSheetId =
-    typeof runtimeSheetId === 'string' && runtimeSheetId.length > 0;
-
-  useDevWarning(
-    'BottomSheet',
-    'requires a non-empty `sheetId` when nested in ' +
-      'BottomSheetSwitcher; standalone `isOpen` / `onOpenChange` props are ' +
-      'ignored there.',
-    switcher != null && !hasValidSheetId,
-  );
-  useDevWarning(
-    'BottomSheet',
-    '`sheetId` only works inside BottomSheetSwitcher. Use `isOpen` and ' +
-      '`onOpenChange` for a standalone sheet.',
-    switcher == null && runtimeSheetId != null,
-  );
-
-  if (switcher != null) {
-    return (
-      <SwitcherBottomSheetItem
-        {...(props as SwitcherBottomSheetProps)}
-        switcher={switcher}
-      />
-    );
-  }
-  return <StandaloneBottomSheet {...(props as StandaloneBottomSheetProps)} />;
 }
 
 BottomSheet.displayName = 'BottomSheet';

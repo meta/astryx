@@ -20,7 +20,7 @@ const SLOW = 60_000;
 
 describe('deprecated component results', () => {
   it(
-    "each Core component result carries its doc's deprecation, and only a deprecated one",
+    "each Core component result carries its doc's deprecation, and no other result does",
     async () => {
       const coreDir = findCoreDir();
       const {results} = (await search('bottom sheet', {type: 'component'}))
@@ -39,12 +39,7 @@ describe('deprecated component results', () => {
           expect(r, r.name).not.toHaveProperty('deprecated');
         }
       });
-      // The query reaches a deprecated Core component and its replacement.
-      const deprecated = results.find(r => r.deprecated);
-      expect(deprecated).toBeDefined();
-      expect(results.map(r => r.name)).toContain(
-        deprecated?.deprecated?.replacement,
-      );
+      expect(results.map(r => r.name)).toContain('BottomSheet');
     },
     SLOW,
   );

@@ -169,16 +169,6 @@ const FIXTURES: Readonly<Record<string, (probe: Probe) => ReactElement>> = {
   TypeaheadItem: probe => (
     <Core.TypeaheadItem item={{id: 'a', label: 'A'} as never} {...probe} />
   ),
-  BottomSheetSwitcher: probe => (
-    <Core.BottomSheetSwitcher
-      activeSheet="a"
-      onActiveSheetChange={noop}
-      {...probe}>
-      <Core.BottomSheet sheetId="a" label="Sheet">
-        Content
-      </Core.BottomSheet>
-    </Core.BottomSheetSwitcher>
-  ),
   BreadcrumbMenuRadioItem: probe => (
     <Core.BreadcrumbMenuRadioGroup label="Pick" value="a" onChange={noop}>
       <Core.BreadcrumbMenuRadioItem value="a" label="A" {...probe} />

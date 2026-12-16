@@ -1889,6 +1889,35 @@ describe('knowledge validation', () => {
     );
   });
 
+  it('keeps an archived record whose component is gone, theming anatomy included', async () => {
+    const root = fixtureRoot();
+    const directory = path.join(root, 'packages/core/src/Button');
+    fs.mkdirSync(directory);
+    writeButtonDoc(directory);
+    const gone = (overrides = {}) =>
+      withAnatomyTheming(
+        componentRecord({id: 'component:Gone', ...overrides}),
+        {Root: {none: {reason: 'intentional: No painted part.'}}},
+      );
+    const goneRecord = recordPath(path.join(directory, 'Gone.spec.md'));
+    fs.writeFileSync(
+      goneRecord,
+      gone({
+        authority: 'archived',
+        archive_reason: 'superseded',
+        superseded_by: 'component:Button',
+      }),
+    );
+    expect(await validateKnowledgeRoot(root)).toEqual([]);
+
+    fs.writeFileSync(goneRecord, gone());
+    const problems = (await validateKnowledgeRoot(root)).join('\n');
+    expect(problems).toMatch(
+      /flat component record component:Gone must match component root "Button"/,
+    );
+    expect(problems).toMatch(/no component doc for Gone/);
+  });
+
   it('discovers a nested module beside its flat parent and ignores non-record trees', async () => {
     const root = fixtureRoot();
     const componentDirectory = path.join(root, 'packages/core/src/Button');

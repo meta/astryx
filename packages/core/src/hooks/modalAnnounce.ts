@@ -35,8 +35,8 @@ import {sharedMap, sharedState, sharedWeakMap} from '../utils/sharedRealm';
 /**
  * Whether what is written inside `dialog` reaches assistive technology: open
  * as a modal, and not taken out of the accessibility tree by `inert` or
- * `aria-hidden` — a BottomSheet, standalone or a switcher step, stays open
- * through its exit motion in exactly that state.
+ * `aria-hidden` — a BottomSheet stays open through its exit motion in exactly
+ * that state.
  */
 export function isExposed(dialog: HTMLDialogElement): boolean {
   return (

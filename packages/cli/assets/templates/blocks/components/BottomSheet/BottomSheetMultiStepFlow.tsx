@@ -251,6 +251,6 @@ function MultiStepExample({height, hasScrim = true}: MultiStepExampleProps) {
   );
 }
 
-export default function BottomSheetSwitcherShowcase() {
+export default function BottomSheetMultiStepFlow() {
   return <MultiStepExample height="hug" />;
 }
