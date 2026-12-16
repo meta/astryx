@@ -29,7 +29,7 @@ const panels = [
 
 export default function RelatedCharts() {
   return (
-    <VStack gap={4} width="min(560px, calc(100vw - 88px))">
+    <VStack gap={4}>
       {panels.map(({title, unit, values, max}) => (
         <Chart
           key={title}

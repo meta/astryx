@@ -54,104 +54,102 @@ export default function OrderStates({
     : 'This view covers June 1–5 across all regions.';
 
   return (
-    <VStack gap={3} width="min(560px, calc(100vw - 80px))">
-      <Card padding={4}>
-        <VStack gap={4} minHeight={280}>
-          {chart ? (
-            <Chart
-              title={title}
-              subtitle={subtitle}
-              data={
-                partial
-                  ? orders.map(row =>
-                      row.day === 'Wed' ? {...row, orders: null} : row,
-                    )
-                  : orders
+    <Card padding={4}>
+      <VStack gap={4} minHeight={280}>
+        {chart ? (
+          <Chart
+            title={title}
+            subtitle={subtitle}
+            data={
+              partial
+                ? orders.map(row =>
+                    row.day === 'Wed' ? {...row, orders: null} : row,
+                  )
+                : orders
+            }
+            xKey="day"
+            yDomain={[0, 100]}
+            height={chartHeight}
+            axes={
+              <>
+                <ChartAxis position="left" />
+                <ChartAxis position="bottom" />
+              </>
+            }
+            grid={<ChartGrid horizontal />}
+            series={[line('orders', {label: 'Orders', dots: true})]}
+          />
+        ) : (
+          <div>
+            <Text type="body" weight="semibold" display="block">
+              {title}
+            </Text>
+            <Text type="supporting" display="block">
+              {subtitle}
+            </Text>
+          </div>
+        )}
+        {state === 'Initial loading' && (
+          <Center minHeight={chartHeight} xstyle={styles.plotPlaceholder}>
+            <Spinner label="Loading weekly orders…" />
+          </Center>
+        )}
+        {(state === 'No data' || noResults) && (
+          <Center minHeight={chartHeight} xstyle={styles.plotPlaceholder}>
+            <EmptyState
+              icon={<Icon icon={Inbox} size="lg" />}
+              title={noResults ? 'No matching orders' : 'No orders to show'}
+              description={
+                noResults
+                  ? 'No orders match the West region filter.'
+                  : 'No orders were recorded during this period.'
               }
-              xKey="day"
-              yDomain={[0, 100]}
-              height={chartHeight}
-              axes={
-                <>
-                  <ChartAxis position="left" />
-                  <ChartAxis position="bottom" />
-                </>
-              }
-              grid={<ChartGrid horizontal />}
-              series={[line('orders', {label: 'Orders', dots: true})]}
-            />
-          ) : (
-            <div>
-              <Text type="body" weight="semibold" display="block">
-                {title}
-              </Text>
-              <Text type="supporting" display="block">
-                {subtitle}
-              </Text>
-            </div>
-          )}
-          {state === 'Initial loading' && (
-            <Center minHeight={chartHeight} xstyle={styles.plotPlaceholder}>
-              <Spinner label="Loading weekly orders…" />
-            </Center>
-          )}
-          {(state === 'No data' || noResults) && (
-            <Center minHeight={chartHeight} xstyle={styles.plotPlaceholder}>
-              <EmptyState
-                icon={<Icon icon={Inbox} size="lg" />}
-                title={noResults ? 'No matching orders' : 'No orders to show'}
-                description={
-                  noResults
-                    ? 'No orders match the West region filter.'
-                    : 'No orders were recorded during this period.'
-                }
-                isCompact
-                actions={
-                  noResults ? (
-                    <Button
-                      label="Clear filters"
-                      onClick={() => setFiltered(false)}
-                    />
-                  ) : undefined
-                }
-              />
-            </Center>
-          )}
-          {state === 'Error' && (
-            <Center minHeight={chartHeight} xstyle={styles.plotPlaceholder}>
-              <EmptyState
-                icon={<Icon icon={CircleX} size="lg" color="error" />}
-                title="Couldn’t load weekly orders"
-                description="Try loading the chart again."
-                isCompact
-                actions={
+              isCompact
+              actions={
+                noResults ? (
                   <Button
-                    label="Retry"
-                    onClick={() => {
-                      setState('Initial loading');
-                      onRetry?.();
-                    }}
+                    label="Clear filters"
+                    onClick={() => setFiltered(false)}
                   />
-                }
-              />
-            </Center>
-          )}
-          {state === 'Refreshing' && (
-            <Banner status="info" title="Updating · last updated 3:42 PM UTC" />
-          )}
-          {partial && (
-            <Banner
-              status="warning"
-              title="Wednesday’s order data is unavailable."
+                ) : undefined
+              }
             />
-          )}
-          <Text as="div" role="status" type="supporting" xstyle={styles.status}>
-            {state === 'No matching results' && !filtered
-              ? 'Showing all regions.'
-              : ''}
-          </Text>
-        </VStack>
-      </Card>
-    </VStack>
+          </Center>
+        )}
+        {state === 'Error' && (
+          <Center minHeight={chartHeight} xstyle={styles.plotPlaceholder}>
+            <EmptyState
+              icon={<Icon icon={CircleX} size="lg" color="error" />}
+              title="Couldn’t load weekly orders"
+              description="Try loading the chart again."
+              isCompact
+              actions={
+                <Button
+                  label="Retry"
+                  onClick={() => {
+                    setState('Initial loading');
+                    onRetry?.();
+                  }}
+                />
+              }
+            />
+          </Center>
+        )}
+        {state === 'Refreshing' && (
+          <Banner status="info" title="Updating · last updated 3:42 PM UTC" />
+        )}
+        {partial && (
+          <Banner
+            status="warning"
+            title="Wednesday’s order data is unavailable."
+          />
+        )}
+        <Text as="div" role="status" type="supporting" xstyle={styles.status}>
+          {state === 'No matching results' && !filtered
+            ? 'Showing all regions.'
+            : ''}
+        </Text>
+      </VStack>
+    </Card>
   );
 }

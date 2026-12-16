@@ -132,7 +132,7 @@ export default function ExploreOrders({
   return (
     <VStack
       gap={3}
-      width="min(520px, calc(100vw - 88px))"
+
       role={hasFilters ? 'group' : undefined}
       aria-labelledby={hasFilters ? titleId : undefined}>
       {hasFilters && (

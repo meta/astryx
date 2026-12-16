@@ -20,15 +20,24 @@ import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
 import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 
-const days = [1, 2, 3, 4, 5, 6, 7];
-const orders = [42, 54, 47, 82, 63, 73, 78];
+const data = [
+  {day: 1, orders: 42},
+  {day: 2, orders: 54},
+  {day: 3, orders: 47},
+  {day: 4, orders: 82},
+  {day: 5, orders: 63},
+  {day: 6, orders: 73},
+  {day: 7, orders: 78},
+];
+const total = data.reduce((sum, row) => sum + row.orders, 0);
 const windows: [number, number][] = [
   [1, 7],
   [2, 6],
   [3, 5],
 ];
 const lastLevel = windows.length - 1;
-const dateLabel = (day: number) => `Jun ${day}`;
+const dateLabel = (day: unknown) =>
+  typeof day === 'number' ? `Jun ${day}` : undefined;
 
 function OrderZoomControls({
   level,
@@ -66,14 +75,12 @@ export default function OrderRange() {
   const [level, setLevel] = useState(0);
   const [hasChanged, setHasChanged] = useState(false);
   const [start, end] = windows[level];
-  const data = days.map((day, index) => ({day, orders: orders[index]}));
-  const total = orders.reduce((sum, value) => sum + value, 0);
   const summary = `The chart shows June ${start}–${end}, and the full week had ${total} orders.`;
 
   return (
     <VStack
       gap={3}
-      width="min(520px, calc(100vw - 88px))"
+
       role="group"
       aria-labelledby={titleId}>
       <VStack gap={1}>
@@ -101,7 +108,7 @@ export default function OrderRange() {
         xKey="day"
         xDomain={[start, end]}
         yDomain={[0, 100]}
-        formatXValue={value => dateLabel(Number(value))}
+        formatXValue={dateLabel}
         height={185}
         margin={{left: 36, right: 24}}
         grid={<ChartGrid horizontal />}
@@ -111,7 +118,7 @@ export default function OrderRange() {
             <ChartAxis
               position="bottom"
               tickCount={Math.min(4, end - start)}
-              formatTick={value => dateLabel(Number(value))}
+              formatTick={dateLabel}
             />
           </>
         }

@@ -25,7 +25,7 @@ const columns: TableColumn<(typeof data)[number]>[] = [
 
 export default function OrderValues() {
   return (
-    <VStack gap={3} width="min(520px, calc(100vw - 80px))">
+    <VStack gap={3}>
       <Chart
         title="Daily orders"
         subtitle="Sample counts · Wednesday’s report is unavailable"

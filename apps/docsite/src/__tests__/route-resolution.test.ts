@@ -439,6 +439,42 @@ describe('route resolution', () => {
     }
   });
 
+  it('keeps each Layout and interactions Code snippet in sync with its preview', () => {
+    const files = {
+      'Legend placement': 'LegendLayout',
+      'Compare related charts': 'RelatedCharts',
+      'Keep product series consistent': 'ProductSeries',
+      'Zero vs. missing': 'OrderValues',
+      'Chart states': 'OrderStates',
+      'Keep a selection as data updates': 'LiveOrders',
+      'Inspect orders': 'InspectOrders',
+      'Explore orders': 'ExploreOrders',
+      'Zoom range': 'OrderRange',
+      'Legend direction': 'LegendDirection',
+    };
+    const sections =
+      pageBySlug.get('visualization-layout-and-interactions')?.sections ?? [];
+    const snippets = sections.flatMap(section =>
+      section.content.filter(block => block.type === 'code'),
+    );
+    expect(snippets.map(({label}) => label)).toEqual(Object.keys(files));
+    for (const [label, file] of Object.entries(files)) {
+      const source = readFileSync(
+        new URL(
+          `../components/docs/foundations-examples/${file}.tsx`,
+          import.meta.url,
+        ),
+        'utf8',
+      )
+        .replace(/^\/\/[^\n]*\n\n/, '')
+        .trimEnd();
+      expect(snippets.find(block => block.label === label)?.code, label).toBe(
+        source,
+      );
+      expect(source, label).not.toContain('100vw');
+    }
+  });
+
   it('opens the choose-a-chart and chart-anatomy guides on the data visualization page, from their old slugs and anchors too', () => {
     const root = pageBySlug.get('visualization');
     const chartTypes = pageBySlug.get('visualization-chart-types');

@@ -16,6 +16,7 @@ import {
   ChartGrid,
   line,
   referenceLine,
+  useChartColors,
 } from '@astryxdesign/charts';
 import {Button} from '@astryxdesign/core/Button';
 import {VStack} from '@astryxdesign/core/Layout';
@@ -35,6 +36,7 @@ export type LiveOrdersStep = 0 | 1 | 2;
 export default function LiveOrders({
   step: controlledStep,
 }: {step?: LiveOrdersStep} = {}) {
+  const {neutral} = useChartColors().semantic;
   const [localStep, setLocalStep] = useState<LiveOrdersStep>(0);
   const step = controlledStep ?? localStep;
   const rows = step === 2 ? samples.slice(1) : samples.slice(0, 5);
@@ -50,7 +52,7 @@ export default function LiveOrders({
         : 'A 9:25 reading arrived. 9:00 is now outside the time window, so the selection cleared.';
 
   return (
-    <VStack gap={3} width="min(520px, calc(100vw - 88px))">
+    <VStack gap={3}>
       {controlledStep === undefined && (
         <Button
           label={step === 2 ? 'Start over' : 'Simulate update'}
@@ -82,7 +84,7 @@ export default function LiveOrders({
             ? [
                 referenceLine({
                   x: selected.time,
-                  color: 'var(--color-data-neutral)',
+                  color: neutral,
                 }),
               ]
             : []),

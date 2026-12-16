@@ -65,7 +65,7 @@ export default function InspectOrders() {
   const [onlineColor, storeColor] = useChartColors().categorical(2);
 
   return (
-    <VStack gap={3} width="min(540px, calc(100vw - 80px))">
+    <VStack gap={3}>
       <div {...stylex.props(styles.plotContainer)}>
         <Chart
           title="Orders by sales channel"

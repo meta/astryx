@@ -14,7 +14,7 @@ import {FoldHorizontal} from 'lucide-react';
 import type {LegendPosition} from '@astryxdesign/charts';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
-import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {HStack} from '@astryxdesign/core/Layout';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Spinner} from '@astryxdesign/core/Spinner';
 import {ToggleButton} from '@astryxdesign/core/ToggleButton';
@@ -43,6 +43,7 @@ export function LayoutDemoBlock({entry}: {entry: ExampleEntry}) {
     <ExampleBlock
       componentName="Chart"
       entry={entry}
+      previewWidth="min(520px, calc(100vw - 88px))"
       headerControls={
         <Selector
           label="Example"
@@ -86,6 +87,11 @@ export function LegendDemoBlock({entry}: {entry: ExampleEntry}) {
     <ExampleBlock
       componentName="Chart"
       entry={entry}
+      previewWidth={
+        narrow
+          ? 'min(260px, calc(100vw - 88px))'
+          : 'min(520px, calc(100vw - 88px))'
+      }
       headerControls={
         <HStack gap={4} wrap="wrap" vAlign="center" justify="end">
           <Selector
@@ -137,11 +143,13 @@ function ChartDemo({
   entry,
   controls,
   children,
-}: DemoProps & {controls?: ReactNode; children: ReactNode}) {
+  width,
+}: DemoProps & {controls?: ReactNode; children: ReactNode; width: string}) {
   return (
     <ExampleBlock
       componentName="Chart"
       entry={entry}
+      previewWidth={width}
       headerControls={controls}
       preview={<Suspense fallback={<Spinner size="md" />}>{children}</Suspense>}
     />
@@ -150,10 +158,8 @@ function ChartDemo({
 
 export function ProductSeriesDemoBlock({entry}: DemoProps) {
   return (
-    <ChartDemo entry={entry}>
-      <VStack width="min(560px, calc(100vw - 88px))">
-        <ProductSeries />
-      </VStack>
+    <ChartDemo entry={entry} width="min(560px, calc(100vw - 88px))">
+      <ProductSeries />
     </ChartDemo>
   );
 }
@@ -172,6 +178,7 @@ export function OrderStatesDemoBlock({entry}: DemoProps) {
   return (
     <ChartDemo
       entry={entry}
+      width="min(560px, calc(100vw - 80px))"
       controls={
         <Selector
           label="Preview state"
@@ -204,6 +211,7 @@ export function LegendDirectionDemoBlock({entry}: DemoProps) {
   return (
     <ChartDemo
       entry={entry}
+      width="min(540px, calc(100vw - 80px))"
       controls={
         <HStack gap={4} wrap="wrap" vAlign="center" justify="end">
           <Selector
@@ -244,6 +252,7 @@ export function LiveOrdersDemoBlock({entry}: DemoProps) {
   return (
     <ChartDemo
       entry={entry}
+      width="min(520px, calc(100vw - 88px))"
       controls={
         <Button
           label={step === 2 ? 'Start over' : 'Simulate update'}

@@ -54,6 +54,7 @@ const layoutExamples = {
   'Zero vs. missing': {
     section: 'guidelines-data-content',
     anchorId: 'zero-and-missing-orders',
+    previewWidth: 'min(520px, calc(100vw - 80px))',
     description:
       'Tuesday recorded zero orders. Wednesday has no report, so it is shown as missing, not zero.',
     load: () => import('./foundations-examples/OrderValues'),
@@ -75,6 +76,7 @@ const layoutExamples = {
   'Inspect orders': {
     section: 'guidelines-interactions',
     anchorId: 'inspect-orders-by-channel',
+    previewWidth: 'min(540px, calc(100vw - 80px))',
     description:
       'To see how many orders came from each sales channel on a given day, hover over that day’s bars with a mouse, press Tab to focus them with a keyboard, or tap them on a touchscreen. This shows the counts without filtering the chart.',
     load: () => import('./foundations-examples/InspectOrders'),
@@ -89,6 +91,7 @@ const layoutExamples = {
   'Zoom range': {
     section: 'guidelines-interactions',
     anchorId: 'zoom-range',
+    previewWidth: 'min(520px, calc(100vw - 88px))',
     description:
       'Use Zoom in or Zoom out to change the dates shown without changing the full-week total. Select Reset to see the whole week again.',
     load: () => import('./foundations-examples/OrderRange'),
@@ -288,6 +291,11 @@ export function ReferenceDocView({
                     key={blockIndex}
                     componentName="Chart"
                     entry={entry}
+                    previewWidth={
+                      'previewWidth' in example
+                        ? example.previewWidth
+                        : undefined
+                    }
                   />
                 );
               }
@@ -300,6 +308,7 @@ export function ReferenceDocView({
                   <ExampleBlock
                     key={blockIndex}
                     componentName="Chart"
+                    previewWidth="min(560px, calc(100vw - 88px))"
                     entry={{
                       anchorId: 'compare-related-charts',
                       name: block.label,
