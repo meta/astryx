@@ -9,7 +9,8 @@
  * @output A press inside a layer stops at the layer root in the React tree,
  *   and the native press still reaches document listeners (ContextMenu's
  *   outside mousedown, Typeahead's deferred click, the keep-open pointerup);
- *   SelectableCard's compatibility path until the next minor.
+ *   a click inside an open layer in a SelectableCard does not reach its
+ *   caller's onClick.
  */
 
 import {
@@ -397,10 +398,8 @@ describe('document listeners still receive presses inside a layer', () => {
   });
 });
 
-// Until the next minor, the caller's onClick still runs for a click inside an
-// open layer within the card, during capture, and the card does not toggle.
-describe('SelectableCard compatibility until the next minor', () => {
-  it("still calls the caller's onClick for a click inside an open tooltip, without toggling", () => {
+describe('SelectableCard and a click inside an open layer', () => {
+  it("does not call the caller's onClick for a click inside an open tooltip, and does not toggle", () => {
     const onClick = vi.fn();
     const onChange = vi.fn();
     render(
@@ -416,24 +415,23 @@ describe('SelectableCard compatibility until the next minor', () => {
       </SelectableCard>,
     );
     fireEvent.click(screen.getByText('Tooltip text'));
-    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onClick).not.toHaveBeenCalled();
     expect(onChange).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByText('Card body'));
     expect(onChange).toHaveBeenCalledWith(true);
-    expect(onClick).toHaveBeenCalledTimes(2);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('a caller onClick that stops propagation does not block a control inside the layer', () => {
+  it("gives a click on a control inside an open popover to that control only, not to the caller's onClick", () => {
     const inside = vi.fn();
-    const onClick = vi.fn((event: {stopPropagation: () => void}) => {
-      event.stopPropagation();
-    });
+    const onClick = vi.fn();
+    const onChange = vi.fn();
     render(
       <SelectableCard
         label="Plan"
         isSelected={false}
-        onChange={() => {}}
+        onChange={onChange}
         onClick={onClick}>
         <Popover
           isOpen
@@ -448,18 +446,22 @@ describe('SelectableCard compatibility until the next minor', () => {
       </SelectableCard>,
     );
     fireEvent.click(screen.getByRole('button', {name: 'Inside', hidden: true}));
-    expect(onClick).toHaveBeenCalledTimes(1);
     expect(inside).toHaveBeenCalledTimes(1);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("a caller onClick that prevents default does not cancel a Button's clickAction inside the layer, and the default stays cancelled", () => {
+  it("runs a Button's clickAction inside an open popover, whatever the caller's onClick does", () => {
     const clickAction = vi.fn();
+    const onClick = vi.fn((event: {preventDefault: () => void}) => {
+      event.preventDefault();
+    });
     render(
       <SelectableCard
         label="Plan"
         isSelected={false}
         onChange={() => {}}
-        onClick={event => event.preventDefault()}>
+        onClick={onClick}>
         <Popover
           isOpen
           label="Details"
@@ -468,11 +470,9 @@ describe('SelectableCard compatibility until the next minor', () => {
         </Popover>
       </SelectableCard>,
     );
-    const isNotCancelled = fireEvent.click(
-      screen.getByRole('button', {name: 'Apply', hidden: true}),
-    );
+    fireEvent.click(screen.getByRole('button', {name: 'Apply', hidden: true}));
     expect(clickAction).toHaveBeenCalledTimes(1);
-    expect(isNotCancelled).toBe(false);
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it('calls onClick once for a click inside a caller-written popover, which is not a layer root', () => {

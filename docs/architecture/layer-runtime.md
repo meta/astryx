@@ -884,14 +884,12 @@ they are removed. Compatibility: the owner ruled on 2026-11-01 that the
 boundary ships as a patch `[fix]` (`spec:AST-017` FR5's fix class) for every
 caller no released record covered: no record promised that a press inside a
 layer reaches the layer's JSX ancestors, and a handler that needs those presses
-belongs on the layer content. The one released promise is
-`component:SelectableCard` FR2, whose caller `onClick` also runs for clicks
-that do not toggle, including a click inside an open Tooltip or HoverCard
-surface. Until the next minor, SelectableCard keeps it by calling the caller's
-`onClick` from a capture-phase handler on the card root for a click that starts
-inside a layer within the card, so before the layer's own handlers; the change
-is staged as `[breaking]` (`spec:AST-017` FR32) and `component:SelectableCard`
-`CLN-0026` removes that handler.
+belongs on the layer content. The one released promise,
+`component:SelectableCard` FR2's caller `onClick` for a click inside an open
+Tooltip or HoverCard surface in the card, ends in 0.8.0 as a `[breaking]`
+change (`spec:AST-017` FR32, `component:SelectableCard` DEC-3 and `CLN-0026`):
+a click inside a layer within a SelectableCard stops at the layer root like
+any other.
 
 Tooltip, HoverCard and ContextMenu's entrance layout is a performance gap. They
 play their entrance on the anchored layer itself. Tooltip and HoverCard's layer
