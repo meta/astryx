@@ -49,6 +49,7 @@ import {
 } from '@astryxdesign/core';
 import {useDevWarning, useMergedRefs} from '@astryxdesign/core/hooks';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
+import {cutTextDirection} from '@astryxdesign/core/internal/text-direction';
 import {mergeProps, observeResize} from '@astryxdesign/core/utils';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -535,16 +536,17 @@ export function Chart({
       {...rest}>
       {(title || subtitle) && (
         <div {...stylex.props(styles.title)}>
-          {/* bdi gives the text its own direction, so punctuation stays at
-              its end. The block keeps the region's direction and alignment. */}
+          {/* Text in one script reads in its own direction, so punctuation
+              stays at its end. Mixed text follows the region. The block
+              keeps the region's direction and alignment. */}
           {title && (
             <Text type="body" weight="semibold" display="block">
-              <bdi>{title}</bdi>
+              <span {...cutTextDirection(title)}>{title}</span>
             </Text>
           )}
           {subtitle && (
             <Text type="supporting" display="block">
-              <bdi>{subtitle}</bdi>
+              <span {...cutTextDirection(subtitle)}>{subtitle}</span>
             </Text>
           )}
         </div>

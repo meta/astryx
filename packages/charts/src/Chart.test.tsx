@@ -388,6 +388,14 @@ describe('Chart title and subtitle direction', () => {
   });
 
   it.each(['ltr', 'rtl'] as const)(
+    'reads a Hebrew subtitle that opens with a Latin word in the %s page direction',
+    dir => {
+      renderIn(dir, 'Monthly revenue.', 'iPhone: מכירות לפי חודש.');
+      expect(textDirection(headingText('iPhone: מכירות לפי חודש.'))).toBe(dir);
+    },
+  );
+
+  it.each(['ltr', 'rtl'] as const)(
     'keeps the heading blocks in the %s page direction',
     dir => {
       renderIn(dir, 'Monthly revenue.', 'Hover or tap a bar.');
