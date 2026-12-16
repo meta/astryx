@@ -22,6 +22,7 @@ import type {ExampleEntry} from '../../generated/exampleRegistry';
 import {ExampleBlock} from '../component-detail/ExampleBlock';
 import type {LiveOrdersStep} from './foundations-examples/LiveOrders';
 import type {OrderChartState} from './foundations-examples/OrderStates';
+import {orderStateSource} from './orderStateSource';
 
 const ExploreOrders = lazy(
   () => import('./foundations-examples/ExploreOrders'),
@@ -178,10 +179,7 @@ const states: OrderChartState[] = [
 
 export function OrderStatesDemoBlock({entry}: DemoProps) {
   const [state, setState] = useState<OrderChartState>('Initial loading');
-  const source = entry.source.replace(
-    "initialState = 'Initial loading'",
-    `initialState = '${state}'`,
-  );
+  const source = orderStateSource(state);
 
   return (
     <ChartDemo
