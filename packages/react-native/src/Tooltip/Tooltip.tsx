@@ -24,7 +24,7 @@
  *   the pointer took the hover from the trigger, which then heard a pointer leave and hid it on the next move (found
  *   by the engine's iPad hover work). It closes when the pointer leaves, and any touch still closes it (the layer's
  *   touch listener) without being swallowed: a click goes to what it lands on, the trigger included, as on the web.
- * Composition: raw touch events on the wrapper (only for `tap`), so children need no change.
+ * Composition: raw touch events on the wrapper (only for `always`), so children need no change.
  */
 import React from 'react';
 import {View} from 'react-native';
