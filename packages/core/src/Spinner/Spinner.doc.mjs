@@ -35,13 +35,13 @@ export const docs = {
       name: 'label',
       type: 'ReactNode',
       description:
-        'Visible content below the spinner. A string label with text also names the indicator, unless an aria-labelledby or an aria-label with text is set. A label of null, undefined, true, false, or an empty or blank string renders as no label.',
+        'Visible content below the spinner. With a label, the outer element is the progressbar and the label sits inside it. A string label with text also names the progressbar, unless an aria-labelledby or an aria-label with text is set. A label of null, undefined, true, false, or an empty or blank string renders as no label.',
     },
     {
       name: 'aria-label',
       type: 'string',
       description:
-        'Accessible name for screen readers. An empty or blank value counts as unset. The name comes from, in order: a caller aria-labelledby that references text, with or without a label; then an aria-label with text; then a string label with text; then a translated "Loading" from the i18n catalog. Other aria-* props also reach the indicator, except aria-hidden, which stays on the outer element. Default: `\'Loading\'`.',
+        'Accessible name for screen readers. An empty or blank value counts as unset. The name comes from, in order: a caller aria-labelledby that references text, with or without a label; then an aria-label with text; then a string label with text; then a translated "Loading" from the i18n catalog. Other aria-* props, aria-hidden included, are set on the progressbar, which is the outer element with or without a label. Default: `\'Loading\'`.',
       default: "'Loading'",
     },
     {
@@ -142,13 +142,13 @@ export const docsZh = {
       name: 'label',
       type: 'ReactNode',
       description:
-        '旋转器下方的可见内容。未设置 aria-labelledby 或含文本的 aria-label 时，含文本的字符串标签也为指示器提供名称。值为 null、undefined、true、false、空字符串或仅含空白的字符串的标签视为未传入 label。',
+        '旋转器下方的可见内容。传入标签时，外层元素即为 progressbar，标签位于其中。未设置 aria-labelledby 或含文本的 aria-label 时，含文本的字符串标签也为 progressbar 提供名称。值为 null、undefined、true、false、空字符串或仅含空白的字符串的标签视为未传入 label。',
     },
     {
       name: 'aria-label',
       type: 'string',
       description:
-        '屏幕阅读器的无障碍名称。空值或仅含空白的值视为未设置。名称按以下顺序确定：先取引用了文本的调用方 aria-labelledby（无论是否传入 label）；然后是含文本的 aria-label；然后是含文本的字符串 label；最后是来自 i18n 词条的已翻译 "Loading"。其他 aria-* 属性也会作用于指示器，但 aria-hidden 仍保留在外层元素上。',
+        '屏幕阅读器的无障碍名称。空值或仅含空白的值视为未设置。名称按以下顺序确定：先取引用了文本的调用方 aria-labelledby（无论是否传入 label）；然后是含文本的 aria-label；然后是含文本的字符串 label；最后是来自 i18n 词条的已翻译 "Loading"。其他 aria-* 属性（包括 aria-hidden）都设置在 progressbar 上；无论是否传入标签，progressbar 都是外层元素。',
       default: "'Loading'",
     },
     {

@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] A labelled Spinner gives the caller's `aria-labelledby`, `aria-describedby` and other `aria-*` props to its progressbar, not its wrapper, so a caller `aria-labelledby` names it (WCAG 2.2 SC 4.1.2, Name, Role, Value). `aria-hidden` stays on the wrapper, which it hides with its label. A string label names the progressbar through `aria-label` instead of `aria-labelledby` to the visible text, and a label that renders nothing (an empty or blank string, `false` or `true`) renders no wrapper and no text. This updates the naming order from the Spinner audit: a caller `aria-labelledby` wins on the progressbar, with or without a label.
+[fix] A labelled Spinner is now one progressbar: the outer element carries `role="progressbar"`, with the ring and the label inside it, so the caller's `aria-labelledby`, `aria-describedby` and other `aria-*` props name and describe it (WCAG 2.2 SC 4.1.2, Name, Role, Value). A string label is its `aria-label`, and its visible text is not read a second time. The caller's `aria-hidden` hides the whole Spinner, label included, and a caller `role` replaces `progressbar`, as it does without a label. A label of `false`, `true`, or an empty or blank string renders as no label. A test that found a labelled Spinner's progressbar inside its outer element now finds the outer element.
 
 @cixzhang

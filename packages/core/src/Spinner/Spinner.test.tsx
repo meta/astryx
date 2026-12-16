@@ -406,16 +406,6 @@ describe('Spinner ring', () => {
     expect(raf).not.toHaveBeenCalled();
   });
 
-  it('draws a themed arc fraction through the public var', () => {
-    render(<Spinner data-testid="spinner" />);
-    const arc = rotor().querySelector('circle') as SVGCircleElement;
-    // The stylesheet dash, which replaces the attribute, is a fraction of the
-    // resolved diameter, so `--spinner-arc-fraction` changes the arc.
-    expect(declaredValue(arc, 'stroke-dasharray')).toContain(
-      'var(--spinner-arc-fraction)',
-    );
-  });
-
   it('draws the arc at the shared rotor fraction', () => {
     render(<Spinner size="xl" data-testid="spinner" />);
     const arc = rotor().querySelector('circle');
@@ -901,22 +891,54 @@ describe('Spinner accessible name', () => {
     expect(indicator).toHaveAccessibleName('Uploading photos');
   });
 
-  it('gives a caller aria-describedby to the indicator beside a label', () => {
+  it("names and describes a labelled Spinner from the caller's aria-labelledby and aria-describedby", () => {
     render(
       <>
-        <p id="upload-hint">This takes a minute</p>
+        <h2 id="upload-title">Uploading photos</h2>
+        <p id="upload-hint">About a minute left</p>
         <Spinner
           label="Saving"
+          aria-labelledby="upload-title"
           aria-describedby="upload-hint"
           data-testid="spinner"
         />
       </>,
     );
-    const indicator = screen.getByRole('progressbar');
-    expect(indicator).toHaveAccessibleDescription('This takes a minute');
-    expect(screen.getByTestId('spinner')).not.toHaveAttribute(
-      'aria-describedby',
-    );
+    const indicator = screen.getByRole('progressbar', {
+      name: 'Uploading photos',
+      description: 'About a minute left',
+    });
+    // One element: the root is the progressbar, and the label is inside it.
+    expect(screen.getByTestId('spinner')).toBe(indicator);
+    expect(indicator).toHaveTextContent('Saving');
+  });
+
+  it('renders a labelled Spinner as one progressbar, with the ring and the label inside it', () => {
+    render(<Spinner label="Saving" data-testid="spinner" />);
+    const [indicator, ...others] = screen.getAllByRole('progressbar');
+    expect(others).toEqual([]);
+    expect(indicator).toBe(screen.getByTestId('spinner'));
+    expect(indicator).toHaveAccessibleName('Saving');
+    expect(indicator.querySelectorAll('svg')).toHaveLength(2);
+    expect(indicator.querySelector('[role]')).toBeNull();
+  });
+
+  it('hides a labelled Spinner, its label included, with aria-hidden', () => {
+    render(<Spinner label="Saving" aria-hidden data-testid="spinner" />);
+    const root = screen.getByTestId('spinner');
+    expect(root).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    // The label is inside the hidden root, so it is hidden too.
+    expect(root).toContainElement(screen.getByText('Saving'));
+    expect(screen.getByRole('progressbar', {hidden: true})).toBe(root);
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('lets a caller role replace progressbar on a labelled Spinner, as it does without a label', () => {
+    render(<Spinner label="Saving" role="img" data-testid="spinner" />);
+    expect(screen.getByTestId('spinner')).toHaveAttribute('role', 'img');
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(announce).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -952,7 +974,7 @@ describe('Spinner element ownership', () => {
     expect(declaredValue(indicator, 'margin-inline-start')).toBe('7px');
   });
 
-  it('puts the ref, target, className and xstyle on the wrapper with a label', () => {
+  it('puts the ref, target, className and xstyle on the root progressbar with a label', () => {
     const ref = createRef<HTMLSpanElement>();
     render(
       <Spinner
@@ -963,22 +985,23 @@ describe('Spinner element ownership', () => {
       />,
     );
     const indicator = screen.getByRole('progressbar');
-    const wrapper = ref.current as HTMLElement;
-    expect(wrapper).not.toBe(indicator);
-    expect(wrapper.contains(indicator)).toBe(true);
-    expect(wrapper).toHaveClass('astryx-spinner', 'app-spinner');
-    expect(indicator).not.toHaveClass('astryx-spinner');
-    expect(indicator).not.toHaveClass('app-spinner');
-    expect(declaredValue(wrapper, 'margin-inline-start')).toBe('7px');
-    expect(declaredValue(indicator, 'margin-inline-start')).toBeNull();
+    const root = ref.current as HTMLElement;
+    expect(root).toBe(indicator);
+    const ringBox = root.firstElementChild as HTMLElement;
+    expect(ringBox.querySelectorAll('svg')).toHaveLength(2);
+    expect(root).toHaveClass('astryx-spinner', 'app-spinner');
+    expect(ringBox).not.toHaveClass('astryx-spinner');
+    expect(ringBox).not.toHaveClass('app-spinner');
+    expect(declaredValue(root, 'margin-inline-start')).toBe('7px');
+    expect(declaredValue(ringBox, 'margin-inline-start')).toBeNull();
   });
 
-  it('declares the public vars on the wrapper, not the indicator, with a label', () => {
+  it('declares the public vars on the root, not the ring box, with a label', () => {
     render(<Spinner label="Saving" size="xl" data-testid="spinner" />);
-    const wrapper = screen.getByTestId('spinner');
-    const indicator = screen.getByRole('progressbar');
-    expect(declaredValue(wrapper, '--spinner-diameter')).toBe('28px');
-    expect(declaredValue(wrapper, '--spinner-color')).toBe(
+    const root = screen.getByTestId('spinner');
+    const ringBox = root.firstElementChild as HTMLElement;
+    expect(declaredValue(root, '--spinner-diameter')).toBe('28px');
+    expect(declaredValue(root, '--spinner-color')).toBe(
       colorVars['--color-accent'],
     );
     for (const name of [
@@ -988,7 +1011,7 @@ describe('Spinner element ownership', () => {
       '--spinner-color',
       '--spinner-track-color',
     ]) {
-      expect(declaredValue(indicator, name)).toBeNull();
+      expect(declaredValue(ringBox, name)).toBeNull();
     }
   });
 

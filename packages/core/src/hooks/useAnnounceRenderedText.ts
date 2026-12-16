@@ -81,12 +81,6 @@ export interface AnnounceRenderedTextOptions {
   /** Accessible name to announce when the element has no rendered text. */
   fallbackText?: string;
   /**
-   * The ids whose text names the element when it has no rendered text, in
-   * place of the element's own `aria-labelledby`. For an element whose name
-   * is on a child, such as a labelled Spinner's indicator.
-   */
-  fallbackLabelledBy?: string;
-  /**
    * The owner's announcer, when the rendered text states the next value of
    * that announcer's state. For example, a picker's empty-panel message goes
    * through its search's `hasReplace` instance, so the two replace each other
@@ -180,7 +174,6 @@ export function useAnnounceRenderedText(
     skipFirstRender = false,
     politeness = 'polite',
     fallbackText,
-    fallbackLabelledBy,
     announce: ownerAnnounce,
     exclude,
     isOncePerOccasion = false,
@@ -227,7 +220,7 @@ export function useAnnounceRenderedText(
       : renderedText(element, exclude);
     if (text === '' && fallbackText !== undefined) {
       text =
-        (fallbackLabelledBy ?? element.getAttribute('aria-labelledby') ?? '')
+        (element.getAttribute('aria-labelledby') ?? '')
           .split(/\s+/)
           .map(id => {
             // Each referenced element as read: its hidden parts dropped, as

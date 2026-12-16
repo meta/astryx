@@ -367,9 +367,11 @@ export interface SpinnerProps extends BaseProps<HTMLSpanElement> {
    * Visible content displayed below the spinner.
    * Accepts a string or ReactNode for rich content.
    *
-   * When `label` is a string with text, it is also the progressbar's
-   * `aria-label`, unless an `aria-label` with text is set. An empty or blank
-   * string renders as no label.
+   * With a label, the outer element is the progressbar, and the label sits
+   * inside it. A string label with text is its `aria-label`, unless an
+   * `aria-label` with text is set; a caller `aria-labelledby` names it first.
+   * `null`, `undefined`, `true`, `false`, or an empty or blank string renders
+   * as no label.
    *
    * @example
    * ```
@@ -386,38 +388,6 @@ export interface SpinnerProps extends BaseProps<HTMLSpanElement> {
 
 function hasText(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
-}
-
-type SpinnerHtmlProps = Omit<
-  SpinnerProps,
-  | 'size'
-  | 'shade'
-  | 'label'
-  | 'xstyle'
-  | 'className'
-  | 'style'
-  | 'aria-label'
-  | 'data-testid'
-  | 'ref'
->;
-
-/**
- * Splits a labelled Spinner's caller props: the ARIA attributes, except
- * `aria-hidden`, go to the indicator; the rest stay on the wrapper.
- */
-function splitIndicatorAria(
-  props: SpinnerHtmlProps,
-): [wrapper: SpinnerHtmlProps, indicator: SpinnerHtmlProps] {
-  const wrapper: Record<string, unknown> = {};
-  const indicator: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(props)) {
-    if (key.startsWith('aria-') && key !== 'aria-hidden') {
-      indicator[key] = value;
-    } else {
-      wrapper[key] = value;
-    }
-  }
-  return [wrapper as SpinnerHtmlProps, indicator as SpinnerHtmlProps];
 }
 
 // =============================================================================
@@ -480,7 +450,6 @@ export function Spinner({
   const isHidden =
     restProps['aria-hidden'] === true || restProps['aria-hidden'] === 'true';
   const callerRole = restProps.role;
-  const callerAriaLabelledBy = restProps['aria-labelledby'];
   const hasShippedSilentRole =
     callerRole != null && callerRole !== 'progressbar';
   useAnnounceRenderedText(
@@ -490,28 +459,27 @@ export function Spinner({
     {
       skipFirstRender: true,
       fallbackText: resolvedAriaLabel,
-      // With a label, the caller's aria-labelledby names the indicator, not
-      // the root this hook reads.
-      fallbackLabelledBy: hasLabel ? callerAriaLabelledBy : undefined,
     },
   );
 
-  // With a label, the wrapper takes the caller's props, but the caller's ARIA
-  // describes the indicator, so it goes there. `aria-hidden` stays on the
-  // wrapper: it hides the label text too.
-  const [wrapperProps, indicatorAria] = hasLabel
-    ? splitIndicatorAria(restProps)
-    : [undefined, restProps];
+  // The root is the one progressbar, with or without a label. An
+  // indeterminate progress indicator has no aria-valuenow. The caller's props
+  // follow, so its aria-* props describe the progressbar, its aria-hidden
+  // hides all of it, and a caller role replaces progressbar, as it shipped.
+  const indicatorProps = {
+    role: 'progressbar',
+    'aria-label': resolvedAriaLabel,
+    'data-testid': testId,
+    ...restProps,
+  };
 
   const ThemeSpinner = useThemeIndicator('spinner');
   const spinner = (
     <span
       ref={hasLabel ? undefined : rootRef}
-      // An indeterminate progress indicator, so no aria-valuenow.
-      role="progressbar"
-      aria-label={resolvedAriaLabel}
-      data-testid={hasLabel ? undefined : testId}
-      {...indicatorAria}
+      // With a label, the root is the progressbar and this span only draws
+      // the ring.
+      {...(hasLabel ? {} : indicatorProps)}
       {...mergeProps(
         hasLabel ? '' : themeProps('spinner', {size, shade}),
         stylex.props(
@@ -594,8 +562,7 @@ export function Spinner({
   return (
     <div
       ref={rootRef}
-      data-testid={testId}
-      {...wrapperProps}
+      {...indicatorProps}
       {...mergeProps(
         themeProps('spinner', {size, shade}),
         stylex.props(

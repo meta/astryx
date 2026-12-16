@@ -208,14 +208,15 @@ async function readSpinners(page: Page) {
     return Array.from(
       document.querySelectorAll('#storybook-root [role="progressbar"]'),
     ).map(element => {
-      const box = element.getBoundingClientRect();
       const target = element.closest('.astryx-spinner');
       const [track, arc] = Array.from(element.querySelectorAll('circle'));
       const svgs = Array.from(element.querySelectorAll('svg'));
       const rotor = svgs[1]?.parentElement ?? null;
-      // A labelled Spinner's visible label follows the indicator in its
-      // wrapper.
-      const label = element.nextElementSibling;
+      // The box that holds the ring: the progressbar itself, or, with a
+      // label, the ring's box inside it. The visible label follows that box.
+      const ringBox = svgs[0]?.parentElement ?? element;
+      const box = ringBox.getBoundingClientRect();
+      const label = ringBox === element ? null : ringBox.nextElementSibling;
       const labelBox = label?.getBoundingClientRect() ?? null;
       const arcColor =
         arc == null ? null : normalize(getComputedStyle(arc).stroke);
@@ -405,15 +406,19 @@ add('shades', async (page, check, frame) => {
   await frame('rest', {spinners, axe});
 });
 
-// A string label names the indicator through aria-label and sits below the
-// ring; a rich label leaves the caller's aria-label as the name.
+// With a label, the root is the progressbar and carries the target. A string
+// label names it through aria-label and sits below the ring; a rich label
+// leaves the caller's aria-label as the name.
 add('label', async (page, check, frame) => {
   const spinners = await readSpinners(page);
   check(spinners.length === 2, `${spinners.length} progressbars`);
   const [stringLabel, richLabel] = spinners;
   if (stringLabel != null) {
     checkRing(check, stringLabel, 'string label');
-    check(!stringLabel.targetIsIndicator, 'the wrapper carries no target');
+    check(
+      stringLabel.targetIsIndicator,
+      'the labelled progressbar carries no target',
+    );
     check(
       stringLabel.ariaLabel === 'Loading...' &&
         stringLabel.labelledBy == null &&
@@ -429,8 +434,8 @@ add('label', async (page, check, frame) => {
   if (richLabel != null) {
     checkRing(check, richLabel, 'rich label');
     check(
-      !richLabel.targetIsIndicator,
-      'the rich-label wrapper carries no target',
+      richLabel.targetIsIndicator,
+      'the rich-label progressbar carries no target',
     );
     check(
       richLabel.ariaLabel === 'Fetching data',
