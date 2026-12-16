@@ -23,7 +23,7 @@ import type {StyleXStyles} from '../theme/types';
 import {tableRowMarker} from './table.stylex';
 import {glidingDividerStyles} from './glidingDivider';
 import {TableContext} from './TableContext';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import {TableRowPlacementContext} from './TableRowPlacementContext';
 
@@ -74,7 +74,10 @@ const logicalStripedRowStyles = stylex.create({
       },
     },
     transitionProperty: 'background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
 });
@@ -117,7 +120,10 @@ const hoverRowStyles = stylex.create({
       },
     },
     transitionProperty: 'background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
 });
@@ -139,7 +145,10 @@ const stripedHoverRowStyles = stylex.create({
       },
     },
     transitionProperty: 'background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
 });

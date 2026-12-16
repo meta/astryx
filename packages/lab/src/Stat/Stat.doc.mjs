@@ -125,13 +125,13 @@ export const docsZh = {
   },
   usage: {
     description:
-      'A KPI/metric display for dashboards and summary rows: metric name, large tabular-nums value, an optional sentiment-aware delta, a supporting description, and a media slot for a sparkline or mini chart. Compose several in a Grid for a KPI row.',
+      '用于仪表盘和汇总行的 KPI/指标展示：指标名称、等宽数字（tabular-nums）的大号数值、可选的带情绪色彩的变化量、补充说明，以及用于迷你折线图或小图表的媒体插槽。在 Grid 中组合多个 Stat 组成一行 KPI。',
     bestPractices: [
-      { guidance: true, description: 'Pass pre-formatted strings for value and delta ("1.2M", "+12.4%"); Stat does not format numbers.' },
-      { guidance: true, description: 'Set `sentiment` explicitly for inverted metrics where down is good, like error rate or latency.' },
-      { guidance: true, description: 'Wrap Stat in a Card and lay out KPI rows with Grid columns={{minWidth: 240, max: 4}}.' },
-      { guidance: false, description: 'Put a full-size chart in the media slot; it is meant for compact sparklines or trend glyphs.' },
-      { guidance: false, description: 'Rely on delta color alone to convey meaning; the direction glyph and screen-reader text carry it too.' },
+      { guidance: true, description: '为 value 和 delta 传入已格式化的字符串（"1.2M"、"+12.4%"）；Stat 不会格式化数字。' },
+      { guidance: true, description: '对于下降为好的反向指标（如错误率或延迟），显式设置 `sentiment`。' },
+      { guidance: true, description: '将 Stat 放在 Card 中，并用 Grid columns={{minWidth: 240, max: 4}} 排列 KPI 行。' },
+      { guidance: false, description: '在媒体插槽中放置完整尺寸的图表；该插槽用于紧凑的迷你折线图或趋势图形。' },
+      { guidance: false, description: '仅依靠 delta 的颜色传达含义；方向图形和屏幕阅读器文本也会传达它。' },
     ],
   },
 };

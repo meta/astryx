@@ -1,0 +1,25 @@
+{
+  "consumer": "inspector",
+  "description": "The navigation inspector (useNavigationInspector, the doc app's dev menu): its route view reads the root's public snapshot beside the raw tree and the action log.",
+  "owner": "navigation",
+  "status": "active",
+  "revision": 1,
+  "surface": "inspector",
+  "calls": [],
+  "reads": {
+    "revision": "number",
+    "seq": "number",
+    "focusedKey": "string|null",
+    "canGoBack": "boolean",
+    "routes[].key": "string",
+    "routes[].name": "string",
+    "routes[].params": "object|null",
+    "routes[].path": "string|null",
+    "routes[].presentation": "string",
+    "routes[].focused": "boolean",
+    "routes[].navigator": "string",
+    "routes[].depth": "number",
+    "routes[].parentKey": "string|null"
+  },
+  "behaviours": ["publishes-after-push", "publishes-presented-route", "unchanged-keeps-identity"]
+}

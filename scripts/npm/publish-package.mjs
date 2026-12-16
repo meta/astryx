@@ -9,7 +9,7 @@
  *   (default https://registry.npmjs.org), `ASTRYX_PUBLISH_ATTEMPTS` (3) and
  *   `ASTRYX_PUBLISH_WAITS_MS` (milliseconds to wait before each retry, default
  *   "20000,60000"; its first value is also the wait between registry reads,
- *   default 5000) exist so tests can run the real script quickly.
+ *   default 5000). The canary job raises the attempt limit to four.
  * @output Exit 0 when the registry has `name@version` (already there, just
  *   published, or published by an attempt whose client reported a failure);
  *   exit 1 when every attempt failed and the registry still does not have it.
@@ -42,7 +42,7 @@
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 
 import {
   alignmentProblems,
@@ -290,7 +290,8 @@ async function main() {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   main().catch(error => {
     console.error(error.message);

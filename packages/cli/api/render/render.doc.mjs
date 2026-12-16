@@ -41,6 +41,7 @@ export const doc = {
       type: 'string',
       description:
         'The page module (.tsx, .jsx, .ts, .js or .mjs) with a default export, or with `reverse` the rendered .html file.',
+      required: true,
     },
     {
       name: 'options.out',

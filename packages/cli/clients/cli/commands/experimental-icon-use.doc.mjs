@@ -13,7 +13,7 @@ export const doc = {
   description:
     "Writes `experimental.iconSet` in astryx.config, so copied templates and blocks use that set's icons. With `--backup`, it writes a list: the main set first, then each backup in the order given. A copied template takes each icon from the first set in the list that has its meaning. With `--variant`, it also writes `experimental.iconVariant`, the look every icon draws (`outline`, `filled`): one of the main set's variants. Each set in the list draws its variant of that name, or its default look when it declares none, and the receipt names the theme map that draws the built-in icons in that look. Without `--variant`, it removes `experimental.iconVariant`, so each set draws its default look: run it with every set and the look you want. Every set must be installed. Experimental: it may change or be removed in a patch release.",
   fn: 'iconUse',
-  args: [{name: 'set', param: 'set', required: true}],
+  args: [{name: 'set', param: 'selector', required: true}],
   options: [
     {flag: '--backup <set...>', param: 'options.backups'},
     {flag: '--variant <variant>', param: 'options.variant'},

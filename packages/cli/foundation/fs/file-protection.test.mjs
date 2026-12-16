@@ -6,6 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   createFileProtectionResolver,
+  describeProtections,
   generatedSource,
   ProtectionSourceError,
 } from './file-protection.mjs';
@@ -325,5 +326,24 @@ describe('the tool a generated mark names', () => {
     expect(generatedSource('// @generated\nexport {};\n', 'theme.ts')).toEqual({
       declaration: expect.any(String),
     });
+  });
+});
+
+describe('describeProtections', () => {
+  it('wraps a declaration that already contains "by" without a second "by"', () => {
+    expect(describeProtections([{declaration: 'excluded by .gitignore'}])).toBe(
+      'protected (excluded by .gitignore)',
+    );
+  });
+
+  it('joins multiple declarations with a semicolon and space', () => {
+    expect(
+      describeProtections([
+        {declaration: 'excluded by .hgignore:2'},
+        {declaration: '@generated in the leading comment block'},
+      ]),
+    ).toBe(
+      'protected (excluded by .hgignore:2; @generated in the leading comment block)',
+    );
   });
 });
