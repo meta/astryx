@@ -13,6 +13,7 @@ review_triggers: [public-api, behavior, layout, theming, accessibility]
 verified_by:
   [
     packages/core/src/DateTimeInput/DateTimeInput.test.tsx,
+    packages/core/src/DateTimeInput/DateTimeInput.invalidValue.test.tsx,
     packages/core/src/DateInput/TouchDateToday.ssr.test.tsx,
     packages/core/src/DateTimeInput/DateTimeInputTouch.test.tsx,
     packages/core/src/DateTimeInput/NativePickerSegments.test.tsx,
@@ -357,7 +358,12 @@ No component-local decision. Cross-component picker decisions live in
 
 ## Open questions
 
-None.
+- **OQ1 — A caller value that is not a date-time.** A `value` whose date does
+  not exist, or whose time does not parse (`2026-02-30T14:30`,
+  `2026-01-01T25:00`), shows as no value, the same as `undefined`, in every
+  presentation, and the field does not throw. Open: whether Astryx also
+  exports a validating constructor for `ISODateTimeString`, or this reading is
+  the whole answer.
 
 ## Content boundary
 
