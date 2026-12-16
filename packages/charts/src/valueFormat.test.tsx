@@ -878,6 +878,65 @@ describe('value formats with the provider locale and calendar', () => {
       expect(axisLabels()).toEqual(tickValues.map(v => fullIn('fr').format(v)));
     });
   });
+
+  describe('a value that reads as zero on every surface', () => {
+    const ROWS = [
+      {step: 1, change: -0.0004},
+      {step: 2, change: -0.0001},
+      {step: 3, change: 0.0003},
+    ];
+    // The ES2022 lib types lack `signDisplay: 'negative'` (ES2023).
+    const negativeSignOnly = {
+      signDisplay: 'negative',
+    } as unknown as Intl.NumberFormatOptions;
+    const withoutNegativeZero = (options?: Intl.NumberFormatOptions) =>
+      new Intl.NumberFormat('en', {...options, ...negativeSignOnly});
+    const axisLabels = () =>
+      Array.from(
+        screen.getByRole('group', {name: 'left axis'}).querySelectorAll('text'),
+        t => t.textContent ?? '',
+      );
+    const tree = (axisFormat: ChartValueFormat) => (
+      <InternationalizationProvider locale="en" messages={{en: {}}}>
+        <Chart
+          data={ROWS}
+          xKey="step"
+          series={[
+            line('change', {label: 'Change', formatValue: fullNumber()}),
+          ]}
+          axes={<ChartAxis position="left" formatTick={axisFormat} />}
+          tooltip>
+          <CaptureContext />
+        </Chart>
+      </InternationalizationProvider>
+    );
+
+    it('writes no minus sign in the card, the table or the ticks', () => {
+      const ticks: unknown[] = [];
+      const probe = render(
+        tree(value => {
+          ticks.push(value);
+          return null;
+        }),
+      );
+      reportWidth(600);
+      probe.unmount();
+      const tickValues = [...new Set(ticks)].map(Number);
+      expect(tickValues.some(v => v < 0)).toBe(true);
+
+      render(tree(compactNumber));
+      reportWidth(600);
+      expect(tableBody().map(row => row[1])).toEqual(['0', '0', '0']);
+      hover(0);
+      expect(cardLeaves()).toEqual(['1', '0']);
+      const compact = withoutNegativeZero({
+        notation: 'compact',
+        maximumFractionDigits: 1,
+      });
+      expect(axisLabels()).toEqual(tickValues.map(v => compact.format(v)));
+      expect(axisLabels().join(' ')).not.toContain('-');
+    });
+  });
 });
 
 // ─── Server and client ───────────────────────────────────────────────────
