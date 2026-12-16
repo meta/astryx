@@ -22,7 +22,7 @@ import {truncateCharacters} from '../utils/characters';
 import {
   formatDateAbsolute,
   formatDateRange,
-  formatSharedNumber,
+  formatTokenNumber,
 } from './formatFilterValue';
 import {createListFormatter} from '../i18n/listFormat';
 import {relativeDateLabel} from './relativeDateOptions';
@@ -83,39 +83,6 @@ function getEnumLabel(values: ReadonlyArray<EnumItem>, value: string): string {
   return values.find(v => v.value === value)?.label ?? value;
 }
 
-// Intl's maximum fraction cap: no number the row formats is rounded.
-const MAX_FRACTION_DIGITS = 100;
-
-// Whether a locale writes a number with the token's own numerals: Latin
-// digits and a `.` decimal mark, so `String(value)` is already the locale's
-// reading. Probed once per locale through the shared number helper.
-const tokenNumeralLocales = new Map<string, boolean>();
-function usesTokenNumerals(locale: Locale): boolean {
-  let uses = tokenNumeralLocales.get(locale);
-  if (uses == null) {
-    uses =
-      formatSharedNumber(1234567.5, locale, {
-        useGrouping: false,
-        maximumFractionDigits: MAX_FRACTION_DIGITS,
-      }) === '1234567.5';
-    tokenNumeralLocales.set(locale, uses);
-  }
-  return uses;
-}
-
-// A number as the token reads it. Where the locale writes Latin digits and a
-// `.` decimal mark, use the token's own text, `String(value)`. Elsewhere, use
-// the locale's digits and decimal mark, with no grouping and no rounding: the
-// fraction cap is Intl's maximum, so `1e-21` keeps its digits.
-function formatNumberAsToken(value: number, locale: Locale): string {
-  return usesTokenNumerals(locale)
-    ? String(value)
-    : formatSharedNumber(value, locale, {
-        useGrouping: false,
-        maximumFractionDigits: MAX_FRACTION_DIGITS,
-      });
-}
-
 function itemsSummary(count: number, t: TranslatorFn): string {
   return t('@astryx.powersearch.valueEditor.itemsCount', {count});
 }
@@ -170,7 +137,7 @@ export function formatTokenValueText(
 
     case 'integer':
     case 'float':
-      return formatNumberAsToken(filterValue.value, locale);
+      return formatTokenNumber(filterValue.value, locale);
 
     case 'enum':
       if (operatorValue.type === 'enum') {

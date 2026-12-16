@@ -504,8 +504,7 @@ presentation's typeahead, and FR30 the same rows in the sheet's content search. 
   the row renders, its summaries, date-range days and relative-date values
   read as FR12 states; the popover presentation's removal is the Tokenizer's
   `tokenRemoved` with the filter's `formatFilterValue` label, "{field}:
-  {operator} {value}" — not the token's text: `1500` with `units: 'ms'` shows
-  "1500" on the token and is announced "1,500 ms" — and the sheet's is the
+  {operator} {value}" — not the token's text — and the sheet's is the
   Filters row's text, so the two readings differ wherever FR12's row and
   `formatFilterValue` differ), the result count of FR19, the Add filter sheet's
   empty-result messages ("No results found", "No filters match your search"),
@@ -1050,13 +1049,9 @@ import to finish an edit). Rejected: no save action (a person must reach for the
 
 - Known gap against FR12's "same words": `formatFilterValue`, which the
   exported `PowerSearchToken` and the popover tokenizer's item labels use,
-  differs from the token's value text (`formatTokenValueText`) in four places:
+  differs from the token's value text (`formatTokenValueText`) in three places:
   it says "{n} entities" for an entity list where the token says "{n} items";
-  it formats an `integer` or `float` through the locale's number format,
-  rounded to three fraction digits, and appends the operator's `units`, where
-  the token writes the number unrounded, with no grouping and no units
-  (`String(value)` where the locale writes Latin digits and a `.` decimal
-  mark); it collapses a list to a count when the joined text exceeds the width
+  it collapses a list to a count when the joined text exceeds the width
   budget, where the token compares the labels' total length, so the two
   collapse at different lengths; and it cuts a single value at a different
   length and with a different mark — the token's budget is `maxTokenLength`
@@ -1064,7 +1059,8 @@ import to finish an edit). Rejected: no save action (a person must reach for the
   slack and "..." (three periods), where `formatFilterValue` cuts at
   `maxTokenLength` with "…" (the ellipsis character). Both read a date range as its
   days (FR25), resolve the list and nested summaries and a relative-date value
-  from the catalog, and join a list with the locale's list format.
+  from the catalog, read an `integer` or `float` as the token's own text, and
+  join a list with the locale's list format.
 - Known gap against `family:input-fields/FR10`, opened by DEC-3: the sheet
   presentation's trigger composes Field for the box the tokenizer field has,
   so PowerSearch is a component that composes Field, which FR10 binds
