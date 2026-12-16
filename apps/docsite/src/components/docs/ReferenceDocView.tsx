@@ -78,7 +78,7 @@ const layoutExamples = {
     anchorId: 'inspect-orders-by-channel',
     previewWidth: 'min(540px, calc(100vw - 80px))',
     description:
-      'To see how many orders came from each sales channel on a given day, hover over that day’s bars with a mouse, press Tab to focus them with a keyboard, or tap them on a touchscreen. This shows the counts without filtering the chart.',
+      'Hover over the bars to see both channel counts for a day. You can also hover over, focus, or tap a day button below the chart to see the same counts without filtering the chart.',
     load: () => import('./foundations-examples/InspectOrders'),
   },
   'Explore orders': {
