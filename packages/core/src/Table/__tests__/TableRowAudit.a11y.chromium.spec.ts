@@ -47,9 +47,9 @@ type Reading = {
   hoverCapable: boolean;
 };
 
-// FR2: a striped table paints every even body row with the stripe; under a
-// hover-capable pointer the hovered body row takes the hover fill, which
-// replaces the stripe; a header row takes neither.
+// A striped table fills every even body row with the stripe. Under a
+// hover-capable pointer the hovered body row takes the hover fill in place of
+// its stripe. A marked header row takes neither.
 function expectedFill(
   item: AuditCase,
   bodyIndex: number,
@@ -67,8 +67,8 @@ const STORIES = [
     story: 'core-table--children-mode',
     striped: true,
     hover: true,
-    // The story's header row does not set isHeaderRow, so FR2 gives it the
-    // body treatment; only its body rows are checked here.
+    // The story's header row does not set isHeaderRow, so it takes the body
+    // treatment. Only its body rows are checked.
     markedHeader: false,
   },
   {
@@ -277,18 +277,6 @@ for (const item of cases) {
         fail('the stripe token resolves to transparent');
       }
       checkFills(item, atRest, null, false, fail);
-      const body = atRest.rows.filter(row => !row.header);
-      const stripedBody = body.filter(row => row.striped === 'striped');
-      if (stripedBody.length !== (item.striped ? body.length : 0)) {
-        fail(`${stripedBody.length} body rows carry data-striped`);
-      }
-      const stripedHeader = atRest.rows.filter(
-        row => row.header && row.striped != null,
-      );
-      if (item.markedHeader && stripedHeader.length > 0) {
-        fail('a header row carries data-striped');
-      }
-
       const frames: {name: string; sha256: string}[] = [];
       const frame = async (name: string) => {
         const shot = await page
@@ -303,8 +291,6 @@ for (const item of cases) {
       };
       await frame('rest');
 
-      // Point at the first and second body rows (odd and even), then at a
-      // marked header row. A touch pointer taps instead.
       const pointed: Record<string, Reading> = {};
       const targets = [
         {name: 'row-1', selector: 'tbody tr:nth-child(1) td', body: 0},

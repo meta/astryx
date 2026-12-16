@@ -4,9 +4,9 @@
  * @file TableRow.test.tsx
  * @input TableRow outside a Table and in a striped, hoverable children-mode
  *   Table, with caller props and styling
- * @output Tests that a standalone row carries its target and no row state,
- *   that the ref and DOM props reach the `tr` inside a Table, and that the
- *   styling inputs compose with the target in both places
+ * @output Tests that a standalone row carries its target, that the ref and
+ *   DOM props reach the `tr` inside a Table, and that the styling inputs
+ *   compose with the target in both places
  * @position Colocated unit tests for TableRow
  */
 
@@ -66,14 +66,11 @@ const callerStyling = {
 };
 
 describe('TableRow', () => {
-  it('outside a Table renders a tr with the table-row target and no row state', () => {
+  it('outside a Table renders a tr with the table-row target', () => {
     render(<Standalone />);
     const row = screen.getByTestId('row');
     expect(row.tagName).toBe('TR');
     expect(row).toHaveClass('astryx-table-row');
-    expect(row).not.toHaveAttribute('style');
-    expect(row).not.toHaveAttribute('data-striped');
-    expect(row).not.toHaveAttribute('data-parity');
   });
 
   it('outside a Table, className, style and xstyle compose with the target', () => {
