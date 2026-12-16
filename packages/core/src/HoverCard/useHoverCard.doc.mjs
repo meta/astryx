@@ -48,7 +48,7 @@ export const docs = {
       name: 'focusTrigger',
       type: "'auto' | 'always' | 'none'",
       description:
-        'When focus should open the hover card. auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a roving-tabindex member opens when the arrow keys reach it.',
+        'When focus should open the hover card. auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a roving-tabindex member opens when the arrow keys reach it. always opens on focus on the trigger or inside it; none opens on no focus (the deprecated never does the same).',
       default: "'auto'",
     },
     {
@@ -193,7 +193,7 @@ export const docsDense = {
     delay: 'show delay in ms.',
     hideDelay: 'hide delay after mouse/focus leave in ms.',
     focusTrigger:
-      'when focus opens hover card; auto = focus on the trigger, or inside a trigger focusable when focus arrives.',
+      'when focus opens hover card; auto = focus on the trigger, or inside a trigger focusable when focus arrives; always = the trigger or inside it; none = no focus (deprecated never the same).',
     touchTrigger:
       'tap behavior with no hover; auto = tap unless trigger acts, always = always (deprecated tap the same), none = never.',
     isEnabled: 'whether hover/focus triggers are enabled.',

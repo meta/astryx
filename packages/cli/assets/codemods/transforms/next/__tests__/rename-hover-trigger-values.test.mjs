@@ -55,6 +55,27 @@ const b = Core.useHoverCard({'touchTrigger': 'tap'});`);
     expect(output).toContain('delay: 0');
   });
 
+  it('renames touchTrigger in an object literal passed to useTouchTrigger', async () => {
+    const output =
+      await applyTransform(`import {useTouchTrigger} from '@astryxdesign/core/Layer';
+const touch = useTouchTrigger({touchTrigger: 'tap', isEnabled: true, focusTrigger: 'never'});`);
+
+    expect(output).toContain("touchTrigger: 'always'");
+    // useTouchTrigger has no focusTrigger, so that key is not its prop.
+    expect(output).toContain("focusTrigger: 'never'");
+  });
+
+  it('renames each string branch of a conditional, with no TODO', async () => {
+    const output =
+      await applyTransform(`import {Tooltip} from '@astryxdesign/core';
+const a = <Tooltip touchTrigger={isPhone ? 'tap' : 'none'} />;
+const b = <Tooltip touchTrigger={isPhone ? 'auto' : 'none'} />;`);
+
+    expect(output).toContain("touchTrigger={isPhone ? 'always' : 'none'}");
+    expect(output).toContain("touchTrigger={isPhone ? 'auto' : 'none'}");
+    expect(output).not.toContain('TODO');
+  });
+
   it('leaves a TODO on a computed value, once', async () => {
     const source = `import {Tooltip, useTooltip} from '@astryxdesign/core';
 const a = <Tooltip touchTrigger={mode} />;

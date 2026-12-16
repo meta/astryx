@@ -11,9 +11,11 @@
  *
  * It rewrites a string value of either prop on an imported `Tooltip` or
  * `HoverCard` (Astryx Core or Astryx React Native), and the same keys in an
- * object literal passed straight to an imported `useTooltip` or
- * `useHoverCard`. A computed value gets a TODO instead, because the codemod
- * cannot see what it holds; the old value keeps working there. Built on the
+ * object literal passed straight to an imported `useTooltip`,
+ * `useHoverCard`, or `useTouchTrigger`. A conditional whose branches are
+ * all strings has each branch rewritten. Any other computed value gets a
+ * TODO instead, because the codemod cannot see what it holds; the old value
+ * keeps working there. Built on the
  * shared `transformProp` helper, so it does not follow variables, helpers,
  * wrappers, or types. Comments are the codemod's only report channel
  * (`api.report` is a stub), and each is added once, so a second run changes
@@ -31,9 +33,9 @@ export const meta = {
   description:
     'Rewrites `focusTrigger="never"` to `focusTrigger="none"` and ' +
     '`touchTrigger="tap"` to `touchTrigger="always"` on Tooltip and ' +
-    'HoverCard, and in an object literal passed to useTooltip or ' +
-    'useHoverCard. Leaves a TODO on a computed value; the old values still ' +
-    'work there.',
+    'HoverCard, and in an object literal passed to useTooltip, ' +
+    'useHoverCard or useTouchTrigger. Leaves a TODO on a computed value; ' +
+    'the old values still work there.',
   // A file can change only through one of these two props, so a file whose
   // text says neither is left as it is (assets/codemods/run-codemod.mjs).
   mentions: ['focusTrigger', 'touchTrigger'],
@@ -54,6 +56,7 @@ const COMPONENT_PROPS = new Map([
 const HOOK_PROPS = new Map([
   ['useTooltip', PROPS],
   ['useHoverCard', PROPS],
+  ['useTouchTrigger', new Set(['touchTrigger'])],
 ]);
 
 const TYPE_WRAPPERS = new Set([
@@ -107,24 +110,47 @@ function addComment(j, node, text) {
 }
 
 /**
- * Rename a literal value node in place. Returns whether it changed.
- * @param {any} literal @param {string} prop
+ * The string literals a value can evaluate to: itself, or each branch of a
+ * conditional. `null` when any branch is something else.
+ * @param {any} node
+ * @returns {any[] | null}
  */
-function renameLiteral(literal, prop) {
-  const to = RENAMES[prop][literal.value];
-  if (to === undefined) {
-    return false;
+function literalLeaves(node) {
+  const literal = stringLiteral(node);
+  if (literal) {
+    return [literal];
   }
-  literal.value = to;
-  if (literal.extra) {
-    const quote = String(literal.extra.raw ?? "'").charAt(0);
-    literal.extra = {
-      ...literal.extra,
-      rawValue: to,
-      raw: `${quote}${to}${quote}`,
-    };
+  const value = unwrap(node);
+  if (value?.type !== 'ConditionalExpression') {
+    return null;
   }
-  return true;
+  const consequent = literalLeaves(value.consequent);
+  const alternate = literalLeaves(value.alternate);
+  return consequent && alternate ? [...consequent, ...alternate] : null;
+}
+
+/**
+ * Rewrite each old value a node can hold. Returns `null` when the node is
+ * computed beyond string branches, and otherwise whether anything changed.
+ * The file prints in single quotes, as every codemod here does.
+ * @param {any} node @param {string} prop
+ * @returns {boolean | null}
+ */
+function renameValue(node, prop) {
+  const leaves = literalLeaves(node);
+  if (leaves == null) {
+    return null;
+  }
+  let changed = false;
+  for (const literal of leaves) {
+    const to = RENAMES[prop][literal.value];
+    if (to !== undefined) {
+      literal.value = to;
+      delete literal.extra;
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 /**
@@ -151,13 +177,14 @@ export default function transformer(file, api) {
         prop.value?.type === 'JSXExpressionContainer'
           ? prop.value.expression
           : prop.value;
-      const literal = stringLiteral(value);
-      if (literal) {
-        hasChanges = renameLiteral(literal, name) || hasChanges;
+      if (value == null || value.type === 'JSXEmptyExpression') {
         return;
       }
-      if (value != null && value.type !== 'JSXEmptyExpression') {
+      const changed = renameValue(value, name);
+      if (changed == null) {
         hasChanges = addComment(j, prop, todo(name)) || hasChanges;
+      } else {
+        hasChanges = changed || hasChanges;
       }
     },
   );
@@ -169,23 +196,26 @@ export default function transformer(file, api) {
   if (hooks.direct.size > 0 || hooks.namespaces.size > 0) {
     root.find(j.CallExpression).forEach((/** @type {any} */ callPath) => {
       const callee = callPath.node.callee;
-      let isHook = false;
-      if (callee.type === 'Identifier') {
-        isHook =
-          hooks.direct.has(callee.name) &&
-          isModuleBinding(callPath, callee.name);
+      /** @type {string | null} */
+      let hookName = null;
+      if (
+        callee.type === 'Identifier' &&
+        hooks.direct.has(callee.name) &&
+        isModuleBinding(callPath, callee.name)
+      ) {
+        hookName = hooks.direct.get(callee.name)?.component ?? null;
       } else if (
         callee.type === 'MemberExpression' &&
         callee.object.type === 'Identifier' &&
         callee.property.type === 'Identifier' &&
-        HOOK_PROPS.has(callee.property.name)
+        HOOK_PROPS.has(callee.property.name) &&
+        hooks.namespaces.has(callee.object.name) &&
+        isModuleBinding(callPath, callee.object.name)
       ) {
-        isHook =
-          hooks.namespaces.has(callee.object.name) &&
-          isModuleBinding(callPath, callee.object.name);
+        hookName = callee.property.name;
       }
       const options = unwrap(callPath.node.arguments[0]);
-      if (!isHook || options?.type !== 'ObjectExpression') {
+      if (hookName == null || options?.type !== 'ObjectExpression') {
         return;
       }
       for (const property of options.properties) {
@@ -200,14 +230,15 @@ export default function transformer(file, api) {
           property.key.type === 'Identifier'
             ? property.key.name
             : stringLiteral(property.key)?.value;
-        if (!PROPS.has(key)) {
+        const hookProps = HOOK_PROPS.get(hookName);
+        if (!hookProps?.has(key)) {
           continue;
         }
-        const literal = stringLiteral(property.value);
-        if (literal) {
-          hasChanges = renameLiteral(literal, key) || hasChanges;
-        } else {
+        const changed = renameValue(property.value, key);
+        if (changed == null) {
           hasChanges = addComment(j, property, todo(key)) || hasChanges;
+        } else {
+          hasChanges = changed || hasChanges;
         }
       }
     });

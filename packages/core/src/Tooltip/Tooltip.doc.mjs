@@ -102,14 +102,15 @@ export const docs = {
         {
           name: 'focusTrigger',
           type: "'auto' | 'always' | 'none'",
-          description: 'Controls when focus events trigger the tooltip.',
+          description:
+            'When focus opens the tooltip: auto on a focusable trigger, judged when focus arrives; always on focus on the trigger or inside it; none on no focus (the deprecated never does the same).',
           default: "'auto'",
         },
         {
           name: 'touchTrigger',
           type: "'auto' | 'always' | 'none'",
           description:
-            'What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; an aria-disabled control performs none, so a tap on it opens its reason. tap always opens, for a button whose only job is to reveal the tooltip; for an info icon, use InfoTip. none never opens on touch.',
+            'What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; an aria-disabled control performs none, so a tap on it opens its reason. always opens on every tap, for a button whose only job is to reveal the tooltip (the deprecated tap does the same); for an info icon, use InfoTip. none never opens on touch.',
           default: "'auto'",
         },
         {
@@ -174,7 +175,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Set touchTrigger to tap when the trigger is a button whose only job is revealing the tooltip: touch has no hover, and auto keeps the tap for triggers that perform an action. For an info icon, use InfoTip, which also pins its help on a press.',
+          'Set touchTrigger to always when the trigger is a button whose only job is revealing the tooltip: touch has no hover, and auto keeps the tap for triggers that perform an action. For an info icon, use InfoTip, which also pins its help on a press.',
       },
       {
         guidance: false,
@@ -246,7 +247,8 @@ export const docsZh = {
         {
           name: 'focusTrigger',
           type: "'auto' | 'always' | 'none'",
-          description: '控制聚焦事件何时触发工具提示。',
+          description:
+            '焦点何时打开工具提示。auto：可聚焦的触发元素获得焦点时打开，在焦点到达时判断；always：焦点在触发元素上或其内部时打开；none：任何焦点都不打开（已弃用的 never 效果相同）。',
           default: "'auto'",
         },
         {
@@ -317,7 +319,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          'Set touchTrigger to tap when the trigger is a button whose only job is revealing the tooltip: touch has no hover, and auto keeps the tap for triggers that perform an action. For an info icon, use InfoTip, which also pins its help on a press.',
+          'Set touchTrigger to always when the trigger is a button whose only job is revealing the tooltip: touch has no hover, and auto keeps the tap for triggers that perform an action. For an info icon, use InfoTip, which also pins its help on a press.',
       },
       {
         guidance: false,
@@ -355,7 +357,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Set touchTrigger to tap when the trigger is a button whose only job is revealing the tooltip: touch has no hover, and auto keeps the tap for triggers that perform an action. For an info icon, use InfoTip, which also pins its help on a press.',
+          'Set touchTrigger to always when the trigger is a button whose only job is revealing the tooltip: touch has no hover, and auto keeps the tap for triggers that perform an action. For an info icon, use InfoTip, which also pins its help on a press.',
       },
       {
         guidance: false,
@@ -386,7 +388,8 @@ export const docsDense = {
         delay: 'Show delay in ms.',
         hideDelay:
           'Hide delay in ms. At 0 it still waits 100 ms so the pointer can reach the tooltip; a larger value replaces it.',
-        focusTrigger: 'Controls when focus events trigger tooltip.',
+        focusTrigger:
+          'when focus opens it; auto = a focusable trigger, always = the trigger or inside it, none = no focus (deprecated never the same).',
         touchTrigger:
           'Tap behavior where there is no hover. auto = tap opens unless the trigger acts (button/link/control; an aria-disabled control does not act); always = always opens, deprecated tap the same (a button whose only job is the tooltip; for an info icon use InfoTip); none = never on touch.',
         isEnabled: 'Enables/disables tooltip triggers.',

@@ -37,10 +37,6 @@ import type {
 import type {RNBaseProps} from '../contract/base';
 import {baseTargetProps} from '../internal/base';
 import {
-  resolveFocusTrigger,
-  resolveTouchTrigger,
-} from '../internal/hoverTriggerValues';
-import {
   WrappedTooltipContext,
   type WrappedTooltipWords,
 } from '../internal/tooltip';
@@ -148,8 +144,9 @@ export function Tooltip({
   id,
   isHidden,
 }: TooltipProps): React.JSX.Element {
-  const focusTrigger = resolveFocusTrigger(focusTriggerProp);
-  const touchTrigger = resolveTouchTrigger(touchTriggerProp);
+  // The deprecated `never` and `tap` mean `none` and `always`.
+  const focusTrigger = focusTriggerProp === 'never' ? 'none' : focusTriggerProp;
+  const touchTrigger = touchTriggerProp === 'tap' ? 'always' : touchTriggerProp;
   const inspectBase = {
     ...(id !== undefined ? {id} : null),
     ...(isHidden !== undefined ? {isHidden} : null),

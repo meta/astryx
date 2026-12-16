@@ -100,7 +100,7 @@ export const docs = {
           name: 'focusTrigger',
           type: "'auto' | 'always' | 'none'",
           description:
-            'When focus should open the hover card. auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a roving-tabindex member opens when the arrow keys reach it.',
+            'When focus should open the hover card. auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a roving-tabindex member opens when the arrow keys reach it. always opens on focus on the trigger or inside it; none opens on no focus (the deprecated never does the same).',
           default: "'auto'",
         },
         {
@@ -311,7 +311,7 @@ export const docsZh = {
           name: 'focusTrigger',
           type: "'auto' | 'always' | 'none'",
           description:
-            '焦点何时打开悬浮卡片。auto 在触发元素自身获得焦点，或焦点落在当时可聚焦的触发元素内部时打开，因此方向键到达漫游 tabindex 成员时也会打开。',
+            '焦点何时打开悬浮卡片。auto 在触发元素自身获得焦点，或焦点落在当时可聚焦的触发元素内部时打开，因此方向键到达漫游 tabindex 成员时也会打开。always：焦点在触发元素上或其内部时打开；none：任何焦点都不打开（已弃用的 never 效果相同）。',
           default: "'auto'",
         },
         {
@@ -500,7 +500,8 @@ export const docsDense = {
           "Alignment along placement axis. Logical: start/end follow the popover's inherited direction (RTL mirrors).",
         delay: 'Show delay in ms.',
         hideDelay: 'Hide delay in ms.',
-        focusTrigger: 'Controls when focus events trigger hover card.',
+        focusTrigger:
+          'when focus opens it; auto = a focusable trigger, always = the trigger or inside it, none = no focus (deprecated never the same).',
         touchTrigger:
           'Tap behavior where there is no hover. auto = tap opens unless the trigger acts (button/link/control; an aria-disabled control does not act); always = always opens, deprecated tap the same; none = never on touch. Tap-opened cards close on a tap outside.',
         isEnabled: 'Enable/disable hover + focus triggers.',

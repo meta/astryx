@@ -4,8 +4,9 @@
  * @file triggerValueAliases.test.tsx
  * @input Tooltip and HoverCard with each `focusTrigger` and `touchTrigger`
  *   value, the current ones and their deprecated aliases
- * @output Checks that `none` and `always` act as `never` and `tap` did, and
- *   that each deprecated alias still acts the same with no runtime warning:
+ * @output Checks that `none` acts as `never` did, and that each deprecated
+ *   alias still acts the same with no runtime warning (`always` is covered by
+ *   the Tooltip and HoverCard touch suites):
  *   a deprecated value warns only through its type (spec:AST-017 FR29a)
  * @position Compatibility tests for packages/core/src/Tooltip and
  *   packages/core/src/HoverCard
@@ -132,14 +133,6 @@ describe.each<Layer>(['Tooltip', 'HoverCard'])('%s trigger values', layer => {
     keyboardFocus(details());
     await settle();
     expect(onOpenChange).not.toHaveBeenCalledWith(true);
-    expect(warnings()).toEqual([]);
-  });
-
-  it('touchTrigger="always" opens on a tap of an action trigger, with no warning', async () => {
-    const onOpenChange = vi.fn();
-    renderLayer(layer, {touchTrigger: 'always'}, onOpenChange);
-    tap(details());
-    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(true));
     expect(warnings()).toEqual([]);
   });
 
