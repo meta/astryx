@@ -636,8 +636,9 @@ author `aria-*`, and each family moves it into Core:
   `aria-label`.
 - `component:TreeList` AR1: without a Header, the tree is named by a caller
   `aria-label` or `aria-labelledby`.
-- `component:Spinner` ORD1 and AR1: a caller with a rich-node `label` names the
-  Spinner through `aria-label`, and a composer silences a Spinner with
+- `component:Spinner` ORD1 and AR1: a caller `aria-labelledby` names the
+  Spinner, with or without a `label`; a caller with a rich-node `label` names
+  it through `aria-label`; and a composer silences a Spinner with
   `aria-hidden`.
 - The `useInputStatusIcon` example writes the returned id into
   `aria-describedby` by hand, and sets `aria-invalid`.
