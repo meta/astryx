@@ -183,9 +183,7 @@ Platform-specific details stay inside that compiler.
   alias of it (`--_theme-root-<name>`), with the reference's fallback, which
   the root resolves, so the surface reads the value every other descendant
   reads. Under a query where the surface inherits a token, a value that refers
-  to it is restated with the alias. When the theme does not declare a token the surface declares itself, the surface does not re-declare a token that refers to it.
-  A token that depends on the color scheme only through tokens the theme does
-  not declare is not re-declared.
+  to it is restated with the alias.
   A lowered build presents each theme scope's own values, as a build that keeps
   `light-dark()` does: inside a media surface, every value that depends on the
   color scheme, directly or through other theme tokens, resolves under the
@@ -197,9 +195,19 @@ Platform-specific details stay inside that compiler.
   values with the declaration scanner, so a comment or a string never counts as
   a reference.
 
+  INV12 gap: when the theme does not declare a token the surface declares
+  itself, the surface does not re-declare a token that refers to it, so a
+  lowering bundler gives that token the page's scheme.
   INV12 gap: a re-declared value that reaches a token the surface declares
   itself through another theme token reads that other token's root alias, so a
   lowering bundler gives it the page's scheme.
+  INV12 gap: a token that depends on the color scheme only through tokens the
+  theme does not declare, such as a theme's border that reads Core's secondary
+  text color, is not re-declared, so a lowering bundler gives it the page's
+  scheme.
+  INV12 gap: a scheme-dependent Core default the theme leaves unset, such as
+  `--color-track` or a data gray, is not declared on a surface, so a lowering
+  bundler gives it the page's scheme there.
   INV12 gap: where two adaptation queries match together and a surface's
   re-declared value differs from the value the root resolves under both, the
   surface inherits that token there, so a lowering bundler gives it the page's
@@ -208,6 +216,9 @@ Platform-specific details stay inside that compiler.
   on an element between it and a media surface, does not reach the tokens the
   surface re-declares or the scheme-dependent tokens the surface declares itself
   that they refer to.
+
+  The INV12 parity row below describes acceptance for the parity sentence, not
+  an existing check.
 
 - **INV13 — A declaration stays inside its boundary.** The web compiler rejects
   only an authored property name or value that would escape or invalidate its CSS
