@@ -4,7 +4,7 @@
 
 /**
  * @input The live Styling chart and the authored guide snippets.
- * @output Coverage for chart geometry, signed budget values, and map inspection.
+ * @output Coverage for chart geometry, temperature departures, and map inspection.
  * @position Docsite Styling regression tests.
  */
 
@@ -149,32 +149,32 @@ it('draws the four quarterly points and a distinct dashed 12% target', () => {
 });
 
 it.each([320, 480])(
-  'keeps the zero line and its label clear of the bars at %ipx',
+  'keeps the historical-average line and label clear of the bars at %ipx',
   width => {
     const measure = measureChart(width);
     render(<DivergingTarget />);
     measure();
     const chart = screen.getByRole('img', {
-      name: 'Q3 budget variance by department',
+      name: 'February temperatures in the contiguous U.S.',
     });
-    const under = dataVars['--color-data-shamrock-4'];
-    const over = dataVars['--color-data-red-4'];
+    const cooler = dataVars['--color-data-categorical-blue'];
+    const warmer = dataVars['--color-data-categorical-red'];
     const neutral = dataVars['--color-data-neutral'];
-    expect(chart.querySelectorAll(`path[fill="${under}"]`)).toHaveLength(2);
-    expect(chart.querySelectorAll(`path[fill="${over}"]`)).toHaveLength(3);
+    expect(chart.querySelectorAll(`path[fill="${cooler}"]`)).toHaveLength(3);
+    expect(chart.querySelectorAll(`path[fill="${warmer}"]`)).toHaveLength(4);
     const zeroLine = chart.querySelector(
       `line[stroke="${neutral}"][stroke-dasharray]`,
     );
     expect(zeroLine).toBeInTheDocument();
     expect(chart.querySelector('[aria-label="bottom axis"] line')).toBeNull();
-    const zeroLabel = screen.getByText('On budget: $0');
+    const zeroLabel = screen.getByText('33.82°F avg.');
     expect(zeroLabel.closest('[aria-label="left axis"]')).toBeInTheDocument();
     expect(Number(zeroLabel.getAttribute('x'))).toBeLessThan(0);
     expect(zeroLabel.parentElement?.style.transform).toBe(
       `translateY(${zeroLine?.getAttribute('y1')}px)`,
     );
-    expect(screen.getByText('Under budget')).toBeVisible();
-    expect(screen.getByText('Over budget')).toBeVisible();
+    expect(screen.getByText('Cooler than average')).toBeVisible();
+    expect(screen.getByText('Warmer than average')).toBeVisible();
   },
 );
 
