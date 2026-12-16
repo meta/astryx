@@ -27,9 +27,6 @@ const statuses = [
 ] as const;
 
 const surfaces = ['surface', 'body', 'card'] as const;
-const proposedNeutralBorder = {
-  borderColor: 'light-dark(#D4D4D4, #525252)',
-};
 
 export const Resting: Story = {
   render: () => (
@@ -45,57 +42,20 @@ export const Resting: Story = {
             padding: 16,
             width: 280,
           }}>
-          <TextInput label="Empty field" isLabelHidden value="" />
           {statuses.map(status => (
             <TextInput
               key={status.type}
               label={`${status.type} field`}
-              isLabelHidden
-              value=""
+              value="name@example.com"
               status={status}
             />
           ))}
-          <CheckboxInput label="Email updates" isLabelHidden value={false} />
-          <RadioList
-            label="Delivery method"
-            isLabelHidden
-            value=""
-            onChange={() => {}}>
-            <RadioListItem
-              aria-label="Email delivery"
-              label={null}
-              value="email"
-            />
+          <CheckboxInput label="Email updates" value={false} />
+          <RadioList label="Delivery method" value="" onChange={() => {}}>
+            <RadioListItem label="Email delivery" value="email" />
           </RadioList>
         </div>
       ))}
-    </div>
-  ),
-};
-
-export const BorderSuppression: Story = {
-  render: () => (
-    <div
-      data-testid="control-surface"
-      style={{
-        backgroundColor: 'var(--color-background-surface)',
-        display: 'grid',
-        gap: 12,
-        padding: 16,
-        width: 280,
-      }}>
-      <TextInput
-        label="Empty email field"
-        isLabelHidden
-        value=""
-        controlStyle={proposedNeutralBorder}
-      />
-      <TextInput
-        label="Populated email field"
-        isLabelHidden
-        value="name@example.com"
-        controlStyle={proposedNeutralBorder}
-      />
     </div>
   ),
 };
