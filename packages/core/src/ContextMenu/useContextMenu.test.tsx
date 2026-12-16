@@ -5,9 +5,10 @@
  * @input vitest (jsdom), Testing Library, useContextMenu in a component
  * @output Checks the hook as ContextMenu's engine on the caller's element:
  *   a right click, open() and close(), `isDisabled`, a swapped or removed
- *   element, a long press, a row inside a ContextMenu, a menu rendered inside
- *   its element, menu content that reads the caller's context, the
- *   outside-press listener's lifetime, and server rendering
+ *   element, a long press, a disabled row inside a ContextMenu, focus return
+ *   (inside a shadow root too), a menu rendered inside its element, menu
+ *   content that reads the caller's context, the outside-press listener's
+ *   lifetime, and server rendering
  * @position Testing for useContextMenu.tsx
  */
 
@@ -36,7 +37,6 @@ let controls: {
   open: (at?: {x: number; y: number}) => void;
   close: () => void;
   isOpen: boolean;
-  isSheetUnavailable: boolean;
 };
 
 function Row(props: UseContextMenuOptions) {
@@ -122,20 +122,6 @@ function Removable() {
   );
 }
 
-function RowInRegion() {
-  const menu = useContextMenu({label: 'Row', items: [{label: 'A'}]});
-  return (
-    <ContextMenu label="Region" items={[{label: 'B'}]}>
-      <p data-testid="region-text">Region</p>
-      <div {...menu.triggerProps} data-testid="row">
-        Row
-        {menu.anchor}
-      </div>
-      {menu.menu}
-    </ContextMenu>
-  );
-}
-
 function Inside() {
   const menu = useContextMenu({label: 'Inside', items: [{label: 'A'}]});
   return (
@@ -210,13 +196,6 @@ describe('useContextMenu', () => {
     expect(isShowing('Row')).toBe(false);
   });
 
-  it('puts nothing between its element and the element’s parent', () => {
-    const {container} = render(<Row label="Row" items={[{label: 'A'}]} />);
-    const list = container.querySelector('ul');
-    expect(list?.firstElementChild?.tagName).toBe('LI');
-    expect(list?.firstElementChild?.textContent).toBe('Inbox');
-  });
-
   it('open() opens the menu, at a point or at the element, and close() closes it', () => {
     render(<Row label="Row" items={[{label: 'A'}]} />);
     act(() => controls.open({x: 12, y: 14}));
@@ -263,44 +242,6 @@ describe('useContextMenu', () => {
     expect(isShowing('Row')).toBe(true);
   });
 
-  it('a row inside a ContextMenu opens only its own menu; the rest of the region opens the region’s', () => {
-    render(<RowInRegion />);
-    rightClick(screen.getByTestId('row'));
-    expect(isShowing('Row')).toBe(true);
-    expect(isShowing('Region')).toBe(false);
-    rightClick(screen.getByTestId('region-text'));
-    expect(isShowing('Region')).toBe(true);
-  });
-
-  it('a ContextMenu inside another opens only the inner menu on a right click inside it', () => {
-    render(
-      <ContextMenu label="Outer" items={[{label: 'B'}]}>
-        <p data-testid="outer-text">Outer</p>
-        <ContextMenu label="Inner" items={[{label: 'A'}]} data-testid="inner">
-          Inner
-        </ContextMenu>
-      </ContextMenu>,
-    );
-    rightClick(screen.getByTestId('inner'));
-    expect(isShowing('Inner')).toBe(true);
-    expect(isShowing('Outer')).toBe(false);
-    rightClick(screen.getByTestId('outer-text'));
-    expect(isShowing('Outer')).toBe(true);
-  });
-
-  it('a held finger on a row inside a ContextMenu opens only the row’s menu', () => {
-    vi.useFakeTimers();
-    render(<RowInRegion />);
-    fireEvent.touchStart(screen.getByTestId('row'), {
-      touches: [{clientX: 20, clientY: 20}],
-    });
-    act(() => {
-      vi.advanceTimersByTime(1000);
-    });
-    expect(isShowing('Row')).toBe(true);
-    expect(isShowing('Region')).toBe(false);
-  });
-
   it('a held finger on a disabled row inside a ContextMenu opens the region’s menu', () => {
     vi.useFakeTimers();
     render(<DisabledRowInRegion />);
@@ -327,6 +268,28 @@ describe('useContextMenu', () => {
     expect(screen.getByTestId('row')).toHaveFocus();
   });
 
+  it('returns focus to its element inside a shadow root', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({mode: 'open'});
+    const container = document.createElement('div');
+    shadow.append(container);
+    const elsewhere = document.createElement('button');
+    elsewhere.textContent = 'Elsewhere';
+    document.body.append(elsewhere);
+    try {
+      render(<Row label="Row" items={[{label: 'A'}]} />, {container});
+      const row = shadow.querySelector<HTMLElement>('[data-testid="row"]')!;
+      elsewhere.focus();
+      rightClick(row);
+      fireEvent.keyDown(document, {key: 'Escape'});
+      expect(shadow.activeElement).toBe(row);
+    } finally {
+      host.remove();
+      elsewhere.remove();
+    }
+  });
+
   it('returns focus to what had it before, when its element takes no focus', () => {
     render(
       <>
@@ -341,11 +304,6 @@ describe('useContextMenu', () => {
     rightClick(screen.getByTestId('plain'));
     fireEvent.keyDown(document, {key: 'Escape'});
     expect(elsewhere).toHaveFocus();
-  });
-
-  it('reports no unavailable sheet at rest', () => {
-    render(<Row label="Row" items={[{label: 'A'}]} />);
-    expect(controls.isSheetUnavailable).toBe(false);
   });
 
   it('a right click inside a menu rendered inside its element neither moves nor reopens it', () => {

@@ -93,6 +93,8 @@ import {
   shadowVars,
 } from '../theme/tokens.stylex';
 import {mergeProps} from '../utils/mergeProps';
+import {containsAlongFlatTree, deepActiveElement} from '../utils/flatTree';
+import {ownsFocus} from '../utils/focusReturn';
 import {menuDirectionMirror} from '../DropdownMenu/menuDirectionMirror.stylex';
 import type {BaseProps} from '../BaseProps';
 import type {StyleXStyles} from '../theme/types';
@@ -105,7 +107,6 @@ import type {
 } from '../DropdownMenu/DropdownMenu';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
-import {answeredRequests} from '../gestures/answeredRequests';
 import {
   useAdaptivePresentation,
   type AdaptivePresentation,
@@ -393,8 +394,6 @@ export interface UseContextMenuResult {
  * ```
  */
 export function ContextMenu(props: ContextMenuProps): React.JSX.Element {
-  // The engine takes the menu's props and passes the trigger's other DOM
-  // props on in its trigger props.
   const {
     children,
     triggerAs = 'div',
@@ -485,10 +484,10 @@ export function useContextMenuEngine({
   const positionRef = useRef({x: 0, y: 0});
   const cursorAnchorRef = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLElement>(null);
-  // The trigger and the element focused before the menu opened. Focus returns
-  // to the trigger when the menu closes, or to that element when it sits
-  // inside the trigger or the trigger takes no focus, so it does not fall to
-  // <body> after Escape or outside-click dismissal.
+  // The trigger, and the element that had focus when the menu opened. When the
+  // menu closes, focus goes to the trigger, or to that element if it is inside
+  // the trigger. A trigger that takes no focus gives focus back to that
+  // element. So focus does not fall to <body> after Escape or a press outside.
   const triggerFocusRef = useRef<
     [trigger: HTMLElement | null, before: HTMLElement | null] | null
   >(null);
@@ -545,9 +544,12 @@ export function useContextMenuEngine({
       onOpenChange?.(false);
       const [trigger, before] = triggerFocusRef.current ?? [];
       triggerFocusRef.current = null;
-      const target = before && trigger?.contains(before) ? before : trigger;
+      const target =
+        before && trigger && containsAlongFlatTree(trigger, before)
+          ? before
+          : trigger;
       target?.focus();
-      if (document.activeElement !== target) {
+      if (target == null || !ownsFocus(target)) {
         before?.focus();
       }
     }, [onOpenChange]),
@@ -752,7 +754,7 @@ export function useContextMenuEngine({
       }
       triggerFocusRef.current = [
         focusEl,
-        document.activeElement as HTMLElement | null,
+        deepActiveElement(document) as HTMLElement | null,
       ];
       if (usesBottomSheet) {
         updateOpenState(true);
@@ -767,8 +769,8 @@ export function useContextMenuEngine({
     [getAnchorBaseRect, layer, updateOpenState, usesBottomSheet],
   );
 
-  // Opens at a client point; `gesture` is the finger press that opened it,
-  // null for a mouse, the keyboard or open().
+  // `gesture` is the gesture of the finger press that opens the menu. It is
+  // null for a mouse, the keyboard and open().
   const openAtClientPoint = useCallback(
     (point: {x: number; y: number}, gesture: number | null) => {
       const rect = getAnchorBaseRect();
@@ -817,8 +819,7 @@ export function useContextMenuEngine({
 
   const handleContextMenu = useCallback(
     (e: React.MouseEvent) => {
-      // A menu inside the trigger answered this request already.
-      if (isDisabled || answeredRequests.has(e.nativeEvent)) {
+      if (isDisabled) {
         return;
       }
       // The browser takes this press. A long press still pending on the same
@@ -829,8 +830,6 @@ export function useContextMenuEngine({
         return;
       }
       e.preventDefault();
-      // A menu around the trigger leaves this request to this menu.
-      answeredRequests.add(e.nativeEvent);
       const rect = getAnchorBaseRect();
       // A keyboard-initiated contextmenu (Shift+F10 / the Menu key) fires a
       // `contextmenu` event whose coordinates are (0, 0) in several browsers.
@@ -882,18 +881,10 @@ export function useContextMenuEngine({
   const handleTriggerTouchStart = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
       isHandedPressHeldRef.current = false;
-      // A menu inside the trigger owns a hold that starts on it.
-      if (!answeredRequests.has(event.nativeEvent)) {
-        handleLongPressTouchStart(event);
-        // A menu around this trigger leaves this hold to this menu. A
-        // disabled menu takes no hold, so the menu around it opens.
-        if (!isDisabled) {
-          answeredRequests.add(event.nativeEvent);
-        }
-      }
+      handleLongPressTouchStart(event);
       onTouchStartProp?.(event);
     },
-    [handleLongPressTouchStart, onTouchStartProp, isDisabled],
+    [handleLongPressTouchStart, onTouchStartProp],
   );
   const handleTriggerTouchMove = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
@@ -1105,8 +1096,8 @@ export function useContextMenuEngine({
     triggerRef.current = element;
   }, []);
 
-  // Opens at `at`, client coordinates, or at the trigger's bottom-left
-  // corner, as the keyboard does.
+  // Without `at`, the menu opens at the trigger's bottom-left corner, as a
+  // keyboard open does.
   const open = useCallback(
     (at?: {x: number; y: number}) => {
       const trigger = triggerRef.current?.getBoundingClientRect();

@@ -178,7 +178,7 @@ export const docs = {
         name: 'Keyboard and assistive technology',
         category: 'Keyboard',
         description:
-          'As ContextMenu: Shift+F10 or the context-menu key opens the menu on a focused element, focus starts on the first enabled row, the arrow keys, Home, End and typing move between rows, Escape closes it, and focus returns to the element.',
+          'As ContextMenu: Shift+F10 or the context-menu key opens the menu on a focused element, focus starts on the first enabled row, the arrow keys, Home, End and typing move between rows, and Escape closes it. When the menu closes, focus goes to the element, or to the element that had focus inside it. An element that takes no focus gives focus back to the element that had it before the menu opened.',
       },
       {
         name: 'Reduce Motion',

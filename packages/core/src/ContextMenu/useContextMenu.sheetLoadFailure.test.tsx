@@ -12,6 +12,7 @@
 
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {cleanup, render, screen, waitFor} from '@testing-library/react';
+import type * as UseContextMenuModule from './useContextMenu';
 
 const sheetImport = vi.hoisted(() => ({fail: true}));
 
@@ -22,7 +23,7 @@ vi.mock('../DropdownMenu/MenuBottomSheet', async importOriginal => {
   return importOriginal();
 });
 
-let useContextMenu: typeof import('./useContextMenu').useContextMenu;
+let useContextMenu: typeof UseContextMenuModule.useContextMenu;
 
 beforeEach(async () => {
   vi.resetModules();
