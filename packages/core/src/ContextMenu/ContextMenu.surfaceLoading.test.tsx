@@ -237,8 +237,10 @@ describe('ContextMenu surface loading', () => {
       await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
       expect(screen.queryByRole('menu', {hidden: true})).toBeNull();
 
-      // The load fails again: this press and the next are the browser's.
+      // The load fails again: this press and the next are the browser's. A
+      // press asks the loader once, its pointerdown included.
       failNext = true;
+      fireEvent.pointerDown(trigger, {pointerType: 'mouse', button: 2});
       expect(fireEvent.contextMenu(trigger, {clientX: 40, clientY: 20})).toBe(
         true,
       );

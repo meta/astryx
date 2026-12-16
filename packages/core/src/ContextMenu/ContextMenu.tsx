@@ -470,9 +470,10 @@ export function ContextMenu({
   }, []);
 
   // The trigger's first intent starts the menu's load, so a later open
-  // request usually finds it here.
+  // request usually finds it here. After a failed load, the press itself
+  // asks again (retryMenu), once per press.
   const preloadSurface = () => {
-    if (!isDisabled && !contextMenuSurface.loaded()) {
+    if (!isDisabled && !isMenuUnavailable && !contextMenuSurface.loaded()) {
       void contextMenuSurface.tryLoad();
     }
   };
