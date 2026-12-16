@@ -1,0 +1,200 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file ContextMenu.surfaceLoading.test.tsx
+ * @output Tests that ContextMenu loads its menu at the trigger's first intent:
+ *   an open request made before the menu's module arrives opens the menu once
+ *   when it does, at the request's point, from a pointer or the keyboard; a
+ *   mouse that enters the trigger starts the load and a finger's does not; a
+ *   failed load hands the next right-click to the browser, and the one after
+ *   it loads the menu again
+ * @position Validates ContextMenu's on-demand menu surface
+ *   (lazyContextMenuSurface.ts). Each test starts from a fresh module
+ *   registry and holds the surface module's load until it releases it.
+ */
+
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import {act, fireEvent, render, screen} from '@testing-library/react';
+
+let loads = 0;
+let release: () => void = () => {};
+let failNext = false;
+
+// Transform the menu's module graph once, so each test's fresh registry
+// evaluates it without the cold transform.
+beforeAll(async () => {
+  await import('./ContextMenuSurface');
+}, 60000);
+
+beforeEach(() => {
+  loads = 0;
+  failNext = false;
+  vi.resetModules();
+  vi.doMock('./ContextMenuSurface', async original => {
+    loads += 1;
+    if (failNext) {
+      failNext = false;
+      throw new Error('the connection dropped');
+    }
+    await new Promise<void>(resolve => {
+      release = resolve;
+    });
+    return original();
+  });
+  HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
+    this.setAttribute('popover-open', '');
+    const event = new Event('toggle', {bubbles: false});
+    Object.defineProperty(event, 'newState', {value: 'open'});
+    this.dispatchEvent(event);
+  });
+  HTMLElement.prototype.hidePopover = vi.fn(function (this: HTMLElement) {
+    this.removeAttribute('popover-open');
+    const event = new Event('toggle', {bubbles: false});
+    Object.defineProperty(event, 'newState', {value: 'closed'});
+    this.dispatchEvent(event);
+  });
+});
+
+afterEach(() => {
+  vi.doUnmock('./ContextMenuSurface');
+  release();
+});
+
+async function renderMenu() {
+  const {ContextMenu} = await import('./ContextMenu');
+  render(
+    <ContextMenu items={[{label: 'Edit'}, {label: 'Delete'}]}>
+      <div>Right-click me</div>
+    </ContextMenu>,
+  );
+  return screen.getByText('Right-click me');
+}
+
+// The import reaches the module's factory a few ticks after the request.
+async function loadsReach(count: number) {
+  await vi.waitFor(() => expect(loads).toBe(count), {timeout: 15000});
+}
+
+async function releaseLoad() {
+  await act(async () => {
+    release();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+}
+
+describe('ContextMenu surface loading', () => {
+  it('opens the menu once, when its module arrives, for right-clicks made before it', async () => {
+    const trigger = await renderMenu();
+
+    // The component owns the right-click from the first one on.
+    expect(fireEvent.contextMenu(trigger, {clientX: 40, clientY: 20})).toBe(
+      false,
+    );
+    expect(fireEvent.contextMenu(trigger, {clientX: 60, clientY: 30})).toBe(
+      false,
+    );
+    await loadsReach(1);
+    expect(screen.queryByRole('menu', {hidden: true})).toBeNull();
+
+    await releaseLoad();
+
+    expect(
+      await screen.findByRole(
+        'menuitem',
+        {name: 'Edit', hidden: true},
+        {timeout: 15000},
+      ),
+    ).toBeTruthy();
+    expect(screen.getAllByRole('menu', {hidden: true})).toHaveLength(1);
+    expect(HTMLElement.prototype.showPopover).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the menu once from the keyboard (Shift+F10) when its module arrives', async () => {
+    const trigger = await renderMenu();
+
+    // A keyboard `contextmenu` has no pointer coordinates.
+    fireEvent.contextMenu(trigger, {clientX: 0, clientY: 0, detail: 0});
+    await loadsReach(1);
+    expect(screen.queryByRole('menu', {hidden: true})).toBeNull();
+
+    await releaseLoad();
+
+    expect(
+      await screen.findByRole(
+        'menu',
+        {name: 'Context menu', hidden: true},
+        {timeout: 15000},
+      ),
+    ).toBeTruthy();
+    expect(HTMLElement.prototype.showPopover).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts the load when a mouse enters the trigger, not when a finger does', async () => {
+    const trigger = await renderMenu();
+
+    fireEvent.pointerEnter(trigger, {pointerType: 'touch'});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(loads).toBe(0);
+
+    fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
+    await loadsReach(1);
+    await releaseLoad();
+    const {contextMenuSurface} = await import('./lazyContextMenuSurface');
+    await vi.waitFor(() => expect(contextMenuSurface.loaded()).not.toBeNull(), {
+      timeout: 15000,
+    });
+
+    // The menu is here, so the right-click opens it at once.
+    fireEvent.contextMenu(trigger, {clientX: 40, clientY: 20});
+    expect(
+      screen.getByRole('menuitem', {name: 'Edit', hidden: true}),
+    ).toBeTruthy();
+  });
+
+  it('hands the next right-click to the browser after a failed load, and loads the menu again on the one after', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      failNext = true;
+      const trigger = await renderMenu();
+
+      expect(fireEvent.contextMenu(trigger, {clientX: 40, clientY: 20})).toBe(
+        false,
+      );
+      await loadsReach(1);
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+      expect(screen.queryByRole('menu', {hidden: true})).toBeNull();
+
+      // The browser shows its own menu for this one.
+      expect(fireEvent.contextMenu(trigger, {clientX: 40, clientY: 20})).toBe(
+        true,
+      );
+      expect(loads).toBe(1);
+
+      // The next one asks the loader again, and opens the menu.
+      expect(fireEvent.contextMenu(trigger, {clientX: 40, clientY: 20})).toBe(
+        false,
+      );
+      await loadsReach(2);
+      await releaseLoad();
+      expect(
+        await screen.findByRole(
+          'menuitem',
+          {name: 'Edit', hidden: true},
+          {timeout: 15000},
+        ),
+      ).toBeTruthy();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});

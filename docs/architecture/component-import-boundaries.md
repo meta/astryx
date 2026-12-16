@@ -119,11 +119,14 @@ one pending load per module, caches a success, and resets after a failure.
 
 - **INV1 — Only listed tooltips and layers that are not immediately visible load on demand.** These surfaces load on demand. In Core: Timestamp's
   details card; ProgressBar's mark tooltips; the date range picker's popover Calendar and its touch counterpart, DateRangeInput's touch sheet (DEC-6); MobileNav's drawer; the touch sheets of DropdownMenu and
-  ContextMenu, which share one menu sheet; the sheets of Selector and
+  ContextMenu, which share one menu sheet; ContextMenu's menu, its rows with
+  their keyboard, pointer and dismissal handling, in both presentations,
+  while its trigger keeps the long press and the browser `contextmenu`
+  statically; the sheets of Selector and
   MultiSelector, which share one selector sheet; and the sheet presentations
   of Popover, Tokenizer, and PowerSearch; and the toast viewport, with its
   cards and its swipe, which loads on the first toast or once the page has
-  loaded and the browser is idle (`component:Toast` FR16). In Lab: MediaPlayer's marker popover. These are the long-standing layer surfaces, and the touch sheet that DEC-6's third amendment adds beside the popover Calendar. Every other Core module loads statically, Tooltip and HoverCard code
+  loaded and the browser is idle (`component:Toast` FR16). In Lab: MediaPlayer's marker popover. These are the long-standing layer surfaces, the touch sheet that DEC-6's third amendment adds beside the popover Calendar, and ContextMenu's menu, which joins under DEC-6's fourth amendment. Every other Core module loads statically, Tooltip and HoverCard code
   included, and so does Text's truncation tooltip path: the truncation
   tooltip of Text and Heading, the cut-text tooltip of Button and
   TableHeaderCell, and Lab's LineClamp (DEC-6). The one exception is
@@ -331,14 +334,14 @@ one pending load per module, caches a success, and resets after a failure.
 | `Text/TruncationTooltip` → `Layer/gestureCounter`     | Text, Heading, Button, IconButton, Link, Table | 1.4 KB (Text, Heading) | INV1, INV8 | Text's truncation tooltip path loads statically, so its touch code serves no deferred surface |
 | `Button/Button` → `Tooltip/useTooltip`                | Button, IconButton                             | 19.4 KB                | INV10      | a Button without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                    |
 | `Link/Link` → `Tooltip`                               | Link                                           | 22.4 KB                | INV10      | a Link without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                      |
-| `Table/tableContextMenu` → `ContextMenu`              | Table                                          | 75.5 KB                | INV10      | cells without actions reach no menu module                                                    |
+| `Table/tableContextMenu` → `ContextMenu/ContextMenu`  | Table                                          | 28.3 KB                | INV10      | cells without actions reach no menu module                                                    |
 
 Costs are the check's own printout in CI: each crossing's removal from the
 entry with every other crossing kept, in the entry build above. A local run
 on another platform or Node version can print gzip sizes a few tenths of a KB
 apart. Rows share modules, so they do not add up. The truncation tooltip's touch code costs Button,
 IconButton, Link, and Table nothing on its own, because another of their
-crossings brings the same module. Table carries 122.5 KB eager.
+crossings brings the same module. Table carries 74.4 KB eager.
 
 ### Must not reach
 
@@ -357,6 +360,7 @@ an allowlist row does.
 | List, CheckboxList     | `List/listReorderEngine`                                      | Reordering (`createReorderable`)                | INV10     | 2026-11-14 |
 | List, CheckboxList     | `gestures/`                                                   | Touch gestures (reorder drag, swipe actions)    | INV10     | 2026-11-14 |
 | Selector, DropdownMenu | `gestures/`                                                   | Touch gestures (drag-to-dismiss sheets, swipes) | INV10     | 2026-11-14 |
+| Table                  | `hooks/useMenuPress`, `Layer/inputHold`                       | Cell context menus (`contextMenuActions`)       | INV10     | 2026-12-16 |
 
 ## Current-state impact
 
@@ -373,9 +377,10 @@ an allowlist row does.
   not surfaces carry 17–24 KB of tooltip code, and 52 carry at least 1 KB.
 - INV10 gap: Link's import reaches the Tooltip component and the layer
   runtime, 22.4 KB gzip, with or without a `tooltip` prop.
-- INV10 gap: Table's import reaches the cell context menu, 75.5 KB gzip, for
-  cells with no actions, while `component:TableCell` PR1 says a cell without
-  actions reaches no menu module.
+- INV10 gap: Table's import reaches the cell context menu's trigger, 28.3 KB
+  gzip, for cells with no actions, while `component:TableCell` PR1 says a cell
+  without actions reaches no menu module. The menu itself loads on demand
+  (INV1).
 - INV3 gap: no record says how a tooltip's description reaches assistive
   technology before its surface loads, for the triggers whose tooltip is
   their description.
