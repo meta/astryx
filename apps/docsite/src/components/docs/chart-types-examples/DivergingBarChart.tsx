@@ -2,9 +2,14 @@
 
 'use client';
 
-import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
+import {
+  Chart,
+  ChartAxis,
+  ChartGrid,
+  bar,
+  useChartColors,
+} from '@astryxdesign/charts';
 import {VStack} from '@astryxdesign/core/Layout';
-import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 
 const data = [
   {month: 'Jan', profit: -12_000},
@@ -22,7 +27,7 @@ function formatDollars(value: number) {
 }
 
 export default function DivergingBarChart() {
-  const blue = `light-dark(${dataVars['--color-data-blue-4']}, ${dataVars['--color-data-blue-3']})`;
+  const {positive, negative} = useChartColors().semantic;
   return (
     <VStack width="min(540px, calc(100vw - 88px))">
       <Chart
@@ -46,7 +51,7 @@ export default function DivergingBarChart() {
         series={[
           bar('profit', {
             label: 'Profit or loss',
-            color: blue,
+            color: datum => (Number(datum.profit) < 0 ? negative : positive),
             formatValue: value => formatDollars(Number(value)),
           }),
         ]}

@@ -19,6 +19,10 @@ import SharePriceCandlestick from '../components/docs/foundations-examples/Share
 import StoreSalesMap from '../components/docs/foundations-examples/StoreSalesMap';
 import ChartStyling from '../components/docs/foundations-examples/ChartStyling';
 import DivergingTarget from '../components/docs/foundations-examples/DivergingTarget';
+import DivergingBarChart from '../components/docs/chart-types-examples/DivergingBarChart';
+import {getChartColors} from '@astryxdesign/charts';
+import {Theme} from '@astryxdesign/core/theme';
+import {neutralTheme} from '@astryxdesign/theme-neutral/built';
 import {docs as guidance} from '../../../../packages/cli/assets/docs/tree/chart-color-guidance.doc.mjs';
 import {docs as sequential} from '../../../../packages/cli/assets/docs/tree/chart-sequential-colors.doc.mjs';
 
@@ -174,14 +178,20 @@ it.each([320, 480])(
   'keeps the budget target separate from the zero baseline at %ipx',
   width => {
     const measure = measureChart(width);
-    render(<DivergingTarget />);
+    render(
+      <Theme theme={neutralTheme} mode="light">
+        <DivergingTarget />
+      </Theme>,
+    );
     measure();
     const chart = screen.getByRole('img', {
       name: 'Monthly project spending',
     });
-    const under = dataVars['--color-data-shamrock-4'];
-    const over = dataVars['--color-data-red-4'];
-    const neutral = dataVars['--color-data-neutral'];
+    const {
+      positive: under,
+      negative: over,
+      neutral,
+    } = getChartColors(neutralTheme).semantic;
     expect(chart.querySelectorAll(`path[fill="${under}"]`)).toHaveLength(2);
     expect(chart.querySelectorAll(`path[fill="${over}"]`)).toHaveLength(3);
     const budgetLine = chart.querySelector(
@@ -206,6 +216,21 @@ it.each([320, 480])(
     expect(screen.getByText('Over budget')).toBeVisible();
   },
 );
+
+it('uses semantic colors for both signs of monthly profit and loss', () => {
+  const measure = measureChart(480);
+  render(
+    <Theme theme={neutralTheme} mode="light">
+      <DivergingBarChart />
+    </Theme>,
+  );
+  measure();
+  const chart = screen.getByRole('img', {name: 'Monthly profit and loss'});
+  const {positive, negative} = getChartColors(neutralTheme).semantic;
+  expect(chart.querySelectorAll(`path[fill="${positive}"]`)).toHaveLength(3);
+  expect(chart.querySelectorAll(`path[fill="${negative}"]`)).toHaveLength(2);
+  expect(screen.getByText('$0')).toBeInTheDocument();
+});
 
 it('keeps the eight token-backed Yellow–orange–red swatches and no Yellow–green–blue table', () => {
   const blocks = sequential.sections.flatMap(section => section.content);
