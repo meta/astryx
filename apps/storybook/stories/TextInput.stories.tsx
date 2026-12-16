@@ -19,6 +19,11 @@ import {
   EnvelopeIcon,
   UserIcon,
 } from '@heroicons/react/24/outline';
+import {
+  EditableNoteColumn,
+  PlaceholderInput,
+  VisibleLabelInput,
+} from '../../../packages/core/src/TextInput/__tests__/TextInput.authoring.examples';
 
 const meta: Meta<typeof TextInput> = {
   title: 'Core/TextInput',
@@ -135,6 +140,14 @@ export const WithValue: Story = {
     label: 'Greeting',
     value: 'Hello, world!',
   },
+};
+
+export const VisibleLabelOnly: Story = {render: () => <VisibleLabelInput />};
+export const HiddenLabelWithPlaceholder: Story = {
+  render: () => <PlaceholderInput />,
+};
+export const EditableTableColumn: Story = {
+  render: () => <EditableNoteColumn />,
 };
 
 export const AllVariations: Story = {

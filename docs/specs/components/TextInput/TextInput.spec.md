@@ -16,11 +16,13 @@ verified_by:
     packages/core/src/TextInput/TextInput.fr10.test.tsx,
     packages/core/src/TextInput/__tests__/TextInput.a11y.test.tsx,
     packages/core/src/TextInput/__tests__/TextInput.a11y.chromium.spec.ts,
+    packages/core/src/TextInput/__tests__/TextInput.authoring.test.tsx,
+    packages/core/src/TextInput/__tests__/TextInputAuthoring.a11y.chromium.spec.ts,
     packages/core/src/InputGroup/InputGroup.test.tsx,
   ]
 modules: []
 families: [family:input-fields]
-design_specs: [design:reduced-motion]
+design_specs: [design:reduced-motion, design:non-text-contrast]
 architecture:
   [
     architecture:component-size-cascade,
@@ -194,6 +196,17 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **AR5 — Focus-zoom floor.** FR11.
 - **AR6 — Search field.** With `type="search"` the native input has the
   searchbox role, so a screen reader announces a search field.
+- **AR7 — Authoring empty inputs.** An empty, editable, standalone TextInput
+  shows either a visible label or a meaningful placeholder that tells the user
+  what to enter. It does not need both. A placeholder is not the accessible
+  name: the input keeps its label even if the label is visually hidden.
+  In an editable table, a clearly associated visible column header can tell
+  the user what to enter instead. The cell still shows where to edit and its
+  input has an accessible name, with row context when needed to distinguish
+  matching inputs. A header alone does not identify the editable control.
+  This is an authoring requirement, not a prop constraint or runtime check.
+  `design:non-text-contrast` governs whether the rendered control is findable
+  without its border.
 
 ## Design relationships
 
@@ -207,10 +220,11 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Spinner          | Trailing decorative Spinner while busy.                             | Current source           | Supporting     | FR4                |
 | Status icon      | Trailing status icon (attached, tooltip); a button under `tooltip`. | Current source and tests | Supporting     | FR9                |
 
-`design:reduced-motion` governs the clear button's press scale (FR5); no other
-design record governs TextInput. The control box carries `text-input`; the
-consumer anatomy names no control-box part, so this record carries no
-anatomy-theming map.
+`design:reduced-motion` governs the clear button's press scale (FR5).
+`design:non-text-contrast` governs whether the visible cues identify the
+control or its state (AR7). The control box carries `text-input`; the consumer
+anatomy names no control-box part, so this record carries no anatomy-theming
+map.
 
 ## Family and system relationships
 
