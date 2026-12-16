@@ -658,14 +658,11 @@ function splitDateTime(dt: ISODateTimeString | undefined): {
   };
 }
 
-// A date part that exists and, when there is one, a time part that parses.
-function isReadableDateTime(value: ISODateTimeString): boolean {
-  const {date, time} = splitDateTime(value);
-  return (
-    date != null &&
-    isExistingISODate(date) &&
-    (time == null || parseISOTime(time) != null)
-  );
+// The date part's formatter throws on a day that does not exist; an
+// unreadable time part already shows as no time.
+function hasExistingDate(value: ISODateTimeString): boolean {
+  const {date} = splitDateTime(value);
+  return date != null && isExistingISODate(date);
 }
 
 function combineDateTime(
@@ -2193,10 +2190,10 @@ export function DateTimeInput(props: DateTimeInputProps) {
   // field's resting text, preset times, and the sheet wheels agree.
   const rest = {
     ...surfaceProps,
-    // A value whose date does not exist, or whose time does not parse, shows
-    // as no value, so caller data never stops the render.
+    // A value whose date does not exist shows as no value, so caller data
+    // never stops the render.
     value:
-      props.value == null || isReadableDateTime(props.value)
+      props.value == null || hasExistingDate(props.value)
         ? props.value
         : undefined,
     calendar,

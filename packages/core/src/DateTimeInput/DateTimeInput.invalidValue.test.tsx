@@ -63,8 +63,6 @@ describe.each(PRESENTATIONS)('DateTimeInput (%s)', presentation => {
     '2026-13-01T10:00',
     '2026-00-10T10:00',
     '0000-01-01T10:00',
-    '2026-01-01T25:00',
-    '2026-01-01T10:61',
     'not a date',
   ])('shows %s as no value and does not throw', value => {
     vi.stubGlobal('ResizeObserver', MockResizeObserver);
@@ -90,6 +88,37 @@ describe.each(PRESENTATIONS)('DateTimeInput (%s)', presentation => {
     expect(shownState(container)).toBe(expected);
     expect(() => pressEveryButton()).not.toThrow();
   });
+
+  it.each([
+    '2026-01-01T25:00',
+    '2026-01-01T10:61',
+    '2026-01-05T10:00:00+02:00',
+  ])(
+    'keeps the date of %s, whose time does not parse, and does not throw',
+    value => {
+      vi.stubGlobal('ResizeObserver', MockResizeObserver);
+      const dateOnly = render(
+        <DateTimeInput
+          label="When"
+          presentation={presentation}
+          value={`${value.slice(0, 10)}T` as ISODateTimeString}
+          onChange={() => {}}
+        />,
+      );
+      const expected = shownState(dateOnly.container);
+      dateOnly.unmount();
+      const {container} = render(
+        <DateTimeInput
+          label="When"
+          presentation={presentation}
+          value={value as ISODateTimeString}
+          onChange={() => {}}
+        />,
+      );
+      expect(shownState(container)).toBe(expected);
+      expect(() => pressEveryButton()).not.toThrow();
+    },
+  );
 
   it('still shows a real date-time', () => {
     vi.stubGlobal('ResizeObserver', MockResizeObserver);

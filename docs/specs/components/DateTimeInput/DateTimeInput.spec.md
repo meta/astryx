@@ -359,9 +359,10 @@ No component-local decision. Cross-component picker decisions live in
 ## Open questions
 
 - **OQ1 — A caller value that is not a date-time.** A `value` whose date does
-  not exist, or whose time does not parse (`2026-02-30T14:30`,
-  `2026-01-01T25:00`), shows as no value, the same as `undefined`, in every
-  presentation, and the field does not throw. Open: whether Astryx also
+  not exist (`2026-02-30T14:30`, `2026-13-01T10:00`) shows as no value, the
+  same as `undefined`, in every presentation, and the field does not throw. A
+  `value` whose date exists and whose time does not parse
+  (`2026-01-01T25:00`) shows its date and no time. Open: whether Astryx also
   exports a validating constructor for `ISODateTimeString`, or this reading is
   the whole answer.
 
