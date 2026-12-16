@@ -2413,6 +2413,67 @@ describe('app-theme doctor checks', () => {
     });
   });
 
+  it('check 9 ignores __localTokenOwners metadata when reading custom --font-family-* tokens', async () => {
+    const {dir, packageDir} = await fixture([
+      {
+        slug: 'xyz',
+        fontFamily: 'Instrument Serif',
+        fontCss:
+          '@font-face { font-family: "Instrument Serif"; src: url("./i.woff2"); }\n',
+      },
+    ]);
+    write(
+      path.join(packageDir, 'dist/xyz.js'),
+      [
+        'export const xyzTheme = {',
+        '  name: "xyz",',
+        '  tokens: {},',
+        '  localTokens: {',
+        '    "--font-family-editorial": \'"Instrument Serif", Georgia, serif\',',
+        '  },',
+        '  __localTokenOwners: {',
+        '    "--font-family-editorial": "xyz",',
+        '  },',
+        '};',
+        '',
+      ].join('\n'),
+    );
+    expect(check(await checkAppThemes(dir), 'theme-fonts')).toMatchObject({
+      status: 'pass',
+    });
+  });
+
+  it('check 9 still reports an unloaded custom --font-family-* in localTokens without flagging the owner id', async () => {
+    const {dir, packageDir} = await fixture([
+      {
+        slug: 'xyz',
+        fontFamily: 'Instrument Serif',
+        fontCss:
+          '@font-face { font-family: "Instrument Serif"; src: url("./i.woff2"); }\n',
+      },
+    ]);
+    write(
+      path.join(packageDir, 'dist/xyz.js'),
+      [
+        'export const xyzTheme = {',
+        '  name: "xyz",',
+        '  tokens: {},',
+        '  localTokens: {',
+        '    "--font-family-editorial": \'"Unloaded Serif", Georgia, serif\',',
+        '  },',
+        '  __localTokenOwners: {',
+        '    "--font-family-editorial": "xyz",',
+        '  },',
+        '};',
+        '',
+      ].join('\n'),
+    );
+    const result = check(await checkAppThemes(dir), 'theme-fonts');
+    expect(result).toMatchObject({status: 'fail'});
+    expect(result.message).toContain('Unloaded Serif');
+    expect(result.message).not.toContain('xyz: xyz');
+  });
+
   it('check 10 fails on conflicting unscoped rules across added themes', async () => {
     const {dir} = await fixture([
       {slug: 'ocean', css: 'body { color: blue; }\n'},
