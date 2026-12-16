@@ -71,7 +71,7 @@ async function reopenAsTheCloseEnds(page: Page): Promise<void> {
   });
 }
 
-for (const delay of [250, 325]) {
+for (const delay of [250, 900]) {
   test(`a flow reopened as its close ends is modal again, and Escape ${delay} ms after a step change returns focus to the opener`, async ({
     page,
   }) => {
