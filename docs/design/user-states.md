@@ -99,7 +99,7 @@ surface.
   colour, and its press uses the page's overlay colour, so in Neutral and
   Butter's dark mode a hovered thumb changes by 1.02:1 to 1.04:1 and a held
   one by 1.02:1 to 1.06:1.
-  DR10 gap: on a checked CheckboxInput or a selected RadioList indicator and on
+  DR10 gap: on a checked or mixed CheckboxInput or a selected RadioList indicator and on
   an on Switch track, hover mixes the accent with the page's tint colour and a
   press paints the page's overlay colour, not the accent's content colour, so
   on a near-black or near-white accent each state barely changes the fill.
@@ -118,10 +118,11 @@ surface.
   surface keeps its own forced-colours cue, such as a selected card's ring,
   and the hover outline differs from it in the same way (DEC-5).
 
-  DR11 gap: under forced colours, no Core surface draws a hover or press
-  outline. Hover changes no pixel of any surface, a press changes none of a
-  row, a tab, the menu trigger, or a Slider thumb, and Switch removes its hover
-  tint there.
+  DR11 gap: under forced colours, hover changes no pixel of a row, a tab, the
+  TabList's menu trigger, a Slider thumb or a Button, a press changes none of a
+  row, a tab, the menu trigger or a thumb, and Switch removes its hover tint
+  there. A highlighted Typeahead option already draws a `Highlight` outline,
+  and a Link and a breadcrumb item underline on hover.
 
 ## Anatomy and hierarchy
 
@@ -243,9 +244,8 @@ at least as visible as on the default surface (DR10). Over a surface the
 layer takes the text colour, so the overlay tokens set its strength and no
 longer its hue. This replaces DEC-1's paint, the system pressed overlay, and
 keeps DEC-1's matrix of where each of the eight components paints a press. The
-TabList's menu trigger paints the press layer as a Tab's surface does, and its
-public `tab-menu` theme target gains a `pressed` state, new public theme API on
-that target (`component:TabMenu` FR8). A label on a fill loses contrast in step
+TabList's menu trigger paints the press layer as a Tab's surface does
+(`component:TabMenu` FR8), with no public API change. A label on a fill loses contrast in step
 with the fill under the layer; its floor stays its own component's.
 
 Rejected: a public state token for each rest paint, such as an accent hover
