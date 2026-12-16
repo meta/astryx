@@ -10,10 +10,13 @@
  *   calendar
  */
 
-import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
+import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {cleanup, fireEvent, render, screen} from '@testing-library/react';
 import type {ReactElement} from 'react';
+import {Temporal as TemporalPolyfill} from 'temporal-polyfill/full';
 import {DateRangeInput} from './DateRangeInput';
+import {loadDateRangeCalendar} from './DateRangeCalendar';
+import {loadDateRangeSheet} from './DateRangeSheet';
 import {DateInput} from '../DateInput/DateInput';
 import {DateTimeInput} from '../DateTimeInput/DateTimeInput';
 
@@ -22,6 +25,25 @@ class MockResizeObserver {
   unobserve() {}
   disconnect() {}
 }
+
+// The Persian rows need Temporal, which jsdom lacks.
+const host = globalThis as {Temporal?: unknown};
+const hadTemporal = host.Temporal != null;
+beforeAll(() => {
+  host.Temporal ??= TemporalPolyfill;
+});
+afterAll(() => {
+  if (!hadTemporal) {
+    delete host.Temporal;
+  }
+});
+
+// DateRangeInput's calendar and sheet load on the trigger's first intent.
+// Loading them first lets a press open them in the same task.
+beforeAll(async () => {
+  await loadDateRangeCalendar();
+  await loadDateRangeSheet();
+});
 
 // jsdom has no layout and no modal dialogs; the pickers need both.
 beforeAll(() => {
@@ -60,7 +82,8 @@ function shownState(container: HTMLElement): string {
 }
 
 // Renders `expected` and `actual` in turn, checks they show the same, and
-// opens every picker of `actual` so the picker renders the props too.
+// opens every picker of `actual` so the picker renders the props too. A
+// field whose trigger reports `aria-expanded` must show it open.
 function expectSameAs(expected: ReactElement, actual: ReactElement): void {
   vi.stubGlobal('ResizeObserver', MockResizeObserver);
   const first = render(expected);
@@ -68,11 +91,19 @@ function expectSameAs(expected: ReactElement, actual: ReactElement): void {
   first.unmount();
   const {container} = render(actual);
   expect(shownState(container)).toBe(shown);
+  const trigger = container.querySelector('button[aria-expanded]');
   expect(() => {
+    if (trigger != null) {
+      fireEvent.click(trigger);
+      return;
+    }
     for (const button of screen.queryAllByRole('button')) {
       fireEvent.click(button);
     }
   }).not.toThrow();
+  if (trigger != null) {
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  }
 }
 
 describe.each(['popover', 'bottom-sheet'] as const)(
