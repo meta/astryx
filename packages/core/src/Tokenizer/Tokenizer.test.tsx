@@ -2144,6 +2144,88 @@ describe('Tokenizer', () => {
       expect(input).not.toHaveAttribute('aria-activedescendant');
     });
 
+    // FR15: at maxEntries no choice is eligible, so the popup stays closed
+    // and never claims that nothing matches.
+    it('keeps the popup closed when the field is clicked at maxEntries', async () => {
+      const user = userEvent.setup();
+      const {source} = countingSource();
+      render(<Members initial={[users[1]]} maxEntries={2} source={source} />);
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      await user.type(input, 'ali');
+      await waitFor(() => {
+        expect(option('Alice')).toBeInTheDocument();
+      });
+      await user.click(option('Alice')!);
+      await act(async () => {
+        await new Promise(r => setTimeout(r, 50));
+      });
+
+      await user.click(input);
+      await act(async () => {
+        await new Promise(r => setTimeout(r, 50));
+      });
+
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText('No results found')).not.toBeInTheDocument();
+    });
+
+    it('keeps the popup closed when text that matches is typed at maxEntries', async () => {
+      const user = userEvent.setup();
+      const {source} = countingSource();
+      render(
+        <Members
+          initial={[users[0], users[1]]}
+          maxEntries={2}
+          source={source}
+        />,
+      );
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      await user.type(input, 'ch');
+      await act(async () => {
+        await new Promise(r => setTimeout(r, 50));
+      });
+      await user.click(input);
+      await act(async () => {
+        await new Promise(r => setTimeout(r, 50));
+      });
+
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText('No results found')).not.toBeInTheDocument();
+      expect(option('Charlie')).not.toBeInTheDocument();
+    });
+
+    it('offers no Create entry at maxEntries', async () => {
+      const user = userEvent.setup();
+      function Creatable() {
+        const [value, setValue] = useState([users[0], users[1]]);
+        return (
+          <Tokenizer
+            label="Members"
+            searchSource={userSource}
+            value={value}
+            onChange={setValue}
+            maxEntries={2}
+            hasCreate
+            debounceMs={0}
+          />
+        );
+      }
+      render(<Creatable />);
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      await user.type(input, 'Zed');
+      await act(async () => {
+        await new Promise(r => setTimeout(r, 50));
+      });
+
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(
+        screen.queryByRole('option', {hidden: true}),
+      ).not.toBeInTheDocument();
+    });
+
     it('still closes after a pick from typed search results', async () => {
       const user = userEvent.setup();
       const {source} = countingSource();
