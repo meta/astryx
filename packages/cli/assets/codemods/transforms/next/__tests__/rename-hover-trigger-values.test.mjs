@@ -98,6 +98,20 @@ function F({Tooltip}) { return <Tooltip touchTrigger="tap" />; }`;
     expect(await applyTransform(shadowed)).toBe(shadowed);
   });
 
+  it('leaves a TODO on a spread or an options object it cannot read, once', async () => {
+    const source = `import {Tooltip, HoverCard, useTooltip, useHoverCard} from '@astryxdesign/core';
+const a = <Tooltip content="x" {...props} />;
+const b = useTooltip(opts);
+const c = useHoverCard({...rest, delay: 0});
+const d = <HoverCard {...rest} focusTrigger="none" touchTrigger="always" />;
+const e = useTooltip({...rest, focusTrigger: 'auto', touchTrigger: 'auto'});`;
+    const once = await applyTransform(source);
+    // d and e write both props after the spread, so no spread can set them.
+    expect(once.match(/TODO\(astryx upgrade\)/g)).toHaveLength(3);
+    expect(once).toContain('{...props}');
+    expect(await applyTransform(once)).toBe(once);
+  });
+
   it('changes nothing on a second run', async () => {
     const source = `import {Tooltip} from '@astryxdesign/core/Tooltip';
 const a = <Tooltip focusTrigger="never" touchTrigger="tap" />;`;

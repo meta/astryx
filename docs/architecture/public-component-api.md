@@ -774,7 +774,7 @@ Known verification gaps:
 - INV2, INV3: shipped props that predate the behavior-prop rule keep their
   names until a minor renames them under INV9. This list is a partial
   inventory; known deviations include Tooltip and HoverCard
-  `hasHoverIndication`, and Text and Heading `hasTruncateTooltip`, the last
+  `hasHoverIndication`, and Text and Heading `hasTruncateTooltip`, both
   taking more than two states; Tooltip and HoverCard `focusTrigger` and
   `touchTrigger`, which keep their per-input names (`component:Tooltip`)
   while their values share one vocabulary, `auto`, `always`, and `none`;
