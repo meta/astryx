@@ -3,74 +3,41 @@
 'use client';
 
 import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
-import {VStack} from '@astryxdesign/core/Layout';
-import {Table, type TableColumn} from '@astryxdesign/core/Table';
-import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
+import {useTheme} from '@astryxdesign/core/theme';
 
 const data = [
-  {
-    product: 'Sneakers',
-    online: 64,
-    store: 30,
-  },
-  {
-    product: 'Jackets',
-    online: 47,
-    store: 34,
-  },
-  {
-    product: 'Bags',
-    online: 36,
-    store: 27,
-  },
-];
-
-const columns: TableColumn<(typeof data)[number]>[] = [
-  {key: 'product', header: 'Product'},
-  {key: 'online', header: 'Online', align: 'end'},
-  {key: 'store', header: 'In-store', align: 'end'},
+  {product: 'Sneakers', online: 64, store: 30},
+  {product: 'Jackets', online: 47, store: 34},
+  {product: 'Bags', online: 36, store: 27},
 ];
 
 export default function StackedBarChart() {
-  const online = `light-dark(${dataVars['--color-data-blue-4']}, ${dataVars['--color-data-blue-3']})`;
-  const store = `light-dark(${dataVars['--color-data-blue-3']}, ${dataVars['--color-data-blue-1']})`;
+  const {mode, token} = useTheme();
+  const isDark = mode === 'dark';
+  const online = token(isDark ? '--color-data-blue-3' : '--color-data-blue-4');
+  const store = token(isDark ? '--color-data-blue-1' : '--color-data-blue-3');
   const series = [
-    bar('online', {
-      label: 'Online',
-      stack: 'orders',
-      color: online,
-    }),
-    bar('store', {
-      label: 'In-store',
-      stack: 'orders',
-      color: store,
-    }),
+    bar('online', {label: 'Online', stack: 'orders', color: online}),
+    bar('store', {label: 'In-store', stack: 'orders', color: store}),
   ];
+
   return (
-    <VStack>
-      <Chart
-        title="Orders by product and channel"
-        data={data}
-        xKey="product"
-        height={220}
-        yDomain={[0, 100]}
-        grid={<ChartGrid horizontal />}
-        axes={
-          <>
-            <ChartAxis position="left" />
-            <ChartAxis position="bottom" />
-          </>
-        }
-        legend
-        series={series}
-      />
-      <Table
-        aria-label="Order counts by product and channel"
-        columns={columns}
-        data={data}
-        density="compact"
-        idKey="product"
-      />
-    </VStack>
+    <Chart
+      title="Orders by product and channel"
+      data={data}
+      xKey="product"
+      height={220}
+      yDomain={[0, 100]}
+      grid={<ChartGrid horizontal />}
+      axes={
+        <>
+          <ChartAxis position="left" />
+          <ChartAxis position="bottom" />
+        </>
+      }
+      legend
+      tooltip
+      series={series}
+    />
   );
 }
