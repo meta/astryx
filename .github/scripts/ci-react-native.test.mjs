@@ -4,10 +4,10 @@
  * @file Routing contract for the React Native lane.
  *
  * `test` requires the three React Native jobs. react-native-runner, a
- * seconds-long job on a free slim runner, decides which legs a change needs;
+ * seconds-long job on ubuntu-latest, decides which legs a change needs;
  * each leg then always reports, the way test-native-swift does: it fails when
  * the runner could not be decided, takes its real runner only when its leg
- * applies, and otherwise passes on a slim runner without work. A path-skipped
+ * applies, and otherwise passes on ubuntu-latest without work. A path-skipped
  * leg therefore counts as passing, and a failing leg fails the join.
  */
 

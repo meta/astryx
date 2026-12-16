@@ -146,20 +146,17 @@ describe('runner labels', () => {
     ).toEqual(['${{ matrix.os }}']);
   });
 
-  it.each(workflows)(
-    '%s runs every job on a free standard runner',
-    (name, wf) => {
-      for (const [id, job] of Object.entries(wf.jobs ?? {})) {
-        if (job.uses) continue; // a reusable workflow call names no runner
-        const key = `${name}/${id}`;
-        if (key in PAID_ALLOWED) continue;
-        if (name === 'ci.yml' && RELEASE_CHECK_JOBS.includes(id)) continue;
-        for (const label of labelsOf(job)) {
-          expect(FREE.has(label), `${key} runs on ${label}`).toBe(true);
-        }
+  it.each(workflows)('%s runs every job on a standard runner', (name, wf) => {
+    for (const [id, job] of Object.entries(wf.jobs ?? {})) {
+      if (job.uses) continue; // a reusable workflow call names no runner
+      const key = `${name}/${id}`;
+      if (key in PAID_ALLOWED) continue;
+      if (name === 'ci.yml' && RELEASE_CHECK_JOBS.includes(id)) continue;
+      for (const label of labelsOf(job)) {
+        expect(FREE.has(label), `${key} runs on ${label}`).toBe(true);
       }
-    },
-  );
+    }
+  });
 
   it('puts a release-check job on the paid pool only for a dispatched release gate, keeping its architecture', () => {
     const ci = Object.fromEntries(workflows)['ci.yml'];

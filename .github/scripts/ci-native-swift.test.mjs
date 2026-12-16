@@ -4,8 +4,8 @@
  * @file Routing contract for the native Swift packages.
  *
  * `test` requires test-native-swift. A runner must be picked before its job
- * starts, so native-swift-runner, a seconds-long job on a free slim runner,
- * runs the same scope step as every test job; test-native-swift takes macOS
+ * starts, so native-swift-runner, a seconds-long job on ubuntu-latest, runs
+ * the same scope step as every test job; test-native-swift takes macOS
  * only when native Swift changed, and otherwise passes on Linux without work.
  * It is the one job that exists only to decide scope, because only it picks a
  * runner.
