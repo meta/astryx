@@ -160,8 +160,8 @@ describe('the All Tokens page', () => {
     const html = renderDataSection();
     expect(headerCells(html).map(accessibleText)).toEqual([
       'Token',
-      'Neutral theme (light)',
-      'Neutral theme (dark)',
+      'Light',
+      'Dark',
     ]);
     expect(dataRows).toHaveLength(56);
     const neutralLight = resolveThemeTokens(neutralTheme, {mode: 'light'});

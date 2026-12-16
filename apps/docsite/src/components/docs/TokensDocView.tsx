@@ -109,6 +109,14 @@ function TokenSection({
       {prose.map((block, i) => (
         <ContentBlockRenderer key={i} block={block} />
       ))}
+      {section.title === 'Color Tokens' && (
+        <ContentBlockRenderer
+          block={{
+            type: 'prose',
+            text: 'Colors are shown in the Astryx Neutral theme.',
+          }}
+        />
+      )}
       <Card>
         {/* Resolve swatches against the canonical neutralTheme (the base theme
             we ship), not the docsite's astryx brand skin. The resolver reads

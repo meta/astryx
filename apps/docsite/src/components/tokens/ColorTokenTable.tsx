@@ -22,29 +22,20 @@ import {
 
 const MODES = ['light', 'dark'] as const;
 
-/**
- * The mode column width steps at fixed breakpoints. Each step's table fits
- * beside the token column's 110px minimum with room for a classic scrollbar,
- * so the table does not scroll sideways above the phone layout. The docs
- * layout adds an outline beside the page above 1024px (DocPageLayout), so the
- * table gets narrower there and widens again on a larger screen. A wider
- * column lets a long var() value take fewer lines. CSS picks the width, so
- * the server render already fits the reader's screen.
- */
+// Match the Styling tables' compact desktop columns. Keep room for token
+// names on phones without changing either swatch's size.
 const styles = stylex.create({
   modeColumns: {
     '--docs-color-mode-column': {
-      default: '160px',
+      default: '144px',
       '@media (max-width: 768px)': '68px',
-      '@media (min-width: 860px) and (max-width: 899px)': '212px',
-      '@media (min-width: 900px) and (max-width: 1024px)': '232px',
-      '@media (min-width: 1125px) and (max-width: 1164px)': '212px',
-      '@media (min-width: 1165px)': '232px',
     },
   },
   // A phone shows only the swatch, so the token name keeps its room.
   value: {
     display: {default: null, '@media (max-width: 768px)': 'none'},
+    minWidth: 0,
+    overflowWrap: 'anywhere',
   },
 });
 
@@ -53,14 +44,11 @@ const modeColumnWidthsPlugin = modeColumnWidths<Record<string, unknown>>(
   styles.modeColumns,
 );
 
-/**
- * Where a table's values come from, and the mode column headers that say so.
- * The token pages draw the tables inside the neutral theme.
- */
-const SOURCE_HEADERS = {
-  theme: {light: 'Neutral theme (light)', dark: 'Neutral theme (dark)'},
-  core: {light: 'Core default (light)', dark: 'Core default (dark)'},
-} as const;
+// The Neutral source is named above the table instead of in each header.
+const CORE_HEADERS = {
+  light: 'Core default (light)',
+  dark: 'Core default (dark)',
+};
 
 function ModeValue({value, mode}: {value: string; mode: 'light' | 'dark'}) {
   return (
@@ -100,12 +88,15 @@ export function ColorTokenTable({
           },
           ...MODES.map(mode => ({
             key: mode,
-            header: (
-              <ModeHeader
-                full={SOURCE_HEADERS[source][mode]}
-                short={PHONE_HEADERS[mode]}
-              />
-            ),
+            header:
+              source === 'core' ? (
+                <ModeHeader
+                  full={CORE_HEADERS[mode]}
+                  short={PHONE_HEADERS[mode]}
+                />
+              ) : (
+                PHONE_HEADERS[mode]
+              ),
             width: pixel(PHONE_MODE_COLUMN),
             renderCell: (item: Record<string, unknown>) => (
               <ModeValue value={item[mode] as string} mode={mode} />
