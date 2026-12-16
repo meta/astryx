@@ -20,7 +20,7 @@ import {Spinner} from '@astryxdesign/core/Spinner';
 import {ToggleButton} from '@astryxdesign/core/ToggleButton';
 import type {ExampleEntry} from '../../generated/exampleRegistry';
 import {ExampleBlock} from '../component-detail/ExampleBlock';
-import type {LiveOrdersStep} from './foundations-examples/LiveOrders';
+import type {LiveOrdersStep} from './foundations-examples/LiveOrdersPreview';
 import type {OrderChartState} from './foundations-examples/OrderStates';
 import {orderStateSource} from './orderStateSource';
 
@@ -139,7 +139,9 @@ const OrderStates = lazy(() => import('./foundations-examples/OrderStates'));
 const LegendDirection = lazy(
   () => import('./foundations-examples/LegendDirection'),
 );
-const LiveOrders = lazy(() => import('./foundations-examples/LiveOrders'));
+const LiveOrdersPreview = lazy(
+  () => import('./foundations-examples/LiveOrdersPreview'),
+);
 
 type DemoProps = {entry: ExampleEntry};
 
@@ -269,7 +271,7 @@ export function LiveOrdersDemoBlock({entry}: DemoProps) {
           }
         />
       }>
-      <LiveOrders step={step} />
+      <LiveOrdersPreview step={step} />
     </ChartDemo>
   );
 }
