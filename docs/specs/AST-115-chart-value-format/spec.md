@@ -219,6 +219,22 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   locale, also where the locale's minus sign is not `-`, and on every surface
   that uses a built-in format: tooltip headings and rows, data-table row
   headers and cells, and axis ticks (FR5, FR6, FR15).
+- **FR19 — `currency()` writes the full amount on request.** In place of a
+  locale, `currency(symbol, options)` takes an options object. With
+  `compact: false`, its function writes every amount in standard notation,
+  never in compact form: the minus sign of a negative amount, then the symbol,
+  then the unsigned amount as `fullNumber()` writes it (FR16), in the locale
+  that FR11 resolves. Only with `compact: false`, `options` also takes FR16's
+  `minimumFractionDigits` and `maximumFractionDigits`, with the same defaults
+  and rounding, and `currency()` validates them when it is called. In `en-US`,
+  `currency('$', {compact: false})` writes `1234567` as `$1,234,567` and
+  `-1234.5` as `-$1,234.5`, and with `minimumFractionDigits: 2` it writes
+  `1234.5` as `$1,234.50`. Without `compact: false`, an amount whose
+  converted absolute value is at least 1,000 before display rounding reads in
+  compact form, such as `$1.2M` or `-$1.2M`, and any other amount reads in
+  standard notation, so every existing call keeps its text. FR12 and FR18
+  apply to the full form too, and a present value converts as FR16
+  describes.
 
 ### Platform support
 
@@ -249,6 +265,8 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
 - The `Chart`, `ChartTooltip`, and `ChartAxis` consumer docs and the formatter
   docs show the declaration once, with a mixed-unit example and an
   empty-value example.
+- `currency()` takes `compact: false` and the fraction-digit options of
+  `fullNumber()` (FR19).
 
 ## Verification
 
@@ -267,6 +285,7 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
 | FR15     | `ChartAxis` tests and type tests, with expected strings from platform `Intl`                                                                                                                                                                                     | `formatTick` set to each built-in and to a custom `(value) => string`; `fr` locale; a format that returns `null`; with `truncate`                                                                                                                                                                                                                                                                                                                                               | a built-in fails to type-check or receives no locale, a nullish result shows text other than the default tick text, or `truncate` runs before the format                                                                                                                                                                                                                   |
 | FR16     | `fullNumber()` unit tests with literal `en-US` text and expected strings from platform `Intl`; type tests; a `Chart` test under an `InternationalizationProvider`                                                                                                | `en-US`, `de-DE`, and `fr-FR`; `1234567`, `1234.5`, `1234.5678`, and a negative value; each fraction-digit option alone and both, `1234.5678` with `minimumFractionDigits: 2` included; options that `Intl.NumberFormat` rejects, at the factory call; `NaN`, `Infinity`, `-Infinity`, non-numeric text, and a numeric string; a call without a locale; one `fullNumber()` result as `formatValue`, `formatXValue`, and `formatTick`, before and after a provider locale change | output in compact notation, a lost group separator, a fraction rounded other than the options say, a call-time locale ignored or stale after a provider change, rejected options accepted or rejected only at format time, a non-finite or non-numeric value changed, a call without a locale that type-checks, or the returned function failing to type-check as a format |
 | FR18     | `compactNumber`, `percent`, `currency()`, and `fullNumber()` unit tests with literal `en-US` text and expected strings from platform `Intl` with `signDisplay: 'negative'`; a `Chart` test that reads one value in the tooltip, the data table, and an axis tick | `-0`; for each built-in, a negative value that rounds to zero and the negative value nearest it that keeps a non-zero digit; `fullNumber()` with `minimumFractionDigits: 2`; `currency()` with a factory locale and a call-time locale; `en-US`, `de-DE`, and `ar-EG`; `0` and a positive value                                                                                                                                                                                 | a value that reads as zero shows a minus sign or a locale minus mark, a value with a non-zero shown digit loses its sign, or the text of `0` or a positive value changes                                                                                                                                                                                                   |
+| FR19     | `currency()` unit tests with literal `en-US` text and expected strings from platform `Intl`; type tests; a `Chart` test with a full-amount `formatValue` beside a compact `formatTick`                                                                           | `1234567`, `1234.5`, `-1234.5`, `999.9996`, and an amount that rounds to zero; each fraction-digit option alone and both; options that `Intl.NumberFormat` rejects, at the factory call; `de-DE` and `fr-FR` call-time locales; no options, a locale string, and `compact` set to `true`; `null`, `NaN`, and non-numeric text                                                                                                                                                   | the full form shows compact notation, loses a group separator, rounds other than the options say, or puts the sign after the symbol; rejected options pass or fail only at format time; the compact default or a locale string call changes output; or an unsupported option key, or a fraction-digit option without `compact: false`, type-checks                         |
 
 ## Decision log
 
@@ -427,6 +446,23 @@ zero; the charts package is private, so the change is outside the published
 compatibility promise (`spec:AST-017` FR2).
 
 Rejected: keeping the default of `Intl.NumberFormat`, which writes `-0`.
+
+### DEC-12 — `currency()` takes `compact: false` for the full amount
+
+**Reference:** `spec:AST-115/DEC-12`
+**Decider:** `marie-lucas`, `2026-12-16`
+
+A tooltip or a data-table cell often needs the full amount, such as
+`$1,234,567`, beside a compact axis tick (DEC-2), and the compact default of
+`currency()` cannot give it. `currency()` keeps that default, so existing
+calls keep their text, and `compact: false` gives the full amount.
+The fraction-digit options are those of `fullNumber()` (DEC-9), so the two
+built-ins round a full amount alike. The options take the place of the
+factory locale, because Chart supplies the locale at call time (FR4, FR11).
+Compatibility: the change adds an option and changes no existing output.
+
+Rejected: a separate full-amount currency built-in, because one currency
+format then has two names.
 
 ## Open questions
 

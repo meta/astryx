@@ -137,6 +137,23 @@ type FullNumberOptions = Pick<
   'minimumFractionDigits' | 'maximumFractionDigits'
 >;
 
+function fullNumberFormats(
+  options: FullNumberOptions,
+): (locale: Locale | undefined) => Intl.NumberFormat {
+  const {minimumFractionDigits, maximumFractionDigits} = options;
+  const getFormat = byLocale(
+    locale =>
+      new Intl.NumberFormat(locale, {
+        minimumFractionDigits,
+        maximumFractionDigits,
+      }),
+  );
+  // Fraction-digit validation does not depend on the locale, so building one
+  // formatter now rejects bad options at the factory call.
+  getFormat('en');
+  return getFormat;
+}
+
 /**
  * Full number formatter factory. Returns a value format function that shows
  * the unscaled number with the locale's digit grouping, never in compact form
@@ -164,17 +181,7 @@ export function fullNumber(options: FullNumberOptions = {}): {
   (value: null | undefined, locale: Locale): undefined;
   (value: unknown, locale: Locale): string | undefined;
 } {
-  const {minimumFractionDigits, maximumFractionDigits} = options;
-  const getFormat = byLocale(
-    locale =>
-      new Intl.NumberFormat(locale, {
-        minimumFractionDigits,
-        maximumFractionDigits,
-      }),
-  );
-  // Fraction-digit validation does not depend on the locale, so building one
-  // formatter now rejects bad options at the factory call.
-  getFormat('en');
+  const getFormat = fullNumberFormats(options);
   function format(value: PresentValue, locale: Locale): string;
   function format(value: null | undefined, locale: Locale): undefined;
   function format(value: unknown, locale: Locale): string | undefined;
@@ -196,12 +203,25 @@ export function fullNumber(options: FullNumberOptions = {}): {
   return format;
 }
 
+type CurrencyOptions =
+  | {
+      compact?: true;
+      minimumFractionDigits?: never;
+      maximumFractionDigits?: never;
+    }
+  | ({compact: false} & FullNumberOptions);
+
 /**
  * Currency formatter factory. Returns a value format function.
  *
  * The symbol prefixes the magnitude and the sign leads the symbol, so negatives
  * read as "-$1.5K" rather than "$-1.5K". A negative value that rounds to
- * zero has no sign ("$0"). Large values use compact notation.
+ * zero has no sign ("$0"). By default, an amount whose absolute value is at
+ * least 1,000 before rounding uses compact notation. With `{compact: false}`,
+ * every amount is written in full, as `fullNumber()` writes it. Only then
+ * do `minimumFractionDigits` and `maximumFractionDigits` apply, and they round
+ * the amount as they round `fullNumber()`. Options that
+ * `Intl.NumberFormat` rejects throw a `RangeError` here.
  * The returned function takes an optional call-time locale, such as the one a
  * chart supplies. A locale given to the factory wins over it. A `null` or
  * `undefined` value returns `undefined`.
@@ -210,17 +230,22 @@ export function fullNumber(options: FullNumberOptions = {}): {
  * ```
  * <ChartAxis formatTick={currency('$', locale)} />  // $1.5K
  * <ChartAxis formatTick={currency('€', locale)} />  // €1.5K
- * <ChartAxis formatTick={currency('¥', locale)} />  // ¥1.5K
+ * bar('revenue', {formatValue: currency('$', {compact: false})})  // $1,234,567
  * ```
  */
 export function currency(
   symbol = '$',
-  locale?: Locale,
+  localeOrOptions?: Locale | CurrencyOptions,
 ): {
   (value: PresentValue, callLocale?: Locale): string;
   (value: null | undefined, callLocale?: Locale): undefined;
   (value: unknown, callLocale?: Locale): string | undefined;
 } {
+  const locale =
+    typeof localeOrOptions === 'string' ? localeOrOptions : undefined;
+  const options = typeof localeOrOptions === 'object' ? localeOrOptions : null;
+  const getFullFormat =
+    options?.compact === false ? fullNumberFormats(options) : undefined;
   function format(value: PresentValue, callLocale?: Locale): string;
   function format(value: null | undefined, callLocale?: Locale): undefined;
   function format(value: unknown, callLocale?: Locale): string | undefined;
@@ -234,8 +259,9 @@ export function currency(
     }
     const resolvedLocale = locale ?? callLocale;
     const abs = Math.abs(n);
-    const bodyFormat =
-      abs >= 1000
+    const bodyFormat = getFullFormat
+      ? getFullFormat(resolvedLocale)
+      : abs >= 1000
         ? getCompactFormat(resolvedLocale)
         : getStandardFormat(resolvedLocale);
     const body = bodyFormat.format(abs);

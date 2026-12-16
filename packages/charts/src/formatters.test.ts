@@ -462,3 +462,100 @@ describe('a value that reads as zero', () => {
     );
   });
 });
+
+describe('currency() with compact: false', () => {
+  it('writes the full amount after the symbol with en-US grouping', () => {
+    const format = currency('$', {compact: false});
+    expect(format(1234567, 'en-US')).toBe('$1,234,567');
+    expect(format(1234.5, 'en-US')).toBe('$1,234.5');
+    expect(format(-1234.5, 'en-US')).toBe('-$1,234.5');
+    expect(format(999.9996, 'en-US')).toBe('$1,000');
+    expect(format(12.5, 'en-US')).toBe('$12.5');
+    expect(format(-0.0001, 'en-US')).toBe('$0');
+    expect(format(0, 'en-US')).toBe('$0');
+  });
+
+  it.each(['de-DE', 'fr-FR'] as const)(
+    'writes the amount as fullNumber() writes it in %s',
+    locale => {
+      const format = currency('€', {compact: false});
+      for (const value of [1234567, 1234.5678, 0.5]) {
+        expect(format(value, locale)).toBe(`€${fullIntl(locale, value)}`);
+        expect(format(-value, locale)).toBe(`-€${fullIntl(locale, value)}`);
+      }
+    },
+  );
+
+  it.each([
+    [{minimumFractionDigits: 2}, 1234.5, '$1,234.50'],
+    [{minimumFractionDigits: 2}, 1234.5678, '$1,234.568'],
+    [{maximumFractionDigits: 0}, 1234.5678, '$1,235'],
+    [
+      {minimumFractionDigits: 2, maximumFractionDigits: 2},
+      1234567,
+      '$1,234,567.00',
+    ],
+  ] as const)(
+    'rounds the amount with %o: %d reads %s',
+    (options, value, text) => {
+      const format = currency('$', {compact: false, ...options});
+      expect(format(value, 'en-US')).toBe(text);
+      expect(format(value, 'en-US')).toBe(
+        `$${fullIntl('en-US', value, options)}`,
+      );
+    },
+  );
+
+  it.each([
+    {minimumFractionDigits: 3, maximumFractionDigits: 1},
+    {maximumFractionDigits: 101},
+    {minimumFractionDigits: -1},
+  ])('rejects %o at the factory call', options => {
+    expect(() => currency('$', {compact: false, ...options})).toThrow(
+      RangeError,
+    );
+  });
+
+  it('keeps the compact default without the option', () => {
+    const compact = `$${compactIntl('en-US', 1234567)}`;
+    expect(compact).toBe('$1.2M');
+    expect(currency('$')(1234567, 'en-US')).toBe(compact);
+    expect(currency('$', {})(1234567, 'en-US')).toBe(compact);
+    expect(currency('$', {compact: true})(1234567, 'en-US')).toBe(compact);
+    expect(currency('$', 'en-US')(1234567)).toBe(compact);
+    expect(currency('$', {compact: true})(12.5, 'en-US')).toBe('$12.5');
+  });
+
+  it('defers empty values and passes other values through', () => {
+    const format = currency('$', {compact: false});
+    expect(format(null, 'en-US')).toBeUndefined();
+    expect(format(undefined, 'en-US')).toBeUndefined();
+    expect(format(Number.NaN, 'en-US')).toBe('NaN');
+    expect(format('n/a', 'en-US')).toBe('n/a');
+    expect(format('1234567', 'en-US')).toBe('$1,234,567');
+  });
+
+  it('types the options', () => {
+    expectTypeOf(currency('$', {compact: false})).toExtend<ChartValueFormat>();
+    expectTypeOf(
+      currency('$', {compact: false})(1, 'en'),
+    ).toEqualTypeOf<string>();
+    const wide = true as boolean;
+    expectTypeOf(currency('$', {compact: wide})).toExtend<ChartValueFormat>();
+    // Never called: these lines only check types.
+    const typeOnly = () => {
+      // @ts-expect-error fraction digits apply only to the full amount
+      currency('$', {minimumFractionDigits: 2});
+      // @ts-expect-error fraction digits apply only to the full amount
+      currency('$', {compact: true, maximumFractionDigits: 0});
+      // @ts-expect-error fraction digits apply only to the full amount
+      currency('$', {compact: wide, minimumFractionDigits: 2});
+      const prebuilt = {compact: true as const, minimumFractionDigits: 2};
+      // @ts-expect-error fraction digits apply only to the full amount
+      currency('$', prebuilt);
+      // @ts-expect-error only the fraction-digit options are accepted
+      currency('$', {compact: false, notation: 'compact'});
+    };
+    expect(typeof typeOnly).toBe('function');
+  });
+});

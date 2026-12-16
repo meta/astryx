@@ -879,6 +879,50 @@ describe('value formats with the provider locale and calendar', () => {
     });
   });
 
+  describe('a full currency amount beside compact ticks', () => {
+    const ROWS = [
+      {quarter: 'Q1', revenue: 1234567},
+      {quarter: 'Q2', revenue: -2345678.5},
+    ];
+    const axisLabels = () =>
+      Array.from(
+        screen.getByRole('group', {name: 'left axis'}).querySelectorAll('text'),
+        t => t.textContent ?? '',
+      );
+
+    it('shows the full amount in the card and the table and compact ticks', () => {
+      render(
+        <InternationalizationProvider locale="de-DE" messages={{'de-DE': {}}}>
+          <Chart
+            data={ROWS}
+            xKey="quarter"
+            series={[
+              bar('revenue', {
+                label: 'Revenue',
+                formatValue: currency('€', {compact: false}),
+              }),
+            ]}
+            axes={<ChartAxis position="left" formatTick={currency('€')} />}
+            tooltip>
+            <CaptureContext />
+          </Chart>
+        </InternationalizationProvider>,
+      );
+      reportWidth(600);
+      const full = new Intl.NumberFormat('de-DE');
+      expect(tableBody()).toEqual([
+        ['Q1', `€${full.format(1234567)}`],
+        ['Q2', `-€${full.format(2345678.5)}`],
+      ]);
+      expect(tableBody()[0][1]).toBe('€1.234.567');
+      hover(1);
+      expect(cardLeaves()).toEqual(['Q2', `-€${full.format(2345678.5)}`]);
+      const labels = axisLabels();
+      expect(labels.length).toBeGreaterThan(1);
+      expect(labels.some(label => label.includes('Mio.'))).toBe(true);
+    });
+  });
+
   describe('a value that reads as zero on every surface', () => {
     const ROWS = [
       {step: 1, change: -0.0004},
