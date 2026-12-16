@@ -53,7 +53,7 @@ const animatedLayout = useAnimatedLayout({containerRef: scrollRef});
 </ScrollableArea>;
 
 // An app element whose own size changes (FR10); `Placeholder` stands for
-// the component's name, still to be chosen
+// the name OQ1 decides
 <ScrollableArea ref={scrollRef} label="Answers">
   <Placeholder animatedLayout={animatedLayout} value={isFolded}>
     <SummaryCard isFolded={isFolded} />
@@ -200,25 +200,23 @@ const animatedLayout = useAnimatedLayout({containerRef: scrollRef});
   row expansion keep their records' behavior. The edge reveal is internal: `useAnimatedLayout`'s public
   contract is unchanged, and no prop or option is added.
 
-- **FR10 — An app element reports its own size change.** `<placeholder>` is a
-  public component that takes the area's `animatedLayout` handle and a `value`,
-  and renders one element around its children: a block box with no style of
-  its own. When `value` changes, it measures the layout in the commit, before
-  the DOM changes, and reports the change to the handle's area, so its element
+- **FR10 — An app element glides its own size change.** A public component,
+  named by OQ1, takes the area's `animatedLayout` handle and a `value`, and
+  renders one element around its children: a block box with no style of its
+  own. A size change that comes with a change of `value` glides: the element
   and the content its change shifts move as FR3 and FR4 state, on the theme's
-  move curve over `--duration-medium`. It is the adopting component for an app
-  element, so an app's own element whose size changes, such as a card that
-  folds to one row, glides as a Core component's change does. A change that
-  `value` does not mark is not measured and lands at once. Without a handle,
-  the change lands at once (FR2). Under Reduce Motion it follows FR4, including
-  FR4's fine-pointer gap. It takes no duration, curve, edge or on/off option
-  (`architecture:public-component-api` INV33), and it reports through the
-  internal function every adopting component uses, so the handle stays
-  member-free (`architecture:react-component-runtime` INV12). It is its own
-  entry, so a page that does not render it loads none of it
-  (`architecture:component-import-boundaries` INV10). (DEC-4)
+  move curve over `--duration-medium`, so an app's own element whose size
+  changes, such as a card that folds to one row, glides as a Core component's
+  change does. A re-render with the same `value` moves nothing, and its size
+  change lands at once. Without a handle, every change lands at once (FR2).
+  Under Reduce Motion it follows FR4, including FR4's fine-pointer gap. Its
+  timing is the area's one shared motion (FR4), so it takes no duration or
+  curve, and it takes no edge and no on/off option either. The handle gains no
+  public member: `architecture:react-component-runtime` INV12 produces the
+  glide. It is its own entry, so a page that does not render it loads none of
+  it (`architecture:component-import-boundaries` INV10). (DEC-4)
 - **FR11 — An app element's exit keeps it mounted until the exit ends.**
-  `<placeholder>` also takes `isShown`, `true` by default. When it turns
+  FR10's component also takes `isShown`, `true` by default. When it turns
   `false`, the component keeps its children rendered while its element
   conceals to its block-end edge, in FR9's block-end form, and the content
   after it glides into the freed space on FR4's motion; when the conceal ends,
@@ -226,9 +224,9 @@ const animatedLayout = useAnimatedLayout({containerRef: scrollRef});
   from what the element shows; when it turns `true` after the exit, the
   children mount and reveal from the block-end edge (FR9). Without a handle,
   the children unmount or mount at once (FR2). Under Reduce Motion it follows
-  FR9, including its fine-pointer gap. The exit adds no option of its own: no
-  edge, no duration, and no choice between a conceal and a fade
-  (`architecture:public-component-api` INV33). (DEC-5)
+  FR9, including its fine-pointer gap. Its timing is FR4's shared motion, so
+  the exit takes no duration or curve; it takes no edge and no choice between
+  a conceal and a fade either. (DEC-5)
 
 ## Coverage
 
@@ -281,9 +279,8 @@ Out of coverage, each taking its final place at once:
   Table's row expansion (`component:Table` FR15) are the first adopters, and
   their docs gain the `animatedLayout` handle.
 - Core gains the `useAnimatedLayout` export and its documentation (FR7).
-- FR10 gap: Core exports no component that reports an app element's change,
-  so an app element whose own size changes jumps to its new size, and the
-  content after it jumps with it, unless the app animates both itself.
+- FR10 gap: an app element whose own size changes jumps to its new size, and
+  the content after it jumps with it, unless the app animates both itself.
 - FR11 gap: an app element that leaves unmounts in one frame, and the content
   after it jumps into its space, unless the app holds it mounted and animates
   both itself.
@@ -398,7 +395,9 @@ component that takes it serves an app element without giving the handle a
 member: it measures in the commit, as every adopting component does, and
 reports through the same internal function
 (`architecture:react-component-runtime` INV12). No other public API does this
-job (FR6).
+job (FR6). Its timing is the area's shared motion (FR4), and an edge or an
+on/off option would let one app element leave that motion, so it takes
+neither.
 
 Rejected: a public hook that returns a report call, which adds a second
 public way to report a change and gives the caller the before-commit timing;
@@ -415,16 +414,20 @@ An app element that leaves, such as a line a step history folds away, vanishes
 in one frame and the content after it jumps, because React unmounts it at once
 and nothing holds it. The same component that reports a size change (FR10)
 holds the exit: it keeps the children mounted while the element conceals to
-its block-end edge, the one edge reveal every Core disclosure plays (FR9), and
-the content after it glides into the space on the same motion.
+its block-end edge, the block-end form Collapsible, TreeList and Table's row
+expansion play (FR9), and the content after it glides into the space on the
+same motion. The exit takes no edge and no choice of look, so every app exit
+plays that one form.
 
 Rejected: a headless Collapsible region, which gives Collapsible a second
 public shape for a job that has no trigger and no disclosure semantics
 (`architecture:public-component-api` INV21); and a fade in place, the form an
 element that plays its own exit takes (`component:Toast` FR5), as the default
-or as an option, since an option to pick the look is a choice INV33 keeps out
-of the public surface.
+or as an option, since an option to pick the look splits one app exit into two
+looks.
 
 ## Open questions
 
-None.
+- **OQ1 — The component's name.** FR10 and FR11's component needs a public
+  name. Candidates: `LayoutChange`, `AnimatedLayoutBox`, `AnimatedSize`.
+  (`owner decision`)
