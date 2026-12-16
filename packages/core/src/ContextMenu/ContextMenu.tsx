@@ -68,6 +68,7 @@ import type {
 } from '../DropdownMenu/DropdownMenu';
 import {mergeProps} from '../utils/mergeProps';
 import {contextMenuSurface} from './lazyContextMenuSurface';
+import type {ContextMenuSurfaceHandle} from './ContextMenuSurface';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {
@@ -308,7 +309,7 @@ export function ContextMenu({
   // An open from the trigger moves focus into the menu once it shows: a frame
   // after the show, which for a first open comes as its layer attaches.
   const focusOnShowRef = useRef(false);
-  const focusFirstRef = useRef<() => void>(() => {});
+  const surfaceRef = useRef<ContextMenuSurfaceHandle>(null);
   // An open request made before the menu's module arrives. It opens the menu
   // once, when the module does.
   const isShowHeldRef = useRef(false);
@@ -357,7 +358,7 @@ export function ContextMenu({
       onOpenChange?.(true);
       if (focusOnShowRef.current) {
         focusOnShowRef.current = false;
-        requestAnimationFrame(() => focusFirstRef.current());
+        requestAnimationFrame(() => surfaceRef.current?.focusFirst());
       }
     }, [onOpenChange]),
     lightDismiss: false,
@@ -613,7 +614,7 @@ export function ContextMenu({
   const surface = Surface ? (
     <Surface
       isOpen={isOpen}
-      usesBottomSheet={usesBottomSheet}
+      isInBottomSheet={usesBottomSheet}
       closeMenu={closeMenu}
       menuId={menuId}
       label={label}
@@ -631,7 +632,7 @@ export function ContextMenu({
         setSubmenuTitles(titles => titles.slice(0, -1));
       }}
       openingGestureRef={openingGestureRef}
-      focusFirstRef={focusFirstRef}
+      handle={surfaceRef}
       xstyle={xstyle}
       className={className}
       style={style}

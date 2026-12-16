@@ -24,6 +24,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import {__resetDevWarnings} from '../utils/devWarning';
+import type * as ContextMenuModule from './ContextMenu';
 
 const sheetImport = vi.hoisted(() => ({fail: true, calls: 0}));
 
@@ -41,7 +42,7 @@ const settle = async () => {
   });
 };
 
-let ContextMenu: typeof import('./ContextMenu').ContextMenu;
+let ContextMenu: typeof ContextMenuModule.ContextMenu;
 
 // Transform the menu's module graph once, so each test's fresh registry
 // evaluates it without the cold transform.

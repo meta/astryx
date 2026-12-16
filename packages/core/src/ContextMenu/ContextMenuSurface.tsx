@@ -17,12 +17,17 @@
  * keyboard and pointer handling, and its dismissal while it is open.
  */
 
-import React, {useCallback, useEffect, useMemo} from 'react';
-import type {ReactNode, RefObject} from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+} from 'react';
+import type {ReactNode, Ref, RefObject} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {Button} from '../Button';
-import {Heading} from '../Heading';
-import {Icon} from '../Icon';
+import {Button} from '../Button/Button';
+import {Heading} from '../Heading/Heading';
+import {Icon} from '../Icon/Icon';
 import {LayerDepthProvider} from '../Layer/LayerDepthContext';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {currentGesture} from '../Layer/gestureCounter';
@@ -144,11 +149,17 @@ const styles = stylex.create({
   },
 });
 
+/** What ContextMenu calls on its loaded menu. */
+export interface ContextMenuSurfaceHandle {
+  /** Focuses the menu's first row. */
+  focusFirst: () => void;
+}
+
 export interface ContextMenuSurfaceProps {
   /** Whether the menu is open. */
   isOpen: boolean;
   /** Whether the menu shows as the touch sheet's content. */
-  usesBottomSheet: boolean;
+  isInBottomSheet: boolean;
   /** Closes the menu by its presentation's own path. */
   closeMenu: () => void;
   /** The menu's id. */
@@ -177,8 +188,8 @@ export interface ContextMenuSurfaceProps {
    * gestureCounter`), null when a mouse or the keyboard opened it.
    */
   openingGestureRef: RefObject<number | null>;
-  /** Receives the call that focuses the menu's first row. */
-  focusFirstRef: RefObject<() => void>;
+  /** Receives the menu's focus call: ContextMenu focuses the first row as the menu shows. */
+  handle: Ref<ContextMenuSurfaceHandle>;
   xstyle?: StyleXStyles;
   className?: string;
   style?: React.CSSProperties;
@@ -186,7 +197,7 @@ export interface ContextMenuSurfaceProps {
 
 export function ContextMenuSurface({
   isOpen,
-  usesBottomSheet,
+  isInBottomSheet: usesBottomSheet,
   closeMenu,
   menuId,
   label,
@@ -198,7 +209,7 @@ export function ContextMenuSurface({
   onOpenSubmenu,
   onCloseSubmenu,
   openingGestureRef,
-  focusFirstRef,
+  handle,
   xstyle,
   className,
   style,
@@ -248,7 +259,7 @@ export function ContextMenuSurface({
     // ring; the context-menu key or Shift+F10 shows it.
     focusFollowsLastInput: true,
   });
-  focusFirstRef.current = focusFirst;
+  useImperativeHandle(handle, () => ({focusFirst}), [focusFirst]);
 
   // Join the shared stack so an Escape press dismisses exactly one top-most
   // surface. BottomSheet owns its own dismissal path.
