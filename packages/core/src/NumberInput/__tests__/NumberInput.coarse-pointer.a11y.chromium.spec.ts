@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-/** Real-browser proof of NumberInput's coarse-pointer stepper presentation. */
+/** Real-browser proof that NumberInput's steppers show and step under every pointer. */
 
 import {expect, test} from '@astryxdesign/a11y-spec/playwright';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
@@ -22,7 +22,7 @@ test.afterAll(async () => storybook?.close());
 
 for (const width of [390, 1280]) {
   for (const hasTouch of [false, true]) {
-    test(`${hasTouch ? 'coarse' : 'fine'} pointer at ${width}px preserves entry and the appropriate end padding`, async ({
+    test(`${hasTouch ? 'coarse' : 'fine'} pointer at ${width}px shows steppers that step, beside direct and keyboard entry`, async ({
       browser,
     }) => {
       const context = await browser.newContext({
@@ -48,8 +48,8 @@ for (const width of [390, 1280]) {
           await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
         ).toBe(hasTouch);
 
-        // Public padding tokens still apply when the compact stepper lane is
-        // hidden. Use a non-default value to catch a hardcoded restoration.
+        // The stepper lane takes the end padding under every pointer. A
+        // non-default theme value must not come back at the end.
         await control.evaluate(element => {
           element.style.setProperty(
             '--astryx-number-input-padding-inline-end',
@@ -61,25 +61,17 @@ for (const width of [390, 1280]) {
             element.setAttribute('dir', dir);
           }, direction);
           await expect(control).toHaveCSS('direction', direction);
-          await expect(control).toHaveCSS(
-            'padding-inline-end',
-            hasTouch ? '20px' : '0px',
-          );
-          if (hasTouch) {
-            await expect(increment).toBeHidden();
-            await expect(decrement).toBeHidden();
-            await expect(
-              page.getByRole('button', {
-                name: /^(Increment|Decrement) Quantity$/,
-              }),
-            ).toHaveCount(0);
-          } else {
-            await expect(increment).toBeVisible();
-            await expect(decrement).toBeVisible();
-          }
+          await expect(control).toHaveCSS('padding-inline-end', '0px');
+          await expect(increment).toBeVisible();
+          await expect(decrement).toBeVisible();
         }
 
-        if (!hasTouch) {
+        if (hasTouch) {
+          await increment.tap();
+          await expect(input).toHaveValue('3');
+          await decrement.tap();
+          await expect(input).toHaveValue('2');
+        } else {
           await increment.click();
           await expect(input).toHaveValue('3');
           await decrement.click();

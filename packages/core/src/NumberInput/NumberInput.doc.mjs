@@ -179,7 +179,7 @@ export const docs = {
       name: 'hasNumberSteppers',
       type: 'boolean',
       description:
-        'Shows increment and decrement buttons at the end of the input on fine pointers. Hidden on coarse pointers (such as touch screens); text entry and keyboard stepping remain available. Holding a button with a mouse or a pen repeats the step and commits once, when the hold ends.',
+        'Shows increment and decrement buttons at the end of the input, under every pointer, touch screens included; text entry and keyboard stepping remain available. Holding a button with a mouse or a pen repeats the step and commits once, when the hold ends.',
       default: 'false',
     },
     {
@@ -514,7 +514,7 @@ export const docsZh = {
       name: 'hasNumberSteppers',
       type: 'boolean',
       description:
-        '在精细指针设备上于输入框末尾显示递增和递减按钮。粗指针设备（例如触摸屏）上隐藏按钮；仍可直接输入数值或使用键盘步进。',
+        '在输入框末尾显示递增和递减按钮，适用于所有指针设备，包括触摸屏；仍可直接输入数值或使用键盘步进。',
       default: 'false',
     },
     {
@@ -806,7 +806,7 @@ export const docsDense = {
     isWheelEnabled:
       'Allow focused wheel gestures to step value. Defaults to true.',
     hasNumberSteppers:
-      'Show increment + decrement buttons on fine pointers; hidden on coarse pointers. Defaults to false.',
+      'Show increment + decrement buttons under every pointer, touch included. Defaults to false.',
     units: 'Units suffix (e.g. "%" or "GB").',
     isIntegerOnly: 'Only allow integer values.',
     hasClear:
