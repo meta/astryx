@@ -126,8 +126,8 @@ The report reads only the local repository. It prints:
   cite or that the added lines route;
 - the global baseline claims that the linked components' review triggers route,
   read at the merge base;
-- the authored line count, with advice when the lines outside templates are
-  over the size guideline, and whether the change merges into the base;
+- the churn: the files, added lines and removed lines a person wrote, as an
+  observation, and whether the change merges into the base;
 - the findings for items i to l, each with its file and line, the rule, and
   the fix;
 - the checklist items that apply to this change, each with its reason.
@@ -194,8 +194,8 @@ CI's checks; it does not reproduce a reviewer's judgment.
 
 First apply the protocol above: one primary intent, no tagalongs, and
 specifications last. Then check each item that the report lists. Item d applies
-to every pull request. The report checks items i to l automatically and lists
-each finding at its file and line.
+to every pull request. The report checks items i to l automatically (item j
+in part, as it says) and lists each finding at its file and line.
 
 - **a. API delta.** A current record decides each added or changed row of the
   pull request's API delta, which the review bot posts at the start of its
@@ -257,22 +257,26 @@ each finding at its file and line.
   ([`architecture:knowledge-contracts`](../architecture/knowledge-contracts.md#dec-14--one-owner-approval-binds-a-pull-requests-spec-content)
   DEC-14). The description also reports `## Writing rubric results`
   ([Writing specification records](spec-writing.md)).
-- **h. Size (guideline).** Prefer pull requests under about 2,000 authored
-  lines, without lockfiles, snapshots, or generated files. A reviewer may
-  suggest a split when a smaller change would be easier to review. Size alone
-  is never a blocking finding. Templates under `packages/cli/assets/templates/`
-  may exceed this guideline, because each one is a complete example. For a
-  stacked pull request, pass `--base` the branch below it, so the count covers
-  only its own lines.
+- **h. Churn (observation).** The report shows the pull request's churn: the
+  files, added lines and removed lines a person wrote, without lockfiles,
+  snapshots, or generated files. When the review bot's summary notes show size,
+  they show this churn. In review, churn is an observation, never a finding, and
+  size alone is never a reason to split. A large churn is a smell: read the change for a
+  second intent or a tagalong, and split only for that. For a stacked pull
+  request, pass `--base` the branch below it, so the churn covers only its own
+  lines.
 - **i. Shared owners (automatic).** In Core source, an added resize observer,
   document or window listener, module-level warn-once set, or parent walk
   across shadow roots is a finding: call `observeResize`,
   `subscribeInput`, `useDevWarning`, or `parentAcrossShadow`
   ([`architecture:react-component-runtime`](../architecture/react-component-runtime.md#boundaries-and-invariants)
   INV16).
-- **j. Effects (automatic).** Interaction logic lives in callbacks, and no
-  Effect reacts to interaction state. These are findings: an added Effect with
-  no comment that names the system it syncs; an Effect that only copies props
+- **j. Every Effect the change adds.** For each `useEffect`, `useLayoutEffect`, `useInsertionEffect` or `useIsomorphicLayoutEffect` that a pull request adds in a Core or Lab source file, suggest the callback, ref callback or CSS route that removes it, and allow it only when no other way works (`architecture:react-component-runtime` INV2, INV3, INV3a, INV16). The owner, 2026-12-05 22:04 PT: "Tell codebunny it needs to review against all effects find suggestions that don’t need it and only allow it if there’s no other way read the spec"; and 23:40 PT: "Thats fine then the check should only cover new ones" The report lists this item for each Core or Lab source file whose diff adds a line that calls one of those four hooks by name and is not a `//` or `*` comment line; the reviewer finds an Effect called through an alias. Interaction logic lives in callbacks, and no Effect reacts to interaction state, so the report also finds these automatically: in Core and Lab source, an
+  added Effect in a component (a component file, a hook file's helper
+  component, or code outside every hook) and an added hook Effect without its
+  reason comment, as the `no-new-effects` CI check
+  (`.github/scripts/no-new-effects.mjs`) judges them; elsewhere, an added
+  Effect with no comment that names the system it syncs; an Effect that only copies props
   or state into other state; an Effect that only copies a value into a ref
   (keep a latest prop or callback with `useCommittedRef` or
   `useCommittedRefInto` from `packages/core/src/hooks/useCommittedRef.ts`); a

@@ -424,6 +424,8 @@ jobs:
         continue-on-error: true
         run: node scripts/api-report/cli.mjs --surface api-surface
 
+      # Kept 90 days: breaking-changeset also reads the surface of the commit
+      # the latest release was cut from, and a 0.x release can be weeks old.
       - name: Keep this commit's API surface for PR API changes
         if: hashFiles('api-surface/surface.json') != ''
         continue-on-error: true
@@ -431,7 +433,7 @@ jobs:
         with:
           name: api-surface-main-${{ needs.main-commit.outputs.sha }}
           path: api-surface/
-          retention-days: 14
+          retention-days: 90
 
       - name: Verify package exports
         run: node scripts/verify-exports.mjs

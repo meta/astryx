@@ -947,7 +947,7 @@ export async function discoverDoctorThemes(projectDir) {
 /**
  * Resolve one discovered theme's built module and stylesheets.
  * @param {import('../../foundation/discovery/theme-discovery.mjs').DiscoveredTheme} theme
- * @param {{cwd: string, ownerThemeCount: number}} options
+ * @param {{cwd: string, ownerThemeCount: number, sharedSlug?: boolean}} options
  */
 export function resolveDoctorThemeImports(theme, options) {
   return resolveThemeImports(theme, options);

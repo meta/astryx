@@ -55,7 +55,7 @@ import {
   isDisabledWithin,
   preferTabStops,
 } from '../hooks/focusableSelector';
-import {rtlStyles} from '../utils';
+import {rtlStyles} from '../utils/rtlStyles';
 import {useDevWarning} from '../hooks/useDevWarning';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {surfaceEdgeStyles} from './surfaceEdge.stylex';

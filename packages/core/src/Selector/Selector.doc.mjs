@@ -223,7 +223,7 @@ export const docs = {
       name: 'searchPlaceholder',
       type: 'string',
       description: 'Placeholder text for the search input.',
-      default: "'Search...'",
+      default: "'Search…'",
     },
     {
       name: 'emptyText',
@@ -243,12 +243,12 @@ export const docs = {
       name: 'placeholder',
       type: 'string',
       description: 'Placeholder text shown when no value is selected.',
-      default: "'Select...'",
+      default: "'Select…'",
     },
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size variant for the selector.',
+      description: 'Size variant for the selector. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
       default: "'md'",
     },
     {
