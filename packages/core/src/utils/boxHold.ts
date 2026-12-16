@@ -171,10 +171,13 @@ function endBoxWaits(): void {
   }
 }
 
+/** The one box hold: each box component installs this same object. */
+const BOX_HOLD = {start: holdBox, endWaits: endBoxWaits};
+
 /**
  * Installs the box hold into the shared press controller. A box component
  * calls it as its module loads, so a page with no box carries none of it.
  */
 export function registerBoxHold(): void {
-  installBoxHold({start: holdBox, endWaits: endBoxWaits});
+  installBoxHold(BOX_HOLD);
 }
