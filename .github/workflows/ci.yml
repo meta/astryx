@@ -8822,6 +8822,43 @@ jobs:
 
   # Release-time projection only: the existing owners above do all measurement.
   # A skipped owner or main drift must never look like passing release evidence.
+  # Report only (spec:AST-030 FR34): each entry's first-load growth since the
+  # last stable tag goes into this job's summary and artifact, and the release
+  # owner carries it into the release notes. The release-check join does not
+  # wait for this job, and it never fails the release.
+  release-first-load-report:
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      # The base is a release tag, and the last one sits on the old release
+      # branch, so the checkout takes every tag with full history.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
+
+      - name: Report first-load growth since the last stable tag
+        env:
+          RELEASE_VERSION: ${{ inputs['release-version'] }}
+        run: node scripts/release/first-load-report.mjs --release-version "$RELEASE_VERSION" --out first-load-report.md
+
+      - name: Upload the first-load report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: first-load-report-${{ github.sha }}
+          path: first-load-report.md
+          if-no-files-found: ignore
+          retention-days: 30
+
   release-check:
     needs:
       [

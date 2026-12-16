@@ -262,6 +262,8 @@ one pending load per module, caches a success, and resets after a failure.
   pull request whose shared module none of these pages reaches adds a page
   that imports a component that reaches it. Default behavior, CSS (`spec:AST-080` DEC-4 governs it),
   tests, stories, docs and generated files are outside this rule (DEC-5).
+  Release-level growth on these pages is reported per `spec:AST-030` FR34 and
+  never blocks; this per-pull-request limit is unchanged.
 
   Named entry: the shared theme lookup Spinner reads for a theme's `spinner`
   indicator (`Indicator/useThemeIndicator` through `theme/useTheme` and
