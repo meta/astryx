@@ -3,7 +3,7 @@
 /**
  * @file moved-guide-anchors.spec.ts
  * @input The production docsite's Data visualization overview, opened with
- *   the anchor of a section that moved to the Foundations page, and with an
+ *   the anchor of a section that moved to the Styling page, and with an
  *   anchor that did not move
  * @output Real-browser proof that a saved link to a moved guide's section on
  *   its old page opens that section on its new page, and that any other
@@ -16,12 +16,12 @@ import {expect, test} from '@playwright/test';
 
 const SECTION = 'choose-how-your-chart-renderer-reads-data-colors';
 
-test('a moved section anchor on the overview opens that section on the Foundations page', async ({
+test('a moved section anchor on the overview opens that section on the Styling page', async ({
   page,
 }) => {
   await page.goto(`/docs/visualization#${SECTION}`);
-  await page.waitForURL(`**/docs/visualization-foundations#${SECTION}`);
-  expect(new URL(page.url()).pathname).toBe('/docs/visualization-foundations');
+  await page.waitForURL(`**/docs/visualization-styling#${SECTION}`);
+  expect(new URL(page.url()).pathname).toBe('/docs/visualization-styling');
   expect(new URL(page.url()).hash).toBe(`#${SECTION}`);
   const heading = page.locator(`[id="${SECTION}"]`);
   await expect(heading).toBeInViewport();
@@ -39,4 +39,10 @@ test('an anchor that did not move stays on the overview', async ({page}) => {
   await page.waitForTimeout(1_000);
   expect(new URL(page.url()).pathname).toBe('/docs/visualization');
   expect(new URL(page.url()).hash).toBe('#overview');
+});
+
+test('the old Styling URL keeps its tab and section', async ({page}) => {
+  await page.goto('/docs/visualization-foundations?tab=tokens#sequential');
+  await page.waitForURL('**/docs/visualization-styling?tab=tokens#sequential');
+  await expect(page.locator('#sequential')).toBeInViewport();
 });

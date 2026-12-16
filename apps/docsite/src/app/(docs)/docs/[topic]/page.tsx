@@ -104,7 +104,7 @@ export default async function DocPage({
 
   const topic = docTopics.find(d => d.topic === slug);
   if (topic) {
-    if (topic.topic === 'visualization-foundations') {
+    if (topic.topic === 'visualization-styling') {
       return (
         <FoundationsDocView
           title={topic.title}

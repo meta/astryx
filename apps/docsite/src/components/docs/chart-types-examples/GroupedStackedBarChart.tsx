@@ -2,15 +2,9 @@
 
 'use client';
 
-import {
-  Chart,
-  ChartAxis,
-  ChartGrid,
-  ChartLegend,
-  bar,
-  useChartColors,
-} from '@astryxdesign/charts';
+import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
 import {VStack} from '@astryxdesign/core/Layout';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 
 const data = [
   {
@@ -37,36 +31,12 @@ const data = [
 ];
 
 export default function GroupedStackedBarChart() {
-  const colors = useChartColors();
-  const channelColors = colors.categorical(5);
-  const items = [
-    {
-      key: 'previousOnline',
-      label: '2025 Online',
-      color: colors.sequential.blue(5)[3],
-      stack: 'previous',
-    },
-    {
-      key: 'previousStore',
-      label: '2025 In store',
-      color: colors.sequential.pink(5)[3],
-      stack: 'previous',
-    },
-    {
-      key: 'online',
-      label: '2026 Online',
-      color: channelColors[0],
-      stack: 'current',
-    },
-    {
-      key: 'store',
-      label: '2026 In store',
-      color: channelColors[4],
-      stack: 'current',
-    },
-  ];
+  const online = `light-dark(${dataVars['--color-data-blue-4']}, ${dataVars['--color-data-blue-3']})`;
+  const store = `light-dark(${dataVars['--color-data-pink-5']}, ${dataVars['--color-data-pink-3']})`;
+  const previousOnline = `light-dark(${dataVars['--color-data-blue-3']}, ${dataVars['--color-data-blue-1']})`;
+  const previousStore = `light-dark(${dataVars['--color-data-categorical-pink']}, ${dataVars['--color-data-pink-1']})`;
   return (
-    <VStack gap={4} width="min(540px, calc(100vw - 88px))">
+    <VStack width="min(540px, calc(100vw - 88px))">
       <Chart
         title="Orders by channel and year"
         subtitle="Left: 2025 · Right: 2026"
@@ -81,12 +51,33 @@ export default function GroupedStackedBarChart() {
             <ChartAxis position="bottom" />
           </>
         }
-        series={items.map(({key, ...item}) =>
-          bar(key, {...item, group: 'years'}),
-        )}
-      />
-      <ChartLegend
-        items={items.map(({label, color}) => ({label, color, type: 'bar'}))}
+        legend
+        series={[
+          bar('previousOnline', {
+            label: '2025 Online',
+            group: 'years',
+            stack: 'previous',
+            color: previousOnline,
+          }),
+          bar('previousStore', {
+            label: '2025 In-store',
+            group: 'years',
+            stack: 'previous',
+            color: previousStore,
+          }),
+          bar('online', {
+            label: '2026 Online',
+            group: 'years',
+            stack: 'current',
+            color: online,
+          }),
+          bar('store', {
+            label: '2026 In-store',
+            group: 'years',
+            stack: 'current',
+            color: store,
+          }),
+        ]}
       />
     </VStack>
   );

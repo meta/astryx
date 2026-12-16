@@ -21,11 +21,14 @@ const domain: [number, number] = [0, 100];
 export default function OrdersHeatmap() {
   const {token} = useTheme();
   const colorRange = [
-    token('--color-data-blue-1'),
-    token('--color-data-blue-2'),
-    token('--color-data-blue-3'),
-    token('--color-data-blue-4'),
-    token('--color-data-blue-5'),
+    token('--color-data-yellow-1'),
+    token('--color-data-yellow-2'),
+    token('--color-data-orange-2'),
+    token('--color-data-orange-3'),
+    token('--color-data-categorical-orange'),
+    token('--color-data-orange-4'),
+    token('--color-data-red-4'),
+    token('--color-data-red-5'),
   ];
 
   return (

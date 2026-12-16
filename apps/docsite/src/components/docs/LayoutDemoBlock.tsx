@@ -48,6 +48,7 @@ export function LayoutDemoBlock({entry}: {entry: ExampleEntry}) {
           label="Example"
           isLabelHidden
           size="sm"
+          variant="ghost"
           width={160}
           options={lessons.map(option => ({...option}))}
           value={lesson}
@@ -136,7 +137,7 @@ function ChartDemo({
   entry,
   controls,
   children,
-}: DemoProps & {controls: ReactNode; children: ReactNode}) {
+}: DemoProps & {controls?: ReactNode; children: ReactNode}) {
   return (
     <ExampleBlock
       componentName="Chart"
@@ -148,20 +149,9 @@ function ChartDemo({
 }
 
 export function ProductSeriesDemoBlock({entry}: DemoProps) {
-  const [groupTail, setGroupTail] = useState(false);
   return (
-    <ChartDemo
-      entry={entry}
-      controls={
-        <Switch
-          label="Group lower-selling products"
-          labelPosition="start"
-          size="sm"
-          value={groupTail}
-          onChange={setGroupTail}
-        />
-      }>
-      <ProductSeries groupTail={groupTail} />
+    <ChartDemo entry={entry}>
+      <ProductSeries />
     </ChartDemo>
   );
 }

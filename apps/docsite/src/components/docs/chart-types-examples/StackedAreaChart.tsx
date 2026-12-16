@@ -53,7 +53,7 @@ export default function StackedAreaChart() {
         legend
         series={[
           area('online', {label: 'Online', stack: 'orders', opacity: 0.4}),
-          area('store', {label: 'In store', stack: 'orders', opacity: 0.4}),
+          area('store', {label: 'In-store', stack: 'orders', opacity: 0.4}),
         ]}
       />
     </VStack>

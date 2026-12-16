@@ -67,6 +67,11 @@ export const NESTED_PAGE_ALIASES = new Map([
   ['visualization/chart-types', ['visualization-chart-types-and-anatomy']],
 ]);
 
+// A website name can differ from the CLI namespace without changing CLI routes.
+const NESTED_PAGE_SLUGS = new Map([
+  ['visualization/foundations', 'visualization-styling'],
+]);
+
 /**
  * Pages the sidebar shows under another page, child slug to parent slug. The
  * child keeps its URL and moves into its parent's sidebar group. A nested
@@ -296,15 +301,18 @@ export function withoutResolvedTokens(sections) {
   }));
 }
 
-// Keep the overview’s site destinations here, while the authored docs use
-// typed links. Some guide links point into tabs or to subheadings.
+// Only the visualization overview has cross-links to tabbed sections and
+// subheadings that have no CLI guide of their own. Keep those destinations
+// here, while the authored docs use the typed CLI links.
 const OVERVIEW_GUIDE_HREFS = new Map(
   Object.entries({
     'Chart types': '/docs/visualization-chart-types',
     'Layout & interactions': '/docs/visualization-layout-and-interactions',
-    Styling: '/docs/visualization-foundations',
+    Styling: '/docs/visualization-styling',
     Accessibility: '/docs/visualization-accessibility',
     'Bar chart': '/docs/visualization-chart-types#bar-charts',
+    'Diverging bar chart':
+      '/docs/visualization-chart-types#example-diverging-bar-chart',
     'Stacked bar chart':
       '/docs/visualization-chart-types#bar-charts-stacked-bar-chart',
     'Grouped bar chart':
@@ -321,46 +329,244 @@ const OVERVIEW_GUIDE_HREFS = new Map(
     'Bars and a line on one y scale':
       '/docs/visualization-chart-types#combining-marks-bars-and-lines-on-one-y-scale',
     'Two aligned charts that share the x-axis':
-      '/docs/visualization-chart-types#combining-marks',
+      '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
     'Streaming line chart':
       '/docs/visualization-layout-and-interactions?tab=guidelines#states-live-and-updating-data',
     'assign colors that stay consistent':
-      '/docs/visualization-foundations?tab=implementation#assign-colors-to-series',
+      '/docs/visualization-styling?tab=implementation#assign-colors-to-series',
     'how to provide a text alternative':
       '/docs/visualization-layout-and-interactions?tab=guidelines#data-content-large-datasets-and-alternatives',
     'axis and gridline styling guidance':
-      '/docs/visualization-foundations?tab=guidelines#chart-styling-axes-and-gridlines',
+      '/docs/visualization-styling?tab=guidelines#chart-styling-axes-and-gridlines',
     'make room for labels':
       '/docs/visualization-layout-and-interactions?tab=guidelines#layout-responsiveness-labels-and-available-space',
     'how to style reference marks':
-      '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks',
+      '/docs/visualization-styling?tab=guidelines#chart-styling-chart-marks',
     'how to use sequential colors':
-      '/docs/visualization-foundations?tab=guidelines#color-sets-sequential',
+      '/docs/visualization-styling?tab=guidelines#color-sets-sequential',
     'legend styling guidance':
-      '/docs/visualization-foundations?tab=guidelines#chart-styling-legends',
+      '/docs/visualization-styling?tab=guidelines#chart-styling-legends',
     'hover styling guidance':
-      '/docs/visualization-foundations?tab=guidelines#chart-styling',
+      '/docs/visualization-styling?tab=guidelines#chart-styling',
     'how to style and label reference marks':
-      '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks',
+      '/docs/visualization-styling?tab=guidelines#chart-styling-chart-marks',
   }),
 );
 
-/** Convert the overview’s resolved doc links into reader-facing page links.
+// Reference guides may live on a tab rather than on a page of their own.
+const VISUALIZATION_LINK_LABELS = new Map([
+  ['visualization', 'Data visualization'],
+  ['visualization/chart-types', 'Chart types'],
+  ['visualization/layout-and-interactions', 'Layout & interactions'],
+  ['visualization/foundations', 'Styling'],
+  ['visualization/accessibility', 'Accessibility'],
+  ['visualization/references', 'Token reference'],
+  ['visualization/references/chart-categorical-colors', 'Categorical colors'],
+  ['visualization/references/chart-sequential-colors', 'Sequential colors'],
+  ['visualization/references/chart-diverging-colors', 'Diverging colors'],
+  ['visualization/foundations/chart-color-guidance', 'Styling'],
+  [
+    'visualization/foundations/data-colors-in-renderers',
+    'Renderer color setup',
+  ],
+  [
+    'visualization/layout-and-interactions/layout-and-interactions-about',
+    'Layout & interactions',
+  ],
+  [
+    'visualization/accessibility/chart-motion-and-display-modes',
+    'Motion and display modes',
+  ],
+]);
+
+/**
+ * Project resolved cross-references to the site's current page and tab.
  * @param {string} text
+ * @param {Record<string, string>} redirects
+ * @param {Set<string>} pageSlugs
  */
-export function visualizationOverviewLinks(text) {
+export function visualizationPageLinks(text, redirects, pageSlugs) {
+  /** @param {string} route */
+  const target = route => {
+    const slug = routeSlug(route);
+    const href =
+      redirects[slug] ?? (pageSlugs.has(slug) ? `/docs/${slug}` : null);
+    if (!href) return null;
+    if (route === 'visualization/foundations/data-colors-in-renderers') {
+      return '/docs/visualization-styling?tab=implementation#choose-how-your-chart-renderer-reads-data-colors';
+    }
+    return href;
+  };
+  const command =
+    '(?:astryx|npx @astryxdesign/cli) docs (visualization(?:/[\\w-]+)*)';
   return text
-    .replaceAll(
-      /\*\*([^*]+)\*\* \(see `astryx docs visualization\/[\w/-]+`\)/g,
-      (full, label) => {
-        const href = OVERVIEW_GUIDE_HREFS.get(label);
-        return href ? `[${label}](${href})` : full;
+    .replace(
+      new RegExp('\\*\\*([^*]+)\\*\\* \\(see `' + command + '`\\)', 'g'),
+      (match, label, route) => {
+        const href = OVERVIEW_GUIDE_HREFS.get(label) ?? target(route);
+        return href ? `[${label}](${href})` : match;
       },
     )
-    .replaceAll(
-      /\*\*([^*]+)\*\* \(see `astryx component Table`\)/g,
+    .replace(
+      /\*\*([^*]+)\*\* \(see `(?:astryx|npx @astryxdesign\/cli) component Table`\)/g,
       '[$1](/components/Table)',
+    )
+    .replace(
+      new RegExp('the text spacing values in `' + command + '`', 'g'),
+      (match, route) =>
+        route === 'visualization/accessibility/chart-motion-and-display-modes'
+          ? 'the text spacing values in [Zoom, reflow, and text settings](/docs/visualization-accessibility#zoom-reflow-and-text-settings)'
+          : match,
+    )
+    .replace(new RegExp('`' + command + '`', 'g'), (match, route) => {
+      const href = target(route);
+      const label = VISUALIZATION_LINK_LABELS.get(route);
+      return label && href ? `[${label}](${href})` : match;
+    });
+}
+
+const STYLING_GUIDELINES = '/docs/visualization-styling?tab=guidelines';
+const STYLING_IMPLEMENTATION = '/docs/visualization-styling?tab=implementation';
+
+const RENDERER_SECTION_LINKS = new Map([
+  ['Color SVG charts with dataVars', 'color-svg-charts-with-datavars'],
+  [
+    'Color SVG charts with raw CSS variables and prebuilt CSS',
+    'color-svg-charts-with-raw-css-variables-and-prebuilt-css',
+  ],
+  [
+    'Color Canvas charts in light and dark mode',
+    'color-canvas-charts-in-light-and-dark-mode',
+  ],
+  [
+    'Give configuration-driven renderers resolved colors',
+    'give-configuration-driven-renderers-resolved-colors',
+  ],
+]);
+
+/** Link the section names the CLI describes in prose without web routes.
+ * @param {string} text
+ */
+export function visualizationStylingLinks(text) {
+  return text
+    .replaceAll(
+      '`tokens-data`',
+      '[Data Visualization Tokens](/docs/tokens#data-visualization-tokens)',
+    )
+    .replaceAll(
+      '`styling-overview`',
+      '[Styling overview](/docs/styling-overview)',
+    )
+    .replaceAll(
+      '`non-css-processing`',
+      '[Non-CSS Processing](/docs/styling-libraries#non-css-processing)',
+    )
+    .replaceAll(
+      '`author-a-theme`',
+      '[Custom themes](/docs/theme#custom-themes)',
+    )
+    .replaceAll(
+      '`data-colors-in-renderers`',
+      `[Renderer color setup](${STYLING_IMPLEMENTATION}#choose-how-your-chart-renderer-reads-data-colors)`,
+    )
+    .replace(
+      'the Style a Recharts chart with theme tokens example',
+      `the [Build a themed Recharts bar chart example](${STYLING_IMPLEMENTATION}#style-a-recharts-chart-with-theme-tokens-build-a-themed-recharts-bar-chart)`,
+    )
+    .replace(
+      /\b(categorical|sequential|diverging) colors: \[\w+ colors\]\((\/docs\/visualization-styling\?tab=tokens#\1)\)/g,
+      '[$1 colors]($2)',
+    )
+    .replace(
+      'yellow–orange–red multi-hue ramp in [Sequential colors](/docs/visualization-styling?tab=tokens#sequential)',
+      '[yellow–orange–red multi-hue ramp](/docs/visualization-styling?tab=tokens#sequential-yellow-orange-red)',
+    )
+    .replaceAll(
+      'Use your own colors, in this guide,',
+      `[Use your own colors](${STYLING_IMPLEMENTATION}#use-your-own-colors)`,
+    )
+    .replaceAll(
+      'Assign colors to numeric ranges, in this guide',
+      `[Assign colors to numeric ranges](${STYLING_IMPLEMENTATION}#assign-colors-to-numeric-ranges)`,
+    )
+    .replaceAll(
+      'Typography, under Chart styling',
+      `[Typography](${STYLING_GUIDELINES}#chart-styling-typography)`,
+    )
+    .replaceAll(
+      'Corner radius limits, under Chart styling',
+      `[Corner radius limits](${STYLING_GUIDELINES}#chart-styling-corner-radius-limits)`,
+    )
+    .replaceAll(
+      'Style a Recharts chart with theme tokens, in this guide,',
+      `[Style a Recharts chart with theme tokens](${STYLING_IMPLEMENTATION}#style-a-recharts-chart-with-theme-tokens)`,
+    )
+    .replaceAll(
+      'Chart styling, in this guide:',
+      `[Chart styling](${STYLING_GUIDELINES}#chart-styling):`,
+    )
+    .replace(
+      'See Color sets and Chart styling in [Styling](/docs/visualization-styling#use-theme-colors-in-charts)',
+      `See [Color sets](${STYLING_GUIDELINES}#color-sets) and [Chart styling](${STYLING_GUIDELINES}#chart-styling)`,
+    )
+    .replace(
+      'in the renderer guide.',
+      `in [Give configuration-driven renderers resolved colors](${STYLING_IMPLEMENTATION}#give-configuration-driven-renderers-resolved-colors).`,
+    )
+    .replace(
+      'Data content in [Layout & interactions](/docs/visualization-layout-and-interactions#layout-responsiveness)',
+      '[Data content](/docs/visualization-layout-and-interactions?tab=guidelines#data-content) in Layout & interactions',
     );
+}
+
+/** @param {any[]} sections */
+export function linkVisualizationSectionTables(sections) {
+  const choices = new Set(['Categorical', 'Sequential', 'Diverging']);
+  return sections.map(section => {
+    if (
+      section.id !== 'guidelines-color-sets' &&
+      section.id !== 'choose-a-path'
+    ) {
+      return section;
+    }
+    return {
+      ...section,
+      content: section.content.map(block => {
+        if (block.type !== 'table') return block;
+        if (
+          section.id === 'guidelines-color-sets' &&
+          block.headers.length === 2 &&
+          block.headers[1] === 'Use'
+        ) {
+          return {
+            ...block,
+            rows: block.rows.map(([question, label]) => [
+              question,
+              choices.has(label)
+                ? `[${label}](#color-sets-${label.toLowerCase()})`
+                : label,
+            ]),
+          };
+        }
+        if (section.id === 'choose-a-path' && block.headers[2] === 'Section') {
+          return {
+            ...block,
+            rows: block.rows.map(([model, approach, label]) => {
+              const anchor = RENDERER_SECTION_LINKS.get(label);
+              return [
+                model,
+                approach,
+                anchor
+                  ? `[${label}](${STYLING_IMPLEMENTATION}#${anchor})`
+                  : label,
+              ];
+            }),
+          };
+        }
+        return block;
+      }),
+    };
+  });
 }
 
 /**
@@ -532,7 +738,7 @@ export async function rootNamespacePages(readDocs, root, options = {}) {
   const nested = [];
   for (const [sidebarOrder, route] of nestedRoutes.entries()) {
     const page = await namespacePage(readDocs, route, {
-      slug: routeSlug(route),
+      slug: NESTED_PAGE_SLUGS.get(route) ?? routeSlug(route),
       aliases: NESTED_PAGE_ALIASES.get(route) ?? [],
     });
     if (!page) continue;
@@ -613,7 +819,7 @@ export function mergeFlatTopics(topics) {
 
 /** Project the CLI token guides into the Styling page. */
 export function mergeVisualizationTokenReference(pages, redirects) {
-  const host = pages.find(page => page.topic === 'visualization-foundations');
+  const host = pages.find(page => page.topic === 'visualization-styling');
   const reference = pages.find(
     page => page.topic === 'visualization-references',
   );
@@ -624,8 +830,8 @@ export function mergeVisualizationTokenReference(pages, redirects) {
   )
     return {pages, redirects};
   const referenceColorTarget =
-    '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks';
-  const destination = '/docs/visualization-foundations?tab=tokens';
+    '/docs/visualization-styling?tab=guidelines#chart-styling-chart-marks';
+  const destination = '/docs/visualization-styling?tab=tokens';
   const moved = {
     ...redirects,
     'visualization-references': destination,
@@ -647,7 +853,7 @@ export function mergeVisualizationTokenReference(pages, redirects) {
     ['annotations', 'annotations'],
   ]) {
     moved[`visualization-references-chart-${guide}-tokens`] =
-      `/docs/visualization-foundations?tab=guidelines#chart-styling-${anchor}`;
+      `/docs/visualization-styling?tab=guidelines#chart-styling-${anchor}`;
   }
   const sections = reference.sections.map(section => ({
     ...section,

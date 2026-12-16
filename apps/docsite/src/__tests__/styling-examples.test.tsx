@@ -4,7 +4,7 @@
 
 /**
  * @input The live Styling chart and the authored guide snippets.
- * @output Coverage for chart geometry, budget comparison, and map inspection.
+ * @output Coverage for candlestick geometry, exact values, and Code tab parity.
  * @position Docsite Styling regression tests.
  */
 
@@ -19,6 +19,7 @@ import SharePriceCandlestick from '../components/docs/foundations-examples/Share
 import StoreSalesMap from '../components/docs/foundations-examples/StoreSalesMap';
 import ChartStyling from '../components/docs/foundations-examples/ChartStyling';
 import DivergingTarget from '../components/docs/foundations-examples/DivergingTarget';
+import {docs as guidance} from '../../../../packages/cli/assets/docs/tree/chart-color-guidance.doc.mjs';
 import {docs as sequential} from '../../../../packages/cli/assets/docs/tree/chart-sequential-colors.doc.mjs';
 
 vi.mock('@stylexjs/stylex', () => ({
@@ -146,6 +147,27 @@ it('draws the four quarterly points and a distinct dashed 12% target', () => {
   expect(points).toHaveLength(4);
   expect(target).toHaveAttribute('stroke-dasharray', '6 3');
   expect(screen.getAllByText('Example target: 12%').length).toBeGreaterThan(0);
+});
+
+it.each([
+  ['Daily share prices', 'SharePriceCandlestick'],
+  ['Online orders by day and time of day', 'Heatmap'],
+  ['Chart styling in practice', 'ChartStyling'],
+] as const)('shows the live source in the Code tab for %s', (label, file) => {
+  const code = guidance.sections
+    .flatMap(section => section.content)
+    .find(block => block.type === 'code' && block.label === label);
+  const snippet = code && 'code' in code ? code.code : undefined;
+  const source = readFileSync(
+    resolve(__dirname, `../components/docs/foundations-examples/${file}.tsx`),
+    'utf8',
+  );
+  expect(snippet).toBe(
+    source
+      .slice(source.indexOf("'use client';"))
+      .replace(/\n\/\*\*[\s\S]*?\*\/\n/, '')
+      .trim(),
+  );
 });
 
 it.each([320, 480])(

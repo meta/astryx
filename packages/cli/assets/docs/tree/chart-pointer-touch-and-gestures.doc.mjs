@@ -67,7 +67,7 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            "Spacing: a 24 CSS pixel diameter circle centered on the bounding box of each undersized target doesn't intersect another target or another undersized target's circle.",
+            "Spacing: a circle 24 CSS pixels in diameter, centered on the bounding box of each undersized target, doesn't intersect another target or another undersized target's circle.",
             'Equivalent: a different control on the same page that meets this criterion does the same thing.',
             'Inline: the target is in a sentence, or the line height of the text around it limits its size.',
             "User agent control: the browser sets the target's size, and you don't change it.",

@@ -132,7 +132,7 @@ describe('route resolution', () => {
         'visualization',
         'visualization-accessibility',
         'visualization-chart-types',
-        'visualization-foundations',
+        'visualization-styling',
         'visualization-layout-and-interactions',
         'working-with-ai',
       ].sort(),
@@ -159,7 +159,7 @@ describe('route resolution', () => {
     const subpages = [
       ['visualization-chart-types', 'Chart types'],
       ['visualization-layout-and-interactions', 'Layout & interactions'],
-      ['visualization-foundations', 'Styling'],
+      ['visualization-styling', 'Styling'],
       ['visualization-accessibility', 'Accessibility'],
     ];
     for (const [slug, title] of subpages) {
@@ -207,7 +207,7 @@ describe('route resolution', () => {
       'Title',
       'Subtitle',
       'Axes',
-      'Grid lines',
+      'Gridlines',
       'Legend',
       'Tooltip',
       'Annotation',
@@ -243,8 +243,7 @@ describe('route resolution', () => {
 
   it('puts the palettes and semantic examples in the Styling Tokens tab', () => {
     expect(pageBySlug.has('visualization-references')).toBe(false);
-    const sections =
-      pageBySlug.get('visualization-foundations')?.sections ?? [];
+    const sections = pageBySlug.get('visualization-styling')?.sections ?? [];
     expect(
       sections
         .filter(section => section.id?.startsWith('tokens-'))
@@ -287,7 +286,7 @@ describe('route resolution', () => {
       '{@swatch --color-data-yellow-4 light}',
       '{@swatch --color-data-yellow-4 dark}',
     ]);
-    const target = '/docs/visualization-foundations?tab=tokens';
+    const target = '/docs/visualization-styling?tab=tokens';
     expect(docRedirects['visualization-references']).toBe(target);
     for (const id of ['categorical', 'sequential', 'diverging', 'semantic']) {
       expect(
@@ -297,7 +296,7 @@ describe('route resolution', () => {
     expect(
       docRedirects['visualization-references-chart-reference-colors'],
     ).toBe(
-      '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks',
+      '/docs/visualization-styling?tab=guidelines#chart-styling-chart-marks',
     );
     const referenceSwatch = (
       block: (typeof sections)[number]['content'][number],
@@ -339,7 +338,7 @@ describe('route resolution', () => {
         ),
     ).toBe(false);
     expect(docRedirects['visualization-references-chart-marks-tokens']).toBe(
-      '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks',
+      '/docs/visualization-styling?tab=guidelines#chart-styling-chart-marks',
     );
   });
 
@@ -405,7 +404,7 @@ describe('route resolution', () => {
       ).toBe(true);
     }
     expect(hrefs).toContain(
-      '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks',
+      '/docs/visualization-styling?tab=guidelines#chart-styling-chart-marks',
     );
     expect(hrefs).toContain(
       '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
@@ -466,13 +465,17 @@ describe('route resolution', () => {
   });
 
   it('opens the data-colors guide on the Foundations page, from its old slug too', () => {
-    const foundations = pageBySlug.get('visualization-foundations');
+    const foundations = pageBySlug.get('visualization-styling');
+    expect(docRedirects['visualization-foundations']).toBe(
+      '/docs/visualization-styling',
+    );
+    expect(pageBySlug.has('visualization-foundations')).toBe(false);
     expect(foundations?.sections.map(section => section.title)).toContain(
       'Choose how your chart renderer reads data colors',
     );
     const ids = buildOutline(foundations?.sections ?? []).sectionIds;
     const target =
-      '/docs/visualization-foundations#choose-how-your-chart-renderer-reads-data-colors';
+      '/docs/visualization-styling#choose-how-your-chart-renderer-reads-data-colors';
     expect(ids).toContain('choose-how-your-chart-renderer-reads-data-colors');
     expect(
       docRedirects['visualization-foundations-data-colors-in-renderers'],
@@ -495,7 +498,7 @@ describe('route resolution', () => {
         .replace(/^-+|-+$/g, '');
       expect(ids).toContain(anchor);
       expect(moved[anchor], anchor).toBe(
-        `/docs/visualization-foundations#${anchor}`,
+        `/docs/visualization-styling#${anchor}`,
       );
     }
     const guideAnchors = buildOutline(

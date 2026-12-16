@@ -80,7 +80,9 @@ function FoundationsTabs({
     ? 'chart-styling-chart-marks'
     : savedHash === 'color-sets-spectrum'
       ? 'color-sets-multi-hue-ramps'
-      : undefined;
+      : savedHash === 'color-sets-heatmap'
+        ? 'color-sets-online-orders-by-day-and-time-of-day'
+        : undefined;
   const stylingHash = legacyHash ?? `chart-styling-${savedHash}`;
   const hash =
     requested === 'tokens' &&

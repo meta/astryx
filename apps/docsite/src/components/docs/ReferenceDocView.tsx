@@ -297,7 +297,7 @@ export function ReferenceDocView({
                       anchorId: 'compare-related-charts',
                       name: block.label,
                       description:
-                        'The West and East charts share a 0–600 request scale and the same weeks. Response time uses a separate 0–200 millisecond scale. The data is illustrative.',
+                        'The West and East charts share a scale from 0 to 600 requests and the same weeks. Response time uses a separate scale from 0 to 200 milliseconds. The data is illustrative.',
                       source: block.code ?? '',
                       registryItemPath: null,
                       load: loadRelatedCharts,
@@ -318,7 +318,7 @@ export function ReferenceDocView({
                       anchorId: 'keep-product-series-consistent',
                       name: block.label,
                       description:
-                        'Compare all 10 products with the grouped view. Grouping seven smaller products into Other leaves four lines, without changing the scale or the colors of the three leading products.',
+                        'The chart shows the three top-selling products and groups the other seven into one line. The leading products keep their colors and the chart keeps the same scale.',
                       source: block.code ?? '',
                       registryItemPath: null,
                       load: loadProductSeries,
