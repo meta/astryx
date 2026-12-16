@@ -932,9 +932,12 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   a pen's long press, a right click, and Shift+F10 or the context-menu key. It
   makes one request per gesture, names the input that made it, and keeps the
   browser's own menu closed. A hold loses to a claim another recognizer made
-  first. The headless context menu (`spec:AST-107` FR8) makes its request
-  through it, and ContextMenu through that menu (`component:ContextMenu`
-  FR10). One module keeps these rules the same in every menu. The
+  first. The context menu hook (`spec:AST-107` FR8), which ContextMenu is
+  built on (`component:ContextMenu` FR10), takes a right click and the keys
+  from the element's own `contextmenu` event and a long press from
+  `useLongPress`, so a page that renders ContextMenu loads no gesture module.
+  The module and the hook share one record of answered requests
+  (`gestures/answeredRequests.ts`), so nested menus answer a request once. The
   press model has a fine-pointer profile with no delay (FR11); and with a
   mouse, a trackpad, or a pen where the primary pointer is fine a reorder
   starts on a drag from its handle without a hold, while a pen where the

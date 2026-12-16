@@ -215,11 +215,11 @@ onSettle}) → {settleTo(index), destroy}`, and `createAnimator(element) →
 
 - **FR8 — A headless context menu.** `useContextMenu({items | menuContent, label?,
 isDisabled?, onOpenChange?, presentation?}) → {triggerProps, anchor, menu, isOpen,
-open(at?), close()}` gives any element a context menu without a wrapper:
+open(at?), close(), isSheetUnavailable}` gives any element a context menu without a wrapper:
   `triggerProps`, spread on the element, open the menu on the element's
   context request (a right click, Shift+F10, the context-menu key, or a long
   press); `open` opens it at `at` when given, or at the element; `anchor`
-  goes inside the element, and `menu` renders in the caller's tree, so
+  goes inside the element, at any depth, and `menu` renders in the caller's tree, so
   `menuContent` reads the caller's contexts; `label` names the menu,
   `isDisabled` keeps it from opening, and the shared options mean what
   `component:ContextMenu`'s props of the same names mean; its menu follows the
@@ -227,7 +227,10 @@ open(at?), close()}` gives any element a context menu without a wrapper:
   move between rows, Home and End jump to the ends, Escape closes, a press
   outside the menu closes it (skipping the compatibility mouse events a
   finger's press sends; under a finger, as `spec:AST-094` FR32, FR33 and FR35
-  say), and focus returns to the element on close. FR6's factory layer does
+  say), and focus returns to the element on close, or, when the element
+  takes no focus, to the element focused before the menu opened;
+  `isSheetUnavailable` is true after the touch sheet fails to load, when the
+  next right click or long press is the browser's own. FR6's factory layer does
   not apply: a menu's content is React, so the hook is the lower layer, and
   `component:ContextMenu` is built on it (FR7): one API at two layers
   (`architecture:public-component-api` INV21).
@@ -303,11 +306,13 @@ Rejected: hooks only, and components that bypass the public layer.
 A row in a list, a card, or any element a product owns needs a context menu
 without a wrapper element that breaks its markup, so the menu is a public
 hook that the element itself takes, and `<ContextMenu>` is built on the same
-hook. The owner dropped the framework-free factory on 2026-12-16: a menu's
-content is React, and a factory would render it in a second React root, out of
-the caller's contexts.
+hook.
 
 Rejected: a context menu reachable only through the `<ContextMenu>` wrapper.
+
+Rejected: a framework-free factory under the hook. A menu's content is React,
+and a factory renders it in a second React root, out of the caller's
+contexts.
 
 ### DEC-4 — Edge behaviors of the public animator and pan gesture
 

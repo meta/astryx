@@ -123,7 +123,7 @@ export const docs = {
       name: 'anchor',
       type: 'ReactElement',
       description:
-        "The menu's 1px anchor, which marks the point it opens at. Render it as a child of the element. It sits absolutely in the element's nearest positioned box.",
+        "The menu's 1px anchor, which marks the point it opens at. Render it inside the element, at any depth. It sits absolutely in its nearest positioned box.",
     },
     {
       name: 'menu',
@@ -147,6 +147,12 @@ export const docs = {
       type: '() => void',
       description: 'Closes the menu.',
     },
+    {
+      name: 'isSheetUnavailable',
+      type: 'boolean',
+      description:
+        "Whether the menu's touch sheet failed to load. The next right click or long press is then the browser's own, so drop `-webkit-touch-callout: none` from the element while it is true, as ContextMenu does.",
+    },
   ],
   usage: {
     description:
@@ -155,7 +161,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          "Style the element with `user-select: none` and `-webkit-touch-callout: none`, as ContextMenu's trigger is, so a long press shows no text selection or iOS callout beside the menu.",
+          "Style the element with `user-select: none`, and with `-webkit-touch-callout: none` unless `isSheetUnavailable` is true, as ContextMenu's trigger is, so a long press shows no text selection or iOS callout beside the menu.",
       },
       {
         guidance: true,
@@ -214,20 +220,22 @@ export const docsDense = {
   },
   returnDescriptions: {
     triggerProps: 'Spread on the element that owns the menu.',
-    anchor: 'Render as a child of the element.',
+    anchor: 'Render inside the element.',
     menu: 'Render in the same component.',
     isOpen: 'Whether the menu is open.',
     open: '(at?) => void.',
     close: '() => void.',
+    isSheetUnavailable:
+      'The sheet failed to load; the next long press is the browser\u2019s.',
   },
   usage: {
     description:
-      "ContextMenu's engine: spread triggerProps on your element, render anchor inside it and menu beside it.",
+      "ContextMenu's engine: spread triggerProps on your element, render anchor inside it and menu in the same component.",
     bestPractices: [
       {
         guidance: true,
         description:
-          'Give the element user-select: none and -webkit-touch-callout: none.',
+          'Give the element user-select: none, and -webkit-touch-callout: none unless isSheetUnavailable.',
       },
       {guidance: true, description: 'Keep each action reachable another way.'},
       {guidance: false, description: 'Put two menus on one element.'},

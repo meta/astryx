@@ -36,6 +36,7 @@ let controls: {
   open: (at?: {x: number; y: number}) => void;
   close: () => void;
   isOpen: boolean;
+  isSheetUnavailable: boolean;
 };
 
 function Row(props: UseContextMenuOptions) {
@@ -175,6 +176,23 @@ function Server() {
   );
 }
 
+function DisabledRowInRegion() {
+  const menu = useContextMenu({
+    label: 'Row',
+    isDisabled: true,
+    items: [{label: 'A'}],
+  });
+  return (
+    <ContextMenu label="Region" items={[{label: 'B'}]}>
+      <div {...menu.triggerProps} data-testid="row">
+        Row
+        {menu.anchor}
+      </div>
+      {menu.menu}
+    </ContextMenu>
+  );
+}
+
 describe('useContextMenu', () => {
   it('opens on a right click on its element, and a choice runs and closes the menu', () => {
     const onArchive = vi.fn();
@@ -281,6 +299,53 @@ describe('useContextMenu', () => {
     });
     expect(isShowing('Row')).toBe(true);
     expect(isShowing('Region')).toBe(false);
+  });
+
+  it('a held finger on a disabled row inside a ContextMenu opens the region’s menu', () => {
+    vi.useFakeTimers();
+    render(<DisabledRowInRegion />);
+    fireEvent.touchStart(screen.getByTestId('row'), {
+      touches: [{clientX: 20, clientY: 20}],
+    });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(isShowing('Row')).toBe(false);
+    expect(isShowing('Region')).toBe(true);
+  });
+
+  it('returns focus to its element on close, though focus was elsewhere when it opened', () => {
+    render(
+      <>
+        <button type="button">Elsewhere</button>
+        <Row label="Row" items={[{label: 'A'}]} />
+      </>,
+    );
+    screen.getByRole('button', {name: 'Elsewhere'}).focus();
+    rightClick(screen.getByTestId('row'));
+    fireEvent.keyDown(document, {key: 'Escape'});
+    expect(screen.getByTestId('row')).toHaveFocus();
+  });
+
+  it('returns focus to what had it before, when its element takes no focus', () => {
+    render(
+      <>
+        <button type="button">Elsewhere</button>
+        <ContextMenu label="Plain" items={[{label: 'A'}]}>
+          <p data-testid="plain">Plain trigger</p>
+        </ContextMenu>
+      </>,
+    );
+    const elsewhere = screen.getByRole('button', {name: 'Elsewhere'});
+    elsewhere.focus();
+    rightClick(screen.getByTestId('plain'));
+    fireEvent.keyDown(document, {key: 'Escape'});
+    expect(elsewhere).toHaveFocus();
+  });
+
+  it('reports no unavailable sheet at rest', () => {
+    render(<Row label="Row" items={[{label: 'A'}]} />);
+    expect(controls.isSheetUnavailable).toBe(false);
   });
 
   it('a right click inside a menu rendered inside its element neither moves nor reopens it', () => {

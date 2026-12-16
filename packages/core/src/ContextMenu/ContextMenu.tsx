@@ -105,7 +105,7 @@ import type {
 } from '../DropdownMenu/DropdownMenu';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
-import {contextMenuClaims} from './contextMenuClaims';
+import {answeredRequests} from '../gestures/answeredRequests';
 import {
   useAdaptivePresentation,
   type AdaptivePresentation,
@@ -347,7 +347,7 @@ export interface UseContextMenuResult {
     onTouchEnd: (event: React.TouchEvent<HTMLElement>) => void;
     onTouchCancel: (event: React.TouchEvent<HTMLElement>) => void;
   };
-  /** The menu's 1px anchor: render it as a direct child of the trigger. */
+  /** The menu's 1px anchor: render it inside the trigger. */
   anchor: React.JSX.Element;
   /** The menu itself: render it anywhere in the same tree. */
   menu: ReactNode;
@@ -357,16 +357,13 @@ export interface UseContextMenuResult {
   open: (at?: {x: number; y: number}) => void;
   /** Closes the menu. */
   close: () => void;
-}
-
-/**
- * @internal What the engine gives ContextMenu: what useContextMenu returns,
- * and whether a sheet that failed to load leaves the next long press to the
- * browser, which then shows its callout on the trigger.
- */
-export type ContextMenuEngine = UseContextMenuResult & {
+  /**
+   * Whether the menu's touch sheet failed to load. The next right click or
+   * long press is then the browser's own, so let the trigger show the iOS
+   * callout (drop `-webkit-touch-callout: none`), as ContextMenu does.
+   */
   isSheetUnavailable: boolean;
-};
+}
 
 // =============================================================================
 // ContextMenu
@@ -459,7 +456,7 @@ export function useContextMenuEngine({
   onTouchEnd: onTouchEndProp,
   onTouchCancel: onTouchCancelProp,
   ...domProps
-}: UseContextMenuOptions): ContextMenuEngine {
+}: UseContextMenuOptions): UseContextMenuResult {
   const t = useComponentTranslator();
   const label = labelFromProps ?? t('@astryx.contextMenu.label');
   const backLabel = t('@astryx.dropdownMenu.back');
@@ -488,9 +485,13 @@ export function useContextMenuEngine({
   const positionRef = useRef({x: 0, y: 0});
   const cursorAnchorRef = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLElement>(null);
-  // Element focused before the menu opened, restored when it closes so focus
-  // does not fall to <body> after Escape or outside-click dismissal.
-  const triggerFocusRef = useRef<HTMLElement | null>(null);
+  // The trigger and the element focused before the menu opened. Focus returns
+  // to the trigger when the menu closes, or to that element when it sits
+  // inside the trigger or the trigger takes no focus, so it does not fall to
+  // <body> after Escape or outside-click dismissal.
+  const triggerFocusRef = useRef<
+    [trigger: HTMLElement | null, before: HTMLElement | null] | null
+  >(null);
   // The gesture of the finger press that opened the menu (`Layer/
   // gestureCounter`), null when a mouse or the keyboard opened it: the
   // browser's compatibility mouse events for that same press are not presses
@@ -542,12 +543,12 @@ export function useContextMenuEngine({
     onHide: useCallback(() => {
       setIsOpen(false);
       onOpenChange?.(false);
-      // Restore focus to the element that was focused before opening, also
-      // in a shadow root, which `document.contains` does not see into.
-      const toRestore = triggerFocusRef.current;
+      const [trigger, before] = triggerFocusRef.current ?? [];
       triggerFocusRef.current = null;
-      if (toRestore?.isConnected) {
-        toRestore.focus();
+      const target = before && trigger?.contains(before) ? before : trigger;
+      target?.focus();
+      if (document.activeElement !== target) {
+        before?.focus();
       }
     }, [onOpenChange]),
     onShow: useCallback(() => {
@@ -749,12 +750,10 @@ export function useContextMenuEngine({
         anchorEl.style.left = `${x}px`;
         anchorEl.style.top = `${y}px`;
       }
-      // Remember the element focused before opening so we can restore it on
-      // close (Escape or outside-click), instead of dropping focus to <body>.
-      triggerFocusRef.current =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : focusEl;
+      triggerFocusRef.current = [
+        focusEl,
+        document.activeElement as HTMLElement | null,
+      ];
       if (usesBottomSheet) {
         updateOpenState(true);
       } else {
@@ -819,7 +818,7 @@ export function useContextMenuEngine({
   const handleContextMenu = useCallback(
     (e: React.MouseEvent) => {
       // A menu inside the trigger answered this request already.
-      if (isDisabled || contextMenuClaims.has(e.nativeEvent)) {
+      if (isDisabled || answeredRequests.has(e.nativeEvent)) {
         return;
       }
       // The browser takes this press. A long press still pending on the same
@@ -831,7 +830,7 @@ export function useContextMenuEngine({
       }
       e.preventDefault();
       // A menu around the trigger leaves this request to this menu.
-      contextMenuClaims.add(e.nativeEvent);
+      answeredRequests.add(e.nativeEvent);
       const rect = getAnchorBaseRect();
       // A keyboard-initiated contextmenu (Shift+F10 / the Menu key) fires a
       // `contextmenu` event whose coordinates are (0, 0) in several browsers.
@@ -884,14 +883,17 @@ export function useContextMenuEngine({
     (event: React.TouchEvent<HTMLElement>) => {
       isHandedPressHeldRef.current = false;
       // A menu inside the trigger owns a hold that starts on it.
-      if (!contextMenuClaims.has(event.nativeEvent)) {
+      if (!answeredRequests.has(event.nativeEvent)) {
         handleLongPressTouchStart(event);
-        // A menu around this trigger leaves this hold to this menu.
-        contextMenuClaims.add(event.nativeEvent);
+        // A menu around this trigger leaves this hold to this menu. A
+        // disabled menu takes no hold, so the menu around it opens.
+        if (!isDisabled) {
+          answeredRequests.add(event.nativeEvent);
+        }
       }
       onTouchStartProp?.(event);
     },
-    [handleLongPressTouchStart, onTouchStartProp],
+    [handleLongPressTouchStart, onTouchStartProp, isDisabled],
   );
   const handleTriggerTouchMove = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {

@@ -3,17 +3,16 @@
 /**
  * @file ListItemContextMenu.test.tsx
  * @input vitest (jsdom), a List whose rows take useContextMenu's trigger
- *   props, and the same List with ContextMenu around each row
+ *   props
  * @output Checks a row menu on a ListItem: it opens from the row's own `li`,
  *   so the list keeps `ul > li` with no wrapper, and a right click opens the
- *   row's menu. The ContextMenu wrapper's `ul > div > li` is the control that
- *   shows the check finds a wrapper.
+ *   row's menu. ContextMenu.test.tsx has the control: ContextMenu's wrapper
+ *   puts a `div` between the list and its row.
  * @position Testing for List.tsx and ListItem.tsx with useContextMenu
  */
 
 import {act, render} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {ContextMenu} from '../../ContextMenu/ContextMenu';
 import {useContextMenu} from '../../ContextMenu/useContextMenu';
 import {List} from '../List';
 import {ListItem} from '../ListItem';
@@ -104,25 +103,5 @@ describe('a row menu on a ListItem (useContextMenu)', () => {
       '[role="menu"][aria-label="Actions for Sent"]',
     );
     expect(menu?.closest('[popover]')?.hasAttribute('popover-open')).toBe(true);
-  });
-
-  it('control: ContextMenu around a ListItem puts a wrapper between the list and its row', () => {
-    const {container} = render(
-      <List hasDividers>
-        {LABELS.map(label => (
-          <ContextMenu key={label} items={[{label: 'Archive'}]}>
-            <ListItem label={label} />
-          </ContextMenu>
-        ))}
-      </List>,
-    );
-    const list = listOf(container);
-    expect(
-      Array.from(list.children).filter(child => child.tagName !== 'LI'),
-    ).not.toHaveLength(0);
-    expect(list.querySelectorAll(':scope > li')).toHaveLength(0);
-    expect(list.querySelectorAll(':scope > div > li')).toHaveLength(
-      LABELS.length,
-    );
   });
 });

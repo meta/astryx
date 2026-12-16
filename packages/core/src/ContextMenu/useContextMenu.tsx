@@ -25,13 +25,12 @@ export type {UseContextMenuOptions, UseContextMenuResult};
 
 /**
  * ContextMenu's behavior on an element you render: spread `triggerProps` on
- * it, render `anchor` as its direct child, and render `menu` in the same
+ * it, render `anchor` inside it, and render `menu` in the same
  * tree. The menu opens on that element's right click, Shift+F10, context-menu
  * key or long press, exactly as ContextMenu's does.
  */
 export function useContextMenu(
   options: UseContextMenuOptions,
 ): UseContextMenuResult {
-  const {isSheetUnavailable: _, ...result} = useContextMenuEngine(options);
-  return result;
+  return useContextMenuEngine(options);
 }

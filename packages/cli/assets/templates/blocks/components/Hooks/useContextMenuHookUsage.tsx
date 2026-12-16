@@ -28,7 +28,11 @@ function MessageRow({
     <ListItem
       {...menu.triggerProps}
       label={subject}
-      style={{userSelect: 'none', WebkitTouchCallout: 'none'}}
+      style={{
+        userSelect: 'none',
+        // After a sheet fails to load, the browser takes the next long press.
+        WebkitTouchCallout: menu.isSheetUnavailable ? undefined : 'none',
+      }}
       endContent={
         <>
           {menu.anchor}
