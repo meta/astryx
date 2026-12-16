@@ -81,8 +81,9 @@ import {
   getSelectableOptions,
 } from '../Selector/utils';
 import {useMultiComboboxInternal} from './hooks';
-import {getInputARIA, isImeKeyEvent, mergeProps} from '../utils';
-import {joinAriaIDs} from '../utils/inputAria';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
 import {
   disabledInteractionProps,
   withholdCallerHandlers,
@@ -293,11 +294,11 @@ const styles = stylex.create({
       // A mouse press; under a coarse pointer the touch press model writes
       // `data-astryx-press` instead (see interactionOverlay.stylex.ts).
       [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
       },
       [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        'scale(var(--_astryx-press-scale, 0.98))',
+        reducedMotionTransform.pressScale,
     },
   },
   // Keep the input-family width contract while reusing ghost's borderless paint
@@ -323,11 +324,11 @@ const styles = stylex.create({
     transform: {
       default: 'scale(1)',
       [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
       },
       [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        'scale(var(--_astryx-press-scale, 0.98))',
+        reducedMotionTransform.pressScale,
     },
   },
   triggerGhostDisabled: {
@@ -2558,11 +2559,15 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const showStatusTooltip =
     status != null && effectiveStatusVariant === 'tooltip' && !!status.message;
 
-  // With the caller's own trigger, `label` names the listbox directly: the
-  // anchor may carry no text of its own (a glyph in a link row).
-  const listboxLabelProps = hasExternalTrigger
-    ? {'aria-label': label}
-    : {'aria-labelledby': triggerId};
+  // `label` names the popup while it shows, in every presentation. A
+  // reference to the trigger gives the popup the trigger's value text
+  // ("Select...") in Chromium and no name in WebKit. A caller's anchor may
+  // carry no text of its own. A closing bottom sheet still shows its list,
+  // with focus on it, until its exit ends, so the name stays until then.
+  // The hidden popup at rest carries no name, so a label query for the field
+  // finds only the field's control.
+  const listboxLabelProps =
+    isSurfaceOpen || surface.isSheetPresented ? {'aria-label': label} : {};
   // With no options, the popup is a group, named as the listbox is. An empty
   // listbox or grid is invalid. With options it keeps its one role.
   const listboxRoleProps = isListEmpty
@@ -2575,12 +2580,6 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   // the listbox itself owns the keyboard.
   const listboxOwnsKeyboard =
     surface.activePresentation === 'bottom-sheet' || hasExternalTrigger;
-  // A bottom sheet is a modal layer, so Chromium cannot reliably compute the
-  // listbox's name from the trigger outside that layer.
-  const panelListboxLabelProps =
-    surface.activePresentation === 'bottom-sheet'
-      ? {'aria-label': label}
-      : listboxLabelProps;
   // A press on a row keeps focus in the field: the search input whenever
   // there is one, otherwise the trigger. The keyboard drives the list from
   // there through aria-activedescendant. Without search, a listbox that owns
@@ -2607,7 +2606,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           ref={surface.attachListbox}
           id={listboxId}
           {...listboxRoleProps}
-          {...panelListboxLabelProps}
+          {...listboxLabelProps}
           onMouseDown={keepFieldFocus}
           {...stylex.props(styles.listbox)}>
           {renderOptions()}
@@ -2620,7 +2619,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         ref={surface.attachListbox}
         id={listboxId}
         {...listboxRoleProps}
-        {...panelListboxLabelProps}
+        {...listboxLabelProps}
         aria-activedescendant={activeDescendantId}
         tabIndex={listboxOwnsKeyboard ? 0 : undefined}
         onKeyDown={listboxOwnsKeyboard ? onKeyDown : undefined}

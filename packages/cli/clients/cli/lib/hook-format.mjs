@@ -182,7 +182,7 @@ export function formatHookFull(docs) {
  *   # Name, description, ## Import, ## Best Practices, ## Parameters, ## Returns
  * @param {any} docs
  * @param {string} [importPath]
- * @param {{propsCommand?: string | null, fullCommand?: string | null}} [options]
+ * @param {{propsCommand?: string | null, fullCommand?: string | null, readFlags?: string}} [options]
  *   - for a hook documented with props: the commands its short answer names,
  *   as a component read's does
  * @returns {string}

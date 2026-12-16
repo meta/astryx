@@ -56,7 +56,7 @@ import {
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
 
-const SUMMARY = {
+const SUMMARY: Record<string, string> = {
   overview: '4 projects, 2 due this week.',
   activity: '18 updates since Monday.',
   members: '12 members, 3 pending invites.',
@@ -125,7 +125,7 @@ function WorkspaceCard() {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size variant for the control.',
+      description: 'Size variant for the control. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
       default: "'md'",
     },
     {
@@ -274,10 +274,11 @@ export const docsDense = {
     value: 'currently selected value (controlled)',
     onChange: 'callback on segment selection',
     label: 'aria-label for radio group (never rendered)',
-    size: 'size variant',
+    size: 'size variant; else surrounding size (SizeProvider/ButtonGroup/Toolbar/InputGroup), else md',
     layout: 'hug (default) sizes to content, capped at container; fill stretches equally',
     isDisabled: 'disables entire control',
     children: 'SegmentedControlItem children',
     xstyle: 'additional StyleX styles for container',
+    disabledMessage: 'why disabled (whole group, isDisabled); tooltip on hover/focus and describes each segment; use instead of Tooltip wrapper',
   },
 };

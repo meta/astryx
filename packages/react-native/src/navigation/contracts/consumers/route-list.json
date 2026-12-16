@@ -1,0 +1,20 @@
+{
+  "consumer": "route-list",
+  "description": "Preview chrome's route list: every route of the host root as an indented list (navigator nesting), the focused chain marked, each row opening its deep link.",
+  "owner": "host app (Preview chrome)",
+  "status": "planned",
+  "revision": 1,
+  "surface": "hook",
+  "calls": [],
+  "reads": {
+    "revision": "number",
+    "routes[].key": "string",
+    "routes[].name": "string",
+    "routes[].path": "string|null",
+    "routes[].presentation": "string",
+    "routes[].focused": "boolean",
+    "routes[].depth": "number",
+    "routes[].parentKey": "string|null"
+  },
+  "behaviours": ["publishes-after-push", "publishes-after-tab-switch", "route-paths-open"]
+}
