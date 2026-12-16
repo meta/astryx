@@ -49,9 +49,10 @@ that builds on this one.
 
 - **FR1 — The platform API is the app's UI and its native UI toolkit.**
   `@astryxdesign/react-native` is the app's UI and its complete native UI
-  toolkit, including the storage and networking its own components need
-  (`spec:AST-112/FR20`, `spec:AST-112/DEC-25`). Code that is not related to UI
-  belongs in the app, or in a library the app installs.
+  toolkit, including the storage and networking that its own components, and
+  the content they host, need (`spec:AST-112/FR20`, `spec:AST-112/DEC-25`).
+  Code that is not related to UI belongs in the app, or in a library the app
+  installs.
 
 - **FR2 — Outside data and behavior enter through plug-in points named for
   their purpose.**
@@ -120,7 +121,7 @@ that builds on this one.
 
 - This record adds the platform API's scope, plug-in point, and configuration
   rules on top of `spec:AST-112` FR4, FR5, FR20, and DEC-25 and `spec:AST-140`
-  FR1, FR9, and FR11. It changes no claim in either record.
+  FR1, FR9, and FR11.
 - The code that this record's gap lines describe: the host services provider
   and the native registry's plug-in points (FR2 gaps).
 - A record that specifies a plug-in point builds on this record.
@@ -141,8 +142,9 @@ that builds on this one.
 **Decider:** proposed; pending owner review
 
 The platform API is the app's UI and its complete native UI toolkit, including
-the storage and networking its own components need, and code that is not
-related to UI belongs in the app or in a library it installs. A
+the storage and networking that its own components, and the content they host,
+need, and code that is not related to UI belongs in the app or in a library it
+installs. A
 component that needs outside data or configuration takes it through a plug-in
 point named for that one purpose, so every outside dependency stays visible in
 the API.
