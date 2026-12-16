@@ -75,7 +75,7 @@ describe('a row menu on a ListItem (useContextMenu)', () => {
     expect(Array.from(list.children, child => child.textContent)).toEqual(
       LABELS,
     );
-    // A closed menu renders nothing.
+    // A closed menu renders no menu, only the layer's marker inside the row.
     expect(list.querySelector('[role="menu"]')).toBeNull();
   });
 
