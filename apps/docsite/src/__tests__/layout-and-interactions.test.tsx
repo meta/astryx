@@ -90,17 +90,20 @@ it('keeps the product chart to the three leaders and the Other total', () => {
   ).toBeInTheDocument();
 });
 
-it('plots fifteen weeks of online orders and keeps the missing report in the table', () => {
+it('plots an isolated weekly order count between two missing reports', () => {
   render(<LineChart />);
   act(() => observedSizes.forEach(notify => notify()));
 
   const chart = screen.getByRole('img', {name: 'Weekly online orders'});
   expect(chart.querySelectorAll('circle')).toHaveLength(15);
   const table = screen.getByRole('table', {name: /weekly online orders/i});
-  expect(within(table).getAllByRole('row')).toHaveLength(17);
-  expect(
-    within(table).getByRole('row', {name: 'Jun 15 No data'}),
-  ).toBeInTheDocument();
+  expect(within(table).getAllByRole('row')).toHaveLength(18);
+  for (const name of ['Jun 15 No data', 'Jun 22 61', 'Jun 29 No data']) {
+    expect(within(table).getByRole('row', {name})).toBeInTheDocument();
+  }
+
+  const path = chart.querySelector('path[d][fill="none"]');
+  expect(path?.getAttribute('d')?.match(/M/g)).toHaveLength(3);
 });
 
 it('shows the Anatomy example with the chart legend and labeled target', () => {

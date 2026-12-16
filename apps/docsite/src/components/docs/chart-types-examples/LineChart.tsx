@@ -13,7 +13,7 @@ const data = [
   {week: 'Jun 8', online: 51},
   {week: 'Jun 15', online: null},
   {week: 'Jun 22', online: 61},
-  {week: 'Jun 29', online: 72},
+  {week: 'Jun 29', online: null},
   {week: 'Jul 6', online: 68},
   {week: 'Jul 13', online: 76},
   {week: 'Jul 20', online: 69},
@@ -21,6 +21,7 @@ const data = [
   {week: 'Aug 3', online: 74},
   {week: 'Aug 10', online: 88},
   {week: 'Aug 17', online: 84},
+  {week: 'Aug 24', online: 91},
 ];
 
 export default function LineChart() {

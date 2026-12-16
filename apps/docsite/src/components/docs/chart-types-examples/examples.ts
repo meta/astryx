@@ -35,7 +35,7 @@ export const chartTypeExamples: Partial<Record<string, ChartTypeExample>> = {
     section: 'line-charts',
     anchorId: 'example-line-chart',
     description:
-      'The line breaks on June 15 because that week’s report is missing, not because online orders dropped to zero.',
+      'June 22 appears as a single dot because the June 15 and June 29 reports are missing. The gaps do not mean zero orders.',
     load: () => import('./LineChart'),
   },
   'Online order volume': {
