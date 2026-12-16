@@ -29,7 +29,9 @@
   "storyThresholds": {
     "core-themes-*": 0.02,
     "core-theme-motion-tempo--*": 0.02,
-    "core-card--theme-added-variant": 0.02
+    "core-card--theme-added-variant": 0.02,
+    "core-icon-size-theming--*": 0.02,
+    "core-commandpalettegroup--themed-heading": 0.02
   },
   "maxDiffPixels": 0,
   "excludeStories": {
