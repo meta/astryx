@@ -131,36 +131,39 @@ describe('formatFilterValue', () => {
       'reads as the token reads it in %s',
       locale => {
         it.each([
-          [{type: 'integer', units: 'ms'}, {type: 'integer', value: 1234567}],
+          [
+            {type: 'integer', units: 'ms'},
+            {type: 'integer', value: 1234567},
+          ],
           [{type: 'integer'}, {type: 'integer', value: 1500}],
-          [{type: 'float', units: 'kg'}, {type: 'float', value: 0.12345}],
+          [
+            {type: 'float', units: 'kg'},
+            {type: 'float', value: 0.12345},
+          ],
           [{type: 'float'}, {type: 'float', value: 2.3456}],
           [{type: 'float'}, {type: 'float', value: 1e21}],
           [{type: 'float'}, {type: 'float', value: 1e-7}],
           [{type: 'float'}, {type: 'float', value: -0}],
-        ] as Array<[OperatorValue, FilterValue]>)(
-          '%o %o',
-          (operator, value) => {
-            const token = formatTokenValueText(
+        ] as [OperatorValue, FilterValue][])('%o %o', (operator, value) => {
+          const token = formatTokenValueText(
+            operator,
+            value,
+            Number.MAX_SAFE_INTEGER,
+            locale,
+            'gregory',
+            t,
+          );
+          expect(
+            formatFilterValue(
+              {} as never,
               operator,
               value,
               Number.MAX_SAFE_INTEGER,
-              locale,
-              'gregory',
               t,
-            );
-            expect(
-              formatFilterValue(
-                {} as never,
-                operator,
-                value,
-                Number.MAX_SAFE_INTEGER,
-                t,
-                locale,
-              ),
-            ).toBe(token);
-          },
-        );
+              locale,
+            ),
+          ).toBe(token);
+        });
       },
     );
   });
