@@ -658,8 +658,8 @@ function splitDateTime(dt: ISODateTimeString | undefined): {
   };
 }
 
-// The date part's formatter throws on a day that does not exist; an
-// unreadable time part already shows as no time.
+// The date formatter throws on a day that does not exist. An unreadable time
+// already shows as no time.
 function hasExistingDate(value: ISODateTimeString): boolean {
   const {date} = splitDateTime(value);
   return date != null && isExistingISODate(date);

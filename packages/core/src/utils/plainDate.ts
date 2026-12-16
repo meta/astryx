@@ -41,8 +41,7 @@ export function plainDateCreate(
 
 /**
  * Whether a string is a `YYYY-MM-DD` date that exists: a year from 1, a
- * month from 1 to 12, and a day in that month. `plainDateFromISO` throws on
- * any other string.
+ * month from 1 to 12, and a day in that month.
  */
 export function isExistingISODate(str: string): str is ISODateString {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
