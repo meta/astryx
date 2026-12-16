@@ -254,6 +254,7 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   'internal/virtualization',
   'internal/module-loader',
   'internal/committed-ref',
+  'internal/text-direction',
   'internal/clipboard-copy',
   'internal/shared-context',
   'internal/tour',
