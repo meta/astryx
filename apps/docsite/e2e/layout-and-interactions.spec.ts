@@ -52,10 +52,12 @@ test('filtering updates the chart and its built-in data table', async ({
   const card = page.locator('#explore-orders');
   await card.getByRole('combobox', {name: 'Example'}).click();
   await page.getByRole('option', {name: 'Filtering'}).click();
-  const table = card.getByRole('table', {name: /Weekly orders/});
+  const table = card.getByRole('table', {name: /Online.*In-store/});
   await expect(table.getByRole('row', {name: 'Jun 1–7 148 98'})).toBeAttached();
-  await card.getByRole('combobox', {name: 'Region'}).click();
+  await card.getByRole('button', {name: 'Filters', exact: true}).click();
+  await page.getByRole('combobox', {name: 'Region'}).click();
   await page.getByRole('option', {name: 'East'}).click();
+  await page.keyboard.press('Escape');
   await expect(card.getByText('East · Sample order counts')).toBeVisible();
   await expect(table.getByRole('row', {name: 'Jun 1–7 106 68'})).toBeAttached();
 });

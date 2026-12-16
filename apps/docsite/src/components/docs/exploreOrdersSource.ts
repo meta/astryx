@@ -10,6 +10,7 @@ import type {ExploreOrdersLesson} from './foundations-examples/ExploreOrders';
 
 const sections = [
   'Shared chart',
+  'Filter header',
   'Weekly sample data',
   'Selection',
   'Filtering',
@@ -48,6 +49,7 @@ export function exploreOrdersSource(
   };
   const body = [
     block('Shared chart'),
+    ...(lesson === 'legend' ? [] : [block('Filter header')]),
     block('Weekly sample data'),
     block(lessonSections[lesson]).replace(
       /^function /m,

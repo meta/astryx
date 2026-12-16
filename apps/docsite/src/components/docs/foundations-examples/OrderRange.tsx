@@ -59,16 +59,16 @@ export default function OrderRange() {
           </Text>
           <ButtonGroup label="Chart zoom" size="sm">
             <IconButton
-              label="Zoom in"
-              icon={<Icon icon={ZoomIn} />}
-              isDisabled={level === lastLevel}
-              onClick={() => changeZoom(level + 1)}
-            />
-            <IconButton
               label="Zoom out"
               icon={<Icon icon={ZoomOut} />}
               isDisabled={level === 0}
               onClick={() => changeZoom(level - 1)}
+            />
+            <IconButton
+              label="Zoom in"
+              icon={<Icon icon={ZoomIn} />}
+              isDisabled={level === lastLevel}
+              onClick={() => changeZoom(level + 1)}
             />
             <Button
               label="Reset"

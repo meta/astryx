@@ -2,7 +2,8 @@
 
 'use client';
 
-import {useState} from 'react';
+import {useState, type ReactNode} from 'react';
+import {SlidersHorizontal} from 'lucide-react';
 import {
   bar,
   Chart,
@@ -13,7 +14,10 @@ import {
   type SeriesDef,
 } from '@astryxdesign/charts';
 import {CheckboxInput} from '@astryxdesign/core/CheckboxInput';
+import {Icon} from '@astryxdesign/core/Icon';
+import {IconButton} from '@astryxdesign/core/IconButton';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {Popover} from '@astryxdesign/core/Popover';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Text} from '@astryxdesign/core/Text';
 
@@ -23,7 +27,7 @@ type OrderRow = {period: string; online: number; store: number};
 
 function OrdersChart({
   data,
-  title = 'Weekly orders',
+  title,
   subtitle,
   max = 200,
   series = [
@@ -61,6 +65,44 @@ function OrdersChart({
   );
 }
 
+// Filter header
+
+function OrderFilters({
+  title = 'Weekly orders',
+  description,
+  children,
+}: {
+  title?: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <VStack gap={1}>
+      <HStack gap={3} wrap="wrap" justify="between" vAlign="center">
+        <Text type="body" weight="semibold">
+          {title}
+        </Text>
+        <Popover
+          label="Chart filters"
+          alignment="end"
+          presentation="adaptive"
+          width={240}
+          content={<VStack gap={3}>{children}</VStack>}>
+          <IconButton
+            label="Filters"
+            variant="ghost"
+            size="sm"
+            icon={<Icon icon={SlidersHorizontal} />}
+          />
+        </Popover>
+      </HStack>
+      <Text as="div" role="status" type="supporting">
+        {description}
+      </Text>
+    </VStack>
+  );
+}
+
 // Weekly sample data
 
 const west = [
@@ -75,22 +117,24 @@ function SelectOrders() {
   const [week, setWeek] = useState('none');
   const selected = west.find(row => row.period === week);
 
+  const description = selected
+    ? `${selected.period}: ${selected.online + selected.store} orders. The chart still shows all three weeks.`
+    : 'Choose a week to see its total for the West region without changing the chart.';
+
   return (
     <VStack gap={3}>
-      <Selector
-        label="Week"
-        options={[
-          {value: 'none', label: 'No week selected'},
-          ...west.map(({period}) => ({value: period, label: period})),
-        ]}
-        value={week}
-        onChange={value => setWeek(value ?? 'none')}
-      />
-      <OrdersChart data={west} subtitle="West · Sample order counts" />
-      <Text as="div" role="status" type="supporting">
-        {selected &&
-          `${selected.period}: ${selected.online + selected.store} orders.`}
-      </Text>
+      <OrderFilters description={description}>
+        <Selector
+          label="Week"
+          options={[
+            {value: 'none', label: 'No week selected'},
+            ...west.map(({period}) => ({value: period, label: period})),
+          ]}
+          value={week}
+          onChange={value => setWeek(value ?? 'none')}
+        />
+      </OrderFilters>
+      <OrdersChart data={west} />
     </VStack>
   );
 }
@@ -108,16 +152,15 @@ function FilterOrders() {
 
   return (
     <VStack gap={3}>
-      <Selector
-        label="Region"
-        options={['West', 'East']}
-        value={region}
-        onChange={value => setRegion(value === 'East' ? 'East' : 'West')}
-      />
-      <OrdersChart
-        data={region === 'West' ? west : east}
-        subtitle={`${region} · Sample order counts`}
-      />
+      <OrderFilters description={`${region} · Sample order counts`}>
+        <Selector
+          label="Region"
+          options={['West', 'East']}
+          value={region}
+          onChange={value => setRegion(value === 'East' ? 'East' : 'West')}
+        />
+      </OrderFilters>
+      <OrdersChart data={region === 'West' ? west : east} />
     </VStack>
   );
 }
@@ -145,7 +188,11 @@ function DrillIntoOrders() {
 
   return (
     <VStack gap={3}>
-      <HStack gap={3} wrap="wrap">
+      <OrderFilters
+        title={showDays ? 'Daily orders' : 'Weekly orders'}
+        description={
+          showDays ? `West · ${week}` : 'West · Sample order counts'
+        }>
         <Selector
           label="Week"
           placeholder="Select week"
@@ -162,13 +209,8 @@ function DrillIntoOrders() {
           value={showDays ? 'daily' : 'weekly'}
           onChange={value => setDaily(value === 'daily')}
         />
-      </HStack>
-      <OrdersChart
-        title={showDays ? 'Daily orders' : 'Weekly orders'}
-        subtitle={showDays ? `West · ${week}` : 'West · Sample order counts'}
-        data={data}
-        max={showDays ? 40 : 200}
-      />
+      </OrderFilters>
+      <OrdersChart data={data} max={showDays ? 40 : 200} />
     </VStack>
   );
 }
@@ -202,6 +244,7 @@ function ToggleOrderSeries() {
   return (
     <VStack gap={3}>
       <OrdersChart
+        title="Weekly orders"
         data={west}
         subtitle="West · Sample order counts"
         series={series}

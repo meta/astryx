@@ -15,18 +15,14 @@ export default function LegendDirection({
   end = false,
 }: {rtl?: boolean; end?: boolean} = {}) {
   const series = [
-    line('online', {label: rtl ? 'عبر الإنترنت' : 'Online'}),
-    line('store', {label: rtl ? 'في المتجر' : 'In-store'}),
+    line('online', {label: 'Online'}),
+    line('store', {label: 'In-store'}),
   ];
 
   return (
-    <div dir={rtl ? 'rtl' : 'ltr'} lang={rtl ? 'ar' : 'en'}>
+    <div dir={rtl ? 'rtl' : 'ltr'}>
       <Chart
-        title={
-          rtl
-            ? 'الطلبات الأسبوعية حسب قناة البيع'
-            : 'Weekly orders by sales channel'
-        }
+        title="Weekly orders by sales channel"
         data={data}
         xKey="week"
         height={180}

@@ -184,7 +184,8 @@ it.each(['selection', 'filter', 'drill'] as const)(
       observedSizes.forEach(notify => notify());
     });
 
-    const chart = screen.getByRole('img', {name: 'Weekly orders'});
+    expect(screen.getByRole('button', {name: 'Filters'})).toBeInTheDocument();
+    const chart = screen.getByRole('img', {name: /Online.*In-store/});
     const bars = chart.querySelectorAll('g[clip-path] > g');
     expect(bars).toHaveLength(2);
     const online = bars[0].querySelectorAll('path');
