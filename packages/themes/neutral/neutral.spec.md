@@ -46,8 +46,7 @@ Neutral serves builders who want a quiet grayscale foundation with restrained
 surfaces and distinguishable semantic and categorical color. It should remain
 product-neutral while status and interaction states stay recognizable in both
 color modes. In native apps, Neutral's iOS and Android platform rules carry its
-native values, and the two platforms may carry different values; the
-navigation header and the tab bar keep Neutral's shared values.
+native values, and the two platforms may carry different values.
 
 ## Inheritance and base
 
@@ -85,13 +84,6 @@ theme data (`source_theme`).
 - **FR3 — Text grows with the person's text size.** Dynamic Type on iOS and
   the font scale on Android scale every text role, the platform rules' values
   included, and each control grows with its text (`spec:AST-082` FR11).
-- **FR4 — The bars keep Neutral's shared values.** On iOS and Android at every
-  width, phones, iPads, and tablets included, rules 2 and 3 do not apply inside
-  the navigation header, the tab bar, or the tab bar's bottom accessory. The
-  element sizes there are Neutral's root values, 28 / 32 / 36, and the text
-  roles take the touch values: heading 1 to 6 at 26 / 36, 22 / 32, 19 / 28, 16
-  / 24, 14 / 20, and 12 / 20; large 19 / 28; body, label, and code 16 / 24;
-  supporting 14 / 20; display 1 to 3 at 42 / 52, 36 / 44, and 30 / 44.
 - **FR5 — The web keeps Neutral's web behaviour.** On the web, rules 2 and 3
   never match and emit no CSS (`spec:AST-012` FR2), so on every device
   Neutral's web values are its root values and rule 1.
@@ -105,8 +97,9 @@ values only.
 FR2 gap: on Android, the React Native Button draws md at a fixed height
 whatever the element size.
 
-FR4 gap: in the Swift library, a Button in a navigation bar or toolbar draws
-Neutral's root label in place of the touch label.
+FR2 gap: in the React Native library, the navigation header, the tab bar, and
+the tab bar's bottom accessory draw their contents without Neutral's platform
+rules.
 
 ## Theme-local role definitions
 
@@ -243,7 +236,6 @@ output, and public APIs.
 | FR1 rules                 | Neutral theme tests of the rule list; native library tests that each platform rule applies on its platform | each rule; iOS and Android; the web; light and dark; a phone width and a wide iPad                                           | A rule is missing or out of order, a platform rule applies on another platform or on the web, or a resolved native value differs from Neutral's theme data. |
 | FR2 controls              | Native library control tests                                                                               | Button, IconButton, TextInput, Selector, SegmentedControl; Switch, Slider, CheckboxInput, Badge, a list row; iOS and Android | A control that reads an element size does not follow the platform rule's value, or a fixed-size control or a list row changes height.                       |
 | FR3 text size             | Runs at large Dynamic Type sizes and large Android font scales                                             | body text; Button and TextInput labels; the largest standard text size                                                       | Text ignores the setting, or a control holds its height and clips its label.                                                                                |
-| FR4 bars                  | Native library tests of the drawn tree of every header and tab bar example                                 | iOS and Android; a phone width and a wide iPad; light and dark; a minimized tab bar; a bottom accessory with a button        | An element size in a bar differs from Neutral's root value, or a text role differs from the FR4 touch values, at any width.                                 |
 | FR5 web                   | Neutral theme CSS output and theme tests                                                                   | a desktop browser and a phone browser                                                                                        | Rule 2 or 3 emits CSS, or a web element size or text role changes.                                                                                          |
 | App values                | Theme extension tests on iOS and Android                                                                   | a theme that extends Neutral with a later `platform: 'ios'` rule setting an element size                                     | Neutral's rule wins over the later rule.                                                                                                                    |
 
@@ -392,8 +384,8 @@ that were never promised and that Neutral no longer reads.
 Neutral stays one theme on every platform. Its native values are set by one
 platform rule for iOS and one for Android (`spec:AST-012` FR2), so the two
 platforms may carry different values, such as sizes, spacing, and type, without
-a second theme. The values are Neutral's theme data. The navigation header and
-the tab bar keep Neutral's shared values (FR4), and the web keeps its values.
+a second theme. The values are Neutral's theme data, and the web keeps its
+values.
 
 ## Open questions
 
