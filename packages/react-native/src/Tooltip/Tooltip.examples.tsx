@@ -53,7 +53,7 @@ export const examples = defineExamples<TooltipProps>({
   gaps: [
     {
       kind: 'platform',
-      text: 'On a phone a tooltip opens only for a pointer (iPad trackpad, mouse) or keyboard focus (HIG › Offering help): a touch never opens it — not a hold, and not a tap under touchTrigger "auto" — so the trigger keeps its own tap and hold, and touch and screen-reader users get the words as the trigger’s accessibility hint. touchTrigger "tap" still opens it on a tap, for a trigger whose only job is the tooltip. Core’s auto opens on a tap when the trigger has no action of its own; here it does not.',
+      text: 'On a phone a tooltip opens only for a pointer (iPad trackpad, mouse) or keyboard focus (HIG › Offering help): a touch never opens it — not a hold, and not a tap under touchTrigger "auto" — so the trigger keeps its own tap and hold, and touch and screen-reader users get the words as the trigger’s accessibility hint. touchTrigger "always" still opens it on a tap, for a trigger whose only job is the tooltip. Core’s auto opens on a tap when the trigger has no action of its own; here it does not.',
     },
     {
       kind: 'platform',
