@@ -1,5 +1,9 @@
 # @astryxdesign/richtext
 
+# 0.7.27
+
+---
+
 # 0.7.26
 
 ---
