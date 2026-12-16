@@ -21,8 +21,6 @@ const exampleLoaders: Record<string, () => Promise<{default: ComponentType}>> =
       import('./foundations-examples/DivergingTarget'),
     'Daily share prices': () =>
       import('./foundations-examples/SharePriceCandlestick'),
-    'Store sales by state': () =>
-      import('./foundations-examples/StoreSalesMap'),
     'Online orders by day and time of day': () =>
       import('./foundations-examples/Heatmap'),
   };

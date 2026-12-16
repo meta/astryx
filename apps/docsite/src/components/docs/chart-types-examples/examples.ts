@@ -16,6 +16,11 @@ export const chartTypeExamples: Partial<Record<string, ChartTypeExample>> = {
     anchorId: 'example-bar-chart',
     load: () => import('./BarChart'),
   },
+  'Monthly profit and loss': {
+    section: 'bar-charts',
+    anchorId: 'example-diverging-bar-chart',
+    load: () => import('./DivergingBarChart'),
+  },
   'Orders by product and channel': {
     section: 'bar-charts',
     anchorId: 'example-stacked-bar-chart',

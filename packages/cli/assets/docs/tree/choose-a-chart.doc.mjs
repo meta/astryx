@@ -74,7 +74,7 @@ export const docs = {
             ],
             [
               'Values on both sides of zero',
-              'A bar chart with bars extending from zero in both directions',
+              '**Diverging bar chart** (see {@link generic:common-chart-types})',
             ],
             [
               'A trend over time or another ordered x',

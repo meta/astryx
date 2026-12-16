@@ -8,9 +8,9 @@ import {
   ChartAxis,
   ChartLegend,
   referenceLine,
+  useChartColors,
 } from '@astryxdesign/charts';
 import {VStack} from '@astryxdesign/core/Layout';
-import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 
 const budget = 40_000;
 const data = [
@@ -21,9 +21,6 @@ const data = [
   {month: 'May', spending: 43_000},
 ];
 
-const under = dataVars['--color-data-shamrock-4'];
-const over = dataVars['--color-data-red-4'];
-const neutral = dataVars['--color-data-neutral'];
 const dollars = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -31,6 +28,7 @@ const dollars = new Intl.NumberFormat('en-US', {
 });
 
 export default function DivergingTarget() {
+  const {positive: under, negative: over, neutral} = useChartColors().semantic;
   return (
     <VStack gap={3} width="min(640px, calc(100vw - 72px))">
       <Chart

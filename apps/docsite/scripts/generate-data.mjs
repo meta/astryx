@@ -48,7 +48,9 @@ import {
   rootNamespacePages,
   routeSlug,
   sectionAnchors,
-  visualizationOverviewLinks,
+  visualizationPageLinks,
+  visualizationStylingLinks,
+  linkVisualizationSectionTables,
   withCliCommands,
   withoutResolvedTokens,
 } from './docs-pages.mjs';
@@ -2176,21 +2178,28 @@ async function generateDocsRegistry() {
   const globalStem = runWithCliDoor(GLOBAL_PAGE_CLI_COMMAND, () =>
     getCliInvocation(DOCSITE_ROOT),
   );
+  const pageSlugs = new Set(docTopics.map(topic => topic.topic));
   for (const topic of docTopics) {
+    const isVisualization =
+      topic.topic === 'visualization' ||
+      topic.topic.startsWith('visualization-');
     const stem = topic.topic === GLOBAL_PAGE ? globalStem : cliStem;
     topic.sections = withCliCommands(
-      topic.sections,
-      (text, lang = null) =>
+      topic.topic === 'visualization-styling'
+        ? linkVisualizationSectionTables(topic.sections)
+        : topic.sections,
+      (text, lang = null) => {
+        if (isVisualization && lang == null) {
+          text = visualizationPageLinks(text, docRedirects, pageSlugs);
+          if (topic.topic === 'visualization-styling') {
+            text = visualizationStylingLinks(text);
+          }
+        }
         // The CLI rendered the doc tokens as it compiled the doc (for npm,
         // under runWithDocPackageManager below), so only bare commands are
         // prefixed here.
-        prefixCliCommands(
-          topic.topic === 'visualization' && lang == null
-            ? visualizationOverviewLinks(text)
-            : text,
-          stem,
-          lang,
-        ),
+        return prefixCliCommands(text, stem, lang);
+      },
       stem,
     );
   }

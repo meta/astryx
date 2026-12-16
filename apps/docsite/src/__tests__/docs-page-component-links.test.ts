@@ -70,7 +70,7 @@ describe('a docs page', () => {
 });
 
 const TABBED_PAGES = [
-  {topic: 'visualization-foundations', tabs: ['guidelines', 'implementation']},
+  {topic: 'visualization-styling', tabs: ['guidelines', 'implementation']},
   {
     topic: 'visualization-layout-and-interactions',
     tabs: ['guidelines', 'implementation'],

@@ -78,7 +78,7 @@ export const docs = {
           items: [
             'Use a real table element with a caption that names the chart, column headers, and a row header for the x value or the record. Screen readers then read the right header with every value.',
             'Put units in the column headers, such as "Revenue ($ thousands)", so each cell holds only its value.',
-            'Write "No data", or a more specific reason, in a missing cell, otherwise a screen reader reads an empty cell as "blank".',
+            'Write "No data", or a more specific reason, in a missing cell; otherwise, a screen reader reads an empty cell as "blank".',
             'Keep filters and selections in step between the chart and the table.',
           ],
         },

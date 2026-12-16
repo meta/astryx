@@ -2,15 +2,9 @@
 
 'use client';
 
-import {
-  Chart,
-  ChartAxis,
-  ChartGrid,
-  ChartLegend,
-  bar,
-  useChartColors,
-} from '@astryxdesign/charts';
+import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
 import {VStack} from '@astryxdesign/core/Layout';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 
 const data = [
   {
@@ -31,13 +25,10 @@ const data = [
 ];
 
 export default function GroupedBarChart() {
-  const blues = useChartColors().sequential.blue(5);
-  const items = [
-    {key: 'previous', label: 'Last year', color: blues[3]},
-    {key: 'current', label: 'This year', color: blues[1]},
-  ];
+  const lastYear = `light-dark(${dataVars['--color-data-blue-3']}, ${dataVars['--color-data-blue-1']})`;
+  const thisYear = `light-dark(${dataVars['--color-data-blue-5']}, ${dataVars['--color-data-blue-3']})`;
   return (
-    <VStack gap={4} width="min(540px, calc(100vw - 88px))">
+    <VStack width="min(540px, calc(100vw - 88px))">
       <Chart
         title="Orders this year and last year"
         data={data}
@@ -51,12 +42,19 @@ export default function GroupedBarChart() {
             <ChartAxis position="bottom" />
           </>
         }
-        series={items.map(({key, ...item}) =>
-          bar(key, {...item, group: 'years'}),
-        )}
-      />
-      <ChartLegend
-        items={items.map(({label, color}) => ({label, color, type: 'bar'}))}
+        legend
+        series={[
+          bar('previous', {
+            label: 'Last year',
+            group: 'years',
+            color: lastYear,
+          }),
+          bar('current', {
+            label: 'This year',
+            group: 'years',
+            color: thisYear,
+          }),
+        ]}
       />
     </VStack>
   );

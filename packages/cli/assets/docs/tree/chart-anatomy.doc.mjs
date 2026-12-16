@@ -32,8 +32,8 @@ export const docs = {
           items: [
             "**Title:** names the chart. It is also the chart's accessible name.",
             '**Subtitle:** describes the chart.',
-            '**Axes:** measures the values and places each category or point in time.',
-            '**Grid lines:** help readers estimate values between axis labels.',
+            '**Axes:** measure the values and place each category or point in time.',
+            '**Gridlines:** help readers estimate values between axis labels.',
             "**Legend:** maps each series' color and shape to its name.",
             '**Tooltip:** shows exact values where the crosshair marks the active point.',
             '**Annotation:** adds context, such as reference lines, confidence bands, or error bars.',
@@ -88,7 +88,7 @@ export const docs = {
             ],
             [
               'Scatter charts',
-              'One row per record, with both measures, and its group when color or shape marks one.',
+              'One row per record, with both measures and its group when color or shape marks one.',
             ],
             [
               'Candlestick charts',
@@ -138,7 +138,7 @@ export const docs = {
             ],
             [
               'Grid',
-              'Add grid lines when readers estimate values between axis labels. Draw horizontal lines at the y-axis labels; vertical lines are optional.',
+              'Add gridlines when readers estimate values between axis labels. Draw horizontal lines at the y-axis labels; vertical lines are optional.',
             ],
           ],
         },
@@ -226,7 +226,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: "Use tooltips for values the plot doesn't print, and keep the key findings readable without it.",
+          text: "Use tooltips for values the plot doesn't print, and keep the key findings readable without them.",
         },
         {
           type: 'list',
@@ -260,7 +260,7 @@ export const docs = {
           style: 'dont',
           items: [
             'Show one point at a time when several series share the x value.',
-            "Use tooltips to carry the chart's main message; belongs in the title, subtitle, or visible labels.",
+            "Use tooltips to carry the chart's main message; it belongs in the title, subtitle, or visible labels.",
             'Put actions or links in a tooltip.',
             'Let a container clip the tooltip.',
           ],
@@ -282,7 +282,7 @@ export const docs = {
             [
               'Reference line',
               'One value across the plot, usually dashed',
-              'A target, threshold, average, or, on the x axis, an event',
+              'A target, threshold, average, or, on the x-axis, an event',
             ],
             [
               'Reference range',

@@ -2,15 +2,10 @@
 
 'use client';
 
-import {
-  Chart,
-  ChartAxis,
-  ChartGrid,
-  ChartLegend,
-  bar,
-  useChartColors,
-} from '@astryxdesign/charts';
+import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
 import {VStack} from '@astryxdesign/core/Layout';
+import {Table, type TableColumn} from '@astryxdesign/core/Table';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 
 const data = [
   {
@@ -30,14 +25,17 @@ const data = [
   },
 ];
 
+const columns: TableColumn<(typeof data)[number]>[] = [
+  {key: 'product', header: 'Product'},
+  {key: 'online', header: 'Online', align: 'end'},
+  {key: 'store', header: 'In-store', align: 'end'},
+];
+
 export default function StackedBarChart() {
-  const blues = useChartColors().sequential.blue(5);
-  const items = [
-    {key: 'online', label: 'Online', color: blues[1]},
-    {key: 'store', label: 'In store', color: blues[3]},
-  ];
+  const online = `light-dark(${dataVars['--color-data-blue-4']}, ${dataVars['--color-data-blue-3']})`;
+  const store = `light-dark(${dataVars['--color-data-blue-3']}, ${dataVars['--color-data-blue-1']})`;
   return (
-    <VStack gap={4} width="min(540px, calc(100vw - 88px))">
+    <VStack width="min(540px, calc(100vw - 88px))">
       <Chart
         title="Orders by product and channel"
         data={data}
@@ -51,12 +49,26 @@ export default function StackedBarChart() {
             <ChartAxis position="bottom" />
           </>
         }
-        series={items.map(({key, ...item}) =>
-          bar(key, {...item, stack: 'orders'}),
-        )}
+        legend
+        series={[
+          bar('online', {
+            label: 'Online',
+            stack: 'orders',
+            color: online,
+          }),
+          bar('store', {
+            label: 'In-store',
+            stack: 'orders',
+            color: store,
+          }),
+        ]}
       />
-      <ChartLegend
-        items={items.map(({label, color}) => ({label, color, type: 'bar'}))}
+      <Table
+        aria-label="Order counts by product and channel"
+        columns={columns}
+        data={data}
+        density="compact"
+        idKey="product"
       />
     </VStack>
   );

@@ -6,7 +6,6 @@ import {
   Chart,
   ChartAxis,
   ChartGrid,
-  ChartLegend,
   ChartSwatch,
   line,
   useChart,
@@ -228,11 +227,9 @@ function MonthlySalesCards({
   );
 }
 
-export default function ProductSeries({
-  groupTail = false,
-}: {groupTail?: boolean} = {}) {
+export default function ProductSeries() {
   const t = useTranslator();
-  const visible = groupTail ? [...leadingProducts, other] : products;
+  const visible = [...leadingProducts, other];
   const [cardHost, setCardHost] = useState<HTMLDivElement | null>(null);
 
   return (
@@ -272,50 +269,40 @@ export default function ProductSeries({
           }}
         />
       </div>
-      {groupTail ? (
-        <HStack
-          gap={4}
-          vAlign="center"
-          wrap="wrap"
-          role="list"
-          aria-label={t('@astryx.chartLegend.label')}>
-          {leadingProducts.map(({key, label, color}) => (
-            <HStack key={key} gap={2} vAlign="center" role="listitem">
-              <ChartSwatch color={color} variant="line" />
-              <Text type="supporting">{label}</Text>
+      <HStack
+        gap={4}
+        vAlign="center"
+        wrap="wrap"
+        role="list"
+        aria-label={t('@astryx.chartLegend.label')}>
+        {leadingProducts.map(({key, label, color}) => (
+          <HStack key={key} gap={2} vAlign="center" role="listitem">
+            <ChartSwatch color={color} variant="line" />
+            <Text type="supporting">{label}</Text>
+          </HStack>
+        ))}
+        <div role="listitem">
+          <HoverCard
+            touchTrigger="tap"
+            content={
+              <VStack gap={2}>
+                <Text weight="semibold">{other.label}</Text>
+                <ul style={{listStyle: 'none', padding: 0, margin: 0}}>
+                  {otherProducts.map(({key, label}) => (
+                    <li key={key}>
+                      <Text type="supporting">{label}</Text>
+                    </li>
+                  ))}
+                </ul>
+              </VStack>
+            }>
+            <HStack gap={2} vAlign="center" tabIndex={0}>
+              <ChartSwatch color={other.color} variant="line" />
+              <Text type="supporting">{other.label}</Text>
             </HStack>
-          ))}
-          <div role="listitem">
-            <HoverCard
-              touchTrigger="tap"
-              content={
-                <VStack gap={2}>
-                  <Text weight="semibold">{other.label}</Text>
-                  <ul style={{listStyle: 'none', padding: 0, margin: 0}}>
-                    {otherProducts.map(({key, label}) => (
-                      <li key={key}>
-                        <Text type="supporting">{label}</Text>
-                      </li>
-                    ))}
-                  </ul>
-                </VStack>
-              }>
-              <HStack gap={2} vAlign="center" tabIndex={0}>
-                <ChartSwatch color={other.color} variant="line" />
-                <Text type="supporting">{other.label}</Text>
-              </HStack>
-            </HoverCard>
-          </div>
-        </HStack>
-      ) : (
-        <ChartLegend
-          items={products.map(({label, color}) => ({
-            label,
-            color,
-            type: 'line',
-          }))}
-        />
-      )}
+          </HoverCard>
+        </div>
+      </HStack>
     </VStack>
   );
 }
