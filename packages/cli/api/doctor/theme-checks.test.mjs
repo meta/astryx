@@ -1989,6 +1989,24 @@ describe('app-theme doctor checks', () => {
     expect(checks.some(item => item.status === 'fail')).toBe(false);
   });
 
+  it('check 9 ignores __localTokenOwners when collecting named theme fonts (#15003)', async () => {
+    const {dir, packageDir} = await fixture([
+      {
+        slug: 'xyz',
+        fontCss:
+          "@font-face {\n  font-family: 'Instrument Serif';\n  src: url('instrument.woff2');\n}\n",
+      },
+    ]);
+    write(
+      path.join(packageDir, 'themes/xyz/xyzTheme.ts'),
+      `export const xyzTheme = {name: 'xyz', tokens: {'--font-family-editorial': '"Instrument Serif", Georgia, serif'}, __localTokenOwners: {'--font-family-editorial': 'xyz'}};\n`,
+    );
+
+    expect(check(await checkAppThemes(dir), 'theme-fonts')).toMatchObject({
+      status: 'pass',
+    });
+  });
+
   it('check 9 passes when the page head links a font service stylesheet for the family, as a theme README gives it', async () => {
     const {dir} = await fixture([{slug: 'ocean', fontFamily: 'Ocean Sans'}]);
     write(

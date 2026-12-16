@@ -221,18 +221,18 @@ function editorCopyRebuild(projectDir, run, source, slug) {
   return `Make sure ${working} declares export const colorModes = ${modes}, then run ${rebuild}`;
 }
 
-/** @param {unknown} value @param {(node: any) => void} visit */
-function walkAst(value, visit) {
+/** @param {unknown} value @param {(node: any, parent: any) => void} visit @param {any} [parent] */
+function walkAst(value, visit, parent = null) {
   if (value == null || typeof value !== 'object') return;
   if (Array.isArray(value)) {
-    for (const item of value) walkAst(item, visit);
+    for (const item of value) walkAst(item, visit, parent);
     return;
   }
   const node = /** @type {Record<string, unknown>} */ (value);
-  if (typeof node.type === 'string') visit(node);
+  if (typeof node.type === 'string') visit(node, parent);
   for (const [key, child] of Object.entries(node)) {
     if (['loc', 'start', 'end', 'extra'].includes(key)) continue;
-    walkAst(child, visit);
+    walkAst(child, visit, node);
   }
 }
 
@@ -594,9 +594,21 @@ function namedThemeFonts(files) {
     const source = readTextFileIfExists(file);
     if (source == null) continue;
     try {
-      walkAst(parseModule(source), node => {
+      const localTokenOwnerObjects = new Set();
+      walkAst(parseModule(source), (node, parent) => {
         if (node.type !== 'ObjectProperty' && node.type !== 'Property') return;
         const key = node.key?.name ?? node.key?.value;
+        // `__localTokenOwners` maps each local token name to the id of
+        // the theme that owns it, so its values are theme ids, not
+        // font families; never collect fonts from inside it (#15003).
+        if (
+          key === '__localTokenOwners' &&
+          node.value &&
+          typeof node.value === 'object'
+        ) {
+          localTokenOwnerObjects.add(node.value);
+        }
+        if (parent && localTokenOwnerObjects.has(parent)) return;
         const value = node.value?.value;
         if (typeof key !== 'string' || typeof value !== 'string') return;
         /** @type {string[]} */
