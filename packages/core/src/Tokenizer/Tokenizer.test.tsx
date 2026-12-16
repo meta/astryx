@@ -1796,7 +1796,7 @@ describe('Tokenizer', () => {
             onChange={onChange}
             onChangeQuery={onChangeQuery}
             hasCreate
-            hasCommitOnBlur
+            fieldExitBehavior="commit"
             presentation="popover"
           />
           <button type="button">Apply filters</button>
@@ -1829,7 +1829,7 @@ describe('Tokenizer', () => {
               searchSource={userSource}
               onChange={onChange}
               hasCreate={hasCreate}
-              hasCommitOnBlur={!hasCreate}
+              fieldExitBehavior={hasCreate ? 'keep' : 'commit'}
               presentation="popover"
             />
             <button type="button">Apply filters</button>
@@ -1860,7 +1860,7 @@ describe('Tokenizer', () => {
               searchSource={{search, bootstrap: () => []}}
               onChange={onChange}
               hasCreate
-              hasCommitOnBlur
+              fieldExitBehavior="commit"
               debounceMs={0}
               presentation="popover"
             />
@@ -1888,7 +1888,36 @@ describe('Tokenizer', () => {
       },
     );
 
-    it('commits the active current result instead of a new free-text item', async () => {
+    it('keeps a draft when the document loses focus', async () => {
+      const onChange = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <Tokenizer
+          label="Members"
+          value={[]}
+          searchSource={userSource}
+          onChange={onChange}
+          hasCreate
+          fieldExitBehavior="commit"
+          presentation="popover"
+        />,
+      );
+      const input = screen.getByRole('combobox');
+      await user.type(input, 'New member');
+      await screen.findByText('Create "New member"');
+      const focus = vi
+        .spyOn(input.ownerDocument, 'hasFocus')
+        .mockReturnValue(false);
+      try {
+        fireEvent.blur(input, {relatedTarget: null});
+        expect(onChange).not.toHaveBeenCalled();
+        expect(input).toHaveValue('New member');
+      } finally {
+        focus.mockRestore();
+      }
+    });
+
+    it('commits the keyboard-highlighted result instead of a new free-text item', async () => {
       const onChange = vi.fn();
       const user = userEvent.setup();
       render(
@@ -1899,7 +1928,7 @@ describe('Tokenizer', () => {
             searchSource={userSource}
             onChange={onChange}
             hasCreate
-            hasCommitOnBlur
+            fieldExitBehavior="commit"
             debounceMs={0}
             presentation="popover"
           />
@@ -1909,6 +1938,7 @@ describe('Tokenizer', () => {
       const input = screen.getByRole('combobox');
       await user.type(input, 'Ali');
       const option = await screen.findByText('Alice');
+      await user.keyboard('{Home}');
       expect(input).toHaveAttribute(
         'aria-activedescendant',
         option.closest('[role="option"]')?.id,

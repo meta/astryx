@@ -497,7 +497,7 @@ export const CommitOnBlur: Story = {
           value={value}
           onChange={setValue}
           hasCreate
-          hasCommitOnBlur
+          fieldExitBehavior="commit"
           presentation="popover"
         />
         <Button label="Apply filters" />
@@ -517,7 +517,7 @@ export const CommitOnBlurFromToken: Story = {
         onChange={() => {}}
         renderToken={() => <Button label="Member action" />}
         hasCreate
-        hasCommitOnBlur
+        fieldExitBehavior="commit"
         presentation="popover"
       />
     </>

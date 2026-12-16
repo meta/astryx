@@ -2003,12 +2003,15 @@ describe('Tokenizer sheet presentation (single-sheet touch flow)', () => {
         onChange={() => {}}
         hasClear
         menuWidth={320}
+        fieldExitBehavior="commit"
         presentation="bottom-sheet"
       />,
     );
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0][0]).toMatch(/Tokenizer/);
-    expect(warn.mock.calls[0][0]).toMatch(/`hasClear`, `menuWidth`/);
+    expect(warn.mock.calls[0][0]).toMatch(
+      /`hasClear`, `menuWidth`, `fieldExitBehavior`/,
+    );
     expect(warn.mock.calls[0][0]).toMatch(/bottom-sheet presentation/);
     rerender(
       <Tokenizer
@@ -2018,6 +2021,7 @@ describe('Tokenizer sheet presentation (single-sheet touch flow)', () => {
         onChange={() => {}}
         hasClear
         menuWidth={320}
+        fieldExitBehavior="commit"
         presentation="bottom-sheet"
       />,
     );
@@ -2031,6 +2035,7 @@ describe('Tokenizer sheet presentation (single-sheet touch flow)', () => {
         onChange={() => {}}
         hasClear
         menuWidth={320}
+        fieldExitBehavior="commit"
       />,
     );
     // The inline presentation renders them, so nothing to say.

@@ -893,6 +893,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // in the closure are stale (a selection cleared them) and shouldn't
   // be re-shown.
   const resultsGenRef = useRef(0);
+  const keyboardChoiceRef = useRef<{id: string; gen: number} | null>(null);
   // The typed text the shown rows answer: a search's text, '' for the focus
   // list, or text below the threshold for rows derived from it.
   const listQueryRef = useRef<string | null>(null);
@@ -1102,6 +1103,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   }, [onOpenChange, anchorRef, outsidePress, announce, t]);
 
   const handleLayerHide = useCallback(() => {
+    keyboardChoiceRef.current = null;
     isShowingRef.current = false;
     isFocusListKeptRef.current = false;
     if (keptFocusListPicksRef.current != null) {
@@ -1600,6 +1602,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // Handle query change
   const handleQueryChange = useCallback(
     (newQuery: string) => {
+      keyboardChoiceRef.current = null;
       isFocusListKeptRef.current = false;
       keptFocusListPicksRef.current = null;
       setQuery(newQuery);
@@ -1990,12 +1993,18 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       }
       // A derived Create row exists only once the query has settled, or when
       // the text is too short to search. Never create from partial results.
-      return (
-        displayedResults[highlightedIndex] ??
-        (queryEntryCount > 0
-          ? results[results.length - queryEntryCount]
-          : undefined)
-      );
+      const active = displayedResults[highlightedIndex];
+      const keyboard = keyboardChoiceRef.current;
+      if (
+        active != null &&
+        keyboard?.id === active.id &&
+        keyboard.gen === searchGenRef.current
+      ) {
+        return active;
+      }
+      return queryEntryCount > 0
+        ? results[results.length - queryEntryCount]
+        : undefined;
     },
     [
       popover.isOpen,
@@ -2093,20 +2102,32 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         return;
       }
 
+      const moveHighlight = (index: number) => {
+        const item = displayedResults[index];
+        if (
+          fieldExit != null &&
+          item != null &&
+          listQueryRef.current === queryRef.current &&
+          resultsGenRef.current === searchGenRef.current
+        ) {
+          keyboardChoiceRef.current = {id: item.id, gen: searchGenRef.current};
+        }
+        setHighlightedIndex(index);
+      };
       switch (e.key) {
         case 'ArrowDown':
           e.preventDefault();
           if (results.length > 0) {
-            setHighlightedIndex(prev =>
-              prev < results.length - 1 ? prev + 1 : 0,
+            moveHighlight(
+              highlightedIndex < results.length - 1 ? highlightedIndex + 1 : 0,
             );
           }
           break;
         case 'ArrowUp':
           e.preventDefault();
           if (results.length > 0) {
-            setHighlightedIndex(prev =>
-              prev > 0 ? prev - 1 : results.length - 1,
+            moveHighlight(
+              highlightedIndex > 0 ? highlightedIndex - 1 : results.length - 1,
             );
           }
           break;
@@ -2149,7 +2170,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           if (popover.isOpen) {
             e.preventDefault();
             if (results.length > 0) {
-              setHighlightedIndex(0);
+              moveHighlight(0);
             }
           }
           break;
@@ -2157,7 +2178,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           if (popover.isOpen) {
             e.preventDefault();
             if (results.length > 0) {
-              setHighlightedIndex(results.length - 1);
+              moveHighlight(results.length - 1);
             }
           }
           break;
@@ -2236,15 +2257,18 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       if (fieldExit == null || isDisabled || isDialogMenu) {
         return;
       }
+      const owner = inputRef.current?.ownerDocument;
       const anchor = anchorRef?.current ?? fallbackAnchorRef.current;
-      if (isFocusInsideOwnedLayer(relatedTarget, anchor, popover.id)) {
+      if (
+        (relatedTarget == null && owner?.hasFocus() === false) ||
+        isFocusInsideOwnedLayer(relatedTarget, anchor, popover.id)
+      ) {
         return;
       }
       // A control inside the field can hold focus after the input blurs. On
       // its own exit, close the popup after the browser finishes moving focus,
       // even if there is no choice to commit.
       if (popover.isOpen) {
-        const owner = inputRef.current?.ownerDocument;
         owner?.defaultView?.requestAnimationFrame(() => {
           if (
             inputRef.current != null &&
@@ -2473,7 +2497,12 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
                 // pointer keeps its keyboard highlight, so Enter acts on
                 // the option the user was shown, not the one that
                 // happened to appear under the cursor.
-                onMouseMove={() => highlightOnHover(index)}
+                onMouseMove={() => {
+                  if (index !== highlightedIndex) {
+                    keyboardChoiceRef.current = null;
+                  }
+                  highlightOnHover(index);
+                }}
                 {...mergeProps(
                   themeProps('typeahead-option', {
                     size,
