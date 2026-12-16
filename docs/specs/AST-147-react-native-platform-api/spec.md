@@ -54,6 +54,10 @@ that builds on this one.
   Code that is not related to UI belongs in the app, or in a library the app
   installs.
 
+  FR1 gap: the package's core carries per-project network state, runtime
+  namespaces, and a capability gate that serve the React Native runtimes a
+  host app starts beside its own.
+
 - **FR2 — Outside data and behavior enter through plug-in points named for
   their purpose.**
   - Components take outside data and configuration through plug-in points.
@@ -122,8 +126,9 @@ that builds on this one.
 - This record adds the platform API's scope, plug-in point, and configuration
   rules on top of `spec:AST-112` FR4, FR5, FR20, and DEC-25 and `spec:AST-140`
   FR1, FR9, and FR11.
-- The code that this record's gap lines describe: the host services provider
-  and the native registry's plug-in points (FR2 gaps).
+- The code that this record's gap lines describe: the per-project network
+  state, runtime namespaces, and capability gate (FR1 gap), and the host
+  services provider and the native registry's plug-in points (FR2 gaps).
 - A record that specifies a plug-in point builds on this record.
 
 ## Verification
