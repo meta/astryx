@@ -38,15 +38,15 @@ import {Icon} from '../Icon';
 import {useLocale} from '../i18n';
 import {getLocaleDirection} from '../i18n/getLocaleDirection';
 import {VisuallyHidden} from '../VisuallyHidden';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
-  focusOutlineStyles,
   formatSharedDate,
-  parseDateInput,
   plainDateFromISO,
   plainDateToISO,
-  themeProps,
-  type ISODateString,
-} from '../utils';
+} from '../utils/plainDate';
+import {parseDateInput} from '../utils/dateParser';
+import {themeProps} from '../utils/themeProps';
+import type {ISODateString} from '../utils/dateTypes';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {localeTextStyles} from '../utils/textDirection';
 import type {InputStatusType} from '../Field';

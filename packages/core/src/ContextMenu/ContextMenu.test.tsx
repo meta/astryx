@@ -936,8 +936,12 @@ describe('ContextMenu', () => {
     );
 
     expect(source).toMatch(
-      /trigger:[\s\S]*?WebkitTouchCallout: 'none',[\s\S]*?WebkitUserSelect: 'none',[\s\S]*?userSelect: 'none'/,
+      /trigger:[\s\S]*?WebkitUserSelect: 'none',[\s\S]*?userSelect: 'none'/,
     );
+    // The iOS callout stays off, except after a failed sheet hands one long
+    // press to the browser.
+    expect(source).toMatch(/noCallout: \{\s*WebkitTouchCallout: 'none',/);
+    expect(source).toMatch(/!isSheetUnavailable && styles\.noCallout/);
   });
 
   it('cancels the long-press when the finger moves past the threshold', () => {

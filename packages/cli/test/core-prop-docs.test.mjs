@@ -2,10 +2,12 @@
 
 /**
  * @file Every published component package's own component docs against its
- * TypeScript props, with the same comparison `astryx doctor integration
- * components` runs for an integration. Any difference fails: fix the doc, or the props, so they
- * agree. The Chinese tables (`docsZh`) write their own types, so their types
- * are held to the code too.
+ * TypeScript props, with the comparison `astryx doctor integration
+ * components` runs plus its `callbacks` option, which holds a documented
+ * callback prop the package declares to the code's signature (prop-drift.mjs
+ * lists what it leaves out). Any difference fails: fix the doc, or the
+ * props, so they agree. The Chinese tables (`docsZh`) write their own types,
+ * so their types are held to the code too.
  */
 
 import * as fs from 'node:fs';
@@ -72,6 +74,7 @@ function compare(pkg, loadDoc) {
   return comparePropDocs(pkg.pairs, {
     packageDir,
     resolveFrom: [packageDir],
+    callbacks: true,
     ...(loadDoc ? {loadDoc} : {}),
   });
 }
@@ -112,12 +115,19 @@ describe.each(PACKAGES.map(pkg => [pkg.name, pkg]))(
       ).toEqual(unchecked);
       if (pkg.pairs.length > unchecked.length) {
         expect(report.components).toBeGreaterThan(0);
+        expect(report.callbacksChecked).toBeGreaterThan(0);
       }
       expect(
         report.findings.map(
           f => `${f.doc} ${f.component}.${f.prop} ${f.kind}: ${f.message}`,
         ),
         'Fix these docs (or the props) so they agree.',
+      ).toEqual([]);
+      expect(
+        (report.callbackFindings ?? []).map(
+          f => `${f.doc} ${f.component}.${f.prop}: ${f.message}`,
+        ),
+        'Fix these callback types in the docs (or the props) so they agree.',
       ).toEqual([]);
     }, 120_000);
   },
@@ -146,10 +156,134 @@ describe.each(ZH_PACKAGES.map(pkg => [pkg.name, pkg]))(
       });
       expect(report.status).toBe('checked');
       expect(report.components).toBeGreaterThan(0);
-      const wrong = report.findings
-        .filter(f => f.kind === 'type_mismatch')
-        .map(f => `${f.doc} (zh) ${f.component}.${f.prop}: ${f.message}`);
+      const wrong = [
+        ...report.findings.filter(f => f.kind === 'type_mismatch'),
+        ...(report.callbackFindings ?? []),
+      ].map(f => `${f.doc} (zh) ${f.component}.${f.prop}: ${f.message}`);
       expect(wrong, 'Fix these types in the docsZh tables.').toEqual([]);
     }, 120_000);
+  },
+);
+
+/**
+ * Props every component takes and every overlay may leave to the English
+ * text.
+ */
+const STANDARD_PROPS = new Set([
+  'ref',
+  'xstyle',
+  'className',
+  'style',
+  'data-testid',
+]);
+
+/** @param {any} host */
+const overlayPropNames = host =>
+  new Set([
+    ...(host?.props ?? []).map((/** @type {any} */ p) => p.name),
+    ...Object.keys(host?.propDescriptions ?? {}),
+  ]);
+
+/**
+ * What a zh or dense overlay leaves unread or untranslated, as the CLI applies
+ * it: a key naming no prop, a top-level block on a doc whose props sit in its
+ * components, a component or non-standard prop missing from an overlay that
+ * translates prop text, and a Chinese description with no Chinese in it.
+ * @param {string} docPath
+ * @param {string} overlayName
+ * @param {any} docs
+ * @param {any} overlay
+ * @returns {string[]}
+ */
+function overlayGaps(docPath, overlayName, docs, overlay) {
+  const where = `${path.relative(REPO, docPath)} ${overlayName}`;
+  /** @type {string[]} */
+  const gaps = [];
+  /** @type {Array<[string, any[], any]>} */
+  const hosts = [];
+  if (Array.isArray(docs.props)) hosts.push([docs.name, docs.props, overlay]);
+  else if (overlay.propDescriptions || overlay.props) {
+    gaps.push(
+      `${where}: top-level prop text on a doc whose props are in components[]; it is never read`,
+    );
+  }
+  for (const entry of overlay.components ?? []) {
+    if (
+      !(docs.components ?? []).some(
+        (/** @type {any} */ c) => c.name === entry.name,
+      )
+    ) {
+      gaps.push(`${where}: components entry ${entry.name} names no component`);
+    }
+  }
+  for (const component of docs.components ?? []) {
+    if (!Array.isArray(component.props)) continue;
+    const entry = (overlay.components ?? []).find(
+      (/** @type {any} */ c) => c.name === component.name,
+    );
+    hosts.push([component.name, component.props, entry]);
+  }
+  const translatesProps = hosts.some(
+    ([, , host]) => overlayPropNames(host).size,
+  );
+  for (const [name, props, host] of hosts) {
+    const known = new Set(props.map((/** @type {any} */ p) => p.name));
+    for (const key of overlayPropNames(host)) {
+      if (!known.has(key)) gaps.push(`${where} ${name}.${key}: names no prop`);
+    }
+    if (!translatesProps) continue;
+    const covered = overlayPropNames(host);
+    const missing = props
+      .map((/** @type {any} */ p) => p.name)
+      .filter(
+        (/** @type {string} */ p) => !STANDARD_PROPS.has(p) && !covered.has(p),
+      );
+    if (missing.length)
+      gaps.push(`${where} ${name}: no entry for ${missing.join(', ')}`);
+    if (overlayName !== 'docsZh') continue;
+    const texts = [
+      ...(host?.props ?? []).map((/** @type {any} */ p) => [
+        p.name,
+        p.description,
+      ]),
+      ...Object.entries(host?.propDescriptions ?? {}),
+    ];
+    for (const [prop, text] of texts) {
+      if (text && !/[\u4e00-\u9fff]/u.test(text)) {
+        gaps.push(
+          `${where} ${name}.${prop}: the description is not in Chinese`,
+        );
+      }
+    }
+  }
+  return gaps;
+}
+
+describe.each(PACKAGES.map(pkg => [pkg.name, pkg]))(
+  '%s: zh and dense overlays',
+  (_name, pkg) => {
+    it('cover every component and prop of the props they translate, and name nothing else', async () => {
+      /** @type {string[]} */
+      const gaps = [];
+      for (const pair of pkg.pairs) {
+        const mod = await import(pathToFileURL(pair.docPath).href);
+        if (!mod.docs) continue;
+        for (const overlayName of ['docsZh', 'docsDense']) {
+          if (mod[overlayName]) {
+            gaps.push(
+              ...overlayGaps(
+                pair.docPath,
+                overlayName,
+                mod.docs,
+                mod[overlayName],
+              ),
+            );
+          }
+        }
+      }
+      expect(gaps, 'Add, translate or delete these overlay entries.').toEqual(
+        [],
+      );
+    });
   },
 );

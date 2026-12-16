@@ -60,19 +60,20 @@ its bar.
 
 The package also exports these helpers:
 
-| Export                       | Signature                                                                       | What it does                                                                                                                                                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `useChart`                   | `useChart(): ChartContext`                                                      | Inside `Chart`, returns the chart's size, margin, data, `xKey`, scales, resolved points, `onPointer` subscription and SVG ref, for custom marks and interaction layers. Throws outside a `Chart`.             |
-| `useChartColors`             | `useChartColors(): ChartColorsAPI`                                              | Returns the data-visualization colors of the current theme and color mode. The result stays the same object until the theme or mode changes.                                                                  |
-| `getChartColors`             | `getChartColors(theme: DefinedTheme, mode?: 'light' \| 'dark'): ChartColorsAPI` | The same colors for a given theme and mode, outside React. `mode` defaults to `'light'`.                                                                                                                      |
-| `getChartColorsFromResolver` | `getChartColorsFromResolver(resolve: (name: string) => string): ChartColorsAPI` | The same colors from your own function that maps a token name to its value.                                                                                                                                   |
-| `compactNumber`              | `compactNumber(value, locale)`                                                  | Compact number, such as `1.2K` or `1.5M`.                                                                                                                                                                     |
-| `currency`                   | `currency(symbol?: string, locale?: Locale)`                                    | Returns a format that writes the amount after the symbol, in compact form for large amounts, such as `$1.5K` or `-$1.5K`. `symbol` defaults to `'$'`. A locale given here wins over the one the chart passes. |
-| `percent`                    | `percent(value, locale)`                                                        | Percent, where `0.25` reads `25%`.                                                                                                                                                                            |
-| `shortDate`                  | `shortDate(value, locale, calendar?)`                                           | Short date, such as `Jan 5`. `calendar` defaults to Gregorian.                                                                                                                                                |
-| `monthYear`                  | `monthYear(value, locale, calendar?)`                                           | Month and year, such as `Jan 2024`. `calendar` defaults to Gregorian.                                                                                                                                         |
-| `isBandScale`                | `isBandScale(scale: ChartScale): scale is ScaleBand<string>`                    | Whether a chart scale is categorical.                                                                                                                                                                         |
-| `xPixel`                     | `xPixel(datum, xKey, xScale): number`                                           | The x pixel of a data row: the band center on a categorical scale, and `NaN` when the value has no position.                                                                                                  |
+| Export                       | Signature                                                                                | What it does                                                                                                                                                                                                            |
+| ---------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useChart`                   | `useChart(): ChartContext`                                                               | Inside `Chart`, returns the chart's size, margin, data, `xKey`, scales, resolved points, `onPointer` subscription and SVG ref, for custom marks and interaction layers. Throws outside a `Chart`.                       |
+| `useChartColors`             | `useChartColors(): ChartColorsAPI`                                                       | Returns the data-visualization colors of the current theme and color mode. The result stays the same object until the theme or mode changes.                                                                            |
+| `getChartColors`             | `getChartColors(theme: DefinedTheme, mode?: 'light' \| 'dark'): ChartColorsAPI`          | The same colors for a given theme and mode, outside React. `mode` defaults to `'light'`.                                                                                                                                |
+| `getChartColorsFromResolver` | `getChartColorsFromResolver(resolve: (name: string) => string): ChartColorsAPI`          | The same colors from your own function that maps a token name to its value.                                                                                                                                             |
+| `compactNumber`              | `compactNumber(value, locale)`                                                           | Compact number, such as `1.2K` or `1.5M`.                                                                                                                                                                               |
+| `fullNumber`                 | `fullNumber(options?: {minimumFractionDigits?: number; maximumFractionDigits?: number})` | Returns a format that writes the number without compact notation, with the locale's digit grouping, such as `1,234,567` or `1,234.5`. The fraction is rounded to at most three digits unless the options say otherwise. |
+| `currency`                   | `currency(symbol?: string, locale?: Locale)`                                             | Returns a format that writes the amount after the symbol, in compact form for large amounts, such as `$1.5K` or `-$1.5K`. `symbol` defaults to `'$'`. A locale given here wins over the one the chart passes.           |
+| `percent`                    | `percent(value, locale)`                                                                 | Percent, where `0.25` reads `25%`.                                                                                                                                                                                      |
+| `shortDate`                  | `shortDate(value, locale, calendar?)`                                                    | Short date, such as `Jan 5`. `calendar` defaults to Gregorian.                                                                                                                                                          |
+| `monthYear`                  | `monthYear(value, locale, calendar?)`                                                    | Month and year, such as `Jan 2024`. `calendar` defaults to Gregorian.                                                                                                                                                   |
+| `isBandScale`                | `isBandScale(scale: ChartScale): scale is ScaleBand<string>`                             | Whether a chart scale is categorical.                                                                                                                                                                                   |
+| `xPixel`                     | `xPixel(datum, xKey, xScale): number`                                                    | The x pixel of a data row: the band center on a categorical scale, and `NaN` when the value has no position.                                                                                                            |
 
 The formatters are `ChartValueFormat` functions, so you can pass them to a
 series `formatValue`, `Chart`'s `formatXValue` or `ChartAxis`'s `formatTick`.
@@ -85,6 +86,53 @@ data", and returns any other value it cannot format as text unchanged.
 `diverging.custom(negativeHue, positiveHue, n, midpoint?)`; the `semantic`
 colors `positive`, `negative`, `warning` and `neutral`; the `structural` colors
 `axis`, `grid`, `tick` and `label`; and `alpha(hex, opacity)`.
+
+## Canary changes that need code changes
+
+### `dotGLInteractive` takes no `renderTooltip`
+
+`dotGLInteractive` no longer draws a hover card of its own. Without
+`tooltip` on `Chart` or a `ChartTooltip` composed inside it, a scatter shows
+no card. With either, on a chart whose primary series are all dot marks
+(`dot`, `dotGL`, `dotGLInteractive`; utility marks such as `referenceLine` do
+not count), a mouse or a hovering pen shows the eligible dot nearest
+the pointer, within its radius plus 8 px; a dot drawn for a missing value is
+never picked, and a composed `ChartTooltip` must include the series. Touch and
+a pen in contact keep the grouped card when the existing input path delivers a
+move.
+
+Before:
+
+```tsx
+<Chart
+  data={data}
+  xKey="x"
+  series={[
+    dotGLInteractive('y', {
+      color,
+      renderTooltip: datum => <Card y={datum.y} />,
+    }),
+  ]}
+/>
+```
+
+After:
+
+```tsx
+<Chart
+  data={data}
+  xKey="x"
+  series={[dotGLInteractive('y', {color})]}
+  tooltip={{render: (x, rows) => <Card x={x} y={rows[0].value} />}}
+/>
+```
+
+`dotGLInteractive` still needs its options object with a concrete `color`.
+In point mode, `tooltip.render(x, rows)` receives the picked dot's raw x
+value and one row: the series `key`, `label`, `color`, the raw `value` and
+its `formattedValue`. It does not receive the whole datum or the datum's
+index, so content that read other fields of the datum cannot move to the
+tooltip unchanged.
 
 ## Why no stable release?
 

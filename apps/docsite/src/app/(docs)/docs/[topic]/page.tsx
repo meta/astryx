@@ -19,15 +19,8 @@ import {ReferenceDocView} from '../../../../components/docs/ReferenceDocView';
 import {TokensDocView} from '../../../../components/docs/TokensDocView';
 import {PackageStubPage} from '../../../../components/docs/PackageStubPage';
 import {getInstallSteps} from '../../../../components/docs/packageInstallSteps';
-import {linkifyDocSections} from '../../../../components/docs/docsLinkify';
 import {packageText} from '../../../../lib/packageText';
 import {pageMetadata} from '../../../../lib/pageMetadata';
-
-// Every documented component and hook name, for the prose auto-linker. Same
-// list the changelog passes to linkifyComponents.
-const componentNames = Object.values(components)
-  .flat()
-  .map(c => c.name);
 
 const TOKEN_TOPICS = new Set([
   'tokens',
@@ -108,20 +101,18 @@ export default async function DocPage({
   if (topic) {
     const isTokenTopic =
       topic.category === 'foundations' && TOKEN_TOPICS.has(topic.topic);
-    const sections = linkifyDocSections(topic.sections, componentNames);
-
     return isTokenTopic ? (
       <TokensDocView
         title={topic.title}
         description={topic.description}
-        sections={sections}
+        sections={topic.sections}
         topic={topic.topic}
       />
     ) : (
       <ReferenceDocView
         title={topic.title}
         description={topic.description}
-        sections={sections}
+        sections={topic.sections}
       />
     );
   }

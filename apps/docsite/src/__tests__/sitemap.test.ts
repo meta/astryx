@@ -52,6 +52,15 @@ describe('docsite sitemap', () => {
     }
   });
 
+  it("leaves out the canary's fixture pages, which production does not build", () => {
+    const fixtures = docTopics.filter(topic => topic.fixture);
+    for (const topic of fixtures) {
+      expect(urls).not.toContain(
+        new URL(`/docs/${topic.topic}`, SITE_URL).toString(),
+      );
+    }
+  });
+
   it('exports canonical page titles for route recovery', () => {
     expect(
       pages.find(page => new URL(page.url).pathname === '/changelog')?.title,
@@ -86,7 +95,7 @@ describe('docsite sitemap', () => {
 
   it('includes every doc topic and non-theme package page', () => {
     const topics = [
-      ...docTopics.map(d => d.topic),
+      ...docTopics.filter(d => !d.fixture).map(d => d.topic),
       ...packages
         .filter(p => !p.name.includes('theme-'))
         .map(p => p.name.replace('@astryxdesign/', '')),

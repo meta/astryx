@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The pdf capability's own privacy manifest (its AstryxPlatform/Pdf subspec bundles it as
+  AstryxPlatform_pdf_privacy.bundle), so an app that links the pdf capability does not have to declare the pod's required-reason API use itself.
+  - File timestamp (C617.1, files inside the app's container): AstryxPdfModule's renderPage reads the document's size and
+    modification date with FileManager.attributesOfItem (ios/pdf/AstryxPdfPageRenderer.mm) to name the page's picture, so a
+    changed document gets a new picture; the documents it opens are the app's own files (its AstryxFiles cache, a picked
+    file's copy). The values never leave the process (only their hash names a cache file).
+  No tracking, no collected data. platform/scripts/check-privacy-manifest.mjs (P8) holds this manifest, the `ios.privacy`
+  block of declarations/pdf.json and the shipping (podspec bundle, Package.swift resource) to what the sources call.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+</dict>
+</plist>
