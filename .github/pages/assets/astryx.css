@@ -786,6 +786,8 @@
   .x1om7iy4:not(#\#):not(#\#){margin-block:calc(var(--_dialog-header-title-offset) - min(var(--_dialog-header-title-offset),var(--_dialog-header-end-offset),0px))}
   .xrei3je:not(#\#):not(#\#){margin-block:calc(var(--_drawer-header-end-offset) - min(var(--_drawer-header-title-offset),var(--_drawer-header-end-offset),0px))}
   .xriqd3n:not(#\#):not(#\#){margin-block:calc(var(--_drawer-header-title-offset) - min(var(--_drawer-header-title-offset),var(--_drawer-header-end-offset),0px))}
+  .xwb6ti:not(#\#):not(#\#){margin-block:min(0px,calc((1lh - 20px) / 2))}
+  .x7j9i87:not(#\#):not(#\#){margin-block:min(0px,calc((1lh - 24px) / 2))}
   .x10qot8m:not(#\#):not(#\#){margin-block:min(var(--_dialog-header-title-offset),var(--_dialog-header-end-offset),0px)}
   .x76yscr:not(#\#):not(#\#){margin-block:min(var(--_drawer-header-title-offset),var(--_drawer-header-end-offset),0px)}
   .xsq74q5:not(#\#):not(#\#){margin-block:var(--spacing-1)}
