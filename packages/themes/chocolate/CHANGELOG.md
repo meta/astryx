@@ -1,5 +1,9 @@
 # @astryxdesign/theme-chocolate
 
+# 0.7.26
+
+---
+
 # 0.7.25
 
 ---

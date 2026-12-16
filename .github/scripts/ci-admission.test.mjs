@@ -108,10 +108,11 @@ describe('where runs wait', () => {
     const room = ci.jobs.room;
     expect(Object.keys(ci.jobs).slice(0, 2)).toEqual(['room', 'admission']);
     for (const job of [room, admission]) {
-      // A pull request waits on a slim runner; a dispatch, whose wait can
-      // outlast a slim job's fifteen-minute cap, on a standard one.
+      // Neither waits on slim: a dispatch's wait can outlast a slim job's
+      // fifteen-minute cap, and a pull request's would queue behind other
+      // workflows' slim jobs. A release merge-back takes the release pool.
       expect(job['runs-on']).toBe(
-        "${{ github.event_name == 'workflow_dispatch' && 'ubuntu-latest' || 'ubuntu-slim' }}",
+        "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
       );
       expect(stepOf(job).uses).toBe(
         './.ci-admission/.github/actions/ci-admission',
@@ -238,7 +239,12 @@ describe('where runs wait', () => {
       /^(always\(\) && )?\(?github\.event_name == 'workflow_dispatch' && inputs\.operation == '(release-check|webkit-weekly)'/;
     // Its every step after the runner pick reads native-swift-runner's
     // `applies`, empty when that job skipped behind admission.
-    const NO_WORK_ALONE = ['test-native-swift'];
+    const NO_WORK_ALONE = [
+      'test-native-swift',
+      'test-react-native',
+      'test-react-native-ios',
+      'test-react-native-android',
+    ];
     expect(ADMITTED.test(String(ci.jobs['run-labels'].if))).toBe(true);
     expect(String(ci.jobs['run-labels'].if)).toContain(
       "needs.admission.result == 'success'",
@@ -492,12 +498,23 @@ describe('slim runners', () => {
   });
 
   it("reads a slim job's own limit from the branch its runner takes", () => {
-    expect(onSlim(ci.jobs.room, ci.jobs.room['timeout-minutes'])).toBe(15);
+    const dispatchOnStandard = {
+      'runs-on':
+        "${{ github.event_name == 'workflow_dispatch' && 'ubuntu-latest' || 'ubuntu-slim' }}",
+      'timeout-minutes':
+        "${{ github.event_name == 'workflow_dispatch' && 130 || 15 }}",
+    };
     expect(
-      onSlim(
-        ci.jobs['test-native-swift'],
-        ci.jobs['test-native-swift']['timeout-minutes'],
-      ),
+      onSlim(dispatchOnStandard, dispatchOnStandard['timeout-minutes']),
+    ).toBe(15);
+    const slimWhenOutOfScope = {
+      'runs-on':
+        "${{ needs.runner.outputs.applies == 'true' && 'macos-15' || 'ubuntu-slim' }}",
+      'timeout-minutes':
+        "${{ needs.runner.outputs.applies == 'true' && 30 || 15 }}",
+    };
+    expect(
+      onSlim(slimWhenOutOfScope, slimWhenOutOfScope['timeout-minutes']),
     ).toBe(15);
     // The merge base's Main shape: slim, no job limit, the default wait.
     const oldMainCommit = {

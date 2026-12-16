@@ -1,0 +1,573 @@
+{
+  "format": "astryx-performance-marks/1",
+  "createdAt": "2026-11-10T20:15:00.000Z",
+  "platform": "ios",
+  "clock": "performance.now",
+  "timeOriginMs": 1794338000000,
+  "scenario": "labs-performance-v1",
+  "runtime": {
+    "engine": "hermes",
+    "build": "Release",
+    "version": "for RN 0.88.0",
+    "bytecodeVersion": 96,
+    "startup": {
+      "startTime": 0,
+      "endTime": 612.4,
+      "initializeRuntimeStart": 14.2,
+      "initializeRuntimeEnd": 201.7,
+      "executeJavaScriptBundleEntryPointStart": 205.3,
+      "executeJavaScriptBundleEntryPointEnd": 598.1
+    }
+  },
+  "entries": [
+    {
+      "name": "astryx.screen.first-content",
+      "entryType": "measure",
+      "startTime": 800,
+      "duration": 96.4,
+      "detail": {
+        "route": "Labs",
+        "key": "Labs-0",
+        "navigator": "stack",
+        "action": "initial"
+      }
+    },
+    {
+      "name": "astryx.screen.first-content",
+      "entryType": "mark",
+      "startTime": 1200,
+      "duration": 0,
+      "detail": {
+        "route": "Detail",
+        "key": "Detail-1",
+        "navigator": "stack",
+        "action": "PUSH",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.navigation.push",
+      "entryType": "mark",
+      "startTime": 1200,
+      "duration": 0,
+      "detail": {
+        "route": "Detail",
+        "key": "Detail-1",
+        "action": "PUSH",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.screen.first-content",
+      "entryType": "measure",
+      "startTime": 1200,
+      "duration": 41.7,
+      "detail": {
+        "route": "Detail",
+        "key": "Detail-1",
+        "navigator": "stack",
+        "action": "PUSH"
+      }
+    },
+    {
+      "name": "astryx.navigation.push",
+      "entryType": "measure",
+      "startTime": 1200,
+      "duration": 388.2,
+      "detail": {
+        "route": "Detail",
+        "key": "Detail-1",
+        "action": "PUSH"
+      }
+    },
+    {
+      "name": "astryx.navigation.pop",
+      "entryType": "mark",
+      "startTime": 1988.2,
+      "duration": 0,
+      "detail": {
+        "route": "Labs",
+        "key": "Labs-0",
+        "action": "GO_BACK",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.navigation.pop",
+      "entryType": "measure",
+      "startTime": 1988.2,
+      "duration": 372.9,
+      "detail": {
+        "route": "Labs",
+        "key": "Labs-0",
+        "action": "GO_BACK"
+      }
+    },
+    {
+      "name": "astryx.screen.first-content",
+      "entryType": "mark",
+      "startTime": 2761.1,
+      "duration": 0,
+      "detail": {
+        "route": "Detail",
+        "key": "Detail-2",
+        "navigator": "stack",
+        "action": "PUSH",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.navigation.push",
+      "entryType": "mark",
+      "startTime": 2761.1,
+      "duration": 0,
+      "detail": {
+        "route": "Detail",
+        "key": "Detail-2",
+        "action": "PUSH",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.screen.first-content",
+      "entryType": "measure",
+      "startTime": 2761.1,
+      "duration": 38.1,
+      "detail": {
+        "route": "Detail",
+        "key": "Detail-2",
+        "navigator": "stack",
+        "action": "PUSH"
+      }
+    },
+    {
+      "name": "astryx.navigation.push",
+      "entryType": "measure",
+      "startTime": 2761.1,
+      "duration": 401,
+      "detail": {
+        "route": "Detail",
+        "key": "Detail-2",
+        "action": "PUSH"
+      }
+    },
+    {
+      "name": "astryx.navigation.pop",
+      "entryType": "mark",
+      "startTime": 3562.1,
+      "duration": 0,
+      "detail": {
+        "route": "Labs",
+        "key": "Labs-0",
+        "action": "GO_BACK",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.navigation.pop",
+      "entryType": "measure",
+      "startTime": 3562.1,
+      "duration": 369.5,
+      "detail": {
+        "route": "Labs",
+        "key": "Labs-0",
+        "action": "GO_BACK"
+      }
+    },
+    {
+      "name": "astryx.screen.first-content",
+      "entryType": "mark",
+      "startTime": 4331.6,
+      "duration": 0,
+      "detail": {
+        "route": "Detail",
+        "key": "Detail-3",
+        "navigator": "stack",
+        "action": "PUSH",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.navigation.push",
+      "entryType": "mark",
+      "startTime": 4331.6,
+      "duration": 0,
+      "detail": {
+        "route": "Detail",
+        "key": "Detail-3",
+        "action": "PUSH",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.screen.first-content",
+      "entryType": "measure",
+      "startTime": 4331.6,
+      "duration": 44,
+      "detail": {
+        "route": "Detail",
+        "key": "Detail-3",
+        "navigator": "stack",
+        "action": "PUSH"
+      }
+    },
+    {
+      "name": "astryx.navigation.push",
+      "entryType": "measure",
+      "startTime": 4331.6,
+      "duration": 395.6,
+      "detail": {
+        "route": "Detail",
+        "key": "Detail-3",
+        "action": "PUSH"
+      }
+    },
+    {
+      "name": "astryx.navigation.pop",
+      "entryType": "mark",
+      "startTime": 5127.200000000001,
+      "duration": 0,
+      "detail": {
+        "route": "Labs",
+        "key": "Labs-0",
+        "action": "GO_BACK",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.navigation.pop",
+      "entryType": "measure",
+      "startTime": 5127.200000000001,
+      "duration": 380.2,
+      "detail": {
+        "route": "Labs",
+        "key": "Labs-0",
+        "action": "GO_BACK"
+      }
+    },
+    {
+      "name": "astryx.sheet.open",
+      "entryType": "mark",
+      "startTime": 5907.400000000001,
+      "duration": 0,
+      "detail": {
+        "component": "BottomSheet",
+        "presentation": "native",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.sheet.open",
+      "entryType": "measure",
+      "startTime": 5907.400000000001,
+      "duration": 412.3,
+      "detail": {
+        "component": "BottomSheet",
+        "presentation": "native"
+      }
+    },
+    {
+      "name": "astryx.sheet.open",
+      "entryType": "mark",
+      "startTime": 6619.700000000001,
+      "duration": 0,
+      "detail": {
+        "component": "BottomSheet",
+        "presentation": "native",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.sheet.open",
+      "entryType": "measure",
+      "startTime": 6619.700000000001,
+      "duration": 430.8,
+      "detail": {
+        "component": "BottomSheet",
+        "presentation": "native"
+      }
+    },
+    {
+      "name": "astryx.sheet.open",
+      "entryType": "mark",
+      "startTime": 7350.500000000001,
+      "duration": 0,
+      "detail": {
+        "component": "BottomSheet",
+        "presentation": "native",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.sheet.open",
+      "entryType": "measure",
+      "startTime": 7350.500000000001,
+      "duration": 419.1,
+      "detail": {
+        "component": "BottomSheet",
+        "presentation": "native"
+      }
+    },
+    {
+      "name": "astryx.menu.open",
+      "entryType": "mark",
+      "startTime": 8069.600000000001,
+      "duration": 0,
+      "detail": {
+        "component": "DropdownMenu",
+        "presentation": "drawn",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.menu.open",
+      "entryType": "measure",
+      "startTime": 8069.600000000001,
+      "duration": 88.2,
+      "detail": {
+        "component": "DropdownMenu",
+        "presentation": "drawn"
+      }
+    },
+    {
+      "name": "astryx.menu.open",
+      "entryType": "mark",
+      "startTime": 8457.800000000001,
+      "duration": 0,
+      "detail": {
+        "component": "DropdownMenu",
+        "presentation": "drawn",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.menu.open",
+      "entryType": "measure",
+      "startTime": 8457.800000000001,
+      "duration": 92.6,
+      "detail": {
+        "component": "DropdownMenu",
+        "presentation": "drawn"
+      }
+    },
+    {
+      "name": "astryx.menu.open",
+      "entryType": "mark",
+      "startTime": 8850.400000000001,
+      "duration": 0,
+      "detail": {
+        "component": "DropdownMenu",
+        "presentation": "drawn",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.menu.open",
+      "entryType": "measure",
+      "startTime": 8850.400000000001,
+      "duration": 101.3,
+      "detail": {
+        "component": "DropdownMenu",
+        "presentation": "drawn"
+      }
+    },
+    {
+      "name": "astryx.popover.open",
+      "entryType": "mark",
+      "startTime": 9251.7,
+      "duration": 0,
+      "detail": {
+        "component": "Popover",
+        "presentation": "drawn",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.popover.open",
+      "entryType": "measure",
+      "startTime": 9251.7,
+      "duration": 64.9,
+      "detail": {
+        "component": "Popover",
+        "presentation": "drawn"
+      }
+    },
+    {
+      "name": "astryx.popover.open",
+      "entryType": "mark",
+      "startTime": 9616.6,
+      "duration": 0,
+      "detail": {
+        "component": "Popover",
+        "presentation": "drawn",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.popover.open",
+      "entryType": "measure",
+      "startTime": 9616.6,
+      "duration": 71.2,
+      "detail": {
+        "component": "Popover",
+        "presentation": "drawn"
+      }
+    },
+    {
+      "name": "astryx.popover.open",
+      "entryType": "mark",
+      "startTime": 9987.800000000001,
+      "duration": 0,
+      "detail": {
+        "component": "Popover",
+        "presentation": "drawn",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.popover.open",
+      "entryType": "measure",
+      "startTime": 9987.800000000001,
+      "duration": 68.3,
+      "detail": {
+        "component": "Popover",
+        "presentation": "drawn"
+      }
+    },
+    {
+      "name": "astryx.list.first-rows",
+      "entryType": "mark",
+      "startTime": 10356.1,
+      "duration": 0,
+      "detail": {
+        "component": "List",
+        "mode": "recycled",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.list.first-rows",
+      "entryType": "measure",
+      "startTime": 10356.1,
+      "duration": 33.1,
+      "detail": {
+        "component": "List",
+        "mode": "recycled",
+        "rows": 200
+      }
+    },
+    {
+      "name": "astryx.list.first-rows",
+      "entryType": "mark",
+      "startTime": 10556.1,
+      "duration": 0,
+      "detail": {
+        "component": "List",
+        "mode": "recycled",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.list.first-rows",
+      "entryType": "measure",
+      "startTime": 10556.1,
+      "duration": 29.8,
+      "detail": {
+        "component": "List",
+        "mode": "recycled",
+        "rows": 200
+      }
+    },
+    {
+      "name": "astryx.list.first-rows",
+      "entryType": "mark",
+      "startTime": 10756.1,
+      "duration": 0,
+      "detail": {
+        "component": "List",
+        "mode": "recycled",
+        "phase": "start"
+      }
+    },
+    {
+      "name": "astryx.list.first-rows",
+      "entryType": "measure",
+      "startTime": 10756.1,
+      "duration": 41.6,
+      "detail": {
+        "component": "List",
+        "mode": "recycled",
+        "rows": 200
+      }
+    },
+    {
+      "name": "astryx.interaction.tap-to-frame",
+      "entryType": "measure",
+      "startTime": 10956.1,
+      "duration": 28.4,
+      "detail": {
+        "event": "touchend",
+        "interactionId": 0,
+        "inputDelayMs": 3.2,
+        "processingMs": 12.4
+      }
+    },
+    {
+      "name": "astryx.interaction.tap-to-frame",
+      "entryType": "measure",
+      "startTime": 11456.1,
+      "duration": 35,
+      "detail": {
+        "event": "touchend",
+        "interactionId": 0,
+        "inputDelayMs": 3.2,
+        "processingMs": 12.4
+      }
+    },
+    {
+      "name": "astryx.interaction.tap-to-frame",
+      "entryType": "measure",
+      "startTime": 11956.1,
+      "duration": 31.9,
+      "detail": {
+        "event": "touchend",
+        "interactionId": 0,
+        "inputDelayMs": 3.2,
+        "processingMs": 12.4
+      }
+    },
+    {
+      "name": "astryx.interaction.tap-to-frame",
+      "entryType": "measure",
+      "startTime": 12456.1,
+      "duration": 44.2,
+      "detail": {
+        "event": "touchend",
+        "interactionId": 0,
+        "inputDelayMs": 3.2,
+        "processingMs": 12.4
+      }
+    },
+    {
+      "name": "astryx.interaction.tap-to-frame",
+      "entryType": "measure",
+      "startTime": 12956.1,
+      "duration": 30.6,
+      "detail": {
+        "event": "touchend",
+        "interactionId": 0,
+        "inputDelayMs": 3.2,
+        "processingMs": 12.4
+      }
+    },
+    {
+      "name": "astryx.runtime.long-task",
+      "entryType": "measure",
+      "startTime": 13456.1,
+      "duration": 71.5,
+      "detail": {
+        "source": "longtask"
+      }
+    }
+  ]
+}
