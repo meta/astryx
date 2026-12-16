@@ -23,7 +23,7 @@ import {
   beforeEach,
   afterEach,
 } from 'vitest';
-import {Profiler} from 'react';
+import {Profiler, useContext} from 'react';
 import {
   render,
   screen,
@@ -37,7 +37,7 @@ import {Temporal as TemporalPolyfill} from 'temporal-polyfill/full';
 import {scaleLinear} from 'd3-scale';
 import {Chart} from './Chart';
 import {ChartAxis, type ChartAxisProps} from './ChartAxis';
-import {ChartProvider, ChartValueTextContext} from './ChartContext';
+import {ChartProvider, ChartValueTextContext, useChart} from './ChartContext';
 import {ChartTooltip} from './ChartTooltip';
 import {
   compactNumber,
@@ -49,6 +49,7 @@ import {
 import {bar} from './marks/bar';
 import {line} from './marks/line';
 import {heatmapGL} from './marks/heatmapGL';
+import {ChartLabelRoomContext, type LabelRoomStore} from './labelRoom';
 import type {
   ChartContext,
   ChartPointerEvent,
@@ -1288,26 +1289,45 @@ describe('ChartAxis category label fit', () => {
       COLUMNS.map((column, c) => ({column, row, value: (r * 3 + c) % 7})),
     );
 
-    function renderGrid(
-      edges: readonly ['top' | 'bottom', 'left' | 'right'],
-      height: number,
-      width: number,
-    ) {
-      // Each committed plot geometry: the plot origin and the axis offsets.
-      const geometries: string[] = [];
-      const recordCommit = () => {
-        const svg = document.querySelector('svg[role="img"]');
-        const geometry = [
+    type Edges = readonly (('top' | 'bottom' | 'left' | 'right') | null)[];
+    type Commit = {edges: string; geometry: string};
+
+    // Each commit's set of edges with a label room, read from Chart's room
+    // store, and its plot geometry: the total margin and plot size Chart
+    // gives its children, the plot origin and the axis offsets.
+    const roomStore: {current: LabelRoomStore | null} = {current: null};
+    const plot: {current: string} = {current: ''};
+    function RoomStoreProbe() {
+      roomStore.current = useContext(ChartLabelRoomContext)?.store ?? null;
+      const {margin, width, height} = useChart();
+      plot.current = `margin ${margin.top},${margin.right},${margin.bottom},${margin.left} plot ${width}x${height}`;
+      return null;
+    }
+    let commits: Commit[] = [];
+    function recordCommit() {
+      const svg = document.querySelector('svg[role="img"]');
+      const commit = {
+        edges: Object.keys(roomStore.current?.getRooms() ?? {})
+          .sort()
+          .join(','),
+        geometry: [
+          plot.current,
           svg?.querySelector(':scope > g')?.getAttribute('transform'),
-          ...Array.from(svg?.querySelectorAll('g[role="group"]') ?? [], group =>
-            group.getAttribute('transform'),
+          ...Array.from(
+            svg?.querySelectorAll('g[role="group"]') ?? [],
+            group =>
+              `${group.getAttribute('aria-label')}@${group.getAttribute('transform')}`,
           ),
-        ].join(' ');
-        if (geometries.at(-1) !== geometry) {
-          geometries.push(geometry);
-        }
+        ].join(' '),
       };
-      const utils = render(
+      const last = commits.at(-1);
+      if (last?.edges !== commit.edges || last.geometry !== commit.geometry) {
+        commits.push(commit);
+      }
+    }
+
+    function grid(edges: Edges, height: number) {
+      return (
         <Profiler id="grid" onRender={recordCommit}>
           <Chart
             data={cells}
@@ -1323,17 +1343,67 @@ describe('ChartAxis category label fit', () => {
             ]}
             axes={
               <>
-                <ChartAxis position={edges[0]} animated={false} />
-                <ChartAxis position={edges[1]} animated={false} />
+                <RoomStoreProbe />
+                {edges.map(
+                  edge =>
+                    edge && (
+                      <ChartAxis key={edge} position={edge} animated={false} />
+                    ),
+                )}
               </>
             }
           />
-        </Profiler>,
+        </Profiler>
       );
-      const before = geometries.length;
-      reportWidth(width);
-      return {...utils, passes: () => geometries.length - before};
     }
+
+    async function flushRemovals() {
+      // A removed axis releases its room one microtask after its commit.
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+    }
+
+    // Runs one change and checks PR1 for it: after the last change to the set
+    // of edges with a room, at most three commits change the geometry.
+    async function settle(change: () => void) {
+      const from = commits.length;
+      change();
+      await flushRemovals();
+      const phase = commits.slice(Math.max(0, from - 1));
+      let lastEdgeChange = 0;
+      for (let i = 1; i < phase.length; i++) {
+        if (phase[i].edges !== phase[i - 1].edges) {
+          lastEdgeChange = i;
+        }
+      }
+      let geometryChanges = 0;
+      for (let i = lastEdgeChange + 1; i < phase.length; i++) {
+        if (phase[i].geometry !== phase[i - 1].geometry) {
+          geometryChanges++;
+        }
+      }
+      expect(geometryChanges).toBeLessThanOrEqual(3);
+      return commits.at(-1)?.geometry;
+    }
+
+    // The independent oracle for each settled state: a fresh mount of the
+    // same axes at the same size.
+    async function freshGeometry(edges: Edges, height: number, width: number) {
+      commits = [];
+      const fresh = render(grid(edges, height));
+      reportWidth(width);
+      await flushRemovals();
+      const geometry = commits.at(-1)?.geometry;
+      fresh.unmount();
+      return geometry;
+    }
+
+    beforeEach(() => {
+      commits = [];
+      roomStore.current = null;
+    });
 
     it.each([
       [['bottom', 'left'] as const, 183, 721],
@@ -1342,17 +1412,59 @@ describe('ChartAxis category label fit', () => {
       [['bottom', 'left'] as const, 240, 390],
       [['top', 'right'] as const, 160, 520],
     ])(
-      'settles %j at %ipx tall and %ipx wide in a bounded number of passes',
-      (edges, height, width) => {
-        const {passes} = renderGrid(edges, height, width);
-        // The plot at its base insets, then at most three room changes: the
-        // side room with no top or bottom axis known, the side room with
-        // them known, and the top or bottom room for the new plot width.
-        expect(passes()).toBeLessThanOrEqual(4);
+      'settles %j at %ipx tall and %ipx wide (PR1)',
+      async (edges, height, width) => {
+        const {rerender} = render(grid(edges, height));
+        await settle(() => reportWidth(width));
         const side = screen.getByRole('group', {name: `${edges[1]} axis`});
         expect(side.querySelectorAll('text').length).toBeGreaterThan(0);
+        // A render with nothing changed commits the same geometry.
+        const settled = commits.length;
+        rerender(grid(edges, height));
+        await flushRemovals();
+        expect(commits).toHaveLength(settled);
       },
     );
+
+    it('settles after an axis changes edge, a resize and an unmount, as a fresh mount does (PR1, FR9)', async () => {
+      const steps: [string, Edges, number, number][] = [
+        ['mount', ['bottom', 'left'], 183, 721],
+        ['bottom to top', ['top', 'left'], 183, 721],
+        ['left to right', ['top', 'right'], 183, 721],
+        ['both edges', ['bottom', 'left'], 240, 721],
+        ['resize', ['bottom', 'left'], 240, 390],
+        ['unmount the left axis', ['bottom', null], 240, 390],
+      ];
+      const results: [string, string | undefined][] = [];
+      let view: ReturnType<typeof render> | null = null;
+      let width = 0;
+      for (const [name, edges, height, nextWidth] of steps) {
+        const settled = await settle(() => {
+          if (!view) {
+            view = render(grid(edges, height));
+          } else {
+            view.rerender(grid(edges, height));
+          }
+          if (nextWidth !== width) {
+            reportWidth(nextWidth);
+            width = nextWidth;
+          }
+        });
+        // A render with nothing changed commits the same geometry.
+        const count = commits.length;
+        view!.rerender(grid(edges, height));
+        await flushRemovals();
+        expect(commits, name).toHaveLength(count);
+        results.push([name, settled]);
+      }
+      view!.unmount();
+      for (const [index, [name, settled]] of results.entries()) {
+        const [, edges, height, stepWidth] = steps[index];
+        expect(settled, name).toBe(
+          await freshGeometry(edges, height, stepWidth),
+        );
+      }
+    });
   });
 
   it('keeps the data table row headers in the table text (AR1)', () => {

@@ -20,6 +20,7 @@ import type {
   TruncationTargetBox,
   TruncationTargetRotation,
 } from './internal/TruncationTarget';
+import type {ScaleBand} from 'd3-scale';
 import type {ChartMargin} from './types';
 
 /** The share of the chart's height a top or bottom axis's labels may take. */
@@ -209,6 +210,9 @@ export function applyLabelRooms(
   };
 }
 
+/** How far below the drawn plot height a side axis plans, in px. */
+export const SIDE_PLAN_MARGIN = 1e-6;
+
 /**
  * The plot height that a left or right category axis plans its bands with:
  * the height left when each top or bottom edge with a category axis takes
@@ -233,7 +237,31 @@ export function sideAxisPlotHeight({
 }): number {
   const top = rooms.top == null ? base.top : caps.top;
   const bottom = rooms.bottom == null ? base.bottom : caps.bottom;
-  return Math.max(0, height - top - bottom - allowance.top - allowance.bottom);
+  // Stay below the drawn height when the two differ only by rounding.
+  return Math.max(
+    0,
+    height - top - bottom - allowance.top - allowance.bottom - SIDE_PLAN_MARGIN,
+  );
+}
+
+/**
+ * The center of each band of `scale` on a plot `planHeight` tall, in the
+ * band direction of `scale`. The result depends only on the domain, the
+ * padding and `planHeight`, never on the drawn plot height, so a side axis
+ * makes the same fit decisions at every drawn height. Chart's planned height
+ * is a little below the drawn height, so each planned band is smaller than
+ * its drawn band.
+ */
+export function sideBandCenters(
+  scale: ScaleBand<string>,
+  planHeight: number,
+): number[] {
+  const [start, end] = scale.range();
+  const planned = scale
+    .copy()
+    .range(start <= end ? [0, planHeight] : [planHeight, 0]);
+  const half = planned.bandwidth() / 2;
+  return scale.domain().map(value => (planned(value) ?? 0) + half);
 }
 
 export interface ChartLabelRoomValue {

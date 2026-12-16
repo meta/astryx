@@ -10,12 +10,15 @@
  * @position Colocated test for labelRoom.ts
  */
 
+import {scaleBand} from 'd3-scale';
 import {describe, expect, it, vi} from 'vitest';
 import {
   applyLabelRooms,
   createLabelRoomStore,
   labelRoomCaps,
+  SIDE_PLAN_MARGIN,
   sideAxisPlotHeight,
+  sideBandCenters,
   type AxisLabelReport,
 } from './labelRoom';
 
@@ -136,7 +139,7 @@ describe('sideAxisPlotHeight (FR5, PR1)', () => {
   it('keeps the base inset of a top or bottom edge without a category axis', () => {
     expect(
       sideAxisPlotHeight({height: 300, base: BASE, caps, rooms: {}, allowance}),
-    ).toBe(300 - 24 - 32);
+    ).toBe(300 - 24 - 32 - SIDE_PLAN_MARGIN);
   });
 
   it('takes the cap of a top or bottom edge with a category axis, whatever its room', () => {
@@ -149,8 +152,19 @@ describe('sideAxisPlotHeight (FR5, PR1)', () => {
           rooms: {bottom: room, left: 90},
           allowance,
         }),
-      ).toBe(300 - 24 - 75);
+      ).toBe(300 - 24 - 75 - SIDE_PLAN_MARGIN);
     }
+  });
+
+  it('stays below the drawn plot height when each room equals its cap', () => {
+    const planned = sideAxisPlotHeight({
+      height: 300,
+      base: BASE,
+      caps,
+      rooms: {top: caps.top, bottom: caps.bottom},
+      allowance,
+    });
+    expect(planned).toBeLessThan(300 - caps.top - caps.bottom);
   });
 
   it('subtracts the title allowance and never goes below zero', () => {
@@ -162,7 +176,7 @@ describe('sideAxisPlotHeight (FR5, PR1)', () => {
         rooms: {top: 10, bottom: 10},
         allowance: {top: 0, bottom: 24},
       }),
-    ).toBe(300 - 75 - 75 - 24);
+    ).toBe(300 - 75 - 75 - 24 - SIDE_PLAN_MARGIN);
     expect(
       sideAxisPlotHeight({
         height: 40,
@@ -172,5 +186,38 @@ describe('sideAxisPlotHeight (FR5, PR1)', () => {
         allowance,
       }),
     ).toBe(0);
+  });
+});
+
+describe('sideBandCenters (FR5, PR1)', () => {
+  const ROWS = ['a', 'b', 'c', 'd', 'e', 'f'];
+
+  it('gives the same planned centers at every drawn height', () => {
+    // Two drawn heights a sub-pixel apart, one fixed planned height: the
+    // planned centers, and the fit decisions made from them, do not change.
+    const planHeight = 83.9999988;
+    const first = scaleBand<string>().domain(ROWS).range([0, 83.9999988]);
+    const second = scaleBand<string>().domain(ROWS).range([0, 84.0839987988]);
+    expect(sideBandCenters(first, planHeight)).toEqual(
+      sideBandCenters(second, planHeight),
+    );
+  });
+
+  it('places each planned center by the band layout of the planned height', () => {
+    const scale = scaleBand<string>().domain(ROWS).range([0, 300]).padding(0.2);
+    const oracle = scaleBand<string>()
+      .domain(ROWS)
+      .range([0, 120])
+      .padding(0.2);
+    expect(sideBandCenters(scale, 120)).toEqual(
+      ROWS.map(row => (oracle(row) ?? 0) + oracle.bandwidth() / 2),
+    );
+  });
+
+  it('keeps a reversed band direction', () => {
+    const scale = scaleBand<string>().domain(ROWS).range([300, 0]);
+    const centers = sideBandCenters(scale, 60);
+    expect(centers[0]).toBe(55);
+    expect(centers.at(-1)).toBe(5);
   });
 });

@@ -44,7 +44,11 @@ import {
   type PlannedLabel,
 } from './categoryLabelFit';
 import {useChart} from './ChartContext';
-import {ChartLabelRoomContext, type LabelTarget} from './labelRoom';
+import {
+  ChartLabelRoomContext,
+  sideBandCenters,
+  type LabelTarget,
+} from './labelRoom';
 import {CategoryLabelTargetsInSvg} from './categoryLabelTargets';
 import type {ChartValueFormat} from './types';
 import {isBandScale} from './utils';
@@ -183,6 +187,7 @@ export function ChartAxis({
     if (!isBandScale(scale)) {
       return null;
     }
+    const bandScale = scale;
     // Format each category once; the fit and the tooltip share the text.
     const values = scale.domain();
     const labels: CategoryLabelInput[] = values.map(d => {
@@ -216,19 +221,26 @@ export function ChartAxis({
       : planSideLabels();
     function planSideLabels() {
       // A side axis plans its bands at the plot height Chart gives it, which
-      // the top and bottom rooms do not change, so the rooms settle. Band
-      // offsets scale with the plot height; rounding keeps the plan the same
-      // across heights.
-      const planHeight = labelRoom
-        ? Math.min(height, labelRoom.sidePlotHeight)
-        : height;
-      const scale = height > 0 ? planHeight / height : 0;
+      // the top and bottom rooms do not change, so the rooms settle. The
+      // drawn labels keep the drawn band centers.
+      if (!labelRoom) {
+        return planCategoryLabels({
+          edge: position,
+          labels,
+          length: height,
+          insetStart: margin.top,
+          insetEnd: margin.bottom,
+          roomCap,
+          maxLines,
+          maxTicks,
+          locale,
+        });
+      }
+      const planHeight = labelRoom.sidePlotHeight;
+      const centers = sideBandCenters(bandScale, planHeight);
       return planCategoryLabels({
         edge: position,
-        labels: labels.map(label => ({
-          ...label,
-          offset: Math.round(label.offset * scale * 1e6) / 1e6,
-        })),
+        labels: labels.map((label, i) => ({...label, offset: centers[i]})),
         length: planHeight,
         insetStart: 0,
         insetEnd: 0,
