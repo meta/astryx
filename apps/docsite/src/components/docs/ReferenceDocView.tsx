@@ -217,9 +217,11 @@ export function ReferenceDocView({
             {section.id === 'anatomy' && (
               <Card id="annotated-chart">
                 <VStack gap={3} hAlign="center" padding={4}>
-                  <Suspense fallback={null}>
-                    <ChartAnatomy />
-                  </Suspense>
+                  <VStack width="min(540px, 100%)">
+                    <Suspense fallback={null}>
+                      <ChartAnatomy />
+                    </Suspense>
+                  </VStack>
                 </VStack>
               </Card>
             )}

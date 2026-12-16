@@ -13,6 +13,7 @@ import {
   within,
 } from '@testing-library/react';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
+import ChartAnatomy from '../components/docs/foundations-examples/ChartAnatomy';
 import ExploreOrders from '../components/docs/foundations-examples/ExploreOrders';
 import OrderStates from '../components/docs/foundations-examples/OrderStates';
 import OrderValues from '../components/docs/foundations-examples/OrderValues';
@@ -77,6 +78,32 @@ it('keeps the product chart to the three leaders and the Other total', () => {
   ).toBeInTheDocument();
   expect(
     within(table).getByRole('row', {name: 'Jun 510 370 310 210'}),
+  ).toBeInTheDocument();
+});
+
+it('shows the Anatomy example with the chart legend and labeled target', () => {
+  render(<ChartAnatomy />);
+  act(() => {
+    observedSizes.forEach(notify => notify());
+  });
+
+  const chart = screen.getByRole('img', {
+    name: 'Weekly orders by sales channel',
+  });
+  expect(chart).toHaveAccessibleDescription(
+    'June 1–28 · Weekly target: 80 orders per channel',
+  );
+  expect(within(chart).getByText('Target: 80 orders')).toBeInTheDocument();
+  const legend = screen.getByRole('list', {name: /legend/i});
+  expect(
+    within(legend)
+      .getAllByRole('listitem')
+      .map(item => item.textContent),
+  ).toEqual(['Online', 'In-store']);
+  expect(
+    within(
+      screen.getByRole('table', {name: /weekly orders by sales channel/i}),
+    ).getByRole('row', {name: 'Jun 15 66 45'}),
   ).toBeInTheDocument();
 });
 
