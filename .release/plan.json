@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 2,
+  "version": "0.7.27",
+  "branch": "release/v0.7.27",
+  "cutSha": "6276357378f766643b9823e5b000fd46d2e802aa",
+  "changesets": [
+    {
+      "path": ".changeset/appshell-mobilenav-doc-type.md",
+      "sha256": "b87b3eb9e241abbd463800ab4339308ae02838929a33d65adc4e3d2734aca3c7",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "AppShell's docs give `mobileNav` its full type, `false | MobileNavConfig | ReactNode`, in English and Chinese, so `astryx component AppShell` and the docsite name every value it accepts.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/butter-field-focus-edge.md",
+      "sha256": "c54904cfc525fab6cdb5bd5b1875482baad8035a1effa63269edb2df1a4100c4",
+      "packages": [
+        {
+          "name": "@astryxdesign/theme-butter",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Butter's field targets no longer override the border, so its fields show the same focus and status edges as Core. Before, a Butter text field kept the plain control edge when it had keyboard focus and when it had an error, warning or success status, so only a faint inner ring marked most focused fields. Fields with no status look the same at rest.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/cli-esbuild-realpath.md",
+      "sha256": "9312e4ad1aee2ec48a6b2310c825aefb963be08b832ea1147449f2c51f9006bc",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx experimental export` names a native esbuild once when pnpm links the same copy into your project and into its hidden hoist: the `build:` reason and the missing-esbuild error no longer repeat it.",
+      "contributors": [
+        "vjeux"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/core-prop-type-texts.md",
+      "sha256": "b8208efb4e2814b0e9b6bb40785fdd02b62b2b60949ff156324cc160ff587089",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Three prop types in the component docs now match the source: CheckboxInput's `status` message is optional, Popover's `children` also takes a render function that receives the trigger props, and Markdown's `components` takes a partial map.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/dropdown-menu-choice-row-height.md",
+      "sha256": "a1dde01763e4b17886eed3860a537e257ff63b10aae6463809beb49d8c0b6b5a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "DropdownMenu: checkbox and radio rows are now as tall as action and sub-menu rows at every menu size (28, 32 and 36 px for `sm`, `md` and `lg` with a fine pointer), so a menu that mixes them reads as one even list. The checkbox and radio indicators keep their size.",
+      "contributors": [
+        "jiunshinn"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/neutral-chart-color-palette.md",
+      "sha256": "6c4f0fa83c593be48b6b1bffe3a5f39a4c78b787872dfbb6a0f766c8686b2870",
+      "packages": [
+        {
+          "name": "@astryxdesign/theme-neutral",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "Neutral uses its own palette for chart colors, inverted backgrounds, and tracks instead of inheriting Core's values. The existing token names stay the same. `neutralPalettes` includes brown and indigo, and palette generation uses Neutral's seeds for both. To keep Core's earlier colors in a Neutral-based theme, extend `neutralTheme` and set the affected tokens to Core's values.",
+      "contributors": [
+        "rubyycheung"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/power-search-filter-editor-docs.md",
+      "sha256": "18da8535f7d5a27399c89f708caf5adb0a1672879c3b2d7e66167b1e1ff21eec",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`PowerSearchFilterEditor`: when the editor opens with a custom value editor, an iframe that comes first now takes focus, and a control with the native `disabled` attribute and a `tabindex` is now skipped. Built-in value types are unchanged. Its props now have JSDoc, and its docs give the defaults of `saveButtonLabel` (the localized \"Apply\") and `isReadOnly` (`false`), say that only `edit` mode offers Delete, and not when read-only, that `onSave` receives `null` when Delete removes the filter, that `onCancel` runs when Cancel, or Escape pressed inside the editor, leaves it without saving, and that `timezoneID` defaults to the UTC day for a date-only value and to the viewer's zone for a date and time. The docs also say that PowerSearch's `maxOperatorMenuItems` and a typed opening query do not reach it. Nothing else changes for built-in value types.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/sidenav-heading-supporting-link-target.md",
+      "sha256": "298bb882ef6548b50720c142933775ba1e26e838eab0884ffa95012084f3a943",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "SideNavHeading: in the expanded rail, the suite link (`superheadingHref`) above a heading with a menu takes the pointer across a taller area through a hit layer that grows upward from the link, toward the rail's edge. The link, its focus ring and the layout do not change. The area is 20.75 to 23 px tall in the neutral, chocolate, butter, stone and gothic themes; in butter, stone and gothic the link still misses the spacing WCAG 2.2 2.5.8 allows. The heading row takes the pointer where it meets the suite link, so the suite link's area never grows into it.",
+      "contributors": [
+        "JatinAggarwal04",
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/slider-pointer-max.md",
+      "sha256": "0881f231a6ba4075df86097303d0e7735a08e6c14d7f0aefce1ffaa89ccfe432",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Slider reaches its explicit maximum when dragging or pressing the track endpoint, or pressing a mark at `max`, even when step rounding would select a lower value (for example, `min={0}`, `max={100}`, and `step={3}`).",
+      "contributors": [
+        "korkt-kim"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tooltip-max-width.md",
+      "sha256": "57b9ea40d237b4e7369eeb1e471af779ad3c2752075b4722021cba86d8b6e181",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "Tooltip and useTooltip take `maxWidth`, the widest the tooltip grows before its content wraps. A number is pixels, and a string is a plain positive length, an unsigned number with no exponent, then a unit, such as `'24rem'`. The default stays 300 px. Any other value keeps the 300 px default: a number that is not positive and finite, or a string such as a percentage, a keyword, a function (`calc()`, `var()`), a zero or negative length, a number without a unit (`'384'`), or a unit the browser rejects (`'5foo'`).",
+      "contributors": [
+        "nynexman4464"
+      ],
+      "body": ""
+    }
+  ]
+}
