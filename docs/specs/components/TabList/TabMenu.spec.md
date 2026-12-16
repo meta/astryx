@@ -19,7 +19,7 @@ verified_by:
   ]
 modules: []
 families: [family:overlay-dismissal, family:action-groups]
-design_specs: [design:reduced-motion]
+design_specs: [design:reduced-motion, design:user-states]
 architecture:
   [
     architecture:component-style-authoring,

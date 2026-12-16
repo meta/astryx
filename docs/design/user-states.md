@@ -36,6 +36,10 @@ components:
     component:TabList,
     component:RadioList,
     component:SegmentedControl,
+    component:Button,
+    component:TableRow,
+    component:TabMenu,
+    component:CheckboxListItem,
   ]
 families: []
 deciding_specs: []
@@ -47,21 +51,22 @@ deciding_specs: []
 
 A pointer user holding or dragging an enabled control should receive immediate,
 consistent feedback on the surface being manipulated, and a pointer user moving
-over or pressing any surface should see it change, whatever paint it rests in. The feedback must not imply
+over or pressing any enabled surface that paints hover or a press should see it
+change, whatever paint it rests in. The feedback must not imply
 that a disabled control responded, and it must not erase a persistent selected
 surface.
 
 ## Design principles
 
 - **DR1 — Press the manipulated surface.** During pointer hold or drag, each
-  enabled surface in the matrix below MUST paint `--color-overlay-pressed` on
-  the named visual part. The overlay is transient and MUST clear when the press
-  or drag ends. The overlay's timing follows `spec:AST-094` FR11's press profiles under every pointer.
+  enabled surface in the matrix below paints DR10's press layer on the named
+  visual part. The layer is transient and clears when the press or drag ends.
+  Its timing follows `spec:AST-094` FR11's press profiles under every pointer.
 - **DR2 — Disabled means no response.** A disabled control in the matrix MUST
   remain inoperable and MUST NOT gain a pressed visual treatment.
 - **DR3 — Persistent selection wins.** A selected SegmentedControl item MUST
   keep its raised selected surface during pointer hold; only an unselected item
-  receives the pressed overlay. Under the touch presentation that surface lifts,
+  receives the press layer. Under the touch presentation that surface lifts,
   as UISegmentedControl's does (`component:SegmentedControl` FR14); under a fine
   primary pointer it stays unchanged. Its press timing follows `spec:AST-094`
   FR11.
@@ -71,8 +76,8 @@ surface.
   fill, a stripe, a checked or selected fill, or an accent fill. It never
   replaces that paint. The layer takes the rest paint's content colour: the
   accent's content colour, `--color-on-accent`, over an accent fill, and the
-  surface's text colour over a surface. So a hover or a press lightens a dark
-  fill and darkens a light one. The layer changes the rest paint at least as
+  surface's text colour over a surface, not the overlay tokens' own colour. So
+  a hover or a press lightens a dark fill and darkens a light one. The layer changes the rest paint at least as
   much as `--color-overlay-hover` and `--color-overlay-pressed` change the
   default surface: about 1.1:1 for hover and 1.2:1 for press, rest against
   state, in Core and the first-party themes. The TabList's menu trigger paints
@@ -80,15 +85,24 @@ surface.
 
   DR10 gap: on an enabled, editable, checked CheckboxList row, the checked
   fill replaces the hover layer, so hover changes the row by 1.00:1.
-  DR10 gap: on a striped Table, a row's hover replaces the stripe, so in
-  Butter's light mode a striped row changes by 1.03:1 under the pointer.
-  DR10 gap: a primary Button's press layer uses the page's overlay colour
-  over the accent, so where the accent is near-black or near-white (Neutral,
-  Butter's dark mode) a press changes the button by 1.00:1 to 1.03:1, and
-  under a coarse pointer or Reduce Motion no press scale shows it either.
-  DR10 gap: a Slider thumb's press layer uses the page's overlay colour over
-  the accent, so a held thumb changes by 1.02:1 to 1.06:1 in Neutral and in
-  Butter's dark mode.
+  DR10 gap: on a striped Table, a row's hover replaces the stripe. In Core's
+  light mode the hover and the stripe are the same colour, so a striped row
+  changes by 1.00:1 under the pointer; in Butter's light mode it changes by
+  1.03:1.
+  DR10 gap: a primary Button's hover and press use the page's overlay colour
+  over the accent. Hover changes the button by 1.01:1 in Neutral and in
+  Butter's dark mode. A press changes it by about 1.09:1 in Core's light mode
+  and 1.17:1 in its dark mode, 1.15:1 in Butter's light mode, and 1.00:1 to
+  1.03:1 in Neutral and Butter's dark mode; under Reduce Motion no press scale
+  shows it either.
+  DR10 gap: a Slider thumb's hover mixes the accent with the page's tint
+  colour, and its press uses the page's overlay colour, so in Neutral and
+  Butter's dark mode a hovered thumb changes by 1.02:1 to 1.04:1 and a held
+  one by 1.02:1 to 1.06:1.
+  DR10 gap: the hover on a checked CheckboxInput or RadioList indicator and on
+  an on Switch track mixes the accent with the page's tint colour, not the
+  accent's content colour, so on a near-black or near-white accent it barely
+  changes the fill.
   DR10 gap: the TabList's menu trigger has a hover layer and no press layer,
   so a press shows its hover look.
 
@@ -96,36 +110,39 @@ surface.
   colours, a surface that paints hover or a press draws a `Highlight` outline
   while the pointer is over it or holds it, so a Windows High Contrast user
   sees which surface responds. The outline differs from the focus ring in its
-  width or offset, so pointer and keyboard positions stay apart, and a
-  selected surface keeps its own forced-colours cue (DEC-5).
+  width or offset, so pointer and keyboard positions stay apart. A selected
+  surface keeps its own forced-colours cue, such as a selected card's ring,
+  and the hover outline differs from it in the same way (DEC-5).
 
-  DR11 gap: under forced colours, hover and press change no pixel of a row, a
-  tab, the TabList's menu trigger, or a Slider thumb.
+  DR11 gap: under forced colours, hover changes no pixel of a Button, a row, a
+  tab, the TabList's menu trigger, or a Slider thumb, and a press changes none
+  of a row, a tab, the menu trigger, or a thumb.
 
 ## Anatomy and hierarchy
 
-| Role                        | Purpose                                  | Required relationship                                                            |
-| --------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------- |
-| interaction target          | Receives the pointer hold or drag        | Owns or controls the paint surface named in the matrix                           |
-| pressed overlay             | Confirms the active manipulation         | Composes over the existing fill without replacing content or persistent state    |
-| hover layer                 | Shows what the pointer is over           | Composes over the rest paint in its content colour, never replacing it (DR10)    |
-| persistent selected surface | Communicates an already-selected segment | Takes no pressed overlay during pointer hold; lifts under the touch presentation |
+| Role                        | Purpose                                  | Required relationship                                                         |
+| --------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------- |
+| interaction target          | Receives the pointer hold or drag        | Owns or controls the paint surface named in the matrix                        |
+| press layer                 | Confirms the active manipulation         | Composes over the existing fill without replacing content or persistent state |
+| hover layer                 | Shows what the pointer is over           | Composes over the rest paint in its content colour, never replacing it (DR10) |
+| persistent selected surface | Communicates an already-selected segment | Takes no press layer during pointer hold; lifts under the touch presentation  |
 
 ## State representation
 
-| Component        | Enabled pointer hold or drag                                                                                                         | Disabled pointer hold                                          |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| CheckboxInput    | Indicator paints `--color-overlay-pressed`                                                                                           | Indicator remains unchanged                                    |
-| Collapsible      | Trigger row paints `--color-overlay-pressed`                                                                                         | Trigger row remains unchanged and does not expand or collapse  |
-| Link             | Text surface paints `--color-overlay-pressed`                                                                                        | Text surface remains unchanged and does not activate           |
-| Slider           | Only the dragged thumb paints `--color-overlay-pressed`                                                                              | Thumb remains unchanged and the value does not change          |
-| Switch           | Track and thumb both paint `--color-overlay-pressed`                                                                                 | Track and thumb remain unchanged and the value does not change |
-| TabList Tab      | Tab surface paints `--color-overlay-pressed`                                                                                         | Tab surface remains unchanged and selection does not change    |
-| RadioList        | Indicator paints `--color-overlay-pressed`                                                                                           | Indicator remains unchanged and selection does not change      |
-| SegmentedControl | An unselected item paints `--color-overlay-pressed`; the selected item keeps its raised surface, lifted under the touch presentation | Item surface remains unchanged and selection does not change   |
+| Component        | Enabled pointer hold or drag                                                                                               | Disabled pointer hold                                          |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| CheckboxInput    | Indicator paints the press layer, in `--color-on-accent` over a checked or mixed fill                                      | Indicator remains unchanged                                    |
+| Collapsible      | Trigger row paints the press layer                                                                                         | Trigger row remains unchanged and does not expand or collapse  |
+| Link             | Text surface paints the press layer                                                                                        | Text surface remains unchanged and does not activate           |
+| Slider           | Only the dragged thumb paints the press layer, in `--color-on-accent`                                                      | Thumb remains unchanged and the value does not change          |
+| Switch           | Track and thumb both paint the press layer; an on track takes `--color-on-accent`                                          | Track and thumb remain unchanged and the value does not change |
+| TabList Tab      | Tab surface paints the press layer                                                                                         | Tab surface remains unchanged and selection does not change    |
+| RadioList        | Indicator paints the press layer, in `--color-on-accent` over a selected fill                                              | Indicator remains unchanged and selection does not change      |
+| SegmentedControl | An unselected item paints the press layer; the selected item keeps its raised surface, lifted under the touch presentation | Item surface remains unchanged and selection does not change   |
 
 This table is the complete current claim for which part of these components
-paints a press. Every other surface that paints hover or a press follows DR10.
+paints a press. DR10 says what that press paints, here and on every other
+surface that paints hover or a press.
 
 ## Responsive and input behavior
 
@@ -146,12 +163,12 @@ to explain why it is unavailable.
 
 ## Representative examples
 
-- Holding an enabled CheckboxInput row darkens its indicator; releasing outside
+- Holding an enabled CheckboxInput row changes its indicator; releasing outside
   without activation restores the original indicator pixels.
 - Dragging a range Slider paints only the thumb currently being moved.
-- Holding the selected SegmentedControl item paints no pressed overlay on its
+- Holding the selected SegmentedControl item paints no press layer on its
   raised surface, which lifts under the touch presentation; holding an
-  unselected item paints the pressed overlay.
+  unselected item paints the press layer.
 
 ## Visual references
 
@@ -170,6 +187,9 @@ rest, under the pointer, and held, and comparing each state with rest. A state
 below the default surface's change, or a hover or press that replaces the rest
 paint, fails.
 
+DR10 verification gap: no committed test runs that check, so a hover or press
+that stops showing over a rest paint reaches review unseen.
+
 DR11 evidence: the same surfaces under emulated forced colours in light and
 dark mode, counting the pixels that change between rest and hover and between
 rest and press. A hover or a press that changes no pixel, or that matches the
@@ -178,7 +198,8 @@ focus ring, fails.
 ## Component contract links
 
 The `components` frontmatter list is the machine-readable adoption matrix for
-DR1–DR5. Component records do not duplicate this cross-component decision.
+DR1–DR5, and it also names the components whose hover or press DR10 and DR11
+name. Component records do not duplicate this cross-component decision.
 
 ## Decision log
 
@@ -211,9 +232,12 @@ rests in: a checked row, a striped row, a primary Button, or a Slider thumb.
 One rule covers every surface, so a new rest paint gets visible hover and press
 without its own decision. The layer takes the rest paint's content colour, so
 it moves a near-black or near-white fill away from where it rests, and it is
-at least as visible as on the default surface (DR10). The TabList's menu
-trigger paints the press layer as a Tab does, a new pressed state on its
-public `tab-menu` theme target.
+at least as visible as on the default surface (DR10). Over a surface the
+layer takes the text colour, so the overlay tokens set its strength and no
+longer its hue. The TabList's menu trigger paints the press layer as a Tab's
+surface does, and its public `tab-menu` theme target gains a pressed state,
+new public theme API on that target. A label on a fill loses contrast in step
+with the fill under the layer; its floor stays its own component's.
 
 Rejected: a public state token for each rest paint, such as an accent hover
 and pressed colour, because every theme would then tune each pair, and a pair
