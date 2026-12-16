@@ -1,0 +1,25 @@
+{
+  "note": "The versions a created app depends on. `react`, `reactNative` and `react-test-renderer` move together and satisfy the package's peerDependencies (create.test.cjs checks the peers); the rest is React Native 0.88's own toolchain (CLI, Metro, Babel, Jest preset, TypeScript config), as a bare React Native app installs it, plus babel-plugin-react-compiler (exact pin; babel.config.js compiles the app's own sources). `hermesEngineIos` is the tuned iOS Hermes engine package (@astryxdesign/hermes-engine-ios) every created app lists as an optional dependency: the version of packages/hermes-engine-ios, whose Hermes version must be React Native's (create.test.cjs checks both).",
+  "react": "19.3.0",
+  "reactNative": "0.88.0",
+  "hermesEngineIos": "260318099.0.4-o3-thinlto.2",
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@babel/preset-env": "^7.25.3",
+    "@babel/runtime": "^7.25.0",
+    "@react-native-community/cli": "20.2.0",
+    "@react-native-community/cli-platform-android": "20.2.0",
+    "@react-native-community/cli-platform-ios": "20.2.0",
+    "@react-native/babel-preset": "0.88.0",
+    "@react-native/jest-preset": "0.88.0",
+    "@react-native/metro-config": "0.88.0",
+    "@react-native/typescript-config": "0.88.0",
+    "@types/jest": "^29.5.13",
+    "@types/react": "^19.2.0",
+    "@types/react-test-renderer": "^19.1.0",
+    "babel-plugin-react-compiler": "1.0.0",
+    "jest": "^29.6.3",
+    "react-test-renderer": "19.3.0",
+    "typescript": "^6.0.3"
+  }
+}

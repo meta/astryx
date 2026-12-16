@@ -5,15 +5,22 @@
  * @input Uses vitest, @testing-library/react, PowerSearchFilterEditor
  * @output Unit tests for the default PowerSearch editor wrapper
  * @position Testing; validates PowerSearchFilterEditor.tsx config
- *   normalization, the field-keyed remount contract, and prop forwarding
+ *   normalization, the field-keyed remount contract, the value control's
+ *   focus on open, and prop forwarding
  *
  * SYNC: When PowerSearchFilterEditor.tsx changes, update tests to match
  */
 
 import {describe, it, expect, vi, beforeAll} from 'vitest';
-import {render, screen, fireEvent} from '@testing-library/react';
+import {render, screen, fireEvent, waitFor} from '@testing-library/react';
 import {PowerSearchFilterEditor} from './PowerSearchFilterEditor';
 import type {PowerSearchConfig, PartialFilter} from './types';
+import {loadDateRangeCalendar} from '../DateRangeInput/DateRangeCalendar';
+// DateRangeInput loads its Calendar on the first intent. Loading it up front
+// lets these cases find the calendar's days right after the open.
+beforeAll(async () => {
+  await loadDateRangeCalendar();
+});
 
 // =============================================================================
 // Test infrastructure
@@ -125,6 +132,55 @@ describe('PowerSearchFilterEditor', () => {
     expect(fieldTrigger).toHaveTextContent(/^Status$/);
     expect(operatorTrigger).toHaveTextContent(/^is$/);
     expect(valueInput()).toHaveValue('open');
+  });
+
+  it('moves focus to the value control when it opens, and when the filter prop names another field', async () => {
+    const {rerender} = render(
+      <PowerSearchFilterEditor
+        config={config}
+        filter={statusFilter}
+        mode="edit"
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(valueInput()).toHaveFocus());
+    expect(valueInput()).toHaveValue('open');
+
+    rerender(
+      <PowerSearchFilterEditor
+        config={config}
+        filter={priorityFilter}
+        mode="edit"
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(valueInput()).toHaveValue('high'));
+    await waitFor(() => expect(valueInput()).toHaveFocus());
+  });
+
+  it('moves focus to the new value control when a field is chosen in the editor', async () => {
+    render(
+      <PowerSearchFilterEditor
+        config={config}
+        filter={statusFilter}
+        mode="edit"
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(valueInput()).toHaveFocus());
+    const firstValue = valueInput();
+
+    fireEvent.click(screen.getByRole('combobox', {name: 'Field'}));
+    fireEvent.click(
+      screen.getByRole('option', {name: 'Priority', hidden: true}),
+    );
+
+    await waitFor(() => expect(valueInput()).not.toBe(firstValue));
+    expect(valueInput()).toHaveValue('');
+    await waitFor(() => expect(valueInput()).toHaveFocus());
   });
 
   it('discards in-progress edits when the filter field changes', () => {

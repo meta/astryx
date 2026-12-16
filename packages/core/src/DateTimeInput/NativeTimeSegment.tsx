@@ -36,15 +36,17 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {Icon} from '../Icon';
 import {useLocale} from '../i18n';
 import {formatLocaleTime} from '../utils/timeFormat';
+import {getLocaleDirection} from '../i18n/getLocaleDirection';
+import {localeTextStyles} from '../utils/textDirection';
 import type {ThemeProps} from '../utils/themeProps';
 import {VisuallyHidden} from '../VisuallyHidden';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
-  focusOutlineStyles,
   formatISOTime,
   isTimeInRange,
   parseISOTime,
   type ISOTimeString,
-} from '../utils';
+} from '../utils/timeParser';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {nativePickerSegmentStyles as styles} from './nativePickerSegmentStyles';
 
@@ -97,6 +99,8 @@ export type NativeTimeSegmentProps = {
   onCommit: () => void;
   /** The rejection message that no shown status announces. */
   alertMessage: string;
+  /** The ref of the alert element, for a field that an InputGroup admits. */
+  alertRef?: React.Ref<HTMLElement>;
   /**
    * The caller's base props (data-*, aria-*, DOM handlers, …) for the native
    * input, the field's semantic control (family:input-fields FR10). Focus and
@@ -133,6 +137,7 @@ export function NativeTimeSegment({
   onRejectedChange,
   onCommit,
   alertMessage,
+  alertRef,
   controlProps,
 }: NativeTimeSegmentProps) {
   const {
@@ -142,6 +147,7 @@ export function NativeTimeSegment({
     ...inputProps
   } = controlProps ?? {};
   const locale = useLocale();
+  const textDirection = getLocaleDirection(locale);
   const isTouchPointer = useMediaQuery('(pointer: coarse)');
   const internalInputRef = useRef<HTMLInputElement | null>(null);
   const mergedInputRef = useMergedRefs(inputRef, internalInputRef);
@@ -369,8 +375,10 @@ export function NativeTimeSegment({
             statusType === 'error' || !isInputValid ? 'true' : undefined
           }
           aria-busy={isBusy || undefined}
+          dir={inputProps.dir ?? textDirection}
           {...stylex.props(
             styles.input,
+            localeTextStyles.pageAlign,
             showsOverlay && styles.inputTextHidden,
             isEffectivelyDisabled && styles.inputDisabled,
             !isInputValid && styles.inputInvalid,
@@ -379,8 +387,10 @@ export function NativeTimeSegment({
         {showsOverlay && (
           <span
             aria-hidden="true"
+            dir={textDirection}
             {...stylex.props(
               styles.overlay,
+              localeTextStyles.pageAlign,
               nativeValue ? styles.overlayValue : styles.overlayPlaceholder,
               isEffectivelyDisabled && styles.inputDisabled,
               !isInputValid && !!nativeValue && styles.inputInvalid,
@@ -389,7 +399,11 @@ export function NativeTimeSegment({
           </span>
         )}
       </span>
-      <VisuallyHidden as="div" role="alert" aria-live="assertive">
+      <VisuallyHidden
+        as="div"
+        role="alert"
+        aria-live="assertive"
+        ref={alertRef}>
         {alertMessage}
       </VisuallyHidden>
     </>

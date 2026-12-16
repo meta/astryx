@@ -2,7 +2,8 @@
 
 /**
  * @file ChartAxis.tsx (v2)
- * @input Chart context scales, axis presentation props, and grapheme-safe text utilities
+ * @input Chart context scales, axis presentation props, the provider locale
+ *   and resolved calendar, and grapheme-safe text utilities
  * @output Renders an axis (top, right, bottom, left) using the chart's scales
  * @position Child of Chart v2; reads scales from chart context
  *
@@ -11,19 +12,24 @@
  * `<ChartGrid>`). To stay consistent with most charts, the bottom axis
  * draws its edge line by default and other positions don't.
  *
- * Labels use d3's native tick formatter for continuous scales by default (clean
- * numbers/dates) unless a `tickFormat` is supplied, and are auto-thinned to the
- * available width (horizontal) or height (vertical) to avoid overlap.
+ * Without `formatTick`, a continuous tick shows `String(value)`, the shared
+ * default value text, and a band tick shows its category. The default also
+ * applies when `formatTick` returns `null` or `undefined`. Labels are
+ * auto-thinned to the available width or height to avoid overlap.
  *
  * Ticks use CSS transitions for smooth sliding during streaming updates.
  */
 
 import {useCallback, useMemo} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {useLocale} from '@astryxdesign/core';
+import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
 import {characterCount, truncateCharacters} from '@astryxdesign/core/utils';
 import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {useChart} from './ChartContext';
+import type {ChartValueFormat} from './types';
 import {isBandScale} from './utils';
+import {defaultValueText} from './valueText';
 import type {ScaleLinear, ScaleTime} from 'd3-scale';
 
 export interface ChartAxisProps {
@@ -31,10 +37,19 @@ export interface ChartAxisProps {
   position: 'top' | 'right' | 'bottom' | 'left';
   /** Number of ticks (approximate — d3 decides final count) */
   tickCount?: number;
-  /** Maximum number of tick labels to show. Labels are evenly skipped when exceeded. */
+  /**
+   * Maximum number of tick labels to show. Leave unset to thin labels to fit
+   * the axis width. A set value wins over that fit, so its labels can overlap
+   * on a narrow chart. Labels are thinned to at most this many; the first and
+   * last labels stay.
+   */
   maxTicks?: number;
-  /** Custom tick formatter */
-  tickFormat?: (value: unknown) => string;
+  /**
+   * Tick text format. It receives the tick value, the provider locale, and
+   * the calendar the provider resolves. A `null` or `undefined` result shows
+   * the default tick text. `truncate` applies to the returned text.
+   */
+  formatTick?: ChartValueFormat;
   /** Truncate labels to this many user-perceived characters (appends "\u2026"). */
   truncate?: number;
   /** Enable smooth transitions for streaming (default: true) */
@@ -59,9 +74,39 @@ const styles = stylex.create({
     stroke: colorVars['--color-text-primary'],
     strokeWidth: 1,
   },
+  // SVG resolves `start` and `end` against the text's direction. The axis
+  // edge is physical, so a left label ends at its tick and a right label
+  // starts at it in both directions. The label text keeps the inherited
+  // direction, so its characters keep their bidi order.
+  leftLabel: {
+    textAnchor: {default: 'end', ':dir(rtl)': 'start'},
+  },
+  rightLabel: {
+    textAnchor: {default: 'start', ':dir(rtl)': 'end'},
+  },
 });
 
 const TICK_SIZE = 6;
+
+/**
+ * Keeps at most `cap` ticks: every `step`-th tick from the first, plus the last
+ * tick. The last tick is the end of the data (often the newest value), so it
+ * must keep its label. It replaces the kept tick before it when that tick sits
+ * closer than one step, so labels never come closer than the step allows.
+ */
+function thinTicks<T>(ticks: T[], cap: number): T[] {
+  if (ticks.length <= cap) {
+    return ticks;
+  }
+  if (cap < 2) {
+    return ticks.slice(0, Math.max(0, cap));
+  }
+  const step = Math.ceil(ticks.length / cap);
+  const last = ticks.length - 1;
+  const kept = ticks.filter((_, i) => i % step === 0 && last - i >= step);
+  kept.push(ticks[last]);
+  return kept;
+}
 
 /**
  * Chart axis. Always draws tick labels; the axis edge line and tick marks
@@ -78,7 +123,7 @@ export function ChartAxis({
   position,
   tickCount = 5,
   maxTicks,
-  tickFormat,
+  formatTick,
   truncate,
   animated = true,
   showAxisLine = position === 'bottom',
@@ -88,6 +133,8 @@ export function ChartAxis({
   // are enabled so the two visuals stay coherent.
   const renderAxisLine = showAxisLine || showTicks;
   const {width, height, xScale, yScale, yBandScale} = useChart();
+  const locale = useLocale();
+  const calendar = useCalendarSystem(undefined, 'Chart');
 
   const isHorizontal = position === 'top' || position === 'bottom';
   // A categorical y-axis (e.g. heatmap rows) is exposed as `yBandScale`; prefer
@@ -99,37 +146,23 @@ export function ChartAxis({
   // and allocates an array that large, so a huge N throws `RangeError: Invalid
   // array length` and crashes the render; a non-finite or negative N would
   // otherwise blank the axis. Clamp to a sane integer (0 still means "no
-  // ticks") and fall back to the default for invalid input. Shared by tick
-  // generation and the auto formatter so the two stay in sync.
+  // ticks") and fall back to the default for invalid input.
   const safeTickCount =
     Number.isFinite(tickCount) && tickCount >= 0
       ? Math.min(Math.floor(tickCount), 1000)
       : 5;
 
-  // Default label formatter. For continuous (linear/time) scales, use d3's own
-  // tick formatter so numbers get sensible precision (no floating-point dust
-  // like "0.30000000000000004") and dates render as calendar labels instead of
-  // `String(Date)`. Band scales keep their category strings.
-  const autoFormat = useMemo<((v: unknown) => string) | null>(() => {
-    if (tickFormat || isBandScale(scale)) {
-      return null;
-    }
-    const continuous = scale as
-      ScaleLinear<number, number> | ScaleTime<number, number>;
-    const fmt = continuous.tickFormat(safeTickCount);
-    return (v: unknown) => fmt(v as number & Date);
-  }, [tickFormat, scale, safeTickCount]);
-
   const format = useCallback(
     (value: unknown): string => {
-      const str = (tickFormat ?? autoFormat ?? String)(value);
+      const str =
+        formatTick?.(value, locale, calendar) ?? defaultValueText(value);
       if (!truncate) {
         return str;
       }
       const shortened = truncateCharacters(str, truncate, '');
       return shortened === str ? str : shortened + '\u2026';
     },
-    [tickFormat, autoFormat, truncate],
+    [formatTick, locale, calendar, truncate],
   );
 
   const ticks = useMemo(() => {
@@ -157,7 +190,7 @@ export function ChartAxis({
     // axes don't smear into an unreadable blur: width ÷ widest-label for
     // horizontal (e.g. 30 daily categories), height ÷ line-height for vertical
     // (e.g. a categorical y-axis on a horizontal bar chart). Labels are then
-    // evenly skipped down to the cap.
+    // thinned down to the cap; the first and last labels stay.
     let cap = maxTicks;
     if (cap == null && allTicks.length > 1) {
       if (isHorizontal && width > 0) {
@@ -173,8 +206,7 @@ export function ChartAxis({
       }
     }
     if (cap && allTicks.length > cap) {
-      const step = Math.ceil(allTicks.length / cap);
-      allTicks = allTicks.filter((_, i) => i % step === 0);
+      allTicks = thinTicks(allTicks, cap);
     }
 
     return allTicks;
@@ -261,9 +293,11 @@ export function ChartAxis({
             <text
               x={position === 'left' ? -(TICK_SIZE + 4) : TICK_SIZE + 4}
               dy="0.32em"
-              textAnchor={position === 'left' ? 'end' : 'start'}
               fill="var(--color-text-secondary)"
-              fontSize={12}>
+              fontSize={12}
+              {...stylex.props(
+                position === 'left' ? styles.leftLabel : styles.rightLabel,
+              )}>
               {label}
             </text>
           </g>

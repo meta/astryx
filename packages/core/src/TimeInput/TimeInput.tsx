@@ -32,15 +32,11 @@ import {
   type FocusEvent,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
-import {
-  colorVars,
-  sizeVars,
-  typographyVars,
-  typeScaleVars,
-} from '../theme/tokens.stylex';
+import {colorVars, typographyVars, typeScaleVars} from '../theme/tokens.stylex';
 import {
   Field,
   InputClearButton,
@@ -57,14 +53,14 @@ import {
   type ISOTimeString,
   formatISOTime,
   adjustTime,
-  isImeKeyEvent,
   isTimeInRange,
-  mergeProps,
-  getInputARIA,
-} from '../utils';
+} from '../utils/timeParser';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
 import {type TimeInputEntryError, useTypedTime} from './useTypedTime';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
-import {joinAriaIDs} from '../utils/inputAria';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {
   useFieldInputStyling,
   type FieldInputBaseProps,
@@ -84,6 +80,8 @@ import {useTooltip} from '../Tooltip';
 import {themeProps} from '../utils/themeProps';
 import {useLocale} from '../i18n';
 import {formatLocaleTime, resolveHourFormat} from '../utils/timeFormat';
+import {getLocaleDirection} from '../i18n/getLocaleDirection';
+import {localeTextStyles} from '../utils/textDirection';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {NativeTimeSegment} from '../DateTimeInput/NativeTimeSegment';
@@ -147,15 +145,12 @@ const styles = stylex.create({
 
 const sizeStyles = stylex.create({
   sm: {
-    height: sizeVars['--size-element-sm'],
     minWidth: 120,
   },
   md: {
-    height: sizeVars['--size-element-md'],
     minWidth: 120,
   },
   lg: {
-    height: sizeVars['--size-element-lg'],
     minWidth: 120,
   },
 });
@@ -275,7 +270,9 @@ export interface TimeInputProps extends Omit<
   max?: ISOTimeString;
 
   /**
-   * Whether to include seconds in the time input.
+   * Whether to include seconds in the time input. `presentation="native"`
+   * keeps the browser/OS time control, which takes no seconds, so seconds
+   * cannot be entered there.
    * @default false
    */
   hasSeconds?: boolean;
@@ -371,7 +368,10 @@ export interface TimeInputProps extends Omit<
    * control outside `min` or `max`, the field shows its own error message in
    * place of `status`. An `error` status with a message shows instead, and
    * the rejection is still announced. A `warning` or `success` status never
-   * replaces a rejection.
+   * replaces a rejection. Inside an InputGroup, the field's own error message
+   * shows below the group, as the group's status, unless the group has an `error`
+   * status with a message or an earlier field of the group already shows its
+   * rejection there.
    */
   status?: InputStatus;
 
@@ -513,7 +513,7 @@ function TimeField({
     onBlur: onBlurProp,
     onKeyDown: onKeyDownProp,
     ...restControlProps
-  } = rest;
+  } = withholdCallerHandlers(rest, isDisabled);
   // `name` and `form` are not typed props. Form libraries spread them, and a
   // form posts the named input.
   const {name, ...controlProps} =
@@ -523,6 +523,7 @@ function TimeField({
     };
   const t = useComponentTranslator();
   const locale = useLocale();
+  const textDirection = getLocaleDirection(locale);
   const isEffectivelyRequired = useResolvedRequired({isRequired, isOptional});
   const placeholder =
     placeholderFromProps ?? t('@astryx.timeInput.placeholder');
@@ -835,6 +836,7 @@ function TimeField({
           inputWrapperStyles.base,
           inputWrapperStyles.textField,
           sizeStyles[size],
+          inputRowSizeStyles[size],
           isDisabled && inputWrapperStyles.disabled,
           isDisabled && inputDisabledFocusStyles.withinRing,
           fieldStatus && inputStatusBorderStyles[fieldStatus.type],
@@ -882,6 +884,7 @@ function TimeField({
           onRejectedChange={typedTime.setSurfaceRejected}
           onCommit={typedTime.commitSurface}
           alertMessage={typedTime.alertMessage}
+          alertRef={typedTime.alertRef}
           controlProps={{
             ...restControlProps,
             onFocus: onFocusProp,
@@ -929,8 +932,10 @@ function TimeField({
             }
             aria-busy={isBusy || undefined}
             aria-labelledby={controlLabelledBy}
+            dir={controlProps.dir ?? textDirection}
             {...stylex.props(
               styles.input,
+              localeTextStyles.pageAlign,
               isDisabled && styles.inputDisabled,
               typedTime.isRejected && styles.inputInvalid,
             )}
@@ -948,10 +953,14 @@ function TimeField({
             />
           )}
           {/*
-              Announces the rejection message that the field status does not
-              announce. The field status announces the rest.
+              Announces the rejection message that no status announces. The field
+              status, or the group status of a grouped field, announces the rest.
             */}
-          <VisuallyHidden as="div" role="alert" aria-live="assertive">
+          <VisuallyHidden
+            as="div"
+            role="alert"
+            aria-live="assertive"
+            ref={typedTime.alertRef}>
             {typedTime.alertMessage}
           </VisuallyHidden>
         </>

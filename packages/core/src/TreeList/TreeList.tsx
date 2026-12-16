@@ -47,9 +47,9 @@ import {
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {useFocusLeavingChange} from '../utils/useFocusLeavingChange';
 import {useMergedRefs} from '../hooks/useMergedRefs';
-import {useAnimatedLayout} from '../hooks/useAnimatedLayout';
 import {
   applyLayoutChangeTransition,
+  createAnimatedLayout,
   holdLayoutExit,
   playLayoutChange,
   releaseLayoutExit,
@@ -57,6 +57,11 @@ import {
   type AnimatedLayout,
   type LayoutChange,
 } from '../motion/animatedLayout';
+import {devPropError} from '../utils/devWarning';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 /**
  * The clip a tree with no handle takes while it moves. Rows that glide up into
@@ -291,6 +296,13 @@ export function TreeList({
   animatedLayout: animatedLayoutProp,
   ...restProps
 }: TreeListProps) {
+  if (process.env.NODE_ENV !== 'production' && !Array.isArray(items)) {
+    throw devPropError(
+      'TreeList',
+      'items',
+      "must be an array of items, for example items={[{id: 'docs', label: 'Docs'}]}. TreeList does not read children.",
+    );
+  }
   const headerId = useId();
   // A header that renders nothing names nothing, so the tree keeps its own label.
   const hasHeader = isRenderable(header);
@@ -316,8 +328,12 @@ export function TreeList({
   // Under a finger, a tree with no handle animates inside itself. The rows
   // after a toggled row glide while its group fades on the same timing.
   // Content after the tree takes its place at once, because only an app's own
-  // handle moves it.
-  const ownLayout = useAnimatedLayout({containerRef: treeElementRef});
+  // handle moves it. The tree renders no List, so its own handle carries no
+  // List calls.
+  const ownLayout = useMemo(
+    () => createAnimatedLayout(() => treeElementRef.current),
+    [],
+  );
   const animatedLayout =
     animatedLayoutProp ?? (isTouch ? ownLayout : undefined);
   // The rows expanded now, whatever expanded them (a click, the keyboard, or

@@ -4,9 +4,9 @@
  * Astryx theme template — every `defineTheme` field, with a note on what it
  * does and when to reach for it.
  *
- * Only `name` is required. Delete what you do not need: the values here are
- * placeholders that reproduce the built-in defaults, so a field you leave
- * untouched changes nothing.
+ * Only `name` is required. Most values here are examples that change the
+ * theme; `radius` and the accent, on-accent, page-body and focus-ring tokens
+ * repeat the built-in defaults. Delete every field you do not mean to set.
  *
  * Each section names the CLI command that prints the authoritative reference
  * for it. These comments are a map; the CLI is the territory — it reads the
@@ -82,6 +82,7 @@
 
 import {defineTheme} from '@astryxdesign/core/theme';
 // import {palette} from './palette.generated';
+// import {themePalette} from '@astryxdesign/core/palette';
 // import {dracula} from '@astryxdesign/core/theme/syntax';
 // import {neutralTheme} from '@astryxdesign/theme-neutral';
 
@@ -129,8 +130,10 @@ export const myTheme = defineTheme({
    *   contrast      'standard' | 'high' — 'high' widens the text/surface tone
    *                 gap, for dense data UI or bright and clinical screens
    *
-   * Whatever seed you pass, generated text holds >= 4.5:1 against its surface
-   * and --color-border-emphasized >= 3:1. Two limits on that guarantee:
+   * Whatever seed you pass, generated text holds >= 4.5:1 against its surface,
+   * --color-border-emphasized >= 3:1 against its surface, and
+   * --color-border-control (the edge of a field or a checkbox or radio box)
+   * >= 3:1 against its surface and page body. Two limits on that guarantee:
    *
    *   - It covers what this config generates. Write one side of a pair by hand
    *     in `tokens` below — an accent without its --color-on-accent, a surface
@@ -148,6 +151,15 @@ export const myTheme = defineTheme({
    * default.
    */
   // color: {accent: '#0064E0', neutralStyle: 'cool', contrast: 'standard'},
+
+  /**
+   * Or take the color tokens from a few seeds: `themePalette()` from
+   * `@astryxdesign/core/palette` maps them to the color tokens for surfaces,
+   * text, borders, icons, the accent and the status colors, and explicit
+   * `tokens` still win, token by token. Name the
+   * recipe: a palette with none runs the first one, `astryx-oklch-v1`.
+   */
+  // palette: themePalette({accent: '#0064E0', recipe: 'astryx-oklch-v2'}),
 
   /**
    * Type scale and the three font roles.
@@ -220,7 +232,8 @@ export const myTheme = defineTheme({
   // The families, so you know what exists:
   //   --color-*        accent, on-accent · background-{body,surface,card,popover,
   //                    muted,inverted} · text-* · icon-* · border,
-  //                    border-emphasized · overlay{,-hover,-pressed} ·
+  //                    border-emphasized, border-control ·
+  //                    overlay{,-hover,-pressed} ·
   //                    success/warning/error (+ -muted, on-*) · skeleton, track,
   //                    shadow, tint-hover · categorical {blue,cyan,gray,green,
   //                    orange,pink,purple,red,teal,yellow} ×
@@ -230,6 +243,7 @@ export const myTheme = defineTheme({
   //   --focus-outline-* width · style · color · offset
   //   --border-width   hairline thickness shared by bordered surfaces
   //   --radius-*       none · inner · element · container · page · chat · full
+  //                    (chat defaults to container)
   //   --shadow-*       low/med/high + inset-{hover,selected,success,warning,error}
   //   --duration-*     {fast,medium,slow} × {-min, base, -max} · exit
   //                    (dismissal; defaults to fast)
@@ -270,8 +284,8 @@ export const myTheme = defineTheme({
   // (`astryx-button` → `button`, `astryx-side-nav-item` → `side-nav-item`),
   // including inner parts like `progress-bar-fill`.
   //
-  // `astryx component <Name>` IS THE REFERENCE HERE. It prints that
-  // component's theming targets, the visual props and states you can key on,
+  // `astryx component <Name> --detail full` IS THE REFERENCE HERE. It prints
+  // that component's theming targets, the visual props and states you can key on,
   // its public CSS variables with defaults, and which standard CSS properties
   // it expands. `astryx component --list` names every component, and
   // `astryx docs styling` covers the escape hatches outside a theme.
@@ -290,17 +304,17 @@ export const myTheme = defineTheme({
   // Write ordinary CSS properties: `borderRadius` and `padding` expand into
   // the component's internal vars for you, concentric radius math included.
   // Set a public CSS var directly when no standard property reaches it — take
-  // the name from `astryx component <Name>`, since a var no component defines
-  // compiles to CSS that never applies. Never set a private `--_`-prefixed
-  // var; the build rejects it.
+  // the name from `astryx component <Name> --detail full`, since a var no
+  // component defines compiles to CSS that never applies. Never set a private
+  // `--_`-prefixed var; the build rejects it.
   // ───────────────────────────────────────────────────────────────────────
   components: {
     button: {
       base: {
         borderRadius: 'var(--radius-full)',
         fontWeight: 'var(--font-weight-semibold)',
-        // A public var from `astryx component Button` — no CSS-property
-        // equivalent exists for it.
+        // A public var from `astryx component Button --detail full` — no
+        // CSS-property equivalent exists for it.
         '--button-focus-offset': '2px',
         // Interaction states live inside the same block.
         ':hover': {transform: 'translateY(-1px)'},

@@ -112,6 +112,12 @@ export const categories: SandboxCategory[] = [
           'A DropdownMenu in a fixed top bar that opens as a finger presses it, and one in the content, on a page that scrolls with the document',
       },
       {
+        name: 'Refresh Control',
+        href: '/pages/refresh-control/',
+        description:
+          'A RefreshControl list in a card on a page that scrolls with the document, to check a pull to refresh on a phone, also under Reduce Motion',
+      },
+      {
         name: 'BottomSheet Pull',
         href: '/pages/bottom-sheet-pull/',
         description:
@@ -124,6 +130,12 @@ export const categories: SandboxCategory[] = [
           'A pushed NavigationStack screen with a Done row or a strip at its edge, and a RefreshControl list, on a page that scrolls with the document, to check taps and pulls on a phone',
       },
       {
+        name: 'Menu Grow Cases',
+        href: '/pages/menu-grow-cases/',
+        description:
+          'Large DropdownMenus and a Popover that grow out of their trigger: tall, wide, many rows, nested, at the edges and flipped, on a page that scrolls with the document',
+      },
+      {
         name: 'List Reorder Cases',
         href: '/pages/list-reorder-cases/',
         description:
@@ -134,6 +146,12 @@ export const categories: SandboxCategory[] = [
         href: '/pages/swipe-actions-cases/',
         description:
           'A mail List whose rows swipe to reveal and fire actions, on a page that scrolls with the document, to check on a phone',
+      },
+      {
+        name: 'Motion Hand-off',
+        href: '/pages/motion-handoff/',
+        description:
+          'A try-it for filming a motion hand-off on a phone: ?mode= fold (a tap folds the rows above a card), release (a drag lifts into a spring) or nowork, and ?arm= main, workaround, retarget or option2.',
       },
       {
         name: 'TextArea Counter',
