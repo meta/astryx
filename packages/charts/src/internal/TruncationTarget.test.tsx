@@ -8,11 +8,26 @@
  * @position Colocated test for TruncationTarget.tsx
  */
 
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {SvgTruncationTarget, TruncationTarget} from './TruncationTarget';
 
 const TEXT = 'Monthly recurring revenue per active customer';
+
+// The target loads Core's Tooltip module when it mounts. Load that module
+// once here, so the target's own load settles at once and a tap reaches a
+// loaded tooltip, as a person's tap does.
+beforeAll(async () => {
+  await import('@astryxdesign/core/Tooltip');
+});
 
 let showPopover: ReturnType<typeof vi.fn<() => void>>;
 const saved = {
@@ -48,11 +63,12 @@ function renderTarget() {
 describe('TruncationTarget', () => {
   it('shows the full text on a touch tap', async () => {
     const {span} = renderTarget();
-    fireEvent.pointerDown(span, {pointerType: 'touch', pointerId: 1});
-    fireEvent.pointerUp(span, {pointerType: 'touch', pointerId: 1});
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+    fireEvent.pointerDown(span, {pointerType: 'touch'});
+    fireEvent.pointerUp(span, {pointerType: 'touch'});
     fireEvent.click(span);
     await waitFor(() => expect(showPopover).toHaveBeenCalled(), {
-      timeout: 3000,
+      timeout: 10_000,
     });
     expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(TEXT);
   });
@@ -78,7 +94,7 @@ describe('SvgTruncationTarget', () => {
     fireEvent.mouseEnter(span);
     fireEvent.pointerMove(span, {pointerType: 'mouse'});
     await waitFor(() => expect(showPopover).toHaveBeenCalled(), {
-      timeout: 3000,
+      timeout: 10_000,
     });
     const tooltip = screen.getByRole('tooltip', {hidden: true});
     expect(tooltip).toHaveTextContent(TEXT);

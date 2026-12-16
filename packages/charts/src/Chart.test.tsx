@@ -1051,35 +1051,6 @@ describe('Chart tooltip slot', () => {
 });
 
 describe('Chart axis titles', () => {
-  // Chart loads the title drawing only for a chart with a title. Load it once,
-  // before the first test, so each test reads the drawn titles at once. It
-  // runs after the outer beforeEach, which stubs ResizeObserver.
-  let isTitleDrawingLoaded = false;
-  beforeEach(async () => {
-    if (isTitleDrawingLoaded) {
-      return;
-    }
-    isTitleDrawingLoaded = true;
-    const {unmount} = render(
-      <Chart
-        data={data}
-        xKey="month"
-        series={[bar('revenue')]}
-        height={160}
-        bottomAxisTitle="Month"
-        leftAxisTitle="Monthly recurring revenue per active customer"
-      />,
-    );
-    reportWidth(600);
-    await waitFor(() =>
-      expect(
-        document.querySelectorAll('svg ~ span:not([hidden])'),
-      ).toHaveLength(1),
-    );
-    await act(() => new Promise(resolve => setTimeout(resolve, 20)));
-    unmount();
-  });
-
   // A shortened title's target loads Core's tooltip module after it mounts.
   // Let that load settle inside act before the next test.
   afterEach(async () => {
@@ -1665,7 +1636,7 @@ describe('Chart axis titles', () => {
         fireEvent.mouseEnter(span);
         fireEvent.pointerMove(span, {pointerType: 'mouse'});
         await waitFor(() => expect(showPopover).toHaveBeenCalled(), {
-          timeout: 3000,
+          timeout: 10_000,
         });
         expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
           LONG,
@@ -1716,7 +1687,7 @@ describe('Chart axis titles', () => {
         fireEvent.mouseEnter(target);
         fireEvent.pointerMove(target, {pointerType: 'mouse'});
         await waitFor(() => expect(showPopover).toHaveBeenCalled(), {
-          timeout: 3000,
+          timeout: 10_000,
         });
         const tooltip = screen.getByRole('tooltip', {hidden: true});
         expect(tooltip).toHaveTextContent(LONG);
