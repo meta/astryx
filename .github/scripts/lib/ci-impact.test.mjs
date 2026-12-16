@@ -110,7 +110,7 @@ describe('describeWorkflow', () => {
   });
 });
 
-describe('runner classes shared with the free-runner contract', () => {
+describe('runner classes shared with the standard-runner contract', () => {
   it('reads a variable with a default as unknown, never standard', () => {
     expect(
       runnerClass("${{ vars.LARGE_RUNNER || 'ubuntu-latest' }}").kind,
