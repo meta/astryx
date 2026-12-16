@@ -576,7 +576,9 @@ export function Spinner({
       )}>
       {spinner}
       {typeof label === 'string' ? (
-        <Text type="body" weight="bold">
+        // The string is the progressbar's name. Chromium still exposes a
+        // progressbar's text children, so the visible copy is hidden.
+        <Text type="body" weight="bold" aria-hidden>
           {label}
         </Text>
       ) : (

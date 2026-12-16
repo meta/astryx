@@ -5,9 +5,8 @@
  * @file SpinnerLabelReading.a11y.chromium.spec.ts
  * @input Storybook story core-spinner--with-label
  * @output Chromium's own accessibility tree reads a labelled Spinner as one
- *   named progressbar: a string label names it once, and its visible text is
- *   not read again as separate text, because a progressbar's children are
- *   presentational
+ *   named progressbar: a string label names it once, and its visible copy is
+ *   not exposed again as text, while a rich label renders as supplied
  * @position Real-browser check: jsdom computes the name but has no
  *   accessibility tree, so it cannot show which text a screen reader reads
  */
@@ -86,10 +85,11 @@ test('a labelled Spinner reads as one named progressbar, its label text once', a
       .filter(each => each.role?.value === 'progressbar')
       .map(each => each.name?.value ?? ''),
   ).toEqual(['Loading...', 'Fetching data']);
-  // The visible labels are inside their progressbars, whose children are
-  // presentational, so no text node reads them again.
+  // A string label is the name, and its visible copy is hidden, so no text
+  // node reads it again. A rich label renders as supplied.
   const texts = exposed
     .filter(each => each.role?.value === 'StaticText')
     .map(each => each.name?.value ?? '');
-  expect(texts).toEqual([]);
+  expect(texts).not.toContain('Loading...');
+  expect(texts).toEqual(['Fetching data', 'This may take a moment']);
 });

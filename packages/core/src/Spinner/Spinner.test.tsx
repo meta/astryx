@@ -921,6 +921,21 @@ describe('Spinner accessible name', () => {
     expect(indicator).toHaveAccessibleName('Saving');
     expect(indicator.querySelectorAll('svg')).toHaveLength(2);
     expect(indicator.querySelector('[role]')).toBeNull();
+    // The visible string is the name, so its copy is hidden and read once.
+    expect(screen.getByText('Saving')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('renders a rich label as supplied, inside the progressbar', () => {
+    render(
+      <Spinner
+        aria-label="Fetching data"
+        label={<span>This may take a moment</span>}
+      />,
+    );
+    const indicator = screen.getByRole('progressbar', {name: 'Fetching data'});
+    const rich = screen.getByText('This may take a moment');
+    expect(indicator).toContainElement(rich);
+    expect(rich.closest('[aria-hidden]')).toBeNull();
   });
 
   it('hides a labelled Spinner, its label included, with aria-hidden', () => {
