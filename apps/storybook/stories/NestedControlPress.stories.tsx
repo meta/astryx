@@ -3,7 +3,7 @@
 /**
  * @file NestedControlPress.stories.tsx
  * @input ClickableCard, SelectableCard, Item, Link, TreeList, Token, SideNav,
- *   SideNavItem, List and Button from @astryxdesign/core
+ *   SideNavItem, List, Button and useLongPress from @astryxdesign/core
  * @output One story with each container that holds a nested control: a
  *   ClickableCard and a SelectableCard with a Button, an Item row and a
  *   TreeList row with an end-content Button, a Token with a remove
@@ -16,7 +16,8 @@
  *   disclosure summary, a menu checkbox, a menu radio, an editable text box)
  *   with a count of the row's own runs. A third holds an Item row with an
  *   end-content Button that has an icon, with counts of the Button's runs
- *   and the row's
+ *   and the row's. A fourth holds that Button inside an element with its own
+ *   `useLongPress`, with counts of the Button's runs and the long presses
  * @position Fixture for __tests__/NestedControlPress.a11y.chromium.spec.ts,
  *   __tests__/NestedControlKinds.a11y.chromium.spec.ts and
  *   __tests__/NestedButtonHold.a11y.chromium.spec.ts
@@ -30,7 +31,7 @@ import {Item} from '@astryxdesign/core/Item';
 import {Link} from '@astryxdesign/core/Link';
 import {TreeList} from '@astryxdesign/core/TreeList';
 import {Token} from '@astryxdesign/core/Token';
-import {createReorderable} from '@astryxdesign/core';
+import {createReorderable, useLongPress} from '@astryxdesign/core';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {SideNav, SideNavItem} from '@astryxdesign/core/SideNav';
 import {Button} from '@astryxdesign/core/Button';
@@ -234,4 +235,38 @@ function HoldRow() {
 
 export const ButtonHoldInRow: Story = {
   render: () => <HoldRow />,
+};
+
+function HoldInLongPressRow() {
+  const [buttonRuns, setButtonRuns] = useState(0);
+  const [longPresses, setLongPresses] = useState(0);
+  const {onTouchStart, onTouchMove, onTouchEnd, onTouchCancel} = useLongPress({
+    onLongPress: () => setLongPresses(count => count + 1),
+  });
+  return (
+    <Case id="long-press-row">
+      <div
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchCancel}>
+        <Button
+          label="Archive"
+          icon={<ArchiveBoxIcon style={{width: 16, height: 16}} />}
+          onClick={() => setButtonRuns(count => count + 1)}
+        />
+      </div>
+      <Text type="body" data-testid="long-press-row-button-runs">
+        {`Button ran ${buttonRuns}`}
+      </Text>
+      <Text type="body" data-testid="long-press-row-long-presses">
+        {`Long press ran ${longPresses}`}
+      </Text>
+    </Case>
+  );
+}
+
+/** A Button inside an element with its own long press: a hold runs only the long press. */
+export const ButtonHoldInLongPressRow: Story = {
+  render: () => <HoldInLongPressRow />,
 };

@@ -10,7 +10,15 @@
  * @position Unit test of utils/liftClick.ts
  */
 
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import {__setEventTrustForTest, clickOnceForLift} from './liftClick';
 
 const browserClicks = new WeakSet<Event>();
@@ -27,13 +35,13 @@ function browserClick(target: Element): MouseEvent {
 }
 
 let button: HTMLButtonElement;
-let onClick: ReturnType<typeof vi.fn>;
+let onClick: Mock<(event: Event) => void>;
 
 beforeEach(() => {
   vi.useFakeTimers();
   __setEventTrustForTest(event => browserClicks.has(event));
   button = document.createElement('button');
-  onClick = vi.fn();
+  onClick = vi.fn<(event: Event) => void>();
   button.addEventListener('click', onClick);
   document.body.append(button);
 });
