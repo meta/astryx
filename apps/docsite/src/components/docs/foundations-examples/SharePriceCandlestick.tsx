@@ -3,7 +3,6 @@
 'use client';
 
 import {candlestick, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';
-import {VStack} from '@astryxdesign/core/Layout';
 
 // The same fictional trading days as the Basic Candlestick story.
 const data = [
@@ -41,24 +40,22 @@ const data = [
 
 export default function SharePriceCandlestick() {
   return (
-    <VStack width="min(640px, calc(100vw - 72px))">
-      <Chart
-        data={data}
-        xKey="day"
-        title="Example Co. share price"
-        subtitle="US dollars per share, 30 trading days from Mar 3"
-        series={[
-          candlestick({open: 'open', high: 'high', low: 'low', close: 'close'}),
-        ]}
-        grid={<ChartGrid />}
-        axes={
-          <>
-            <ChartAxis position="bottom" />
-            <ChartAxis position="left" />
-          </>
-        }
-        height={360}
-      />
-    </VStack>
+    <Chart
+      data={data}
+      xKey="day"
+      title="Example Co. share price"
+      subtitle="US dollars per share, 30 trading days from Mar 3"
+      series={[
+        candlestick({open: 'open', high: 'high', low: 'low', close: 'close'}),
+      ]}
+      grid={<ChartGrid />}
+      axes={
+        <>
+          <ChartAxis position="bottom" />
+          <ChartAxis position="left" />
+        </>
+      }
+      height={360}
+    />
   );
 }
