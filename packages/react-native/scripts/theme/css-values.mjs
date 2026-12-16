@@ -235,15 +235,22 @@ export function toShadow(value, mode = 'light') {
   });
 }
 
-/** Replaces `var(--name)` with values from `resolved` (one level at a time until none remain). */
-export function substituteVars(value, resolved) {
+/**
+ * Replaces `var(--name)` and `var(--name, fallback)` with values from `resolved` (one level at a time until none
+ * remain). A name `resolved` lacks takes its fallback, else fails; with `keepUnresolved` such a reference stays as
+ * written instead, fallback included, for a later pass that knows more names.
+ */
+export function substituteVars(value, resolved, {keepUnresolved = false} = {}) {
   let text = String(value);
   for (let guard = 0; guard < 20 && text.includes('var('); guard += 1) {
-    text = text.replace(/var\((--[\w-]+)\s*(?:,\s*([^)]*))?\)/g, (whole, name, fallback) => {
+    const next = text.replace(/var\((--[\w-]+)\s*(?:,\s*([^)]*))?\)/g, (whole, name, fallback) => {
       if (resolved[name] !== undefined) return resolved[name];
+      if (keepUnresolved) return whole;
       if (fallback !== undefined) return fallback;
       throw new Error(`unresolved ${whole}`);
     });
+    if (next === text) break;
+    text = next;
   }
   return text;
 }

@@ -35,6 +35,7 @@ export * from './nativeCapsule';
 export * from './nativeDriver';
 export * from './navHeadingClose';
 export * from './nearestSurface';
+export * from './neighbourGap';
 export * from './overMaterial';
 export * from './paint';
 export * from './platformRoles';

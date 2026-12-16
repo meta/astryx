@@ -9,9 +9,16 @@
   helpers, `StackActions`, `stackRouter` and the stack types) ships in `./navigation` with the rest of the router: the
   package is in lab as a whole, so it has no `./unstable/*` entries.
 - Neutral on iOS and Android: every text role (headings 1 to 6, large, body, label, supporting, code) takes the size and
-  line height of Neutral's touch text at every width, and `size.elementSm/Md/Lg` are 28 / 36 / 44 on both platforms.
-- Neutral on iOS and Android: a md Button is 34.333 tall, from the new optional token `size.buttonMd` (custom property
-  `--size-button-md`). Other md controls keep `size.elementMd`; a theme that sets no `size.buttonMd` draws Button md at
-  `size.elementMd`.
+  line height of Neutral's touch text at every width, and `size.elementSm/Md/Lg` are 28 / 36 / 44 on both platforms;
+  inside the header and tab bars Neutral's controls keep their bar sizes.
+- Neutral on iOS and Android: a md Button that the library draws (the default presentation) is 34.333 tall, from the new
+  optional token `size.buttonMd` (custom property `--size-button-md`). A glass Button (`surface="glass"`) keeps its
+  touch-target capsule (44 on iOS, 48 on Android), a `presentation="native"` Button on Android stays 40, and inside the
+  header and tab bars Neutral's controls keep their bar sizes. Other md controls keep `size.elementMd`; a theme that
+  sets no `size.buttonMd` draws Button md at `size.elementMd` on iOS and 40 on Android. In a connected group
+  (ButtonGroup, InputGroup) a md Button takes the group's control height, `size.elementMd`, in every theme.
+- A Button's extra tap area is capped at half the gap to its neighbour, so stacked buttons' tap areas never overlap. A
+  Stack, HStack or VStack gives its children its gap; a Button outside one takes half the theme's `space.s2`. IconButton
+  shares the rule.
 - iOS native button: the fitting size rounds up to the device pixel instead of whole points, so the medium button
   reports 34.333 pt at 3x.

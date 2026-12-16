@@ -14,6 +14,8 @@
 // A theme package that declares its own rule for a platform replaces the rule listed here for that platform: these rules
 // stand in until the theme carries them.
 
+import {substituteVars} from './css-values.mjs';
+
 /** The platform values a `when.platform` may name: the Astryx surface (a native app on iOS or Android, or the web). */
 export const ADAPTATION_PLATFORMS = ['ios', 'android', 'web'];
 
@@ -49,21 +51,12 @@ export function touchTextTokens(themeName, rules) {
   const touch = rules.filter(rule => rule.when?.pointer === 'coarse' && rule.when?.platform === undefined);
   if (!touch.length) throw new Error(`${themeName}: a platform rule takes the theme's touch type, but the theme declares no coarse-pointer rule`);
   const defined = Object.assign({}, ...touch.map(rule => rule.tokens ?? {}));
-  const resolve = value => {
-    let text = String(value);
-    for (let guard = 0; guard < 20 && /var\(--[\w-]+\)/.test(text); guard += 1) {
-      const next = text.replace(/var\((--[\w-]+)\)/g, (whole, name) => (defined[name] !== undefined ? defined[name] : whole));
-      if (next === text) break;
-      text = next;
-    }
-    return text;
-  };
   const tokens = {};
   for (const role of TOUCH_TEXT_ROLES) {
     for (const part of ['size', 'leading']) {
       const name = `--text-${role}-${part}`;
       if (defined[name] === undefined) throw new Error(`${themeName}: the theme's coarse-pointer rule sets no ${name}`);
-      tokens[name] = resolve(defined[name]);
+      tokens[name] = substituteVars(defined[name], defined, {keepUnresolved: true});
     }
   }
   return tokens;

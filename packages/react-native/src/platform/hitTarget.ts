@@ -4,23 +4,33 @@
  * Hit-target padding (rn-library.md section 3.4; proposal B §5.3). `hitSlopFor` pads a frame to
  * MIN_TOUCH_TARGET on each axis, split evenly (the `(44 - side) / 2` arithmetic of the Swift HitArea).
  * `useHitSlop(ref)` measures the pressable after layout; `useHitSlopLayout()` does the same from `onLayout`
- * and also follows later size changes.
+ * and also follows later size changes. With a gap (internal/neighbourGap.ts), the padding on an axis stays within half the gap to the
+ * neighbours on that axis, so two padded controls never share touch area.
  */
 import {useCallback, useLayoutEffect, useState} from 'react';
 import type React from 'react';
 import type {HostInstance, Insets, LayoutChangeEvent} from 'react-native';
+import type {NeighbourGap} from '../internal/neighbourGap';
 import {MIN_TOUCH_TARGET} from './constants';
 
 const half = (deficit: number) => Math.ceil(Math.max(0, deficit) / 2);
 
-/** Padding that brings a `width × height` frame up to the floor; undefined when none is needed. */
+// A control that pads at most half the gap on a side meets its neighbour's padding at the gap's middle, at worst.
+const withinGap = (pad: number, gap: number | undefined) =>
+  gap === undefined ? pad : Math.min(pad, Math.floor(Math.max(0, gap) / 2));
+
+/**
+ * Padding that brings a `width × height` frame up to the floor, each axis at most half its `gap`; undefined when none is
+ * needed.
+ */
 export function hitSlopFor(
   width: number,
   height: number,
   floor: number = MIN_TOUCH_TARGET,
+  gap?: NeighbourGap,
 ): Insets | undefined {
-  const horizontal = half(floor - width);
-  const vertical = half(floor - height);
+  const horizontal = withinGap(half(floor - width), gap?.horizontal);
+  const vertical = withinGap(half(floor - height), gap?.vertical);
   if (horizontal === 0 && vertical === 0) {
     return undefined;
   }
@@ -37,12 +47,14 @@ const sameInsets = (a: Insets | undefined, b: Insets | undefined) =>
     a.right === b.right);
 
 /**
- * Measures `ref` once it is laid out and returns the padding it needs (undefined until measured or when none).
- * The ref type is the one `useTargetAudit` and `useTooltipTrigger` take (`React.RefObject<HostInstance | null>`,
- * what `useRef<HostInstance>(null)` gives), so one ref on a Pressable serves all three.
+ * Measures `ref` once it is laid out and returns the padding it needs (undefined until measured or when none), within
+ * half of `gap` per axis when given. The ref type is the one `useTargetAudit` and `useTooltipTrigger` take
+ * (`React.RefObject<HostInstance | null>`, what `useRef<HostInstance>(null)` gives), so one ref on a Pressable serves
+ * all three.
  */
 export function useHitSlop(
   ref: React.RefObject<HostInstance | null>,
+  gap?: NeighbourGap,
 ): Insets | undefined {
   const [slop, setSlop] = useState<Insets | undefined>(undefined);
   useLayoutEffect(() => {
@@ -53,7 +65,7 @@ export function useHitSlop(
     }
     node.measure((_x, _y, width, height) => {
       if (width > 0 || height > 0) {
-        const next = hitSlopFor(width, height);
+        const next = hitSlopFor(width, height, MIN_TOUCH_TARGET, gap);
         setSlop(current => (sameInsets(current, next) ? current : next));
       }
     });

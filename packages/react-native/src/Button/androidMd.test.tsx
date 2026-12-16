@@ -13,6 +13,8 @@ import renderer, {act} from 'react-test-renderer';
 import type {ReactTestRenderer} from 'react-test-renderer';
 import {themedElement} from '../../test/render';
 import {findByTestID, isHost} from '../../test/tree';
+import {InputGroup} from '../InputGroup/InputGroup';
+import {TextInput} from '../TextInput/TextInput';
 import {Button} from './Button';
 import {ANDROID_MD_BUTTON_HEIGHT} from './Button.styles';
 import {hitSlopFor} from '../platform/hitTarget';
@@ -67,5 +69,53 @@ describe('Android Button md', () => {
     expect(now.bottom).toBe(4);
     const before = padded(32);
     expect(before.bottom + before.top - gap).toBe(8);
+  });
+});
+
+describe('Button md in a connected group', () => {
+  it("an InputGroup's md Button is as tall as its field on iOS and Android (Neutral), not size.buttonMd", () => {
+    const original = Platform.OS;
+    const heights = (os: 'ios' | 'android', theme: 'stone' | 'neutral') => {
+      Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
+      let t: ReactTestRenderer | undefined;
+      act(() => {
+        t = renderer.create(
+          themedElement(
+            <InputGroup id="group" label="Search">
+              <TextInput label="Query" value="" onChange={() => undefined} />
+              <Button id="go" label="Go" onClick={() => undefined} />
+            </InputGroup>,
+            {theme},
+          ),
+        );
+      });
+      const minHeightOf = (id: string) => {
+        const host = findByTestID(t!.root, id);
+        const node = isHost(host) ? host : host.findAll(n => isHost(n))[0]!;
+        return (
+          Object.assign(
+            {},
+            ...[node.props.style].flat(Infinity).filter(Boolean),
+          ) as {minHeight?: number}
+        ).minHeight;
+      };
+      const result = {field: minHeightOf('group'), button: minHeightOf('go')};
+      act(() => t!.unmount());
+      return result;
+    };
+    try {
+      for (const os of ['ios', 'android'] as const) {
+        const neutral = heights(os, 'neutral');
+        expect(neutral.field).toBe(36);
+        expect(neutral.button).toBe(neutral.field);
+        const stone = heights(os, 'stone');
+        expect(stone.button).toBe(stone.field);
+      }
+    } finally {
+      Object.defineProperty(Platform, 'OS', {
+        value: original,
+        configurable: true,
+      });
+    }
   });
 });

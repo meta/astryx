@@ -173,6 +173,24 @@ describe('theme generator', () => {
     ).toBe('threw');
   });
 
+  it('substitutes var() references, with fallbacks; an unknown name fails unless the caller keeps it', () => {
+    expect(
+      css(
+        `[c.substituteVars('var(--a)', {'--a': 'var(--b)', '--b': '4px'}), c.substituteVars('var(--x, 2px)', {}), c.substituteVars('var(--a, 2px)', {'--a': '1px'})]`,
+      ),
+    ).toEqual(['4px', '2px', '1px']);
+    expect(
+      css(
+        `(() => { try { return c.substituteVars('var(--x)', {}); } catch (e) { return e.message; } })()`,
+      ),
+    ).toBe('unresolved var(--x)');
+    expect(
+      css(
+        `[c.substituteVars('calc(var(--a) + var(--x))', {'--a': '1px'}, {keepUnresolved: true}), c.substituteVars('var(--x, 2px)', {}, {keepUnresolved: true})]`,
+      ),
+    ).toEqual(['calc(1px + var(--x))', 'var(--x, 2px)']);
+  });
+
   it('lists exactly the configured themes (themes.config.mjs order) and exports each from the root barrel; core defaults stay internal', () => {
     const config = node(
       `import {PUBLISHED_THEMES} from './scripts/theme/themes.config.mjs'; console.log(JSON.stringify(PUBLISHED_THEMES.map(t => t.name)));`,
@@ -474,6 +492,9 @@ describe('theme platform condition', () => {
       touchTokens[`--text-${role}-weight`] = '600';
     }
     touchTokens['--text-large-size'] = 'var(--font-size-lg)';
+    touchTokens['--text-heading-1-size'] = 'var(--font-size-lg, 2rem)';
+    touchTokens['--text-heading-2-size'] = 'var(--font-size-2xl)';
+    touchTokens['--text-heading-3-size'] = 'var(--font-size-3xl, 1.5rem)';
     touchTokens['--text-display-1-size'] = '3rem';
     const touch = {
       when: {pointer: 'coarse', width: {below: 'lg'}},
@@ -494,8 +515,14 @@ describe('theme platform condition', () => {
       );
       expect(tokens['--text-body-size']).toBe('1rem');
       expect(tokens['--text-body-leading']).toBe('1.5');
-      // A var() the coarse-pointer rule defines is resolved to its value.
+      // A var() the coarse-pointer rule defines is resolved to its value, with or without a fallback; one it does not
+      // define stays as written, for the theme root to resolve.
       expect(tokens['--text-large-size']).toBe('1.1875rem');
+      expect(tokens['--text-heading-1-size']).toBe('1.1875rem');
+      expect(tokens['--text-heading-2-size']).toBe('var(--font-size-2xl)');
+      expect(tokens['--text-heading-3-size']).toBe(
+        'var(--font-size-3xl, 1.5rem)',
+      );
       expect(tokens['--size-element-md']).toBe('36px');
     }
     const missing = {

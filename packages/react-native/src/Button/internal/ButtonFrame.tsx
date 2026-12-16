@@ -56,6 +56,7 @@ import {isAcceptedHref} from '../../internal/href';
 import {useOpenURL} from '../../internal/link';
 import {IconFrameContext} from '../../internal/iconFrame';
 import {toggleButtonAccessibility} from '../../internal/platformRoles';
+import {useNeighbourGap} from '../../internal/neighbourGap';
 import {SlotSizeContext} from '../../internal/size';
 import {
   pressHint,
@@ -218,7 +219,9 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
 
   // One ref serves the hit floor, the audit and the tooltip anchor (rn-library.md section 3.2).
   const ref = React.useRef<HostInstance>(null);
-  const hitSlop = useHitSlop(ref);
+  // Outside a container that publishes its gap, the neighbours are assumed the theme's standard gap (space.s2) away.
+  const neighbourGap = useNeighbourGap(a.tokens.space.s2);
+  const hitSlop = useHitSlop(ref, neighbourGap);
   useTargetAudit(ref, {component, hitSlop});
   // An owner that wants screen-reader focus here (AlertDialog's Cancel) learns the view through context.
   useAccessibilityFocusTarget(ref);

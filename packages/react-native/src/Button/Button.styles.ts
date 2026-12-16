@@ -76,17 +76,13 @@ export const useButtonStyles = createStyles(a => {
         gap: space.s2,
       },
     } satisfies Record<ButtonSize, ViewStyle>,
-    /**
-     * Button's own md (Button only: ToggleButton, menu triggers and IconButton keep `size.md`): the theme's
-     * `size.buttonMd` when it sets one (Neutral on phones, 34.333), else `elementMd`.
-     */
+    // Only Button reads these two: ToggleButton, menu triggers and IconButton keep the md element height.
     mdButton: {
       minHeight: a.scaled(size.buttonMd ?? size.elementMd),
       paddingHorizontal: space.s3,
       paddingVertical: space.s0_5,
       gap: space.s2,
     } satisfies ViewStyle,
-    /** Button's own md on Android: the theme's `size.buttonMd` when it sets one, else ANDROID_MD_BUTTON_HEIGHT. */
     mdAndroid: {
       minHeight: a.scaled(size.buttonMd ?? ANDROID_MD_BUTTON_HEIGHT),
       paddingHorizontal: space.s3,
