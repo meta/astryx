@@ -6,70 +6,70 @@ import {
   bar,
   Chart,
   ChartAxis,
-  ChartGrid,
   ChartLegend,
   referenceLine,
 } from '@astryxdesign/charts';
 import {VStack} from '@astryxdesign/core/Layout';
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 
-// NOAA Climate at a Glance: contiguous U.S. February departures from 1901–2000.
+const budget = 40_000;
 const data = [
-  {year: '2019', departure: -1.98},
-  {year: '2020', departure: 2.34},
-  {year: '2021', departure: -3.21},
-  {year: '2022', departure: -0.16},
-  {year: '2023', departure: 2.52},
-  {year: '2024', departure: 6.96},
-  {year: '2025', departure: 0.9},
+  {month: 'Jan', spending: 32_500},
+  {month: 'Feb', spending: 46_000},
+  {month: 'Mar', spending: 37_500},
+  {month: 'Apr', spending: 52_000},
+  {month: 'May', spending: 43_000},
 ];
 
-const cooler = dataVars['--color-data-categorical-blue'];
-const warmer = dataVars['--color-data-categorical-red'];
+const under = dataVars['--color-data-shamrock-4'];
+const over = dataVars['--color-data-red-4'];
 const neutral = dataVars['--color-data-neutral'];
-
-function formatDeparture(value: number, decimals = 0) {
-  const sign = value < 0 ? '−' : value > 0 ? '+' : '';
-  return `${sign}${Math.abs(value).toFixed(decimals)}°F`;
-}
+const dollars = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 0,
+});
 
 export default function DivergingTarget() {
   return (
     <VStack gap={3} width="min(640px, calc(100vw - 72px))">
       <Chart
-        title="February temperatures in the contiguous U.S."
-        subtitle="Change from the 1901–2000 February average of 33.82°F"
+        title="Monthly project spending"
+        subtitle="Illustrative data · $40,000 monthly budget"
         data={data}
-        xKey="year"
+        xKey="month"
         height={240}
-        yDomain={[-8, 8]}
+        yDomain={[0, 60_000]}
         margin={{left: 94, right: 16}}
-        grid={<ChartGrid />}
         axes={
           <>
             <ChartAxis
               position="left"
               formatTick={value =>
-                value === 0 ? '33.82°F avg.' : formatDeparture(Number(value))
+                value === budget
+                  ? 'Budget: $40k'
+                  : value === 0
+                    ? '$0'
+                    : `$${Number(value) / 1_000}k`
               }
             />
-            <ChartAxis position="bottom" showAxisLine={false} />
+            <ChartAxis position="bottom" />
           </>
         }
         tooltip
         series={[
-          bar('departure', {
-            label: 'Difference from average',
-            color: datum => (Number(datum.departure) < 0 ? cooler : warmer),
-            formatValue: value => formatDeparture(Number(value), 2),
+          bar('spending', {
+            label: 'Spending',
+            color: datum => (Number(datum.spending) <= budget ? under : over),
+            formatValue: value => dollars.format(Number(value)),
           }),
-          referenceLine({y: 0, color: neutral}),
+          referenceLine({y: budget, color: neutral}),
         ]}
       />
       <ChartLegend
         items={[
-          {label: 'Cooler than average', color: cooler, type: 'bar'},
-          {label: 'Warmer than average', color: warmer, type: 'bar'},
+          {label: 'At or under budget', color: under, type: 'bar'},
+          {label: 'Over budget', color: over, type: 'bar'},
         ]}
       />
     </VStack>
