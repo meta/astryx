@@ -23,7 +23,15 @@ import {
   beforeEach,
   afterEach,
 } from 'vitest';
-import {render, screen, act, within} from '@testing-library/react';
+import {Profiler} from 'react';
+import {
+  render,
+  screen,
+  act,
+  within,
+  fireEvent,
+  waitFor,
+} from '@testing-library/react';
 import {InternationalizationProvider} from '@astryxdesign/core';
 import {Temporal as TemporalPolyfill} from 'temporal-polyfill/full';
 import {scaleLinear} from 'd3-scale';
@@ -877,5 +885,375 @@ describe('ChartAxis default tick text', () => {
 
     expect(tooltipTexts.map(([heading]) => heading)).toEqual(xTicks);
     expect(tooltipTexts.map(([, value]) => value)).toEqual(yTicks);
+  });
+});
+
+describe('ChartAxis category label fit', () => {
+  // A shortened label's target loads Core's tooltip module after it mounts.
+  afterEach(async () => {
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+  });
+
+  const PRODUCTS = [
+    'Enterprise Analytics Suite',
+    'Cloud Storage Plus',
+    'Mobile Device Management',
+    'Customer Support Portal',
+    'Data Warehouse Pro',
+    'Security Operations Center',
+    'Marketing Automation',
+    'Developer Tools Bundle',
+  ];
+  const productData = PRODUCTS.map((product, index) => ({
+    product,
+    revenue: index + 1,
+  }));
+
+  function renderProducts(
+    axes: React.ReactNode,
+    width: number,
+    props: Partial<React.ComponentProps<typeof Chart>> = {},
+  ) {
+    const utils = render(
+      <Chart
+        data={productData}
+        xKey="product"
+        series={[bar('revenue')]}
+        axes={axes}
+        {...props}
+      />,
+    );
+    reportWidth(width);
+    return utils;
+  }
+
+  // The bottom axis sits at the plot's bottom edge: 300 - top 24 - bottom.
+  const bottomInset = () => {
+    const transform = screen
+      .getByRole('group', {name: 'bottom axis'})
+      .getAttribute('transform');
+    const plotHeight = Number(transform?.match(/translate\(0,([\d.]+)\)/)?.[1]);
+    return 300 - 24 - plotHeight;
+  };
+  const labelTexts = (name: string) =>
+    Array.from(
+      screen.getByRole('group', {name}).querySelectorAll('text'),
+      text =>
+        text.querySelectorAll('tspan').length > 0
+          ? Array.from(text.querySelectorAll('tspan'), t => t.textContent)
+          : [text.textContent],
+    );
+  const htmlTargets = (container: HTMLElement) =>
+    Array.from(
+      container.querySelectorAll<HTMLElement>('svg ~ span:not([hidden])'),
+    );
+
+  it('keeps a continuous axis one line, unturned and in its base inset (FR1)', () => {
+    const {container} = renderProducts(
+      <ChartAxis
+        position="left"
+        formatTick={value => `${String(value)} units of recurring revenue`}
+      />,
+      600,
+    );
+    const left = screen.getByRole('group', {name: 'left axis'});
+    expect(left.querySelectorAll('tspan')).toHaveLength(0);
+    for (const text of left.querySelectorAll('text')) {
+      expect(text).not.toHaveAttribute('transform');
+      expect(text).not.toHaveAttribute('direction');
+    }
+    expect(container.querySelector('svg > g')).toHaveAttribute(
+      'transform',
+      'translate(48,24)',
+    );
+  });
+
+  it('wraps long labels at their spaces and grows the bottom inset (FR4, FR9)', () => {
+    renderProducts(<ChartAxis position="bottom" animated={false} />, 1400);
+    const labels = labelTexts('bottom axis');
+    expect(labels).toHaveLength(PRODUCTS.length);
+    // Slot 1328 / 8 - 8 = 158: "Enterprise Analytics" (130.68) fits, and
+    // " Suite" (33.84) does not.
+    expect(labels[0]).toEqual(['Enterprise Analytics', 'Suite']);
+    // Two lines: first baseline 18 + 14 + descent 6 = 38 > the base 32.
+    expect(bottomInset()).toBe(38);
+  });
+
+  it('keeps one line and the base inset with maxLabelLines 1 (FR7)', () => {
+    renderProducts(
+      <ChartAxis position="bottom" animated={false} maxLabelLines={1} />,
+      1400,
+    );
+    const axis = screen.getByRole('group', {name: 'bottom axis'});
+    expect(axis.querySelectorAll('tspan')).toHaveLength(0);
+    expect(bottomInset()).toBe(32);
+  });
+
+  it('clamps maxLabelLines to the lines the room cap holds (FR7)', () => {
+    // At 120px the cap is max(32, 25% of 120) = 32: room for one line.
+    renderProducts(
+      <ChartAxis position="bottom" animated={false} maxLabelLines={5} />,
+      1400,
+      {height: 120},
+    );
+    const axis = screen.getByRole('group', {name: 'bottom axis'});
+    expect(axis.querySelectorAll('tspan')).toHaveLength(0);
+  });
+
+  it('turns the labels of a narrow chart toward the bottom left and keeps them all (FR4, FR12)', () => {
+    renderProducts(<ChartAxis position="bottom" animated={false} />, 390);
+    const axis = screen.getByRole('group', {name: 'bottom axis'});
+    const texts = Array.from(axis.querySelectorAll('text'));
+    expect(texts).toHaveLength(PRODUCTS.length);
+    for (const text of texts) {
+      expect(text.getAttribute('transform')).toMatch(
+        /^translate\(0,10\) rotate\(-(\d+(\.\d+)?)\)$/,
+      );
+      expect(text).toHaveAttribute('text-anchor', 'end');
+    }
+    // The room the turned labels need stays within a quarter of 300px.
+    expect(bottomInset()).toBeGreaterThan(32);
+    expect(bottomInset()).toBeLessThanOrEqual(75);
+  });
+
+  it('turns a top axis label toward the top left (FR12)', () => {
+    renderProducts(<ChartAxis position="top" animated={false} />, 390);
+    for (const text of screen
+      .getByRole('group', {name: 'top axis'})
+      .querySelectorAll('text')) {
+      expect(text.getAttribute('transform')).toMatch(
+        /^translate\(0,-10\) rotate\((\d+(\.\d+)?)\)$/,
+      );
+    }
+  });
+
+  it('takes each label direction from its full text and keeps its end at the tick (FR12)', () => {
+    const data = [
+      {product: 'المبيعات الإقليمية الشمالية', revenue: 1},
+      {product: '2024 Q1 revenue by region', revenue: 2},
+      ...productData.slice(2),
+    ];
+    render(
+      <div dir="rtl">
+        <Chart
+          data={data}
+          xKey="product"
+          series={[bar('revenue')]}
+          axes={<ChartAxis position="bottom" animated={false} />}
+        />
+      </div>,
+    );
+    reportWidth(390);
+    const [arabic, digits] = Array.from(
+      screen.getByRole('group', {name: 'bottom axis'}).querySelectorAll('text'),
+    );
+    expect(arabic).toHaveAttribute('direction', 'rtl');
+    expect(arabic).toHaveAttribute('text-anchor', 'start');
+    expect(digits).toHaveAttribute('direction', 'ltr');
+    expect(digits).toHaveAttribute('text-anchor', 'end');
+  });
+
+  it('gives a shortened label a hidden target with its full text, and a full label none (FR11, AR3)', async () => {
+    const proto = window.HTMLElement.prototype;
+    const saved = {show: proto.showPopover, hide: proto.hidePopover};
+    const showPopover = vi.fn();
+    proto.showPopover = showPopover;
+    proto.hidePopover = vi.fn();
+    try {
+      const {container} = renderProducts(
+        <ChartAxis position="bottom" animated={false} />,
+        390,
+      );
+      const drawn = Array.from(
+        screen
+          .getByRole('group', {name: 'bottom axis'})
+          .querySelectorAll('text'),
+        text => text.textContent ?? '',
+      );
+      const shortened = drawn.filter(text => text.endsWith('\u2026'));
+      expect(shortened.length).toBeGreaterThan(0);
+      const targets = htmlTargets(container);
+      expect(targets).toHaveLength(shortened.length);
+      for (const target of targets) {
+        expect(target).toHaveAttribute('aria-hidden', 'true');
+        expect(target.tabIndex).toBe(-1);
+      }
+      fireEvent.pointerEnter(targets[0], {pointerType: 'mouse'});
+      fireEvent.mouseEnter(targets[0]);
+      fireEvent.pointerMove(targets[0], {pointerType: 'mouse'});
+      await waitFor(() => expect(showPopover).toHaveBeenCalled(), {
+        timeout: 3000,
+      });
+      const tooltip = screen.getByRole('tooltip', {hidden: true});
+      expect(PRODUCTS).toContain(tooltip.textContent);
+      expect(
+        Array.from(document.querySelectorAll('[aria-describedby]')),
+      ).toEqual([]);
+    } finally {
+      proto.showPopover = saved.show;
+      proto.hidePopover = saved.hide;
+    }
+  });
+
+  it('adds no target when every label draws in full (FR11)', () => {
+    const {container} = renderChart(<ChartAxis position="bottom" />);
+    expect(htmlTargets(container)).toHaveLength(0);
+  });
+
+  it('shows the text before truncate in the target and adds no second ellipsis (FR2)', () => {
+    const {container} = renderProducts(
+      <ChartAxis position="bottom" animated={false} truncate={6} />,
+      1400,
+    );
+    // Six content characters, then truncate's own ellipsis.
+    expect(labelTexts('bottom axis')[0]).toEqual(['Enterp\u2026']);
+    expect(htmlTargets(container)).toHaveLength(PRODUCTS.length);
+  });
+
+  it('keeps legacy truncate values: 0 keeps the text and a negative count draws only the ellipsis (FR2)', () => {
+    const {unmount} = renderProducts(
+      <ChartAxis position="bottom" animated={false} truncate={0} />,
+      1400,
+    );
+    expect(labelTexts('bottom axis')[0]).toEqual([
+      'Enterprise Analytics',
+      'Suite',
+    ]);
+    unmount();
+    renderProducts(
+      <ChartAxis position="bottom" animated={false} truncate={-1} />,
+      1400,
+    );
+    expect(labelTexts('bottom axis')[0]).toEqual(['\u2026']);
+  });
+
+  it('draws no label outside a chart too short for one line of labels (FR8, FR9)', () => {
+    // Height 60 with a 0px bottom base: the cap is max(0, 15px), less than
+    // one line of labels.
+    const {container} = renderProducts(
+      <ChartAxis position="bottom" animated={false} />,
+      1400,
+      {height: 60, margin: {top: 0, bottom: 0}},
+    );
+    const axis = screen.getByRole('group', {name: 'bottom axis'});
+    const drawn = Array.from(axis.querySelectorAll('text'), t => t.textContent);
+    expect(drawn).toEqual([]);
+    expect(container.querySelector('svg > g')).toHaveAttribute(
+      'transform',
+      'translate(48,0)',
+    );
+    expect(htmlTargets(container)).toHaveLength(0);
+  });
+
+  it('keeps a caller margin above the room as the inset (FR9)', () => {
+    renderProducts(<ChartAxis position="bottom" animated={false} />, 390, {
+      margin: {bottom: 120},
+    });
+    expect(bottomInset()).toBe(120);
+  });
+
+  it('adds the title allowance outside the label room (FR9)', () => {
+    renderProducts(<ChartAxis position="bottom" animated={false} />, 1400, {
+      bottomAxisTitle: 'Product',
+    });
+    expect(bottomInset()).toBe(38 + 24);
+  });
+
+  it('shares the larger room of two axes on one edge and drops a removed axis room (FR9)', async () => {
+    function Axes({second}: {second: boolean}) {
+      return (
+        <>
+          <ChartAxis position="bottom" animated={false} maxLabelLines={1} />
+          {second && <ChartAxis position="bottom" animated={false} />}
+        </>
+      );
+    }
+    const {rerender} = render(
+      <Chart
+        data={productData}
+        xKey="product"
+        series={[bar('revenue')]}
+        axes={<Axes second />}
+      />,
+    );
+    reportWidth(1400);
+    const insetOf = () => {
+      const axes = screen.getAllByRole('group', {name: 'bottom axis'});
+      const plotHeight = Number(
+        axes[0]
+          .getAttribute('transform')
+          ?.match(/translate\(0,([\d.]+)\)/)?.[1],
+      );
+      return 300 - 24 - plotHeight;
+    };
+    expect(insetOf()).toBe(38);
+    await act(async () => {
+      rerender(
+        <Chart
+          data={productData}
+          xKey="product"
+          series={[bar('revenue')]}
+          axes={<Axes second={false} />}
+        />,
+      );
+      await Promise.resolve();
+    });
+    expect(insetOf()).toBe(32);
+  });
+
+  it('settles the room in a bounded number of passes and adds none when nothing changes (PR1)', () => {
+    let commits = 0;
+    const insets: number[] = [];
+    const recordCommit = () => {
+      commits++;
+      const axis = document.querySelector('[aria-label="bottom axis"]');
+      const plotHeight = Number(
+        axis?.getAttribute('transform')?.match(/translate\(0,([\d.]+)\)/)?.[1],
+      );
+      const inset = 300 - 24 - plotHeight;
+      if (Number.isFinite(inset) && insets.at(-1) !== inset) {
+        insets.push(inset);
+      }
+    };
+    const makeChart = () => (
+      <Profiler id="chart" onRender={recordCommit}>
+        <Chart
+          data={productData}
+          xKey="product"
+          series={[bar('revenue')]}
+          axes={
+            <>
+              <ChartAxis position="bottom" animated={false} />
+              <ChartAxis position="left" />
+            </>
+          }
+        />
+      </Profiler>
+    );
+    const {rerender} = render(makeChart());
+    reportWidth(390);
+    // The bottom inset is committed twice, base then room. The axis reports
+    // its room in its ref callback, so React applies it in the same task,
+    // before the browser paints (checked in real Chrome).
+    expect(insets).toHaveLength(2);
+    expect(insets[0]).toBe(32);
+    expect(insets[1]).toBe(bottomInset());
+    expect(insets[1]).toBeGreaterThan(32);
+    const settled = commits;
+    // A render with the same props reports the same rooms: no extra pass.
+    rerender(makeChart());
+    expect(commits - settled).toBe(1);
+  });
+
+  it('keeps the data table row headers in the table text (AR1)', () => {
+    const {container} = renderProducts(
+      <ChartAxis position="bottom" animated={false} />,
+      390,
+    );
+    const headers = Array.from(
+      container.querySelectorAll('table tbody th'),
+      th => th.textContent,
+    );
+    expect(headers).toEqual(PRODUCTS);
   });
 });

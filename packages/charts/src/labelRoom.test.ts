@@ -1,0 +1,129 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file labelRoom.test.ts
+ * @input Uses vitest and labelRoom
+ * @output Tests that the store keeps the largest room per edge, keeps its
+ *   snapshots while their values stay the same, takes a removed axis's room
+ *   away only after a replacement in the same task fails to come, and that
+ *   the inset helpers clamp each edge between its base and its cap
+ * @position Colocated test for labelRoom.ts
+ */
+
+import {describe, expect, it, vi} from 'vitest';
+import {
+  applyLabelRooms,
+  createLabelRoomStore,
+  labelRoomCaps,
+  type AxisLabelReport,
+} from './labelRoom';
+
+const BASE = {top: 24, right: 24, bottom: 32, left: 48};
+
+function report(
+  edge: AxisLabelReport['edge'],
+  room: number,
+  text = 'x',
+): AxisLabelReport {
+  return {
+    edge,
+    room,
+    targets: [
+      {key: `${edge}-${text}`, box: {x: 0, y: 0, width: 1, height: 1}, text},
+    ],
+  };
+}
+
+describe('createLabelRoomStore (FR9, DEC-8)', () => {
+  it('keeps the largest room per edge', () => {
+    const store = createLabelRoomStore();
+    store.set('a', report('bottom', 40));
+    store.set('b', report('bottom', 60));
+    store.set('c', report('left', 70));
+    expect(store.getRooms()).toEqual({bottom: 60, left: 70});
+  });
+
+  it('keeps the same snapshots while the values stay the same', () => {
+    const store = createLabelRoomStore();
+    store.set('a', report('bottom', 40));
+    const rooms = store.getRooms();
+    const targets = store.getTargets();
+    store.set('a', report('bottom', 40));
+    expect(store.getRooms()).toBe(rooms);
+    expect(store.getTargets()).toBe(targets);
+    store.set('a', report('bottom', 41));
+    expect(store.getRooms()).not.toBe(rooms);
+  });
+
+  it('keeps a report its axis replaces in the same task', async () => {
+    const store = createLabelRoomStore();
+    const listener = vi.fn();
+    store.set('a', report('bottom', 40));
+    store.subscribe(listener);
+    const rooms = store.getRooms();
+    store.remove('a');
+    store.set('a', report('bottom', 40));
+    await Promise.resolve();
+    expect(store.getRooms()).toBe(rooms);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes an unmounted axis room and targets away', async () => {
+    const store = createLabelRoomStore();
+    store.set('a', report('bottom', 40));
+    store.set('b', report('bottom', 60));
+    store.remove('b');
+    await Promise.resolve();
+    expect(store.getRooms()).toEqual({bottom: 40});
+    expect(store.getTargets().map(target => target.text)).toEqual(['x']);
+    store.remove('a');
+    await Promise.resolve();
+    expect(store.getRooms()).toEqual({});
+    expect(store.getTargets()).toEqual([]);
+  });
+
+  it('stops notifying an unsubscribed listener', () => {
+    const store = createLabelRoomStore();
+    const listener = vi.fn();
+    const unsubscribe = store.subscribe(listener);
+    unsubscribe();
+    store.set('a', report('top', 30));
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe('labelRoomCaps and applyLabelRooms (FR9, DEC-7)', () => {
+  it('caps each edge at the larger of its base and its share', () => {
+    expect(labelRoomCaps(BASE, 300, 600)).toEqual({
+      top: 75,
+      bottom: 75,
+      left: 180,
+      right: 180,
+    });
+    expect(labelRoomCaps({...BASE, bottom: 120}, 300, 100).bottom).toBe(120);
+    expect(labelRoomCaps(BASE, 100, 100)).toEqual({
+      top: 25,
+      bottom: 32,
+      left: 48,
+      right: 30,
+    });
+  });
+
+  it('keeps the base when no category axis reports', () => {
+    const caps = labelRoomCaps(BASE, 300, 600);
+    expect(applyLabelRooms(BASE, {}, caps)).toBe(BASE);
+  });
+
+  it('grows an edge to its room, never below its base and never above its cap', () => {
+    const caps = labelRoomCaps(BASE, 300, 600);
+    expect(applyLabelRooms(BASE, {bottom: 50}, caps)).toEqual({
+      ...BASE,
+      bottom: 50,
+    });
+    expect(applyLabelRooms(BASE, {bottom: 10, left: 400}, caps)).toEqual({
+      ...BASE,
+      bottom: 32,
+      left: 180,
+    });
+  });
+});

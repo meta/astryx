@@ -12,7 +12,14 @@ owners: [marie-lucas]
 review_triggers:
   [public-api, behavior, layout, accessibility, interaction, responsive]
 verified_by:
-  [packages/charts/src/ChartAxis.test.tsx, packages/charts/src/Chart.test.tsx]
+  [
+    packages/charts/src/ChartAxis.test.tsx,
+    packages/charts/src/Chart.test.tsx,
+    packages/charts/src/categoryLabelFit.test.ts,
+    packages/charts/src/labelRoom.test.ts,
+    packages/charts/src/internal/wordSegments.test.ts,
+    packages/charts/src/internal/TruncationTarget.test.tsx,
+  ]
 parent_component: component:ChartAxis
 references:
   [
@@ -44,7 +51,11 @@ Status: in progress
 {
   "paths": [
     "packages/charts/src/ChartAxis.tsx",
-    "packages/charts/src/Chart.tsx"
+    "packages/charts/src/Chart.tsx",
+    "packages/charts/src/categoryLabelFit.ts",
+    "packages/charts/src/labelRoom.ts",
+    "packages/charts/src/categoryLabelTargets.tsx",
+    "packages/charts/src/internal/wordSegments.ts"
   ]
 }
 ```
