@@ -3,19 +3,19 @@
 /**
  * @file The color token tables keep the facts their specs name: a mode cell's
  * swatch sits on that mode's fixed backdrop (spec:AST-046 FR17), and the All
- * Tokens page's Data Visualization Tokens section shows the rows and values
- * the CLI's token doc lists (spec:AST-033 FR2).
+ * Tokens page's Data Visualization Tokens section shows the token names from
+ * the CLI's token catalog (spec:AST-033 FR2) with Neutral's light and dark
+ * values, matching the page's other color table.
  *
  * Renders the way the static build does (server markup), inside the neutral
- * theme the token pages use. The values are the neutral theme's and Core's,
- * written by hand; the data rows are the ones the CLI's token doc lists.
+ * theme the token pages use.
  *
  * Run: pnpm -F @astryxdesign/docsite test
  */
 
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it, vi} from 'vitest';
-import {Theme} from '@astryxdesign/core/theme';
+import {resolveThemeTokens, Theme} from '@astryxdesign/core/theme';
 import type {UseThemeReturn} from '@astryxdesign/core/theme';
 import {neutralTheme} from '@astryxdesign/theme-neutral/built';
 import {ColorTokenTable} from '../components/tokens/ColorTokenTable';
@@ -156,24 +156,31 @@ describe('the All Tokens page', () => {
     );
   }
 
-  it("draws the data visualization tokens with swatches and Core's defaults", () => {
+  it('draws the chart token swatches and values from Neutral in both modes', () => {
     const html = renderDataSection();
     expect(headerCells(html).map(accessibleText)).toEqual([
       'Token',
-      'Core default (light)',
-      'Core default (dark)',
+      'Neutral theme (light)',
+      'Neutral theme (dark)',
     ]);
     expect(dataRows).toHaveLength(56);
-    for (const [token, coreLight, coreDark] of dataRows) {
+    const neutralLight = resolveThemeTokens(neutralTheme, {mode: 'light'});
+    const neutralDark = resolveThemeTokens(neutralTheme, {mode: 'dark'});
+    for (const token of dataTokens) {
       const [, light, dark] = rowCells(html, token);
-      expect(swatchColors(light ?? ''), token).toHaveLength(1);
-      expect(swatchColors(dark ?? ''), token).toHaveLength(1);
-      expect(visibleText(light ?? ''), token).toBe(coreLight);
-      expect(visibleText(dark ?? ''), token).toBe(coreDark);
+      const expectedLight = neutralLight[token].toUpperCase();
+      const expectedDark = neutralDark[token].toUpperCase();
+      expect(visibleText(light ?? ''), token).toBe(expectedLight);
+      expect(visibleText(dark ?? ''), token).toBe(expectedDark);
+      expect(
+        swatchColors(light ?? '').map(color => color.toUpperCase()),
+        token,
+      ).toEqual([expectedLight]);
+      expect(
+        swatchColors(dark ?? '').map(color => color.toUpperCase()),
+        token,
+      ).toEqual([expectedDark]);
     }
-    const [, light, dark] = rowCells(html, '--color-data-categorical-blue');
-    expect(visibleText(light ?? '')).toBe('#0171E3');
-    expect(visibleText(dark ?? '')).toBe('#0171E3');
   });
 
   it('lists only the data visualization tokens in that section', () => {

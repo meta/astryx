@@ -142,7 +142,7 @@ export function ColorTokenTable({
   );
 }
 
-/** The data visualization color tokens, with Core's default values. */
+/** The data visualization color tokens as resolved by the surrounding Neutral theme. */
 export function DataColorTokenTable({theme}: TokenTableProps) {
-  return <ColorTokenTable theme={theme} prefix="--color-data-" source="core" />;
+  return <ColorTokenTable theme={theme} prefix="--color-data-" />;
 }
