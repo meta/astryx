@@ -258,15 +258,21 @@ export function Providers({children}: {children: React.ReactNode}) {
         },
         {
           type: 'prose',
-          text: "`reset.css` also sets `color-scheme: light dark` on `html`. Today that makes the page follow the reader's operating-system light or dark setting: the browser's default text color and form controls, and Astryx's color tokens, switch with it. An app that runs its own light and dark mode keeps its scheme by naming it on `html` in its own stylesheet. That rule is unlayered, so it wins over the reset:",
+          text: '`reset.css` also sets the page\'s color scheme on `html`, which the browser\'s default text color and form controls and Astryx\'s color tokens follow. With `data-theme="light"` or `"dark"` on `html`, the page uses that scheme. A root `<Theme>` whose `mode` is `light` or `dark` writes that attribute; in `system` mode it removes it. With no `data-theme` on `html`, the page today follows the reader\'s operating-system light or dark setting. An app that runs its own light and dark mode passes its current mode to the root `<Theme>`, and a server-rendered app also writes `data-theme` into its `<html>` so the first paint matches:',
         },
         {
           type: 'code',
-          lang: 'css',
-          label: "App's own stylesheet",
-          code: `html {
-  color-scheme: light;
-}`,
+          lang: 'tsx',
+          label: 'An app that runs its own light and dark mode',
+          code: `<html lang="en" data-theme={appMode}>
+  <body>
+    <Theme theme={neutralTheme} mode={appMode}>{children}</Theme>
+  </body>
+</html>`,
+        },
+        {
+          type: 'prose',
+          text: "A `color-scheme` rule on `html` in the app's own stylesheet also sets the scheme, but it is unlayered, so it overrides `data-theme` and the root `<Theme>`'s mode. Use it only in an app that never uses a `light` or `dark` Astryx mode.",
         },
       ],
     },

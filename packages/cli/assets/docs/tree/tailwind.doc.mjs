@@ -97,15 +97,7 @@ import {themes, defaultThemeSlug} from './astryx-themes';`,
         },
         {
           type: 'prose',
-          text: "The `reset.css` import is what Astryx colors and theming need. It sits in the lowest layer, so the app's Tailwind preflight and utilities still win over it. It also sets `color-scheme: light dark` on `html`, so today the page follows the reader's operating-system light or dark setting: the browser's default text color and form controls, and Astryx's color tokens, switch with it. An app that runs its own light and dark mode keeps its scheme by naming it on `html` in its own stylesheet, which wins over the reset:",
-        },
-        {
-          type: 'code',
-          lang: 'css',
-          label: 'globals.css (below the imports)',
-          code: `html {
-  color-scheme: light;
-}`,
+          text: "The `reset.css` import is what Astryx colors and theming need. It sits in the lowest layer, so the app's Tailwind preflight and utilities still win over it. It also sets the page's color scheme on `html`: with no `data-theme` on `html`, the page today follows the reader's operating-system light or dark setting, and the browser's default text color and form controls and Astryx's color tokens switch with it. An app that runs its own light and dark mode, such as with Tailwind's `dark` class, passes its current mode to the root `<Theme>` (`mode=\"light\"` or `\"dark\"`), which writes `data-theme` on `html`; {@link generic:styling-overview} shows it. A `color-scheme` rule on `html` in the app's stylesheet overrides `data-theme`, so use it only when the app never uses a `light` or `dark` Astryx mode.",
         },
         {
           type: 'prose',
