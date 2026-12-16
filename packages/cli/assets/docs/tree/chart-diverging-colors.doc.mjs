@@ -168,10 +168,6 @@ export const docs = {
             ],
           ],
         },
-        {
-          type: 'prose',
-          text: 'Use red and green when the chart shows the sign without color, such as bars on either side of zero with + and − labels.',
-        },
       ],
     },
   ],

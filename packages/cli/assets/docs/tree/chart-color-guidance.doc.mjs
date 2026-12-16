@@ -84,7 +84,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use one sequential ramp, not separate categorical colors, to show one measure from low to high.',
+          text: 'Start with one hue when readers mainly need to compare values from low to high. For example, use darker blue to show slower response times.',
         },
         {
           type: 'prose',
@@ -111,11 +111,11 @@ export const docs = {
           type: 'code',
           lang: 'tsx',
           label: 'Sequential colors by response time',
-          code: "'use client';\n\nimport {\n  bar,\n  Chart,\n  ChartAxis,\n  ChartGrid,\n  useChartColors,\n} from '@astryxdesign/charts';\n\nconst data = [\n  {range: '0–99', count: 32},\n  {range: '100–199', count: 96},\n  {range: '200–299', count: 51},\n  {range: '300–399', count: 17},\n  {range: '400–499', count: 8},\n];\n\nexport default function ResponseTimeDistribution() {\n  const ramp = useChartColors().sequential.blue(data.length).reverse();\n  const colorByRange = new Map(\n    data.map(({range}, index) => [range, ramp[index]]),\n  );\n\n  return (\n    <Chart\n      title=\"Requests by response time\"\n      subtitle=\"Darker blue means slower responses.\"\n      data={data}\n      xKey=\"range\"\n      formatXValue={range => `${range} ms`}\n      height={220}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"left\" />\n          <ChartAxis position=\"bottom\" formatTick={range => `${range} ms`} />\n        </>\n      }\n      series={[\n        bar('count', {\n          label: 'Requests',\n          color: ({range}) => colorByRange.get(String(range)) ?? ramp[0],\n          formatValue: value => `${value} requests`,\n        }),\n      ]}\n      tooltip\n    />\n  );\n}",
+          code: "'use client';\n\nimport {\n  Chart,\n  ChartAxis,\n  heatmapGL,\n  useChartColors,\n} from '@astryxdesign/charts';\n\nconst days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];\nconst windows = [\n  {time: 'Morning', medians: [148, 172, 154, 181, 143]},\n  {time: 'Afternoon', medians: [215, 268, 242, 304, 225]},\n  {time: 'Evening', medians: [126, 155, 169, 207, 131]},\n];\nconst data = windows.flatMap(({time, medians}) =>\n  medians.map((ms, index) => ({day: days[index], time, ms})),\n);\n\nexport default function ResponseTimeHeatmap() {\n  const colorRange = useChartColors().sequential.blue(5).reverse();\n\n  return (\n    <Chart\n      title=\"Median response time by day and time of day\"\n      subtitle=\"Darker blue means slower responses.\"\n      data={data}\n      xKey=\"day\"\n      height={230}\n      margin={{left: 92}}\n      axes={\n        <>\n          <ChartAxis position=\"bottom\" />\n          <ChartAxis position=\"left\" />\n        </>\n      }\n      series={[\n        heatmapGL({\n          xKey: 'day',\n          yKey: 'time',\n          valueKey: 'ms',\n          colorRange,\n          domain: [100, 350],\n        }),\n      ]}\n    />\n  );\n}",
         },
         {
           type: 'prose',
-          text: 'Bar height shows how many requests fell in each response-time range. The blue ramp shows response time, not request count. The axis labels identify each range, and the tooltip shows the exact count.',
+          text: 'Each cell shows the sample median response time for one day and time window. The blue scale runs from 100 to 350 milliseconds, with darker blue for slower responses.',
         },
         {
           type: 'heading',
@@ -124,7 +124,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use a sequence of multiple hues to show values progressing from low to high.',
+          text: 'Use several hues when readers need to spot high and low regions quickly across a wide range. Keep the colors progressing from light to dark so they read as one scale, not separate categories. Avoid red if it could make high values look like warnings when they are not.',
         },
         {
           type: 'prose',
@@ -171,6 +171,10 @@ export const docs = {
           text: '**Color:** Use the diverging colors: {@link generic:chart-diverging-colors}.',
         },
         {
+          type: 'prose',
+          text: 'Use red and green when the chart shows the sign without color, such as bars on either side of zero with + and − labels. Each candle shows the opening, closing, high, and low share price on one trading day. Astryx uses the theme’s success color when the price closes at or above its open, and its error color when it closes below.',
+        },
+        {
           type: 'heading',
           level: 5,
           text: 'Daily share prices',
@@ -181,10 +185,6 @@ export const docs = {
           label: 'Daily share prices',
           code: "'use client';\n\nimport {candlestick, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';\n\n// The same fictional trading days as the Basic Candlestick story.\nconst data = [\n  {day: 'Mar 3', open: 47.24, high: 47.48, low: 46.21, close: 46.58},\n  {day: 'Mar 4', open: 46.71, high: 46.98, low: 46.16, close: 46.45},\n  {day: 'Mar 5', open: 46.43, high: 47.38, low: 46.2, close: 47.16},\n  {day: 'Mar 6', open: 47.06, high: 47.22, low: 46.83, close: 46.97},\n  {day: 'Mar 7', open: 46.97, high: 47.18, low: 46.09, close: 46.4},\n  {day: 'Mar 10', open: 46.34, high: 46.44, low: 45.74, close: 45.95},\n  {day: 'Mar 11', open: 45.97, high: 46.59, low: 45.82, close: 46.42},\n  {day: 'Mar 12', open: 46.46, high: 46.88, low: 46.31, close: 46.57},\n  {day: 'Mar 13', open: 46.63, high: 46.94, low: 46.24, close: 46.61},\n  {day: 'Mar 14', open: 46.54, high: 47.08, low: 46.36, close: 46.94},\n  {day: 'Mar 17', open: 46.92, high: 47.06, low: 46.31, close: 46.61},\n  {day: 'Mar 18', open: 46.63, high: 46.8, low: 46.04, close: 46.15},\n  {day: 'Mar 19', open: 46.18, high: 46.89, low: 45.81, close: 46.73},\n  {day: 'Mar 20', open: 46.79, high: 46.97, low: 46.41, close: 46.69},\n  {day: 'Mar 21', open: 46.82, high: 47.75, low: 46.47, close: 47.46},\n  {day: 'Mar 24', open: 47.56, high: 48.35, low: 47.45, close: 48.22},\n  {day: 'Mar 25', open: 48.33, high: 48.68, low: 47.84, close: 48.08},\n  {day: 'Mar 26', open: 50.24, high: 51.26, low: 50.09, close: 50.94},\n  {day: 'Mar 27', open: 50.99, high: 51.86, low: 50.59, close: 51.72},\n  {day: 'Mar 28', open: 51.62, high: 51.76, low: 51.26, close: 51.49},\n  {day: 'Mar 31', open: 51.44, high: 51.99, low: 51.17, close: 51.73},\n  {day: 'Apr 1', open: 51.6, high: 52.49, low: 51.41, close: 52.12},\n  {day: 'Apr 2', open: 52.02, high: 52.4, low: 51.57, close: 51.76},\n  {day: 'Apr 3', open: 51.65, high: 52.21, low: 51.45, close: 51.94},\n  {day: 'Apr 4', open: 51.82, high: 51.94, low: 51.11, close: 51.31},\n  {day: 'Apr 7', open: 51.36, high: 51.78, low: 51.1, close: 51.64},\n  {day: 'Apr 8', open: 51.65, high: 52, low: 51.07, close: 51.25},\n  {day: 'Apr 9', open: 51.4, high: 52.53, low: 51.3, close: 52.15},\n  {day: 'Apr 10', open: 52.05, high: 52.46, low: 51.16, close: 51.36},\n  {day: 'Apr 11', open: 51.43, high: 52.17, low: 51.25, close: 52.04},\n];\n\nexport default function SharePriceCandlestick() {\n  return (\n    <Chart\n      data={data}\n      xKey=\"day\"\n      title=\"Example Co. share price\"\n      subtitle=\"Prices are in US dollars per share over 30 trading days starting March 3.\"\n      series={[\n        candlestick({open: 'open', high: 'high', low: 'low', close: 'close'}),\n      ]}\n      grid={<ChartGrid />}\n      axes={\n        <>\n          <ChartAxis position=\"bottom\" />\n          <ChartAxis position=\"left\" />\n        </>\n      }\n      height={360}\n    />\n  );\n}",
         },
-        {
-          type: 'prose',
-          text: 'Each candle shows the opening, closing, high, and low share price on one trading day. Astryx uses the theme’s success color when the price closes at or above its open, and its error color when it closes below.',
-        },
       ],
     },
     {
@@ -194,21 +194,6 @@ export const docs = {
         {
           type: 'prose',
           text: 'Apply these shared visual treatments across chart types. Keep their purpose and behavior in the chart usage guidance.',
-        },
-        {
-          type: 'heading',
-          level: 4,
-          text: 'Chart styling in practice',
-        },
-        {
-          type: 'code',
-          lang: 'tsx',
-          label: 'Chart styling in practice',
-          code: "'use client';\n\nimport {\n  Chart,\n  ChartAxis,\n  ChartGrid,\n  line,\n  percent,\n  referenceLine,\n} from '@astryxdesign/charts';\n\n// U.S. Census Bureau, via FRED (ECOMPCTSA), seasonally adjusted.\nconst data = [\n  {quarter: 'Q1', share: 0.117},\n  {quarter: 'Q2', share: 0.16},\n  {quarter: 'Q3', share: 0.145},\n  {quarter: 'Q4', share: 0.147},\n];\n\nexport default function ChartStyling() {\n  return (\n    <Chart\n      title=\"U.S. retail sales: percent sold online\"\n      subtitle=\"Values show the share of total retail sales in 2020.\"\n      data={data}\n      xKey=\"quarter\"\n      yDomain={[0, 0.2]}\n      height={235}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"bottom\" />\n          <ChartAxis position=\"left\" formatTick={percent} />\n        </>\n      }\n      legend={{position: 'top'}}\n      tooltip\n      series={[\n        line('share', {\n          label: 'Percent sold online',\n          dots: true,\n          formatValue: percent,\n        }),\n        referenceLine({y: 0.12, label: 'Example target: 12%'}),\n      ]}\n    />\n  );\n}",
-        },
-        {
-          type: 'prose',
-          text: 'In Q2 2020, online sales reached 16% of U.S. retail sales, according to [Census Bureau data published on FRED](https://fred.stlouisfed.org/series/ECOMPCTSA). Dots mark the quarterly readings. The dashed reference line marks an example target of 12%.',
         },
         {
           type: 'heading',

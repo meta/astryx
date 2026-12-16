@@ -11,15 +11,22 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import '@testing-library/jest-dom/vitest';
-import {act, cleanup, render, screen} from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import {afterEach, expect, it, vi} from 'vitest';
+import HeatmapPreview from '../components/docs/foundations-examples/HeatmapPreview';
 import SharePriceCandlestick from '../components/docs/foundations-examples/SharePriceCandlestick';
-import ChartStyling from '../components/docs/foundations-examples/ChartStyling';
-import ResponseTimeDistribution from '../components/docs/foundations-examples/ResponseTimeDistribution';
-import {getChartColors} from '@astryxdesign/charts';
+import ResponseTimeHeatmap from '../components/docs/foundations-examples/ResponseTimeHeatmap';
 import {Theme} from '@astryxdesign/core/theme';
 import {neutralTheme} from '@astryxdesign/theme-neutral/built';
 import {docs as guidance} from '../../../../packages/cli/assets/docs/tree/chart-color-guidance.doc.mjs';
+import {docs as diverging} from '../../../../packages/cli/assets/docs/tree/chart-diverging-colors.doc.mjs';
 import {docs as sequential} from '../../../../packages/cli/assets/docs/tree/chart-sequential-colors.doc.mjs';
 
 vi.mock('@stylexjs/stylex', () => ({
@@ -72,58 +79,72 @@ it('draws the 30 trading days from the standard Astryx candlestick story', () =>
   ).toHaveLength(30);
 });
 
-it('uses default chart styling for the quarterly points and 12% target', () => {
-  const measure = measureChart(480);
-  render(
-    <Theme theme={neutralTheme} mode="light">
-      <ChartStyling />
-    </Theme>,
+it('uses the built-in heatmap and labels weekdays and time windows', () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  const screenMatrix = Object.getOwnPropertyDescriptor(
+    SVGElement.prototype,
+    'getScreenCTM',
   );
-  measure();
-  const chart = screen.getByRole('img', {
-    name: 'U.S. retail sales: percent sold online',
+  Object.defineProperty(SVGElement.prototype, 'getScreenCTM', {
+    configurable: true,
+    value: () => null,
   });
-  const [color] = getChartColors(neutralTheme).categorical(1);
-  expect(chart.querySelector(`path[stroke="${color}"]`)).toHaveAttribute('d');
-  expect(chart.querySelectorAll(`circle[fill="${color}"]`)).toHaveLength(4);
-  expect(
-    chart.querySelector(
-      'line[stroke="var(--color-border-emphasized)"][stroke-dasharray="6 3"]',
-    ),
-  ).toBeInTheDocument();
-  expect(screen.getAllByText('Example target: 12%').length).toBeGreaterThan(0);
-  expect(screen.getByRole('row', {name: 'Q1 11.7%'})).toBeInTheDocument();
+  try {
+    const measure = measureChart(520);
+    const {container} = render(
+      <Theme theme={neutralTheme} mode="light">
+        <ResponseTimeHeatmap />
+      </Theme>,
+    );
+    measure();
+    const chart = screen.getByRole('img', {
+      name: 'Median response time by day and time of day',
+    });
+    expect(chart).toHaveAccessibleDescription(
+      'Darker blue means slower responses.',
+    );
+    expect(chart).toHaveTextContent('Mon');
+    expect(chart).toHaveTextContent('Fri');
+    expect(chart).toHaveTextContent('Morning');
+    expect(chart).toHaveTextContent('Evening');
+    expect(container.querySelector('canvas')).toBeInTheDocument();
+  } finally {
+    if (screenMatrix) {
+      Object.defineProperty(SVGElement.prototype, 'getScreenCTM', screenMatrix);
+    } else {
+      Reflect.deleteProperty(SVGElement.prototype, 'getScreenCTM');
+    }
+  }
 });
 
-it('uses a blue ramp for response time independently of request count', () => {
-  const measure = measureChart(520);
-  render(
-    <Theme theme={neutralTheme} mode="light">
-      <ResponseTimeDistribution />
-    </Theme>,
-  );
-  measure();
-  const chart = screen.getByRole('img', {name: 'Requests by response time'});
-  const palette = getChartColors(neutralTheme).sequential.blue(5).reverse();
-  const bars = [...chart.querySelectorAll('g[clip-path] path')];
-  expect(bars.map(mark => mark.getAttribute('fill'))).toEqual(palette);
+it('labels each time window in the exact-count table', () => {
+  measureChart(520);
+  render(<HeatmapPreview />);
+  const trigger = screen.getByRole('button', {name: 'View exact order counts'});
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(trigger);
+  expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  const table = screen.getByRole('table', {
+    name: 'Sample online orders by day and time of day',
+  });
+  expect(within(table).getAllByRole('columnheader')).toHaveLength(6);
   expect(
-    screen.getByRole('row', {name: '100–199 ms 96 requests'}),
-  ).toBeInTheDocument();
+    within(table)
+      .getAllByRole('rowheader')
+      .map(cell => cell.textContent),
+  ).toEqual(['Morning', 'Afternoon', 'Evening']);
   expect(
-    screen.getByRole('row', {name: '400–499 ms 8 requests'}),
+    within(table).getByRole('row', {name: 'Evening 31 38 44 59 96'}),
   ).toBeInTheDocument();
-  expect(screen.queryByRole('list', {name: /legend/i})).not.toBeInTheDocument();
 });
 
 it.each([
   ['Daily share prices', 'foundations-examples/SharePriceCandlestick'],
   ['Online orders by day and time of day', 'foundations-examples/Heatmap'],
-  ['Chart styling in practice', 'foundations-examples/ChartStyling'],
   ['Compare revenue and costs', 'FoundationsRevenueExample'],
   [
     'Sequential colors by response time',
-    'foundations-examples/ResponseTimeDistribution',
+    'foundations-examples/ResponseTimeHeatmap',
   ],
 ] as const)('shows the live source in the Code tab for %s', (label, file) => {
   const code = guidance.sections
@@ -158,6 +179,30 @@ it('shows the candlestick once, under Diverging in Color sets', () => {
     1,
   );
   expect(labels).not.toContain('Compare spending with budget');
+  expect(labels).not.toContain('Chart styling in practice');
+});
+
+it('keeps the sign guidance and candlestick description together above the example', () => {
+  const blocks =
+    guidance.sections.find(({title}) => title === 'Color sets')?.content ?? [];
+  const chart = blocks.findIndex(
+    block => block.type === 'heading' && block.text === 'Daily share prices',
+  );
+  expect(chart).toBeGreaterThan(0);
+  expect(blocks[chart - 1]).toMatchObject({
+    type: 'prose',
+    text: expect.stringContaining('shows the sign without color'),
+  });
+  expect(blocks[chart - 1]).toMatchObject({
+    text: expect.stringContaining('Each candle shows the opening'),
+  });
+  expect(
+    diverging.sections.flatMap(section => section.content),
+  ).not.toContainEqual(
+    expect.objectContaining({
+      text: expect.stringContaining('shows the sign without color'),
+    }),
+  );
 });
 
 it('keeps the eight token-backed Yellow–orange–red swatches and no Yellow–green–blue table', () => {

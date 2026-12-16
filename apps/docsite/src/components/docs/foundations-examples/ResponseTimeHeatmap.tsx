@@ -1,0 +1,50 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+'use client';
+
+import {
+  Chart,
+  ChartAxis,
+  heatmapGL,
+  useChartColors,
+} from '@astryxdesign/charts';
+
+const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const windows = [
+  {time: 'Morning', medians: [148, 172, 154, 181, 143]},
+  {time: 'Afternoon', medians: [215, 268, 242, 304, 225]},
+  {time: 'Evening', medians: [126, 155, 169, 207, 131]},
+];
+const data = windows.flatMap(({time, medians}) =>
+  medians.map((ms, index) => ({day: days[index], time, ms})),
+);
+
+export default function ResponseTimeHeatmap() {
+  const colorRange = useChartColors().sequential.blue(5).reverse();
+
+  return (
+    <Chart
+      title="Median response time by day and time of day"
+      subtitle="Darker blue means slower responses."
+      data={data}
+      xKey="day"
+      height={230}
+      margin={{left: 92}}
+      axes={
+        <>
+          <ChartAxis position="bottom" />
+          <ChartAxis position="left" />
+        </>
+      }
+      series={[
+        heatmapGL({
+          xKey: 'day',
+          yKey: 'time',
+          valueKey: 'ms',
+          colorRange,
+          domain: [100, 350],
+        }),
+      ]}
+    />
+  );
+}

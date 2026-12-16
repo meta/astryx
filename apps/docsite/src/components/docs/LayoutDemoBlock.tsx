@@ -168,46 +168,28 @@ export function OrderStatesDemoBlock({entry}: DemoProps) {
 
 export function LegendDirectionDemoBlock({entry}: DemoProps) {
   const [rtl, setRtl] = useState(false);
-  const [end, setEnd] = useState(false);
-  const source = entry.source
-    .replace('rtl = false', `rtl = ${rtl}`)
-    .replace('end = false', `end = ${end}`);
+  const source = entry.source.replace('rtl = false', `rtl = ${rtl}`);
 
   return (
     <ChartDemo
       entry={{...entry, source}}
       width="min(540px, calc(100vw - 80px))"
       controls={
-        <HStack gap={4} wrap="wrap" vAlign="center" justify="end">
-          <Selector
-            label="Reading direction"
-            isLabelHidden
-            size="sm"
-            variant="ghost"
-            width={155}
-            options={[
-              {value: 'ltr', label: 'Left to right'},
-              {value: 'rtl', label: 'Right to left'},
-            ]}
-            value={rtl ? 'rtl' : 'ltr'}
-            onChange={value => setRtl(value === 'rtl')}
-          />
-          <Selector
-            label="Legend alignment"
-            isLabelHidden
-            size="sm"
-            variant="ghost"
-            width={105}
-            options={[
-              {value: 'start', label: 'Start'},
-              {value: 'end', label: 'End'},
-            ]}
-            value={end ? 'end' : 'start'}
-            onChange={value => setEnd(value === 'end')}
-          />
-        </HStack>
+        <Selector
+          label="Reading direction"
+          isLabelHidden
+          size="sm"
+          variant="ghost"
+          width={155}
+          options={[
+            {value: 'ltr', label: 'Left to right'},
+            {value: 'rtl', label: 'Right to left'},
+          ]}
+          value={rtl ? 'rtl' : 'ltr'}
+          onChange={value => setRtl(value === 'rtl')}
+        />
       }>
-      <LegendDirection rtl={rtl} end={end} />
+      <LegendDirection rtl={rtl} />
     </ChartDemo>
   );
 }

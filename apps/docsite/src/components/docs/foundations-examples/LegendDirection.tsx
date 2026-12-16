@@ -17,10 +17,7 @@ const data = [
   {week: 'Aug 3', online: 72, store: 46},
 ];
 
-export default function LegendDirection({
-  rtl = false,
-  end = false,
-}: {rtl?: boolean; end?: boolean} = {}) {
+export default function LegendDirection({rtl = false}: {rtl?: boolean} = {}) {
   const series = [
     line('online', {label: 'Online'}),
     line('store', {label: 'In-store'}),
@@ -41,7 +38,7 @@ export default function LegendDirection({
           </>
         }
         series={series}
-        legend={{position: 'top', alignment: end ? 'end' : 'start'}}
+        legend={{position: 'top'}}
       />
     </div>
   );

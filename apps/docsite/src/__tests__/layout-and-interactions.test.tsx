@@ -227,7 +227,7 @@ it('announces retry loading through the spinner without a second live status', a
 it.each([false, true])(
   'keeps the ten-week legend above the plot (RTL: %s)',
   rtl => {
-    render(<LegendDirection rtl={rtl} end />);
+    render(<LegendDirection rtl={rtl} />);
     act(() => observedSizes.forEach(notify => notify()));
     const chart = screen.getByRole('img', {
       name: 'Weekly orders by sales channel',

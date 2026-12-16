@@ -8,7 +8,16 @@
  * @position Styling guide preview, outside the copyable chart example.
  */
 
+import {Collapsible} from '@astryxdesign/core/Collapsible';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import OrdersHeatmap, {days, domain, rows, useOrderColorRamp} from './Heatmap';
 
@@ -35,32 +44,30 @@ export default function HeatmapPreview() {
           ))}
         </HStack>
       </VStack>
-      <details>
-        <summary>View exact order counts</summary>
-        <table>
-          <caption>Sample online orders by day and time of day</caption>
-          <thead>
-            <tr>
-              <th scope="col">Time of day</th>
+      <Collapsible trigger="View exact order counts" defaultIsOpen={false}>
+        <Table
+          aria-label="Sample online orders by day and time of day"
+          density="compact">
+          <TableHeader>
+            <TableRow>
+              <TableHeaderCell>Time of day</TableHeaderCell>
               {days.map(day => (
-                <th key={day} scope="col">
-                  {day}
-                </th>
+                <TableHeaderCell key={day}>{day}</TableHeaderCell>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map(({window, orders}) => (
-              <tr key={window}>
-                <th scope="row">{window}</th>
+              <TableRow key={window}>
+                <TableHeaderCell scope="row">{window}</TableHeaderCell>
                 {orders.map((count, index) => (
-                  <td key={days[index]}>{count}</td>
+                  <TableCell key={days[index]}>{count}</TableCell>
                 ))}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
-      </details>
+          </TableBody>
+        </Table>
+      </Collapsible>
     </VStack>
   );
 }

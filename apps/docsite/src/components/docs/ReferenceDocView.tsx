@@ -84,7 +84,7 @@ const layoutExamples = {
     section: 'guidelines-rtl',
     anchorId: 'legend-reading-direction',
     description:
-      'Switch reading direction or align the legend to the start or end. It stays above the plot, and the weeks remain in chronological order.',
+      'Switch reading direction to see the legend align to the reading start above the plot. The weeks remain in chronological order.',
     load: () => import('./foundations-examples/LegendDirection'),
   },
 };
