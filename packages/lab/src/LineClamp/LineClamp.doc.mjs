@@ -76,6 +76,9 @@ export const docs = {
       },
     ],
   },
+  theming: {
+    targets: [{className: 'astryx-line-clamp'}],
+  },
 };
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */

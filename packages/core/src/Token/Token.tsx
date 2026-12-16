@@ -31,7 +31,7 @@ import {
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import {Icon} from '../Icon';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {isRenderable} from '../utils/isRenderable';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import {useInteractiveRole} from '../hooks/useInteractiveRole';

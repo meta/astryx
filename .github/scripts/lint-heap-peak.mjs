@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {PerformanceObserver, constants} from 'node:perf_hooks';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import v8 from 'node:v8';
 
 /** The share of its heap limit past which the report warns. */
@@ -205,7 +205,8 @@ if (process.env.LINT_HEAP_PEAK_FILE) {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url) &&
   process.argv[2] === 'report'
 ) {
   try {
