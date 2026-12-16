@@ -3,7 +3,6 @@
 'use client';
 
 import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
-import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 
 const data = [
   {
@@ -30,34 +29,26 @@ const data = [
 ];
 
 export default function GroupedStackedBarChart() {
-  const online = `light-dark(${dataVars['--color-data-blue-4']}, ${dataVars['--color-data-blue-3']})`;
-  const store = `light-dark(${dataVars['--color-data-pink-5']}, ${dataVars['--color-data-pink-3']})`;
-  const previousOnline = `light-dark(${dataVars['--color-data-blue-3']}, ${dataVars['--color-data-blue-1']})`;
-  const previousStore = `light-dark(${dataVars['--color-data-categorical-pink']}, ${dataVars['--color-data-pink-1']})`;
   const series = [
     bar('previousOnline', {
       label: '2025 Online',
       group: 'years',
       stack: 'previous',
-      color: previousOnline,
     }),
     bar('previousStore', {
       label: '2025 In-store',
       group: 'years',
       stack: 'previous',
-      color: previousStore,
     }),
     bar('online', {
       label: '2026 Online',
       group: 'years',
       stack: 'current',
-      color: online,
     }),
     bar('store', {
       label: '2026 In-store',
       group: 'years',
       stack: 'current',
-      color: store,
     }),
   ];
   return (
@@ -76,6 +67,7 @@ export default function GroupedStackedBarChart() {
         </>
       }
       legend
+      tooltip
       series={series}
     />
   );

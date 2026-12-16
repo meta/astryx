@@ -76,7 +76,7 @@ export const chartTypeExamples: Partial<Record<string, ChartTypeExample>> = {
     section: 'combining-marks',
     anchorId: 'example-reference-chart',
     description:
-      'The dashed purple line marks the 60-order target. The shaded band shows the near-target range of 55 to 65 orders.',
+      'The dashed line marks the 60-order target. The shaded band shows the near-target range of 55 to 65 orders.',
     load: () => import('./ReferenceChart'),
   },
   'Product views and orders': {

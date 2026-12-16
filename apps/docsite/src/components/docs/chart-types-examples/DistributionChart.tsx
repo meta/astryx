@@ -5,78 +5,24 @@
 import {Chart, ChartAxis, ChartGrid, dot} from '@astryxdesign/charts';
 
 const data = [
-  {
-    method: 'Standard',
-    days: 2,
-  },
-  {
-    method: 'Standard',
-    days: 3,
-  },
-  {
-    method: 'Standard',
-    days: 3,
-  },
-  {
-    method: 'Standard',
-    days: 4,
-  },
-  {
-    method: 'Standard',
-    days: 4,
-  },
-  {
-    method: 'Standard',
-    days: 5,
-  },
-  {
-    method: 'Express',
-    days: 1,
-  },
-  {
-    method: 'Express',
-    days: 1,
-  },
-  {
-    method: 'Express',
-    days: 2,
-  },
-  {
-    method: 'Express',
-    days: 2,
-  },
-  {
-    method: 'Express',
-    days: 2,
-  },
-  {
-    method: 'Express',
-    days: 3,
-  },
-  {
-    method: 'Pickup',
-    days: 0,
-  },
-  {
-    method: 'Pickup',
-    days: 0,
-  },
-  {
-    method: 'Pickup',
-    days: 1,
-  },
-  {
-    method: 'Pickup',
-    days: 1,
-  },
-  {
-    method: 'Pickup',
-    days: 2,
-  },
-  {
-    method: 'Pickup',
-    days: 2,
-  },
+  {method: 'Standard', days: 2},
+  {method: 'Standard', days: 3},
+  {method: 'Standard', days: 3},
+  {method: 'Standard', days: 4},
+  {method: 'Standard', days: 4},
+  {method: 'Standard', days: 5},
+  {method: 'Express', days: 1},
+  {method: 'Express', days: 1},
+  {method: 'Express', days: 2},
+  {method: 'Express', days: 2},
+  {method: 'Express', days: 2},
+  {method: 'Express', days: 3},
+  {method: 'Pickup', days: 0},
+  {method: 'Pickup', days: 0},
+  {method: 'Pickup', days: 1},
+  {method: 'Pickup', days: 1},
+  {method: 'Pickup', days: 2},
+  {method: 'Pickup', days: 2},
 ];
 
 export default function DistributionChart() {
@@ -95,6 +41,7 @@ export default function DistributionChart() {
           <ChartAxis position="bottom" />
         </>
       }
+      tooltip
       series={[dot('days', {label: 'Days to delivery', dodge: true})]}
     />
   );

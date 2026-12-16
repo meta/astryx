@@ -5,54 +5,18 @@
 import {Chart, ChartAxis, ChartGrid, dot} from '@astryxdesign/charts';
 
 const data = [
-  {
-    views: 32,
-    orders: 16,
-  },
-  {
-    views: 38,
-    orders: 22,
-  },
-  {
-    views: 44,
-    orders: 18,
-  },
-  {
-    views: 50,
-    orders: 24,
-  },
-  {
-    views: 55,
-    orders: 33,
-  },
-  {
-    views: 57,
-    orders: 25,
-  },
-  {
-    views: 63,
-    orders: 37,
-  },
-  {
-    views: 71,
-    orders: 33,
-  },
-  {
-    views: 76,
-    orders: 38,
-  },
-  {
-    views: 84,
-    orders: 43,
-  },
-  {
-    views: 92,
-    orders: 41,
-  },
-  {
-    views: 100,
-    orders: 52,
-  },
+  {views: 32, orders: 16},
+  {views: 38, orders: 22},
+  {views: 44, orders: 18},
+  {views: 50, orders: 24},
+  {views: 55, orders: 33},
+  {views: 57, orders: 25},
+  {views: 63, orders: 37},
+  {views: 71, orders: 33},
+  {views: 76, orders: 38},
+  {views: 84, orders: 43},
+  {views: 92, orders: 41},
+  {views: 100, orders: 52},
 ];
 
 export default function ScatterChart() {
@@ -72,6 +36,7 @@ export default function ScatterChart() {
           <ChartAxis position="bottom" />
         </>
       }
+      tooltip
       series={[dot('orders', {label: 'Orders'})]}
     />
   );

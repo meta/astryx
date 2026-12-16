@@ -5,31 +5,11 @@
 import {Chart, ChartAxis, ChartGrid, area} from '@astryxdesign/charts';
 
 const data = [
-  {
-    week: 'Jun 1',
-    online: 42,
-    store: 25,
-  },
-  {
-    week: 'Jun 8',
-    online: 51,
-    store: 29,
-  },
-  {
-    week: 'Jun 15',
-    online: 47,
-    store: 36,
-  },
-  {
-    week: 'Jun 22',
-    online: 61,
-    store: 37,
-  },
-  {
-    week: 'Jun 29',
-    online: 72,
-    store: 42,
-  },
+  {week: 'Jun 1', online: 42, store: 25},
+  {week: 'Jun 8', online: 51, store: 29},
+  {week: 'Jun 15', online: 47, store: 36},
+  {week: 'Jun 22', online: 61, store: 37},
+  {week: 'Jun 29', online: 72, store: 42},
 ];
 
 export default function StackedAreaChart() {
@@ -53,6 +33,7 @@ export default function StackedAreaChart() {
         </>
       }
       legend
+      tooltip
       series={series}
     />
   );

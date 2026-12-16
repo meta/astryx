@@ -1,5 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import {readdirSync, readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {
   docAnchorRedirects,
@@ -409,6 +410,33 @@ describe('route resolution', () => {
     expect(hrefs).toContain(
       '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
     );
+  });
+
+  it('serves the live Chart types examples as Code tab source', () => {
+    const directory = new URL(
+      '../components/docs/chart-types-examples/',
+      import.meta.url,
+    );
+    const sourceByTitle = new Map<string, string>();
+    for (const file of readdirSync(directory).filter(name =>
+      name.endsWith('.tsx'),
+    )) {
+      const source = readFileSync(new URL(file, directory), 'utf8');
+      const title = source.match(/\btitle="([^"]+)"/)?.[1];
+      if (!title || sourceByTitle.has(title)) {
+        throw new Error(`Expected a unique chart title in ${file}`);
+      }
+      sourceByTitle.set(title, source.replace(/^\/\/[^\n]*\n\n/, '').trimEnd());
+    }
+    const sections =
+      pageBySlug.get('visualization-chart-types')?.sections ?? [];
+    const snippets = sections.flatMap(section =>
+      section.content.filter(block => block.type === 'code'),
+    );
+    expect(snippets).toHaveLength(sourceByTitle.size);
+    for (const {label, code} of snippets) {
+      expect(code, label).toBe(sourceByTitle.get(label ?? ''));
+    }
   });
 
   it('opens the choose-a-chart and chart-anatomy guides on the data visualization page, from their old slugs and anchors too', () => {

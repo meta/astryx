@@ -5,24 +5,9 @@
 import {Chart, ChartAxis, ChartGrid, bar, errorBar} from '@astryxdesign/charts';
 
 const data = [
-  {
-    product: 'Sneakers',
-    low: 68,
-    mean: 78,
-    high: 88,
-  },
-  {
-    product: 'Jackets',
-    low: 51,
-    mean: 62,
-    high: 73,
-  },
-  {
-    product: 'Bags',
-    low: 45,
-    mean: 53,
-    high: 61,
-  },
+  {product: 'Sneakers', low: 68, mean: 78, high: 88},
+  {product: 'Jackets', low: 51, mean: 62, high: 73},
+  {product: 'Bags', low: 45, mean: 53, high: 61},
 ];
 
 export default function ErrorBarChart() {
@@ -45,6 +30,7 @@ export default function ErrorBarChart() {
           <ChartAxis position="bottom" />
         </>
       }
+      tooltip
       series={series}
     />
   );

@@ -5,26 +5,11 @@
 import {Chart, ChartAxis, ChartGrid, line} from '@astryxdesign/charts';
 
 const data = [
-  {
-    week: 'Jun 1',
-    online: 42,
-  },
-  {
-    week: 'Jun 8',
-    online: 51,
-  },
-  {
-    week: 'Jun 15',
-    online: null,
-  },
-  {
-    week: 'Jun 22',
-    online: 61,
-  },
-  {
-    week: 'Jun 29',
-    online: 72,
-  },
+  {week: 'Jun 1', online: 42},
+  {week: 'Jun 8', online: 51},
+  {week: 'Jun 15', online: null},
+  {week: 'Jun 22', online: 61},
+  {week: 'Jun 29', online: 72},
 ];
 
 export default function LineChart() {
@@ -42,6 +27,7 @@ export default function LineChart() {
           <ChartAxis position="bottom" />
         </>
       }
+      tooltip
       series={[line('online', {label: 'Online orders', dots: true})]}
     />
   );

@@ -30,6 +30,7 @@ export default function GroupedBarChart() {
         </>
       }
       legend
+      tooltip
       series={series}
     />
   );

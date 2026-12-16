@@ -12,30 +12,10 @@ import {
 } from '@astryxdesign/charts';
 
 const data = [
-  {
-    week: 'Jul 6',
-    estimate: 92,
-    low: 83,
-    high: 101,
-  },
-  {
-    week: 'Jul 13',
-    estimate: 101,
-    low: 88,
-    high: 114,
-  },
-  {
-    week: 'Jul 20',
-    estimate: 110,
-    low: 94,
-    high: 126,
-  },
-  {
-    week: 'Jul 27',
-    estimate: 117,
-    low: 97,
-    high: 137,
-  },
+  {week: 'Jul 6', estimate: 92, low: 83, high: 101},
+  {week: 'Jul 13', estimate: 101, low: 88, high: 114},
+  {week: 'Jul 20', estimate: 110, low: 94, high: 126},
+  {week: 'Jul 27', estimate: 117, low: 97, high: 137},
 ];
 
 export default function ConfidenceBandChart() {
@@ -59,6 +39,7 @@ export default function ConfidenceBandChart() {
           <ChartAxis position="bottom" />
         </>
       }
+      tooltip
       series={series}
     />
   );

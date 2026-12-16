@@ -5,18 +5,9 @@
 import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
 
 const data = [
-  {
-    product: 'Sneakers',
-    orders: 94,
-  },
-  {
-    product: 'Jackets',
-    orders: 81,
-  },
-  {
-    product: 'Bags',
-    orders: 63,
-  },
+  {product: 'Sneakers', orders: 94},
+  {product: 'Jackets', orders: 81},
+  {product: 'Bags', orders: 63},
 ];
 
 export default function BarChart() {
@@ -34,6 +25,7 @@ export default function BarChart() {
           <ChartAxis position="bottom" />
         </>
       }
+      tooltip
       series={[bar('orders', {label: 'Orders'})]}
     />
   );
