@@ -49,8 +49,9 @@ that builds on this one.
 
 - **FR1 — The platform API is the app's UI and its native UI toolkit.**
   `@astryxdesign/react-native` is the app's UI and its complete native UI
-  toolkit (`spec:AST-112/FR20`, `spec:AST-112/DEC-25`). Code that is not
-  related to UI belongs in the app, or in a library the app installs.
+  toolkit, including the storage and networking its own components need
+  (`spec:AST-112/FR20`, `spec:AST-112/DEC-25`). Code that is not related to UI
+  belongs in the app, or in a library the app installs.
 
 - **FR2 — Outside data and behavior enter through plug-in points named for
   their purpose.**
@@ -139,8 +140,9 @@ that builds on this one.
 **Reference:** `spec:AST-147/DEC-1`
 **Decider:** proposed; pending owner review
 
-The platform API is the app's UI and its complete native UI toolkit, and code
-that is not related to UI belongs in the app or in a library it installs. A
+The platform API is the app's UI and its complete native UI toolkit, including
+the storage and networking its own components need, and code that is not
+related to UI belongs in the app or in a library it installs. A
 component that needs outside data or configuration takes it through a plug-in
 point named for that one purpose, so every outside dependency stays visible in
 the API.
