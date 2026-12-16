@@ -78,7 +78,7 @@ const layoutExamples = {
     anchorId: 'inspect-orders-by-channel',
     previewWidth: 'min(540px, calc(100vw - 80px))',
     description:
-      'Hover over the bars to see both channel counts for a day. You can also hover over, focus, or tap a day button below the chart to see the same counts without filtering the chart.',
+      'Hover over a day’s bars to see the Online and In-store counts without filtering the chart. Screen readers can read the same counts in the chart’s built-in data table.',
     load: () => import('./foundations-examples/InspectOrders'),
   },
   'Explore orders': {
