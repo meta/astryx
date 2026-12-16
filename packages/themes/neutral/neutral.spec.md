@@ -14,6 +14,7 @@ verified_by:
     scripts/check-segmented-control-label-contrast.test.mjs,
     packages/core/src/SegmentedControl/__tests__/SegmentedControlLabelContrast.a11y.chromium.spec.ts,
     packages/themes/neutral/src/neutralTheme.test.ts,
+    packages/core/src/palette/officialNeutral.test.ts,
   ]
 package: '@astryxdesign/theme-neutral'
 source_theme: packages/themes/neutral/src/neutralTheme.ts
@@ -105,9 +106,12 @@ accent, and Banner and the pale destructive Button use the portable overlay
 and neutral roles; Neutral adds no component override for any of them. Every new mapping needs exact-head theme review and
 rendered light/dark evidence; shared color alone is not enough.
 
-Neutral's selected fill, `--color-accent-muted`, is `neutral.light[85]` /
-`neutral.dark[30]` (`#d4d4d4` / `#474747`). Text on it reads at 4.5:1 or more
-in both modes. In dark mode Neutral lifts `--color-text-secondary` to
+Neutral's shared control border, `--color-border-control`, is
+`neutral.light[85]` / `neutral.dark[35]` (`#d4d4d4` / `#525252`). Its muted
+accent, `--color-accent-muted`, is `neutral.light[95]` / `neutral.dark[15]`
+(`#f1f1f1` / `#262626`). These are the installed theme's colors, not the
+fallback stops used when generating a color scale. Text on the muted accent
+reads at 4.5:1 or more in both modes. In dark mode Neutral lifts `--color-text-secondary` to
 `neutral.dark[80]` on a selected `item` or `tree-list-item` (a checked
 CheckboxListItem row reflects `selected` on its `item` target), on a
 `citation` with `variant:number`, on a `file-input` with `mode:dropzone`,
