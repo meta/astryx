@@ -71,20 +71,17 @@ import {
   observeBrowserHide,
   runPopoverOperation,
 } from './popoverOperations';
-import {preserveAnimations} from './preserveAnimations';
 import {useLayerContext} from './LayerContext';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {overlayPaddingReset} from '../Layout/overlayPaddingReset.stylex';
 import {observeResize} from '../utils/sharedResizeObserver';
 import {observeMutations} from '../utils/sharedMutationObserver';
-import {containsAlongFlatTree, parentAcrossShadow} from '../utils/flatTree';
 import {
   isDialogShown,
   isNode,
   isShadowRoot,
   isShownAsPopover,
 } from '../utils/nodeType';
-import {subscribeInput} from '../utils/inputStream';
 
 // The keyboard lift every block inset reads (`LAYER_LIFT_PROPERTY` in
 // layerSlideRules.ts). StyleX resolves only constants defined in this file.
@@ -696,28 +693,6 @@ function toCssLength(value: number | string): string {
 }
 
 /**
- * Make the engine resolve a shown layer's `anchor()` insets again. During a
- * scroll, Chromium moves an open layer with the scroll and does not resolve
- * its clamped insets again. The layer is taken out of rendering for one style
- * resolution and restored, in the same task. It reads no box and writes no
- * position. No frame paints in between and the popover stays open, so no
- * toggle event fires and focus and hover are untouched. The engine keeps the
- * position option it last used, so a flipped layer stays flipped. Every CSS
- * animation and transition of the layer and its content is put back in the
- * state it was in (`preserveAnimations`).
- */
-function placeAfresh(layer: HTMLElement): void {
-  preserveAnimations(layer, () => {
-    const display = layer.style.display;
-    layer.style.display = 'none';
-    layer.ownerDocument.defaultView
-      ?.getComputedStyle(layer)
-      .getPropertyValue('display');
-    layer.style.display = display;
-  });
-}
-
-/**
  * Whether an animation is running and ends on its own. A paused or idle
  * animation does not end by itself. An animation with an infinite end time
  * never ends. Waiting on either holds the layer for good.
@@ -791,119 +766,6 @@ function writeEntranceSide(
     return;
   }
   writeLayerEntranceSide(layer, readLayerEntranceSide(layer, trigger));
-}
-
-/**
- * How long a scroll must stay still, in ms, to count as stopped where the
- * browser does not fire `scrollend`.
- */
-const SCROLL_STILL_MS = 150;
-
-/**
- * The shadow roots along `node`'s flat-tree path. `scroll` and `scrollend`
- * are not composed, so a scroll inside a shadow tree reaches its shadow root
- * but not the window.
- */
-function shadowRootsAbove(node: Node): ShadowRoot[] {
-  const roots: ShadowRoot[] = [];
-  for (
-    let current: Node | null = node;
-    current;
-    current = parentAcrossShadow(current)
-  ) {
-    const root = current.getRootNode();
-    if (isShadowRoot(root) && !roots.includes(root)) {
-      roots.push(root);
-    }
-  }
-  return roots;
-}
-
-/**
- * Calls `onStop` once each time a scroll of the page or of an ancestor of
- * `anchor` stops, in the first frame painted after it stops. During a scroll,
- * Chromium moves a layer with the scroll and does not resolve its `anchor()`
- * insets again, so the layer is placed afresh once the scroll stops. A scroll stops at `scrollend`; where the
- * browser does not fire it, a scroll stops after `SCROLL_STILL_MS` with no
- * `scroll` event. A scroll that starts again before the check cancels it. No
- * handler reads layout.
- */
-function observeScrollStop(
-  view: Window,
-  anchor: HTMLElement,
-  onStop: () => void,
-): () => void {
-  let frame: number | null = null;
-  let timer: number | null = null;
-  const cancel = () => {
-    if (frame !== null) {
-      view.cancelAnimationFrame(frame);
-      frame = null;
-    }
-    if (timer !== null) {
-      view.clearTimeout(timer);
-      timer = null;
-    }
-  };
-  // At `scrollend`, and in the frame after it, Chromium still reads the
-  // anchored layer at its position before the scroll. After one painted
-  // frame it reads the position the scroll gave it.
-  const callAfterNextPaint = () => {
-    cancel();
-    frame = view.requestAnimationFrame(() => {
-      frame = null;
-      timer = view.setTimeout(() => {
-        timer = null;
-        frame = view.requestAnimationFrame(() => {
-          frame = null;
-          onStop();
-        });
-      });
-    });
-  };
-  const firesScrollEnd =
-    (view as {onscrollend?: unknown}).onscrollend !== undefined;
-  const isAnchorScroll = (event: Event) =>
-    containsAlongFlatTree(event.target as Node, anchor);
-  const onScroll = (event: Event) => {
-    if (!isAnchorScroll(event)) {
-      return;
-    }
-    cancel();
-    if (!firesScrollEnd) {
-      timer = view.setTimeout(() => {
-        timer = null;
-        callAfterNextPaint();
-      }, SCROLL_STILL_MS);
-    }
-  };
-  const onScrollEnd = (event: Event) => {
-    if (isAnchorScroll(event)) {
-      callAfterNextPaint();
-    }
-  };
-  const unsubscribes = [subscribeInput(view, 'scroll', onScroll)];
-  if (firesScrollEnd) {
-    unsubscribes.push(subscribeInput(view, 'scrollend', onScrollEnd));
-  }
-  const listening = {capture: true, passive: true};
-  const shadowRoots = shadowRootsAbove(anchor);
-  for (const shadowRoot of shadowRoots) {
-    shadowRoot.addEventListener('scroll', onScroll, listening);
-    if (firesScrollEnd) {
-      shadowRoot.addEventListener('scrollend', onScrollEnd, listening);
-    }
-  }
-  return () => {
-    for (const unsubscribe of unsubscribes) {
-      unsubscribe();
-    }
-    for (const shadowRoot of shadowRoots) {
-      shadowRoot.removeEventListener('scroll', onScroll, listening);
-      shadowRoot.removeEventListener('scrollend', onScrollEnd, listening);
-    }
-    cancel();
-  };
 }
 
 /**
@@ -1436,38 +1298,6 @@ function useLayerImplementation(
     stopOutsideWatchRef.current?.();
     stopOutsideWatchRef.current = null;
   }, []);
-  const stopScrollStopRef = useRef<(() => void) | null>(null);
-  const stopScrollStop = useCallback(() => {
-    stopScrollStopRef.current?.();
-    stopScrollStopRef.current = null;
-  }, []);
-  // A scroll only moves an anchored layer by the scroll distance: the browser
-  // keeps the `anchor()` insets it resolved at the last placement, so a
-  // clamped inset does not follow the scroll. At each scroll stop of a scroll
-  // that carries `anchor`, the open layer is placed afresh (`placeAfresh`),
-  // which reads no box and writes no position. Nothing reads or forces layout
-  // during the scroll. The watch reads the layer element when it fires, so a
-  // remount while open needs no new watch; a replaced trigger does.
-  const watchScrollStop = useCallback(
-    (anchor: HTMLElement) => {
-      stopScrollStop();
-      const view = anchor.ownerDocument.defaultView;
-      if (view == null) {
-        return;
-      }
-      stopScrollStopRef.current = observeScrollStop(view, anchor, () => {
-        const layer = popoverRef.current;
-        if (
-          layer != null &&
-          isOpenRef.current &&
-          layer.hasAttribute(LAYER_ANCHORED_ATTRIBUTE)
-        ) {
-          placeAfresh(layer);
-        }
-      });
-    },
-    [stopScrollStop],
-  );
   // The owner's watch closes the layer through this. It is filled in once
   // `hide` and the dismissal memory exist.
   const dismissFromOutsideRef = useRef<() => void>(() => {});
@@ -1685,7 +1515,6 @@ function useLayerImplementation(
       openedPopoverRef.current = null;
       isOpenRef.current = false;
       stopOutsideWatch();
-      stopScrollStop();
     }
     // A context popover left over until React commits a previous hide must not
     // be reopened. The synchronous mount ref is the source of truth.
@@ -1757,9 +1586,6 @@ function useLayerImplementation(
           dismissFromOutside,
         );
       }
-      if (anchor != null) {
-        watchScrollStop(anchor);
-      }
       if (!writesEntranceSide) {
         writeEntranceSide(popover, triggerRef.current);
       }
@@ -1774,8 +1600,6 @@ function useLayerImplementation(
     lightDismiss,
     watchesOutside,
     stopOutsideWatch,
-    stopScrollStop,
-    watchScrollStop,
     dismissFromOutside,
     requestContextMount,
     applyDeferredWritingContext,
@@ -2034,7 +1858,6 @@ function useLayerImplementation(
       openedPopoverRef.current = null;
       isOpenRef.current = false;
       stopOutsideWatch();
-      stopScrollStop();
       // See finding infra-4 note in `show`: mirror the same guard on hide so
       // unsupported browsers degrade gracefully instead of throwing.
       if (el) {
@@ -2061,7 +1884,6 @@ function useLayerImplementation(
     releaseAnchor,
     cancelPendingAnchorWait,
     stopOutsideWatch,
-    stopScrollStop,
     onCloseStartRef,
   ]);
 
@@ -2128,16 +1950,7 @@ function useLayerImplementation(
         addAnchorName(el, anchorId);
       }
 
-      const previous = triggerRef.current;
       triggerRef.current = el;
-      // The open layer's scroll-stop watch follows a replaced trigger.
-      if (
-        previous !== el &&
-        isOpenRef.current &&
-        stopScrollStopRef.current != null
-      ) {
-        watchScrollStop(el);
-      }
       // A trigger in another document (a frame, a pop-out window) has its
       // presses counted there too, before its first press.
       listenForGestures(el.ownerDocument);
@@ -2161,7 +1974,7 @@ function useLayerImplementation(
         });
       }
     },
-    [anchorId, cancelPendingAnchorWait, waitsForAnchorRef, watchScrollStop],
+    [anchorId, cancelPendingAnchorWait, waitsForAnchorRef],
   );
 
   // Arm only when the dismissing gesture's click is still ahead of us. Some
@@ -2237,8 +2050,7 @@ function useLayerImplementation(
 
   // Syncs the document's capture-phase gesture tracking with this mount.
   // Unmount forgets the layer's dismissal, releases a pending anchor wait and
-  // a show waiting for a release, and stops the owner's outside watch and the
-  // scroll-stop watch.
+  // a show waiting for a release, and stops the owner's outside watch.
   useEffect(() => {
     // Install capture-phase gesture tracking before the first interaction.
     currentGesture();
@@ -2248,9 +2060,8 @@ function useLayerImplementation(
       cancelAfterReleaseRef.current?.();
       cancelAfterReleaseRef.current = null;
       stopOutsideWatch();
-      stopScrollStop();
     };
-  }, [stopOutsideWatch, stopScrollStop]);
+  }, [stopOutsideWatch]);
 
   // Reconcile browser-initiated closes (light-dismiss, popover="auto" stack
   // eviction). These are the only cases where the DOM mutates without going
@@ -2321,7 +2132,6 @@ function useLayerImplementation(
         openedPopoverRef.current = null;
         isOpenRef.current = false;
         stopOutsideWatch();
-        stopScrollStop();
         rememberDismissal(
           (e.currentTarget as HTMLElement | null)?.ownerDocument ?? document,
         );
@@ -2337,7 +2147,6 @@ function useLayerImplementation(
       rememberDismissal,
       releaseAnchor,
       stopOutsideWatch,
-      stopScrollStop,
     ],
   );
 

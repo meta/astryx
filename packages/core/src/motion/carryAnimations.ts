@@ -7,8 +7,7 @@
  * @output Exports `saveAnimations` and `carryAnimations`, which carry them on
  *   in a clone of the element. Also `saveAnimation` and `restoreAnimations`,
  *   which put them back after a display reset
- * @position Motion foundation; the transient copy (transientCopy.ts) and the
- *   layer runtime's re-placement (Layer/preserveAnimations.ts) use it
+ * @position Motion foundation; the transient copy (transientCopy.ts) uses it
  */
 
 /**
