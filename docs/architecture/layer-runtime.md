@@ -555,7 +555,7 @@ layers use Layer rendering without joining Escape/platform dismissal.
   viewport geometry is measured after paint and then applied, except the
   software keyboard's cap, on the schedule `spec:AST-059` sets (FR8, FR10).
   Nothing runs when scrolling stops (FR4, DEC-11). No scroll handler reads or
-  forces layout, and the runtime polls nothing.
+  forces layout, and the runtime polls nothing. INV12 gap: in Chrome 134 to 158, a layer that the gutter holds at the viewport edge when a scroll starts can stay partly cut off after the scroll stops, until it reopens; Chrome 159 keeps the clamp (`spec:AST-059` FR4 gap).
 - **INV13 — One exit copy per closing layer.** A layer's close plays on at most
   one exit copy, made by `placeLayerExitCopy`: drawn where the layer was drawn,
   inert, hidden from assistive technology, without ids, form names, or form
@@ -676,7 +676,7 @@ layers use Layer rendering without joining Escape/platform dismissal.
   software keyboard's lift, and the reduced browser fallback do not follow an
   anchor (`spec:AST-059` DEC-9). Nothing runs at a scroll stop, and the
   runtime reads no box to keep a layer clear of its anchor or inside the
-  viewport (`spec:AST-059` DEC-11).
+  viewport (`spec:AST-059` DEC-11). INV21 gap: in Chrome 134 to 158, a layer that the gutter holds at the viewport edge when a scroll starts can stay partly cut off after the scroll stops, until it reopens; Chrome 159 keeps the clamp (`spec:AST-059` FR4 gap).
 
 - **INV22 — A layer never inherits its trigger's press transform.** Press
   feedback scales only the trigger's own visual; a layer renders outside that
