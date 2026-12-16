@@ -196,17 +196,17 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **AR5 — Focus-zoom floor.** FR11.
 - **AR6 — Search field.** With `type="search"` the native input has the
   searchbox role, so a screen reader announces a search field.
-- **AR7 — Authoring empty inputs.** An empty, editable, standalone TextInput
-  shows either a visible label or a meaningful placeholder that tells the user
-  what to enter. It does not need both. A placeholder is not the accessible
-  name: the input keeps its label even if the label is visually hidden.
-  In an editable table, a clearly associated visible column header can tell
-  the user what to enter instead. The cell still shows where to edit and its
-  input has an accessible name, with row context when needed to distinguish
-  matching inputs. A header alone does not identify the editable control.
-  This is an authoring requirement, not a prop constraint or runtime check.
-  `design:non-text-contrast` governs whether the rendered control is findable
-  without its border.
+- **AR7 — Visible context and the typing area.** A visible Field label stays
+  visible when the value changes. The native input displays its placeholder
+  while empty; the placeholder is not persistent context. Hiding the label
+  visually does not change the accessible name in AR1. In a table, a header
+  referenced through `aria-labelledby` contributes to the name as in AR1;
+  TextInput does not infer that association or add an edit affordance for the
+  cell. AR7 limit: TextInput does not require or validate visible cues. A label
+  can identify the field's purpose without marking the typing area.
+  `spec:AST-020` FR10 covers persistent labels or instructions;
+  `design:non-text-contrast` DR2–DR4 and DR6 govern whether the typing area
+  is identifiable with the border suppressed.
 
 ## Design relationships
 
@@ -255,6 +255,15 @@ map.
 | FR16, DEC-1    | `TextInput.test.tsx` touch keyboard traits suite (each prop set and unset, `hasAutoCorrect` and `hasSpellCheck` on and off, Enter calls `onEnter` under every `enterKeyHint`) and type suite (`search`, `tel`, and `url`); `textEntryTraits.test.ts`; `textEntryTraits.public.test.ts`, run by `pnpm typecheck`, for the unions exported from the package entry rejecting an arbitrary or unnarrowed string; `TextInputKeyboardTraits.a11y.chromium.spec.ts` for the attributes on the input a tap focuses | Each prop set and unset; each `type`; Enter under `send`; a phone viewport with touch emulation | An attribute while unset, a dropped or renamed attribute, `onEnter` skipped under any label, a value type that accepts `string`, or a missing export fails.                                                                                                                             | `audit:TextInput/api`           |
 | AR6            | `TextInput.test.tsx` type suite (`type="search"` renders a searchbox); `TextInputKeyboardTraits.a11y.chromium.spec.ts`                                                                                                                                                                                                                                                                                                                                                                                     | `type="search"`                                                                                 | A search field without the searchbox role fails.                                                                                                                                                                                                                                        | `audit:TextInput/accessibility` |
 | ORD1–ORD3, PR1 | ORD1 and ORD2 are covered by the FR3 and FR6–FR8 rows. Evidence gap: no test asserts the description order or the absence of measurement                                                                                                                                                                                                                                                                                                                                                                   | —                                                                                               | —                                                                                                                                                                                                                                                                                       | `audit:TextInput/behavior`      |
+
+**AR7 verification.** `TextInput.test.tsx` covers label visibility, placeholder
+rendering, and a name with a caller-supplied reference. The DOM compatibility
+case in `TextInput.authoring.test.tsx` checks that an editable field with a
+hidden label and no placeholder still accepts edits without a warning.
+`TextInputAuthoring.a11y.chromium.spec.ts` checks rendered label, placeholder,
+and icon contrast, the persistent search cue after entry, and the table edit
+interaction in light and dark Neutral. Its screenshots support a separate
+visual judgment of where to type; a readable label alone does not settle it.
 
 ## Current-state impact
 

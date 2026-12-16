@@ -245,8 +245,9 @@ export const docs = {
     description:
       'TextInput collects short-form text like names, emails, or search queries. Use it for single-line values where the expected input is brief. Pair it with validation status to guide users through required or formatted fields.',
     bestPractices: [
-      {guidance: true, description: 'For an empty standalone field, show a visible label or a meaningful placeholder that tells people what to enter. Either is enough for that purpose. Keep the accessible label even if you hide it.'},
-      {guidance: true, description: 'In an editable table, a clearly associated visible column header can tell people what to enter. Show where to edit within the cell, and give the input an accessible name with row context when needed. The header alone does not mark the editor.'},
+      {guidance: true, description: 'For an empty standalone field, show a visible label or a meaningful placeholder that tells people what to enter. Hide the label only if visible context still identifies the field after typing, such as a search icon in a search field. Keep the accessible label even when it is hidden.'},
+      {guidance: true, description: 'Make it clear where to type as well as what to enter. A label can explain what a field is for without showing where to type. Check that the typing area is recognizable before and after entry, especially with a subtle outline.'},
+      {guidance: true, description: 'In an editable table, use a clearly associated visible column header in place of an individual visible label, and keep a visible edit cue in each cell, such as a pencil icon. Give the input an accessible name with column and, when needed, row context.'},
       {guidance: true, description: 'Use validation status with a message to explain what went wrong: "Email must include @" is better than just turning the border red.'},
       {guidance: true, description: 'Set width to match the expected content length so users can gauge how much to type: narrow for zip codes, medium for names, wide for URLs. size changes the height, not the width.'},
       {guidance: true, description: 'Add a clear button for search and filter inputs so users can quickly reset without selecting all text.'},
@@ -492,8 +493,9 @@ export const docsZh = {
     description:
       'TextInput collects short-form text like names, emails, or search queries. Use it for single-line values where the expected input is brief. Pair it with validation status to guide users through required or formatted fields.',
     bestPractices: [
-      {guidance: true, description: '独立输入框为空时，显示可见标签或有明确含义的占位提示，让用户知道要输入什么。两者选一即可。即使隐藏标签，也要保留无障碍名称。'},
-      {guidance: true, description: '在可编辑表格中，清晰关联的可见列标题可以说明要输入什么。单元格仍需标明在哪里编辑，输入框也要有无障碍名称，必要时包含行信息。只有列标题并不能标明哪里可编辑。'},
+      {guidance: true, description: '独立输入框为空时，显示可见标签或有明确含义的占位提示，说明要输入什么。只有在输入后仍有可见线索说明字段用途时，才隐藏标签，例如搜索框中的搜索图标。即使隐藏标签，也要保留其无障碍名称。'},
+      {guidance: true, description: '既要说明输什么，也要标明在哪里输入。标签可以说明字段用途，却不一定能标明输入区域。尤其在边框较淡时，请确认输入前后都能辨认输入区域。'},
+      {guidance: true, description: '在可编辑表格中，可用清楚关联的可见列标题代替每个字段的可见标签。每个可编辑单元格仍需保留可见的编辑标记，例如铅笔图标。输入框的无障碍名称应包含列信息，必要时还应包含行信息。'},
       {guidance: true, description: 'Use validation status with a message to explain what went wrong: "Email must include @" is better than just turning the border red.'},
       {guidance: true, description: '设置与预期内容长度匹配的 width，让用户能判断需要输入多少：邮政编码用窄字段，姓名用中等宽度，URL 用宽字段。size 只改变高度，不改变宽度。'},
       {guidance: true, description: 'Add a clear button for search and filter inputs so users can quickly reset without selecting all text.'},
@@ -522,8 +524,9 @@ export const docsDense = {
     description:
       'TextInput collects short-form text like names, emails, or search queries. Use it for single-line values where the expected input is brief. Pair it with validation status to guide users through required or formatted fields.',
     bestPractices: [
-      {guidance: true, description: 'For an empty standalone field, show a visible label or a meaningful placeholder that tells people what to enter. Either is enough for that purpose. Keep the accessible label even if you hide it.'},
-      {guidance: true, description: 'In an editable table, a clearly associated visible column header can tell people what to enter. Show where to edit within the cell, and give the input an accessible name with row context when needed. The header alone does not mark the editor.'},
+      {guidance: true, description: 'For an empty standalone field, show a visible label or a meaningful placeholder that tells people what to enter. Hide the label only if visible context still identifies the field after typing, such as a search icon in a search field. Keep the accessible label even when it is hidden.'},
+      {guidance: true, description: 'Make it clear where to type as well as what to enter. A label can explain what a field is for without showing where to type. Check that the typing area is recognizable before and after entry, especially with a subtle outline.'},
+      {guidance: true, description: 'In an editable table, use a clearly associated visible column header in place of an individual visible label, and keep a visible edit cue in each cell, such as a pencil icon. Give the input an accessible name with column and, when needed, row context.'},
       {guidance: true, description: 'Use validation status with a message to explain what went wrong: "Email must include @" is better than just turning the border red.'},
       {guidance: true, description: 'Set width to the expected content length (narrow for zip codes, wide for URLs); size changes height, not width.'},
       {guidance: true, description: 'Add a clear button for search and filter inputs so users can quickly reset without selecting all text.'},

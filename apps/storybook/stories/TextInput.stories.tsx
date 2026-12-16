@@ -142,9 +142,27 @@ export const WithValue: Story = {
   },
 };
 
-export const VisibleLabelOnly: Story = {render: () => <VisibleLabelInput />};
+export const VisibleLabelOnly: Story = {
+  render: () => <VisibleLabelInput />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A comparison for checking field outlines. The label says what to enter; check separately whether the typing area is recognizable.',
+      },
+    },
+  },
+};
 export const HiddenLabelWithPlaceholder: Story = {
   render: () => <PlaceholderInput />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The placeholder suggests what to search for. The search icon stays visible after typing, and the hidden label still names the field.',
+      },
+    },
+  },
 };
 export const EditableTableColumn: Story = {
   render: () => <EditableNoteColumn />,

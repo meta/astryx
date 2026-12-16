@@ -3,9 +3,9 @@
 
 /**
  * @file TextInputAuthoring.a11y.chromium.spec.ts
- * @input Empty TextInput stories using visible labels, placeholders, or table headers
- * @output Browser evidence with the context intact and only border paint hidden
- * @position Scope-limited TextInput authoring checks for light and dark Neutral
+ * @input TextInput stories with a visible label, search context, or table headers
+ * @output Rendered contrast measurements and screenshots with only border paint hidden
+ * @position TextInput authoring checks for resting light and dark Neutral
  */
 
 import {
@@ -35,6 +35,10 @@ async function openStory(page: Page, story: string, mode: 'light' | 'dark') {
     `${storybook.origin}/iframe.html?id=core-textinput--${story}&viewMode=story&globals=colorMode:${mode};astryxTheme:neutral`,
   );
   await holdMotionStill(page);
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-astryx-theme',
+    'neutral',
+  );
   await expect(page.locator('html')).toHaveCSS('color-scheme', mode);
   return page.locator('#storybook-root');
 }
@@ -59,10 +63,18 @@ async function suppressBorder(field: Locator) {
   await expect(field).toHaveCSS('background-color', original.fill);
 }
 
-async function expectReadable(cue: Locator, placeholder = false) {
+async function expectContrast(
+  cue: Locator,
+  name: string,
+  minimum: number,
+  placeholder = false,
+) {
   await expect(cue).toBeVisible();
   const colors = await cue.evaluate((node, isPlaceholder) => {
-    const text = getComputedStyle(node, isPlaceholder ? '::placeholder' : null);
+    const paint = getComputedStyle(
+      node,
+      isPlaceholder ? '::placeholder' : null,
+    );
     for (
       let ancestor: Element | null = node;
       ancestor;
@@ -70,19 +82,22 @@ async function expectReadable(cue: Locator, placeholder = false) {
     ) {
       const background = getComputedStyle(ancestor).backgroundColor;
       if (background !== 'rgba(0, 0, 0, 0)') {
-        return {foreground: text.color, background, opacity: text.opacity};
+        return {foreground: paint.color, background, opacity: paint.opacity};
       }
     }
-    throw new Error('Expected a painted background for the text');
+    throw new Error('Expected a painted background for the cue');
   }, placeholder);
   expect(colors.opacity).toBe('1');
-  expect(
-    contrastRatio(colors.foreground, colors.background),
-  ).toBeGreaterThanOrEqual(4.5);
+  const ratio = contrastRatio(colors.foreground, colors.background);
+  await test.info().attach(name, {
+    body: JSON.stringify({...colors, ratio, minimum}),
+    contentType: 'application/json',
+  });
+  expect(ratio, name).toBeGreaterThanOrEqual(minimum);
 }
 
 for (const mode of ['light', 'dark'] as const) {
-  test(`visible label without placeholder stays readable in ${mode}`, async ({
+  test(`label-only comparison records readability, not editor recognition, in ${mode}`, async ({
     page,
   }) => {
     const root = await openStory(page, 'visible-label-only', mode);
@@ -91,26 +106,38 @@ for (const mode of ['light', 'dark'] as const) {
     expect(await input.getAttribute('placeholder')).toBeNull();
     await capture(root, 'Original field and label');
     await suppressBorder(root.locator('.astryx-text-input'));
-    await expectReadable(root.getByText('Full name', {exact: true}));
-    // A readable label tells the user what to enter. The image lets a reviewer
-    // separately judge whether the remaining layout identifies where to type.
+    await expectContrast(
+      root.getByText('Full name', {exact: true}),
+      'Label text',
+      4.5,
+    );
     await capture(root, 'Same field and label without border paint');
   });
 
-  test(`placeholder and accessible label remain separate in ${mode}`, async ({
+  test(`search keeps visible context and an accessible name after typing in ${mode}`, async ({
     page,
   }) => {
     const root = await openStory(page, 'hidden-label-with-placeholder', mode);
-    const input = root.getByRole('textbox', {name: 'Email address'});
+    const input = root.getByRole('searchbox', {name: 'Search', exact: true});
+    const field = root.locator('.astryx-text-input');
+    const placeholder = input.and(page.locator(':placeholder-shown'));
+    const glyph = field.locator('svg.astryx-icon');
     await expect(input).toHaveValue('');
-    await expect(input).toHaveAttribute(
-      'placeholder',
-      'Enter your email address',
-    );
-    await capture(root, 'Original field and placeholder');
-    await suppressBorder(root.locator('.astryx-text-input'));
-    await expectReadable(input.and(page.locator(':placeholder-shown')), true);
-    await capture(root, 'Same field and placeholder without border paint');
+    await expect(input).toHaveAttribute('placeholder', 'Search by keyword');
+    await capture(root, 'Original search field with placeholder');
+    await suppressBorder(field);
+    await expectContrast(placeholder, 'Empty search placeholder', 4.5, true);
+    await expect(glyph).toHaveAttribute('stroke', 'currentColor');
+    await expectContrast(glyph, 'Empty search icon', 3);
+    await capture(root, 'Empty search field without border paint');
+
+    await input.fill('Express');
+    await input.blur();
+    await expect(input).toHaveValue('Express');
+    await expect(placeholder).toHaveCount(0);
+    await expectContrast(input, 'Entered search text', 4.5);
+    await expectContrast(glyph, 'Filled search icon', 3);
+    await capture(root, 'Filled search field without border paint');
   });
 
   test(`table headers name the edit and each cell has a separate cue in ${mode}`, async ({
@@ -134,20 +161,12 @@ for (const mode of ['light', 'dark'] as const) {
       await expect(input).toHaveValue('');
       expect(await input.getAttribute('placeholder')).toBeNull();
       await suppressBorder(field);
-      await expectReadable(rowHeader);
+      await expectContrast(rowHeader, `${route} row header`, 4.5);
       const glyph = field.locator('svg.astryx-icon');
-      await expect(glyph).toBeVisible();
       await expect(glyph).toHaveAttribute('stroke', 'currentColor');
-      const pencil = await glyph.evaluate(node => getComputedStyle(node).color);
-      const fill = await field.evaluate(
-        node => getComputedStyle(node).backgroundColor,
-      );
-      expect(
-        contrastRatio(pencil, fill),
-        `${route}: pencil on editor fill`,
-      ).toBeGreaterThanOrEqual(3);
+      await expectContrast(glyph, `${route} edit icon`, 3);
     }
-    await expectReadable(header);
+    await expectContrast(header, 'Delivery note column header', 4.5);
     await capture(
       root,
       'Same headers, rows and edit affordances without editor borders',
@@ -158,12 +177,17 @@ for (const mode of ['light', 'dark'] as const) {
     const input = north.getByRole('textbox', {
       name: 'Edit Delivery note North',
     });
-    await north.locator('svg.astryx-icon').click();
+    const editIcon = north.locator('svg.astryx-icon');
+    await editIcon.click();
     await expect(input).toBeFocused();
     await page.keyboard.type('Leave at the front desk');
+    await input.blur();
+    await page.mouse.move(0, 0);
     await expect(input).toHaveValue('Leave at the front desk');
     await expect(
       table.getByRole('textbox', {name: 'Edit Delivery note South'}),
     ).toHaveValue('');
+    await expectContrast(editIcon, 'North edit icon after entry', 3);
+    await capture(root, 'Table after editing without editor borders');
   });
 }

@@ -10,7 +10,10 @@
  */
 
 import {useId, useState} from 'react';
-import {PencilSquareIcon} from '@heroicons/react/24/outline';
+import {
+  MagnifyingGlassIcon,
+  PencilSquareIcon,
+} from '@heroicons/react/24/outline';
 import {Table} from '../../Table/Table';
 import {TableBody} from '../../Table/TableBody';
 import {TableCell} from '../../Table/TableCell';
@@ -31,9 +34,11 @@ export function VisibleLabelInput() {
 export function PlaceholderInput() {
   return (
     <EmptyEditor
-      label="Email address"
+      type="search"
+      label="Search"
       isLabelHidden
-      placeholder="Enter your email address"
+      placeholder="Search by keyword"
+      startIcon={MagnifyingGlassIcon}
     />
   );
 }
