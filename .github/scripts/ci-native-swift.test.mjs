@@ -58,7 +58,9 @@ describe('native Swift routing', () => {
   });
 
   it('decides on Linux and asks for macOS only when Swift changed', () => {
-    expect(runner['runs-on']).toBe('ubuntu-slim');
+    expect(runner['runs-on']).toBe(
+      "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
+    );
     expect(runner.outputs.applies).toBe('${{ steps.scope.outputs.applies }}');
     expect(runner.steps.find(s => s.id === 'scope').uses).toBe(
       './.test-scope/.github/actions/test-scope',
@@ -69,7 +71,7 @@ describe('native Swift routing', () => {
       'native-swift-runner',
     ]);
     expect(swift['runs-on']).toBe(
-      `\${{ ${applies} && 'macos-15' || 'ubuntu-slim' }}`,
+      `\${{ ${applies} && 'macos-15' || 'ubuntu-latest' }}`,
     );
     // Behind the pull-request gate (spec:AST-030 FR17).
     expect(swift.if).toMatch(/^\$\{\{ \(github\.event_name != 'pull_request'/);
