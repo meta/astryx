@@ -171,13 +171,14 @@ function endContact(isStillLift: boolean): void {
 
 /**
  * A hold that a component installs: a box component's (utils/boxHold.ts) or
- * Button's (utils/buttonHold.ts).
+ * Button's (Button/buttonHold.ts).
  */
 export interface BoxHold {
   /** Starts the hold of a contact. Returns its end, or null off a box. */
   readonly start: (
     surface: HTMLElement,
     target: EventTarget | null,
+    press: PointerEvent,
   ) => ((isStillLift: boolean) => void) | null;
   /** Ends every wait still running, as the controller goes away. */
   readonly endWaits: () => void;
@@ -196,10 +197,10 @@ export function installBoxHold(hold: BoxHold): void {
 
 function startHold(
   surface: HTMLElement,
-  target: EventTarget | null,
+  press: PointerEvent,
 ): ((isStillLift: boolean) => void) | null {
   for (const hold of holds) {
-    const end = hold.start(surface, target);
+    const end = hold.start(surface, press.target, press);
     if (end != null) {
       return end;
     }
@@ -698,7 +699,7 @@ function onPointerDown(event: PointerEvent): void {
     return;
   }
   // A braking finger presses nothing, but a box hold still follows it.
-  const end = startHold(element, event.target);
+  const end = startHold(element, event);
   const live: LiveGesture | null = braking
     ? null
     : {

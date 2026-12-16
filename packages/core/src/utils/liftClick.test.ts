@@ -6,7 +6,7 @@
  *   browser's own and fake timers
  * @output Checks that the stand-in click runs once, that the browser's late
  *   click for the same lift is swallowed, and that a new press, the window's
- *   end, a click elsewhere and a page's own click pass
+ *   end, a click elsewhere, a keyboard's click and a page's own click pass
  * @position Unit test of utils/liftClick.ts
  */
 
@@ -65,6 +65,19 @@ describe('clickOnceForLift', () => {
     vi.advanceTimersByTime(400);
     browserClick(button);
     expect(onClick).toHaveBeenCalledTimes(4);
+  });
+
+  it("lets a keyboard's or a screen reader's click through, whose detail is 0", () => {
+    clickOnceForLift(button);
+    const keyClick = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      detail: 0,
+    });
+    browserClicks.add(keyClick);
+    button.dispatchEvent(keyClick);
+    expect(keyClick.defaultPrevented).toBe(false);
+    expect(onClick).toHaveBeenCalledTimes(2);
   });
 
   it("lets a page's own click and a click elsewhere through", () => {

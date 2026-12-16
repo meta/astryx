@@ -1404,11 +1404,11 @@ describe('Button long press under a finger', () => {
   function pointer(
     target: Element,
     type: 'pointerdown' | 'pointerup',
-    {pointerId = 1, pointerType = 'touch'} = {},
+    {pointerId = 1, pointerType = 'touch', button = 0} = {},
   ): void {
     const event = new Event(type, {bubbles: true, cancelable: true});
     Object.assign(event, {
-      button: 0,
+      button,
       clientX: 1,
       clientY: 1,
       pointerId,
@@ -1590,6 +1590,34 @@ describe('Button long press under a finger', () => {
     pointer(button, 'pointerdown', {pointerType: 'mouse'});
     expect(holdMenu(button, 'mouse').defaultPrevented).toBe(false);
     pointer(button, 'pointerup', {pointerType: 'mouse'});
+    advance(BROWSER_CLICK_WAIT_MS);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("keeps the menu and runs nothing for a pen's barrel-button press on the Button", () => {
+    runOnFakeClock();
+    makePointerCoarse();
+    const onClick = vi.fn();
+    render(<Button label="Archive" onClick={onClick} />);
+    const button = screen.getByRole('button', {name: 'Archive'});
+    pointer(button, 'pointerdown', {pointerType: 'pen', button: 2});
+    expect(holdMenu(button, 'pen').defaultPrevented).toBe(false);
+    pointer(button, 'pointerup', {pointerType: 'pen', button: 2});
+    advance(BROWSER_CLICK_WAIT_MS);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("keeps a mouse's menu, on the Button or elsewhere, during a finger's hold, and runs nothing at the lift", () => {
+    runOnFakeClock();
+    makePointerCoarse();
+    const onClick = vi.fn();
+    render(<Button label="Archive" onClick={onClick} />);
+    const button = screen.getByRole('button', {name: 'Archive'});
+    pointer(button, 'pointerdown');
+    advance(600);
+    expect(holdMenu(document.body, 'mouse').defaultPrevented).toBe(false);
+    expect(holdMenu(button, 'mouse').defaultPrevented).toBe(false);
+    pointer(button, 'pointerup');
     advance(BROWSER_CLICK_WAIT_MS);
     expect(onClick).not.toHaveBeenCalled();
   });

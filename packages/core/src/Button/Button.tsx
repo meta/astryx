@@ -91,7 +91,7 @@ import {
 } from '../privateAttributes/press.stylex';
 import {groupEndStyles} from '../privateAttributes/tooltipDescription.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
-import {markHoldButton, registerButtonHold} from '../utils/buttonHold';
+import {markHoldButton, registerButtonHold} from './buttonHold';
 import type {ButtonVariantMap} from './index';
 import {
   registerEnglishFallback,

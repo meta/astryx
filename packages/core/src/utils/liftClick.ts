@@ -4,11 +4,12 @@
  * @file liftClick.ts
  * @input A lift that a control activates itself, and the browser's events
  *   after it
- * @output BROWSER_CLICK_WAIT_MS, awaitBrowserClick, clickOnceForLift,
- *   isUserAgentEvent and __setEventTrustForTest
- * @position The lean shared primitive under utils/browserClickWait.ts and
- *   utils/clickGuard.ts. Button imports only this module, so a page of
- *   Buttons carries neither of them.
+ * @output BROWSER_CLICK_WAIT_MS, CLICK_GUARD_WINDOW_MS, awaitBrowserClick,
+ *   clickOnceForLift, isLiftClick, isUserAgentEvent and __setEventTrustForTest
+ * @position The lean shared late-click core under utils/browserClickWait.ts
+ *   and utils/clickGuard.ts: the one trust read, the late-click window and
+ *   the rule for which click a guard may take. Button's hold (Button/buttonHold.ts) clicks
+ *   through it, so a page of Buttons loads neither of those two modules.
  *
  * SYNC: When modified, update liftClick.test.ts.
  */
@@ -28,6 +29,15 @@ const trust = realmValue(sharedKey('click-guard-trust', 1), () => ({
 /** Whether the browser sent `event`, not a page's `dispatchEvent` or `click()`. */
 export function isUserAgentEvent(event: Event): boolean {
   return trust.read(event);
+}
+
+/**
+ * Whether `click` is the browser's own click for a pointer's lift. A click
+ * with `detail` 0 is a keyboard's, a screen reader's or the page's, so no
+ * late-click guard takes it.
+ */
+export function isLiftClick(click: MouseEvent): boolean {
+  return click.detail !== 0 && isUserAgentEvent(click);
 }
 
 /**
@@ -123,8 +133,12 @@ export function awaitBrowserClick(
   };
 }
 
-/** How long the browser's late click for a lift is swallowed, in ms. */
-const LATE_CLICK_MS = 400;
+/**
+ * How long after a release the browser's click is still swallowed, in ms.
+ * Browsers report it right after the release; the next `pointerdown`
+ * disarms the guard first, so this bounds only a click that never comes.
+ */
+export const CLICK_GUARD_WINDOW_MS = 400;
 
 /**
  * Clicks `element` for a lift the control decided itself. The browser's own
@@ -143,7 +157,7 @@ export function clickOnceForLift(element: HTMLElement): void {
       'click',
       event => {
         if (
-          isUserAgentEvent(event) &&
+          isLiftClick(event) &&
           element.contains(event.target as Node | null)
         ) {
           event.preventDefault();
@@ -155,7 +169,7 @@ export function clickOnceForLift(element: HTMLElement): void {
     ),
     subscribeInput(view, 'pointerdown', () => end()),
   ];
-  const timer = view.setTimeout(() => end(), LATE_CLICK_MS);
+  const timer = view.setTimeout(() => end(), CLICK_GUARD_WINDOW_MS);
   function end() {
     view?.clearTimeout(timer);
     for (const stop of stops) {

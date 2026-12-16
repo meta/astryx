@@ -54,16 +54,11 @@
 
 import {isHapticSwitch} from '../privateAttributes/hapticSwitch.stylex';
 import {subscribeInput} from './inputStream';
-import {isUserAgentEvent} from './liftClick';
+import {CLICK_GUARD_WINDOW_MS, isUserAgentEvent} from './liftClick';
 import {realmValue, sharedKey} from './sharedRealm';
 import {markTouchEndCancelled} from './touchEndMark';
 
-/**
- * How long after a release the browser's click is still swallowed, in ms.
- * Browsers report it right after the release; the next `pointerdown`
- * disarms the guard first, so this bounds only a click that never comes.
- */
-export const CLICK_GUARD_WINDOW_MS = 400;
+export {CLICK_GUARD_WINDOW_MS} from './liftClick';
 
 /** Options for {@link armClickGuard}. */
 export interface ClickGuardOptions {

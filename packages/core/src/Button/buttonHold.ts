@@ -7,13 +7,15 @@
  *   claims the contact (utils/pressClaim.ts). The window's contextmenu.
  * @output registerButtonHold and markHoldButton
  * @position Button calls registerButtonHold as it loads, and marks the
- *   element it renders with markHoldButton. Builds on utils/liftClick.ts
- *   alone, so a page of Buttons carries no click guard.
+ *   element it renders with markHoldButton. Its click is utils/liftClick.ts,
+ *   so a page of Buttons loads neither utils/clickGuard.ts nor
+ *   utils/browserClickWait.ts.
  */
 
-import {clickOnceForLift} from './liftClick';
-import {watchPressClaims} from './pressClaim';
-import {installBoxHold} from './pressFeedback';
+import {clickOnceForLift} from '../utils/liftClick';
+import {watchPressClaims} from '../utils/pressClaim';
+import {installBoxHold} from '../utils/pressFeedback';
+import {isPrimaryClick} from '../utils/primaryClick';
 
 const buttons = new WeakSet<Element>();
 
@@ -30,10 +32,18 @@ export function markHoldButton(element: Element | null): void {
  */
 function holdButton(
   surface: HTMLElement,
+  _target: EventTarget | null,
+  press: PointerEvent,
 ): ((isStillLift: boolean) => void) | null {
   const view = surface.ownerDocument.defaultView;
-  // A link Button keeps the browser's own long press.
-  if (!buttons.has(surface) || surface.tagName !== 'BUTTON' || view == null) {
+  // A link Button keeps the browser's own long press. A pen's barrel or
+  // eraser button is not a press.
+  if (
+    !buttons.has(surface) ||
+    surface.tagName !== 'BUTTON' ||
+    !isPrimaryClick(press) ||
+    view == null
+  ) {
     return null;
   }
   let isClaimed = false;
@@ -42,10 +52,15 @@ function holdButton(
   });
   // Android Chrome opens its menu on a long press and sends no click. The
   // window hears the menu after every element around the Button, so a menu
-  // that one of them handled stays theirs.
+  // that one of them handled stays theirs. A mouse's menu, and a menu
+  // outside the Button, are not this hold's.
   let isMenuOurs = false;
   const onMenu = (menu: Event) => {
-    if (!menu.defaultPrevented) {
+    if (
+      !menu.defaultPrevented &&
+      (menu as Partial<PointerEvent>).pointerType !== 'mouse' &&
+      surface.contains(menu.target as Node | null)
+    ) {
       menu.preventDefault();
       isMenuOurs = true;
     }
