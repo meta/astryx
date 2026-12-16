@@ -438,7 +438,11 @@ a measured, sourced difference exists.
   WCAG 1.4.4). A menu's press-tracking slide keeps
   `module:DropdownMenu/useMenuPress` FR4: a second pointer or `pointercancel`
   ends its gesture with nothing acting, which keeps the page zoomable over an
-  open menu.
+  open menu. A bottom sheet's drag is the other exception, and keeps
+  `component:BottomSheet` FR29: a second finger that lands while the sheet's
+  handle or content drags it ends that drag, and the sheet returns to its
+  detent with no release settle and no dismissal, so the browser's pinch-zoom
+  proceeds.
 - **FR11 — Three press profiles.** Press feedback MUST follow one of three
   profiles. A control (UIControl) highlights on touch-down outside scroll
   views and activates by the browser's click on a lift inside. On the web a
