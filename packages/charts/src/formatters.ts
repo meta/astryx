@@ -9,7 +9,8 @@
  * Each value formatter is a `ChartValueFormat`. A `null` or `undefined` value
  * returns `undefined` to ask for the chart's default text. Non-finite numbers
  * (NaN/±Infinity) and unparseable values pass through as-is rather than
- * producing garbage like "InfinityB". Converting a value to a number can
+ * producing garbage like "InfinityB". A number that reads as zero has no
+ * minus sign. Converting a value to a number can
  * throw, for example for a symbol. That error propagates. `fullNumber()`
  * throws for options that `Intl` rejects, and its format throws for a present
  * value without a locale. Numeric/date
@@ -43,6 +44,8 @@ const getCompactFormat = byLocale(
     }),
 );
 
+const getStandardFormat = byLocale(locale => new Intl.NumberFormat(locale));
+
 const getPercentFormat = byLocale(
   locale =>
     new Intl.NumberFormat(locale, {
@@ -75,6 +78,24 @@ const getListFormat = byLocale(
 
 type PresentValue = NonNullable<unknown>;
 
+/**
+ * Format a number so that a value that rounds to zero has no minus sign.
+ *
+ * A negative value that rounds to zero gives the same text as `-0`.
+ * `signDisplay: 'negative'` gives this result too, but engines without it
+ * throw a `RangeError` for the option.
+ */
+function formatWithoutNegativeZero(
+  format: Intl.NumberFormat,
+  n: number,
+): string {
+  const text = format.format(n);
+  if ((n < 0 || Object.is(n, -0)) && text === format.format(-0)) {
+    return format.format(0);
+  }
+  return text;
+}
+
 /** Format labels as a conjunction list using the provider locale. */
 export function formatList(values: readonly string[], locale: Locale): string {
   return getListFormat(locale).format(values);
@@ -85,7 +106,8 @@ export function formatList(values: readonly string[], locale: Locale): string {
  *
  * Non-numeric values (e.g. category labels) and non-finite numbers pass through
  * unchanged, so it is safe to use as a general-purpose tick formatter. A `null`
- * or `undefined` value returns `undefined`.
+ * or `undefined` value returns `undefined`. A negative value that rounds to
+ * zero reads "0", without a minus sign.
  */
 export function compactNumber(value: PresentValue, locale: Locale): string;
 export function compactNumber(
@@ -107,13 +129,30 @@ export function compactNumber(
   if (!Number.isFinite(n)) {
     return String(value);
   }
-  return getCompactFormat(locale).format(n);
+  return formatWithoutNegativeZero(getCompactFormat(locale), n);
 }
 
 type FullNumberOptions = Pick<
   Intl.NumberFormatOptions,
   'minimumFractionDigits' | 'maximumFractionDigits'
 >;
+
+function fullNumberFormats(
+  options: FullNumberOptions,
+): (locale: Locale | undefined) => Intl.NumberFormat {
+  const {minimumFractionDigits, maximumFractionDigits} = options;
+  const getFormat = byLocale(
+    locale =>
+      new Intl.NumberFormat(locale, {
+        minimumFractionDigits,
+        maximumFractionDigits,
+      }),
+  );
+  // Fraction-digit validation does not depend on the locale, so building one
+  // formatter now rejects bad options at the factory call.
+  getFormat('en');
+  return getFormat;
+}
 
 /**
  * Full number formatter factory. Returns a value format function that shows
@@ -128,7 +167,8 @@ type FullNumberOptions = Pick<
  * value, the returned function throws a `TypeError` if the locale is
  * missing. A `null` or `undefined` value returns `undefined`. Any other value
  * is converted with `Number()`, and a value whose conversion is not finite
- * passes through as text.
+ * passes through as text. A negative value that rounds to zero has no
+ * minus sign (-0.0004 → "0").
  *
  * @example
  * ```
@@ -141,17 +181,7 @@ export function fullNumber(options: FullNumberOptions = {}): {
   (value: null | undefined, locale: Locale): undefined;
   (value: unknown, locale: Locale): string | undefined;
 } {
-  const {minimumFractionDigits, maximumFractionDigits} = options;
-  const getFormat = byLocale(
-    locale =>
-      new Intl.NumberFormat(locale, {
-        minimumFractionDigits,
-        maximumFractionDigits,
-      }),
-  );
-  // Fraction-digit validation does not depend on the locale, so building one
-  // formatter now rejects bad options at the factory call.
-  getFormat('en');
+  const getFormat = fullNumberFormats(options);
   function format(value: PresentValue, locale: Locale): string;
   function format(value: null | undefined, locale: Locale): undefined;
   function format(value: unknown, locale: Locale): string | undefined;
@@ -168,16 +198,30 @@ export function fullNumber(options: FullNumberOptions = {}): {
     if (!Number.isFinite(n)) {
       return String(value);
     }
-    return getFormat(locale).format(n);
+    return formatWithoutNegativeZero(getFormat(locale), n);
   }
   return format;
 }
+
+type CurrencyOptions =
+  | {
+      compact?: true;
+      minimumFractionDigits?: never;
+      maximumFractionDigits?: never;
+    }
+  | ({compact: false} & FullNumberOptions);
 
 /**
  * Currency formatter factory. Returns a value format function.
  *
  * The symbol prefixes the magnitude and the sign leads the symbol, so negatives
- * read as "-$1.5K" rather than "$-1.5K". Large values use compact notation.
+ * read as "-$1.5K" rather than "$-1.5K". A negative value that rounds to
+ * zero has no sign ("$0"). By default, an amount whose absolute value is at
+ * least 1,000 before rounding uses compact notation. With `{compact: false}`,
+ * every amount is written in full, as `fullNumber()` writes it. Only then
+ * do `minimumFractionDigits` and `maximumFractionDigits` apply, and they round
+ * the amount as they round `fullNumber()`. Options that
+ * `Intl.NumberFormat` rejects throw a `RangeError` here.
  * The returned function takes an optional call-time locale, such as the one a
  * chart supplies. A locale given to the factory wins over it. A `null` or
  * `undefined` value returns `undefined`.
@@ -186,17 +230,22 @@ export function fullNumber(options: FullNumberOptions = {}): {
  * ```
  * <ChartAxis formatTick={currency('$', locale)} />  // $1.5K
  * <ChartAxis formatTick={currency('€', locale)} />  // €1.5K
- * <ChartAxis formatTick={currency('¥', locale)} />  // ¥1.5K
+ * bar('revenue', {formatValue: currency('$', {compact: false})})  // $1,234,567
  * ```
  */
 export function currency(
   symbol = '$',
-  locale?: Locale,
+  localeOrOptions?: Locale | CurrencyOptions,
 ): {
   (value: PresentValue, callLocale?: Locale): string;
   (value: null | undefined, callLocale?: Locale): undefined;
   (value: unknown, callLocale?: Locale): string | undefined;
 } {
+  const locale =
+    typeof localeOrOptions === 'string' ? localeOrOptions : undefined;
+  const options = typeof localeOrOptions === 'object' ? localeOrOptions : null;
+  const getFullFormat =
+    options?.compact === false ? fullNumberFormats(options) : undefined;
   function format(value: PresentValue, callLocale?: Locale): string;
   function format(value: null | undefined, callLocale?: Locale): undefined;
   function format(value: unknown, callLocale?: Locale): string | undefined;
@@ -209,12 +258,14 @@ export function currency(
       return String(value);
     }
     const resolvedLocale = locale ?? callLocale;
-    const sign = n < 0 ? '-' : '';
     const abs = Math.abs(n);
-    const body =
-      abs >= 1000
-        ? getCompactFormat(resolvedLocale).format(abs)
-        : abs.toLocaleString(resolvedLocale);
+    const bodyFormat = getFullFormat
+      ? getFullFormat(resolvedLocale)
+      : abs >= 1000
+        ? getCompactFormat(resolvedLocale)
+        : getStandardFormat(resolvedLocale);
+    const body = bodyFormat.format(abs);
+    const sign = n < 0 && body !== bodyFormat.format(0) ? '-' : '';
     return `${sign}${symbol}${body}`;
   }
   return format;
@@ -225,7 +276,8 @@ export function currency(
  *
  * The input is a ratio; it is multiplied by 100 and localized. Whole percents
  * render without a decimal, and up to one fractional digit is shown otherwise.
- * A `null` or `undefined` value returns `undefined`.
+ * A negative ratio that rounds to zero reads "0%", without a minus sign. A
+ * `null` or `undefined` value returns `undefined`.
  */
 export function percent(value: PresentValue, locale: Locale): string;
 export function percent(value: null | undefined, locale: Locale): undefined;
@@ -238,7 +290,7 @@ export function percent(value: unknown, locale: Locale): string | undefined {
   if (!Number.isFinite(n)) {
     return String(value);
   }
-  return getPercentFormat(locale).format(n);
+  return formatWithoutNegativeZero(getPercentFormat(locale), n);
 }
 
 /**
