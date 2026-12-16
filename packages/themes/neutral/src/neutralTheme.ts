@@ -392,18 +392,6 @@ export const neutralTheme = defineTheme({
   },
 
   components: {
-    'calendar-day': {
-      base: {
-        ':where(:not([data-in-range="in-range"], [data-selected="selected"], [aria-disabled="true"]))':
-          {color: 'var(--color-text-secondary)'},
-      },
-      'in-range': {fontWeight: 'var(--font-weight-semibold)'},
-      selected: {fontWeight: 'var(--font-weight-semibold)'},
-    },
-    'date-range-input-preset': {
-      selected: {fontWeight: 'var(--font-weight-semibold)'},
-    },
-
     // In dark mode, secondary text falls under 4.5:1 on the selected fill
     // and under its hover. Selected rows use the next stop that clears both.
     item: {
@@ -570,6 +558,18 @@ export const neutralTheme = defineTheme({
       'variant:yellow': {
         '--color-text-secondary': `light-dark(${neutral.light[30]}, ${neutral.dark[75]})`,
       },
+    },
+
+    'calendar-day': {
+      base: {
+        ':where(:not([data-in-range="in-range"], [data-selected="selected"], [aria-disabled="true"]))':
+          {color: 'var(--color-text-secondary)'},
+      },
+      'in-range': {fontWeight: 'var(--font-weight-semibold)'},
+      selected: {fontWeight: 'var(--font-weight-semibold)'},
+    },
+    'date-range-input-preset': {
+      selected: {fontWeight: 'var(--font-weight-semibold)'},
     },
 
     section: {
