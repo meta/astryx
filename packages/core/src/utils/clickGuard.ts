@@ -54,22 +54,9 @@
 
 import {isHapticSwitch} from '../privateAttributes/hapticSwitch.stylex';
 import {subscribeInput} from './inputStream';
+import {isUserAgentEvent} from './liftClick';
 import {realmValue, sharedKey} from './sharedRealm';
 import {markTouchEndCancelled} from './touchEndMark';
-
-const readIsTrusted = (event: Event): boolean => event.isTrusted;
-
-// The guard's one trust read, registered like its state. jsdom never sends a
-// trusted event, so the unit tests name the events that stand in for the
-// browser's own.
-const trust = realmValue(sharedKey('click-guard-trust', 1), () => ({
-  read: readIsTrusted,
-}));
-
-/** Whether the browser sent `event`, not a page's `dispatchEvent` or `click()`. */
-function isUserAgentEvent(event: Event): boolean {
-  return trust.read(event);
-}
 
 /**
  * How long after a release the browser's click is still swallowed, in ms.
@@ -330,15 +317,7 @@ export function withoutClickGuard<T>(dispatch: () => T): T {
   }
 }
 
-/**
- * Tests only: names the events that stand in for the browser's own; `null`
- * restores the real read.
- */
-export function __setEventTrustForTest(
-  read: ((event: Event) => boolean) | null,
-): void {
-  trust.read = read ?? readIsTrusted;
-}
+export {__setEventTrustForTest} from './liftClick';
 
 /**
  * Test-only: disarm every guard between cases, and drop the current window's

@@ -9,9 +9,10 @@
  * @output Real-engine proof of `spec:AST-094` FR41 for a control's own
  *   box: a finger held 0.6 s, past the long-press threshold, on the Button's
  *   icon, its padding or its label, then lifted still, runs the Button once,
- *   runs the row never, and starts no text selection. Under a coarse
- *   primary pointer, Select All takes the row's text but not the Button's
- *   label
+ *   runs the row never, and starts no text selection. A second finger's
+ *   tap during the hold runs neither. On a phone, whose only pointer is
+ *   coarse, Select All takes the row's text but not the Button's label; with
+ *   a mouse, it takes both
  * @position Accessibility spec. Mobile Safari on an iOS simulator is the
  *   other half of FR41's box row; it runs outside CI.
  */
@@ -130,7 +131,71 @@ for (const target of ['icon', 'padding', 'label'] as const) {
   }
 }
 
-test("under a coarse primary pointer, Select All leaves out the Button's label", async ({
+test("a second finger's tap during a hold on the Button runs neither the Button nor the row", async ({
+  browser,
+}) => {
+  const context = await browser.newContext(PHONE);
+  const page = await context.newPage();
+  try {
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story`,
+      {waitUntil: 'load'},
+    );
+    await page.getByRole('button', {name: 'Archive'}).waitFor();
+    const at = (await targets(page)).icon;
+    const elsewhere = {x: 8, y: PHONE.viewport.height - 8};
+    const cdp = await context.newCDPSession(page);
+    const held = {x: at.x, y: at.y, id: 1};
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [held],
+    });
+    await page.waitForTimeout(600);
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [held, {...elsewhere, id: 2}],
+    });
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [held],
+    });
+    // A stand-in click for the wrong lift would land in this time.
+    await page.waitForTimeout(600);
+    expect(await runs(page, 'hold-row-button-runs')).toBe(0);
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+    await page.waitForTimeout(600);
+    expect(await runs(page, 'hold-row-button-runs')).toBe(0);
+    expect(await runs(page, 'hold-row-row-runs')).toBe(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test("with a mouse, Select All takes the Button's label as before", async ({
+  page,
+}) => {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story`,
+    {waitUntil: 'load'},
+  );
+  const button = page.getByRole('button', {name: 'Archive'});
+  await button.waitFor();
+  expect(
+    await page.evaluate(() => matchMedia('(any-pointer: fine)').matches),
+    'a fine pointer exists',
+  ).toBe(true);
+  const selected = await button.evaluate(element => {
+    getSelection()?.selectAllChildren(element.ownerDocument.body);
+    return getSelection()?.toString() ?? '';
+  });
+  expect(selected).toContain('Open row');
+  expect(selected).toContain('Archive');
+});
+
+test("on a phone, whose only pointer is coarse, Select All leaves out the Button's label", async ({
   browser,
 }) => {
   const context = await browser.newContext(PHONE);
@@ -143,8 +208,11 @@ test("under a coarse primary pointer, Select All leaves out the Button's label",
     const button = page.getByRole('button', {name: 'Archive'});
     await button.waitFor();
     expect(
-      await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
-      'the primary pointer is coarse',
+      await page.evaluate(
+        () =>
+          matchMedia('(pointer: coarse) and (not (any-pointer: fine))').matches,
+      ),
+      'every pointer is coarse',
     ).toBe(true);
     const selected = await button.evaluate(element => {
       getSelection()?.selectAllChildren(element.ownerDocument.body);

@@ -91,8 +91,7 @@ import {
 } from '../privateAttributes/press.stylex';
 import {groupEndStyles} from '../privateAttributes/tooltipDescription.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
-import {awaitBrowserClick, clickForLift} from '../utils/browserClickWait';
-import {subscribeInput} from '../utils/inputStream';
+import {markHoldButton, registerButtonHold} from '../utils/buttonHold';
 import type {ButtonVariantMap} from './index';
 import {
   registerEnglishFallback,
@@ -104,56 +103,7 @@ import {isApplePlatform} from '../utils/isApplePlatform';
 import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
 
 registerEnglishFallback(english);
-
-// Android Chrome sends no click after a long press: its contextmenu takes the
-// press. A finger's or a pen's long press on a Button prevents that menu, and
-// a lift then clicks the Button if the browser sends no click. A long press
-// that an element around the Button handles, such as a context menu's
-// trigger, stays that element's. A mouse's right click keeps the browser menu.
-function holdWithoutMenu(event: {
-  currentTarget: Element;
-  nativeEvent: Event;
-}): void {
-  const {pointerType} = event.nativeEvent as Partial<PointerEvent>;
-  const button = event.currentTarget as HTMLElement;
-  const view = button.ownerDocument.defaultView;
-  if ((pointerType !== 'touch' && pointerType !== 'pen') || view == null) {
-    return;
-  }
-  // The window hears the menu after every element around the Button. Every
-  // listener ends with the press, so none outlives it or the Button.
-  let isHeld = false;
-  const onMenu = (menu: Event) => {
-    view.removeEventListener('contextmenu', onMenu);
-    if (!menu.defaultPrevented) {
-      menu.preventDefault();
-      isHeld = true;
-    }
-  };
-  const stops = [
-    () => view.removeEventListener('contextmenu', onMenu),
-    subscribeInput(view, 'pointerup', () => {
-      end();
-      if (isHeld && button.isConnected) {
-        awaitBrowserClick(button, {
-          onClicked: () => {},
-          onNoClick: () => {
-            if (button.isConnected) {
-              clickForLift(button);
-            }
-          },
-        });
-      }
-    }),
-    subscribeInput(view, 'pointercancel', () => end()),
-  ];
-  const end = () => {
-    for (const stop of stops) {
-      stop();
-    }
-  };
-  view.addEventListener('contextmenu', onMenu);
-}
+registerButtonHold();
 
 /**
  * Written by the press controller or a group's tracker while a press is
@@ -178,12 +128,19 @@ const MENU_POPUPS: ReadonlySet<string> = new Set(['true', 'menu', 'listbox']);
  * https://stylexjs.com/docs/learn/styling-ui/defining-styles#pseudo-classes
  */
 const styles = stylex.create({
-  // Under a coarse primary pointer, a finger held on a Button selects none of
-  // its label, so the lift still activates it. Under a fine primary pointer
-  // the label selects as before.
+  // On a device whose every pointer is coarse, such as a phone, a finger
+  // held on a Button selects none of its label, so the lift still activates
+  // it. Where a mouse, a trackpad or a pen exists, the label selects as
+  // before.
   noHoldSelection: {
-    userSelect: {default: null, '@media (pointer: coarse)': 'none'},
-    WebkitUserSelect: {default: null, '@media (pointer: coarse)': 'none'},
+    userSelect: {
+      default: null,
+      '@media (pointer: coarse) and (not (any-pointer: fine))': 'none',
+    },
+    WebkitUserSelect: {
+      default: null,
+      '@media (pointer: coarse) and (not (any-pointer: fine))': 'none',
+    },
   },
   base: {
     // Kept as a public themeable var (documented in Button.doc.mjs) even though
@@ -1187,6 +1144,7 @@ export function Button({
   // the tooltip side when no tooltip is set.
   const mergedButtonRef = useMergedRefs(
     ref,
+    markHoldButton,
     tooltip != null ? tooltipHook.ref : undefined,
     hitAreaRef,
     buttonRef,
@@ -1253,10 +1211,6 @@ export function Button({
         )}
         onFocus={composeEventHandlers(props.onFocus, cutLabel.onFocus)}
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
-        onContextMenu={composeEventHandlers(
-          callerProps.onContextMenu,
-          holdWithoutMenu,
-        )}
         onClick={handleClick}
         onKeyDown={handleKeyDown}>
         {buttonContent}
