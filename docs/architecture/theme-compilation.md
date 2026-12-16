@@ -183,15 +183,31 @@ Platform-specific details stay inside that compiler.
   alias of it (`--_theme-root-<name>`), with the reference's fallback, which
   the root resolves, so the surface reads the value every other descendant
   reads. Under a query where the surface inherits a token, a value that refers
-  to it is restated with the alias. When the theme does not declare a token the surface declares itself, the surface does not re-declare a token that refers to it. A re-declared value that reaches such a token through another theme token reads that other token's root alias, so a lowering bundler gives it the page's scheme.
+  to it is restated with the alias. When the theme does not declare a token the surface declares itself, the surface does not re-declare a token that refers to it.
   A token that depends on the color scheme only through tokens the theme does
   not declare is not re-declared.
-  Where two adaptation queries match together and a surface's re-declared
-  value differs from the value the root resolves under both, the surface
-  inherits that token there, so a lowering bundler gives it the page's scheme
-  under both queries. With `light-dark()` kept, a value an app sets on the theme root, or on an element between it and a media surface, does not reach the tokens the surface re-declares or the scheme-dependent tokens the surface declares itself that they refer to. Every other color follows the app's value through the normal cascade, including a value that reads a token through its `--_theme-root-*` alias and a color that reads a scheme-independent `--color-on-dark`. `substituteVarReferences` in `declarationBoundary.ts` writes those
+  A lowered build presents each theme scope's own values, as a build that keeps
+  `light-dark()` does: inside a media surface, every value that depends on the
+  color scheme, directly or through other theme tokens, resolves under the
+  surface's scheme, also under two adaptation queries that match together; and
+  a value an app sets on the theme root, or on an element between it and a
+  media surface, reaches the surface's tokens that refer to it in both builds.
+  A nested `Theme` presents its own mode the same way (`component:Theme` FR5,
+  DEC-2). Every other color follows the app's value through the normal cascade, including a value that reads a token through its `--_theme-root-*` alias and a color that reads a scheme-independent `--color-on-dark`. `substituteVarReferences` in `declarationBoundary.ts` writes those
   values with the declaration scanner, so a comment or a string never counts as
   a reference.
+
+  INV12 gap: a re-declared value that reaches a token the surface declares
+  itself through another theme token reads that other token's root alias, so a
+  lowering bundler gives it the page's scheme.
+  INV12 gap: where two adaptation queries match together and a surface's
+  re-declared value differs from the value the root resolves under both, the
+  surface inherits that token there, so a lowering bundler gives it the page's
+  scheme under both queries.
+  INV12 gap: with `light-dark()` kept, a value an app sets on the theme root, or
+  on an element between it and a media surface, does not reach the tokens the
+  surface re-declares or the scheme-dependent tokens the surface declares itself
+  that they refer to.
 
 - **INV13 — A declaration stays inside its boundary.** The web compiler rejects
   only an authored property name or value that would escape or invalidate its CSS
@@ -464,6 +480,7 @@ tiers.
 | INV11            | `defineTheme.test.ts` and `build.test.mjs` local-token fixtures                                                                                                                                                                                                                                                                                                                                                                                        | Runtime/static output rewrites a local name, disagrees, or leaves partial output after failure                                                                                                                                                                                                    |
 | INV12            | `themeAdaptations.test.ts` and CLI adaptation build fixtures                                                                                                                                                                                                                                                                                                                                                                                           | Rule blocks merge/reorder/drop, surfaces lose precedence, or runtime/static CSS diverges                                                                                                                                                                                                          |
 | INV12            | `build.media-lowered-scheme.test.mjs` (every published theme built and lowered by lightningcss) and the `onMediaTokens.test.ts` scheme-dependent replay cases                                                                                                                                                                                                                                                                                          | A token inside a light or dark media surface keeps the page's scheme after `light-dark()` lowering, a re-declared value differs from the root's, or a reference to a surface token takes the surface's value                                                                                      |
+| INV12 parity     | A fixture theme of each gap's shape, built and lowered by Lightning CSS, compared with the same build keeping `light-dark()` inside dark and light media surfaces, under two matching adaptation queries, and with an app value on the theme root                                                                                                                                                                                                      | A lowered build shows a value inside a media surface, under two matching queries, that the kept build does not, or an app value on the theme root misses a surface token                                                                                                                          |
 | INV18            | `colorModeBlocks.test.ts` output tests, `build-theme.color-mode-blocks.test.mjs` (CLI-built CSS), and `colorModeBlocks.a11y.chromium.spec.ts` (the ColorModeBlocks story: the Theme's mode, system preference, a mode that is neither, nested Theme, media surfaces one and more deep, explicit Text and Heading props alike at the root and on a surface, a press, Pagination's current page and a text field's status border kept in the other mode) | A mode block applies in the other mode, overrides a base-layer rule there, or changes CSS for a theme without blocks beyond INV21's dark-page rules                                                                                                                                               |
 | INV19            | `generateThemeRules.test.ts` (the scope-root font rule), `reset.test.ts` (the `html` font rule, no font on `body`), and `reset.font.a11y.chromium.spec.ts` (a label measured in a span in `body` has its drawn width in the theme root; a page with no token keeps its font)                                                                                                                                                                           | Text measured or drawn in `body` uses a different font from the token at the page root, or a page with no token changes font                                                                                                                                                                      |
 | INV20            | `ThemeInheritedText.a11y.chromium.spec.ts` (inherited text draws at 14px under Core's default scale and at a theme's own body size), `Theme.test.tsx` (the wrapper's body leading) and `reset.test.ts` (no font size on `html` or `body`)                                                                                                                                                                                                              | Text inside a Theme with no size or line height of its own                                                                                                                                                                                                                                        |

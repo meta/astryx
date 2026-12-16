@@ -111,7 +111,9 @@ standard width map.
 
 - **INV1 — The nearest provider wins.** Children read the closest Theme context
   and CSS scope. One exception: a theme's `reducedMotion: 'always'` also reaches
-  every nested provider (`spec:AST-108` FR6).
+  every nested provider (`spec:AST-108` FR6). A nested provider whose theme sets
+  no color tokens keeps the colors around it, in its own mode, also in a build
+  that lowers `light-dark()` (`component:Theme` FR5).
 - **INV2 — Only the root provider changes `<html>`.** Nested providers stay local
   and cannot change browser chrome or portal-wide theme identity.
 - **INV3 — Detached consumers share one root-theme store.** A separate React
