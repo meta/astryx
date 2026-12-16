@@ -1609,7 +1609,7 @@ describe('FileInput statusVariant forwarding', () => {
     );
   });
 
-  it('keeps an explicit attached on a dropzone until the next minor release', () => {
+  it('renders an explicit attached on a dropzone detached', () => {
     const {container} = render(
       <FileInput
         label="Upload"
@@ -1617,13 +1617,69 @@ describe('FileInput statusVariant forwarding', () => {
         value={null}
         onChange={() => {}}
         status={{type: 'error', message: 'Something went wrong'}}
+        // @ts-expect-error A dropzone does not offer 'attached'.
         statusVariant="attached"
       />,
     );
     expect(container.querySelector('.astryx-field-status')).toHaveAttribute(
       'data-variant',
-      'attached',
+      'detached',
     );
+  });
+
+  it('types statusVariant by mode: input mode takes attached, a dropzone takes detached and tooltip', () => {
+    const status = {type: 'error', message: 'Something went wrong'} as const;
+    // A mode the type checker cannot read stays open to every placement;
+    // the dropzone still renders attached detached.
+    const dynamicMode = 'dropzone' as 'dropzone' | 'input';
+    const {container} = render(
+      <>
+        <FileInput
+          label="Default"
+          value={null}
+          onChange={() => {}}
+          status={status}
+          statusVariant="attached"
+        />
+        <FileInput
+          label="Input"
+          mode="input"
+          value={null}
+          onChange={() => {}}
+          status={status}
+          statusVariant="attached"
+        />
+        <FileInput
+          label="Dropzone"
+          mode="dropzone"
+          value={null}
+          onChange={() => {}}
+          status={status}
+          statusVariant="detached"
+        />
+        <FileInput
+          label="Dropzone tooltip"
+          mode="dropzone"
+          value={null}
+          onChange={() => {}}
+          status={status}
+          statusVariant="tooltip"
+        />
+        <FileInput
+          label="Dynamic"
+          mode={dynamicMode}
+          value={null}
+          onChange={() => {}}
+          status={status}
+          statusVariant="attached"
+        />
+      </>,
+    );
+    const variants = Array.from(
+      container.querySelectorAll('.astryx-field-status'),
+      box => box.getAttribute('data-variant'),
+    );
+    expect(variants).toEqual(['attached', 'attached', 'detached', 'detached']);
   });
 
   it('forwards statusVariant="detached" to the underlying Field status', () => {
