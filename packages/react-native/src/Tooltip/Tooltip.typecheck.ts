@@ -5,7 +5,7 @@ import type {TooltipProps} from './Tooltip';
 
 export const accepted: TooltipProps[] = [
   // The deprecated aliases still compile: never is none, tap is always.
-  {focusTrigger: 'never', touchTrigger: 'tap'},
+  {content: 'Words', focusTrigger: 'never', touchTrigger: 'tap'},
   {content: 'Words', children: null},
   {},
   {

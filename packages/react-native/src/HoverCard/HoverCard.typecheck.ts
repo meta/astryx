@@ -5,7 +5,7 @@ import type {HoverCardProps} from './HoverCard';
 
 export const accepted: HoverCardProps[] = [
   // The deprecated aliases still compile: never is none, tap is always.
-  {focusTrigger: 'never', touchTrigger: 'tap'},
+  {content: null, focusTrigger: 'never', touchTrigger: 'tap'},
   {content: null},
   {
     content: null,

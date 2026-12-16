@@ -96,11 +96,7 @@ function renderLayer(
   const trigger = <button type="button">Details</button>;
   const element: ReactElement =
     layer === 'Tooltip' ? (
-      <Tooltip
-        content="Hint"
-        onOpenChange={onOpenChange}
-        delay={0}
-        {...props}>
+      <Tooltip content="Hint" onOpenChange={onOpenChange} delay={0} {...props}>
         {trigger}
       </Tooltip>
     ) : (
@@ -116,7 +112,9 @@ function renderLayer(
 }
 
 const details = () => screen.getByRole('button', {name: 'Details'});
-const settle = () => new Promise(resolve => setTimeout(resolve, 50));
+async function settle(): Promise<void> {
+  await new Promise(resolve => setTimeout(resolve, 50));
+}
 
 describe.each<Layer>(['Tooltip', 'HoverCard'])('%s trigger values', layer => {
   it('focusTrigger="none" opens on no focus, with no warning', async () => {

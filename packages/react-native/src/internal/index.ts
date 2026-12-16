@@ -21,6 +21,7 @@ export * from './formLayout';
 export * from './gradient';
 export * from './headerFrame';
 export * from './horizontalScrollOffset';
+export * from './hoverTriggerValues';
 export * from './href';
 export * from './iconFrame';
 export * from './interaction';

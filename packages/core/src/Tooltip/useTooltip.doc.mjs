@@ -175,7 +175,8 @@ export const docsDense = {
     alignment:
       "alignment along placement axis. logical: start/end follow the popover's inherited direction (RTL mirrors).",
     delay: 'show delay in ms, from the first pointer move over the trigger.',
-    hideDelay: 'hide delay after mouse/focus leave in ms. 0 still waits 100 ms so the pointer can reach the tooltip; larger replaces it.',
+    hideDelay:
+      'hide delay after mouse/focus leave in ms. 0 still waits 100 ms so the pointer can reach the tooltip; larger replaces it.',
     focusTrigger:
       'when focus opens tooltip; auto = focus on the trigger, or inside a trigger focusable when focus arrives.',
     touchTrigger:

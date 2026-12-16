@@ -12,15 +12,15 @@ async function applyTransform(source) {
 
 describe('rename-hover-trigger-values', () => {
   it('renames never to none and tap to always on Tooltip and HoverCard', async () => {
-    const output = await applyTransform(`import {Tooltip} from '@astryxdesign/core/Tooltip';
+    const output =
+      await applyTransform(`import {Tooltip} from '@astryxdesign/core/Tooltip';
 import {HoverCard} from '@astryxdesign/core';
 const a = <Tooltip content="x" focusTrigger="never" touchTrigger="tap"><b /></Tooltip>;
 const b = <HoverCard content="x" focusTrigger={'never'} touchTrigger={"tap"}><b /></HoverCard>;`);
 
-    expect(output).toContain('focusTrigger="none"');
-    expect(output).toContain('touchTrigger="always"');
-    expect(output).toContain("focusTrigger={'none'}");
-    expect(output).toContain('touchTrigger={"always"}');
+    // A rewritten value prints in the file's single quotes.
+    expect(output.match(/focusTrigger=\{?'none'\}?/g)).toHaveLength(2);
+    expect(output.match(/touchTrigger=\{?'always'\}?/g)).toHaveLength(2);
     expect(output).not.toMatch(/never|"tap"|'tap'/);
   });
 
@@ -32,17 +32,19 @@ const b = <Tooltip content="x" focusTrigger="auto" touchTrigger="auto"><b /></To
   });
 
   it('follows aliases, namespaces and the React Native package', async () => {
-    const output = await applyTransform(`import {Tooltip as Tip} from '@astryxdesign/core';
+    const output =
+      await applyTransform(`import {Tooltip as Tip} from '@astryxdesign/core';
 import * as RN from '@astryxdesign/react-native';
 const a = <Tip focusTrigger="never" />;
 const b = <RN.HoverCard touchTrigger="tap" />;`);
 
-    expect(output).toContain('<Tip focusTrigger="none" />');
-    expect(output).toContain('<RN.HoverCard touchTrigger="always" />');
+    expect(output).toContain("<Tip focusTrigger='none' />");
+    expect(output).toContain("<RN.HoverCard touchTrigger='always' />");
   });
 
   it('renames the same keys in an object literal passed to useTooltip or useHoverCard', async () => {
-    const output = await applyTransform(`import {useTooltip} from '@astryxdesign/core/Tooltip';
+    const output =
+      await applyTransform(`import {useTooltip} from '@astryxdesign/core/Tooltip';
 import * as Core from '@astryxdesign/core';
 const a = useTooltip({focusTrigger: 'never', touchTrigger: 'tap', delay: 0});
 const b = Core.useHoverCard({'touchTrigger': 'tap'});`);

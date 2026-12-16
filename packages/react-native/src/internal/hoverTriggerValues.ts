@@ -12,11 +12,15 @@ export type FocusTriggerValue = 'auto' | 'always' | 'none';
 export type TouchTriggerValue = 'auto' | 'always' | 'none';
 
 /** `focusTrigger`, with the deprecated `never` read as `none`. */
-export function resolveFocusTrigger(value: FocusTriggerValue | 'never'): FocusTriggerValue {
+export function resolveFocusTrigger(
+  value: FocusTriggerValue | 'never',
+): FocusTriggerValue {
   return value === 'never' ? 'none' : value;
 }
 
 /** `touchTrigger`, with the deprecated `tap` read as `always`. */
-export function resolveTouchTrigger(value: TouchTriggerValue | 'tap'): TouchTriggerValue {
+export function resolveTouchTrigger(
+  value: TouchTriggerValue | 'tap',
+): TouchTriggerValue {
   return value === 'tap' ? 'always' : value;
 }

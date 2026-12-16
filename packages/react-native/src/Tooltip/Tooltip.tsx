@@ -36,7 +36,10 @@ import type {
 } from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {baseTargetProps} from '../internal/base';
-import {resolveFocusTrigger, resolveTouchTrigger} from '../internal/hoverTriggerValues';
+import {
+  resolveFocusTrigger,
+  resolveTouchTrigger,
+} from '../internal/hoverTriggerValues';
 import {
   WrappedTooltipContext,
   type WrappedTooltipWords,

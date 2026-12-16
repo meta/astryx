@@ -118,7 +118,11 @@ function renameLiteral(literal, prop) {
   literal.value = to;
   if (literal.extra) {
     const quote = String(literal.extra.raw ?? "'").charAt(0);
-    literal.extra = {...literal.extra, rawValue: to, raw: `${quote}${to}${quote}`};
+    literal.extra = {
+      ...literal.extra,
+      rawValue: to,
+      raw: `${quote}${to}${quote}`,
+    };
   }
   return true;
 }
@@ -186,7 +190,8 @@ export default function transformer(file, api) {
       }
       for (const property of options.properties) {
         if (
-          (property.type !== 'ObjectProperty' && property.type !== 'Property') ||
+          (property.type !== 'ObjectProperty' &&
+            property.type !== 'Property') ||
           property.computed
         ) {
           continue;
