@@ -148,25 +148,35 @@ it('draws the four quarterly points and a distinct dashed 12% target', () => {
   expect(screen.getAllByText('Example target: 12%').length).toBeGreaterThan(0);
 });
 
-it('distinguishes under-budget and over-budget bars around the labeled zero line', () => {
-  const measure = measureChart(480);
-  render(<DivergingTarget />);
-  measure();
-  const chart = screen.getByRole('img', {
-    name: 'Q3 budget variance by department',
-  });
-  const under = dataVars['--color-data-shamrock-4'];
-  const over = dataVars['--color-data-red-4'];
-  const neutral = dataVars['--color-data-neutral'];
-  expect(chart.querySelectorAll(`path[fill="${under}"]`)).toHaveLength(2);
-  expect(chart.querySelectorAll(`path[fill="${over}"]`)).toHaveLength(3);
-  expect(
-    chart.querySelector(`line[stroke="${neutral}"][stroke-dasharray]`),
-  ).toBeInTheDocument();
-  expect(screen.getAllByText('On budget: $0').length).toBeGreaterThan(0);
-  expect(screen.getByText('Under budget')).toBeVisible();
-  expect(screen.getByText('Over budget')).toBeVisible();
-});
+it.each([320, 480])(
+  'keeps the zero line and its label clear of the bars at %ipx',
+  width => {
+    const measure = measureChart(width);
+    render(<DivergingTarget />);
+    measure();
+    const chart = screen.getByRole('img', {
+      name: 'Q3 budget variance by department',
+    });
+    const under = dataVars['--color-data-shamrock-4'];
+    const over = dataVars['--color-data-red-4'];
+    const neutral = dataVars['--color-data-neutral'];
+    expect(chart.querySelectorAll(`path[fill="${under}"]`)).toHaveLength(2);
+    expect(chart.querySelectorAll(`path[fill="${over}"]`)).toHaveLength(3);
+    const zeroLine = chart.querySelector(
+      `line[stroke="${neutral}"][stroke-dasharray]`,
+    );
+    expect(zeroLine).toBeInTheDocument();
+    expect(chart.querySelector('[aria-label="bottom axis"] line')).toBeNull();
+    const zeroLabel = screen.getByText('On budget: $0');
+    expect(zeroLabel.closest('[aria-label="left axis"]')).toBeInTheDocument();
+    expect(Number(zeroLabel.getAttribute('x'))).toBeLessThan(0);
+    expect(zeroLabel.parentElement?.style.transform).toBe(
+      `translateY(${zeroLine?.getAttribute('y1')}px)`,
+    );
+    expect(screen.getByText('Under budget')).toBeVisible();
+    expect(screen.getByText('Over budget')).toBeVisible();
+  },
+);
 
 it('keeps the eight token-backed Yellow–orange–red swatches and no Yellow–green–blue table', () => {
   const blocks = sequential.sections.flatMap(section => section.content);

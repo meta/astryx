@@ -42,16 +42,19 @@ export default function DivergingTarget() {
         xKey="department"
         height={240}
         yDomain={[-30_000, 30_000]}
-        margin={{left: 54, right: 16}}
+        margin={{left: 94, right: 16}}
         grid={<ChartGrid />}
         axes={
           <>
             <ChartAxis
               position="left"
-              formatTick={value => formatVariance(Number(value))}
+              formatTick={value =>
+                value === 0 ? 'On budget: $0' : formatVariance(Number(value))
+              }
             />
             <ChartAxis
               position="bottom"
+              showAxisLine={false}
               formatTick={value =>
                 value === 'Marketing'
                   ? 'Mktg.'
@@ -69,7 +72,7 @@ export default function DivergingTarget() {
             color: datum => (Number(datum.variance) < 0 ? under : over),
             formatValue: value => formatVariance(Number(value)),
           }),
-          referenceLine({y: 0, color: neutral, label: 'On budget: $0'}),
+          referenceLine({y: 0, color: neutral}),
         ]}
       />
       <ChartLegend
