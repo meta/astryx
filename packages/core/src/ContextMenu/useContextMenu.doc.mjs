@@ -16,6 +16,12 @@ export const docs = {
   ],
   params: [
     {
+      name: 'options',
+      type: 'UseContextMenuOptions',
+      description: "ContextMenu's menu options.",
+      required: true,
+    },
+    {
       name: 'options.items',
       type: 'ContextMenuOption[]',
       description:
@@ -25,7 +31,7 @@ export const docs = {
       name: 'options.menuContent',
       type: 'ReactNode',
       description:
-        "Custom menu content as JSX, as ContextMenu's `menuContent`: ContextMenuItem and its siblings work inside it. It renders at the menu's first open, inside the menu, with Astryx's own providers; an app's own contexts (a router, a store, a form) do not reach it.",
+        "Custom menu content as JSX, as ContextMenu's `menuContent`: ContextMenuItem and its siblings work inside it. It renders in your component's tree, so it reads your app's contexts.",
     },
     {
       name: 'options.label',
@@ -36,7 +42,7 @@ export const docs = {
       name: 'options.isDisabled',
       type: 'boolean',
       description:
-        'Keeps the menu from opening: the element then makes no request, and the browser keeps its own menu.',
+        'Keeps the menu from opening: the browser then keeps its own menu.',
     },
     {
       name: 'options.onOpenChange',
@@ -50,13 +56,85 @@ export const docs = {
       description:
         'Where the menu appears, as ContextMenu\u2019s `presentation`.',
     },
+    {
+      name: 'options.menuWidth',
+      type: 'number | string',
+      description: "The menu's width, as ContextMenu's `menuWidth`.",
+    },
+    {
+      name: 'options.size',
+      type: "'sm' | 'md' | 'lg'",
+      description: "The rows' size, as ContextMenu's `size`.",
+    },
+    {
+      name: 'options.className',
+      type: 'string',
+      description: "A class for the menu's surface, as ContextMenu's.",
+    },
+    {
+      name: 'options.style',
+      type: 'CSSProperties',
+      description: "Inline styles for the menu's surface, as ContextMenu's.",
+    },
+    {
+      name: 'options.xstyle',
+      type: 'StyleXStyles',
+      description: "StyleX styles for the menu's surface, as ContextMenu's.",
+    },
+    {
+      name: 'options.onContextMenu',
+      type: '(event: MouseEvent) => void',
+      description:
+        "Your element's own context-menu handler. It runs after the menu's, and its preventDefault does not stop the menu.",
+    },
+    {
+      name: 'options.onTouchStart',
+      type: '(event: TouchEvent) => void',
+      description:
+        "Your element's own handler. It runs after the menu's long-press detection.",
+    },
+    {
+      name: 'options.onTouchMove',
+      type: '(event: TouchEvent) => void',
+      description:
+        "Your element's own handler. It runs after the menu's long-press detection.",
+    },
+    {
+      name: 'options.onTouchEnd',
+      type: '(event: TouchEvent) => void',
+      description:
+        "Your element's own handler. It runs after the menu's long-press detection.",
+    },
+    {
+      name: 'options.onTouchCancel',
+      type: '(event: TouchEvent) => void',
+      description:
+        "Your element's own handler. It runs after the menu's long-press detection.",
+    },
   ],
   returns: [
     {
-      name: 'ref',
-      type: 'RefCallback<HTMLElement>',
+      name: 'triggerProps',
+      type: '{ref, onContextMenu, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel}',
       description:
-        'Put it on the element that owns the menu, such as a list row. The menu adds no wrapper: it renders outside the element. Only on a dialog, a popover, `<body>` or `<html>` does its container go inside the element. While attached, the element carries a touch-action mark. A new element moves the menu, and the menu goes when the element does.',
+        'Spread them on the element that owns the menu, such as a list row. The menu adds no wrapper around it. To keep your own ref too, merge the two with useMergedRefs.',
+    },
+    {
+      name: 'anchor',
+      type: 'ReactElement',
+      description:
+        "The menu's 1px anchor, which marks the point it opens at. Render it as a child of the element. It sits absolutely in the element's nearest positioned box.",
+    },
+    {
+      name: 'menu',
+      type: 'ReactNode',
+      description:
+        'The menu itself. Render it in the same component, inside or outside the element. A closed menu that never opened renders nothing.',
+    },
+    {
+      name: 'isOpen',
+      type: 'boolean',
+      description: 'Whether the menu is open.',
     },
     {
       name: 'open',
@@ -72,12 +150,12 @@ export const docs = {
   ],
   usage: {
     description:
-      'The React wrapper over `createContextMenu`: it attaches the same menu to the element its `ref` is on, and removes it when the element goes. Use it to give an element you already render, such as a list row, a context menu without wrapping it. When a wrapper element is fine, use the ContextMenu component.',
+      "ContextMenu's engine, on an element you render: ContextMenu itself is built on it. Use it to give an element you already render, such as a list row, a context menu without wrapping it. When a wrapper element is fine, use the ContextMenu component.",
     bestPractices: [
       {
         guidance: true,
         description:
-          'Read what `menuContent` needs from your app (a router, a store, a form) in the component, and pass the values in: the menu renders where those contexts do not reach. Use the ContextMenu component when its content must read them itself.',
+          "Style the element with `user-select: none` and `-webkit-touch-callout: none`, as ContextMenu's trigger is, so a long press shows no text selection or iOS callout beside the menu.",
       },
       {
         guidance: true,
@@ -86,7 +164,7 @@ export const docs = {
       },
       {
         guidance: false,
-        description: 'Attach two menus to one element.',
+        description: 'Put two menus on one element.',
       },
     ],
     accessibility: [
@@ -94,7 +172,7 @@ export const docs = {
         name: 'Keyboard and assistive technology',
         category: 'Keyboard',
         description:
-          'As createContextMenu: Shift+F10 or the context-menu key opens the menu on a focused element, focus starts on the first enabled row, the arrow keys, Home, End and typing move between rows, Escape closes it, and focus returns to the element.',
+          'As ContextMenu: Shift+F10 or the context-menu key opens the menu on a focused element, focus starts on the first enabled row, the arrow keys, Home, End and typing move between rows, Escape closes it, and focus returns to the element.',
       },
       {
         name: 'Reduce Motion',
@@ -105,7 +183,7 @@ export const docs = {
     ],
   },
   relatedComponents: ['ContextMenu', 'MoreMenu'],
-  relatedHooks: ['createContextMenu'],
+  relatedHooks: ['useLongPress'],
   importPath: '@astryxdesign/core/hooks',
   category: 'interaction',
 };
@@ -113,27 +191,46 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').HookTranslationDoc} */
 export const docsDense = {
   description:
-    "React wrapper over createContextMenu: ContextMenu's menu on an element you render, without a wrapper.",
+    "ContextMenu's engine on an element you render, without a wrapper.",
   paramDescriptions: {
+    options: "ContextMenu's menu options.",
     'options.items': "ContextMenu's rows. Give items or menuContent.",
     'options.menuContent':
-      "Custom content as JSX, rendered at the first open; an app's own contexts do not reach it.",
+      "Custom content as JSX, in your tree; it reads your app's contexts.",
     'options.label': 'Names the menu.',
     'options.isDisabled': 'Keeps it from opening.',
     'options.onOpenChange': '(isOpen) => void.',
     'options.presentation': "As ContextMenu's presentation.",
+    'options.menuWidth': "As ContextMenu's menuWidth.",
+    'options.size': "As ContextMenu's size.",
+    'options.className': "The menu surface's class.",
+    'options.style': "The menu surface's inline styles.",
+    'options.xstyle': "The menu surface's StyleX styles.",
+    'options.onContextMenu': "Your handler; runs after the menu's.",
+    'options.onTouchStart': "Your handler; runs after the menu's.",
+    'options.onTouchMove': "Your handler; runs after the menu's.",
+    'options.onTouchEnd': "Your handler; runs after the menu's.",
+    'options.onTouchCancel': "Your handler; runs after the menu's.",
   },
   returnDescriptions: {
-    ref: 'Put it on the element that owns the menu.',
+    triggerProps: 'Spread on the element that owns the menu.',
+    anchor: 'Render as a child of the element.',
+    menu: 'Render in the same component.',
+    isOpen: 'Whether the menu is open.',
     open: '(at?) => void.',
     close: '() => void.',
   },
   usage: {
     description:
-      'Attaches the same menu as createContextMenu to the element its ref is on; it goes with the element.',
+      "ContextMenu's engine: spread triggerProps on your element, render anchor inside it and menu beside it.",
     bestPractices: [
+      {
+        guidance: true,
+        description:
+          'Give the element user-select: none and -webkit-touch-callout: none.',
+      },
       {guidance: true, description: 'Keep each action reachable another way.'},
-      {guidance: false, description: 'Attach two menus to one element.'},
+      {guidance: false, description: 'Put two menus on one element.'},
     ],
   },
 };

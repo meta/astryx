@@ -2,9 +2,9 @@
 
 /**
  * @file ListItemContextMenu.test.tsx
- * @input vitest (jsdom), a List whose rows pass their ref to useContextMenu,
- *   and the same List with ContextMenu around each row
- * @output Checks a row menu on a ListItem: it attaches to the row's own `li`,
+ * @input vitest (jsdom), a List whose rows take useContextMenu's trigger
+ *   props, and the same List with ContextMenu around each row
+ * @output Checks a row menu on a ListItem: it opens from the row's own `li`,
  *   so the list keeps `ul > li` with no wrapper, and a right click opens the
  *   row's menu. The ContextMenu wrapper's `ul > div > li` is the control that
  *   shows the check finds a wrapper.
@@ -38,7 +38,18 @@ function RowWithMenu({label}: {label: string}) {
     label: `Actions for ${label}`,
     items: [{label: 'Archive'}, {label: 'Delete'}],
   });
-  return <ListItem ref={menu.ref} label={label} />;
+  return (
+    <ListItem
+      {...menu.triggerProps}
+      label={label}
+      endContent={
+        <>
+          {menu.anchor}
+          {menu.menu}
+        </>
+      }
+    />
+  );
 }
 
 function listOf(container: HTMLElement): HTMLUListElement {
@@ -50,7 +61,7 @@ function listOf(container: HTMLElement): HTMLUListElement {
 }
 
 describe('a row menu on a ListItem (useContextMenu)', () => {
-  it('attaches to the row\u2019s own li: the list keeps ul > li with no wrapper', () => {
+  it('opens from the row\u2019s own li: the list keeps ul > li with no wrapper', () => {
     const {container} = render(
       <List hasDividers>
         {LABELS.map(label => (
@@ -65,7 +76,7 @@ describe('a row menu on a ListItem (useContextMenu)', () => {
     expect(Array.from(list.children, child => child.textContent)).toEqual(
       LABELS,
     );
-    // The menus render outside the list.
+    // A closed menu renders nothing.
     expect(list.querySelector('[role="menu"]')).toBeNull();
   });
 

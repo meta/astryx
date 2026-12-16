@@ -4,50 +4,20 @@
 
 /**
  * @file contextMenuClaims.ts
- * @input Menu events, keys and touches, and ContextMenu triggers
- * @output The record of what context requests already belong to, and the
- *   check for a ContextMenu trigger inside an attached element
- * @position Internal to ContextMenu. ContextMenu and the headless menu's
- *   request path read it, so nested menus answer a request once, at the
- *   innermost.
+ * @input Menu events and touches that a context menu answers
+ * @output contextMenuClaims: the record of the requests a menu answered
+ * @position Internal to ContextMenu. Each trigger reads and writes it, so
+ *   nested menus answer a request once, at the innermost.
  */
 
-import {parentAcrossShadow} from '../utils/flatTree';
 import {sharedWeakSet} from '../utils/sharedRealm';
 
 /**
- * What context requests already belong to: each menu event, key and touch a
- * request answered, and each enabled ContextMenu trigger. The element's
- * context request (gestures/contextRequest.ts) keeps the events it answers in
- * this set, under the same key, as every copy of Core does.
+ * The menu events and touches a context menu already answered. The innermost
+ * trigger hears a request first, as it bubbles. Every copy of Core shares the
+ * set, so nested menus from two copies still answer once.
  */
 export const contextMenuClaims = sharedWeakSet<object>(
-  'gestures/context-request/answered',
+  'context-menu/claims',
   1,
 );
-
-/**
- * Whether an enabled ContextMenu trigger sits on the path from `origin` up to
- * `element`, `element` excluded. That menu is the innermost, so the request
- * is its own.
- */
-export function hasInnerContextMenuTrigger(
-  origin: unknown,
-  element: Element,
-): boolean {
-  for (
-    let node: Node | null = origin instanceof Node ? origin : null;
-    node != null && node !== element;
-    node = parentAcrossShadow(node)
-  ) {
-    if (contextMenuClaims.has(node)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/** A ContextMenu trigger's key listener: records each key as answered. */
-export function claimEvent(event: Event): void {
-  contextMenuClaims.add(event);
-}

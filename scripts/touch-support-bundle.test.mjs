@@ -328,6 +328,8 @@ const GESTURE_USERS = new Set([
   // wheels of DateInput, TimeInput and DateTimeInput also drag and tap
   // through the gesture system's pan and tap (DateInput/PickerWheel.tsx).
   'hooks: useScrollLock',
+  // ContextMenu's engine, whose touch sheet holds the page.
+  'hooks: useContextMenu',
   'AppShell',
   'BottomSheet',
   'CommandPalette',
@@ -356,9 +358,6 @@ const GESTURE_USERS = new Set([
   'hooks: usePanGesture',
   // The snap-point drag, which moves an element on that pan.
   'hooks: useDragToSnapPoints',
-  // The headless context menu: its element opens on a held finger's long
-  // press.
-  'hooks: useContextMenu',
   // Snap paging: the pager, under a finger and on a trackpad swipe. Carousel
   // imports none of it.
   'SnapPaging',

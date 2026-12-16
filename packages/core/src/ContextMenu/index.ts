@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 /**
  * @file index.ts
- * @output Exports ContextMenu, ContextMenuItem and related types, and the
- *   headless createContextMenu and useContextMenu
+ * @output Exports ContextMenu, ContextMenuItem and related types, and
+ *   useContextMenu, ContextMenu's engine
  * @position Public API entry point
  */
 
@@ -14,13 +14,6 @@ export {
   type ContextMenuSection,
   type ContextMenuOption,
 } from './ContextMenu';
-export {
-  createContextMenu,
-  type ContextMenuContentRenderer,
-  type ContextMenuController,
-  type ContextMenuPoint,
-  type CreateContextMenuOptions,
-} from './createContextMenu';
 export {
   useContextMenu,
   type UseContextMenuOptions,

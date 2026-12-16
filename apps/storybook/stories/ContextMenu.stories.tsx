@@ -1,13 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 import type {Meta, StoryObj} from '@storybook/react';
-import {useEffect, useRef, useState} from 'react';
+import {useRef, useState} from 'react';
 import {
   ContextMenu,
   ContextMenuItem,
   ContextMenuCheckboxItem,
   ContextMenuRadioGroup,
   ContextMenuRadioItem,
-  createContextMenu,
   useContextMenu,
 } from '@astryxdesign/core/ContextMenu';
 import {Button} from '@astryxdesign/core/Button';
@@ -654,19 +653,6 @@ export const BottomSheetSubmenu: Story = {
 };
 
 const headlessStyles = stylex.create({
-  list: {
-    listStyle: 'none',
-    margin: 0,
-    padding: 0,
-    maxWidth: '320px',
-  },
-  row: {
-    padding: '12px 16px',
-    borderBottomWidth: '1px',
-    borderBottomStyle: 'solid',
-    borderBottomColor: '#e5e7eb',
-    userSelect: 'none',
-  },
   listItems: {
     maxWidth: '320px',
   },
@@ -676,89 +662,7 @@ const headlessStyles = stylex.create({
   },
 });
 
-/**
- * Four rows of a list: the second carries a menu from the framework-agnostic
- * createContextMenu, the third and fourth from useContextMenu. The list keeps
- * only `li` children; the menus render outside it. The log below the list
- * records what the page saw, for the interaction tests.
- */
-function HeadlessRows() {
-  const plainRowRef = useRef<HTMLLIElement>(null);
-  const [log, setLog] = useState<ReadonlyArray<string>>([]);
-  const record = (entry: string) => setLog(entries => [...entries, entry]);
-  useEffect(() => {
-    const row = plainRowRef.current;
-    if (row == null) {
-      return;
-    }
-    const menu = createContextMenu(row, {
-      label: 'Inbox actions',
-      onOpenChange: isOpen => record(isOpen ? 'open' : 'close'),
-      items: [
-        {label: 'Archive', onClick: () => record('archive')},
-        {label: 'Delete', variant: 'destructive', onClick: () => {}},
-      ],
-    });
-    return () => menu.destroy();
-  }, []);
-  const sentMenu = useContextMenu({
-    label: 'Sent actions',
-    items: [{label: 'Forward', onClick: () => record('forward')}],
-  });
-  const archiveMenu = useContextMenu({
-    label: 'Archive actions',
-    menuContent: (
-      <ContextMenuItem label="Restore" onClick={() => record('restore')} />
-    ),
-  });
-  return (
-    <div>
-      <ul {...stylex.props(headlessStyles.list)} data-testid="headless-list">
-        <li tabIndex={0} {...stylex.props(headlessStyles.row)}>
-          Drafts
-        </li>
-        <li
-          ref={plainRowRef}
-          tabIndex={0}
-          data-testid="headless-row"
-          onClick={() => record('row-click')}
-          {...stylex.props(headlessStyles.row)}>
-          Inbox
-        </li>
-        <li
-          ref={sentMenu.ref}
-          tabIndex={0}
-          data-testid="hook-row"
-          {...stylex.props(headlessStyles.row)}>
-          Sent
-        </li>
-        <li
-          ref={archiveMenu.ref}
-          tabIndex={0}
-          data-testid="hook-content-row"
-          {...stylex.props(headlessStyles.row)}>
-          Archive
-        </li>
-      </ul>
-      <output data-testid="headless-log">{log.join(',')}</output>
-    </div>
-  );
-}
-
-export const HeadlessOnAListRow: Story = {
-  name: 'Headless / createContextMenu on a list row',
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'createContextMenu attaches ContextMenu to an element that is already on the page, here a list row, without React; useContextMenu does the same from a component. A right click, Shift+F10 or the context-menu key opens it, and so does a held finger in the document or an open shadow root.',
-      },
-    },
-  },
-  render: () => <HeadlessRows />,
-};
-
-/** A ListItem whose row menu attaches to its own `li`. */
+/** A ListItem that opens its row menu from its own `li`. */
 function RowWithMenu({label}: {label: string}) {
   const menu = useContextMenu({
     label: `Actions for ${label}`,
@@ -767,7 +671,18 @@ function RowWithMenu({label}: {label: string}) {
       {label: 'Delete', variant: 'destructive', onClick: () => {}},
     ],
   });
-  return <ListItem ref={menu.ref} label={label} />;
+  return (
+    <ListItem
+      {...menu.triggerProps}
+      label={label}
+      endContent={
+        <>
+          {menu.anchor}
+          {menu.menu}
+        </>
+      }
+    />
+  );
 }
 
 export const HeadlessOnListItems: Story = {
@@ -776,7 +691,7 @@ export const HeadlessOnListItems: Story = {
     docs: {
       description: {
         story:
-          'Each ListItem passes its ref to useContextMenu, so the menu attaches to the row itself: the list keeps `ul > li`, with no wrapper element, and its dividers. A ContextMenu around a ListItem would put a wrapper between the list and its row.',
+          'Each ListItem takes the trigger props useContextMenu returns, so the row itself opens the menu: the list keeps `ul > li`, with no wrapper element, and its dividers. A ContextMenu around a ListItem would put a wrapper between the list and its row.',
       },
     },
   },
@@ -810,11 +725,14 @@ function DialogWithMenu() {
         onClick={() => dialogRef.current?.showModal()}
       />
       <dialog
-        ref={useMergedRefs(dialogRef, menu.ref)}
+        {...menu.triggerProps}
+        ref={useMergedRefs(dialogRef, menu.triggerProps.ref)}
         aria-label="Message"
         data-testid="menu-dialog">
         <p>Right click here, or hold a finger, for the message&apos;s menu.</p>
         <Button label="Close" onClick={() => dialogRef.current?.close()} />
+        {menu.anchor}
+        {menu.menu}
       </dialog>
       <output data-testid="dialog-log">{log.join(',')}</output>
     </>
@@ -827,7 +745,7 @@ export const HeadlessOnAModalDialog: Story = {
     docs: {
       description: {
         story:
-          'A modal dialog takes the ref useContextMenu returns. A modal dialog leaves everything outside it inert, so the menu lives inside the dialog, and it takes focus and keys there.',
+          'A modal dialog takes the trigger props useContextMenu returns. A modal dialog leaves everything outside it inert, so the menu renders inside the dialog, and it takes focus and keys there.',
       },
     },
   },
@@ -843,8 +761,10 @@ function RowInsideContextMenu() {
   return (
     <ContextMenu items={[{label: 'Region action'}]} label="Region menu">
       <div {...stylex.props(headlessStyles.region)}>
-        <div ref={rowMenu.ref} tabIndex={0} data-testid="nested-row">
+        <div {...rowMenu.triggerProps} tabIndex={0} data-testid="nested-row">
           A row with its own menu
+          {rowMenu.anchor}
+          {rowMenu.menu}
         </div>
       </div>
     </ContextMenu>

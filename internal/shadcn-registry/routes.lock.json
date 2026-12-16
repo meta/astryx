@@ -3996,6 +3996,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-context-menu-inbox-rows",
+      "path": "examples/use-context-menu/inbox-rows",
+      "aliases": []
+    },
+    {
       "name": "example-use-direction-hook-usage",
       "path": "examples/use-direction/hook-usage",
       "aliases": []
@@ -4325,11 +4330,6 @@
     {
       "name": "hook-create-animator",
       "path": "hooks/create-animator",
-      "aliases": []
-    },
-    {
-      "name": "hook-create-context-menu",
-      "path": "hooks/create-context-menu",
       "aliases": []
     },
     {

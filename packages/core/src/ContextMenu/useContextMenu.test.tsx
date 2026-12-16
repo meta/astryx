@@ -3,43 +3,20 @@
 /**
  * @file useContextMenu.test.tsx
  * @input vitest (jsdom), Testing Library, useContextMenu in a component
- * @output Checks the hook over createContextMenu: it
- *   attaches to the ref'd element through the public factory, handing it a
- *   `render` for a ReactNode `menuContent` (with the caller's Core providers,
- *   and rows that keep the menu's behavior) or `items`, opens and closes from
- *   what it returns, follows `isDisabled` and `presentation`, and unmounting
- *   removes it all
+ * @output Checks the hook as ContextMenu's engine on the caller's element:
+ *   a right click, open() and close(), `isDisabled`, a swapped or removed
+ *   element, a long press, a row inside a ContextMenu, a menu rendered inside
+ *   its element, menu content that reads the caller's context, the
+ *   outside-press listener's lifetime, and server rendering
  * @position Testing for useContextMenu.tsx
  */
 
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import {use, useLayoutEffect, useRef, useState} from 'react';
-import {createPortal} from 'react-dom';
+import {act, fireEvent, render, screen} from '@testing-library/react';
+import {createContext, use, useState} from 'react';
+import {renderToString} from 'react-dom/server';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {DropdownMenuItem} from '../DropdownMenu/DropdownMenuItem';
-import {LayerContext} from '../Layer/LayerContext';
-import {useLayerDismissal} from '../Layer/useLayerDismissal';
-import * as hooks from '../hooks';
-import {createContextMenu} from './createContextMenu';
-import type * as CreateContextMenuModule from './createContextMenu';
+import {ContextMenu, ContextMenuItem} from './index';
 import {useContextMenu, type UseContextMenuOptions} from './useContextMenu';
-
-// The real factory, watched: the hook must go through it.
-vi.mock('./createContextMenu', async importOriginal => {
-  const actual = await importOriginal<typeof CreateContextMenuModule>();
-  return {...actual, createContextMenu: vi.fn(actual.createContextMenu)};
-});
-
-/** The options the public factory takes (spec:AST-107 FR8). */
-const FACTORY_OPTIONS = new Set([
-  'items',
-  'render',
-  'label',
-  'isDisabled',
-  'onOpenChange',
-  'presentation',
-]);
 
 beforeEach(() => {
   HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
@@ -51,29 +28,38 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
-let controls: {open: (at?: {x: number; y: number}) => void; close: () => void};
+let controls: {
+  open: (at?: {x: number; y: number}) => void;
+  close: () => void;
+  isOpen: boolean;
+};
 
 function Row(props: UseContextMenuOptions) {
   const menu = useContextMenu(props);
   controls = menu;
   return (
-    <ul>
-      <li ref={menu.ref} tabIndex={0}>
-        Inbox
-      </li>
-    </ul>
+    <>
+      <ul>
+        <li {...menu.triggerProps} tabIndex={0} data-testid="row">
+          Inbox
+          {menu.anchor}
+        </li>
+      </ul>
+      {menu.menu}
+    </>
   );
 }
 
-function rightClick(target: Element): MouseEvent {
+function rightClick(target: Element, x = 30, y = 40): MouseEvent {
   const event = new MouseEvent('contextmenu', {
     bubbles: true,
     cancelable: true,
-    clientX: 30,
-    clientY: 40,
+    clientX: x,
+    clientY: y,
     button: 2,
   });
   act(() => {
@@ -82,327 +68,273 @@ function rightClick(target: Element): MouseEvent {
   return event;
 }
 
-const menu = () => document.querySelector<HTMLElement>('[role="menu"]');
-/** Whether the menu's popover is showing (the popover mocks above). */
-const isOpen = () =>
-  menu()?.closest('[popover]')?.hasAttribute('popover-open') === true;
+const menuNamed = (name: string) =>
+  document.querySelector<HTMLElement>(`[role="menu"][aria-label="${name}"]`);
+/** Whether the named menu's popover is showing (the popover mocks above). */
+const isShowing = (name: string) =>
+  menuNamed(name)?.closest('[popover]')?.hasAttribute('popover-open') === true;
 
-/** A layer inside the menu's content, portaled outside the menu's DOM. */
-function NestedDismissibleLayer({onDismiss}: {onDismiss: () => void}) {
-  const [isLayerOpen, setIsLayerOpen] = useState(true);
-  const containerRef = useRef<HTMLButtonElement>(null);
-  useLayerDismissal({
-    isActive: isLayerOpen,
-    onDismiss: () => {
-      setIsLayerOpen(false);
-      onDismiss();
-    },
-    getContainer: () => containerRef.current,
-  });
-  // Only the layer depth inside the menu can rank it above the menu.
-  return isLayerOpen
-    ? createPortal(
-        <button ref={containerRef} type="button">
-          Nested layer
-        </button>,
-        document.body,
-      )
-    : null;
+const AccountContext = createContext('none');
+AccountContext.displayName = 'AccountContext';
+
+function Swap() {
+  const [isFirst, setIsFirst] = useState(true);
+  const menu = useContextMenu({label: 'Swap', items: [{label: 'A'}]});
+  return (
+    <>
+      <button type="button" onClick={() => setIsFirst(false)}>
+        swap
+      </button>
+      {isFirst ? (
+        <div key="first" {...menu.triggerProps} data-testid="first">
+          First
+          {menu.anchor}
+        </div>
+      ) : (
+        <div key="second" {...menu.triggerProps} data-testid="second">
+          Second
+          {menu.anchor}
+        </div>
+      )}
+      {menu.menu}
+    </>
+  );
 }
 
-function Probe() {
-  return use(LayerContext) != null ? <span data-testid="bridged" /> : null;
+function Removable() {
+  const [isShown, setIsShown] = useState(true);
+  const menu = useContextMenu({label: 'Gone', items: [{label: 'A'}]});
+  controls = menu;
+  return (
+    <>
+      <button type="button" onClick={() => setIsShown(false)}>
+        remove
+      </button>
+      {isShown && (
+        <div {...menu.triggerProps}>
+          Row
+          {menu.anchor}
+        </div>
+      )}
+      {menu.menu}
+    </>
+  );
+}
+
+function RowInRegion() {
+  const menu = useContextMenu({label: 'Row', items: [{label: 'A'}]});
+  return (
+    <ContextMenu label="Region" items={[{label: 'B'}]}>
+      <p data-testid="region-text">Region</p>
+      <div {...menu.triggerProps} data-testid="row">
+        Row
+        {menu.anchor}
+      </div>
+      {menu.menu}
+    </ContextMenu>
+  );
+}
+
+function Inside() {
+  const menu = useContextMenu({label: 'Inside', items: [{label: 'A'}]});
+  return (
+    <div {...menu.triggerProps} data-testid="row">
+      Row
+      {menu.anchor}
+      {menu.menu}
+    </div>
+  );
+}
+
+function AccountItem() {
+  return <ContextMenuItem label={`Signed in as ${use(AccountContext)}`} />;
+}
+
+function WithContent() {
+  const menu = useContextMenu({
+    label: 'Content',
+    menuContent: <AccountItem />,
+  });
+  return (
+    <div {...menu.triggerProps} data-testid="row">
+      Row
+      {menu.anchor}
+      {menu.menu}
+    </div>
+  );
+}
+
+function Server() {
+  const menu = useContextMenu({label: 'Server', items: [{label: 'A'}]});
+  return (
+    <div {...menu.triggerProps}>
+      Row
+      {menu.anchor}
+      {menu.menu}
+    </div>
+  );
 }
 
 describe('useContextMenu', () => {
-  it('opens on a right click on its element, and a choice runs and closes the menu', async () => {
-    const onArchive = vi.fn();
-    render(<Row items={[{label: 'Archive', onClick: onArchive}]} />);
-    rightClick(screen.getByText('Inbox'));
-    await userEvent
-      .setup()
-      .click(screen.getByRole('menuitem', {name: 'Archive', hidden: true}));
-    expect(onArchive).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(isOpen()).toBe(false));
-  });
-
-  it('keeps the list valid: the menu is not inserted into it', () => {
-    render(<Row items={[{label: 'Archive'}]} />);
-    rightClick(screen.getByText('Inbox'));
-    const list = document.querySelector('ul');
-    expect(
-      Array.from(list?.children ?? []).map(child => child.localName),
-    ).toEqual(['li']);
-    expect(list?.querySelector('[role="menu"]')).toBeNull();
-  });
-
-  it("renders a ReactNode menuContent with the caller's Core providers", () => {
-    render(
-      <LayerContext value={{} as never}>
-        <Row
-          menuContent={
-            <div role="menuitem" tabIndex={-1}>
-              Custom <Probe />
-            </div>
-          }
-        />
-      </LayerContext>,
-    );
-    rightClick(screen.getByText('Inbox'));
-    expect(
-      screen.getByRole('menuitem', {name: 'Custom', hidden: true}),
-    ).not.toBeNull();
-    expect(screen.queryByTestId('bridged')).not.toBeNull();
-  });
-
-  it('renders menuContent at the first open, not at attach: a list of rows renders none until one opens, and a reopen renders it no more', () => {
-    let renders = 0;
-    function Content() {
-      useLayoutEffect(() => {
-        renders += 1;
-      }, []);
-      return <DropdownMenuItem label="Archive" />;
-    }
-    const menus: {close: () => void}[] = [];
-    function MenuRow({label}: {label: string}) {
-      const menu = useContextMenu({menuContent: <Content />});
-      menus.push(menu);
-      return (
-        <li ref={menu.ref} tabIndex={0}>
-          {label}
-        </li>
-      );
-    }
-    render(
-      <ul>
-        {['Inbox', 'Sent', 'Drafts', 'Spam', 'Trash'].map(label => (
-          <MenuRow key={label} label={label} />
-        ))}
-      </ul>,
-    );
-    expect(renders).toBe(0);
-    rightClick(screen.getByText('Inbox'));
-    expect(isOpen()).toBe(true);
-    expect(renders).toBe(1);
-    act(() => {
-      menus[0].close();
-    });
-    rightClick(screen.getByText('Inbox'));
-    expect(isOpen()).toBe(true);
-    expect(renders).toBe(1);
-  });
-
-  it('hands the public createContextMenu a `render` for menuContent, and nothing else (spec:AST-107 FR8, FR6)', () => {
-    vi.mocked(createContextMenu).mockClear();
-    render(
-      <Row
-        label="Inbox actions"
-        menuContent={
-          <div role="menuitem" tabIndex={-1}>
-            Custom
-          </div>
-        }
-      />,
-    );
-    expect(vi.mocked(createContextMenu)).toHaveBeenCalledTimes(1);
-    const [element, options] = vi.mocked(createContextMenu).mock.calls[0] ?? [];
-    expect(element).toBe(screen.getByText('Inbox'));
-    expect(
-      Object.keys(options ?? {}).filter(key => !FACTORY_OPTIONS.has(key)),
-    ).toEqual([]);
-    expect(typeof options?.render).toBe('function');
-    expect(options?.items).toBeUndefined();
-    expect(options?.label).toBe('Inbox actions');
-  });
-
-  it('passes `presentation` to the factory, as ContextMenu does', () => {
-    vi.mocked(createContextMenu).mockClear();
-    render(<Row presentation="popover" items={[{label: 'Archive'}]} />);
-    expect(vi.mocked(createContextMenu).mock.calls[0]?.[1]).toMatchObject({
-      presentation: 'popover',
-    });
-  });
-
-  it("a DropdownMenuItem in menuContent keeps the menu's behavior: choosing it closes the menu", async () => {
+  it('opens on a right click on its element, and a choice runs and closes the menu', () => {
     const onArchive = vi.fn();
     render(
-      <Row
-        menuContent={<DropdownMenuItem label="Archive" onClick={onArchive} />}
-      />,
+      <Row label="Row" items={[{label: 'Archive', onClick: onArchive}]} />,
     );
-    rightClick(screen.getByText('Inbox'));
-    expect(isOpen()).toBe(true);
-    await waitFor(() =>
-      expect(document.activeElement).toBe(
-        screen.getByRole('menuitem', {name: 'Archive', hidden: true}),
-      ),
+    const event = rightClick(screen.getByTestId('row'));
+    expect(event.defaultPrevented).toBe(true);
+    expect(isShowing('Row')).toBe(true);
+    expect(controls.isOpen).toBe(true);
+    fireEvent.click(
+      screen.getByRole('menuitem', {name: 'Archive', hidden: true}),
     );
-    // A key chooses the row: jsdom's pointer click lands on a row the close
-    // has already taken out of the page, which no browser does (the browser
-    // check is the interaction spec's).
-    await userEvent.setup().keyboard('{Enter}');
     expect(onArchive).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(isOpen()).toBe(false));
+    expect(isShowing('Row')).toBe(false);
   });
 
-  it('a layer inside menuContent takes Escape before the menu, as in ContextMenu', () => {
-    const onNestedDismiss = vi.fn();
-    render(
-      <Row
-        menuContent={<NestedDismissibleLayer onDismiss={onNestedDismiss} />}
-      />,
-    );
-    rightClick(screen.getByText('Inbox'));
-    expect(isOpen()).toBe(true);
-    const nested = screen.getByRole('button', {
-      name: 'Nested layer',
-      hidden: true,
-    });
-    nested.focus();
-    fireEvent.keyDown(nested, {key: 'Escape'});
-    expect(onNestedDismiss).toHaveBeenCalledOnce();
-    expect(isOpen()).toBe(true);
-    fireEvent.keyDown(document, {key: 'Escape'});
-    expect(isOpen()).toBe(false);
+  it('puts nothing between its element and the element’s parent', () => {
+    const {container} = render(<Row label="Row" items={[{label: 'A'}]} />);
+    const list = container.querySelector('ul');
+    expect(list?.firstElementChild?.tagName).toBe('LI');
+    expect(list?.firstElementChild?.textContent).toBe('Inbox');
   });
 
-  it('open() and close() drive the menu', () => {
-    const onOpenChange = vi.fn();
-    render(<Row onOpenChange={onOpenChange} items={[{label: 'Archive'}]} />);
-    act(() => {
-      controls.open({x: 10, y: 10});
-    });
-    expect(isOpen()).toBe(true);
-    act(() => {
-      controls.close();
-    });
-    expect(isOpen()).toBe(false);
-    expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+  it('open() opens the menu, at a point or at the element, and close() closes it', () => {
+    render(<Row label="Row" items={[{label: 'A'}]} />);
+    act(() => controls.open({x: 12, y: 14}));
+    expect(isShowing('Row')).toBe(true);
+    act(() => controls.close());
+    expect(isShowing('Row')).toBe(false);
+    act(() => controls.open());
+    expect(isShowing('Row')).toBe(true);
   });
 
-  it('follows isDisabled: the browser keeps its menu while disabled', () => {
-    const view = render(<Row isDisabled items={[{label: 'Archive'}]} />);
-    expect(rightClick(screen.getByText('Inbox')).defaultPrevented).toBe(false);
-    expect(isOpen()).toBe(false);
-    view.rerender(<Row items={[{label: 'Archive'}]} />);
-    expect(rightClick(screen.getByText('Inbox')).defaultPrevented).toBe(true);
-    expect(isOpen()).toBe(true);
+  it('a disabled menu opens neither from a right click nor from open()', () => {
+    render(<Row label="Row" isDisabled items={[{label: 'A'}]} />);
+    const event = rightClick(screen.getByTestId('row'));
+    expect(event.defaultPrevented).toBe(false);
+    act(() => controls.open());
+    expect(isShowing('Row')).toBe(false);
   });
 
-  it('unmounting removes the menu and everything it added', () => {
-    const view = render(<Row items={[{label: 'Archive'}]} />);
-    const element = screen.getByText('Inbox');
-    rightClick(element);
-    view.unmount();
-    expect(isOpen()).toBe(false);
-    expect(document.querySelector('[role="menu"]')).toBeNull();
-    expect(rightClick(element).defaultPrevented).toBe(false);
-  });
-});
-
-describe('useContextMenu: its element and its React roots', () => {
-  it('is exported from the hooks entry point, as AST-107 imports it (spec:AST-107 FR6)', () => {
-    expect(hooks.useContextMenu).toBe(useContextMenu);
+  it('follows its element: a swapped element opens the menu, the old one no longer does', () => {
+    render(<Swap />);
+    const first = screen.getByTestId('first');
+    fireEvent.click(screen.getByRole('button', {name: 'swap'}));
+    expect(rightClick(first).defaultPrevented).toBe(false);
+    expect(isShowing('Swap')).toBe(false);
+    rightClick(screen.getByTestId('second'));
+    expect(isShowing('Swap')).toBe(true);
   });
 
-  it('attaches to the element its ref is on now, when that element changes, and leaves the old one', () => {
-    function Switching({which}: {which: 'a' | 'b'}) {
-      const menu = useContextMenu({
-        items: [{label: 'Rename'}],
-        label: 'Row actions',
-      });
-      return (
-        <ul>
-          {which === 'a' ? (
-            <li key="a" ref={menu.ref} tabIndex={0} data-testid="row-a">
-              A
-            </li>
-          ) : (
-            <li key="b" ref={menu.ref} tabIndex={0} data-testid="row-b">
-              B
-            </li>
-          )}
-        </ul>
-      );
-    }
-    const view = render(<Switching which="a" />);
-    const rowA = screen.getByTestId('row-a');
-    view.rerender(<Switching which="b" />);
-    expect(rightClick(rowA).defaultPrevented).toBe(false);
-    const request = rightClick(screen.getByTestId('row-b'));
-    expect(request.defaultPrevented).toBe(true);
-    expect(isOpen()).toBe(true);
-    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);
+  it('an element removed while the menu is closed leaves open() a no-op', () => {
+    render(<Removable />);
+    fireEvent.click(screen.getByRole('button', {name: 'remove'}));
+    expect(() => act(() => controls.open())).not.toThrow();
+    expect(isShowing('Gone')).toBe(false);
   });
 
-  it('attaches when its element first renders, after the component mounted', () => {
-    function Later({isShown}: {isShown: boolean}) {
-      const menu = useContextMenu({
-        items: [{label: 'Rename'}],
-        label: 'Row actions',
-      });
-      return (
-        <ul>
-          {isShown ? (
-            <li ref={menu.ref} tabIndex={0} data-testid="row">
-              Row
-            </li>
-          ) : null}
-        </ul>
-      );
-    }
-    const view = render(<Later isShown={false} />);
-    expect(document.querySelector('[role="menu"]')).toBeNull();
-    view.rerender(<Later isShown />);
-    expect(rightClick(screen.getByTestId('row')).defaultPrevented).toBe(true);
-    expect(isOpen()).toBe(true);
-  });
-
-  it('detaches when its element leaves while the component stays: the menu and its listeners go', () => {
-    function Leaving({isShown}: {isShown: boolean}) {
-      const menu = useContextMenu({
-        items: [{label: 'Rename'}],
-        label: 'Row actions',
-      });
-      return (
-        <ul>
-          {isShown ? (
-            <li ref={menu.ref} tabIndex={0} data-testid="row">
-              Row
-            </li>
-          ) : null}
-        </ul>
-      );
-    }
-    const view = render(<Leaving isShown />);
+  it('opens on a finger held still on its element', () => {
+    vi.useFakeTimers();
+    render(<Row label="Row" items={[{label: 'A'}]} />);
     const row = screen.getByTestId('row');
-    rightClick(row);
-    expect(isOpen()).toBe(true);
-    view.rerender(<Leaving isShown={false} />);
-    expect(document.querySelector('[role="menu"]')).toBeNull();
-    expect(rightClick(row).defaultPrevented).toBe(false);
+    fireEvent.touchStart(row, {touches: [{clientX: 20, clientY: 20}]});
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(isShowing('Row')).toBe(true);
   });
 
-  it('unmounting leaves React no root to unmount during its own commit, so it logs no error', () => {
-    const errors = vi.spyOn(console, 'error');
-    try {
-      const view = render(
-        <Row
-          label="Inbox actions"
-          menuContent={<DropdownMenuItem label="Restore" />}
-        />,
-      );
-      rightClick(screen.getByText('Inbox'));
-      expect(isOpen()).toBe(true);
-      view.unmount();
-      const messages = errors.mock.calls.map(call => String(call[0]));
-      expect(
-        messages.filter(message =>
-          message.includes('synchronously unmount a root'),
-        ),
-      ).toEqual([]);
-    } finally {
-      errors.mockRestore();
-    }
+  it('a row inside a ContextMenu opens only its own menu; the rest of the region opens the region’s', () => {
+    render(<RowInRegion />);
+    rightClick(screen.getByTestId('row'));
+    expect(isShowing('Row')).toBe(true);
+    expect(isShowing('Region')).toBe(false);
+    rightClick(screen.getByTestId('region-text'));
+    expect(isShowing('Region')).toBe(true);
+  });
+
+  it('a ContextMenu inside another opens only the inner menu on a right click inside it', () => {
+    render(
+      <ContextMenu label="Outer" items={[{label: 'B'}]}>
+        <p data-testid="outer-text">Outer</p>
+        <ContextMenu label="Inner" items={[{label: 'A'}]} data-testid="inner">
+          Inner
+        </ContextMenu>
+      </ContextMenu>,
+    );
+    rightClick(screen.getByTestId('inner'));
+    expect(isShowing('Inner')).toBe(true);
+    expect(isShowing('Outer')).toBe(false);
+    rightClick(screen.getByTestId('outer-text'));
+    expect(isShowing('Outer')).toBe(true);
+  });
+
+  it('a held finger on a row inside a ContextMenu opens only the row’s menu', () => {
+    vi.useFakeTimers();
+    render(<RowInRegion />);
+    fireEvent.touchStart(screen.getByTestId('row'), {
+      touches: [{clientX: 20, clientY: 20}],
+    });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(isShowing('Row')).toBe(true);
+    expect(isShowing('Region')).toBe(false);
+  });
+
+  it('a right click inside a menu rendered inside its element neither moves nor reopens it', () => {
+    render(<Inside />);
+    const row = screen.getByTestId('row');
+    // A box the anchor's point can move inside.
+    row.getBoundingClientRect = () => new DOMRect(0, 0, 500, 500);
+    rightClick(row);
+    const anchor = row.querySelector<HTMLElement>(':scope > span[aria-hidden]');
+    const placed = anchor?.style.left;
+    const item = screen.getByRole('menuitem', {name: 'A', hidden: true});
+    rightClick(item, 300, 300);
+    expect(placed).toBe('30px');
+    expect(anchor?.style.left).toBe(placed);
+    expect(isShowing('Inside')).toBe(true);
+  });
+
+  it('renders its menu content in the caller’s tree, so the content reads the caller’s context', () => {
+    render(
+      <AccountContext value="ada">
+        <WithContent />
+      </AccountContext>,
+    );
+    rightClick(screen.getByTestId('row'));
+    expect(
+      screen.getByRole('menuitem', {name: 'Signed in as ada', hidden: true}),
+    ).toBeTruthy();
+  });
+
+  it('listens for a press outside only while the menu is open, and stops when the element unmounts', () => {
+    const add = vi.spyOn(document, 'addEventListener');
+    const remove = vi.spyOn(document, 'removeEventListener');
+    const mousedowns = (spy: typeof add) =>
+      spy.mock.calls.filter(([type]) => type === 'mousedown').length;
+    const {unmount} = render(<Row label="Row" items={[{label: 'A'}]} />);
+    const addsClosed = mousedowns(add);
+    rightClick(screen.getByTestId('row'));
+    expect(mousedowns(add)).toBe(addsClosed + 1);
+    // A press outside closes the menu and drops its listener.
+    const removesOpen = mousedowns(remove);
+    act(() => {
+      document.body.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
+    });
+    expect(isShowing('Row')).toBe(false);
+    expect(mousedowns(remove)).toBe(removesOpen + 1);
+    rightClick(screen.getByTestId('row'));
+    const removesBefore = mousedowns(remove);
+    unmount();
+    expect(mousedowns(remove)).toBe(removesBefore + 1);
+  });
+
+  it('renders on the server with its menu closed', () => {
+    const html = renderToString(<Server />);
+    expect(html).toContain('Row');
+    expect(html).not.toContain('role="menu"');
   });
 });
