@@ -175,6 +175,14 @@ describe('route resolution', () => {
     expect(overviewLinks?.items).toEqual(
       subpages.map(([slug, title]) => `[${title}](/docs/${slug})`),
     );
+    const choiceExamples = root?.sections
+      .find(section => section.id === 'match-the-data-to-a-chart-type')
+      ?.content.find(block => block.type === 'table');
+    expect(choiceExamples?.rows).toContainEqual([
+      'Exact values to look up',
+      '`Table`',
+    ]);
+    expect(linkifyCode('Table')).toBe('/components/Table');
     const choose = root?.sections.find(
       section => section.id === 'choose-a-chart',
     );

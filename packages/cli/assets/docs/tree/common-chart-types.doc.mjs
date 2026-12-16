@@ -43,7 +43,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Follow the [bar styling guidance](/docs/visualization-styling?tab=guidelines#chart-styling-chart-marks) for bar color and corners. Choose shades with enough contrast against the chart surface in both modes. When touching segments are hard to distinguish, add a clear boundary or show their values in text.',
+          text: 'Follow the **bar styling guidance** (see {@link generic:chart-color-guidance}) for bar color and corners. Choose shades with enough contrast against the chart surface in both modes. When touching segments are hard to distinguish, add a clear boundary or show their values in text.',
         },
         {
           type: 'code',
@@ -130,7 +130,7 @@ export const docs = {
             'Combine grouping and stacking when a stacked or a grouped chart alone answers the question. Combining both makes a dense chart. Use the simpler chart instead.',
             'Use bars to show a trend over many ordered points, such as daily values for a year. Bars break a continuous trend into separate lengths. Use a [line chart](#line-charts) instead.',
             "Use bars to show the relationship between two measures. A bar shows one measure per category, so it can't place a record by two values. Use a [scatter chart](#scatter-charts) instead.",
-            'Use a bar chart when readers need exact values. A table makes each value easy to find. Use a [table](/components/Table) instead.',
+            'Use a bar chart when readers need exact values. A table makes each value easy to find. Use `Table` instead.',
           ],
         },
       ],
@@ -189,7 +189,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use the [area styling guidance](/docs/visualization-styling?tab=guidelines#chart-styling-chart-marks) to choose the fill opacity and top-edge outline.',
+          text: 'Use the **area styling guidance** (see {@link generic:chart-color-guidance}) to choose the fill opacity and top-edge outline.',
         },
         {
           type: 'code',
@@ -260,7 +260,7 @@ export const docs = {
           type: 'list',
           style: 'dont',
           items: [
-            'Put two measures with different units on one y-axis, or add a second y-axis for them. A second y-axis invites readers to compare heights that have no common scale. Instead, [align two charts on the same x-axis](/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts).',
+            'Put two measures with different units on one y-axis, or add a second y-axis for them. A second y-axis invites readers to compare heights that have no common scale. Instead, **align two charts on the same x-axis** (see {@link generic:layout-and-interactions-about}).',
           ],
         },
         {

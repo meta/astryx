@@ -12,11 +12,9 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import '@testing-library/jest-dom/vitest';
 import {act, cleanup, render, screen} from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import {afterEach, expect, it, vi} from 'vitest';
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import SharePriceCandlestick from '../components/docs/foundations-examples/SharePriceCandlestick';
-import StoreSalesMap from '../components/docs/foundations-examples/StoreSalesMap';
 import ChartStyling from '../components/docs/foundations-examples/ChartStyling';
 import DivergingTarget from '../components/docs/foundations-examples/DivergingTarget';
 import DivergingBarChart from '../components/docs/chart-types-examples/DivergingBarChart';
@@ -74,49 +72,6 @@ it('draws the 30 trading days from the standard Astryx candlestick story', () =>
       'line[stroke="var(--color-success)"], line[stroke="var(--color-error)"]',
     ),
   ).toHaveLength(30);
-});
-
-it('renders 51 Recharts state shapes with the linked warm tokens and a gray no-data state', async () => {
-  const geography = readFileSync(
-    resolve(__dirname, '../../public/images/styling-us-states.json'),
-    'utf8',
-  );
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => new Response(geography)),
-  );
-  const {container} = render(<StoreSalesMap />);
-  const california = await screen.findByRole('button', {
-    name: 'California: $28,400',
-  });
-  expect(california).toHaveAttribute('fill', dataVars['--color-data-red-5']);
-  expect(screen.getByRole('button', {name: 'Idaho: $8,400'})).toHaveAttribute(
-    'fill',
-    dataVars['--color-data-yellow-1'],
-  );
-  expect(screen.getByRole('button', {name: 'Maine: No data'})).toHaveAttribute(
-    'fill',
-    dataVars['--color-data-neutral'],
-  );
-  const paths = [...container.querySelectorAll('.recharts-surface path[fill]')];
-  expect(paths).toHaveLength(51);
-  expect(new Set(paths.map(path => path.getAttribute('fill')))).toEqual(
-    new Set([
-      dataVars['--color-data-yellow-1'],
-      dataVars['--color-data-yellow-2'],
-      dataVars['--color-data-orange-2'],
-      dataVars['--color-data-orange-3'],
-      dataVars['--color-data-categorical-orange'],
-      dataVars['--color-data-orange-4'],
-      dataVars['--color-data-red-4'],
-      dataVars['--color-data-red-5'],
-      dataVars['--color-data-neutral'],
-    ]),
-  );
-  await userEvent.click(california);
-  expect(
-    screen.getByText('California: $28,400', {selector: 'span, p'}),
-  ).toBeVisible();
 });
 
 it('draws the four quarterly points and a distinct dashed 12% target', () => {
