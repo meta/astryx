@@ -161,6 +161,12 @@ export const docs = {
         'How the x value reads in the tooltip heading and the data table row headers. It receives each x value, null and undefined included, with the provider locale and calendar, so a built-in formatter such as monthYear needs no wrapper. A null or undefined result reads "No data". useChart() exposes it to a directly composed ChartTooltip. Axis ticks use ChartAxis formatTick instead.',
     },
     {
+      name: 'xLabel',
+      type: 'string',
+      description:
+        'Display name for the x field in the chart accessible name and the hidden data-table header. Defaults to the xKey.',
+    },
+    {
       name: 'series',
       type: 'SeriesDef[]',
       description:
