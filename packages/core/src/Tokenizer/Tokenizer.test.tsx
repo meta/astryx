@@ -1782,6 +1782,100 @@ describe('Tokenizer', () => {
     });
   });
 
+  describe('commit on blur', () => {
+    it('commits pending free text once and clears the query without taking back focus', async () => {
+      const onChange = vi.fn();
+      const onChangeQuery = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <>
+          <Tokenizer
+            label="Locations"
+            value={[]}
+            searchSource={userSource}
+            onChange={onChange}
+            onChangeQuery={onChangeQuery}
+            hasCreate
+            hasCommitOnBlur
+            presentation="popover"
+          />
+          <button type="button">Apply filters</button>
+        </>,
+      );
+      const input = screen.getByRole('combobox');
+      await user.type(input, 'Unknown location');
+      await user.tab();
+      const item = {id: 'Unknown location', label: 'Unknown location'};
+      expect(onChange).toHaveBeenCalledExactlyOnceWith([item], {
+        type: 'create',
+        item,
+      });
+      expect(onChangeQuery).toHaveBeenLastCalledWith('');
+      expect(input).toHaveValue('');
+      expect(screen.getByRole('button', {name: 'Apply filters'})).toHaveFocus();
+    });
+
+    it.each([false, true])(
+      'leaves the draft uncommitted without both options (hasCreate=%s)',
+      async hasCreate => {
+        const onChange = vi.fn();
+        const user = userEvent.setup();
+        render(
+          <>
+            <Tokenizer
+              label="Locations"
+              value={[]}
+              searchSource={userSource}
+              onChange={onChange}
+              hasCreate={hasCreate}
+              hasCommitOnBlur={!hasCreate}
+              presentation="popover"
+            />
+            <button type="button">Apply filters</button>
+          </>,
+        );
+        const input = screen.getByRole('combobox');
+        await user.type(input, 'Unknown location');
+        await user.tab();
+        expect(onChange).not.toHaveBeenCalled();
+      },
+    );
+
+    it('commits the active current result instead of a new free-text item', async () => {
+      const onChange = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <>
+          <Tokenizer
+            label="Members"
+            value={[]}
+            searchSource={userSource}
+            onChange={onChange}
+            hasCreate
+            hasCommitOnBlur
+            debounceMs={0}
+            presentation="popover"
+          />
+          <button type="button">Apply filters</button>
+        </>,
+      );
+      const input = screen.getByRole('combobox');
+      await user.type(input, 'Ali');
+      const option = await screen.findByText('Alice');
+      expect(input).toHaveAttribute(
+        'aria-activedescendant',
+        option.closest('[role="option"]')?.id,
+      );
+      fireEvent.blur(input, {
+        relatedTarget: screen.getByRole('button', {name: 'Apply filters'}),
+      });
+      expect(onChange).toHaveBeenCalledExactlyOnceWith([users[0]], {
+        type: 'add',
+        item: users[0],
+      });
+    });
+  });
+
   describe('popover after selection', () => {
     it('does not show an empty popover after selecting an item with hasEntriesOnFocus', async () => {
       const onChange = vi.fn();

@@ -338,6 +338,12 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
    * @default false
    */
   hasCreate?: boolean;
+  /**
+   * With `hasCreate`, commit the active result or the typed text when focus
+   * leaves the inline field. The bottom sheet still commits only on Save.
+   * @default false
+   */
+  hasCommitOnBlur?: boolean;
   /** Query change callback. */
   onChangeQuery?: (query: string) => void;
   /** Fires when focus enters the tokenizer from outside. */
@@ -1033,6 +1039,7 @@ export function Tokenizer<T extends SearchableItem>({
   tokenOverflowBehavior = 'none',
   debounceMs,
   hasCreate = false,
+  hasCommitOnBlur = false,
   onChangeQuery,
   onFocus,
   onBlur,
@@ -1601,6 +1608,7 @@ export function Tokenizer<T extends SearchableItem>({
         // Focus left the field: no hand-off is owed any more.
         isFocusPendingHandOffRef.current = false;
         setIsFocusedWithin(false);
+        baseHandleRef.current?.__commitOnFieldExit?.(e.relatedTarget);
         onBlur?.(e);
         if (isLayerMode) {
           layer.hide();
@@ -2127,6 +2135,9 @@ export function Tokenizer<T extends SearchableItem>({
                       localStatus?.type === 'error' || rest['aria-invalid']
                     }
                     __queryEntries={createEntries}
+                    __commitOnBlur={
+                      hasCreate && hasCommitOnBlur ? handleAdd : undefined
+                    }
                     debounceMs={debounceMs}
                     onKeyDown={handleKeyDown}
                     anchorRef={wrapperRef}

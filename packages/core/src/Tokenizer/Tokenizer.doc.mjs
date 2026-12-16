@@ -210,6 +210,13 @@ export const docs = {
       default: 'false',
     },
     {
+      name: 'hasCommitOnBlur',
+      type: 'boolean',
+      description:
+        'When hasCreate is on, commit the active result or the trimmed input text when focus leaves the inline field. A successful commit clears the input without moving focus back. The bottom sheet still commits on Save.',
+      default: 'false',
+    },
+    {
       name: 'onChangeQuery',
       type: '(query: string) => void',
       description: 'Callback fired when the search query text changes.',

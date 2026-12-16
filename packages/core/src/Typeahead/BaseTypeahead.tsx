@@ -150,6 +150,8 @@ export interface BaseTypeaheadHandle {
   open(): void;
   /** Closes the menu. */
   close(): void;
+  /** @internal Finish a Tokenizer draft on genuine focus exit. */
+  __commitOnFieldExit?(relatedTarget: EventTarget | null): void;
 }
 
 export interface BaseTypeaheadProps<T extends SearchableItem> extends Omit<
@@ -292,6 +294,8 @@ export interface BaseTypeaheadProps<T extends SearchableItem> extends Omit<
    * @internal
    */
   __queryEntries?: (query: string, results: T[]) => T[];
+  /** @internal Return whether an inline draft was accepted. */
+  __commitOnBlur?: (item: T) => boolean;
 
   /**
    * Debounce delay in ms before triggering search after typing.
@@ -629,6 +633,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   menu,
   handleRef,
   __queryEntries,
+  __commitOnBlur,
   inputId: externalInputId,
   ariaDescribedBy,
   ariaLabelledBy,
@@ -2176,8 +2181,56 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       close() {
         popover.hide();
       },
+      __commitOnFieldExit(relatedTarget) {
+        if (__commitOnBlur == null || isDisabled || isDialogMenu) {
+          return;
+        }
+        const draft = queryRef.current;
+        const anchor = anchorRef?.current ?? fallbackAnchorRef.current;
+        if (
+          !draft.trim() ||
+          isFocusInsideOwnedLayer(relatedTarget, anchor, popover.id)
+        ) {
+          return;
+        }
+        // Only an active result for this query may win over creating the text.
+        const active =
+          listQueryRef.current === draft &&
+          resultsGenRef.current === searchGenRef.current &&
+          resultsGenRef.current >= sourceGenRef.current
+            ? displayedResults[highlightedIndex]
+            : undefined;
+        const choice = active ?? __queryEntries?.(draft, [])[0];
+        if (choice == null || !__commitOnBlur(choice)) {
+          return;
+        }
+        // Do not use handleSelect(): focus is already moving out of the field.
+        dismiss();
+        searchGenRef.current++;
+        queryRef.current = '';
+        listQueryRef.current = null;
+        droppedQueryRef.current = null;
+        setQuery('');
+        replaceResults([]);
+        setHighlightedIndex(-1);
+        setHasSearched(false);
+        onChangeQuery?.('');
+      },
     }),
-    [popover, pressedOpenerRef],
+    [
+      popover,
+      pressedOpenerRef,
+      __commitOnBlur,
+      isDisabled,
+      isDialogMenu,
+      anchorRef,
+      displayedResults,
+      highlightedIndex,
+      __queryEntries,
+      dismiss,
+      replaceResults,
+      onChangeQuery,
+    ],
   );
 
   const handledOpenRequestRef = useRef(openRequest);
