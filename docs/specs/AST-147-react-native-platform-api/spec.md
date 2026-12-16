@@ -37,9 +37,8 @@ that builds on this one.
 - How native code registers, crosses the boundary, and sits beside an app's
   native code: `spec:AST-140/FR1` to `spec:AST-140/FR9` and
   `spec:AST-140/FR11`.
-- Equivalent internal implementations remain valid when they satisfy this
-  contract.
-- Internal modules, files, function names, algorithms, data structures, storage
+- Equivalent implementations remain valid when they satisfy this contract.
+- Modules, files, function names, algorithms, data structures, storage
   layouts, manifests, journals, locks, transaction protocols, and CI job/workflow
   topology belong in architecture or implementation unless callers or
   interoperating systems intentionally depend on that exact mechanism as a public
