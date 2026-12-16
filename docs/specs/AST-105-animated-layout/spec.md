@@ -396,9 +396,9 @@ member: it measures in the commit, as every adopting component does, and
 reports through the same internal function
 (`architecture:react-component-runtime` INV12). No other public API does this
 job (FR6). Its timing is the area's shared motion (FR4), and an on/off
-option would let one app element leave that motion, so it takes none. It
-takes no edge either: its size change follows the block flow its followers
-sit in (FR3), so one direction serves every app element.
+option would let one app element leave that motion, so it takes none.
+It takes no edge either: FR3 measures its box before and after the change,
+so its layout, not an option, decides which way the content it shifts moves.
 
 Rejected: a public hook that returns a report call, which adds a second
 public way to report a change and gives the caller the before-commit timing;
