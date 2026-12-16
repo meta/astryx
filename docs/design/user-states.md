@@ -81,7 +81,8 @@ surface.
   much as `--color-overlay-hover` and `--color-overlay-pressed` change the
   default surface: about 1.1:1 for hover and 1.2:1 for press, rest against
   state, in Core and the first-party themes. The TabList's menu trigger paints
-  the press layer, as a Tab does (DEC-4).
+  the press layer through `architecture:press-feedback` recipe 1, the momentary
+  control (DEC-4).
 
   DR10 gap: on an enabled, editable, checked CheckboxList row, the checked
   fill replaces the hover layer, so hover changes the row by 1.00:1.
@@ -244,8 +245,8 @@ at least as visible as on the default surface (DR10). Over a surface the
 layer takes the text colour, so the overlay tokens set its strength and no
 longer its hue. This replaces DEC-1's paint, the system pressed overlay, and
 keeps DEC-1's matrix of where each of the eight components paints a press. The
-TabList's menu trigger paints the press layer as a Tab's surface does
-(`component:TabMenu` FR8), with no public API change. A label on a fill loses contrast in step
+TabList's menu trigger paints the press layer through press-feedback's
+momentary-control recipe (`component:TabMenu` FR8), with no public API change. A label on a fill loses contrast in step
 with the fill under the layer; its floor stays its own component's.
 
 Rejected: a public state token for each rest paint, such as an accent hover
