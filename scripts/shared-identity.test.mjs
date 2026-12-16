@@ -15,7 +15,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 
-import {REPO, findAll, findInSource, sharedSlots} from './shared-identity.mjs';
+import {
+  REPO,
+  checkSharedSlots,
+  findAll,
+  findInSource,
+  sharedSlots,
+  slotsInSource,
+} from './shared-identity.mjs';
 
 const BASELINE = path.join(REPO, 'scripts/shared-identity.baseline.json');
 const FIX =
@@ -105,10 +112,11 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
     ).toEqual([]);
   });
 
-  it('names every shared slot with a literal name and version, once', () => {
+  it('names every shared slot with a literal name and version, once unless a record shares it', () => {
     // A slot's name and version are its identity across copies: a computed
     // name could change with a file move, and two calls with one name would
     // share a slot by accident. A move keeps the name, or bumps the version.
+    // A slot a record shares on purpose is listed in sharedSlots.
     const slots = sharedSlots();
     expect(
       slots
@@ -116,16 +124,166 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
         .map(slot => `${slot.file}:${slot.line} ${slot.helper}`),
       'shared slots named without a literal name and version',
     ).toEqual([]);
-    const seen = new Map();
-    const repeated = [];
-    for (const slot of slots) {
-      if (slot.slot == null) continue;
-      const first = seen.get(slot.slot);
-      if (first)
-        repeated.push(`${slot.slot}: ${first} and ${slot.file}:${slot.line}`);
-      else seen.set(slot.slot, `${slot.file}:${slot.line}`);
-    }
-    expect(repeated, 'shared slots named twice').toEqual([]);
+    const listed = JSON.parse(fs.readFileSync(BASELINE, 'utf8')).sharedSlots;
+    const result = checkSharedSlots(slots, listed);
+    expect(result.repeated, 'shared slots named twice').toEqual([]);
+    expect(
+      result.files,
+      'shared slots declared in other files than sharedSlots lists',
+    ).toEqual([]);
+    expect(
+      result.diverged,
+      'shared slots declared with another helper, type or version',
+    ).toEqual([]);
+    expect(
+      result.stale,
+      'sharedSlots entries no longer shared; delete them',
+    ).toEqual([]);
+    expect(result.reasons, 'sharedSlots entries without a reason').toEqual([]);
+  });
+
+  describe('a slot shared on purpose (sharedSlots)', () => {
+    const at = (
+      file,
+      line,
+      version = '1',
+      types = 'Element,number',
+      helper = 'sharedWeakMap',
+    ) => ({
+      file,
+      line,
+      helper,
+      slot: `motion/curve-ends/curve-ends/v${version}`,
+      version,
+      types,
+    });
+    const animator = 'packages/core/src/motion/animator.ts';
+    const hold = 'packages/core/src/Layer/inputHold.ts';
+    const entry = {
+      files: [animator, hold],
+      reason: 'INV16: the animator and the input hold share one map',
+    };
+    const listed = {'motion/curve-ends/curve-ends': entry};
+    const none = {
+      repeated: [],
+      files: [],
+      diverged: [],
+      stale: [],
+      reasons: [],
+    };
+
+    it('passes a repeat listed with exactly its files, one helper, type and version', () => {
+      expect(checkSharedSlots([at(animator, 4), at(hold, 9)], listed)).toEqual(
+        none,
+      );
+    });
+
+    it('fails an unlisted repeat', () => {
+      expect(
+        checkSharedSlots([at(animator, 4), at(hold, 9)], {}).repeated,
+      ).toEqual([
+        `motion/curve-ends/curve-ends/v1: ${animator}:4 and ${hold}:9`,
+      ]);
+    });
+
+    it('fails a declaration in a file the entry does not list, and a listed file without one', () => {
+      const other = 'packages/core/src/Popover/Popover.tsx';
+      const result = checkSharedSlots(
+        [at(animator, 4), at(hold, 9), at(other, 2)],
+        listed,
+      );
+      expect(result.files).toHaveLength(1);
+      expect(result.files[0]).toContain(other);
+      expect(
+        checkSharedSlots([at(animator, 4), at(other, 2)], listed).files[0],
+      ).toContain(`listed for ${[animator, hold].sort().join(', ')}`);
+    });
+
+    it('fails listed declarations whose version or value type differ', () => {
+      expect(
+        checkSharedSlots([at(animator, 4), at(hold, 9, '2')], listed).diverged,
+      ).toHaveLength(1);
+      expect(
+        checkSharedSlots(
+          [at(animator, 4), at(hold, 9, '1', 'Element,string')],
+          listed,
+        ).diverged[0],
+      ).toContain('sharedWeakMap<Element,string>(v1)');
+    });
+
+    it('fails a stale entry: a listed slot declared once or not at all', () => {
+      expect(checkSharedSlots([at(animator, 4)], listed).stale).toEqual([
+        `motion/curve-ends/curve-ends: listed, but declared only at ${animator}:4`,
+      ]);
+      expect(checkSharedSlots([], listed).stale).toHaveLength(1);
+    });
+
+    it('fails a second declaration inside a listed file', () => {
+      expect(
+        checkSharedSlots(
+          [at(animator, 4), at(animator, 6), at(hold, 9)],
+          listed,
+        ).files,
+      ).toEqual([
+        `motion/curve-ends/curve-ends: declared more than once in ${animator}; a shared slot is declared once in each listed file`,
+      ]);
+    });
+
+    it('fails an entry that lists fewer than two distinct files', () => {
+      expect(
+        checkSharedSlots([at(animator, 4), at(animator, 9)], {
+          'motion/curve-ends/curve-ends': {
+            files: [animator, animator],
+            reason: entry.reason,
+          },
+        }).files,
+      ).toEqual([
+        'motion/curve-ends/curve-ends: lists 1 distinct file; a slot shared across modules lists two or more',
+      ]);
+    });
+
+    it('fails listed declarations made with another helper', () => {
+      expect(
+        checkSharedSlots(
+          [at(animator, 4), at(hold, 9, '1', 'Element,number', 'sharedMap')],
+          listed,
+        ).diverged[0],
+      ).toContain('sharedMap<Element,number>(v1)');
+    });
+
+    it('fails an entry with no reason', () => {
+      expect(
+        checkSharedSlots([at(animator, 4), at(hold, 9)], {
+          'motion/curve-ends/curve-ends': {files: entry.files, reason: ' '},
+        }).reasons,
+      ).toEqual(['motion/curve-ends/curve-ends: no reason']);
+    });
+
+    it("reads a declaration's helper, version and type arguments, without whitespace", () => {
+      const [slot] = slotsInSource(
+        'curve.ts',
+        `const ends = sharedWeakMap<Element, Map<string,  number>>('motion/curve-ends/curve-ends', 1);`,
+      );
+      expect(slot).toMatchObject({
+        helper: 'sharedWeakMap',
+        slot: '@astryxdesign/core/motion/curve-ends/curve-ends/v1',
+        version: '1',
+        types: 'Element,Map<string,number>',
+      });
+    });
+
+    it('reads a registered key written as a versioned literal, with its version and no type arguments', () => {
+      const [slot] = slotsInSource(
+        'host.ts',
+        `const HOST: unique symbol = Symbol.for('@astryxdesign/core/swipe/host/v2');`,
+      );
+      expect(slot).toMatchObject({
+        helper: 'Symbol.for',
+        slot: '@astryxdesign/core/swipe/host/v2',
+        version: '2',
+        types: '',
+      });
+    });
   });
 
   it('reads the slot names of every helper kind, Charts included', () => {
@@ -143,6 +301,8 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
         file: 'packages/core/src/Swipe/swipeHost.ts',
         helper: 'Symbol.for',
         slot: '@astryxdesign/core/swipe/host',
+        version: null,
+        types: '',
       }),
     );
     // A helper call is spelled as its full registered key too.
@@ -158,8 +318,13 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
     }
   });
 
-  it('gives every allowed entry a reason and every open entry a fix group', () => {
-    const baseline = JSON.parse(fs.readFileSync(BASELINE, 'utf8')).entries;
+  it('gives every allowed entry a reason and every open entry a fix group, and every shared slot its reason and files', () => {
+    const file = JSON.parse(fs.readFileSync(BASELINE, 'utf8'));
+    for (const [name, entry] of Object.entries(file.sharedSlots)) {
+      expect(entry.reason, name).toMatch(/\S/);
+      expect(new Set(entry.files ?? []).size, name).toBeGreaterThanOrEqual(2);
+    }
+    const baseline = file.entries;
     for (const [key, entry] of Object.entries(baseline)) {
       if (entry.status === 'allowed') {
         expect(entry.reason, key).toMatch(/\S/);

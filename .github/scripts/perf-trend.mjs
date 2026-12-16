@@ -46,7 +46,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 
 export const THRESHOLD = 0.1;
 export const WINDOW_DAYS = 7;
@@ -447,7 +447,8 @@ function parseArgs(argv) {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const args = parseArgs(process.argv.slice(2));
   const {report, earlierRuns} = runReport({

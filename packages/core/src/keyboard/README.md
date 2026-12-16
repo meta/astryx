@@ -173,7 +173,7 @@ that times motion with it. Everything here is internal to
   returns the inset the keyboard takes at the end of the body's content, and
   `dismiss`, which BottomSheet calls from the drag that starts to move the sheet. The hook itself dismisses the keyboard as its target closes. The sheet lays the inset out after its
   content box's children through a functional style (FR3), committed before
-  the reveal scrolls into it. Under a coarse primary pointer, where the
+  the reveal scrolls into it, and only when it changes. Under a coarse primary pointer, where the
   guide publishes the keyboard's own slide (Gboard's, in Chrome on Android),
   the sheet rides it (FR8). A reveal during the show scrolls the body at once.
   In the same commit it sets the content box so the field sits 4 px above the

@@ -301,7 +301,7 @@ export interface ClickableCardProps extends BaseProps {
 
   /**
    * Internal padding of the card using the spacing scale.
-   * @default 4 (16px)
+   * @default the theme's card padding (spacing step 4 with no theme)
    */
   padding?: SpacingStep;
 

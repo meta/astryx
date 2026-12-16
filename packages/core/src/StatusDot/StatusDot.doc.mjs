@@ -166,6 +166,11 @@ export const docsZh = {
       default: 'false',
     },
     {
+      name: 'tooltip',
+      type: 'string',
+      description: '鼠标悬停时显示的提示文本，用于解释状态的含义。',
+    },
+    {
       name: 'icon',
       type: 'ReactNode',
       description:

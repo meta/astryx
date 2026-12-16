@@ -30,6 +30,10 @@ import {
   unclosedTokensIn,
   unknownTokensIn,
 } from '../doc-compiler/doc-syntax.mjs';
+import {swatchProblemsIn, swatchTexts} from '../doc-compiler/swatch.mjs';
+import {importDocModule} from '../doc-compiler/import.mjs';
+import {OVERLAY_LANGUAGES, overlayPath} from '../doc-compiler/read.mjs';
+import {translationFor} from '../doc-compiler/overlays.mjs';
 
 /**
  * @param {string} file
@@ -403,7 +407,7 @@ export function docCommandsIn(text, lang) {
       at: source.indexOf(token),
       written: token,
       code: 'doc_token',
-      fix: 'Doc tokens are `{@link}`, `{@command}`, `{@pm}` and `{@pm-only}`; write `{@@…}` to show a token as written',
+      fix: 'Doc tokens are `{@link}`, `{@command}`, `{@pm}`, `{@pm-only}` and `{@swatch}`; write `{@@…}` to show a token as written',
     });
   }
   return found.sort((a, b) => a.at - b.at);
@@ -488,8 +492,72 @@ export async function findDocCommands(discovered) {
         });
       }
     }
+    // A problem swatch tag prints as written, so it is a doc token note too,
+    // in the doc and in each translation it ships.
+    found.push(...swatchNotes(name, file, doc, lines, null));
+    for (const lang of OVERLAY_LANGUAGES) {
+      const translationFile = overlayPath(file, lang);
+      if (!fs.existsSync(translationFile)) continue;
+      let translation = null;
+      try {
+        translation = translationFor(
+          await importDocModule(translationFile),
+          lang,
+        );
+      } catch {
+        // A translation that does not load is the docs checks' to report.
+      }
+      if (translation == null) continue;
+      /** @type {string[]} */
+      let translationLines = [];
+      try {
+        translationLines = fs.readFileSync(translationFile, 'utf8').split('\n');
+      } catch {
+        // The translation loaded, so only the line number is lost.
+      }
+      found.push(
+        ...swatchNotes(
+          name,
+          translationFile,
+          translation,
+          translationLines,
+          lang,
+        ),
+      );
+    }
   }
   return found;
+}
+
+/**
+ * A `doc_token` note for each problem swatch tag in a doc or a translation.
+ * @param {string} name the topic
+ * @param {string} file the file that holds `doc`
+ * @param {any} doc a doc, or a translation of one
+ * @param {string[]} lines the file's lines
+ * @param {string | null} lang the translation's language; null for the doc
+ * @returns {RunnerCommand[]}
+ */
+function swatchNotes(name, file, doc, lines, lang) {
+  /** @type {RunnerCommand[]} */
+  const notes = [];
+  for (const {text, section} of swatchTexts(doc)) {
+    for (const {written, problem} of swatchProblemsIn(text)) {
+      const at = lines.findIndex(line => line.includes(written));
+      const line = at >= 0 ? at + 1 : null;
+      const where = `${lang ? ` (${lang} translation)` : ''}${section ? ` (section "${section}")` : ''}`;
+      notes.push({
+        code: 'doc_token',
+        topic: name,
+        section,
+        file,
+        line,
+        command: written,
+        message: `"${name}"${where} writes \`${written}\`${line == null ? '' : ` (line ${line})`}. ${problem}`,
+      });
+    }
+  }
+  return notes;
 }
 
 /**
