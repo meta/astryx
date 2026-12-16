@@ -690,13 +690,13 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     () => (value == null && openingQueryFromContext) || '',
   );
   const [query, setQuery] = useState(openingQuery);
-  // Keep the rows and their origin together. A new answer can be queued
+  // Keep the rows and their query together. A new answer can be queued
   // while the previous rows still receive events.
   const [resultList, setResultList] = useState<{
     items: T[];
-    origin: {query: string; gen: number} | null;
-  }>({items: [], origin: null});
-  const {items: results, origin: listOrigin} = resultList;
+    query: string | null;
+  }>({items: [], query: null});
+  const {items: results, query: listQuery} = resultList;
 
   // `action` is declared on `SearchableItem` for the grid-adopting hosts;
   // this panel has not adopted it, so it renders the item without the
@@ -720,8 +720,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // than source results; they display after every group.
   const [queryEntryCount, setQueryEntryCount] = useState(0);
   const replaceResults = useCallback(
-    (next: T[], entryCount = 0, origin: typeof listOrigin = null) => {
-      setResultList({items: next, origin});
+    (next: T[], entryCount = 0, query: string | null = null) => {
+      setResultList({items: next, query});
       setQueryEntryCount(entryCount);
       setListKey(key => key + 1);
     },
@@ -1273,24 +1273,23 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           ? (__queryEntries?.(searchQuery, fetched) ?? [])
           : [];
         const shown = [...fetched, ...entries];
-        const origin = {query: searchQuery, gen};
         resultsGenRef.current = gen;
         const firstRow = shown.length > 0 ? 0 : -1;
         const previous = shownState;
         const previousEntryCount = shownEntryCount;
         if (previous == null) {
           setHeldHeight(null);
-          replaceResults(shown, entries.length, origin);
+          replaceResults(shown, entries.length, searchQuery);
           setHighlightedIndex(firstRow);
         } else {
           holdPopupInPlace();
           const previousOrder = displayOrder(previous, previousEntryCount);
           const nextOrder = displayOrder(shown, entries.length);
           if (startsWithRows(nextOrder, previousOrder)) {
-            setResultList({items: shown, origin});
+            setResultList({items: shown, query: searchQuery});
             setQueryEntryCount(entries.length);
           } else {
-            replaceResults(shown, entries.length, origin);
+            replaceResults(shown, entries.length, searchQuery);
           }
           // Within one query only this function sets the rows, so the index
           // the updater receives points into `previous`: the highlighted item
@@ -1446,7 +1445,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         return;
       }
       setHeldHeight(null);
-      replaceResults(shown, 0, {query: '', gen});
+      replaceResults(shown, 0, '');
       setHighlightedIndex(nextHighlightedIndex);
       if (bootstrapResults.length > 0 && !dismissedRef.current) {
         showLayer();
@@ -1547,13 +1546,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       // The commit replaced the filtered source, and the pick's render
       // already filtered the rows the same way. They stay current, so the
       // next pick keeps the list too.
-      const gen = searchGenRef.current;
-      resultsGenRef.current = gen;
-      setResultList(list =>
-        list.origin == null || list.origin.gen >= gen
-          ? list
-          : {...list, origin: {...list.origin, gen}},
-      );
+      resultsGenRef.current = searchGenRef.current;
       return;
     }
     if (!isShowingRef.current && !hadPendingSearch) {
@@ -1634,9 +1627,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         // the text itself. `hasSearched` stays false either way, so the menu
         // never reports "no results" for a query nobody looked for.
         const derived = __queryEntries?.(newQuery, []) ?? [];
-        const gen = searchGenRef.current;
-        resultsGenRef.current = gen;
-        replaceResults(derived, derived.length, {query: newQuery, gen});
+        resultsGenRef.current = searchGenRef.current;
+        replaceResults(derived, derived.length, newQuery);
         setHeldHeight(null);
         setHighlightedIndex(derived.length > 0 ? 0 : -1);
         setHasSearched(false);
@@ -1697,20 +1689,24 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     [handleQueryChange],
   );
 
+  // A caller can recreate the source without changing its visible results.
+  // Source changes still invalidate pending work and cached rows on reopen.
   const hasCurrentRows = useCallback(
-    () =>
-      listOrigin != null &&
-      listOrigin.query === queryRef.current &&
-      listOrigin.gen >= sourceGenRef.current,
-    [listOrigin],
+    () => listQuery === queryRef.current,
+    [listQuery],
   );
 
   // Handle item selection
   const handleSelect = useCallback(
-    (item: T) => {
-      // Held rows keep the list in place but cannot answer a different query
-      // or a replaced source.
-      if (isDisabled || !hasCurrentRows()) {
+    (item: T, option?: HTMLDivElement) => {
+      if (isDisabled) {
+        return;
+      }
+      if (!hasCurrentRows()) {
+        // The row can gain focus on press, then become stale before release.
+        if (option?.matches(':focus')) {
+          inputRef.current?.focus({preventScroll: true});
+        }
         return;
       }
       // A pick from the settled focus list of a field with committed choices
@@ -2369,7 +2365,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
                 aria-selected={isSelected}
                 tabIndex={-1}
                 onMouseDown={handleOptionMouseDown}
-                onClick={() => handleSelect(item)}
+                onClick={event => handleSelect(item, event.currentTarget)}
                 // Highlight follows pointer movement, not pointer
                 // presence: a menu that opens or reflows under a resting
                 // pointer keeps its keyboard highlight, so Enter acts on
