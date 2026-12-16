@@ -39,62 +39,44 @@ const lastLevel = windows.length - 1;
 const dateLabel = (day: unknown) =>
   typeof day === 'number' ? `Jun ${day}` : undefined;
 
-function OrderZoomControls({
-  level,
-  onChange,
-}: {
-  level: number;
-  onChange: (level: number) => void;
-}) {
-  return (
-    <ButtonGroup label="Chart zoom" size="sm">
-      <IconButton
-        label="Zoom in"
-        icon={<Icon icon={ZoomIn} />}
-        isDisabled={level === lastLevel}
-        onClick={() => onChange(level + 1)}
-      />
-      <IconButton
-        label="Zoom out"
-        icon={<Icon icon={ZoomOut} />}
-        isDisabled={level === 0}
-        onClick={() => onChange(level - 1)}
-      />
-      <Button
-        label="Reset"
-        aria-label="Reset zoom"
-        isDisabled={level === 0}
-        onClick={() => onChange(0)}
-      />
-    </ButtonGroup>
-  );
-}
-
 export default function OrderRange() {
   const titleId = useId();
   const [level, setLevel] = useState(0);
   const [hasChanged, setHasChanged] = useState(false);
   const [start, end] = windows[level];
+  function changeZoom(next: number) {
+    setLevel(next);
+    setHasChanged(true);
+  }
   const summary = `The chart shows June ${start}–${end}, and the full week had ${total} orders.`;
 
   return (
-    <VStack
-      gap={3}
-
-      role="group"
-      aria-labelledby={titleId}>
+    <VStack gap={3} role="group" aria-labelledby={titleId}>
       <VStack gap={1}>
         <HStack gap={3} wrap="wrap" justify="between" vAlign="center">
           <Text id={titleId} type="body" weight="semibold" display="block">
             Daily orders
           </Text>
-          <OrderZoomControls
-            level={level}
-            onChange={next => {
-              setLevel(next);
-              setHasChanged(true);
-            }}
-          />
+          <ButtonGroup label="Chart zoom" size="sm">
+            <IconButton
+              label="Zoom in"
+              icon={<Icon icon={ZoomIn} />}
+              isDisabled={level === lastLevel}
+              onClick={() => changeZoom(level + 1)}
+            />
+            <IconButton
+              label="Zoom out"
+              icon={<Icon icon={ZoomOut} />}
+              isDisabled={level === 0}
+              onClick={() => changeZoom(level - 1)}
+            />
+            <Button
+              label="Reset"
+              aria-label="Reset zoom"
+              isDisabled={level === 0}
+              onClick={() => changeZoom(0)}
+            />
+          </ButtonGroup>
         </HStack>
         <Text as="div" type="supporting">
           {summary}

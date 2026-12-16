@@ -39,11 +39,15 @@ type Lesson = (typeof lessons)[number]['value'];
 
 export function LayoutDemoBlock({entry}: {entry: ExampleEntry}) {
   const [lesson, setLesson] = useState<Lesson>('selection');
+  const source = entry.source.replace(
+    "lesson = 'selection'",
+    `lesson = '${lesson}'`,
+  );
 
   return (
     <ExampleBlock
       componentName="Chart"
-      entry={entry}
+      entry={{...entry, source}}
       previewWidth="min(520px, calc(100vw - 88px))"
       headerControls={
         <Selector
@@ -216,9 +220,13 @@ export function OrderStatesDemoBlock({entry}: DemoProps) {
 export function LegendDirectionDemoBlock({entry}: DemoProps) {
   const [rtl, setRtl] = useState(false);
   const [end, setEnd] = useState(false);
+  const source = entry.source
+    .replace('rtl = false', `rtl = ${rtl}`)
+    .replace('end = false', `end = ${end}`);
+
   return (
     <ChartDemo
-      entry={entry}
+      entry={{...entry, source}}
       width="min(540px, calc(100vw - 80px))"
       controls={
         <HStack gap={4} wrap="wrap" vAlign="center" justify="end">

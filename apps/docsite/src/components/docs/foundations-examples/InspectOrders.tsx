@@ -62,7 +62,11 @@ const styles = stylex.create({
 });
 
 export default function InspectOrders() {
-  const [onlineColor, storeColor] = useChartColors().categorical(2);
+  const colors = useChartColors().categorical(2);
+  const channels = [
+    {key: 'online', label: 'Online', color: colors[0]},
+    {key: 'store', label: 'In-store', color: colors[1]},
+  ] as const;
 
   return (
     <VStack gap={3}>
@@ -82,18 +86,9 @@ export default function InspectOrders() {
               <ChartAxis position="bottom" />
             </>
           }
-          series={[
-            bar('online', {
-              group: 'channels',
-              label: 'Online',
-              color: onlineColor,
-            }),
-            bar('store', {
-              group: 'channels',
-              label: 'In-store',
-              color: storeColor,
-            }),
-          ]}
+          series={channels.map(({key, label, color}) =>
+            bar(key, {group: 'channels', label, color}),
+          )}
         />
         <div {...stylex.props(styles.dayBands)}>
           {data.map(row => (
@@ -104,14 +99,14 @@ export default function InspectOrders() {
               content={
                 <VStack gap={2}>
                   <Text weight="semibold">{row.name} · Orders</Text>
-                  <HStack gap={2} vAlign="center">
-                    <ChartSwatch color={onlineColor} />
-                    <Text>Online: {row.online}</Text>
-                  </HStack>
-                  <HStack gap={2} vAlign="center">
-                    <ChartSwatch color={storeColor} />
-                    <Text>In-store: {row.store}</Text>
-                  </HStack>
+                  {channels.map(({key, label, color}) => (
+                    <HStack key={key} gap={2} vAlign="center">
+                      <ChartSwatch color={color} />
+                      <Text>
+                        {label}: {row[key]}
+                      </Text>
+                    </HStack>
+                  ))}
                 </VStack>
               }>
               <button
@@ -124,10 +119,7 @@ export default function InspectOrders() {
         </div>
       </div>
       <ChartLegend
-        items={[
-          {label: 'Online', color: onlineColor, type: 'bar'},
-          {label: 'In-store', color: storeColor, type: 'bar'},
-        ]}
+        items={channels.map(({label, color}) => ({label, color, type: 'bar'}))}
       />
     </VStack>
   );

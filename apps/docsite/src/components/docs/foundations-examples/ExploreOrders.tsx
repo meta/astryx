@@ -47,12 +47,6 @@ const regions = {
 };
 type Region = keyof typeof regions;
 
-const countColumns = [
-  {key: 'period', header: 'Period'},
-  {key: 'online', header: 'Online'},
-  {key: 'store', header: 'In-store'},
-];
-
 const styles = stylex.create({
   legendButton: {gap: 0, paddingInline: spacingVars['--spacing-1']},
 });
@@ -108,6 +102,23 @@ export default function ExploreOrders({
   const [showOnline, setShowOnline] = useState(true);
   const [showStore, setShowStore] = useState(true);
   const [announcement, setAnnouncement] = useState('');
+  const channels = [
+    {
+      key: 'online',
+      label: 'Online',
+      color: onlineColor,
+      shown: showOnline,
+      toggle: setShowOnline,
+    },
+    {
+      key: 'store',
+      label: 'In-store',
+      color: storeColor,
+      shown: showStore,
+      toggle: setShowStore,
+    },
+  ] as const;
+  const visibleChannels = channels.filter(channel => channel.shown);
   const dailyRows = regions[region].map((counts, index) =>
     counts.map((online, day) => ({
       period: `Jun ${1 + index * 7 + day}`,
@@ -138,7 +149,6 @@ export default function ExploreOrders({
   return (
     <VStack
       gap={3}
-
       role={hasFilters ? 'group' : undefined}
       aria-labelledby={hasFilters ? titleId : undefined}>
       {hasFilters && (
@@ -249,26 +259,9 @@ export default function ExploreOrders({
             <ChartAxis position="bottom" />
           </>
         }
-        series={[
-          ...(showOnline
-            ? [
-                bar('online', {
-                  label: 'Online',
-                  color: onlineColor,
-                  group: 'channels',
-                }),
-              ]
-            : []),
-          ...(showStore
-            ? [
-                bar('store', {
-                  label: 'In-store',
-                  color: storeColor,
-                  group: 'channels',
-                }),
-              ]
-            : []),
-        ]}
+        series={visibleChannels.map(({key, label, color}) =>
+          bar(key, {label, color, group: 'channels'}),
+        )}
         legend={lesson !== 'legend'}
         tooltip
       />
@@ -279,18 +272,15 @@ export default function ExploreOrders({
           vAlign="center"
           role="group"
           aria-label="Sales channels">
-          <LegendToggle
-            label="Online"
-            color={onlineColor}
-            shown={showOnline}
-            onToggle={setShowOnline}
-          />
-          <LegendToggle
-            label="In-store"
-            color={storeColor}
-            shown={showStore}
-            onToggle={setShowStore}
-          />
+          {channels.map(({key, label, color, shown, toggle}) => (
+            <LegendToggle
+              key={key}
+              label={label}
+              color={color}
+              shown={shown}
+              onToggle={toggle}
+            />
+          ))}
         </HStack>
       )}
       {lesson !== 'selection' && (
@@ -298,19 +288,19 @@ export default function ExploreOrders({
           as="div"
           type="supporting"
           role={lesson === 'legend' ? 'status' : undefined}>
-          {showOnline || showStore
+          {visibleChannels.length > 0
             ? `${context} · ${sum(rows, showOnline, showStore)} orders across shown channels`
             : 'No sales channels are shown.'}
         </Text>
       )}
-      {(showOnline || showStore) && (
+      {visibleChannels.length > 0 && (
         <Collapsible defaultIsOpen={false} trigger="View order counts">
           <Table
             aria-label={`Order counts · ${context}`}
-            columns={countColumns.filter(
-              ({key}) =>
-                key === 'period' || (key === 'online' ? showOnline : showStore),
-            )}
+            columns={[
+              {key: 'period', header: 'Period'},
+              ...visibleChannels.map(({key, label}) => ({key, header: label})),
+            ]}
             data={rows}
             density="compact"
             idKey="period"
