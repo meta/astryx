@@ -1,16 +1,18 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file Contract: every workflow job runs on a free GitHub-hosted runner.
+ * @file Contract: every workflow job runs on a standard GitHub-hosted runner.
  * @input Every workflow under .github/workflows
- * @output Each job's runner labels against the free standard set
+ * @output Each job's runner labels against the standard set
  * @position Node contract for the repository's Actions spend
  *
- * This repository is public, so GitHub's standard hosted runners cost nothing:
+ * GitHub's standard hosted runners cost less than its larger runners:
  * `ubuntu-latest` has the same four vCPUs and 16 GB as the paid
- * `4-core-ubuntu`, and `ubuntu-24.04-arm` has four vCPUs. Paid larger-runner
- * labels billed every minute and exhausted the yearly Actions budget, so a job
- * may use one only with a measured need recorded in PAID_ALLOWED below.
+ * `4-core-ubuntu`, and `ubuntu-24.04-arm` has four vCPUs. A short job on
+ * `ubuntu-latest` still costs about three times one on `ubuntu-slim`. Paid
+ * larger-runner labels billed every minute and exhausted the yearly Actions
+ * budget, so a job may use one only with a measured need recorded in
+ * PAID_ALLOWED below.
  */
 
 import fs from 'node:fs';
@@ -31,7 +33,7 @@ const workflows = fs
     yaml.parse(fs.readFileSync(path.join(dir, name), 'utf8')),
   ]);
 
-/** Standard hosted runners: free on a public repository. */
+/** Standard hosted runners: the set a job uses unless PAID_ALLOWED names it. */
 const FREE = STANDARD_RUNNERS;
 
 /**
