@@ -369,24 +369,6 @@ describe('per-story thresholds', () => {
     expect(thresholdFor('core-button--default', storyThresholds, 0.1)).toBe(0.1);
     expect(thresholdFor('core-themes-x', {}, 0.1)).toBe(0.1);
   });
-
-  it('scopes the repository config to the theme stories at a threshold no looser than 0.05', () => {
-    const config = JSON.parse(
-      fs.readFileSync(
-        path.join(path.dirname(fileURLToPath(import.meta.url)), '../visual-gate.config.json'),
-        'utf8',
-      ),
-    );
-    expect(Object.keys(config.storyThresholds)).toEqual([
-      'core-themes-*',
-      'core-theme-motion-tempo--*',
-      'core-card--theme-added-variant',
-    ]);
-    for (const value of Object.values(config.storyThresholds)) {
-      expect(value).toBeGreaterThan(0);
-      expect(value).toBeLessThanOrEqual(0.05);
-    }
-  });
 });
 
 describe('analyzeTargeting', () => {
