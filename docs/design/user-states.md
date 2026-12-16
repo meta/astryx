@@ -92,6 +92,16 @@ surface.
   DR10 gap: the TabList's menu trigger has a hover layer and no press layer,
   so a press shows its hover look.
 
+- **DR11 — Hover and press show under forced colours.** When the system forces
+  colours, a surface that paints hover or a press draws a `Highlight` outline
+  while the pointer is over it or holds it, so a Windows High Contrast user
+  sees which surface responds. The outline differs from the focus ring in its
+  width or offset, so pointer and keyboard positions stay apart, and a
+  selected surface keeps its own forced-colours cue (DEC-5).
+
+  DR11 gap: under forced colours, hover and press change no pixel of a row, a
+  tab, the TabList's menu trigger, or a Slider thumb.
+
 ## Anatomy and hierarchy
 
 | Role                        | Purpose                                  | Required relationship                                                            |
@@ -160,6 +170,11 @@ rest, under the pointer, and held, and comparing each state with rest. A state
 below the default surface's change, or a hover or press that replaces the rest
 paint, fails.
 
+DR11 evidence: the same surfaces under emulated forced colours in light and
+dark mode, counting the pixels that change between rest and hover and between
+rest and press. A hover or a press that changes no pixel, or that matches the
+focus ring, fails.
+
 ## Component contract links
 
 The `components` frontmatter list is the machine-readable adoption matrix for
@@ -206,9 +221,23 @@ a theme leaves unset or mistunes loses the state again. Rejected: a fix in each
 component with no shared rule, because it leaves the primary Button and the
 Slider thumb without one, and each new rest paint repeats the gap.
 
+### DEC-5 — Under forced colours, hover and press draw a Highlight outline
+
+**Reference:** `design:user-states/DEC-5`
+**Decider:** `<owner>`, `<date>`
+
+Forced colours replace every fill with the system's, so the layer DR10 draws
+disappears and a pointer user sees nothing respond. An outline in the system's
+`Highlight` colour stays, and it leaves text and fills to the system (DR11).
+
+Rejected: a `Highlight` fill with `HighlightText` content, because a selected
+navigation item already uses that pair, so a hovered surface would look
+selected. Rejected: no forced-colours cue, because WCAG does not require one
+but a pointer user then has no feedback at all.
+
 ## Open questions
 
-None for the bounded pressed-state decision, DEC-2 or DEC-4. Focus beyond
+None for the bounded pressed-state decision, DEC-2, DEC-4 or DEC-5. Focus beyond
 DEC-2, selection treatments outside the selected-segment exception, and adoption
 of the pressed matrix by other components remain outside this record's current
 claim.
@@ -217,7 +246,8 @@ claim.
 
 This file defines the approved cross-component pressed-state intent and its
 bounded adoption matrix, a tapped text field's focus timing (DEC-2), and how
-hover and press show over every rest paint (DR10, DEC-4).
+hover and press show over every rest paint (DR10, DEC-4) and under forced
+colours (DR11, DEC-5).
 Component implementations own selectors and event mechanics; architecture
 records own interaction modality and token behavior; tests and CI artifacts own
 current conformance evidence.
