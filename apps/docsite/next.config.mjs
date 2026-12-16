@@ -163,11 +163,6 @@ const nextConfig = {
   async headers() {
     return [
       {
-        // This public geometry also loads inside the opaque-origin Playground.
-        source: '/images/styling-us-states.json',
-        headers: [{key: 'Access-Control-Allow-Origin', value: '*'}],
-      },
-      {
         // The playground page itself also refuses embedding: today the
         // nested preview's own frame-ancestors already breaks any embedding
         // chain, but that protection shouldn't hinge on a child frame's

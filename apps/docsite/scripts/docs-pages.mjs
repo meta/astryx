@@ -301,10 +301,8 @@ export function withoutResolvedTokens(sections) {
   }));
 }
 
-// Only the visualization overview has cross-links to tabbed sections and
-// subheadings that have no CLI guide of their own. Keep those destinations
-// here, while the authored docs use the typed CLI links.
-const OVERVIEW_GUIDE_HREFS = new Map(
+// Map links to guide sections or tabs that have no CLI route of their own.
+const VISUALIZATION_GUIDE_HREFS = new Map(
   Object.entries({
     'Chart types': '/docs/visualization-chart-types',
     'Layout & interactions': '/docs/visualization-layout-and-interactions',
@@ -350,6 +348,12 @@ const OVERVIEW_GUIDE_HREFS = new Map(
       '/docs/visualization-styling?tab=guidelines#chart-styling',
     'how to style and label reference marks':
       '/docs/visualization-styling?tab=guidelines#chart-styling-chart-marks',
+    'bar styling guidance':
+      '/docs/visualization-styling?tab=guidelines#chart-styling-chart-marks',
+    'area styling guidance':
+      '/docs/visualization-styling?tab=guidelines#chart-styling-chart-marks',
+    'align two charts on the same x-axis':
+      '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
   }),
 );
 
@@ -403,13 +407,9 @@ export function visualizationPageLinks(text, redirects, pageSlugs) {
     .replace(
       new RegExp('\\*\\*([^*]+)\\*\\* \\(see `' + command + '`\\)', 'g'),
       (match, label, route) => {
-        const href = OVERVIEW_GUIDE_HREFS.get(label) ?? target(route);
+        const href = VISUALIZATION_GUIDE_HREFS.get(label) ?? target(route);
         return href ? `[${label}](${href})` : match;
       },
-    )
-    .replace(
-      /\*\*([^*]+)\*\* \(see `(?:astryx|npx @astryxdesign\/cli) component Table`\)/g,
-      '[$1](/components/Table)',
     )
     .replace(
       new RegExp('the text spacing values in `' + command + '`', 'g'),
