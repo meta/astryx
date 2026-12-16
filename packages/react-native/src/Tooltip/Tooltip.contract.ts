@@ -32,14 +32,14 @@ export interface TooltipCoreProps extends AstryxSharedBaseProps {
     | 'auto'
     | 'always'
     | 'none'
-    /** @deprecated Use `'none'`, which does the same. */
+    /** @deprecated Use `'none'`. `astryx upgrade` rewrites it (DEP-0020). */
     | 'never';
-  /** What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; an aria-disabled control performs none, so a tap on it opens its reason. always opens on every tap, for a button whose only job is to reveal the tooltip (the deprecated tap does the same); for an info icon, use InfoTip. none never opens on touch. */
+  /** What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; an aria-disabled control performs none, so a tap on it opens its reason. always opens on every tap, for a button whose only job is to reveal the tooltip (the deprecated tap, DEP-0020, does the same; astryx upgrade rewrites it); for an info icon, use InfoTip. none never opens on touch. */
   touchTrigger?:
     | 'auto'
     | 'always'
     | 'none'
-    /** @deprecated Use `'always'`, which does the same. */
+    /** @deprecated Use `'always'`. `astryx upgrade` rewrites it (DEP-0020). */
     | 'tap';
   /** Enables or disables the tooltip triggers. */
   isEnabled?: boolean;

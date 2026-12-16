@@ -78,7 +78,7 @@ export type LayerTouchTrigger =
   | 'auto'
   | 'always'
   | 'none'
-  /** @deprecated Use `'always'`, which does the same. */
+  /** @deprecated Use `'always'`. `astryx upgrade` rewrites it (DEP-0020). */
   | 'tap';
 
 /** A touch trigger value with its deprecated alias resolved. */

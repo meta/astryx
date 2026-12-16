@@ -164,7 +164,7 @@ export type TooltipFocusTrigger =
   | 'auto'
   | 'always'
   | 'none'
-  /** @deprecated Use `'none'`, which does the same. */
+  /** @deprecated Use `'none'`. `astryx upgrade` rewrites it (DEP-0020). */
   | 'never';
 
 /**
@@ -203,7 +203,7 @@ export interface TooltipOptions {
    *   focusable when focus arrives
    * - `always`: focus on the trigger or anything inside it
    * - `none`: no focus opens it (for composite widgets). The deprecated
-   *   `never` does the same.
+   *   `never` does the same. `astryx upgrade` rewrites it (DEP-0020).
    *
    * @default 'auto'
    */
@@ -215,7 +215,7 @@ export interface TooltipOptions {
    *   its own (a button, a link, a form control) — that tap belongs to the
    *   control, and a hint about a control the user just operated is noise
    * - `always`: tap always opens the tooltip, even on a trigger that acts.
-   *   The deprecated `tap` does the same.
+   *   The deprecated `tap` does the same. `astryx upgrade` rewrites it (DEP-0020).
    * - `none`: touch never opens the tooltip
    *
    * @default 'auto'

@@ -48,14 +48,14 @@ export const docs = {
       name: 'focusTrigger',
       type: "'auto' | 'always' | 'none'",
       description:
-        'When focus should open the hover card. auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a roving-tabindex member opens when the arrow keys reach it. always opens on focus on the trigger or inside it; none opens on no focus (the deprecated never does the same).',
+        'When focus should open the hover card. auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a roving-tabindex member opens when the arrow keys reach it. always opens on focus on the trigger or inside it; none opens on no focus (the deprecated never, DEP-0020, does the same; astryx upgrade rewrites it).',
       default: "'auto'",
     },
     {
       name: 'touchTrigger',
       type: "'auto' | 'always' | 'none'",
       description:
-        'What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (an aria-disabled control performs none); always opens on every tap (the deprecated tap does the same); none never opens on touch.',
+        'What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (an aria-disabled control performs none); always opens on every tap (the deprecated tap, DEP-0020, does the same; astryx upgrade rewrites it); none never opens on touch.',
       default: "'auto'",
     },
     {
@@ -193,9 +193,9 @@ export const docsDense = {
     delay: 'show delay in ms.',
     hideDelay: 'hide delay after mouse/focus leave in ms.',
     focusTrigger:
-      'when focus opens hover card; auto = focus on the trigger, or inside a trigger focusable when focus arrives; always = the trigger or inside it; none = no focus (deprecated never the same).',
+      'when focus opens hover card; auto = focus on the trigger, or inside a trigger focusable when focus arrives; always = the trigger or inside it; none = no focus (deprecated never the same, DEP-0020; astryx upgrade rewrites it).',
     touchTrigger:
-      'tap behavior with no hover; auto = tap unless trigger acts, always = always (deprecated tap the same), none = never.',
+      'tap behavior with no hover; auto = tap unless trigger acts, always = always (deprecated tap the same, DEP-0020; astryx upgrade rewrites it), none = never.',
     isEnabled: 'whether hover/focus triggers are enabled.',
     label:
       'accessible name for popup. with label: named role="dialog"; without: role="group".',
