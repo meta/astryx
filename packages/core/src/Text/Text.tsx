@@ -47,7 +47,7 @@ import {
   truncationTooltipStyles,
 } from './text.stylex';
 import {useTruncationMeasure} from './useTruncation';
-import {TextFocusOwnerContext} from './TextFocusOwnerContext';
+import {focusOwnerOf, holdsFocusTaker} from '../hooks/useClickableContainer';
 import {
   TruncationTooltip,
   useTruncationTooltipInterest,
@@ -212,36 +212,8 @@ export function resolveStyleColor(color: TextColor): BuiltinTextColor {
   return 'primary';
 }
 
-// Controls that already take focus or act as one item; a truncated Text inside
-// one leaves keyboard focus to it. Only interactive elements and widget roles:
-// a focusable region such as a main landmark or a scroll container is not a
-// control, so a Text inside it still becomes a tab stop.
 // Text inside (or itself) hidden from assistive technology takes no stop.
 const HIDDEN_SELECTOR = '[aria-hidden="true"], [inert]';
-
-const CONTROL_SELECTOR = [
-  'a[href]',
-  'area[href]',
-  'button',
-  'input',
-  'select',
-  'textarea',
-  'summary',
-  '[contenteditable]:not([contenteditable="false"])',
-  '[role="button"]',
-  '[role="link"]',
-  '[role="menuitem"]',
-  '[role="menuitemcheckbox"]',
-  '[role="menuitemradio"]',
-  '[role="option"]',
-  '[role="tab"]',
-  '[role="treeitem"]',
-  '[role="gridcell"]',
-  '[role="row"]',
-  '[role="switch"]',
-  '[role="checkbox"]',
-  '[role="radio"]',
-].join(', ');
 
 /**
  * Semantic text component. Renders text with type-based styling from the theme.
@@ -330,23 +302,17 @@ export function Text({
   );
 
   // A truncated Text is a tab stop, so its tooltip opens from the keyboard.
-  // It takes no stop when a control already takes the focus: one that wraps
-  // it in the DOM (a link, a button, a menu item), one it holds (a link or a
-  // field inside it), or one that provides TextFocusOwnerContext (a clickable
-  // card). A second, unnamed stop in such a control would confuse keyboard
-  // users. Text hidden from assistive technology (`aria-hidden`, `inert`)
-  // takes no stop either, because focus would land on content a screen
-  // reader cannot perceive. The stop is a prop, so it is in the DOM before
-  // the tooltip attaches its focus trigger. A caller's own tabIndex wins.
-  const isInsideFocusOwner = use(TextFocusOwnerContext);
+  // It takes no stop when a control already takes the focus for it, or when
+  // it holds one. Text hidden from assistive technology (`aria-hidden`,
+  // `inert`) takes no stop either: focus would land on content a screen
+  // reader cannot perceive. A caller's own tabIndex wins.
   const [isExcludedByAncestor, setIsExcludedByAncestor] = useState(false);
   const controlRef = useCallback((element: HTMLElement | null) => {
     if (element == null) {
       return;
     }
     const sharesControl =
-      element.parentElement?.closest(CONTROL_SELECTOR) != null ||
-      element.querySelector(CONTROL_SELECTOR) != null;
+      focusOwnerOf(element) != null || holdsFocusTaker(element);
     const update = () =>
       setIsExcludedByAncestor(
         sharesControl || element.closest(HIDDEN_SELECTOR) != null,
@@ -374,9 +340,7 @@ export function Text({
     }
     return () => observer.disconnect();
   }, []);
-  const callerTabIndex = props.tabIndex;
-  const isTabStop =
-    tooltipEnabled && !isExcludedByAncestor && !isInsideFocusOwner;
+  const isTabStop = tooltipEnabled && !isExcludedByAncestor;
 
   // Keep the merged ref stable across rerenders.
   const mergedRef = useMergedRefs(
@@ -458,9 +422,6 @@ export function Text({
           }
           placement={tooltipPlacement}
           interest={tooltipInterest}
-          // The tooltip decides once, when it attaches, whether to listen
-          // for focus; a stop added later (revealed content) re-attaches it.
-          focusTrigger={isTabStop && callerTabIndex == null ? 'always' : 'auto'}
         />
       )}
     </>

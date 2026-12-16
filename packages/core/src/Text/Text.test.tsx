@@ -13,6 +13,7 @@ import {CheckboxList} from '../CheckboxList/CheckboxList';
 import {CheckboxListItem} from '../CheckboxList/CheckboxListItem';
 import {RadioList} from '../RadioList/RadioList';
 import {RadioListItem} from '../RadioList/RadioListItem';
+import {Item} from '../Item/Item';
 import {describe, it, expect, vi} from 'vitest';
 import userEvent from '@testing-library/user-event';
 import {Text} from './Text';
@@ -501,7 +502,8 @@ describe('truncated text shows one tooltip, not two', () => {
               </div>
             </div>
             <div role="row" tabIndex={0}>
-              <div role="gridcell">
+              {/* A row header is not a grid cell, so only the row owns it. */}
+              <div role="rowheader">
                 <Text type="body" maxLines={1}>
                   In a focusable row, wider than the space it has
                 </Text>
@@ -575,6 +577,52 @@ describe('truncated text shows one tooltip, not two', () => {
         'In a selectable card, wider than the space it has',
         'In a checkbox option, wider than the space it has',
         'In a radio option, wider than the space it has',
+      ]) {
+        expect(textElement(text)).not.toHaveAttribute('tabindex');
+      }
+    } finally {
+      restore();
+    }
+  });
+
+  it('adds no tab stop inside an item whose own button or link takes focus', async () => {
+    const restore = withOverflow();
+    try {
+      render(
+        <>
+          <Item
+            label={
+              <Text type="body" maxLines={1}>
+                In an action item, wider than the space it has
+              </Text>
+            }
+            onClick={() => {}}
+          />
+          <Item
+            label={
+              <Text type="body" maxLines={1}>
+                In a link item, wider than the space it has
+              </Text>
+            }
+            href="/docs"
+          />
+          <Item
+            label={
+              <Text type="body" maxLines={1}>
+                In a static item, wider than the space it has
+              </Text>
+            }
+          />
+        </>,
+      );
+      await waitFor(() =>
+        expect(
+          textElement('In a static item, wider than the space it has'),
+        ).toHaveAttribute('tabindex', '0'),
+      );
+      for (const text of [
+        'In an action item, wider than the space it has',
+        'In a link item, wider than the space it has',
       ]) {
         expect(textElement(text)).not.toHaveAttribute('tabindex');
       }

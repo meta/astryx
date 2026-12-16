@@ -64,7 +64,6 @@ import {
   PRESSABLE_CONTAINER_ATTRIBUTE,
   useClickableContainerProxy,
 } from '../hooks/useClickableContainer';
-import {TextFocusOwnerContext} from '../Text/TextFocusOwnerContext';
 import {useDevWarning} from '../hooks/useDevWarning';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
@@ -705,7 +704,6 @@ export function Item({
   );
 
   const isInteractive = onClick != null || href != null || isDelegate;
-  const isInsideFocusOwner = use(TextFocusOwnerContext);
   const hasStateFill = isHighlighted || isSelected;
   const {target, rel} = computeTargetAndRel(targetFromProps, relFromProps);
   // When a semantic role is provided (e.g. "menuitem"), a parent component
@@ -1146,38 +1144,32 @@ export function Item({
       )}
       role={role}
       onClick={primaryOnClick}>
-      {/* An interactive item takes focus through its own control (the row, or
-          the delegate a CheckboxListItem or RadioListItem passes as
-          interactiveRef), so a truncated Text inside adds no tab stop. A
-          non-interactive item passes the surrounding value through. */}
-      <TextFocusOwnerContext value={isInteractive || isInsideFocusOwner}>
-        <ItemTrailingContext value={null}>
-          <ItemDescriptionContext
-            value={hasRenderableDescription ? descriptionID : null}>
-            <ItemLabelContext value={publishedLabelID}>
-              <ItemLabelNeededContext value={false}>
-                <ItemListRowContext value={false}>
-                  {isRenderable(marker) && marker}
-                  {isRenderable(marker) && columnMarker === marker ? (
-                    <span
-                      // The row's own button or link sits in this cell, so the
-                      // row's ring reaches it here.
-                      {...focusOwnerGroupProps}
-                      {...stylex.props(
-                        styles.markerContent,
-                        align === 'first-line' && styles.markerContentFirstLine,
-                      )}>
-                      {content}
-                    </span>
-                  ) : (
-                    content
-                  )}
-                </ItemListRowContext>
-              </ItemLabelNeededContext>
-            </ItemLabelContext>
-          </ItemDescriptionContext>
-        </ItemTrailingContext>
-      </TextFocusOwnerContext>
+      <ItemTrailingContext value={null}>
+        <ItemDescriptionContext
+          value={hasRenderableDescription ? descriptionID : null}>
+          <ItemLabelContext value={publishedLabelID}>
+            <ItemLabelNeededContext value={false}>
+              <ItemListRowContext value={false}>
+                {isRenderable(marker) && marker}
+                {isRenderable(marker) && columnMarker === marker ? (
+                  <span
+                    // The row's own button or link sits in this cell, so the
+                    // row's ring reaches it here.
+                    {...focusOwnerGroupProps}
+                    {...stylex.props(
+                      styles.markerContent,
+                      align === 'first-line' && styles.markerContentFirstLine,
+                    )}>
+                    {content}
+                  </span>
+                ) : (
+                  content
+                )}
+              </ItemListRowContext>
+            </ItemLabelNeededContext>
+          </ItemLabelContext>
+        </ItemDescriptionContext>
+      </ItemTrailingContext>
       {/* The panels: out-of-flow children of this root, so the row gains no
           element. The lazy boundary adds none either, and its fallback is
           nothing; at rest a panel shows nothing. */}

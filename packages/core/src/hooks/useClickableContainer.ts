@@ -8,7 +8,9 @@
  * @output onClick, onMouseUp and onPointerDown handlers for the container
  *   (and, from the internal proxy, onPointerDownCapture);
  *   INTERACTIVE_SELECTORS list; hasInteractiveAncestor, pressBelongsToControl
- *   and the shared innermostInteractive walk; the internal useClickableContainerProxy, the
+ *   and the shared innermostInteractive walk; the internal focusOwnerOf and
+ *   holdsFocusTaker, which say whether a control takes keyboard focus for
+ *   some content; the internal useClickableContainerProxy, the
  *   handlers without the marker, and delegatePressToRow, which gives a press
  *   on a delegated control to its row
  * @position Core hook for clickable containers with nested interactive
@@ -46,6 +48,8 @@ import {
   setPressDelegate,
 } from '../privateAttributes/pressDelegate.stylex';
 import {isElement, isHTMLElement} from '../utils/nodeType';
+import {markedFocusOwner} from '../privateAttributes/focusOwner.stylex';
+import {isLayerRoot} from '../privateAttributes/layerRoot.stylex';
 
 /**
  * The attribute this hook sets on the container it makes clickable. A click
@@ -101,6 +105,83 @@ export function matchesInteractiveSelectors(element: Element): boolean {
     element.matches(INTERACTIVE_SELECTORS) &&
     !element.matches(NON_INTERACTIVE_SELECTORS)
   );
+}
+
+// Widget items that take focus for their content but leave its clicks alone.
+const FOCUS_ONLY_ROLES = '[role="treeitem"], [role="gridcell"], [role="row"]';
+
+/**
+ * Whether `element` takes keyboard focus for its own content: a control or
+ * widget item from INTERACTIVE_SELECTORS (read-only ones included), a tree
+ * item, a grid row or a grid cell. An anchor without an address and a
+ * container that is only marked pressable do not.
+ */
+function takesFocus(element: Element): boolean {
+  if (element.matches(FOCUS_ONLY_ROLES)) {
+    return true;
+  }
+  return (
+    element.matches(INTERACTIVE_SELECTORS) &&
+    !element.matches('a:not([href])') &&
+    !element.matches(`[${PRESSABLE_CONTAINER_ATTRIBUTE}]`)
+  );
+}
+
+/** A control inside `container` that takes focus and does not hold `content`. */
+function controlBeside(container: Element, content: Element): Element | null {
+  for (const control of container.querySelectorAll(
+    `${INTERACTIVE_SELECTORS}, ${FOCUS_ONLY_ROLES}`,
+  )) {
+    if (takesFocus(control) && !control.contains(content)) {
+      return control;
+    }
+  }
+  return null;
+}
+
+/**
+ * The control that takes keyboard focus for `content`, or null when nothing
+ * does. Content here is not a separate keyboard stop: a second stop with no
+ * name of its own would confuse a keyboard user. Read from the innermost
+ * ancestor out:
+ * - a control or widget item around the content (a link, a button, a menu
+ *   item, an option, a grid row or cell);
+ * - a wrapper's primary control beside it (a ClickableCard's covering link,
+ *   an Item's action button, a SelectableCard's checkbox);
+ * - the control inside a pressable container, such as the checkbox of a
+ *   delegating CheckboxListItem. A pressable container with no control, such
+ *   as an Overlay, takes no focus.
+ * A focusable region that is not a control, such as a scroll container,
+ * leaves its content its own stops. The walk stops at a layer root: a layer
+ * opened from a card starts again.
+ */
+export function focusOwnerOf(content: Element): Element | null {
+  let current = content.parentElement;
+  while (current != null && current !== content.ownerDocument.body) {
+    if (isLayerRoot(current)) {
+      return null;
+    }
+    if (takesFocus(current)) {
+      return current;
+    }
+    const marked = markedFocusOwner(current);
+    if (marked != null && !marked.contains(content)) {
+      return marked;
+    }
+    if (current.matches(`[${PRESSABLE_CONTAINER_ATTRIBUTE}]`)) {
+      const control = controlBeside(current, content);
+      if (control != null) {
+        return control;
+      }
+    }
+    current = current.parentElement;
+  }
+  return null;
+}
+
+/** Whether `content` holds a control that takes focus, such as a link. */
+export function holdsFocusTaker(content: Element): boolean {
+  return controlBeside(content, content) != null;
 }
 
 /**

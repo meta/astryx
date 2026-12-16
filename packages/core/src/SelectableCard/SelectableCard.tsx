@@ -55,7 +55,6 @@ import {
   useClickableContainerProxy,
 } from '../hooks/useClickableContainer';
 import {closestLayerRoot} from '../privateAttributes/layerRoot.stylex';
-import {TextFocusOwnerContext} from '../Text/TextFocusOwnerContext';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
 import {
@@ -766,9 +765,7 @@ export function SelectableCard({
       {group != null && isRadio && isSelected && !isDisabled ? (
         <input type="hidden" name={group.submitName} value={memberValue} />
       ) : null}
-      {/* The hidden checkbox above takes focus for the whole card, so a
-          truncated Text inside adds no tab stop of its own. */}
-      <TextFocusOwnerContext value={true}>{children}</TextFocusOwnerContext>
+      {children}
     </Card>
   );
 }
