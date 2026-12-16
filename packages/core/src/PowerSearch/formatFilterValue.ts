@@ -45,6 +45,11 @@ function formatEnumLabel(
   return item?.label ?? value;
 }
 
+function formatNumber(value: number, locale: Locale, units?: string): string {
+  const formatted = formatSharedNumber(value, locale);
+  return units ? `${formatted} ${units}` : formatted;
+}
+
 /**
  * A number in the provider locale's digits, decimal mark, and — unless the
  * options say otherwise — grouping. The shared number helper for
@@ -60,42 +65,6 @@ export function formatSharedNumber(
   >,
 ): string {
   return new Intl.NumberFormat(locale, options).format(value);
-}
-
-// Intl's maximum fraction cap: no number a token reads is rounded.
-const MAX_FRACTION_DIGITS = 100;
-
-// Whether a locale writes a number with the token's own numerals: Latin
-// digits and a `.` decimal mark, so `String(value)` is already the locale's
-// reading. Probed once per locale.
-const tokenNumeralLocales = new Map<string, boolean>();
-function usesTokenNumerals(locale: Locale): boolean {
-  let uses = tokenNumeralLocales.get(locale);
-  if (uses == null) {
-    uses =
-      formatSharedNumber(1234567.5, locale, {
-        useGrouping: false,
-        maximumFractionDigits: MAX_FRACTION_DIGITS,
-      }) === '1234567.5';
-    tokenNumeralLocales.set(locale, uses);
-  }
-  return uses;
-}
-
-/**
- * A number as a filter token reads it. Where the locale writes Latin digits
- * and a `.` decimal mark, this is `String(value)`. Elsewhere it uses the
- * locale's digits and decimal mark, with no grouping and no rounding: the
- * fraction cap is Intl's maximum, so `1e-21` keeps its digits. It adds no
- * units, as the token shows none.
- */
-export function formatTokenNumber(value: number, locale: Locale): string {
-  return usesTokenNumerals(locale)
-    ? String(value)
-    : formatSharedNumber(value, locale, {
-        useGrouping: false,
-        maximumFractionDigits: MAX_FRACTION_DIGITS,
-      });
 }
 
 /**
@@ -219,8 +188,18 @@ export function formatFilterValueForRender(
       return truncate(filterValue.value, maxLength);
 
     case 'integer':
+      return formatNumber(
+        filterValue.value,
+        locale,
+        operatorValue.type === 'integer' ? operatorValue.units : undefined,
+      );
+
     case 'float':
-      return formatTokenNumber(filterValue.value, locale);
+      return formatNumber(
+        filterValue.value,
+        locale,
+        operatorValue.type === 'float' ? operatorValue.units : undefined,
+      );
 
     case 'enum':
       if (operatorValue.type === 'enum') {

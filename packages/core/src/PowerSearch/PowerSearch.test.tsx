@@ -21,6 +21,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {PowerSearch} from './PowerSearch';
+import {formatTokenValueText} from './formatTokenValue';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import type {PowerSearchConfig, PowerSearchFilter} from './types';
 import type {SearchSource, SearchableItem} from '../Typeahead/types';
@@ -279,6 +280,58 @@ describe('PowerSearch', () => {
     await user.keyboard('{Backspace}');
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  describe.each(['en-US', 'de-DE', 'ar-EG'])(
+    "a number's item label in %s",
+    locale => {
+      // The removal announcement reads the field's item label: the same number
+      // the token shows, with no grouping, rounding or units (FR12).
+      it.each([
+        [{type: 'integer', units: 'ms'}, 1234567],
+        [{type: 'float', units: 'kg'}, 0.12345],
+        [{type: 'float'}, 1e21],
+      ] as const)('%o %s', async (opValue, number) => {
+        const sizeConfig: PowerSearchConfig = {
+          name: 'Numbers',
+          fields: [
+            {
+              key: 'size',
+              label: 'Size',
+              defaultOperator: 'gt',
+              operators: [{key: 'gt', label: 'over', value: opValue}],
+            },
+          ],
+        };
+        const value =
+          opValue.type === 'integer'
+            ? ({type: 'integer', value: number} as const)
+            : ({type: 'float', value: number} as const);
+        const tokenText = formatTokenValueText(
+          opValue,
+          value,
+          Number.MAX_SAFE_INTEGER,
+          locale,
+          'gregory',
+          key => key,
+        ) as string;
+        render(
+          <InternationalizationProvider locale={locale}>
+            <PowerSearch
+              config={sizeConfig}
+              filters={[{field: 'size', operator: 'gt', value}]}
+              onChange={() => {}}
+            />
+          </InternationalizationProvider>,
+        );
+        fireEvent.click(screen.getByRole('button', {name: /^Remove Size/}));
+        await waitFor(() => {
+          expect(
+            document.querySelector('[data-astryx-live-region="polite"]'),
+          ).toHaveTextContent(`Size: over ${tokenText}`);
+        });
+      });
+    },
+  );
 
   describe('read-only filters', () => {
     const readOnlyFilter: PowerSearchFilter = {

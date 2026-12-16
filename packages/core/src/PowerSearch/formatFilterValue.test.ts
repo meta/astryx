@@ -2,7 +2,6 @@
 
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {formatDateAbsolute, formatFilterValue} from './formatFilterValue';
-import {formatTokenValueText} from './formatTokenValue';
 import type {TranslatorFn} from '../i18n';
 import type {OperatorValue, FilterValue} from './types';
 
@@ -98,7 +97,7 @@ describe('formatFilterValue', () => {
   });
 
   describe('integer / float', () => {
-    it("writes the locale's digits and decimal mark, with no grouping", () => {
+    it('formats the same number differently when the locale changes', () => {
       const args = [
         {} as never,
         {type: 'float'} as OperatorValue,
@@ -106,66 +105,46 @@ describe('formatFilterValue', () => {
         40,
         t,
       ] as const;
-      expect(formatFilterValue(...args, 'en-US')).toBe('1234.5');
-      expect(formatFilterValue(...args, 'de-DE')).toBe('1234,5');
+      expect(formatFilterValue(...args, 'en-US')).toBe('1,234.5');
+      expect(formatFilterValue(...args, 'de-DE')).toBe('1.234,5');
     });
 
-    it('writes an integer with no grouping', () => {
+    it('formats an integer with locale grouping', () => {
+      const expected = new Intl.NumberFormat('en-US').format(1234567);
       expect(
         fmt({type: 'integer'}, {type: 'integer', value: 1234567}, 40),
-      ).toBe('1234567');
+      ).toBe(expected);
     });
 
-    it('appends no units, as the token shows none', () => {
+    it('appends integer units only when the operator is an integer', () => {
       expect(
         fmt({type: 'integer', units: 'ms'}, {type: 'integer', value: 42}),
-      ).toBe('42');
-      expect(
-        fmt({type: 'float', units: 'kg'}, {type: 'float', value: 3.5}),
-      ).toBe('3.5');
+      ).toBe('42 ms');
+      // mismatched operator type → no units
+      expect(fmt({type: 'string'}, {type: 'integer', value: 42})).toBe('42');
     });
 
-    // The field's token and every formatFilterValue reading (the exported
-    // PowerSearchToken, the tokenizer's item labels) show the same number.
-    describe.each(['en-US', 'de-DE', 'ar-EG'])(
-      'reads as the token reads it in %s',
-      locale => {
-        it.each([
-          [
-            {type: 'integer', units: 'ms'},
-            {type: 'integer', value: 1234567},
-          ],
-          [{type: 'integer'}, {type: 'integer', value: 1500}],
-          [
-            {type: 'float', units: 'kg'},
-            {type: 'float', value: 0.12345},
-          ],
-          [{type: 'float'}, {type: 'float', value: 2.3456}],
-          [{type: 'float'}, {type: 'float', value: 1e21}],
-          [{type: 'float'}, {type: 'float', value: 1e-7}],
-          [{type: 'float'}, {type: 'float', value: -0}],
-        ] as [OperatorValue, FilterValue][])('%o %o', (operator, value) => {
-          const token = formatTokenValueText(
-            operator,
-            value,
-            Number.MAX_SAFE_INTEGER,
-            locale,
-            'gregory',
-            t,
-          );
-          expect(
-            formatFilterValue(
-              {} as never,
-              operator,
-              value,
-              Number.MAX_SAFE_INTEGER,
-              t,
-              locale,
-            ),
-          ).toBe(token);
-        });
-      },
-    );
+    // formatFilterValue keeps its locale number format; the token surfaces
+    // read numbers through the token's own reader instead.
+    it('keeps grouping, three fraction digits and units', () => {
+      expect(
+        fmt(
+          {type: 'integer', units: 'ms'},
+          {type: 'integer', value: 1234567},
+          40,
+        ),
+      ).toBe('1,234,567 ms');
+      expect(fmt({type: 'float'}, {type: 'float', value: 2.3456})).toBe(
+        '2.346',
+      );
+    });
+
+    it('appends float units only when the operator is a float', () => {
+      expect(
+        fmt({type: 'float', units: 'kg'}, {type: 'float', value: 3.5}),
+      ).toBe('3.5 kg');
+      expect(fmt({type: 'string'}, {type: 'float', value: 3.5})).toBe('3.5');
+    });
   });
 
   describe('enum', () => {
