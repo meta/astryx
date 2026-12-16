@@ -577,10 +577,6 @@ function startsWithRows<T extends SearchableItem>(
  * threshold. An empty query is not "below the minimum" — it is the
  * untouched state, and `hasEntriesOnFocus` owns what happens there.
  */
-function preventOptionFocus(event: React.MouseEvent) {
-  event.preventDefault();
-}
-
 function isBelowMinQueryLength(query: string, minQueryLength: number): boolean {
   const length = characterCount(query);
   return length > 0 && length < minQueryLength;
@@ -694,7 +690,13 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     () => (value == null && openingQueryFromContext) || '',
   );
   const [query, setQuery] = useState(openingQuery);
-  const [results, setResults] = useState<T[]>([]);
+  // Keep the rows and their origin together. A new answer can be queued
+  // while the previous rows still receive events.
+  const [resultList, setResultList] = useState<{
+    items: T[];
+    origin: {query: string; gen: number} | null;
+  }>({items: [], origin: null});
+  const {items: results, origin: listOrigin} = resultList;
 
   // `action` is declared on `SearchableItem` for the grid-adopting hosts;
   // this panel has not adopted it, so it renders the item without the
@@ -717,11 +719,14 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // How many trailing rows are entries derived from the typed text rather
   // than source results; they display after every group.
   const [queryEntryCount, setQueryEntryCount] = useState(0);
-  const replaceResults = useCallback((next: T[], entryCount = 0) => {
-    setResults(next);
-    setQueryEntryCount(entryCount);
-    setListKey(key => key + 1);
-  }, []);
+  const replaceResults = useCallback(
+    (next: T[], entryCount = 0, origin: typeof listOrigin = null) => {
+      setResultList({items: next, origin});
+      setQueryEntryCount(entryCount);
+      setListKey(key => key + 1);
+    },
+    [],
+  );
   // Highlight indexes count rows in displayed order (ungrouped first, then
   // groups), which is how the popup renders them.
   const displayedResults = useMemo(
@@ -753,7 +758,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         highlightedId == null
           ? -1
           : keptOrder.findIndex(item => item.id === highlightedId);
-      setResults(kept);
+      setResultList({...resultList, items: kept});
       setHighlightedIndex(
         keptIndex >= 0 ? keptIndex : keptOrder.length > 0 ? 0 : -1,
       );
@@ -892,9 +897,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // in the closure are stale (a selection cleared them) and shouldn't
   // be re-shown.
   const resultsGenRef = useRef(0);
-  // The typed text the shown rows answer: a search's text, '' for the focus
-  // list, or text below the threshold for rows derived from it.
-  const listQueryRef = useRef<string | null>(null);
   // The generation at which the current searchSource took over. Results
   // populated before it (resultsGenRef below this) came from a replaced
   // source: they can never be re-shown, so focus bootstraps the new source.
@@ -1271,24 +1273,24 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           ? (__queryEntries?.(searchQuery, fetched) ?? [])
           : [];
         const shown = [...fetched, ...entries];
+        const origin = {query: searchQuery, gen};
         resultsGenRef.current = gen;
-        listQueryRef.current = searchQuery;
         const firstRow = shown.length > 0 ? 0 : -1;
         const previous = shownState;
         const previousEntryCount = shownEntryCount;
         if (previous == null) {
           setHeldHeight(null);
-          replaceResults(shown, entries.length);
+          replaceResults(shown, entries.length, origin);
           setHighlightedIndex(firstRow);
         } else {
           holdPopupInPlace();
           const previousOrder = displayOrder(previous, previousEntryCount);
           const nextOrder = displayOrder(shown, entries.length);
           if (startsWithRows(nextOrder, previousOrder)) {
-            setResults(shown);
+            setResultList({items: shown, origin});
             setQueryEntryCount(entries.length);
           } else {
-            replaceResults(shown, entries.length);
+            replaceResults(shown, entries.length, origin);
           }
           // Within one query only this function sets the rows, so the index
           // the updater receives points into `previous`: the highlighted item
@@ -1429,7 +1431,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         return;
       }
       resultsGenRef.current = gen;
-      listQueryRef.current = '';
       const shown = bootstrapResults.slice(0, maxMenuItems);
       const nextHighlightedIndex = shown.length > 0 ? 0 : -1;
       // A focus load that yields no choice, or fails (it arrives here empty),
@@ -1445,7 +1446,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         return;
       }
       setHeldHeight(null);
-      replaceResults(shown);
+      replaceResults(shown, 0, {query: '', gen});
       setHighlightedIndex(nextHighlightedIndex);
       if (bootstrapResults.length > 0 && !dismissedRef.current) {
         showLayer();
@@ -1546,7 +1547,13 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       // The commit replaced the filtered source, and the pick's render
       // already filtered the rows the same way. They stay current, so the
       // next pick keeps the list too.
-      resultsGenRef.current = searchGenRef.current;
+      const gen = searchGenRef.current;
+      resultsGenRef.current = gen;
+      setResultList(list =>
+        list.origin == null || list.origin.gen >= gen
+          ? list
+          : {...list, origin: {...list.origin, gen}},
+      );
       return;
     }
     if (!isShowingRef.current && !hadPendingSearch) {
@@ -1627,9 +1634,9 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         // the text itself. `hasSearched` stays false either way, so the menu
         // never reports "no results" for a query nobody looked for.
         const derived = __queryEntries?.(newQuery, []) ?? [];
-        resultsGenRef.current = searchGenRef.current;
-        listQueryRef.current = newQuery;
-        replaceResults(derived, derived.length);
+        const gen = searchGenRef.current;
+        resultsGenRef.current = gen;
+        replaceResults(derived, derived.length, {query: newQuery, gen});
         setHeldHeight(null);
         setHighlightedIndex(derived.length > 0 ? 0 : -1);
         setHasSearched(false);
@@ -1690,12 +1697,20 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     [handleQueryChange],
   );
 
+  const hasCurrentRows = useCallback(
+    () =>
+      listOrigin != null &&
+      listOrigin.query === queryRef.current &&
+      listOrigin.gen >= sourceGenRef.current,
+    [listOrigin],
+  );
+
   // Handle item selection
   const handleSelect = useCallback(
     (item: T) => {
-      // A disabled field changes nothing, also from a list that was open
-      // before it became disabled (spec:AST-085 FR2).
-      if (isDisabled) {
+      // Held rows keep the list in place but cannot answer a different query
+      // or a replaced source.
+      if (isDisabled || !hasCurrentRows()) {
         return;
       }
       // A pick from the settled focus list of a field with committed choices
@@ -1760,9 +1775,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       replaceResults([]);
       setHeldHeight(null);
       setHasSearched(false);
-      // Same reason as in handleQueryChange: the invalidated search will not
-      // clear this itself. Selecting a stale result while the next search is
-      // still in flight would otherwise leave the field spinning.
+      // A pick can cancel a search while its partial results are visible.
+      // The invalidated search will not clear the busy state itself.
       setLoading(false);
       if (keepsMenuOpen) {
         pickKeptOpenRef.current = true;
@@ -1773,6 +1787,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     },
     [
       isDisabled,
+      hasCurrentRows,
       displayedResults,
       committedChoices,
       isAtCommitLimit,
@@ -1798,6 +1813,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     hasEntriesOnFocus &&
     query === '' &&
     !isDialogMenu;
+  const handleOptionMouseDown = (event: React.MouseEvent) => {
+    if (canKeepFocusList || !hasCurrentRows()) {
+      event.preventDefault();
+    }
+  };
 
   // Shared by handleFocus and handleClick: bootstrap entries if none are
   // loaded yet, or re-show cached results that haven't been invalidated by
@@ -2076,11 +2096,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           break;
         case 'Enter':
           e.preventDefault();
-          // Until the typed text's own rows show, the list still answers an
-          // earlier query, so Enter picks nothing from it.
-          if (listQueryRef.current !== query) {
-            break;
-          }
           if (highlightedIndex >= 0 && highlightedIndex < results.length) {
             handleSelect(displayedResults[highlightedIndex]);
           }
@@ -2353,7 +2368,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
                 role="option"
                 aria-selected={isSelected}
                 tabIndex={-1}
-                onMouseDown={canKeepFocusList ? preventOptionFocus : undefined}
+                onMouseDown={handleOptionMouseDown}
                 onClick={() => handleSelect(item)}
                 // Highlight follows pointer movement, not pointer
                 // presence: a menu that opens or reflows under a resting

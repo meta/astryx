@@ -9,7 +9,8 @@
 
 import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {StrictMode} from 'react';
+import userEvent from '@testing-library/user-event';
+import {startTransition, StrictMode, Suspense, use} from 'react';
 import {BaseTypeahead} from './BaseTypeahead';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import {__resetDevWarnings} from '../utils/devWarning';
@@ -263,6 +264,138 @@ describe('BaseTypeahead incremental results (spec:AST-092)', () => {
 
     await settle(latest(), []);
     expect(optionLabels()).toEqual(['No results found']);
+  });
+
+  it('ignores a click on held rows until the current query shows its own rows', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onChangeQuery = vi.fn();
+    const onOpenChange = vi.fn();
+    const cancel = vi.fn();
+    const {source, latest} = createPendingSource({be: [beaLin], ben: []});
+    render(
+      <BaseTypeahead
+        aria-label="Assign to"
+        searchSource={{...source, cancel}}
+        value={null}
+        onChange={onChange}
+        onChangeQuery={onChangeQuery}
+        onOpenChange={onOpenChange}
+        debounceMs={0}
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    await user.tab();
+    await type(input, 'be');
+    await settle(latest(), [beaLin]);
+    await type(input, 'ben');
+    const current = latest();
+    cancel.mockClear();
+    onOpenChange.mockClear();
+
+    await user.click(
+      screen.getByRole('option', {name: 'Bea Lin', hidden: true}),
+    );
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onChangeQuery.mock.calls).toEqual([['be'], ['ben']]);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(cancel).not.toHaveBeenCalled();
+    expect(input).toHaveValue('ben');
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(input).toHaveAttribute('aria-busy', 'true');
+    expect(optionLabels()).toEqual(['Bea Lin']);
+
+    await act(async () => current.context?.update([benOrtiz]));
+    await user.click(
+      screen.getByRole('option', {name: 'Ben Ortiz', hidden: true}),
+    );
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(benOrtiz);
+    expect(input).toHaveValue('');
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('does not select an old row while the new answer waits to render', async () => {
+    const onChange = vi.fn();
+    const renderingCurrentRow = vi.fn();
+    let resolveLabel: (value: string) => void = () => {};
+    const label = new Promise<string>(resolve => {
+      resolveLabel = resolve;
+    });
+    const {source, latest} = createPendingSource({be: [beaLin]});
+    function CurrentRow() {
+      renderingCurrentRow();
+      return <span>{use(label)}</span>;
+    }
+    render(
+      <Suspense fallback={null}>
+        <BaseTypeahead
+          aria-label="Assign to"
+          searchSource={source}
+          value={null}
+          onChange={onChange}
+          debounceMs={0}
+          renderItem={item =>
+            item === benOrtiz ? <CurrentRow /> : <span>{item.label}</span>
+          }
+        />
+      </Suspense>,
+    );
+    const input = screen.getByRole('combobox');
+    await type(input, 'be');
+    await settle(latest(), [beaLin]);
+    await type(input, 'ben');
+    await act(async () => {
+      startTransition(() => latest().context?.update([benOrtiz]));
+    });
+    expect(renderingCurrentRow).toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('option', {name: 'Bea Lin', hidden: true}),
+    );
+    expect(onChange).not.toHaveBeenCalled();
+
+    await act(async () => resolveLabel(benOrtiz.label));
+    fireEvent.click(
+      screen.getByRole('option', {name: 'Ben Ortiz', hidden: true}),
+    );
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(benOrtiz);
+  });
+
+  it('ignores clicks and Enter on rows from a replaced source for the same query', async () => {
+    const onChange = vi.fn();
+    const original = createPendingSource({ben: [benOrtiz]});
+    const replacement = createPendingSource({ben: [benShah]});
+    const field = (source: SearchSource<SearchableItem>) => (
+      <BaseTypeahead
+        aria-label="Assign to"
+        searchSource={source}
+        value={null}
+        onChange={onChange}
+        debounceMs={0}
+      />
+    );
+    const {rerender} = render(field(original.source));
+    const input = screen.getByRole('combobox');
+    await type(input, 'ben');
+    await settle(original.latest(), [benOrtiz]);
+
+    rerender(field(replacement.source));
+    fireEvent.click(
+      screen.getByRole('option', {name: 'Ben Ortiz', hidden: true}),
+    );
+    fireEvent.keyDown(input, {key: 'Enter'});
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input).toHaveValue('ben');
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.keyDown(input, {key: 'Escape'});
+    await act(async () => fireEvent.keyDown(input, {key: 'ArrowDown'}));
+    expect(replacement.latest().query).toBe('ben');
+    fireEvent.click(
+      screen.getByRole('option', {name: 'Ben Shah', hidden: true}),
+    );
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(benShah);
   });
 
   it('keeps the last non-empty list when the answer fails (FR9)', async () => {
