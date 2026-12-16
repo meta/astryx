@@ -38,7 +38,7 @@ export default function LegendLayout({
   return (
     <Chart
       title="Orders by sales channel"
-      subtitle="Sample weekly order counts"
+      subtitle="The chart shows sample orders by week."
       data={data}
       xKey="week"
       yDomain={[0, 100]}

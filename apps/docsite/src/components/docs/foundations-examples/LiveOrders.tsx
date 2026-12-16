@@ -33,8 +33,8 @@ export default function LiveOrders({
   const lastTime = data.at(-1)?.time;
   const subtitle =
     firstTime && lastTime
-      ? `West · ${firstTime}–${lastTime} · Simulated order counts`
-      : 'West · Simulated order counts';
+      ? `This simulation shows West region orders from ${firstTime} to ${lastTime}.`
+      : 'This simulation shows orders from the West region.';
 
   return (
     <Chart

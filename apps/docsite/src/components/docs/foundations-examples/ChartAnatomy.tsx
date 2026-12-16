@@ -34,7 +34,7 @@ const data = [
 ];
 
 const target = 80;
-const subtitle = `June 1–28 · Weekly target: ${target} orders per channel`;
+const subtitle = `From June 1 to 28, the target was ${target} orders per channel each week.`;
 
 export default function ChartAnatomy() {
   const chartRef = useRef<HTMLDivElement>(null);

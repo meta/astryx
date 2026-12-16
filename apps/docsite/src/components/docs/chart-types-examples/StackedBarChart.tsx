@@ -19,6 +19,7 @@ export default function StackedBarChart() {
   return (
     <Chart
       title="Orders by product and channel"
+      subtitle="Each bar shows how many orders came from each channel."
       data={data}
       xKey="product"
       height={220}
@@ -30,7 +31,7 @@ export default function StackedBarChart() {
           <ChartAxis position="bottom" />
         </>
       }
-      legend
+      legend={{position: 'top'}}
       tooltip
       series={series}
     />

@@ -19,7 +19,7 @@ export default function InspectOrders() {
   return (
     <Chart
       title="Orders by sales channel"
-      subtitle="Sample order counts"
+      subtitle="The chart shows sample orders by day."
       data={data}
       xKey="day"
       height={200}

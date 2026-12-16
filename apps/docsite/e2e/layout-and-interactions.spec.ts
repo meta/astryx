@@ -10,7 +10,9 @@ test('zero and missing values are visible without interacting with the chart', a
   await page.goto(`${guide}#zero-and-missing-orders`);
   const card = page.locator('#zero-and-missing-orders');
   await expect(
-    card.getByText('Tuesday: 0 orders · Wednesday: no report', {exact: true}),
+    card.getByText('Tuesday had no orders, and Wednesday was not reported.', {
+      exact: true,
+    }),
   ).toBeVisible();
   const table = card.getByRole('table', {name: /Daily orders/});
   await expect(

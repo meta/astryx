@@ -12,11 +12,10 @@ import {
 } from '@astryxdesign/charts';
 
 const data = [
-  {month: 'Jan', profit: -12_000},
-  {month: 'Feb', profit: 8_000},
-  {month: 'Mar', profit: -4_000},
-  {month: 'Apr', profit: 16_000},
-  {month: 'May', profit: 12_000},
+  {month: 'Jan', gains: 2_000, losses: -12_000},
+  {month: 'Feb', gains: 4_000, losses: -9_000},
+  {month: 'Mar', gains: 14_000, losses: -6_000},
+  {month: 'Apr', gains: 5_000, losses: -8_000},
 ];
 
 const formatDollars = currency();
@@ -24,20 +23,21 @@ const formatDollars = currency();
 export default function DivergingBarChart() {
   const {positive, negative} = useChartColors().semantic;
   const series = [
-    bar('profit', {
-      label: 'Profit or loss',
-      color: datum => (Number(datum.profit) < 0 ? negative : positive),
+    bar('gains', {label: 'Gains', color: positive, formatValue: formatDollars}),
+    bar('losses', {
+      label: 'Losses',
+      color: negative,
       formatValue: formatDollars,
     }),
   ];
   return (
     <Chart
-      title="Monthly profit and loss"
-      subtitle="Illustrative data · US dollars"
+      title="Monthly gains and losses"
+      subtitle="Gains appear above zero and losses appear below it."
       data={data}
       xKey="month"
       height={220}
-      yDomain={[-20_000, 20_000]}
+      yDomain={[-16_000, 16_000]}
       grid={<ChartGrid horizontal />}
       axes={
         <>
@@ -45,12 +45,7 @@ export default function DivergingBarChart() {
           <ChartAxis position="bottom" />
         </>
       }
-      legend={{
-        items: [
-          {label: 'Profit', color: positive, type: 'bar'},
-          {label: 'Loss', color: negative, type: 'bar'},
-        ],
-      }}
+      legend={{position: 'top'}}
       tooltip
       series={series}
     />

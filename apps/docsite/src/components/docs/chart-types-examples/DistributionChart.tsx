@@ -29,7 +29,7 @@ export default function DistributionChart() {
   return (
     <Chart
       title="Delivery times by shipping method"
-      subtitle="Days from order to delivery"
+      subtitle="Each dot shows how many days an order took to arrive."
       data={data}
       xKey="method"
       height={220}

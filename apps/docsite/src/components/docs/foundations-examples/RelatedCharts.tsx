@@ -14,19 +14,19 @@ const data = [
 const panels = [
   {
     title: 'West · Checkout requests',
-    unit: 'Requests per week',
+    subtitle: 'Each bar shows one week of requests.',
     key: 'west',
     max: 600,
   },
   {
     title: 'East · Checkout requests',
-    unit: 'Requests per week',
+    subtitle: 'Each bar shows one week of requests.',
     key: 'east',
     max: 600,
   },
   {
     title: 'Checkout response time',
-    unit: 'Median response time (ms)',
+    subtitle: 'Weekly medians are measured in milliseconds.',
     key: 'responseTime',
     max: 200,
   },
@@ -35,11 +35,11 @@ const panels = [
 export default function RelatedCharts() {
   return (
     <VStack gap={4}>
-      {panels.map(({title, unit, key, max}) => (
+      {panels.map(({title, subtitle, key, max}) => (
         <Chart
           key={title}
           title={title}
-          subtitle={unit}
+          subtitle={subtitle}
           data={data}
           xKey="week"
           height={150}

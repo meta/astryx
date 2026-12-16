@@ -23,7 +23,7 @@ export default function ScatterChart() {
   return (
     <Chart
       title="Product views and orders"
-      subtitle="Product views (hundreds) · Orders"
+      subtitle="Product views are measured in hundreds."
       data={data}
       xKey="views"
       xDomain={[20, 110]}

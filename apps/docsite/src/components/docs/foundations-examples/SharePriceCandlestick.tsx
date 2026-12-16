@@ -44,7 +44,7 @@ export default function SharePriceCandlestick() {
       data={data}
       xKey="day"
       title="Example Co. share price"
-      subtitle="US dollars per share, 30 trading days from Mar 3"
+      subtitle="Prices are in US dollars per share over 30 trading days starting March 3."
       series={[
         candlestick({open: 'open', high: 'high', low: 'low', close: 'close'}),
       ]}

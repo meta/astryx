@@ -16,7 +16,7 @@ export default function AreaChart() {
   return (
     <Chart
       title="Online order volume"
-      subtitle="Orders per week"
+      subtitle="Each point shows one week of orders."
       data={data}
       xKey="week"
       height={220}

@@ -20,7 +20,7 @@ export default function CombinedChart() {
   return (
     <Chart
       title="Orders placed and shipped"
-      subtitle="Orders per week"
+      subtitle="Each point shows one week of orders."
       data={data}
       xKey="week"
       height={220}

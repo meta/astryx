@@ -161,7 +161,7 @@ it('shows the candlestick once, under Diverging in Color sets', () => {
   expect(labels).not.toContain('Compare spending with budget');
 });
 
-it('uses semantic colors for both signs of monthly profit and loss', () => {
+it('draws both gains and losses from zero in each month using semantic colors', () => {
   const measure = measureChart(480);
   render(
     <Theme theme={neutralTheme} mode="light">
@@ -169,19 +169,19 @@ it('uses semantic colors for both signs of monthly profit and loss', () => {
     </Theme>,
   );
   measure();
-  const chart = screen.getByRole('img', {name: 'Monthly profit and loss'});
+  const chart = screen.getByRole('img', {name: 'Monthly gains and losses'});
   const {positive, negative} = getChartColors(neutralTheme).semantic;
-  expect(chart.querySelectorAll(`path[fill="${positive}"]`)).toHaveLength(3);
-  expect(chart.querySelectorAll(`path[fill="${negative}"]`)).toHaveLength(2);
+  expect(chart.querySelectorAll(`path[fill="${positive}"]`)).toHaveLength(4);
+  expect(chart.querySelectorAll(`path[fill="${negative}"]`)).toHaveLength(4);
   expect(screen.getByText('$0')).toBeInTheDocument();
   const legend = screen.getByRole('list', {name: /legend/i});
-  expect(legend).toHaveTextContent('Profit');
-  expect(legend).toHaveTextContent('Loss');
+  expect(legend).toHaveTextContent('Gains');
+  expect(legend).toHaveTextContent('Losses');
   expect(
     Array.from(legend.querySelectorAll('[role="listitem"]'), item =>
       item.textContent?.trim(),
     ),
-  ).toEqual(['Profit', 'Loss']);
+  ).toEqual(['Gains', 'Losses']);
 });
 
 it('keeps the eight token-backed Yellow–orange–red swatches and no Yellow–green–blue table', () => {

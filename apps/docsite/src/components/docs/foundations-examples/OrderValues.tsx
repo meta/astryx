@@ -16,7 +16,7 @@ export default function OrderValues() {
   return (
     <Chart
       title="Daily orders"
-      subtitle="Tuesday: 0 orders · Wednesday: no report"
+      subtitle="Tuesday had no orders, and Wednesday was not reported."
       data={data}
       xKey="day"
       height={210}

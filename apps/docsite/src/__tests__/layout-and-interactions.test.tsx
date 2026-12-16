@@ -70,6 +70,10 @@ it('keeps the product chart to the three leaders and the Other total', () => {
       .map(item => item.textContent),
   ).toEqual(['Sneakers', 'Jackets', 'Bags', 'Other (7 products)']);
   const table = screen.getByRole('table', {name: /Monthly product sales/i});
+  expect(within(table).getAllByRole('row')).toHaveLength(13);
+  expect(
+    within(table).getByRole('row', {name: 'Jul 318 276 205 194'}),
+  ).toBeInTheDocument();
   expect(
     within(table).getByRole('row', {name: 'Apr 420 360 260 228'}),
   ).toBeInTheDocument();
@@ -91,7 +95,7 @@ it('shows the Anatomy example with the chart legend and labeled target', () => {
     name: 'Weekly orders by sales channel',
   });
   expect(chart).toHaveAccessibleDescription(
-    'June 1–28 · Weekly target: 80 orders per channel',
+    'From June 1 to 28, the target was 80 orders per channel each week.',
   );
   expect(within(chart).getByText('Target: 80 orders')).toBeInTheDocument();
   const annotations = container.querySelector(
@@ -131,7 +135,9 @@ it('keeps zero and no report distinct in the chart and its built-in data table',
   act(() => observedSizes.forEach(notify => notify()));
   expect(
     screen.getByRole('img', {name: 'Daily orders'}),
-  ).toHaveAccessibleDescription('Tuesday: 0 orders · Wednesday: no report');
+  ).toHaveAccessibleDescription(
+    'Tuesday had no orders, and Wednesday was not reported.',
+  );
   const table = screen.getByRole('table', {name: /Daily orders/});
   expect(screen.getAllByRole('table')).toEqual([table]);
   expect(within(table).getByRole('row', {name: 'Tue 0'})).toBeInTheDocument();

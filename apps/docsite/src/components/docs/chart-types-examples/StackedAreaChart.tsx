@@ -20,7 +20,7 @@ export default function StackedAreaChart() {
   return (
     <Chart
       title="Total order volume by channel"
-      subtitle="Orders per week"
+      subtitle="Each point shows one week of orders."
       data={data}
       xKey="week"
       height={220}

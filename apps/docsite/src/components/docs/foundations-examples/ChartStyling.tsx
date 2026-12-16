@@ -23,7 +23,7 @@ export default function ChartStyling() {
   return (
     <Chart
       title="U.S. retail sales: percent sold online"
-      subtitle="2020 · Percentage of total retail sales"
+      subtitle="Values show the share of total retail sales in 2020."
       data={data}
       xKey="quarter"
       yDomain={[0, 0.2]}

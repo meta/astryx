@@ -288,7 +288,7 @@ function ToggleOrderSeries() {
       <OrdersChart
         title="Weekly orders"
         data={west}
-        subtitle="West · Sample order counts"
+        subtitle="This example shows sample orders from the West region."
         series={series}
         legend={false}
       />
