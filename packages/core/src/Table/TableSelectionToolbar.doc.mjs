@@ -37,8 +37,8 @@ export const docs = {
       name: 'renderSelectionLabel',
       type: '(selectedCount: number) => ReactNode',
       description:
-        'Overrides the visible count text for localisation or domain-specific copy.',
-      default: 'count => `${count} selected`',
+        'Replaces the default count text with domain-specific copy. The default text comes from the localized catalog and formats the count for the locale.',
+      default: '"{count} selected", localized',
     },
     {
       name: 'clearLabel',
