@@ -6,29 +6,11 @@ import {
   Chart,
   ChartAxis,
   ChartGrid,
-  ChartSwatch,
+  ChartLegend,
   bar,
   useChartColors,
 } from '@astryxdesign/charts';
-import {HStack, VStack} from '@astryxdesign/core/Layout';
-import {Text} from '@astryxdesign/core/Text';
-import * as stylex from '@stylexjs/stylex';
-
-const styles = stylex.create({
-  swatch: {
-    position: 'relative',
-    '::after': {
-      content: '""',
-      position: 'absolute',
-      insetBlock: 0,
-      insetInline: 1,
-      borderWidth: 1,
-      borderStyle: 'solid',
-      borderColor: 'var(--color-text-primary)',
-      borderRadius: 2,
-    },
-  },
-});
+import {VStack} from '@astryxdesign/core/Layout';
 
 const data = [
   {
@@ -73,21 +55,9 @@ export default function StackedBarChart() {
           bar(key, {...item, stack: 'orders'}),
         )}
       />
-      <HStack
-        gap={4}
-        vAlign="center"
-        wrap="wrap"
-        role="list"
-        aria-label="Chart legend">
-        {items.map(({key, label, color}) => (
-          <HStack key={key} gap={2} vAlign="center" role="listitem">
-            <div {...stylex.props(styles.swatch)}>
-              <ChartSwatch color={color} />
-            </div>
-            <Text type="supporting">{label}</Text>
-          </HStack>
-        ))}
-      </HStack>
+      <ChartLegend
+        items={items.map(({label, color}) => ({label, color, type: 'bar'}))}
+      />
     </VStack>
   );
 }
