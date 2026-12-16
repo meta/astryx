@@ -14,7 +14,7 @@ import {FoldHorizontal} from 'lucide-react';
 import type {LegendPosition} from '@astryxdesign/charts';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
-import {HStack} from '@astryxdesign/core/Layout';
+import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Spinner} from '@astryxdesign/core/Spinner';
 import {ToggleButton} from '@astryxdesign/core/ToggleButton';
@@ -151,7 +151,9 @@ function ChartDemo({
 export function ProductSeriesDemoBlock({entry}: DemoProps) {
   return (
     <ChartDemo entry={entry}>
-      <ProductSeries />
+      <VStack width="min(560px, calc(100vw - 88px))">
+        <ProductSeries />
+      </VStack>
     </ChartDemo>
   );
 }

@@ -16,6 +16,7 @@ import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import ExploreOrders from '../components/docs/foundations-examples/ExploreOrders';
 import OrderStates from '../components/docs/foundations-examples/OrderStates';
 import OrderValues from '../components/docs/foundations-examples/OrderValues';
+import ProductSeries from '../components/docs/foundations-examples/ProductSeries';
 
 // Vitest does not run the docsite's StyleX transform. Astryx imports use the
 // built packages; browser tests cover painted output and keyboard input.
@@ -53,6 +54,30 @@ afterEach(() => {
   observedSizes.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it('keeps the product chart to the three leaders and the Other total', () => {
+  render(<ProductSeries />);
+  act(() => {
+    observedSizes.forEach(notify => notify());
+  });
+
+  const legend = screen.getByRole('list', {name: /legend/i});
+  expect(
+    within(legend)
+      .getAllByRole('listitem')
+      .map(item => item.textContent),
+  ).toEqual(['Sneakers', 'Jackets', 'Bags', 'Other (7 products)']);
+  const table = screen.getByRole('table', {name: /Monthly product sales/i});
+  expect(
+    within(table).getByRole('row', {name: 'Apr 420 360 260 228'}),
+  ).toBeInTheDocument();
+  expect(
+    within(table).getByRole('row', {name: 'May 390 330 300 238'}),
+  ).toBeInTheDocument();
+  expect(
+    within(table).getByRole('row', {name: 'Jun 510 370 310 210'}),
+  ).toBeInTheDocument();
 });
 
 it('renders zero and no report as separate exact values', () => {
