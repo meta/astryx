@@ -104,6 +104,15 @@ it('shows the Anatomy example with the chart legend and labeled target', () => {
       item => item.textContent,
     ),
   ).toEqual(['1', '2', '5', '3', '4', '7', '8']);
+  const markerX = (number: string) =>
+    Array.from(annotations?.querySelectorAll('text') ?? [])
+      .find(label => label.textContent === number)
+      ?.parentElement?.querySelector('circle')
+      ?.getAttribute('cx');
+  expect(markerX('8')).toBeDefined();
+  expect(markerX('8')).toBe(markerX('1'));
+  expect(markerX('8')).toBe(markerX('2'));
+  expect(markerX('8')).toBe(markerX('5'));
   const legend = screen.getByRole('list', {name: /legend/i});
   expect(
     within(legend)

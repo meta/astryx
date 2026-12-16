@@ -115,6 +115,7 @@ export function AnatomyAnnotations({
   const firstX = left + xPixel(data[0], xKey, xScale);
   const firstY = top + yScale(Number(data[0].online));
   const right = left + width;
+  const leftCalloutX = geometry.labels[0]?.x ?? -16;
   const atRight = (number: number, y: number): Callout => ({
     number,
     x: right + 15,
@@ -126,7 +127,7 @@ export function AnatomyAnnotations({
     atRight(3, top + height),
     atRight(4, top + yScale(60)),
     atRight(7, top + yScale(target)),
-    {number: 8, x: left - 12, y: firstY, to: {x: firstX - 5, y: firstY}},
+    {number: 8, x: leftCalloutX, y: firstY, to: {x: firstX - 5, y: firstY}},
   ];
   if (hoveredIndex !== null && data[hoveredIndex]) {
     const x = left + xPixel(data[hoveredIndex], xKey, xScale);

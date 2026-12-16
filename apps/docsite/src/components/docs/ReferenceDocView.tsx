@@ -7,6 +7,7 @@ import {lazy, Suspense} from 'react';
 import {Card} from '@astryxdesign/core/Card';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {VStack} from '@astryxdesign/core/Layout';
+import {ComponentPreviewTheme} from '../component-detail/ComponentPreviewTheme';
 import {ExampleBlock} from '../component-detail/ExampleBlock';
 import {chartTypeExamples} from './chart-types-examples/examples';
 import {AnchorRedirect} from './AnchorRedirect';
@@ -215,15 +216,17 @@ export function ReferenceDocView({
               />
             )}
             {section.id === 'anatomy' && (
-              <Card id="annotated-chart">
-                <VStack gap={3} hAlign="center" padding={4}>
-                  <VStack width="min(540px, 100%)">
-                    <Suspense fallback={null}>
-                      <ChartAnatomy />
-                    </Suspense>
+              <ComponentPreviewTheme>
+                <Card id="annotated-chart">
+                  <VStack gap={3} hAlign="center" padding={4}>
+                    <VStack width="min(540px, 100%)">
+                      <Suspense fallback={null}>
+                        <ChartAnatomy />
+                      </Suspense>
+                    </VStack>
                   </VStack>
-                </VStack>
-              </Card>
+                </Card>
+              </ComponentPreviewTheme>
             )}
             {section.content.map((block, blockIndex) => {
               const chartType =
