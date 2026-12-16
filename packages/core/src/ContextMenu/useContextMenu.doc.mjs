@@ -129,7 +129,7 @@ export const docs = {
       name: 'menu',
       type: 'ReactNode',
       description:
-        'The menu itself. Render it in the same component, inside or outside the element. A closed menu that never opened renders nothing.',
+        'The menu itself. Render it in the same component, inside or outside the element. Before the first open, the default popover renders an inert `<template>` marker where `menu` goes. In a list, render `menu` inside the row: beside the row, the marker becomes the list\u2019s last child, and the last row draws its divider again.',
     },
     {
       name: 'isOpen',
@@ -221,7 +221,7 @@ export const docsDense = {
   returnDescriptions: {
     triggerProps: 'Spread on the element that owns the menu.',
     anchor: 'Render inside the element.',
-    menu: 'Render in the same component.',
+    menu: 'Render in the same component; in a list, inside the row.',
     isOpen: 'Whether the menu is open.',
     open: '(at?) => void.',
     close: '() => void.',

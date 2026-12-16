@@ -201,7 +201,7 @@ export const docs = {
       {
         guidance: false,
         description:
-          'Wrap a ListItem in a ContextMenu: the wrapper sits between the list and its row. Spread `useContextMenu`\u2019s `triggerProps` on the row instead, which gives the row itself the same menu.',
+          'Wrap a ListItem in a ContextMenu: the wrapper sits between the list and its row. Spread `useContextMenu`\u2019s `triggerProps` on the row instead, and render its `anchor` and `menu` inside the row, which gives the row itself the same menu.',
       },
     ],
   },

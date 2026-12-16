@@ -644,8 +644,8 @@ export function useContextMenuEngine({
   // lifts by Chromium) belongs to that press's gesture, so it is not read as
   // a press outside; any later press is a new gesture and closes as before.
   // The listeners come and go with the open menu's element, through its ref.
-  // They stay on the document and the menu's shadow root: a press inside a
-  // closed shadow root reaches the document as a press on its host, so the
+  // They stay on the document and on the menu's shadow root. A press inside a
+  // closed shadow root reaches the document as a press on its host. So the
   // menu's own tree judges that press first, before the document does.
   const listenOutsideOpenMenu = useCallback(
     (menu: HTMLDivElement | null) => {

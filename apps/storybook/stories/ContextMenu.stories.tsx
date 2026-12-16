@@ -777,7 +777,7 @@ export const HeadlessRowInsideAContextMenu: Story = {
     docs: {
       description: {
         story:
-          'A row with its own menu sits inside a ContextMenu region. A right click, Shift+F10 or a long press on the row opens only the row menu; elsewhere in the region, the region menu opens.',
+          'A row with its own menu sits inside a ContextMenu region. A right click, Shift+F10 or a long press on the row opens both the row menu and the region menu, as two nested ContextMenus do; elsewhere in the region, only the region menu opens.',
       },
     },
   },
