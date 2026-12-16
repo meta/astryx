@@ -21,6 +21,8 @@
 'use client';
 
 import {
+  lazy,
+  Suspense,
   type ReactNode,
   type Ref,
   useId,
@@ -62,13 +64,7 @@ import {formatList} from './formatters';
 import {isUtilityMarkType} from './types';
 import {linkHook, type MarkLinks} from './marks/linkHook';
 import {formatValueText, type ValueTextContext} from './valueText';
-import {
-  addTitleAllowance,
-  AxisTitles,
-  AxisTitleTargets,
-  axisTitleEntries,
-  fitAxisTitles,
-} from './axisTitle';
+import type {AxisTitleText} from './axisTitle';
 
 export interface ChartProps extends BaseProps<HTMLDivElement> {
   /** Ref forwarded to the root chart container. */
@@ -144,6 +140,41 @@ export interface ChartProps extends BaseProps<HTMLDivElement> {
 }
 
 const DEFAULT_MARGIN: ChartMargin = {top: 24, right: 24, bottom: 32, left: 48};
+
+/**
+ * Room for one line of axis title text outside an edge's base inset, in px.
+ * A shortened title's target is as deep as the allowance, and its center line
+ * sits 12px from the base inset. A target shorter than 24px along its edge,
+ * such as one for a single character and an ellipsis, then meets the WCAG
+ * 2.5.8 spacing exception: a 24px circle on its center reaches no plot and no
+ * other target.
+ */
+const AXIS_TITLE_ALLOWANCE = 24;
+
+// The title drawing, its fit and its tooltip load only for a chart with a
+// title, so a chart without one does not download them. The allowance and
+// the description entries do not wait for them.
+const AxisTitles = lazy(() =>
+  import('./axisTitle').then(module => ({default: module.AxisTitles})),
+);
+const AxisTitleTargets = lazy(() =>
+  import('./axisTitle').then(module => ({default: module.AxisTitleTargets})),
+);
+
+/** Adds the title allowance to the base inset of each edge with a title. */
+function addTitleAllowance(
+  base: ChartMargin,
+  titles: AxisTitleText,
+): ChartMargin {
+  if (!titles.bottom && !titles.left) {
+    return base;
+  }
+  return {
+    ...base,
+    bottom: base.bottom + (titles.bottom ? AXIS_TITLE_ALLOWANCE : 0),
+    left: base.left + (titles.left ? AXIS_TITLE_ALLOWANCE : 0),
+  };
+}
 
 /**
  * Maximum number of data points (rows × data keys) for which the visually
@@ -549,12 +580,25 @@ export function Chart({
   const axisTitles = {bottom: bottomAxisTitle, left: leftAxisTitle};
   const hasAxisTitle = Boolean(bottomAxisTitle || leftAxisTitle);
   const plotAnchorName = `--astryx-chart-plot-${chartId.replace(/[^\w-]/g, '')}`;
-  const axisTitleFit = fitAxisTitles(axisTitles, innerWidth, innerHeight);
-  const titleEntries = axisTitleEntries(axisTitles, (edge, axisTitle) =>
-    edge === 'bottom'
-      ? t('@astryx.chart.bottomAxisTitle', {title: axisTitle})
-      : t('@astryx.chart.leftAxisTitle', {title: axisTitle}),
-  );
+  const axisTitleGeometry = {
+    titles: axisTitles,
+    margin,
+    allowance: AXIS_TITLE_ALLOWANCE,
+    width: innerWidth,
+    height: innerHeight,
+  };
+  // Each selected title's entry gives its full title, bottom then left.
+  const titleEntries = (['bottom', 'left'] as const).flatMap(edge => {
+    const axisTitle = axisTitles[edge];
+    if (!axisTitle) {
+      return [];
+    }
+    const text =
+      edge === 'bottom'
+        ? t('@astryx.chart.bottomAxisTitle', {title: axisTitle})
+        : t('@astryx.chart.leftAxisTitle', {title: axisTitle});
+    return [{edge, text}];
+  });
   // The caller's subtitle stays first; each axis title's entry follows it.
   const describedBy =
     [
@@ -656,14 +700,12 @@ export function Chart({
       <>
         {renderSvg()}
         {hasAxisTitle && (
-          <AxisTitleTargets
-            anchorName={plotAnchorName}
-            titles={axisTitles}
-            fit={axisTitleFit}
-            margin={margin}
-            width={innerWidth}
-            height={innerHeight}
-          />
+          <Suspense fallback={null}>
+            <AxisTitleTargets
+              anchorName={plotAnchorName}
+              {...axisTitleGeometry}
+            />
+          </Suspense>
         )}
       </>
     );
@@ -711,13 +753,11 @@ export function Chart({
 
           {/* 3. Axes, then the axis titles in their room outside the inset */}
           {axes}
-          <AxisTitles
-            titles={axisTitles}
-            fit={axisTitleFit}
-            margin={margin}
-            width={innerWidth}
-            height={innerHeight}
-          />
+          {hasAxisTitle && (
+            <Suspense fallback={null}>
+              <AxisTitles {...axisTitleGeometry} />
+            </Suspense>
+          )}
 
           {/* 4. Event capture + interactions */}
           <rect

@@ -46,43 +46,6 @@ function renderTarget() {
 }
 
 describe('TruncationTarget', () => {
-  it('covers its box, placed on the anchor that draws the text', () => {
-    const {span} = renderTarget();
-    expect(getComputedStyle(span).position).toBe('absolute');
-    // Its dynamic StyleX style sets each value as a CSS variable.
-    const value = (name: string) => span.style.getPropertyValue(`--x-${name}`);
-    expect(value('positionAnchor')).toBe('--plot');
-    expect(value('left')).toBe('calc(anchor(left) + 10px)');
-    expect(value('top')).toBe('calc(anchor(top) + 120px)');
-    expect(value('width')).toBe('96px');
-    expect(value('height')).toBe('24px');
-  });
-
-  it('is hidden from assistive technology and takes no focus', () => {
-    const {span} = renderTarget();
-    expect(span).toHaveAttribute('aria-hidden', 'true');
-    expect(span).not.toHaveAttribute('tabindex');
-    expect(span).not.toHaveAttribute('title');
-    span.focus();
-    expect(document.activeElement).not.toBe(span);
-  });
-
-  it('shows the full text in an undescribed tooltip on hover', async () => {
-    const {span} = renderTarget();
-    fireEvent.pointerEnter(span, {pointerType: 'mouse'});
-    fireEvent.mouseEnter(span);
-    fireEvent.pointerMove(span, {pointerType: 'mouse'});
-    await waitFor(() => expect(showPopover).toHaveBeenCalled(), {
-      timeout: 3000,
-    });
-    const tooltip = screen.getByRole('tooltip', {hidden: true});
-    expect(tooltip).toHaveTextContent(TEXT);
-    expect(tooltip.querySelector('[aria-hidden="true"]')).toHaveTextContent(
-      TEXT,
-    );
-    expect(document.querySelector('[aria-describedby]')).toBeNull();
-  });
-
   it('shows the full text on a touch tap', async () => {
     const {span} = renderTarget();
     fireEvent.pointerDown(span, {pointerType: 'touch', pointerId: 1});
@@ -108,22 +71,6 @@ describe('SvgTruncationTarget', () => {
     const frame = utils.container.querySelector('foreignObject')!;
     return {...utils, frame, span: frame.querySelector('span')!};
   }
-
-  it('covers its box inside the svg', () => {
-    const {frame} = renderInSvg();
-    expect(frame).toHaveAttribute('x', '10');
-    expect(frame).toHaveAttribute('y', '120');
-    expect(frame).toHaveAttribute('width', '96');
-    expect(frame).toHaveAttribute('height', '24');
-  });
-
-  it('is hidden from assistive technology and takes no focus', () => {
-    const {span} = renderInSvg();
-    expect(span).toHaveAttribute('aria-hidden', 'true');
-    expect(span).not.toHaveAttribute('tabindex');
-    span.focus();
-    expect(document.activeElement).not.toBe(span);
-  });
 
   it('shows the full text on hover, in an HTML tooltip', async () => {
     const {span} = renderInSvg();

@@ -49,14 +49,17 @@ const ANCHOR_POSITIONING = '@supports (anchor-name: --a)';
 const NO_ANCHOR_POSITIONING = '@supports not (anchor-name: --a)';
 
 // Where CSS anchor positioning works, the target is an HTML box after the
-// SVG, placed on the SVG with anchor(): the tooltip finds no anchor inside an
-// SVG foreignObject, and a positioned frame around the SVG would remount the
-// SVG when a target comes and goes. Where it does not, the target is inside
-// the SVG, where the text is, and the tooltip opens unpositioned, as every
-// layer does in such a browser. An SVG draws in physical coordinates, so the
-// box uses physical offsets in both text directions. Each switch sets one
-// property under one condition and none by default, so a second copy of the
-// default rule later in the page cannot undo it.
+// SVG, placed on the SVG with anchor(). The tooltip finds no anchor inside an
+// SVG foreignObject. A positioned frame around the SVG would remount the SVG
+// when a target comes and goes.
+//
+// Where anchor positioning does not work, the target is inside the SVG, over
+// the text. The tooltip then opens unpositioned, as every layer does in such
+// a browser.
+//
+// An SVG draws in physical coordinates, so the box uses physical offsets in
+// both text directions. Each switch sets one property under one condition
+// and none by default, so a later copy of the default rule cannot undo it.
 const styles = stylex.create({
   anchored: {
     position: 'absolute',

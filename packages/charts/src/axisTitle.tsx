@@ -2,14 +2,15 @@
 
 /**
  * @file axisTitle.tsx
- * @input Chart's bottom and left axis titles, its plot inset and plot size
- * @output Exports the inset with the title allowance (`addTitleAllowance`),
- *   the titles' description entries (`axisTitleEntries`), their fit
- *   (`fitAxisTitles`), `AxisTitles`, which draws each title in its allowance,
- *   and `AxisTitleTargets`, a `TruncationTarget` for each shortened title
- * @position Private to Chart. Chart adds the allowance to its inset, renders
- *   `AxisTitles` in its plot frame and `AxisTitleTargets` after its SVG, and
- *   lists the entries in the SVG's description.
+ * @input Chart's bottom and left axis titles, its plot inset, the title
+ *   allowance and the plot size
+ * @output Exports `AxisTitles`, which draws each title in its allowance, and
+ *   `AxisTitleTargets`, a `TruncationTarget` for each shortened title
+ * @position Private to Chart, which loads this module only for a chart with a
+ *   title, so a chart without one does not download it. Chart adds the
+ *   allowance to its inset and lists the titles in the SVG's description
+ *   itself, then renders `AxisTitles` in its plot frame and
+ *   `AxisTitleTargets` after its SVG.
  */
 
 import * as stylex from '@stylexjs/stylex';
@@ -23,36 +24,32 @@ import {
 } from './internal/TruncationTarget';
 import type {ChartMargin} from './types';
 
-/**
- * Room for one line of title text outside an edge's base inset, in px. A
- * shortened title's target is as deep as the allowance, and its center line
- * sits 12px from the base inset. A target shorter than 24px along its edge,
- * such as one for a single character and an ellipsis, then meets the WCAG
- * 2.5.8 spacing exception: a 24px circle on its center reaches no plot and
- * no other target.
- */
-export const AXIS_TITLE_ALLOWANCE = 24;
-
 const AXIS_TITLE_FONT_SIZE = 12;
 
-export interface AxisTitles {
+export interface AxisTitleText {
   readonly bottom?: string;
   readonly left?: string;
 }
 
-export interface AxisTitleEntry {
-  readonly edge: 'bottom' | 'left';
-  /** The localized entry, such as "Left axis: Revenue (USD)". */
-  readonly text: string;
+interface AxisTitleGeometry {
+  titles: AxisTitleText;
+  /** The plot inset, with the allowance. */
+  margin: ChartMargin;
+  /** The depth of each titled edge's allowance, in px. */
+  allowance: number;
+  /** The plot width. */
+  width: number;
+  /** The plot height. */
+  height: number;
 }
 
 /** What a selected title draws, in the direction of its full text. */
-export interface FittedAxisTitle extends FittedText {
+interface FittedAxisTitle extends FittedText {
   readonly direction: 'ltr' | 'rtl';
 }
 
 /** What each selected title draws; null when no glyph fits. */
-export interface AxisTitleFit {
+interface AxisTitleFit {
   readonly bottom: FittedAxisTitle | null;
   readonly left: FittedAxisTitle | null;
 }
@@ -65,45 +62,12 @@ const styles = stylex.create({
   },
 });
 
-/** Adds the title allowance to the base inset of each edge with a title. */
-export function addTitleAllowance(
-  base: ChartMargin,
-  titles: AxisTitles,
-): ChartMargin {
-  if (!titles.bottom && !titles.left) {
-    return base;
-  }
-  return {
-    ...base,
-    bottom: base.bottom + (titles.bottom ? AXIS_TITLE_ALLOWANCE : 0),
-    left: base.left + (titles.left ? AXIS_TITLE_ALLOWANCE : 0),
-  };
-}
-
-/**
- * The description entries of the selected titles, bottom then left. Each
- * gives the full title, whether or not it fits its edge.
- */
-export function axisTitleEntries(
-  titles: AxisTitles,
-  entryText: (edge: 'bottom' | 'left', title: string) => string,
-): AxisTitleEntry[] {
-  const entries: AxisTitleEntry[] = [];
-  if (titles.bottom) {
-    entries.push({edge: 'bottom', text: entryText('bottom', titles.bottom)});
-  }
-  if (titles.left) {
-    entries.push({edge: 'left', text: entryText('left', titles.left)});
-  }
-  return entries;
-}
-
 /**
  * Fits each selected title to the plot's extent on its edge: the bottom
  * title to the plot width, the left title to the plot height.
  */
-export function fitAxisTitles(
-  titles: AxisTitles,
+function fitAxisTitles(
+  titles: AxisTitleText,
   width: number,
   height: number,
 ): AxisTitleFit {
@@ -124,10 +88,10 @@ function fitAxisTitle(title: string, length: number): FittedAxisTitle | null {
 }
 
 // The center line of each allowance, relative to the plot origin.
-const bottomCenter = (margin: ChartMargin, height: number) =>
-  height + margin.bottom - AXIS_TITLE_ALLOWANCE / 2;
-const leftCenter = (margin: ChartMargin) =>
-  -(margin.left - AXIS_TITLE_ALLOWANCE / 2);
+const bottomCenter = ({margin, allowance, height}: AxisTitleGeometry) =>
+  height + margin.bottom - allowance / 2;
+const leftCenter = ({margin, allowance}: AxisTitleGeometry) =>
+  -(margin.left - allowance / 2);
 
 /**
  * Draws the bottom and left titles in their allowances, relative to the plot
@@ -135,22 +99,9 @@ const leftCenter = (margin: ChartMargin) =>
  * to top, each centered on the plot's extent along its edge. A shortened
  * title also gets its target for browsers without CSS anchor positioning.
  */
-export function AxisTitles({
-  titles,
-  fit,
-  margin,
-  width,
-  height,
-}: {
-  titles: AxisTitles;
-  fit: AxisTitleFit;
-  /** The plot inset, with the allowance. */
-  margin: ChartMargin;
-  /** The plot width. */
-  width: number;
-  /** The plot height. */
-  height: number;
-}) {
+export function AxisTitles(geometry: AxisTitleGeometry) {
+  const {titles, margin, width, height} = geometry;
+  const fit = fitAxisTitles(titles, width, height);
   // The SVG targets render in this plot-origin group; their boxes are from
   // the SVG's top left corner.
   const inPlot = (box: TruncationTargetBox): TruncationTargetBox => ({
@@ -168,7 +119,7 @@ export function AxisTitles({
       {fit.bottom != null && (
         <text
           x={width / 2}
-          y={bottomCenter(margin, height)}
+          y={bottomCenter(geometry)}
           direction={fit.bottom.direction}
           textAnchor="middle"
           dominantBaseline="central"
@@ -178,7 +129,7 @@ export function AxisTitles({
       )}
       {fit.left != null && (
         <text
-          transform={`translate(${leftCenter(margin)},${height / 2}) rotate(-90)`}
+          transform={`translate(${leftCenter(geometry)},${height / 2}) rotate(-90)`}
           direction={fit.left.direction}
           textAnchor="middle"
           dominantBaseline="central"
@@ -190,14 +141,14 @@ export function AxisTitles({
         <SvgTruncationTarget
           key="bottom-target"
           text={titles.bottom}
-          box={inPlot(bottomBox(fit.bottom, margin, width, height))}
+          box={inPlot(bottomBox(fit.bottom, geometry))}
         />
       )}
       {fit.left?.isShortened && titles.left && (
         <SvgTruncationTarget
           key="left-target"
           text={titles.left}
-          box={inPlot(leftBox(fit.left, margin, height))}
+          box={inPlot(leftBox(fit.left, geometry))}
         />
       )}
     </g>
@@ -210,23 +161,13 @@ export function AxisTitles({
  */
 export function AxisTitleTargets({
   anchorName,
-  titles,
-  fit,
-  margin,
-  width,
-  height,
-}: {
+  ...geometry
+}: AxisTitleGeometry & {
   /** The CSS anchor name of the chart's SVG. */
   anchorName: string;
-  titles: AxisTitles;
-  fit: AxisTitleFit;
-  /** The plot inset, with the allowance. */
-  margin: ChartMargin;
-  /** The plot width. */
-  width: number;
-  /** The plot height. */
-  height: number;
 }) {
+  const {titles, width, height} = geometry;
+  const fit = fitAxisTitles(titles, width, height);
   return (
     <>
       {fit.bottom?.isShortened && titles.bottom && (
@@ -234,7 +175,7 @@ export function AxisTitleTargets({
           key="bottom"
           anchorName={anchorName}
           text={titles.bottom}
-          box={bottomBox(fit.bottom, margin, width, height)}
+          box={bottomBox(fit.bottom, geometry)}
         />
       )}
       {fit.left?.isShortened && titles.left && (
@@ -242,7 +183,7 @@ export function AxisTitleTargets({
           key="left"
           anchorName={anchorName}
           text={titles.left}
-          box={leftBox(fit.left, margin, height)}
+          box={leftBox(fit.left, geometry)}
         />
       )}
     </>
@@ -251,27 +192,26 @@ export function AxisTitleTargets({
 
 function bottomBox(
   fitted: FittedAxisTitle,
-  margin: ChartMargin,
-  width: number,
-  height: number,
+  geometry: AxisTitleGeometry,
 ): TruncationTargetBox {
+  const {margin, allowance, width} = geometry;
   return {
     x: margin.left + width / 2 - fitted.width / 2,
-    y: margin.top + bottomCenter(margin, height) - AXIS_TITLE_ALLOWANCE / 2,
+    y: margin.top + bottomCenter(geometry) - allowance / 2,
     width: fitted.width,
-    height: AXIS_TITLE_ALLOWANCE,
+    height: allowance,
   };
 }
 
 function leftBox(
   fitted: FittedAxisTitle,
-  margin: ChartMargin,
-  height: number,
+  geometry: AxisTitleGeometry,
 ): TruncationTargetBox {
+  const {margin, allowance, height} = geometry;
   return {
-    x: margin.left + leftCenter(margin) - AXIS_TITLE_ALLOWANCE / 2,
+    x: margin.left + leftCenter(geometry) - allowance / 2,
     y: margin.top + height / 2 - fitted.width / 2,
-    width: AXIS_TITLE_ALLOWANCE,
+    width: allowance,
     height: fitted.width,
   };
 }
