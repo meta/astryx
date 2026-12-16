@@ -73,10 +73,13 @@ function OrdersChart({
 function OrderFilters({
   title = 'Weekly orders',
   description,
+  announcement,
   children,
 }: {
   title?: string;
   description: string;
+  /** Set by the filter handlers. Empty until the first change, so the status region mounts empty. */
+  announcement: string;
   children: ReactNode;
 }) {
   return (
@@ -99,9 +102,10 @@ function OrderFilters({
           />
         </Popover>
       </HStack>
-      <Text as="div" role="status" type="supporting">
+      <Text as="div" type="supporting">
         {description}
       </Text>
+      <VisuallyHidden role="status">{announcement}</VisuallyHidden>
     </VStack>
   );
 }
@@ -116,17 +120,20 @@ const west = [
 
 // Selection
 
-function SelectOrders() {
-  const [week, setWeek] = useState('none');
+function weekSummary(week: string) {
   const selected = west.find(row => row.period === week);
-
-  const description = selected
+  return selected
     ? `${selected.period}: ${selected.online + selected.store} orders. The chart still shows all three weeks.`
     : 'Choose a week to see its total for the West region without changing the chart.';
+}
+
+function SelectOrders() {
+  const [week, setWeek] = useState('none');
+  const [announcement, setAnnouncement] = useState('');
 
   return (
     <VStack gap={3}>
-      <OrderFilters description={description}>
+      <OrderFilters description={weekSummary(week)} announcement={announcement}>
         <Selector
           label="Week"
           options={[
@@ -134,7 +141,11 @@ function SelectOrders() {
             ...west.map(({period}) => ({value: period, label: period})),
           ]}
           value={week}
-          onChange={value => setWeek(value ?? 'none')}
+          onChange={value => {
+            const next = value ?? 'none';
+            setWeek(next);
+            setAnnouncement(weekSummary(next));
+          }}
         />
       </OrderFilters>
       <OrdersChart data={west} />
@@ -150,17 +161,28 @@ const east = [
   {period: 'Jun 15–21', online: 142, store: 92},
 ];
 
+function regionSummary(region: string) {
+  return `${region} · Sample order counts`;
+}
+
 function FilterOrders() {
   const [region, setRegion] = useState('West');
+  const [announcement, setAnnouncement] = useState('');
 
   return (
     <VStack gap={3}>
-      <OrderFilters description={`${region} · Sample order counts`}>
+      <OrderFilters
+        description={regionSummary(region)}
+        announcement={announcement}>
         <Selector
           label="Region"
           options={['West', 'East']}
           value={region}
-          onChange={value => setRegion(value === 'East' ? 'East' : 'West')}
+          onChange={value => {
+            const next = value === 'East' ? 'East' : 'West';
+            setRegion(next);
+            setAnnouncement(regionSummary(next));
+          }}
         />
       </OrderFilters>
       <OrdersChart data={region === 'West' ? west : east} />
@@ -176,9 +198,15 @@ const dailyCounts = [
   [26, 28, 30, 22, 24, 31, 28],
 ];
 
+function drillSummary(week: string, daily: boolean) {
+  const showDays = daily && west.some(row => row.period === week);
+  return showDays ? `West · ${week}` : 'West · Sample order counts';
+}
+
 function DrillIntoOrders() {
   const [week, setWeek] = useState('');
   const [daily, setDaily] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
   const index = west.findIndex(row => row.period === week);
   const showDays = daily && index >= 0;
   const data = showDays
@@ -193,15 +221,18 @@ function DrillIntoOrders() {
     <VStack gap={3}>
       <OrderFilters
         title={showDays ? 'Daily orders' : 'Weekly orders'}
-        description={
-          showDays ? `West · ${week}` : 'West · Sample order counts'
-        }>
+        description={drillSummary(week, daily)}
+        announcement={announcement}>
         <Selector
           label="Week"
           placeholder="Select week"
           options={west.map(row => row.period)}
           value={week || undefined}
-          onChange={value => setWeek(value ?? '')}
+          onChange={value => {
+            const next = value ?? '';
+            setWeek(next);
+            setAnnouncement(drillSummary(next, daily));
+          }}
         />
         <Selector
           label="Time breakdown"
@@ -210,7 +241,11 @@ function DrillIntoOrders() {
             {value: 'daily', label: 'Daily', disabled: index < 0},
           ]}
           value={showDays ? 'daily' : 'weekly'}
-          onChange={value => setDaily(value === 'daily')}
+          onChange={value => {
+            const next = value === 'daily';
+            setDaily(next);
+            setAnnouncement(drillSummary(week, next));
+          }}
         />
       </OrderFilters>
       <OrdersChart data={data} max={showDays ? 40 : 200} />

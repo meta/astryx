@@ -176,6 +176,39 @@ it('announces retry loading through the spinner without a second live status', a
   });
 });
 
+it.each([
+  [
+    'selection',
+    'Week',
+    'Jun 8–14',
+    'Jun 8–14: 271 orders. The chart still shows all three weeks.',
+  ],
+  ['filter', 'Region', 'East', 'East · Sample order counts'],
+  ['drill', 'Week', 'Jun 8–14', 'West · Sample order counts'],
+] as const)(
+  'mounts the %s lesson status region empty and announces a change in it',
+  (lesson, label, option, announcement) => {
+    const {container} = render(<ExploreOrders lesson={lesson} />);
+    const statuses = () =>
+      Array.from(container.querySelectorAll('[role="status"]'));
+    const mounted = statuses();
+    expect(mounted.length).toBeGreaterThan(0);
+    for (const status of mounted) {
+      expect(status).toBeEmptyDOMElement();
+    }
+
+    fireEvent.click(screen.getByRole('button', {name: 'Filters'}));
+    fireEvent.click(screen.getByRole('combobox', {name: label}));
+    fireEvent.click(screen.getByRole('option', {name: option}));
+
+    const announcing = statuses().filter(
+      status => status.textContent === announcement,
+    );
+    expect(announcing).toHaveLength(1);
+    expect(mounted).toContain(announcing[0]);
+  },
+);
+
 it.each(['selection', 'filter', 'drill'] as const)(
   'draws channel bars side by side in the %s lesson',
   lesson => {

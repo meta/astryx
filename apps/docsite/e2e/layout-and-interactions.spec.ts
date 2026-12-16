@@ -58,7 +58,12 @@ test('filtering updates the chart and its built-in data table', async ({
   await page.getByRole('combobox', {name: 'Region'}).click();
   await page.getByRole('option', {name: 'East'}).click();
   await page.keyboard.press('Escape');
-  await expect(card.getByText('East · Sample order counts')).toBeVisible();
+  await expect(
+    card.locator('div:text-is("East · Sample order counts")'),
+  ).toBeVisible();
+  await expect(
+    card.getByRole('status').filter({hasText: 'East · Sample order counts'}),
+  ).toHaveCount(1);
   await expect(table.getByRole('row', {name: 'Jun 1–7 106 68'})).toBeAttached();
 });
 
