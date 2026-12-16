@@ -7,4 +7,14 @@
  * this file into the resolved version folder.
  */
 
-export default [];
+import renameHoverTriggerValues, {
+  meta as renameHoverTriggerValuesMeta,
+} from './rename-hover-trigger-values.mjs';
+
+export default [
+  {
+    name: 'rename-hover-trigger-values',
+    transform: renameHoverTriggerValues,
+    meta: renameHoverTriggerValuesMeta,
+  },
+];

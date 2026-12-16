@@ -37,16 +37,16 @@ export const docs = {
     },
     {
       name: 'focusTrigger',
-      type: "'auto' | 'always' | 'never'",
+      type: "'auto' | 'always' | 'none'",
       description:
         'When focus should open the tooltip. auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a roving-tabindex member opens when the arrow keys reach it.',
       default: "'auto'",
     },
     {
       name: 'touchTrigger',
-      type: "'auto' | 'tap' | 'none'",
+      type: "'auto' | 'always' | 'none'",
       description:
-        'What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (an aria-disabled control performs none); tap always opens (a button whose only job is revealing the tooltip); none never opens on touch.',
+        'What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (an aria-disabled control performs none); always opens on every tap (a button whose only job is revealing the tooltip; the deprecated tap does the same); none never opens on touch.',
       default: "'auto'",
     },
     {
@@ -179,7 +179,7 @@ export const docsDense = {
     focusTrigger:
       'when focus opens tooltip; auto = focus on the trigger, or inside a trigger focusable when focus arrives.',
     touchTrigger:
-      'tap behavior with no hover; auto = tap unless trigger acts, tap = always, none = never.',
+      'tap behavior with no hover; auto = tap unless trigger acts, always = always (deprecated tap the same), none = never.',
     isEnabled: 'whether hover/focus triggers are enabled.',
     isOpen:
       'controlled open state: true force-show, false force-hide, undefined unmanaged.',

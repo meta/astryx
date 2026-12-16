@@ -20,7 +20,10 @@ import {
   type ReactNode,
   type RefCallback,
 } from 'react';
-import {createTriggerFocusGate} from '../utils/triggerFocus';
+import {
+  createTriggerFocusGate,
+  resolveFocusTrigger,
+} from '../utils/triggerFocus';
 import * as stylex from '@stylexjs/stylex';
 import {
   useLayer,
@@ -29,6 +32,7 @@ import {
   type LayerPlacement,
 } from '../Layer/useLayer';
 import {
+  resolveTouchTrigger,
   useTouchTrigger,
   type LayerTouchTrigger,
 } from '../Layer/useTouchTrigger';
@@ -78,7 +82,12 @@ function ownerDocumentOf(el: HTMLElement | null): Document | null {
 /**
  * When focus on the trigger opens the hover card
  */
-export type HoverCardFocusTrigger = 'auto' | 'always' | 'never';
+export type HoverCardFocusTrigger =
+  | 'auto'
+  | 'always'
+  | 'none'
+  /** @deprecated Use `'none'`, which does the same. */
+  | 'never';
 
 /**
  * Touch trigger behavior for hover cards
@@ -115,7 +124,8 @@ export interface HoverCardOptions {
    * - `auto`: focus on the trigger itself, or within a trigger that is
    *   focusable when focus arrives
    * - `always`: focus on the trigger or anything inside it
-   * - `never`: never on focus (for composite widgets)
+   * - `none`: no focus opens it (for composite widgets). The deprecated
+   *   `never` does the same.
    *
    * @default 'auto'
    */
@@ -125,7 +135,8 @@ export interface HoverCardOptions {
    * What a tap does on a touch pointer, where there is no hover:
    * - `auto`: tap opens the card, unless the trigger performs an action of its
    *   own (a button, a link, a form control) — that tap belongs to the control
-   * - `tap`: tap always opens the card, even on a trigger that acts
+   * - `always`: tap always opens the card, even on a trigger that acts. The
+   *   deprecated `tap` does the same.
    * - `none`: touch never opens the card
    *
    * @default 'auto'
@@ -277,8 +288,8 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
     alignment = 'center',
     delay = 300,
     hideDelay = 200,
-    focusTrigger = 'auto',
-    touchTrigger = 'auto',
+    focusTrigger: focusTriggerOption = 'auto',
+    touchTrigger: touchTriggerOption = 'auto',
     isEnabled = true,
     label,
     isOpen,
@@ -286,6 +297,8 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
     onShow,
     onHide,
   } = options;
+  const focusTrigger = resolveFocusTrigger(focusTriggerOption);
+  const touchTrigger = resolveTouchTrigger(touchTriggerOption);
 
   const layer = useLayer({
     mode: 'context',
@@ -589,9 +602,9 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
         el.addEventListener('mouseleave', handleMouseLeave);
         el.addEventListener('pointerdown', handlePointerDown);
 
-        // Focus listeners unless focus never opens the card; `auto` decides
+        // Focus listeners unless no focus opens the card; `auto` decides
         // per event (utils/triggerFocus.ts).
-        if (focusTrigger !== 'never') {
+        if (focusTrigger !== 'none') {
           el.addEventListener('focusin', handleFocusIn);
           el.addEventListener('focusout', handleFocusOut as EventListener);
         }

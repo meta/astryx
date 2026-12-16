@@ -28,9 +28,19 @@ export interface TooltipCoreProps extends AstryxSharedBaseProps {
   /** Hide delay in milliseconds. */
   hideDelay?: number;
   /** Controls when focus events trigger the tooltip. */
-  focusTrigger?: 'auto' | 'always' | 'never';
-  /** What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; an aria-disabled control performs none, so a tap on it opens its reason. tap always opens, for a button whose only job is to reveal the tooltip; for an info icon, use InfoTip. none never opens on touch. */
-  touchTrigger?: 'auto' | 'tap' | 'none';
+  focusTrigger?:
+    | 'auto'
+    | 'always'
+    | 'none'
+    /** @deprecated Use `'none'`, which does the same. */
+    | 'never';
+  /** What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; an aria-disabled control performs none, so a tap on it opens its reason. always opens on every tap, for a button whose only job is to reveal the tooltip (the deprecated tap does the same); for an info icon, use InfoTip. none never opens on touch. */
+  touchTrigger?:
+    | 'auto'
+    | 'always'
+    | 'none'
+    /** @deprecated Use `'always'`, which does the same. */
+    | 'tap';
   /** Enables or disables the tooltip triggers. */
   isEnabled?: boolean;
   /** Callback fired when tooltip visibility changes. Called with true when shown and false when hidden. */
@@ -64,13 +74,13 @@ export const TOOLTIP_CONTRACT: ContractData = {
     focusTrigger: {
       kind: 'enum',
       required: false,
-      values: ['auto', 'always', 'never'],
+      values: ['auto', 'always', 'none'],
       default: 'auto',
     },
     touchTrigger: {
       kind: 'enum',
       required: false,
-      values: ['auto', 'tap', 'none'],
+      values: ['auto', 'always', 'none'],
       default: 'auto',
     },
     isEnabled: {kind: 'boolean', required: false, default: true},

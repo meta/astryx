@@ -708,7 +708,7 @@ export function FileInput(props: FileInputProps): React.JSX.Element {
             ) : null}
             {statusIcon !== null && status !== undefined ? (
               statusVariant === 'tooltip' && status.message ? (
-                <Tooltip content={status.message} touchTrigger="tap">
+                <Tooltip content={status.message} touchTrigger="always">
                   <View style={field.statusTarget}>{statusIcon}</View>
                 </Tooltip>
               ) : (

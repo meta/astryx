@@ -241,7 +241,7 @@ describe('useTouchTrigger after a render React discards', () => {
   function Probe({isOpen, layerId, show, hide}: ProbeProps) {
     const triggerRef = useRef<HTMLButtonElement>(null);
     const touch = useTouchTrigger({
-      touchTrigger: 'tap',
+      touchTrigger: 'always',
       isEnabled: true,
       isControlled: false,
       isOpen,

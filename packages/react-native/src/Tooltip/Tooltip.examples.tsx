@@ -198,12 +198,12 @@ export const examples = defineExamples<TooltipProps>({
       id: 'tap-to-reveal',
       title: 'A trigger whose only job is the tooltip',
       description:
-        'touchTrigger="tap" opens on a tap (the only touch that opens a tooltip); the next touch anywhere closes it and does nothing else.',
-      props: {touchTrigger: 'tap', content: 'Shipping is free over $50'},
+        'touchTrigger="always" opens on a tap (the only touch that opens a tooltip); the next touch anywhere closes it and does nothing else.',
+      props: {touchTrigger: 'always', content: 'Shipping is free over $50'},
       source: [
         '// SampleTrigger is a plain pressable the doc site uses as the trigger, not a library component.',
         '<Tooltip',
-        '  touchTrigger="tap"',
+        '  touchTrigger="always"',
         '  content="Shipping is free over $50"',
         '>',
         '  <SampleTrigger label="Why free shipping?" />',

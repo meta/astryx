@@ -1784,13 +1784,13 @@ describe('HoverCard', () => {
       expect(onOpenChange).not.toHaveBeenCalledWith(true);
     });
 
-    it('opens on a tap of an action trigger when touchTrigger is "tap"', async () => {
+    it('opens on a tap of an action trigger when touchTrigger is "always"', async () => {
       const onOpenChange = vi.fn();
       render(
         <HoverCard
           content={<span>Card content</span>}
           onOpenChange={onOpenChange}
-          touchTrigger="tap"
+          touchTrigger="always"
           delay={0}>
           <button type="button">Details</button>
         </HoverCard>,
@@ -1803,13 +1803,13 @@ describe('HoverCard', () => {
       });
     });
 
-    it('opens on a tap on a text field inside its trigger when touchTrigger is "tap"', async () => {
+    it('opens on a tap on a text field inside its trigger when touchTrigger is "always"', async () => {
       const onOpenChange = vi.fn();
       render(
         <HoverCard
           content={<span>Card content</span>}
           onOpenChange={onOpenChange}
-          touchTrigger="tap"
+          touchTrigger="always"
           delay={0}>
           <span>
             Name <input aria-label="Name" />

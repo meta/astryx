@@ -1,0 +1,84 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+import {describe, expect, it} from 'vitest';
+import transform from '../rename-hover-trigger-values.mjs';
+
+async function applyTransform(source) {
+  const jscodeshift = (await import('jscodeshift')).default;
+  const j = jscodeshift.withParser('tsx');
+  const api = {jscodeshift: j, stats: () => {}, report: () => {}};
+  return transform({source, path: 'test.tsx'}, api) ?? source;
+}
+
+describe('rename-hover-trigger-values', () => {
+  it('renames never to none and tap to always on Tooltip and HoverCard', async () => {
+    const output = await applyTransform(`import {Tooltip} from '@astryxdesign/core/Tooltip';
+import {HoverCard} from '@astryxdesign/core';
+const a = <Tooltip content="x" focusTrigger="never" touchTrigger="tap"><b /></Tooltip>;
+const b = <HoverCard content="x" focusTrigger={'never'} touchTrigger={"tap"}><b /></HoverCard>;`);
+
+    expect(output).toContain('focusTrigger="none"');
+    expect(output).toContain('touchTrigger="always"');
+    expect(output).toContain("focusTrigger={'none'}");
+    expect(output).toContain('touchTrigger={"always"}');
+    expect(output).not.toMatch(/never|"tap"|'tap'/);
+  });
+
+  it('leaves the other values alone', async () => {
+    const source = `import {Tooltip} from '@astryxdesign/core/Tooltip';
+const a = <Tooltip content="x" focusTrigger="always" touchTrigger="none"><b /></Tooltip>;
+const b = <Tooltip content="x" focusTrigger="auto" touchTrigger="auto"><b /></Tooltip>;`;
+    expect(await applyTransform(source)).toBe(source);
+  });
+
+  it('follows aliases, namespaces and the React Native package', async () => {
+    const output = await applyTransform(`import {Tooltip as Tip} from '@astryxdesign/core';
+import * as RN from '@astryxdesign/react-native';
+const a = <Tip focusTrigger="never" />;
+const b = <RN.HoverCard touchTrigger="tap" />;`);
+
+    expect(output).toContain('<Tip focusTrigger="none" />');
+    expect(output).toContain('<RN.HoverCard touchTrigger="always" />');
+  });
+
+  it('renames the same keys in an object literal passed to useTooltip or useHoverCard', async () => {
+    const output = await applyTransform(`import {useTooltip} from '@astryxdesign/core/Tooltip';
+import * as Core from '@astryxdesign/core';
+const a = useTooltip({focusTrigger: 'never', touchTrigger: 'tap', delay: 0});
+const b = Core.useHoverCard({'touchTrigger': 'tap'});`);
+
+    expect(output).toContain("focusTrigger: 'none'");
+    expect(output).toContain("touchTrigger: 'always'");
+    expect(output).toContain("'touchTrigger': 'always'");
+    expect(output).toContain('delay: 0');
+  });
+
+  it('leaves a TODO on a computed value, once', async () => {
+    const source = `import {Tooltip, useTooltip} from '@astryxdesign/core';
+const a = <Tooltip touchTrigger={mode} />;
+const b = useTooltip({focusTrigger});`;
+    const once = await applyTransform(source);
+    expect(once.match(/TODO\(astryx upgrade\)/g)).toHaveLength(2);
+    expect(once).toContain('touchTrigger={mode}');
+    expect(await applyTransform(once)).toBe(once);
+  });
+
+  it('does not touch a component or hook from another package, or a shadowed name', async () => {
+    const source = `import {Tooltip} from 'some-other-lib';
+import {useTooltip} from './local';
+const a = <Tooltip focusTrigger="never" touchTrigger="tap" />;
+const b = useTooltip({touchTrigger: 'tap'});`;
+    expect(await applyTransform(source)).toBe(source);
+
+    const shadowed = `import {Tooltip} from '@astryxdesign/core';
+function F({Tooltip}) { return <Tooltip touchTrigger="tap" />; }`;
+    expect(await applyTransform(shadowed)).toBe(shadowed);
+  });
+
+  it('changes nothing on a second run', async () => {
+    const source = `import {Tooltip} from '@astryxdesign/core/Tooltip';
+const a = <Tooltip focusTrigger="never" touchTrigger="tap" />;`;
+    const once = await applyTransform(source);
+    expect(await applyTransform(once)).toBe(once);
+  });
+});

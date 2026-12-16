@@ -271,7 +271,7 @@ export function SelectorControl(
           ) : null}
           {showsStatus && statusIcon !== null ? (
             statusVariant === 'tooltip' && status?.message ? (
-              <Tooltip content={status.message} touchTrigger="tap">
+              <Tooltip content={status.message} touchTrigger="always">
                 <View style={s.statusTarget}>{statusIcon}</View>
               </Tooltip>
             ) : (

@@ -5,8 +5,8 @@
  * @input Tooltip and HoverCard with each `focusTrigger` and `touchTrigger`
  *   value, the current ones and their deprecated aliases
  * @output Checks that `none` and `always` act as `never` and `tap` did, and
- *   that each deprecated alias still acts the same and warns once in
- *   development
+ *   that each deprecated alias still acts the same with no runtime warning:
+ *   a deprecated value warns only through its type (spec:AST-017 FR29a)
  * @position Compatibility tests for packages/core/src/Tooltip and
  *   packages/core/src/HoverCard
  */
@@ -26,7 +26,6 @@ import type {ReactElement} from 'react';
 import {Tooltip} from './Tooltip';
 import {HoverCard} from '../HoverCard/HoverCard';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
-import {__resetDevWarnings} from '../utils/devWarning';
 
 const originalMatches = HTMLElement.prototype.matches;
 const popoverOpenState = new WeakMap<HTMLElement, boolean>();
@@ -61,7 +60,6 @@ let warn: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   __resetInteractionModalityForTest();
-  __resetDevWarnings();
   warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
@@ -130,17 +128,13 @@ describe.each<Layer>(['Tooltip', 'HoverCard'])('%s trigger values', layer => {
     expect(warnings()).toEqual([]);
   });
 
-  it('focusTrigger="never" still opens on no focus, and warns once that it is deprecated', async () => {
+  it('focusTrigger="never" still opens on no focus, with no runtime warning', async () => {
     const onOpenChange = vi.fn();
     renderLayer(layer, {focusTrigger: 'never'}, onOpenChange);
     keyboardFocus(details());
     await settle();
     expect(onOpenChange).not.toHaveBeenCalledWith(true);
-    const deprecation = warnings().filter(message =>
-      message.includes('focusTrigger="never"'),
-    );
-    expect(deprecation).toHaveLength(1);
-    expect(deprecation[0]).toContain('focusTrigger="none"');
+    expect(warnings()).toEqual([]);
   });
 
   it('touchTrigger="always" opens on a tap of an action trigger, with no warning', async () => {
@@ -151,15 +145,11 @@ describe.each<Layer>(['Tooltip', 'HoverCard'])('%s trigger values', layer => {
     expect(warnings()).toEqual([]);
   });
 
-  it('touchTrigger="tap" still opens on a tap of an action trigger, and warns once that it is deprecated', async () => {
+  it('touchTrigger="tap" still opens on a tap of an action trigger, with no runtime warning', async () => {
     const onOpenChange = vi.fn();
     renderLayer(layer, {touchTrigger: 'tap'}, onOpenChange);
     tap(details());
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(true));
-    const deprecation = warnings().filter(message =>
-      message.includes('touchTrigger="tap"'),
-    );
-    expect(deprecation).toHaveLength(1);
-    expect(deprecation[0]).toContain('touchTrigger="always"');
+    expect(warnings()).toEqual([]);
   });
 });

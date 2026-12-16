@@ -99,13 +99,13 @@ export const docs = {
         },
         {
           name: 'focusTrigger',
-          type: "'auto' | 'always' | 'never'",
+          type: "'auto' | 'always' | 'none'",
           description: 'Controls when focus events trigger the tooltip.',
           default: "'auto'",
         },
         {
           name: 'touchTrigger',
-          type: "'auto' | 'tap' | 'none'",
+          type: "'auto' | 'always' | 'none'",
           description:
             'What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; an aria-disabled control performs none, so a tap on it opens its reason. tap always opens, for a button whose only job is to reveal the tooltip; for an info icon, use InfoTip. none never opens on touch.',
           default: "'auto'",
@@ -240,15 +240,15 @@ export const docsZh = {
         },
         {
           name: 'focusTrigger',
-          type: "'auto' | 'always' | 'never'",
+          type: "'auto' | 'always' | 'none'",
           description: '控制聚焦事件何时触发工具提示。',
           default: "'auto'",
         },
         {
           name: 'touchTrigger',
-          type: "'auto' | 'tap' | 'none'",
+          type: "'auto' | 'always' | 'none'",
           description:
-            '在没有悬停的触摸设备上，轻点的行为。auto：轻点即打开，除非触发元素本身会执行操作（按钮、链接、表单控件），此时轻点归该控件所有；设置了 aria-disabled 的控件不执行操作，因此轻点它会显示其原因。tap：始终轻点打开，适用于唯一作用是显示工具提示的按钮；信息图标请使用 InfoTip。none：触摸永不打开。',
+            '在没有悬停的触摸设备上，轻点的行为。auto：轻点即打开，除非触发元素本身会执行操作（按钮、链接、表单控件），此时轻点归该控件所有；设置了 aria-disabled 的控件不执行操作，因此轻点它会显示其原因。always：始终轻点打开（已弃用的 tap 效果相同），适用于唯一作用是显示工具提示的按钮；信息图标请使用 InfoTip。none：触摸永不打开。',
           default: "'auto'",
         },
         {
@@ -375,7 +375,7 @@ export const docsDense = {
         hideDelay: 'Hide delay in ms. At 0 it still waits 100 ms so the pointer can reach the tooltip; a larger value replaces it.',
         focusTrigger: 'Controls when focus events trigger tooltip.',
         touchTrigger:
-          'Tap behavior where there is no hover. auto = tap opens unless the trigger acts (button/link/control; an aria-disabled control does not act); tap = always opens (a button whose only job is the tooltip; for an info icon use InfoTip); none = never on touch.',
+          'Tap behavior where there is no hover. auto = tap opens unless the trigger acts (button/link/control; an aria-disabled control does not act); always = always opens, deprecated tap the same (a button whose only job is the tooltip; for an info icon use InfoTip); none = never on touch.',
         isEnabled: 'Enables/disables tooltip triggers.',
         onOpenChange:
           'Callback when visibility changes; true=shown, false=hidden.',
