@@ -221,7 +221,9 @@ function editorCopyRebuild(projectDir, run, source, slug) {
   return `Make sure ${working} declares export const colorModes = ${modes}, then run ${rebuild}`;
 }
 
-/** @param {unknown} value @param {(node: any) => boolean | void} visit */
+const SKIP_SUBTREE = Symbol('walkAst.skipSubtree');
+
+/** @param {unknown} value @param {(node: any) => typeof SKIP_SUBTREE | void} visit */
 function walkAst(value, visit) {
   if (value == null || typeof value !== 'object') return;
   if (Array.isArray(value)) {
@@ -229,7 +231,7 @@ function walkAst(value, visit) {
     return;
   }
   const node = /** @type {Record<string, unknown>} */ (value);
-  if (typeof node.type === 'string' && visit(node) === false) return;
+  if (typeof node.type === 'string' && visit(node) === SKIP_SUBTREE) return;
   for (const [key, child] of Object.entries(node)) {
     if (['loc', 'start', 'end', 'extra'].includes(key)) continue;
     walkAst(child, visit);
@@ -596,8 +598,13 @@ function namedThemeFonts(files) {
     try {
       walkAst(parseModule(source), node => {
         if (node.type !== 'ObjectProperty' && node.type !== 'Property') return;
-        const key = node.key?.name ?? node.key?.value;
-        if (key === '__localTokenOwners') return false;
+        const key =
+          !node.computed && node.key?.type === 'Identifier'
+            ? node.key.name
+            : node.key?.type === 'StringLiteral' || node.key?.type === 'Literal'
+              ? node.key.value
+              : undefined;
+        if (key === '__localTokenOwners') return SKIP_SUBTREE;
         const value = node.value?.value;
         if (typeof key !== 'string' || typeof value !== 'string') return;
         /** @type {string[]} */

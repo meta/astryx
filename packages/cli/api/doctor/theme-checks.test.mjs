@@ -2458,11 +2458,11 @@ describe('app-theme doctor checks', () => {
         'export const xyzTheme = {',
         '  name: "xyz",',
         '  tokens: {},',
+        '  __localTokenOwners: {',
+        '    "--font-family-editorial": "owner-theme-id",',
+        '  },',
         '  localTokens: {',
         '    "--font-family-editorial": \'"Unloaded Serif", Georgia, serif\',',
-        '  },',
-        '  __localTokenOwners: {',
-        '    "--font-family-editorial": "xyz",',
         '  },',
         '};',
         '',
@@ -2471,7 +2471,7 @@ describe('app-theme doctor checks', () => {
     const result = check(await checkAppThemes(dir), 'theme-fonts');
     expect(result).toMatchObject({status: 'fail'});
     expect(result.message).toContain('Unloaded Serif');
-    expect(result.message).not.toContain('xyz: xyz');
+    expect(result.message).not.toContain('owner-theme-id');
   });
 
   it('check 10 fails on conflicting unscoped rules across added themes', async () => {
