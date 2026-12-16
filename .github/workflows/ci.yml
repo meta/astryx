@@ -101,11 +101,12 @@ permissions: {}
 # both pools, so visual baselines and native builds see the same architecture.
 # GitHub runs only a few ubuntu-slim jobs at once, and other workflows fill
 # them. So every job behind the build, test and docsite-test contexts and the
-# admission jobs (room, admission, superseded-runs) take ubuntu-latest, which
-# costs this public repository nothing. On a release merge-back (this
-# repository's chore/merge-v*-to-main branch), the required joins, the
-# admission jobs and the scope jobs take 4-core-ubuntu instead, so a release is
-# not queued behind the standard pool; a fork's branch name never picks it
+# admission jobs (room, admission, superseded-runs) take ubuntu-latest. A short
+# job there costs about three times an ubuntu-slim job, a cost accepted for
+# required-check latency. On a release merge-back (this repository's
+# chore/merge-v*-to-main branch), the required joins, the admission jobs and the
+# scope jobs take 4-core-ubuntu instead, so a release is not queued behind the
+# standard pool; a fork's branch name never picks it
 # (required-context-runners.test.mjs).
 #
 # One group per pull request (a fork's branch name can repeat across forks),
