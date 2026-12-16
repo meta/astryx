@@ -23,16 +23,15 @@ affects_consumer_docs: []
 ## Intent
 
 A person building an app with `@astryxdesign/react-native` finds the app's UI
-and the complete native UI toolkit in one package, plugs the app's own data and
-behavior in at points named for what they do, and adds separate packages for
-concerns that serve no interface. This record owns what the platform API holds,
-how outside data and behavior enter it, how an add-on attaches to it, and where
-an app configures it. Each specific plug-in point and add-on is specified in a
-record of its own that builds on this one.
+and the complete native UI toolkit in one package, and plugs the app's own data
+and behavior in at points named for what they do. This record owns what the
+platform API is, how outside data and behavior enter it, and where an app
+configures it. Each specific plug-in point is specified in a record of its own
+that builds on this one.
 
 ## Non-goals
 
-- The API of any specific plug-in point or add-on.
+- The API of any specific plug-in point.
 - Which entries and native pieces the package holds: `spec:AST-112/FR5`,
   `spec:AST-112/FR20`, and `spec:AST-112/DEC-25`.
 - How native code registers, crosses the boundary, and sits beside an app's
@@ -50,74 +49,48 @@ record of its own that builds on this one.
 ## Requirements
 
 - **FR1 — The platform API is the app's UI and its native UI toolkit.**
-  - `@astryxdesign/react-native` holds the app's UI: Astryx's components with
-    their native halves, and the opt-in capabilities that make up the complete
-    native UI toolkit (`spec:AST-112/FR20`, `spec:AST-112/DEC-25`).
-  - Concerns that serve no interface live in add-ons (FR3) or in the app:
-    network security, identity, telemetry, and app infrastructure, such as a
-    host app's runtime namespaces. The package reaches them only through
-    plug-in points (FR2).
-
-  FR1 gap: on iOS and on Android, the package's core carries a host network
-  layer, per-namespace HTTP state (cookie jar, URL cache, sessions, and
-  request handler) with its cookie and cross-origin rules, and a host
-  capability gate, and its storage modules and file caches keep their data by
-  the runtime's namespace.
+  `@astryxdesign/react-native` is the app's UI and its complete native UI
+  toolkit (`spec:AST-112/FR20`, `spec:AST-112/DEC-25`). Code that is not
+  related to UI belongs in the app, or in a library the app installs.
 
 - **FR2 — Outside data and behavior enter through plug-in points named for
   their purpose.**
-  - The package takes data and behavior from the app or an add-on only through
-    plug-in points. Each plug-in point serves one purpose and is named for it,
-    such as an external link handler or a provider of credentials. The package
-    has no general container of services and no extension context.
+  - Components take outside data and configuration through plug-in points.
+    For example, a component that loads remote content may take a per-host
+    client certificate that the app configures in JavaScript.
+  - The package takes data and behavior from the app only through plug-in
+    points. Each plug-in point serves one purpose and is named for it, such as
+    an external link handler or a provider of credentials. The package has no
+    general container of services and no catch-all context.
   - Each plug-in point states what the package does when nothing is plugged
     in, and an app that plugs in nothing gets that behavior.
   - Each plug-in point is described in a record.
+  - At a plug-in point, the app may bring native code of its own or of a
+    library it installs:
+    - It registers its native modules and views through React Native's code
+      generation and autolinking, as the package's platform layer does
+      (`spec:AST-140/FR1`), and that native code sits beside Astryx's under
+      `spec:AST-140/FR9`.
+    - It reaches the package's native helpers and native plug-in points
+      through the package's public native API on each platform: its public
+      headers on iOS and its public Kotlin API on Android. The rest of the
+      package's native code stays private to the package.
+    - A library the app installs may ship an Expo configuration plugin of its
+      own, which writes the Info.plist keys and Android manifest entries that
+      its native code needs in an Expo app.
+  - The package depends on nothing app-specific: no app code and no library
+    the app installs.
 
   FR2 gap: `HostServicesProvider`, a root-entry export, and `AstryxAppRoot`'s
   `hostServices` prop take logging, feature flags, analytics, link opening,
-  sharing, and performance marks through one provider, and the package itself
-  uses none of its feature flags, analytics, or sharing.
+  sharing, and performance marks through one provider, rather than one
+  plug-in point per purpose.
 
   FR2 gap: no record describes the plug-in points of the package's native
   registry: the namespace clearers, the client certificate provider, the
   external link handler, and the capability policy on iOS and on Android, and
   on iOS also the namespace of a view, the opened-URL claimer, the check for
   live hosted runtimes, and the sealed asset data.
-
-- **FR3 — An add-on is a package of its own.**
-  - An add-on is a separate package that brings native code, or a concern that
-    stays outside the package (FR1), to an app. Astryx's own module packages
-    are add-ons, with the platform-layer and release rules of
-    `spec:AST-112/FR20`.
-  - An add-on declares, generates, and registers its own native modules and
-    views through React Native's code generation and autolinking, as the
-    package's platform layer does (`spec:AST-140/FR1`). Its native code sits
-    beside Astryx's native code under `spec:AST-140/FR9`.
-  - An add-on describes itself in an extension declaration, a file in the
-    package's declaration format that the add-on's package manifest names: its
-    name, version, and supported platform range, its native pieces with their
-    typed interface and test double, and the host declarations its native code
-    needs, such as usage strings, permissions, Info.plist keys, and Android
-    manifest entries. An app lists the add-ons it uses in its Astryx options,
-    and every route writes an add-on's host declarations as it writes a
-    capability's: the Expo package's configuration plugin at prebuild,
-    `astryx rn shell`, and `astryx rn apply` (`spec:AST-112/FR4`,
-    `spec:AST-112/DEC-5`).
-  - An add-on may also bring its own Expo configuration plugin for an Expo
-    app. That plugin writes only the add-on's own keys, and the add-on's
-    extension declaration lists each of them too.
-  - An add-on reaches the package's native helpers and native plug-in points
-    through the package's public native API on each platform: its public
-    headers on iOS and its public Kotlin API on Android. The rest of the
-    package's native code stays private to the package.
-  - The package depends on no add-on, as it depends on no module package
-    (`spec:AST-112/FR20`).
-
-  FR3 gap: the extension declaration format holds no Info.plist key other than
-  usage strings, and the routes write an add-on's usage strings and Android
-  permissions only; its manifest components and `uses-feature` entries are
-  documentation that no route writes.
 
 - **FR4 — An app configures the platform API in JavaScript first.**
   - An app configures the package and its plug-in points from JavaScript,
@@ -126,67 +99,57 @@ record of its own that builds on this one.
     takes it from JavaScript.
   - A plug-in point takes a native provider only when the provider's work
     needs native code, such as reading credentials from the platform's secure
-    storage. An app or an add-on registers such a provider from native code.
-  - What the app's native build needs, its capabilities and add-ons with their
-    host declarations, stays in the app's Astryx options (`spec:AST-112/FR4`).
+    storage. The app registers such a provider from native code, itself or
+    through a library it installs.
+  - What the app's native build needs stays in the app's Astryx options
+    (`spec:AST-112/FR4`).
 
 ### Platform support
 
 - Supported feature/engine floor: the iOS and Android floors of
   `spec:AST-112`'s Platform support.
-- Unsupported behavior: an add-on runs only where `@astryxdesign/react-native`
-  runs, so not in Expo Go (`spec:AST-112/FR11`).
+- Unsupported behavior: native code that the app brings to a plug-in point
+  runs only where `@astryxdesign/react-native` runs, so not in Expo Go
+  (`spec:AST-112/FR11`).
 - Device evidence: library tests for JavaScript configuration and for each
   plug-in point with nothing plugged in; native unit tests on iOS and Android
-  for native plug-in points; and an add-on built beside the package in a
-  generated app and in an Expo app.
+  for native plug-in points; and a library with native code that plugs in,
+  built beside the package in a generated app and in an Expo app.
 
 ## Current-state impact
 
-- This record adds the platform API's scope, plug-in point, add-on, and
-  configuration rules on top of `spec:AST-112` FR5, FR20, and DEC-25 and
-  `spec:AST-140` FR1 and FR11, which stay as they are, and `spec:AST-140/FR9`
-  apart from the claims the next item names.
-- When this record ships, these current claims change, because FR1 places
-  their concerns in add-ons or in the app: `spec:AST-140/FR9`'s bullet on the
-  HTTP cache guarantees of clear on sign-out and its bullet on the MetricKit
-  subscriber, the matching states of `spec:AST-140`'s FR9 and DEC-10
-  verification rows, and `spec:AST-140/DEC-10`.
-- The code this record governs that differs from it: the package's network
-  layer, the host capability gate, and the runtime namespaces of
-  its storage modules and file caches (FR1 gap), the host
-  services provider and the native registry's plug-in points (FR2 gaps), and
-  the extension declaration format (FR3 gap).
-- A record that specifies a plug-in point or an add-on builds on this record.
+- This record adds the platform API's scope, plug-in point, and configuration
+  rules on top of `spec:AST-112` FR4, FR5, FR20, and DEC-25 and `spec:AST-140`
+  FR1, FR9, and FR11. It changes no claim in either record.
+- The code that this record's gap lines describe: the host services provider
+  and the native registry's plug-in points (FR2 gaps).
+- A record that specifies a plug-in point builds on this record.
 
 ## Verification
 
-| Contract | Verification                                                                                                                                                                  | Representative states                                                                | Mutation or failure expectation                                                                                                                    |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1      | Review of every native folder and JavaScript export of the package against FR1's concerns                                                                                     | the core; each opt-in capability; each entry                                         | A network layer, an identity store, a telemetry sink, or a host app's runtime infrastructure in the package                                        |
-| FR2      | Review of each plug-in point's name, purpose, and record; library and native tests of each plug-in point with nothing plugged in                                              | each plug-in point, set and unset                                                    | A plug-in point that serves several purposes, an extension context, or a plug-in point with no stated behavior when unset                          |
-| FR3      | An add-on with its own code generation spec, registration, and extension declaration, built beside the package through each route; a check of the package's public native API | iOS and Android; the Expo package's plugin, `astryx rn shell`, and `astryx rn apply` | An add-on that needs a private native symbol of the package, a declared host key that a route does not write, or a package dependency on an add-on |
-| FR4      | Library tests that set each plug-in point with plain-data or JavaScript input from JavaScript; review of each native-only plug-in point                                       | each plug-in point                                                                   | A plug-in point with plain-data or JavaScript input that only native code can set                                                                  |
+| Contract | Verification                                                                                                                                                                                                                                                                                                                   | Representative states                                                               | Mutation or failure expectation                                                                                                                                                                                                                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1      | Review of every native folder and JavaScript export of the package against FR1                                                                                                                                                                                                                                                 | the core; each opt-in capability; each entry                                        | Code in the package that is not related to UI                                                                                                                                                                                                                                                                                |
+| FR2      | Review of each plug-in point's name, purpose, and record; library and native tests of each plug-in point with nothing plugged in and with app data, configuration, or native code plugged in; a check of the package's public native API; a library with native code and an Expo configuration plugin built beside the package | each plug-in point, set and unset; iOS and Android; a generated app and an Expo app | A plug-in point that serves several purposes, an catch-all context, a plug-in point with no stated behavior when unset, a component that reaches outside data or configuration other than through a plug-in point, native code that needs a private symbol of the package, or a package dependency on something app-specific |
+| FR4      | Library tests that set each plug-in point with plain-data or JavaScript input from JavaScript; review of each native-only plug-in point                                                                                                                                                                                        | each plug-in point                                                                  | A plug-in point with plain-data or JavaScript input that only native code can set                                                                                                                                                                                                                                            |
 
 ## Decision log
 
-### DEC-1 — Concerns that serve no interface plug in from outside
+### DEC-1 — The package is UI; outside data and behavior plug in
 
 **Reference:** `spec:AST-147/DEC-1`
 **Decider:** proposed; pending owner review
 
-The platform API stays a UI toolkit, so its size, its permissions, and its
-review stay those of UI. Network security, identity, telemetry, and app
-infrastructure differ from app to app, so each app or add-on brings its own
-and plugs it in at a point named for that one purpose, which keeps every
-outside dependency visible in the API.
+The platform API is the app's UI and its complete native UI toolkit, and code
+that is not related to UI belongs in the app or in a library it installs. A
+component that needs outside data or configuration takes it through a plug-in
+point named for that one purpose, so every outside dependency stays visible in
+the API.
 
-Rejected: one general host-services or extension context, because a caller
-cannot tell from it which concerns the package uses, and each new service
+Rejected: one general host-services or catch-all context, because a caller
+cannot tell from it what the package takes from the app, and each new service
 widens one shared object.
 
 ## Open questions
 
-- **OQ1 — Which add-on or app holds the host network layer and capability
-  gate?** (`human-api`) Options: the app that hosts those runtimes; or an
-  add-on outside Astryx that app uses.
+None.
