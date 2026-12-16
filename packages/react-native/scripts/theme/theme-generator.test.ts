@@ -377,14 +377,18 @@ describe('theme generator', () => {
         expect([platform, role, font[role]]).toEqual([platform, role, value]);
       }
     }
-    for (const index of [1, 2]) {
-      expect(neutralTheme.adaptations[index]?.light.size).toEqual({
-        elementSm: 28,
-        elementMd: 36,
-        elementLg: 44,
-        buttonMd: 34.3333,
-      });
-    }
+    // iOS carries Button's own md height; Android keeps its 40.
+    expect(neutralTheme.adaptations[1]?.light.size).toEqual({
+      elementSm: 28,
+      elementMd: 36,
+      elementLg: 44,
+      buttonMd: 34.3333,
+    });
+    expect(neutralTheme.adaptations[2]?.light.size).toEqual({
+      elementSm: 28,
+      elementMd: 36,
+      elementLg: 44,
+    });
     // Every token a platform rule names is in its layer, even one equal to the theme's root (iOS sm 28).
     expect(neutralTheme.adaptations[1]?.light.size?.elementSm).toBe(28);
     expect(neutralTheme.onDark).toEqual({
@@ -463,11 +467,11 @@ describe('theme platform condition', () => {
     // The listed rules are theme configuration: custom properties and CSS lengths, as a theme package writes them.
     expect(
       run(
-        `PLATFORM_RULES.neutral.map(rule => [rule.when, rule.text, rule.tokens['--size-element-md'], rule.tokens['--size-button-md'], rule.tokens['--text-body-size'] ?? null])`,
+        `PLATFORM_RULES.neutral.map(rule => [rule.when, rule.text, rule.tokens['--size-element-md'], rule.tokens['--size-button-md'] ?? null, rule.tokens['--text-body-size'] ?? null])`,
       ),
     ).toEqual([
       [{platform: 'ios'}, 'touch', '36px', 'calc(103px / 3)', null],
-      [{platform: 'android'}, 'touch', '36px', 'calc(103px / 3)', null],
+      [{platform: 'android'}, 'touch', '36px', null, null],
     ]);
   });
 

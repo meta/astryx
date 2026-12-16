@@ -5,8 +5,8 @@
 // theme runs on) and `tokens` the CSS custom properties it sets. The generator resolves them exactly as it resolves the
 // rules a theme package declares (generate-rn-theme.mjs `themeRules`), after the theme's own rules.
 //
-// On iOS and Android Neutral's control heights are sm/md/lg 28/36/44, Button's own md height is 34.333 (103/3; other md
-// controls keep 36), and its text roles (heading-1 to heading-6, large, body, label, supporting, code) use the theme's
+// On iOS and Android Neutral's control heights are sm/md/lg 28/36/44; on iOS Button's own md height is 34.333 (103/3;
+// other md controls keep 36), and Android keeps Button md at 40; its text roles (heading-1 to heading-6, large, body, label, supporting, code) use the theme's
 // touch values at every width: each role's size and line height are read
 // from the theme's coarse-pointer rule when the rules are built, so they always equal what Neutral uses on touch screens
 // on the web. Colours, typefaces, weights, radii, spacing and the display roles stay the theme's; the web adds no rule.
@@ -22,16 +22,19 @@ export const ADAPTATION_PLATFORMS = ['ios', 'android', 'web'];
 /** The text roles a platform rule with `text: 'touch'` sets, each by size and line height. */
 export const TOUCH_TEXT_ROLES = ['heading-1', 'heading-2', 'heading-3', 'heading-4', 'heading-5', 'heading-6', 'large', 'body', 'label', 'supporting', 'code'];
 
-/** Neutral's control heights on iOS and Android (sm/md/lg), and Button's own md height (`size.buttonMd`). */
+/** Neutral's control heights on iOS and Android (sm/md/lg). */
 const NEUTRAL_ELEMENTS = {
   '--size-element-sm': '28px',
   '--size-element-md': '36px',
   '--size-element-lg': '44px',
-  '--size-button-md': 'calc(103px / 3)',
 };
 
-/** Neutral on iOS: the heights above and the theme's touch type. */
-const NEUTRAL_IOS = {when: {platform: 'ios'}, text: 'touch', tokens: NEUTRAL_ELEMENTS};
+/** Neutral on iOS: the heights above, Button's own md height (`size.buttonMd`) and the theme's touch type. */
+const NEUTRAL_IOS = {
+  when: {platform: 'ios'},
+  text: 'touch',
+  tokens: {...NEUTRAL_ELEMENTS, '--size-button-md': 'calc(103px / 3)'},
+};
 
 /** Neutral on Android: the heights above and the theme's touch type. */
 const NEUTRAL_ANDROID = {when: {platform: 'android'}, text: 'touch', tokens: NEUTRAL_ELEMENTS};

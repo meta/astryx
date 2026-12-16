@@ -411,7 +411,7 @@ const GROUP_DOCS = {
  */
 export const OPTIONAL_TOKENS = {
   size: {
-    buttonMd: "Button's own md height (`--size-button-md`), set by a platform rule (Neutral on iOS and Android); unset, Button md is `elementMd` (40 on Android).",
+    buttonMd: "Button's own md height (`--size-button-md`), set by a platform rule (Neutral on iOS); unset, Button md is `elementMd` (40 on Android).",
   },
 };
 

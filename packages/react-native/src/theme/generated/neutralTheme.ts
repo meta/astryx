@@ -376,7 +376,6 @@ export const neutralTheme: ThemeDefinition = {
           },
         },
         size: {
-          buttonMd: 34.3333,
           elementLg: 44,
           elementMd: 36,
           elementSm: 28,
@@ -451,7 +450,6 @@ export const neutralTheme: ThemeDefinition = {
           },
         },
         size: {
-          buttonMd: 34.3333,
           elementLg: 44,
           elementMd: 36,
           elementSm: 28,

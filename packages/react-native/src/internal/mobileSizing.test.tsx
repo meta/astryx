@@ -2,7 +2,7 @@
 
 // Neutral's platform rules (docs/architecture/proposals/neutral-mobile-sizing.md; resolved by the generator from
 // scripts/theme/platform-rules.mjs): on iOS and Android the control heights are sm/md/lg 28/36/44, Button's md is 34.333
-// and the text roles take the theme's touch values, at every width; nothing else in the theme moves, the web keeps
+// on iOS (Android keeps its 40) and the text roles take the theme's touch values, at every width; nothing else in the theme moves, the web keeps
 // core's sizes and type, and the header and tab bar draw with the theme's shared phone values (CoreSizeScope), at every
 // width.
 import React from 'react';
@@ -228,8 +228,11 @@ describe('Neutral platform layers', () => {
     android: {sm: 28, md: 36, lg: 44},
     web: {sm: 28, md: 32, lg: 36},
   };
-  /** Button's own md height (`size.buttonMd`): 103/3, the generator's four decimals. */
-  const BUTTON_MD = 34.3333;
+  /** Button's own md height (`size.buttonMd`): 103/3, the generator's four decimals, on iOS; Android sets none. */
+  const BUTTON_MD: Record<OS, number | undefined> = {
+    ios: 34.3333,
+    android: undefined,
+  };
   // Size / line height per role: heading 1–6, large, body, label, supporting, code.
   const ROLES = [
     'heading1',
@@ -285,7 +288,7 @@ describe('Neutral platform layers', () => {
               md: tokens.size.elementMd,
               lg: tokens.size.elementLg,
             }).toEqual(SIZES[os]);
-            expect(tokens.size.buttonMd).toBe(BUTTON_MD);
+            expect(tokens.size.buttonMd).toBe(BUTTON_MD[os]);
             expect(ROLES.map(role => line(tokens.font[role]))).toEqual(
               TYPE[os],
             );
@@ -387,15 +390,16 @@ describe('Neutral platform layers', () => {
       after: Record<'sm' | 'md' | 'lg', number>;
     }
   > = {
-    // Before: core's 28/32/36; Android's md was Material's 40 (ANDROID_MD_BUTTON_HEIGHT, kept by a theme that sets no
-    // Button md). After: Button md is the theme's 34.333 (a.scaled keeps two decimals), sm and lg the element heights.
+    // Before: core's 28/32/36; Android's md is Material's 40 (ANDROID_MD_BUTTON_HEIGHT, kept by a theme that sets no
+    // Button md). After: iOS Button md is the theme's 34.333 (a.scaled keeps two decimals), Android's stays 40, sm and
+    // lg are the element heights.
     ios: {
       before: {sm: 28, md: 32, lg: 36},
       after: {sm: 28, md: 34.33, lg: 44},
     },
     android: {
       before: {sm: 28, md: 40, lg: 36},
-      after: {sm: 28, md: 34.33, lg: 44},
+      after: {sm: 28, md: 40, lg: 44},
     },
   };
 
@@ -425,7 +429,7 @@ describe('Neutral platform layers', () => {
   );
 
   it.each(['ios', 'android'] as const)(
-    'keeps every other md control at the md element height, 36, beside the 34.333 Button (%s)',
+    'keeps every other md control at the md element height, 36, beside the md Button (%s)',
     os => {
       withOS(os, () => {
         const controls: Record<string, React.ReactElement> = {
