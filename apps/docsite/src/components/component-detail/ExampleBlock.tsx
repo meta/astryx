@@ -189,6 +189,7 @@ interface ExampleBlockProps {
   headerControls?: ReactNode;
   preview?: ReactNode;
   showDescription?: boolean;
+  showTitle?: boolean;
 }
 
 export function ExampleBlock({
@@ -197,17 +198,18 @@ export function ExampleBlock({
   headerControls,
   preview,
   showDescription = true,
+  showTitle = true,
 }: ExampleBlockProps) {
   const [selectedTab, setTab] = useState<string>(
     showDescription ? 'description' : '',
   );
   const tab =
     !showDescription && selectedTab === 'description' ? '' : selectedTab;
-  const title = (
+  const title = showTitle ? (
     <Text type="body" weight="medium">
       {entry.name}
     </Text>
-  );
+  ) : null;
 
   return (
     <ExampleAnchor id={entry.anchorId}>
@@ -223,7 +225,7 @@ export function ExampleBlock({
                 wrap="wrap"
                 vAlign="center"
                 width="100%"
-                justify="between">
+                justify={showTitle ? 'between' : 'end'}>
                 {title}
                 <div {...stylex.props(styles.headerControls)}>
                   {headerControls}

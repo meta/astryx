@@ -6,6 +6,7 @@ type ChartTypeExample = {
   section: string;
   anchorId: string;
   description?: string;
+  showTitle?: boolean;
   load: () => Promise<{default: ComponentType}>;
 };
 
@@ -14,6 +15,7 @@ export const chartTypeExamples: Partial<Record<string, ChartTypeExample>> = {
   'Orders by product': {
     section: 'bar-charts',
     anchorId: 'example-bar-chart',
+    showTitle: false,
     load: () => import('./BarChart'),
   },
   'Monthly profit and loss': {
