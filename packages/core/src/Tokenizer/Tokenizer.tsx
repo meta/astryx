@@ -1245,13 +1245,9 @@ export function Tokenizer<T extends SearchableItem>({
   // `open()` reads that control as its opener rather than the focused element.
   const tokenSlotsRef = useRef(new Set<HTMLElement>());
   const pressedTokenControlRef = useRef<HTMLElement | null>(null);
-  const baseTypeaheadFocus = useMemo(
-    () => ({
-      menuFocusReturn: isMenuFocusReturnRef,
-      pressedOpener: pressedTokenControlRef,
-    }),
-    [],
-  );
+  const fieldExitRef = useRef<
+    ((relatedTarget: EventTarget | null) => void) | null
+  >(null);
   const registerTokenSlot = useCallback((slot: HTMLElement | null) => {
     if (slot == null) {
       return undefined;
@@ -1608,7 +1604,7 @@ export function Tokenizer<T extends SearchableItem>({
         // Focus left the field: no hand-off is owed any more.
         isFocusPendingHandOffRef.current = false;
         setIsFocusedWithin(false);
-        baseHandleRef.current?.__commitOnFieldExit?.(e.relatedTarget);
+        fieldExitRef.current?.(e.relatedTarget);
         onBlur?.(e);
         if (isLayerMode) {
           layer.hide();
@@ -1783,6 +1779,26 @@ export function Tokenizer<T extends SearchableItem>({
       announce,
       t,
     ],
+  );
+
+  const fieldExit = useMemo(
+    () =>
+      hasCreate && hasCommitOnBlur
+        ? {
+            handle: fieldExitRef,
+            // The scoped provider and the BaseTypeahead use the same T.
+            commit: (item: SearchableItem) => handleAdd(item as T),
+          }
+        : undefined,
+    [handleAdd, hasCreate, hasCommitOnBlur],
+  );
+  const baseTypeaheadFocus = useMemo(
+    () => ({
+      menuFocusReturn: isMenuFocusReturnRef,
+      pressedOpener: pressedTokenControlRef,
+      fieldExit,
+    }),
+    [fieldExit],
   );
 
   // Handle removing an item. Single removal path: both Backspace on an empty
@@ -2135,9 +2151,6 @@ export function Tokenizer<T extends SearchableItem>({
                       localStatus?.type === 'error' || rest['aria-invalid']
                     }
                     __queryEntries={createEntries}
-                    __commitOnBlur={
-                      hasCreate && hasCommitOnBlur ? handleAdd : undefined
-                    }
                     debounceMs={debounceMs}
                     onKeyDown={handleKeyDown}
                     anchorRef={wrapperRef}

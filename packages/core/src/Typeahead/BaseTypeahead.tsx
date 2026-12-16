@@ -150,8 +150,6 @@ export interface BaseTypeaheadHandle {
   open(): void;
   /** Closes the menu. */
   close(): void;
-  /** @internal Finish a Tokenizer draft on genuine focus exit. */
-  __commitOnFieldExit?(relatedTarget: EventTarget | null): void;
 }
 
 export interface BaseTypeaheadProps<T extends SearchableItem> extends Omit<
@@ -294,8 +292,6 @@ export interface BaseTypeaheadProps<T extends SearchableItem> extends Omit<
    * @internal
    */
   __queryEntries?: (query: string, results: T[]) => T[];
-  /** @internal Return whether an inline draft was accepted. */
-  __commitOnBlur?: (item: T) => boolean;
 
   /**
    * Debounce delay in ms before triggering search after typing.
@@ -633,7 +629,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   menu,
   handleRef,
   __queryEntries,
-  __commitOnBlur,
   inputId: externalInputId,
   ariaDescribedBy,
   ariaLabelledBy,
@@ -662,6 +657,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   const focusWiring = use(BaseTypeaheadFocusContext);
   const menuFocusReturnRef = focusWiring?.menuFocusReturn;
   const pressedOpenerRef = focusWiring?.pressedOpener;
+  const fieldExit = focusWiring?.fieldExit;
   const t = useComponentTranslator();
   const placeholder =
     placeholderFromProps ?? t('@astryx.typeahead.searchPlaceholder');
@@ -1976,10 +1972,26 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     [popover, anchorRef, dismiss],
   );
 
+  const tabChoiceRef = useRef<{
+    item: T;
+    query: string;
+    generation: number;
+  } | null>(null);
+  const currentDraftChoice = useCallback(
+    (draft: string) =>
+      listQueryRef.current === draft &&
+      resultsGenRef.current === searchGenRef.current &&
+      resultsGenRef.current >= sourceGenRef.current
+        ? displayedResults[highlightedIndex]
+        : undefined,
+    [displayedResults, highlightedIndex],
+  );
+
   // Keyboard navigation
   const trailingKeyDown = useTrailingKeyDown();
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
+      tabChoiceRef.current = null;
       externalOnKeyDown?.(e);
       if (e.defaultPrevented) {
         return;
@@ -2099,7 +2111,19 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           // hiding a top-layer popover during the focusout makes Chrome
           // abandon the in-flight focus move and drop focus to <body>, so the
           // user's Tab appears to do nothing. Selector and MultiSelector
-          // already dismiss on this keydown.
+          // already dismiss on this keydown. Save the current choice before
+          // dismissing clears the highlight, but commit only on field exit.
+          if (fieldExit != null) {
+            const draft = queryRef.current;
+            const item = currentDraftChoice(draft);
+            if (item != null) {
+              tabChoiceRef.current = {
+                item,
+                query: draft,
+                generation: searchGenRef.current,
+              };
+            }
+          }
           popover.hide();
           break;
         case 'Home':
@@ -2136,6 +2160,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       openWithKeptAnswer,
       dismiss,
       externalOnKeyDown,
+      fieldExit,
+      currentDraftChoice,
     ],
   );
 
@@ -2181,51 +2207,64 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       close() {
         popover.hide();
       },
-      __commitOnFieldExit(relatedTarget) {
-        if (__commitOnBlur == null || isDisabled || isDialogMenu) {
-          return;
-        }
-        const draft = queryRef.current;
-        const anchor = anchorRef?.current ?? fallbackAnchorRef.current;
-        if (
-          !draft.trim() ||
-          isFocusInsideOwnedLayer(relatedTarget, anchor, popover.id)
-        ) {
-          return;
-        }
-        // Only an active result for this query may win over creating the text.
-        const active =
-          listQueryRef.current === draft &&
-          resultsGenRef.current === searchGenRef.current &&
-          resultsGenRef.current >= sourceGenRef.current
-            ? displayedResults[highlightedIndex]
-            : undefined;
-        const choice = active ?? __queryEntries?.(draft, [])[0];
-        if (choice == null || !__commitOnBlur(choice)) {
-          return;
-        }
-        // Do not use handleSelect(): focus is already moving out of the field.
-        dismiss();
-        searchGenRef.current++;
-        queryRef.current = '';
-        listQueryRef.current = null;
-        droppedQueryRef.current = null;
-        setQuery('');
-        replaceResults([]);
-        setHighlightedIndex(-1);
-        setHasSearched(false);
-        onChangeQuery?.('');
-      },
     }),
+    [popover, pressedOpenerRef],
+  );
+
+  useImperativeHandle(
+    fieldExit?.handle,
+    () => (relatedTarget: EventTarget | null) => {
+      if (fieldExit == null || isDisabled || isDialogMenu) {
+        return;
+      }
+      const draft = queryRef.current;
+      const anchor = anchorRef?.current ?? fallbackAnchorRef.current;
+      if (
+        !draft.trim() ||
+        isFocusInsideOwnedLayer(relatedTarget, anchor, popover.id)
+      ) {
+        return;
+      }
+      const tabChoice = tabChoiceRef.current;
+      tabChoiceRef.current = null;
+      const choice =
+        (tabChoice?.query === draft &&
+        tabChoice.generation === searchGenRef.current
+          ? tabChoice.item
+          : currentDraftChoice(draft)) ?? __queryEntries?.(draft, [])[0];
+      if (choice == null || !fieldExit.commit(choice)) {
+        return;
+      }
+      // A pick normally refocuses the input. Here focus stays outside.
+      dismiss();
+      searchGenRef.current++;
+      queryRef.current = '';
+      listQueryRef.current = null;
+      droppedQueryRef.current = null;
+      setQuery('');
+      replaceResults([]);
+      setHighlightedIndex(-1);
+      setHasSearched(false);
+      onChangeQuery?.('');
+      // Exiting from a token control might not run the input's blur handler.
+      // Wait until the browser finishes moving focus before closing its layer.
+      const owner = inputRef.current?.ownerDocument;
+      owner?.defaultView?.requestAnimationFrame(() => {
+        if (
+          inputRef.current != null &&
+          !isFocusInsideOwnedLayer(owner.activeElement, anchor, popover.id)
+        ) {
+          popover.hide();
+        }
+      });
+    },
     [
-      popover,
-      pressedOpenerRef,
-      __commitOnBlur,
+      fieldExit,
       isDisabled,
       isDialogMenu,
       anchorRef,
-      displayedResults,
-      highlightedIndex,
+      popover,
+      currentDraftChoice,
       __queryEntries,
       dismiss,
       replaceResults,

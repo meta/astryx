@@ -506,6 +506,24 @@ export const CommitOnBlur: Story = {
   },
 };
 
+export const CommitOnBlurFromToken: Story = {
+  render: () => (
+    <>
+      <Button label="Review filters" />
+      <Tokenizer
+        label="Members"
+        searchSource={userSource}
+        value={[users[1]]}
+        onChange={() => {}}
+        renderToken={() => <Button label="Member action" />}
+        hasCreate
+        hasCommitOnBlur
+        presentation="popover"
+      />
+    </>
+  ),
+};
+
 // Disabled with an explanation tooltip. Hover or keyboard-focus the input to see
 // why it's disabled — the reason is announced to assistive tech via
 // aria-describedby, and the input stays focusable (input is still blocked). Use

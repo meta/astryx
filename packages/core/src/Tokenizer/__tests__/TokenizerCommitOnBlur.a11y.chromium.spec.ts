@@ -52,6 +52,54 @@ for (const width of [1440, 390]) {
   }
 }
 
+test('Tab commits the highlighted result instead of creating the draft text', async ({
+  page,
+}) => {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-tokenizer--commit-on-blur&viewMode=story`,
+  );
+  const input = page.getByRole('combobox', {name: 'Members'});
+  await input.fill('Ali');
+  const option = page.getByRole('option', {name: 'Alice Johnson'});
+  await expect(option).toBeVisible();
+  const optionId = await option.getAttribute('id');
+  if (optionId == null) {
+    throw new Error('The highlighted option needs an ID');
+  }
+  await expect(input).toHaveAttribute('aria-activedescendant', optionId);
+  await input.press('Tab');
+  await expect(page.getByRole('button', {name: 'Apply filters'})).toBeFocused();
+  await expect(
+    page.getByRole('button', {name: 'Remove Alice Johnson'}),
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole('button', {name: 'Remove Ali', exact: true}),
+  ).toHaveCount(0);
+});
+
+test('exiting through a token control closes the popup even if the value stays unchanged', async ({
+  page,
+}) => {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-tokenizer--commit-on-blur-from-token&viewMode=story`,
+  );
+  const input = page.getByRole('combobox', {name: 'Members'});
+  await input.fill('New member');
+  const listbox = page.getByRole('listbox');
+  await expect(listbox).toBeVisible();
+  const action = page.getByRole('button', {name: 'Member action'});
+  await action.click();
+  await expect(action).toBeFocused();
+  await expect(input).toHaveValue('New member');
+  await expect(listbox).toBeVisible();
+  await action.press('Shift+Tab');
+  await expect(
+    page.getByRole('button', {name: 'Review filters'}),
+  ).toBeFocused();
+  await expect(input).toHaveValue('');
+  await expect(listbox).not.toBeVisible();
+});
+
 test('clicking a suggestion commits that row, not the pending text', async ({
   page,
 }) => {
