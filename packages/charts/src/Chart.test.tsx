@@ -395,11 +395,16 @@ describe('Chart title and subtitle direction', () => {
     },
   );
 
-  it.each(['ltr', 'rtl'] as const)(
+  // Each row's text reads the other way, so a block that took its text's
+  // direction would fail.
+  it.each([
+    ['ltr', 'הכנסות חודשיות.', 'רחפו מעל עמודה.'],
+    ['rtl', 'Monthly revenue.', 'Hover or tap a bar.'],
+  ] as const)(
     'keeps the heading blocks in the %s page direction',
-    dir => {
-      renderIn(dir, 'Monthly revenue.', 'Hover or tap a bar.');
-      for (const text of ['Monthly revenue.', 'Hover or tap a bar.']) {
+    (dir, title, subtitle) => {
+      renderIn(dir, title, subtitle);
+      for (const text of [title, subtitle]) {
         expect(textDirection(headingBlock(text))).toBe(dir);
       }
     },
