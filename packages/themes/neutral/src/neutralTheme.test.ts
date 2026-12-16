@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, expect, it} from 'vitest';
-import {generateThemeCSS} from '@astryxdesign/core/theme';
+import {generateThemeCSS, resolveThemeTokens} from '@astryxdesign/core/theme';
 import {neutralPalettes} from './neutralPalettes';
 import {neutralTheme} from './neutralTheme';
 
@@ -616,6 +616,43 @@ describe('neutral theme component overrides', () => {
       selected: {boxShadow: 'none'},
     });
   });
+});
+
+describe('neutral unchecked indicators', () => {
+  const backgrounds = [
+    '--color-background-surface',
+    '--color-background-body',
+    '--color-background-card',
+  ] as const;
+  const {light, dark} = neutralPalettes.neutral;
+
+  it.each(['checkbox-indicator', 'radio-indicator'])(
+    '%s has a 3:1 outline without changing the shared fallback',
+    target => {
+      const border = lightDark(light[55], dark[50]);
+      const css = generateThemeCSS(neutralTheme).component;
+      expect(neutralTheme.components?.[target]?.base).toEqual({
+        '--color-border-control': border,
+      });
+      const selector = new RegExp(`\\.astryx-${target}\\s*\\{([^}]+)\\}`);
+      expect(css.match(selector)?.[1]).toContain(
+        `--color-border-control: ${border};`,
+      );
+      expect(neutralTheme.tokens['--color-border-control']).toBe(
+        lightDark(light[85], dark[35]),
+      );
+      for (const mode of ['light', 'dark'] as const) {
+        const tokens = resolveThemeTokens(neutralTheme, {mode});
+        const edge = mode === 'light' ? light[55] : dark[50];
+        for (const background of backgrounds) {
+          expect(
+            contrastRatio(edge, tokens[background]),
+            `${target} ${mode} on ${background}`,
+          ).toBeGreaterThanOrEqual(3);
+        }
+      }
+    },
+  );
 });
 
 describe('neutral touch + narrow type pin', () => {

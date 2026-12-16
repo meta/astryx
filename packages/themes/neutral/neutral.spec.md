@@ -111,7 +111,11 @@ Neutral's shared control border, `--color-border-control`, is
 accent, `--color-accent-muted`, is `neutral.light[95]` / `neutral.dark[15]`
 (`#f1f1f1` / `#262626`). These are the installed theme's colors, not the
 fallback stops used when generating a color scale. Text on the muted accent
-reads at 4.5:1 or more in both modes. In dark mode Neutral lifts `--color-text-secondary` to
+reads at 4.5:1 or more in both modes. Unchecked checkbox and radio indicators
+use `neutral.light[55]` / `neutral.dark[50]` (`#848484` / `#777777`) at their
+own boundary. They do not change the shared field border.
+
+In dark mode Neutral lifts `--color-text-secondary` to
 `neutral.dark[80]` on a selected `item` or `tree-list-item` (a checked
 CheckboxListItem row reflects `selected` on its `item` target), on a
 `citation` with `variant:number`, on a `file-input` with `mode:dropzone`,

@@ -366,6 +366,17 @@ export const neutralTheme = defineTheme({
   },
 
   components: {
+    // Unchecked indicators need an edge to distinguish the box from its label.
+    'checkbox-indicator': {
+      base: {
+        '--color-border-control': `light-dark(${neutral.light[55]}, ${neutral.dark[50]})`,
+      },
+    },
+    'radio-indicator': {
+      base: {
+        '--color-border-control': `light-dark(${neutral.light[55]}, ${neutral.dark[50]})`,
+      },
+    },
     // In dark mode, secondary text falls under 4.5:1 on the selected fill
     // and under its hover. Selected rows use the next stop that clears both.
     item: {
