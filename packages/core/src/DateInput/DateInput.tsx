@@ -1233,8 +1233,8 @@ export function DateInput(props: DateInputProps) {
     entryErrorBehavior,
     ...props_
   } = props;
-  // A value that is not a date that exists shows as no value, and a bound
-  // that is not one is no bound, so caller data never stops the render.
+  // Caller data never stops the render. A date string that names no real day
+  // reads as no value or no bound.
   const rest = {
     ...props_,
     value:
@@ -1242,9 +1242,13 @@ export function DateInput(props: DateInputProps) {
         ? props.value
         : undefined,
     min:
-      props.min != null && isExistingISODate(props.min) ? props.min : undefined,
+      typeof props.min === 'string' && !isExistingISODate(props.min)
+        ? undefined
+        : props.min,
     max:
-      props.max != null && isExistingISODate(props.max) ? props.max : undefined,
+      typeof props.max === 'string' && !isExistingISODate(props.max)
+        ? undefined
+        : props.max,
   };
   switch (surface) {
     case 'native':

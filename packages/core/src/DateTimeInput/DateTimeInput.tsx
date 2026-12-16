@@ -2190,8 +2190,8 @@ export function DateTimeInput(props: DateTimeInputProps) {
   // field's resting text, preset times, and the sheet wheels agree.
   const rest = {
     ...surfaceProps,
-    // A value whose date does not exist shows as no value, and a bound whose
-    // date does not exist is no bound, so caller data never stops the render.
+    // Caller data never stops the render. A value whose date does not exist
+    // reads as no value, and such a bound as no bound.
     value:
       props.value == null || hasExistingDate(props.value)
         ? props.value

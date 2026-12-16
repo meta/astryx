@@ -565,9 +565,9 @@ export function DateRangeInput({
       "must be null or {start, end} with ISO date strings, for example value={{start: '2026-01-01', end: '2026-01-31'}}. Pass strings, not Date objects.",
     );
   }
-  // A range with a string end that is not a date that exists shows as no
-  // range, and a bound that is not one is no bound, so caller data never
-  // stops the render. A non-string end keeps the development error above.
+  // Caller data never stops the render. A date string that names no real day
+  // reads as no range or no bound. A value that is not a string keeps the
+  // development error above.
   const value =
     valueProp != null &&
     typeof valueProp.start === 'string' &&
@@ -576,9 +576,13 @@ export function DateRangeInput({
       ? null
       : valueProp;
   const min =
-    minProp != null && isExistingISODate(minProp) ? minProp : undefined;
+    typeof minProp === 'string' && !isExistingISODate(minProp)
+      ? undefined
+      : minProp;
   const max =
-    maxProp != null && isExistingISODate(maxProp) ? maxProp : undefined;
+    typeof maxProp === 'string' && !isExistingISODate(maxProp)
+      ? undefined
+      : maxProp;
   const {rest, container} = useFieldInputStyling('DateRangeInput', restProps, {
     containerXstyle,
     containerClassName,
