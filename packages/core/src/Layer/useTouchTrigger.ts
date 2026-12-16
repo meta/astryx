@@ -372,15 +372,8 @@ export function useTouchTriggerInternal(
    */
   isTextEntryTapIgnored = false,
 ): UseTouchTriggerInternalReturn {
-  const {
-    isEnabled,
-    isControlled,
-    isOpen,
-    layerId,
-    triggerRef,
-    show,
-    hide,
-  } = options;
+  const {isEnabled, isControlled, isOpen, layerId, triggerRef, show, hide} =
+    options;
 
   const touchTrigger = resolveTouchTrigger(options.touchTrigger);
   const isTouchPointerRef = useRef(false);
