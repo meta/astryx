@@ -133,6 +133,7 @@ import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
+import {isExistingISODate} from '../utils/plainDate';
 import english from '../i18n/generated-english/DateTimeInput/DateTimeInput.generated';
 
 registerEnglishFallback(english);
@@ -655,6 +656,13 @@ function splitDateTime(dt: ISODateTimeString | undefined): {
     date: dt.slice(0, tIndex) as ISODateString,
     time: dt.slice(tIndex + 1) as ISOTimeString,
   };
+}
+
+// The date formatter throws on a day that does not exist. An unreadable time
+// already shows as no time.
+function hasExistingDate(value: ISODateTimeString): boolean {
+  const {date} = splitDateTime(value);
+  return date != null && isExistingISODate(date);
 }
 
 function combineDateTime(
@@ -2182,6 +2190,12 @@ export function DateTimeInput(props: DateTimeInputProps) {
   // field's resting text, preset times, and the sheet wheels agree.
   const rest = {
     ...surfaceProps,
+    // A value whose date does not exist shows as no value, so caller data
+    // never stops the render.
+    value:
+      props.value == null || hasExistingDate(props.value)
+        ? props.value
+        : undefined,
     calendar,
     hourFormat: resolveHourFormat(locale, props.hourFormat),
   };

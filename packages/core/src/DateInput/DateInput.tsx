@@ -215,6 +215,7 @@ import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
+import {isExistingISODate} from '../utils/plainDate';
 import english from '../i18n/generated-english/DateInput/DateInput.generated';
 
 registerEnglishFallback(english);
@@ -1230,8 +1231,17 @@ export function DateInput(props: DateInputProps) {
     // under every entry error behavior.
     onEntryErrorChange,
     entryErrorBehavior,
-    ...rest
+    ...props_
   } = props;
+  // A value that is not a date that exists shows as no value, so caller data
+  // never stops the render.
+  const rest = {
+    ...props_,
+    value:
+      props.value == null || isExistingISODate(props.value)
+        ? props.value
+        : undefined,
+  };
   switch (surface) {
     case 'native':
       return (
