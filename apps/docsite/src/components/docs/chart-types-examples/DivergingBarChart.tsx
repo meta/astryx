@@ -7,6 +7,7 @@ import {
   ChartAxis,
   ChartGrid,
   bar,
+  currency,
   useChartColors,
 } from '@astryxdesign/charts';
 
@@ -18,12 +19,7 @@ const data = [
   {month: 'May', profit: 12_000},
 ];
 
-function formatDollars(value: number) {
-  if (value === 0) {
-    return '$0';
-  }
-  return `${value < 0 ? '−' : '+'}$${Math.abs(value) / 1_000}k`;
-}
+const formatDollars = currency();
 
 export default function DivergingBarChart() {
   const {positive, negative} = useChartColors().semantic;
@@ -31,7 +27,7 @@ export default function DivergingBarChart() {
     bar('profit', {
       label: 'Profit or loss',
       color: datum => (Number(datum.profit) < 0 ? negative : positive),
-      formatValue: value => formatDollars(Number(value)),
+      formatValue: formatDollars,
     }),
   ];
   return (
@@ -45,13 +41,16 @@ export default function DivergingBarChart() {
       grid={<ChartGrid horizontal />}
       axes={
         <>
-          <ChartAxis
-            position="left"
-            formatTick={value => formatDollars(Number(value))}
-          />
+          <ChartAxis position="left" formatTick={formatDollars} />
           <ChartAxis position="bottom" />
         </>
       }
+      legend={{
+        items: [
+          {label: 'Profit', color: positive, type: 'bar'},
+          {label: 'Loss', color: negative, type: 'bar'},
+        ],
+      }}
       tooltip
       series={series}
     />
