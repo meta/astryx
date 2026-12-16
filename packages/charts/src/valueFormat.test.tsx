@@ -26,7 +26,13 @@ import {Chart} from './Chart';
 import {ChartAxis} from './ChartAxis';
 import {ChartProvider, useChart} from './ChartContext';
 import {ChartTooltip} from './ChartTooltip';
-import {compactNumber, currency, monthYear, percent} from './formatters';
+import {
+  compactNumber,
+  currency,
+  fullNumber,
+  monthYear,
+  percent,
+} from './formatters';
 import {bar} from './marks/bar';
 import {candlestick} from './marks/candlestick';
 import {line} from './marks/line';
@@ -805,6 +811,71 @@ describe('value formats with the provider locale and calendar', () => {
       expect(persian).not.toEqual(expectedRows('en', 'gregory'));
       expect(cardLeaves()).toEqual(openCard(persian, 1));
       expect(tableBody()).toEqual(persian);
+    });
+  });
+
+  describe('one fullNumber() format on every surface', () => {
+    const ROWS = [
+      {orderSize: 1500, revenue: 1234567.5},
+      {orderSize: 2500, revenue: 2345678.25},
+      {orderSize: 3500, revenue: 3456789},
+    ];
+    const fullIn = (locale: string) => new Intl.NumberFormat(locale);
+    const axisLabels = () =>
+      Array.from(
+        screen.getByRole('group', {name: 'left axis'}).querySelectorAll('text'),
+        t => t.textContent ?? '',
+      );
+    const tree =
+      (axisFormat: ChartValueFormat, format: ChartValueFormat) =>
+      (locale: string) => (
+        <InternationalizationProvider
+          locale={locale}
+          messages={{en: {}, fr: {}}}>
+          <Chart
+            data={ROWS}
+            xKey="orderSize"
+            series={[line('revenue', {label: 'Revenue', formatValue: format})]}
+            formatXValue={format}
+            axes={<ChartAxis position="left" formatTick={axisFormat} />}
+            tooltip>
+            <CaptureContext />
+          </Chart>
+        </InternationalizationProvider>
+      );
+
+    it('rewrites the card, the table and the ticks when the provider locale changes', () => {
+      const ticks: unknown[] = [];
+      const recordTick: ChartValueFormat = value => {
+        ticks.push(value);
+        return null;
+      };
+      const probe = render(tree(recordTick, fullNumber())('en'));
+      reportWidth(600);
+      probe.unmount();
+      const tickValues = [...new Set(ticks)].map(Number);
+      expect(tickValues.length).toBeGreaterThan(1);
+
+      const format = fullNumber();
+      const chartIn = tree(format, format);
+      const {rerender} = render(chartIn('en'));
+      reportWidth(600);
+      const expected = (locale: string) =>
+        ROWS.map(row => [
+          fullIn(locale).format(row.orderSize),
+          fullIn(locale).format(row.revenue),
+        ]);
+      hover(1);
+      expect(tableBody()).toEqual(expected('en'));
+      expect(tableBody()[0]).toEqual(['1,500', '1,234,567.5']);
+      expect(cardLeaves()).toEqual(expected('en')[1]);
+      expect(axisLabels()).toEqual(tickValues.map(v => fullIn('en').format(v)));
+
+      rerender(chartIn('fr'));
+      expect(expected('fr')).not.toEqual(expected('en'));
+      expect(tableBody()).toEqual(expected('fr'));
+      expect(cardLeaves()).toEqual(expected('fr')[1]);
+      expect(axisLabels()).toEqual(tickValues.map(v => fullIn('fr').format(v)));
     });
   });
 });

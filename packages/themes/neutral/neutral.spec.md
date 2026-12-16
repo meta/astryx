@@ -46,16 +46,18 @@ color modes.
 
 ## Inheritance and base
 
-Neutral starts from Astryx core defaults and overrides selected typography,
-motion, radius, shadow, semantic color, syntax, icon, and component values. It
-does not currently extend another published package theme.
+Neutral defines its own light and dark values for every public Core color
+role. It uses Core defaults for non-color values it does not override and does
+not extend another published package theme.
 
 ## Portable token overrides
 
 The exact shipped values remain in `source_theme`. Neutral owns its grayscale
 canvas/surface hierarchy, near-black/near-white content roles, status and
-categorical selections, neutral boundaries, and syntax choices. Cross-theme token
-vocabulary remains owned by `architecture:theme-tokens`.
+categorical selections, neutral boundaries, and syntax choices. Chart series, sequential ramps, the
+neutral data color, inverted backgrounds, and tracks resolve to stops from
+Neutral's palette. Token names stay portable; cross-theme token vocabulary
+remains owned by `architecture:theme-tokens`.
 
 ## Theme-local role definitions
 
@@ -73,13 +75,14 @@ implementation or Neutral mapping depends on this alias.
 
 ## Tonal palette definitions
 
-Candidate source work contains complete light and dark ramps for neutral, red,
-orange, yellow, green, teal, cyan, blue, purple, and pink. The committed request,
-generated module, and receipt make the reviewed `astryx-oklch-v1` result
-reproducible. Draft `spec:AST-018` separately owns the cross-theme authoring and
-validation contract. Regeneration is an explicit reviewed palette change and
-never occurs during a normal theme build. Mapping runtime tokens to these stops
-is reviewed in a separate stacked change.
+Neutral defines complete light and dark ramps for neutral, red, orange, yellow,
+green, teal, cyan, blue, purple, pink, brown, and indigo. The public
+`neutralPalettes` export includes all twelve families. Brown and indigo supply
+the existing categorical chart roles, and the palette generator uses their
+Neutral seeds (`#8c5927` and `#5b5bd6`). The committed request, generated module,
+and receipt make the `astryx-oklch-v1` result reproducible. `spec:AST-018` owns
+the cross-theme authoring and validation contract. Regeneration is an explicit
+reviewed palette change and never occurs during a normal theme build.
 
 The approved dark-mode adjustment reduces realized chroma to 50% through stop
 25 for chromatic families, with a 65% family override for yellow, and recovers

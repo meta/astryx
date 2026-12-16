@@ -62,13 +62,10 @@ import {spacingVars, sizeVars} from '../theme/tokens.stylex';
 import {groupStyles, inputGroupItemProps} from '../InputGroup/groupStyles';
 import {useInputGroup} from '../InputGroup/InputGroupContext';
 import {InputGroupInternalContext} from '../InputGroup/InputGroupInternalContext';
-import {
-  composeEventHandlers,
-  getInputARIA,
-  isImeKeyEvent,
-  mergeProps,
-} from '../utils';
-import {joinAriaIDs} from '../utils/inputAria';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
 import {TrailingKeyDownContext} from './trailingKeyDown';
 import {
   type FieldInputBaseProps,
