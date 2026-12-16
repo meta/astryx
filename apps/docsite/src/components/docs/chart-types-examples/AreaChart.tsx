@@ -10,6 +10,11 @@ const data = [
   {week: 'Jun 15', online: 47},
   {week: 'Jun 22', online: 61},
   {week: 'Jun 29', online: 72},
+  {week: 'Jul 6', online: 70},
+  {week: 'Jul 13', online: 83},
+  {week: 'Jul 20', online: 79},
+  {week: 'Jul 27', online: 60},
+  {week: 'Aug 3', online: 64},
 ];
 
 export default function AreaChart() {
@@ -20,7 +25,7 @@ export default function AreaChart() {
       data={data}
       xKey="week"
       height={220}
-      yDomain={[0, 90]}
+      yDomain={[0, 100]}
       grid={<ChartGrid horizontal />}
       axes={
         <>

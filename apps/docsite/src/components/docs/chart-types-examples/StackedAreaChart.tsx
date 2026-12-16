@@ -10,6 +10,11 @@ const data = [
   {week: 'Jun 15', online: 47, store: 36},
   {week: 'Jun 22', online: 61, store: 37},
   {week: 'Jun 29', online: 72, store: 42},
+  {week: 'Jul 6', online: 70, store: 39},
+  {week: 'Jul 13', online: 83, store: 41},
+  {week: 'Jul 20', online: 79, store: 35},
+  {week: 'Jul 27', online: 60, store: 47},
+  {week: 'Aug 3', online: 64, store: 46},
 ];
 
 export default function StackedAreaChart() {
@@ -24,7 +29,7 @@ export default function StackedAreaChart() {
       data={data}
       xKey="week"
       height={220}
-      yDomain={[0, 130]}
+      yDomain={[0, 140]}
       grid={<ChartGrid horizontal />}
       axes={
         <>
