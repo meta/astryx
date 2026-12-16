@@ -310,6 +310,94 @@ describe('Chart accessible name', () => {
   });
 });
 
+/**
+ * The direction a browser gives a run of text, by the HTML rules: the nearest
+ * element that sets one decides. `bdi` and `dir="auto"` take the direction of
+ * their text's first strong character; `dir="ltr"` and `dir="rtl"` set it.
+ * Only Latin and Hebrew letters count as strong here, which is enough for
+ * these cases.
+ */
+function textDirection(textElement: Element): 'ltr' | 'rtl' | null {
+  for (let el: Element | null = textElement; el; el = el.parentElement) {
+    const dir = el.getAttribute('dir');
+    if (el.tagName === 'BDI' || dir === 'auto') {
+      const strong = (el.textContent ?? '').match(/[A-Za-z\u0590-\u05FF]/);
+      if (strong) {
+        return /[A-Za-z]/.test(strong[0]) ? 'ltr' : 'rtl';
+      }
+      continue;
+    }
+    if (dir === 'ltr' || dir === 'rtl') {
+      return dir;
+    }
+  }
+  return null;
+}
+
+/** The visible heading text, not the svg's own <title> or <desc>. */
+function headingText(text: string): Element {
+  const run = screen.getAllByText(text).find(el => !el.closest('svg'));
+  if (!run) {
+    throw new Error(`No visible heading text ${text}`);
+  }
+  return run;
+}
+
+/** The element that lays out a heading line: Chart's block around the text. */
+function headingBlock(text: string): Element {
+  const run = headingText(text);
+  const block = run.closest('[class]');
+  if (!block) {
+    throw new Error(`No heading block for ${text}`);
+  }
+  return block;
+}
+
+describe('Chart title and subtitle direction', () => {
+  function renderIn(dir: 'ltr' | 'rtl', title: string, subtitle: string) {
+    render(
+      <div dir={dir}>
+        <Chart
+          data={data}
+          xKey="month"
+          series={[bar('revenue')]}
+          title={title}
+          subtitle={subtitle}
+        />
+      </div>,
+    );
+    reportWidth(600);
+  }
+
+  it('reads an English title and subtitle left to right on a right-to-left page', () => {
+    renderIn('rtl', 'Monthly revenue.', 'Hover or tap a bar.');
+    expect(textDirection(headingText('Monthly revenue.'))).toBe('ltr');
+    expect(textDirection(headingText('Hover or tap a bar.'))).toBe('ltr');
+  });
+
+  it('reads a Hebrew title and subtitle right to left on a right-to-left page', () => {
+    renderIn('rtl', 'הכנסות חודשיות.', 'רחפו מעל עמודה.');
+    expect(textDirection(headingText('הכנסות חודשיות.'))).toBe('rtl');
+    expect(textDirection(headingText('רחפו מעל עמודה.'))).toBe('rtl');
+  });
+
+  it('reads a Hebrew subtitle right to left on a left-to-right page', () => {
+    renderIn('ltr', 'Monthly revenue.', 'רחפו מעל עמודה.');
+    expect(textDirection(headingText('Monthly revenue.'))).toBe('ltr');
+    expect(textDirection(headingText('רחפו מעל עמודה.'))).toBe('rtl');
+  });
+
+  it.each(['ltr', 'rtl'] as const)(
+    'keeps the heading blocks in the %s page direction',
+    dir => {
+      renderIn(dir, 'Monthly revenue.', 'Hover or tap a bar.');
+      for (const text of ['Monthly revenue.', 'Hover or tap a bar.']) {
+        expect(textDirection(headingBlock(text))).toBe(dir);
+      }
+    },
+  );
+});
+
 describe('Chart data table fallback', () => {
   it('renders a visually hidden table mirroring the data', () => {
     render(

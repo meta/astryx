@@ -535,14 +535,16 @@ export function Chart({
       {...rest}>
       {(title || subtitle) && (
         <div {...stylex.props(styles.title)}>
+          {/* bdi gives the text its own direction, so punctuation stays at
+              its end. The block keeps the region's direction and alignment. */}
           {title && (
             <Text type="body" weight="semibold" display="block">
-              {title}
+              <bdi>{title}</bdi>
             </Text>
           )}
           {subtitle && (
             <Text type="supporting" display="block">
-              {subtitle}
+              <bdi>{subtitle}</bdi>
             </Text>
           )}
         </div>
