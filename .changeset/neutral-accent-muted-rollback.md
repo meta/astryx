@@ -3,5 +3,5 @@
 '@astryxdesign/cli': patch
 ---
 
-[fix] Restore Neutral's softer muted accent fill (`#F1F1F1` light, `#262626` dark) and the earlier shared input border color (`#D4D4D4` light, `#525252` dark). The border color also applies to unchecked checkbox and radio outlines.
+[feat] Neutral uses softer control outlines and selection fills. The shared control border changes from `#848484` to `#D4D4D4` in light mode and from `#777777` to `#525252` in dark mode. This also affects unchecked checkbox and radio outlines. The muted accent changes from `#D4D4D4` to `#F1F1F1` in light mode and from `#474747` to `#262626` in dark mode.
 @rubyycheung
