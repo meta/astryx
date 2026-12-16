@@ -19,6 +19,7 @@ import ExploreOrders from '../components/docs/foundations-examples/ExploreOrders
 import OrderStates from '../components/docs/foundations-examples/OrderStates';
 import OrderValues from '../components/docs/foundations-examples/OrderValues';
 import ProductSeries from '../components/docs/foundations-examples/ProductSeries';
+import RelatedCharts from '../components/docs/foundations-examples/RelatedCharts';
 
 // Vitest does not run the docsite's StyleX transform. Astryx imports use the
 // built packages; browser tests cover painted output and keyboard input.
@@ -149,6 +150,20 @@ it('shows the Anatomy example with the chart legend and labeled target', () => {
       screen.getByRole('table', {name: /weekly orders by sales channel/i}),
     ).getByRole('row', {name: 'Jun 15 66 45'}),
   ).toBeInTheDocument();
+});
+
+it('renders all related chart panels with their own subtitles', () => {
+  render(<RelatedCharts />);
+  act(() => observedSizes.forEach(notify => notify()));
+
+  for (const region of ['West', 'East']) {
+    expect(
+      screen.getByRole('img', {name: `${region} · Checkout requests`}),
+    ).toHaveAccessibleDescription('Each bar shows one week of requests.');
+  }
+  expect(
+    screen.getByRole('img', {name: 'Checkout response time'}),
+  ).toHaveAccessibleDescription('Weekly medians are measured in milliseconds.');
 });
 
 it('keeps zero and no report distinct in the chart and its built-in data table', () => {
