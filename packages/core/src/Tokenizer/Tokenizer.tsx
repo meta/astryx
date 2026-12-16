@@ -339,8 +339,10 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
    */
   hasCreate?: boolean;
   /**
-   * With `hasCreate`, commit the active result or the typed text when focus
-   * leaves the inline field. The bottom sheet still commits only on Save.
+   * With `hasCreate`, commit a current displayed choice when focus leaves
+   * the inline field. Free text is available once its search settles. If no
+   * choice is available the draft stays unchanged. The bottom sheet still
+   * commits only on Save.
    * @default false
    */
   hasCommitOnBlur?: boolean;

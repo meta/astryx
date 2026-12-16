@@ -1783,7 +1783,7 @@ describe('Tokenizer', () => {
   });
 
   describe('commit on blur', () => {
-    it('commits pending free text once and clears the query without taking back focus', async () => {
+    it('commits settled free text once and clears the query without taking back focus', async () => {
       const onChange = vi.fn();
       const onChangeQuery = vi.fn();
       const user = userEvent.setup();
@@ -1804,6 +1804,7 @@ describe('Tokenizer', () => {
       );
       const input = screen.getByRole('combobox');
       await user.type(input, 'Unknown location');
+      await screen.findByText('Create "Unknown location"');
       await user.tab();
       const item = {id: 'Unknown location', label: 'Unknown location'};
       expect(onChange).toHaveBeenCalledExactlyOnceWith([item], {
@@ -1838,6 +1839,52 @@ describe('Tokenizer', () => {
         await user.type(input, 'Unknown location');
         await user.tab();
         expect(onChange).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([false, true])(
+      'does not commit an unseen lookup result on exit (Escape=%s)',
+      async dismissBeforeAnswer => {
+        const onChange = vi.fn();
+        let answer: (items: SearchableItem[]) => void = () => {};
+        const search = vi.fn(
+          async () =>
+            new Promise<SearchableItem[]>(resolve => (answer = resolve)),
+        );
+        const user = userEvent.setup();
+        render(
+          <>
+            <Tokenizer
+              label="Members"
+              value={[]}
+              searchSource={{search, bootstrap: () => []}}
+              onChange={onChange}
+              hasCreate
+              hasCommitOnBlur
+              debounceMs={0}
+              presentation="popover"
+            />
+            <button type="button">Apply filters</button>
+          </>,
+        );
+        const input = screen.getByRole('combobox');
+        await user.click(input);
+        fireEvent.change(input, {target: {value: 'Alice'}});
+        await waitFor(() => expect(search).toHaveBeenCalled());
+        if (dismissBeforeAnswer) {
+          await user.keyboard('{Escape}');
+          await act(async () => answer([users[0]]));
+          expect(input).toHaveAttribute('aria-expanded', 'false');
+        }
+        await user.tab();
+        if (!dismissBeforeAnswer) {
+          await act(async () => answer([users[0]]));
+        }
+        expect(onChange).not.toHaveBeenCalled();
+        expect(input).toHaveValue('Alice');
+        expect(
+          screen.getByRole('button', {name: 'Apply filters'}),
+        ).toHaveFocus();
       },
     );
 

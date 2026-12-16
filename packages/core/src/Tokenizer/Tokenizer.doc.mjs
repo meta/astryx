@@ -213,7 +213,7 @@ export const docs = {
       name: 'hasCommitOnBlur',
       type: 'boolean',
       description:
-        'When hasCreate is on, commit the active result or the trimmed input text when focus leaves the inline field. A successful commit clears the input without moving focus back. The bottom sheet still commits on Save.',
+        'When hasCreate is on, commit a current displayed choice when focus leaves the inline field. Free text is available once its search settles, or when the text is too short to search. Without an available choice the input stays unchanged. A successful commit clears the input without moving focus back. The bottom sheet still commits on Save.',
       default: 'false',
     },
     {

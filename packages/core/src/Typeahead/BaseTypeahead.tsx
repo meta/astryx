@@ -1978,13 +1978,32 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     generation: number;
   } | null>(null);
   const currentDraftChoice = useCallback(
-    (draft: string) =>
-      listQueryRef.current === draft &&
-      resultsGenRef.current === searchGenRef.current &&
-      resultsGenRef.current >= sourceGenRef.current
-        ? displayedResults[highlightedIndex]
-        : undefined,
-    [displayedResults, highlightedIndex],
+    (draft: string) => {
+      if (
+        !popover.isOpen ||
+        dismissedRef.current ||
+        listQueryRef.current !== draft ||
+        resultsGenRef.current !== searchGenRef.current ||
+        resultsGenRef.current < sourceGenRef.current
+      ) {
+        return undefined;
+      }
+      // A derived Create row exists only once the query has settled, or when
+      // the text is too short to search. Never create from partial results.
+      return (
+        displayedResults[highlightedIndex] ??
+        (queryEntryCount > 0
+          ? results[results.length - queryEntryCount]
+          : undefined)
+      );
+    },
+    [
+      popover.isOpen,
+      displayedResults,
+      highlightedIndex,
+      queryEntryCount,
+      results,
+    ],
   );
 
   // Keyboard navigation
@@ -2217,21 +2236,35 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       if (fieldExit == null || isDisabled || isDialogMenu) {
         return;
       }
-      const draft = queryRef.current;
       const anchor = anchorRef?.current ?? fallbackAnchorRef.current;
-      if (
-        !draft.trim() ||
-        isFocusInsideOwnedLayer(relatedTarget, anchor, popover.id)
-      ) {
+      if (isFocusInsideOwnedLayer(relatedTarget, anchor, popover.id)) {
         return;
       }
+      // A control inside the field can hold focus after the input blurs. On
+      // its own exit, close the popup after the browser finishes moving focus,
+      // even if there is no choice to commit.
+      if (popover.isOpen) {
+        const owner = inputRef.current?.ownerDocument;
+        owner?.defaultView?.requestAnimationFrame(() => {
+          if (
+            inputRef.current != null &&
+            !isFocusInsideOwnedLayer(owner.activeElement, anchor, popover.id)
+          ) {
+            popover.hide();
+          }
+        });
+      }
+      const draft = queryRef.current;
       const tabChoice = tabChoiceRef.current;
       tabChoiceRef.current = null;
+      if (!draft.trim()) {
+        return;
+      }
       const choice =
-        (tabChoice?.query === draft &&
+        tabChoice?.query === draft &&
         tabChoice.generation === searchGenRef.current
           ? tabChoice.item
-          : currentDraftChoice(draft)) ?? __queryEntries?.(draft, [])[0];
+          : currentDraftChoice(draft);
       if (choice == null || !fieldExit.commit(choice)) {
         return;
       }
@@ -2246,17 +2279,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       setHighlightedIndex(-1);
       setHasSearched(false);
       onChangeQuery?.('');
-      // Exiting from a token control might not run the input's blur handler.
-      // Wait until the browser finishes moving focus before closing its layer.
-      const owner = inputRef.current?.ownerDocument;
-      owner?.defaultView?.requestAnimationFrame(() => {
-        if (
-          inputRef.current != null &&
-          !isFocusInsideOwnedLayer(owner.activeElement, anchor, popover.id)
-        ) {
-          popover.hide();
-        }
-      });
     },
     [
       fieldExit,
@@ -2265,7 +2287,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       anchorRef,
       popover,
       currentDraftChoice,
-      __queryEntries,
       dismiss,
       replaceResults,
       onChangeQuery,
