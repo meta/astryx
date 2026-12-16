@@ -221,3 +221,52 @@ describe.each(['popover', 'bottom-sheet', 'native'] as const)(
     );
   },
 );
+
+// Only a date string that names no real day changes. A bound that is not a
+// string reaches the field as it did before this reading.
+describe('a bound that is not a string', () => {
+  const thrownBy = (element: ReactElement): string | null => {
+    vi.stubGlobal('ResizeObserver', MockResizeObserver);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      render(element);
+      for (const button of screen.queryAllByRole('button')) {
+        fireEvent.click(button);
+      }
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.constructor.name : String(error);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  };
+
+  it.each([new Date(2026, 11, 20), 20260115])(
+    'DateRangeInput and DateInput do not read min %s as no bound',
+    bound => {
+      expect(
+        thrownBy(
+          <DateRangeInput
+            label="Stay"
+            presentation="popover"
+            min={bound as never}
+            value={null}
+            onChange={() => {}}
+          />,
+        ),
+      ).not.toBeNull();
+      cleanup();
+      expect(
+        thrownBy(
+          <DateInput
+            label="Day"
+            presentation="popover"
+            min={bound as never}
+            value={undefined}
+            onChange={() => {}}
+          />,
+        ),
+      ).not.toBeNull();
+    },
+  );
+});
