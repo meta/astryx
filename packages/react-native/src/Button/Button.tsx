@@ -42,6 +42,7 @@ import {NativeButtonFrame} from './internal/NativeButtonFrame';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {pressHandler} from '../internal/pressProps';
 import {markWordContent} from '../internal/slots/wordContent';
+import {markTapNeighbour} from '../internal/neighbourGap';
 
 export type ButtonProps = ButtonCoreProps & RNBaseProps;
 
@@ -174,3 +175,5 @@ function ButtonBody({
 }
 // Words in a row's end slot (Item stacks them under the label at large text).
 markWordContent(Button);
+// Pads its touch area only up to half the gap to an adjacent tap target in a stack.
+markTapNeighbour(Button);

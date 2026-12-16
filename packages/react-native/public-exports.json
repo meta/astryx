@@ -2462,6 +2462,7 @@
       "NearestSurfaceProvider": {},
       "NeighbourGap": {},
       "NeighbourGapContext": {},
+      "NeighbourLayout": {},
       "ON_PRESS_PROP": {},
       "ON_PRESS_REASON": {},
       "ON_PRESS_SAME_MEANING": {},
@@ -2559,6 +2560,7 @@
       "linearGradientFill": {},
       "logicalOffsetFromScrollEvent": {},
       "logicalScrollOffset": {},
+      "markTapNeighbour": {},
       "mergeShowMenu": {},
       "noteActivation": {},
       "opaqueOver": {},
@@ -2630,6 +2632,7 @@
       "useWantsItemTextInset": {},
       "useWrappedTooltipHint": {},
       "warnIfNameHidesVisibleWords": {},
+      "withNeighbourGaps": {},
       "withPositions": {},
       "withoutPlatformAdaptations": {}
     },

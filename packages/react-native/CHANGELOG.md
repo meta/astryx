@@ -18,9 +18,9 @@
   sets no `size.buttonMd` draws Button md at `size.elementMd` on iOS and 40 on Android. In a connected group
   (ButtonGroup, InputGroup) a md Button takes the group's control height, `size.elementMd`, in every theme: on
   Android it is 32 in Stone and the other themes with a 32 field (was 40, taller than the field).
-- A Button's extra tap area stops at half the gap to the next button in a stack, so stacked buttons' tap areas never
-  overlap. This holds in a Stack, HStack or VStack with two or more children, on the stack's main axis (on both axes
-  when it wraps); a Button outside a stack, or alone in one, pads to the touch floor as before. IconButton shares the
-  rule.
+- Between two adjacent buttons in a stack, each button's extra tap area stops at half the gap, so they never overlap;
+  elsewhere it meets the platform minimum. The cap applies on the sides where a Stack, HStack or VStack places a Button
+  or IconButton directly next to another one (on both axes when the stack wraps); the members of a connected
+  ButtonGroup touch, so they pad nothing into each other.
 - iOS native button: the fitting size rounds up to the device pixel instead of whole points, so the medium button
   reports 34.333 pt at 3x.

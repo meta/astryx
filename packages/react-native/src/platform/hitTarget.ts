@@ -4,8 +4,8 @@
  * Hit-target padding (rn-library.md section 3.4; proposal B §5.3). `hitSlopFor` pads a frame to
  * MIN_TOUCH_TARGET on each axis, split evenly (the `(44 - side) / 2` arithmetic of the Swift HitArea).
  * `useHitSlop(ref)` measures the pressable after layout; `useHitSlopLayout()` does the same from `onLayout`
- * and also follows later size changes. Given the gap to known neighbours (internal/neighbourGap.ts), the padding on an
- * axis stays within half that gap, so two padded controls never share touch area.
+ * and also follows later size changes. Given the gap to adjacent tap targets (internal/neighbourGap.tsx), the padding
+ * on each side stays within half that gap, so two padded controls never share touch area.
  */
 import {useCallback, useLayoutEffect, useState} from 'react';
 import type React from 'react';
@@ -20,7 +20,7 @@ const withinGap = (pad: number, gap: number | undefined) =>
   gap === undefined ? pad : Math.min(pad, Math.floor(Math.max(0, gap) / 2));
 
 /**
- * Padding that brings a `width × height` frame up to the floor, each axis at most half its `gap`; undefined when none is
+ * Padding that brings a `width × height` frame up to the floor, each side at most half its `gap`; undefined when none is
  * needed.
  */
 export function hitSlopFor(
@@ -29,12 +29,18 @@ export function hitSlopFor(
   floor: number = MIN_TOUCH_TARGET,
   gap?: NeighbourGap,
 ): Insets | undefined {
-  const horizontal = withinGap(half(floor - width), gap?.horizontal);
-  const vertical = withinGap(half(floor - height), gap?.vertical);
-  if (horizontal === 0 && vertical === 0) {
+  const horizontal = half(floor - width);
+  const vertical = half(floor - height);
+  const insets = {
+    top: withinGap(vertical, gap?.top),
+    bottom: withinGap(vertical, gap?.bottom),
+    left: withinGap(horizontal, gap?.left),
+    right: withinGap(horizontal, gap?.right),
+  };
+  if (Object.values(insets).every(side => side === 0)) {
     return undefined;
   }
-  return {top: vertical, bottom: vertical, left: horizontal, right: horizontal};
+  return insets;
 }
 
 const sameInsets = (a: Insets | undefined, b: Insets | undefined) =>

@@ -6,8 +6,9 @@
  * @output The stack's View (or ScrollView) plus StackContext for the parts inside it
  * @position The one layout engine behind Stack, HStack and VStack. Each public component maps its own props
  *   (hAlign/vAlign/justify/align) onto main/cross here, so the three stay consistent. StackContext lets a child
- *   follow its stack the way CSS lets it: StackItem, Divider (`isFullBleed`) and Button (`width`) read it. The stack
- *   also publishes its gap (NeighbourGapContext), so a Button's touch padding stays within half the gap to its siblings.
+ *   follow its stack the way CSS lets it: StackItem, Divider (`isFullBleed`) and Button (`width`) read it. Adjacent
+ *   Button and IconButton children also get the gap between them (withNeighbourGaps), so their touch padding stops at
+ *   half of it.
  */
 import React from 'react';
 import {View} from 'react-native';
@@ -17,10 +18,7 @@ import type {ViewStyle} from 'react-native';
 type FlexAlignType = NonNullable<ViewStyle['alignItems']>;
 import type {RNBaseProps} from '../../contract/base';
 import {baseTargetProps} from '../../internal/base';
-import {
-  NeighbourGapContext,
-  type NeighbourGap,
-} from '../../internal/neighbourGap';
+import {withNeighbourGaps} from '../../internal/neighbourGap';
 import {useAstryx} from '../../theme/useAstryx';
 import {spaceValue, useStackStyles, type SpaceStep} from '../Stack.styles';
 
@@ -148,18 +146,6 @@ export function StackFrame({
     () => ({flow, alignItems, padding: {start, end, top, bottom}}),
     [flow, alignItems, start, end, top, bottom],
   );
-  // Siblings sit `gap` apart on the main axis, and on the cross axis too when the stack wraps. A lone child has no
-  // sibling, so its axes stay open.
-  const between = gap === undefined ? 0 : spaceValue(a, gap);
-  const hasSiblings = React.Children.toArray(children).length > 1;
-  const mainGap = hasSiblings ? between : undefined;
-  const crossGap = hasSiblings && wrap !== 'nowrap' ? between : undefined;
-  const horizontalGap = flow === 'row' ? mainGap : crossGap;
-  const verticalGap = flow === 'row' ? crossGap : mainGap;
-  const neighbourGap = React.useMemo<NeighbourGap>(
-    () => ({horizontal: horizontalGap, vertical: verticalGap}),
-    [horizontalGap, verticalGap],
-  );
   const layout: Array<ViewStyle | undefined | false> = [
     {flexDirection: flow, flexWrap: wrap, alignItems},
     main !== undefined && {justifyContent: MAIN[main]},
@@ -175,9 +161,12 @@ export function StackFrame({
   const baseProps = baseTargetProps(base);
   const content = (
     <StackContext.Provider value={context}>
-      <NeighbourGapContext.Provider value={neighbourGap}>
-        {children}
-      </NeighbourGapContext.Provider>
+      {withNeighbourGaps(children, {
+        flow,
+        gap: gap === undefined ? 0 : spaceValue(a, gap),
+        wraps: wrap !== 'nowrap',
+        isRTL: a.isRTL,
+      })}
     </StackContext.Provider>
   );
   if (isScrollable) {
