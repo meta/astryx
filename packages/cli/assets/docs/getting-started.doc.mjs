@@ -120,6 +120,10 @@ export const docs = {
         },
         {
           type: 'prose',
+          text: "`reset.css` also sets `color-scheme: light dark` on `html`, so today the page follows the reader's operating-system light or dark setting. If your app runs its own light and dark mode, name its scheme on `html` in your own stylesheet, such as `html { color-scheme: light; }`; {@link generic:styling-overview} has the details.",
+        },
+        {
+          type: 'prose',
           text: 'Run `{@command theme list}` to see every theme.',
         },
         {

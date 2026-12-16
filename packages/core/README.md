@@ -114,7 +114,7 @@ The fastest way to get started. No build plugins, no PostCSS, no Babel config �
 @import '@astryxdesign/theme-neutral/theme.css';
 ```
 
-The import order maps to the layer cascade: `reset.css` (`@layer reset`) → `astryx.css` component styles (`@layer astryx-base`) → `theme.css` token overrides (`@layer astryx-theme`). `fonts.css` loads the theme's fonts: `@font-face` rules for font files the theme package ships, so the page requests nothing outside your app. Without it the page falls back to the system font stack.
+The import order maps to the layer cascade: `reset.css` (`@layer reset`) → `astryx.css` component styles (`@layer astryx-base`) → `theme.css` token overrides (`@layer astryx-theme`). `reset.css` carries what Astryx colors and theming need, and it also sets `color-scheme: light dark` on `html`: today the page follows the reader's operating-system light or dark setting, and the browser's default text color, form controls and Astryx's color tokens switch with it. If your app runs its own light and dark mode, name its scheme on `html` in your own stylesheet, such as `html { color-scheme: light; }`; an unlayered rule wins over the reset. This applies to every setup below. `fonts.css` loads the theme's fonts: `@font-face` rules for font files the theme package ships, so the page requests nothing outside your app. Without it the page falls back to the system font stack.
 
 **`src/app/providers.tsx`**
 

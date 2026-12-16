@@ -97,6 +97,18 @@ import {themes, defaultThemeSlug} from './astryx-themes';`,
         },
         {
           type: 'prose',
+          text: "The `reset.css` import is what Astryx colors and theming need. It sits in the lowest layer, so the app's Tailwind preflight and utilities still win over it. It also sets `color-scheme: light dark` on `html`, so today the page follows the reader's operating-system light or dark setting: the browser's default text color and form controls, and Astryx's color tokens, switch with it. An app that runs its own light and dark mode keeps its scheme by naming it on `html` in its own stylesheet, which wins over the reset:",
+        },
+        {
+          type: 'code',
+          lang: 'css',
+          label: 'globals.css (below the imports)',
+          code: `html {
+  color-scheme: light;
+}`,
+        },
+        {
+          type: 'prose',
           text: "This recipe leaves out `tailwind-theme.css`. The bridge maps Tailwind theme names to system tokens, including Tailwind's own defaults such as `rounded-lg` and `shadow-md`, so in an existing app it changes what the app's own classes paint. Add it only when the app does not use the names it maps.",
         },
         {

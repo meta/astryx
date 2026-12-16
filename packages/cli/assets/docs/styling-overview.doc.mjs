@@ -227,7 +227,7 @@ export function Providers({children}: {children: React.ReactNode}) {
             [
               'reset.css',
               'reset',
-              'Cross-browser reset (box-sizing, margins, color-scheme). Zero specificity via :where().',
+              "Cross-browser reset (box-sizing, margins) and the page's color scheme, which Astryx colors and theming read. Zero specificity via :where().",
             ],
             [
               'astryx.css',
@@ -255,6 +255,18 @@ export function Providers({children}: {children: React.ReactNode}) {
               'Tailwind v4 bridge. Maps utility classes to design tokens. Pure CSS, no JS. Tailwind path only.',
             ],
           ],
+        },
+        {
+          type: 'prose',
+          text: "`reset.css` also sets `color-scheme: light dark` on `html`. Today that makes the page follow the reader's operating-system light or dark setting: the browser's default text color and form controls, and Astryx's color tokens, switch with it. An app that runs its own light and dark mode keeps its scheme by naming it on `html` in its own stylesheet. That rule is unlayered, so it wins over the reset:",
+        },
+        {
+          type: 'code',
+          lang: 'css',
+          label: "App's own stylesheet",
+          code: `html {
+  color-scheme: light;
+}`,
         },
       ],
     },
