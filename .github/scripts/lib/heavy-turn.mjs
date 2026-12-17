@@ -388,7 +388,7 @@ export function reviewAppOn(value) {
  *   designOwners?: string[],
  *   reviewApp?: string,
  *   onReason?: (text: string) => void,
- *   onOwnerApproval?: () => void,
+ *   onOwnerApproval?: (approvedAt: string) => void,
  * }} input
  */
 export async function heavyReviewPasses({
@@ -477,7 +477,19 @@ export async function heavyReviewPasses({
   // the spec gate.
   if (approvals.codeApprovedBy === 'owner' || approvals.designApproved) {
     onReason('an engineering or design owner approved this head');
-    onOwnerApproval();
+    // When the newest owner approval of this head was submitted.
+    const owners = new Set([...engOwners, ...designOwners]);
+    const approvedAt = reviews
+      .filter(
+        review =>
+          review.commit_id === sha &&
+          review.state === 'APPROVED' &&
+          owners.has(review.user?.login?.toLowerCase() ?? ''),
+      )
+      .map(review => review.submitted_at ?? '')
+      .sort()
+      .at(-1);
+    onOwnerApproval(approvedAt ?? '');
     return true;
   }
   if (!reviewDecision.readSpecGate(statuses).satisfied) {
@@ -523,7 +535,7 @@ export async function startHeavy({
 }) {
   const sha = pull.head.sha;
   const at = `#${pull.number} at ${sha.slice(0, 8)}`;
-  let ownerApproved = false;
+  let ownerApprovedAt = '';
   if (
     !(await heavyReviewPasses({
       github,
@@ -533,7 +545,7 @@ export async function startHeavy({
       engOwners,
       designOwners,
       reviewApp,
-      onOwnerApproval: () => (ownerApproved = true),
+      onOwnerApproval: at => (ownerApprovedAt = at),
     }))
   )
     return `${at}: review has not passed`;
@@ -566,8 +578,14 @@ export async function startHeavy({
     per_page: 100,
   });
   // An owner's approval also starts a run the per-author caps held: the caps
-  // exempt a head an owner approved, so its re-run runs every suite.
-  const ownerStartsHeld = ownerApproved && held(jobs);
+  // exempt a head an owner approved, so its re-run runs every suite. It does
+  // so once per approval: only a held attempt that started before the
+  // approval. The re-run's own start is the record that it started.
+  const attemptStartedAt = Date.parse(run.run_started_at ?? run.created_at);
+  const ownerStartsHeld =
+    held(jobs) &&
+    Number.isFinite(Date.parse(ownerApprovedAt)) &&
+    attemptStartedAt < Date.parse(ownerApprovedAt);
   if (!deferred(jobs) && !ownerStartsHeld)
     return `${at}: run ${run.id} ran its heavy suites`;
   await github.rest.actions.reRunWorkflow({owner, repo, run_id: run.id});

@@ -28,6 +28,13 @@
 
 name: Heavy-suite caps
 description: Holds a run's heavy suites when its pull request's author is over a limit.
+inputs:
+  eng-owners:
+    description: The engineering-owner variable the heavy turn reads (vars.ENGOWNERS).
+    default: ''
+  design-owners:
+    description: The design-owner variable the heavy turn reads (vars.DESIGNOWNERS).
+    default: ''
 outputs:
   held:
     description: "'true' when a limit holds the heavy suites."
@@ -44,6 +51,9 @@ runs:
       env:
         RUN_LABELS_MODULE: ${{ github.action_path }}/../../scripts/run-labels.cjs
         REVIEW_DECISION_MODULE: ${{ github.action_path }}/../../scripts/review-signal-decision.cjs
+        HEAVY_TURN_MODULE: ${{ github.action_path }}/../../scripts/lib/heavy-turn.mjs
+        ENG_OWNERS: ${{ inputs.eng-owners }}
+        DESIGN_OWNERS: ${{ inputs.design-owners }}
       with:
         retries: 3
         script: |
@@ -155,17 +165,19 @@ runs:
             // its heavy suites whatever the caps say: every owner review can
             // run full CI. The review decision's own reader decides it: each
             // reviewer's latest verdict, submitted after the head was pushed.
-            // A lookup that fails grants nothing, and the caps apply.
+            // The owners are the heavy turn's own (heavy-turn.mjs): the
+            // repository variables, or the checked-in rosters on the base
+            // branch for a fork's run, so the caps count the approval the
+            // heavy turn counted. A lookup that fails grants nothing, and the
+            // caps apply.
             try {
               const {pathToFileURL} = await import('node:url');
               const decision = await import(pathToFileURL(process.env.REVIEW_DECISION_MODULE).href);
-              const {data: design} = await github.rest.repos.getContent({
-                ...context.repo, path: '.github/DESIGNOWNERS', ref: pr.base.sha,
-              });
-              const designOwners = Buffer.from(design.content, 'base64').toString('utf8')
-                .split('\n').map(line => line.replace(/#.*/, ''))
-                .flatMap(line => line.match(/@[\w-]+/g) ?? [])
-                .map(handle => handle.slice(1).toLowerCase());
+              const turn = await import(pathToFileURL(process.env.HEAVY_TURN_MODULE).href);
+              const fork = turn.isForkPull(pr, context.repo.owner, context.repo.repo);
+              const roster = path => turn.baseRoster({github, ...context.repo, ref: pr.base.ref, path});
+              const approvers = turn.ownerHandles(fork ? await roster('.github/ENGOWNERS') : process.env.ENG_OWNERS);
+              const designOwners = turn.ownerHandles(fork ? await roster('.github/DESIGNOWNERS') : process.env.DESIGN_OWNERS);
               const reviews = (
                 await github.paginate(github.rest.pulls.listReviews, {
                   ...context.repo, pull_number: pr.number, per_page: 100,
@@ -175,7 +187,7 @@ runs:
                 reviews,
                 headSha: pr.head?.sha,
                 headPushedAt: await decision.readHeadPushedAt({github, ...context.repo, sha: pr.head?.sha}),
-                engOwners: owners,
+                engOwners: approvers,
                 designOwners,
               });
               if (approvals.codeApprovedBy === 'owner' || approvals.designApproved) {

@@ -965,6 +965,9 @@ jobs:
         id: caps
         if: steps.decide.outputs.deferred != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.rn_only != 'true'
         uses: ./.test-scope/.github/actions/heavy-caps
+        with:
+          eng-owners: ${{ vars.ENGOWNERS }}
+          design-owners: ${{ vars.DESIGNOWNERS }}
 
   docsite-build:
     needs: [room, admission, heavy-ci]

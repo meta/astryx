@@ -38,6 +38,9 @@ const REVIEW_DECISION_MODULE = path.join(
   '.github/scripts/review-signal-decision.cjs',
 );
 const reviewDecision = await import(REVIEW_DECISION_MODULE);
+// The heavy turn's roster rule, which the owner exemption shares.
+const HEAVY_TURN_MODULE = path.join(root, '.github/scripts/lib/heavy-turn.mjs');
+const heavyTurn = await import(HEAVY_TURN_MODULE);
 const nodeUrl = await import('node:url');
 
 const isCaps = step =>
@@ -78,6 +81,10 @@ async function check({
   triggeringActor = 'author',
   engowners = ENGOWNERS,
   designowners = '@designer-one\n',
+  // The repository variables the heavy turn reads for a run from this
+  // repository.
+  engOwnersVar = '@owner-one',
+  designOwnersVar = '@designer-one',
   reviews = [],
   labelers = {},
   permissions = {},
@@ -139,7 +146,8 @@ async function check({
             '.github/ENGOWNERS': engowners,
             '.github/DESIGNOWNERS': designowners,
           }[file];
-          if (roster === undefined || ref !== 'base-sha')
+          // The base commit, or for a fork's owner rosters the base branch.
+          if (roster === undefined || (ref !== 'base-sha' && ref !== 'main'))
             throw new Error(`unexpected read ${file}@${ref}`);
           if (roster instanceof Error) throw roster;
           return {data: {content: Buffer.from(roster).toString('base64')}};
@@ -188,6 +196,9 @@ async function check({
   process.env.GITHUB_TRIGGERING_ACTOR = triggeringActor;
   process.env.RUN_LABELS_MODULE = RUN_LABELS_MODULE;
   process.env.REVIEW_DECISION_MODULE = REVIEW_DECISION_MODULE;
+  process.env.HEAVY_TURN_MODULE = HEAVY_TURN_MODULE;
+  process.env.ENG_OWNERS = engOwnersVar;
+  process.env.DESIGN_OWNERS = designOwnersVar;
   try {
     // The script loads modules with `import()`, which a function built here
     // cannot call; the test passes them in.
@@ -202,7 +213,9 @@ async function check({
         ? nodeUrl
         : specifier.includes('review-signal-decision')
           ? reviewDecision
-          : runLabels,
+          : specifier.includes('heavy-turn')
+            ? heavyTurn
+            : runLabels,
     );
   } finally {
     if (saved === undefined) delete process.env.GITHUB_RUN_ATTEMPT;
@@ -410,8 +423,11 @@ describe('per-author caps on heavy suites (spec:AST-030 FR16)', () => {
       state: 'APPROVED',
       submitted_at: submittedAt,
     });
+    // A fork's run: the heavy turn reads the checked-in rosters on the base
+    // branch.
     const context = pullRequestContext({
       head: {ref: 'fix/a', repo: {full_name: 'author/r'}, sha: 'head-sha'},
+      base: {sha: 'base-sha', ref: 'main'},
     });
     for (const login of ['owner-one', 'designer-one']) {
       expect(
@@ -429,6 +445,33 @@ describe('per-author caps on heavy suites (spec:AST-030 FR16)', () => {
           ...crowded,
           context,
           reviews: [approval('owner-one', 'older-sha')],
+        })
+      ).held,
+    ).toEqual([QUEUED]);
+    // A run from this repository: the owners are the repository variables,
+    // as the heavy turn reads them, not the checked-in files. An approver the
+    // heavy turn counted is never held here, so its re-run cannot repeat.
+    const here = pullRequestContext({
+      head: {ref: 'fix/a', repo: {full_name: 'o/r'}, sha: 'head-sha'},
+      base: {sha: 'base-sha', ref: 'main'},
+    });
+    expect(
+      (
+        await check({
+          ...crowded,
+          context: here,
+          engOwnersVar: '@owner-var',
+          reviews: [approval('owner-var')],
+        })
+      ).held,
+    ).toEqual([]);
+    expect(
+      (
+        await check({
+          ...crowded,
+          context: here,
+          engOwnersVar: '@owner-var',
+          reviews: [approval('owner-one')],
         })
       ).held,
     ).toEqual([QUEUED]);

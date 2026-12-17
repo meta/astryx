@@ -603,6 +603,49 @@ describe('an owner approval starts the full suites (Cindy, 2026-12-16: "for desi
     expect(reruns).toEqual([]);
   });
 
+  it('starts a held run again at most once per owner approval, so a hold of the re-run never repeats it', async () => {
+    const heldJobs = [
+      {
+        name: 'test (held by the heavy-suite cap)',
+        steps: [{name: 'Heavy CI deferred', conclusion: 'skipped'}],
+      },
+    ];
+    const approval = ownerApproval('owner1', 'h1');
+    const look = async run => {
+      const pr = pull(1, 'h1');
+      const stub = stubGithub({
+        pulls: [pr],
+        runs: [run],
+        jobs: {10: heldJobs},
+        statuses: {h1: passed},
+        reviews: {1: [approval]},
+      });
+      await turn.startHeavy({
+        ...REVIEW,
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pr,
+      });
+      return stub.calls.reRunWorkflow;
+    };
+    // The held attempt started before the approval: it starts again.
+    const first = ciRun(10, 'h1', {
+      created_at: '2026-11-20T10:30:00Z',
+      run_started_at: '2026-11-20T10:30:00Z',
+    });
+    expect(await look(first)).toEqual([10]);
+    // The re-run started after the approval. If the caps hold it again, each
+    // later look (the re-run's end, the sweep) starts nothing.
+    const again = {
+      ...first,
+      run_attempt: 2,
+      run_started_at: '2026-11-20T11:05:00Z',
+    };
+    expect(await look(again)).toEqual([]);
+    expect(await look(again)).toEqual([]);
+  });
+
   it("keeps the review app's verdict behind the spec gate, and ignores anyone else", async () => {
     expect(await passes([appApproval('h1')], specPending)).toBe(false);
     expect(await passes([appApproval('h1')], passed)).toBe(true);
