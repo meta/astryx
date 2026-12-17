@@ -38,12 +38,12 @@ const REQUIRED = [
   ['lint', lint.jobs.lint],
 ];
 
-function github({fork = false, labels = []} = {}) {
+function github({fork = false, labels = [], base = 'main'} = {}) {
   return {
     event_name: 'pull_request',
     repository: 'meta/astryx',
     run_attempt: '1',
-    base_ref: 'main',
+    base_ref: base,
     head_ref: 'fix/thing',
     run_id: '1',
     event: {
@@ -251,6 +251,27 @@ describe('required contexts for a run that did not run its suites (Cindy, 2026-1
     },
   );
 
+  it('reports docsite-test by its own name on a release-branch pull request, which builds no docsite', () => {
+    const job = ci.jobs['docsite-test'];
+    const input = {
+      github: github({base: 'release/v0.7'}),
+      needs: needsFor(job, {
+        'heavy-ci': {result: 'skipped', outputs: {}},
+        'docsite-build': {result: 'skipped', outputs: {}},
+        'docsite-browser': {result: 'skipped', outputs: {}},
+      }),
+    };
+    // A job its `if:` skips reports its `name:` expression unexpanded, so
+    // the job must start.
+    expect(Boolean(value(job.if, input))).toBe(true);
+    expect(resolve(job.name, input)).toBe('docsite-test');
+    const names = runningSteps(job, input).map(step => step.name);
+    expect(names).toContain('Not run: a release-branch pull request');
+    expect(names).not.toContain(
+      'Require the docsite build and its browser contracts',
+    );
+  });
+
   it('fails only on an old head, which the pull request no longer shows, when a later push superseded it mid-run', () => {
     for (const [context, job] of REQUIRED.slice(0, 3)) {
       const step = job.steps.find(
@@ -304,6 +325,26 @@ describe('required contexts for a run that did not run its suites (Cindy, 2026-1
     expect(heavy.outputs.held_reason).toBe('${{ steps.caps.outputs.reason }}');
     const caps = heavy.steps.find(step => step.id === 'caps');
     expect(caps.uses).toBe('./.test-scope/.github/actions/heavy-caps');
+    // The caps hold only a run whose change runs a heavy suite.
+    const holdsFor = scope =>
+      Boolean(
+        value(caps.if, {
+          github: github(),
+          steps: {
+            decide: {outputs: {deferred: 'false'}},
+            scope: {outputs: scope},
+          },
+        }),
+      );
+    expect(holdsFor({})).toBe(true);
+    for (const lane of [
+      'spec_only',
+      'lab_only',
+      'docsite_only',
+      'tooling_only',
+      'rn_only',
+    ])
+      expect(holdsFor({[lane]: 'true'}), lane).toBe(false);
     // build and docsite-test run no capped job, so the hold leaves them.
     for (const id of ['build', 'docsite-test'])
       expect(String(ci.jobs[id].name), id).not.toContain('held');
