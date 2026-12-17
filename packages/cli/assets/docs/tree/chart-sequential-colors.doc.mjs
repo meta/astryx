@@ -377,6 +377,11 @@ export const docs = {
               '{@swatch --color-data-yellow-1 dark}',
             ],
             [
+              '`--color-data-yellow-2`',
+              '{@swatch --color-data-yellow-2 light}',
+              '{@swatch --color-data-yellow-2 dark}',
+            ],
+            [
               '`--color-data-orange-2`',
               '{@swatch --color-data-orange-2 light}',
               '{@swatch --color-data-orange-2 dark}',
@@ -385,6 +390,16 @@ export const docs = {
               '`--color-data-orange-3`',
               '{@swatch --color-data-orange-3 light}',
               '{@swatch --color-data-orange-3 dark}',
+            ],
+            [
+              '`--color-data-categorical-orange`',
+              '{@swatch --color-data-categorical-orange light}',
+              '{@swatch --color-data-categorical-orange dark}',
+            ],
+            [
+              '`--color-data-orange-4`',
+              '{@swatch --color-data-orange-4 light}',
+              '{@swatch --color-data-orange-4 dark}',
             ],
             [
               '`--color-data-red-4`',

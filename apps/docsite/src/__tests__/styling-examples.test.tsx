@@ -251,7 +251,7 @@ it('uses semantic colors for both signs of monthly profit and loss', () => {
   ).toEqual(['Profit', 'Loss']);
 });
 
-it('keeps the five token-backed Yellow–orange–red swatches and no Yellow–green–blue table', () => {
+it('keeps the eight token-backed Yellow–orange–red swatches and no Yellow–green–blue table', () => {
   const blocks = sequential.sections.flatMap(section => section.content);
   const hasHeading = (text: string) =>
     blocks.findIndex(
@@ -263,7 +263,16 @@ it('keeps the five token-backed Yellow–orange–red swatches and no Yellow–g
   expect(index).toBeGreaterThanOrEqual(0);
   const table = blocks[index + 1];
   expect(table && 'rows' in table ? table.rows : undefined).toEqual(
-    ['yellow-1', 'orange-2', 'orange-3', 'red-4', 'red-5'].map(hue => {
+    [
+      'yellow-1',
+      'yellow-2',
+      'orange-2',
+      'orange-3',
+      'categorical-orange',
+      'orange-4',
+      'red-4',
+      'red-5',
+    ].map(hue => {
       const token = `--color-data-${hue}`;
       return [
         `\`${token}\``,
@@ -286,7 +295,7 @@ function relativeLuminance(hex: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-it('gets darker at each documented heatmap stop in Core and Neutral, light and dark', () => {
+it('builds the heatmap from Token reference stops that get darker in Core and Neutral, light and dark', () => {
   const blocks = sequential.sections.flatMap(section => section.content);
   const index = blocks.findIndex(
     block =>
@@ -295,19 +304,30 @@ it('gets darker at each documented heatmap stop in Core and Neutral, light and d
       block.text === 'Yellow–orange–red',
   );
   const table = blocks[index + 1];
-  const stops = (table && 'rows' in table ? table.rows : []).map(([cell]) =>
-    String(cell).replaceAll('`', ''),
+  const documented = (table && 'rows' in table ? table.rows : []).map(
+    ([cell]) => String(cell).replaceAll('`', ''),
   );
-  expect(stops).toHaveLength(5);
   const heatmap = readFileSync(
     resolve(__dirname, '../components/docs/foundations-examples/Heatmap.tsx'),
     'utf8',
   );
-  expect(
-    [...heatmap.matchAll(/token\('(--color-data-[a-z0-9-]+)'\)/g)].map(
-      ([, token]) => token,
-    ),
-  ).toEqual(stops);
+  const stops = [
+    ...heatmap.matchAll(/token\('(--color-data-[a-z0-9-]+)'\)/g),
+  ].map(([, token]) => token);
+  expect(stops.length).toBeGreaterThan(1);
+
+  const positions = stops.map(stop => documented.indexOf(stop));
+  stops.forEach((stop, i) => {
+    expect(positions[i], `${stop} is in the Token reference table`).not.toBe(
+      -1,
+    );
+  });
+  for (let stop = 1; stop < stops.length; stop++) {
+    expect(
+      positions[stop],
+      `${stops[stop]} comes after ${stops[stop - 1]} in the Token reference table`,
+    ).toBeGreaterThan(positions[stop - 1]);
+  }
 
   for (const [name, theme] of [
     ['Core', null],
