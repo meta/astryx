@@ -148,8 +148,8 @@ that dependency.
 
 ## Evidence: every search-shaped prop in core today
 
-Read from `packages/core/src` at this record's base commit. This table is the
-evidence for FR1–FR5; it is not a migration plan.
+Read from `packages/core/src`. This table is the evidence for FR1–FR5; it is
+not a migration plan.
 
 | Component           | Query input exists because                        | Who resolves the query                                 | Placeholder                                       | "Nothing matched"                                        | Query observable by the caller                       | Create affordance                                                                  | Other search-shaped props                                      |
 | ------------------- | ------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------- |
