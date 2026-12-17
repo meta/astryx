@@ -260,12 +260,23 @@ Every record is either:
   three review generations at changed heads that each still find a blocking
   item, the review stops listing fixes and escalates the open items to the
   owner (DEC-29).
+  On a failing contrast check, a theme's contrast test, Core's text-contrast
+  checks, the command line's media-surface check, or a `design:non-text-contrast`
+  review finding, CodeBunny posts one image card for each rendered use of the
+  failing token or pair. A card shows the use at the base and at the head, in
+  light and dark mode, with the measured pair marked and its ratio and
+  threshold. Each use carries its finding's cause, and **another cue carries
+  it** where, with the measured treatment suppressed, another independent cue
+  meets its own threshold (`design:non-text-contrast` DR3).
 
   INV15 gap: CodeBunny's review instructions have every review generation
   check again each place that states a claim the pull request touches, whether
   or not that place changed, attach no cause to a finding, and list fixes for
   both outcomes of an open owner ruling, so a pull request that waits on a
   ruling collects new findings on unchanged text at each generation.
+  INV15 gap: a failing contrast check reports a token, a pair and a ratio, with
+  no image of where the pair renders at the base or the head, so an author and
+  an owner judge a number instead of what a person sees.
 
 - **INV16 — Specs govern; generated review context only informs.** Committed current
   component, module, family, design, theme, architecture, and system records own
@@ -1547,7 +1558,9 @@ generation, because each generation then re-audits the whole pull request and
 finds text the author never changed. Rejected: listing fixes for both outcomes
 of an open ruling, because the author then builds both and the ruling still
 waits. Rejected: blocking on a pre-existing defect, because it makes the author
-repair the base.
+repair the base. Rejected: a contrast finding as a ratio alone, because the
+author and the owner then cannot see which use fails or whether the pull
+request made it worse.
 
 ## Verification
 
@@ -1561,6 +1574,7 @@ repair the base.
 | INV13                             | Blinded spec-authorship fixture plus overlap-search receipt                                                                                                                                                              | An author creates parallel authority, searches only landed records or filenames, misses open work on the canonical owner, or treats an open PR as authority                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | INV14, INV15                      | Narrow-decision and mixed-intent review fixtures                                                                                                                                                                         | A current visual slice is forced to contract its whole module, a separable tagalong blocks a repair, or review reports a gap without a landing-ready remedy                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | INV15 causes, DEC-29              | Review-disposition fixtures: an introduced, a pre-existing and a decision-dependent finding, a re-review with growth, and a fourth generation                                                                            | A pre-existing or decision-dependent finding blocks, an open ruling has no owner group, growth since the first head is not reported, or a fourth non-converging generation lists fixes instead of escalating                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| INV15 contrast cards              | A failing contrast check on a theme and on a Core text pair: one card per rendered use, base and head, light and dark, the pair marked, and each use's cause                                                             | A failing use with no card, a card without base or head or a mode, an unmarked pair, or a use with no cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | INV16, INV17                      | Spec-first review and missing-context fixtures                                                                                                                                                                           | Generated checklist completeness overrides authority, review invents product direction, restates supplied context, or fails to identify an unrelated tagalong or affected caller state                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | INV18                             | Spec-review mechanism analysis plus owner migration receipt                                                                                                                                                              | A new/amended product spec requires a private mechanism without proving it is public, silently invalidates an existing current record, or leaves touched architecture wording in the product contract                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | INV19                             | Spec-review ownership-collision receipt and human decision                                                                                                                                                               | Automated review approves a product contract, omits current/open owner overlap, misses a collision or architecture leak, or returns only a human hold without actionable written analysis                                                                                                                                                                                                                                                                                                                                                                                                                                           |

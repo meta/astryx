@@ -73,7 +73,9 @@ request, the review asks that one ruling first and names the owner group that
 decides it. A re-review reports what grew since the first reviewed head, asks to
 split growth beyond the intent, and after three generations that still find a
 blocking item escalates to the owner instead of listing more fixes
-(`architecture:knowledge-contracts` INV15, DEC-29).
+(`architecture:knowledge-contracts` INV15, DEC-29). A failing contrast check
+shows each rendered use of the failing pair at the base and the head, in light
+and dark mode, with its cause, or that another cue carries it.
 
 ## Use specifications last, not first
 
