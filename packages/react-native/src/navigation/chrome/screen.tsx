@@ -550,8 +550,9 @@ function useScreenScrollPropsWithFill(
  * none: drawn top chrome (a drawn header, the header search row, an app-reported band under a native bar) on both
  * platforms; on Android also a native bar the content lies under (a large title, a transparent bar: its height and the
  * status bar it covers; nothing below an opaque small bar, which is outside the screen), or with no bar the part of the
- * status bar over the scroll view (`key`: its measured window top); a drawn tab bar or docked band
- * at the bottom on Android (iOS takes it as a content inset); the side insets.
+ * status bar over the scroll view (`key`: its measured window top); at the bottom on Android the navigation bar and any
+ * bar over it (a native or drawn tab bar, a docked band; iOS's automatic adjustment clears the window and native bars and
+ * takes drawn ones as a content inset); the side insets.
  */
 function useScreenContentPadding(key: FrameKey | null): ViewStyle | undefined {
   const screen = useScreenInsets();
@@ -579,14 +580,13 @@ function useScreenContentPadding(key: FrameKey | null): ViewStyle | undefined {
   // padding with the bar less the window's inset. On an edge the host pads (`safeAreaEdges`), the
   // part beyond that.
   const drawnBottom = useScreenDrawnBottomOverContent();
-  // A native bottom bar (the system tab bar, its accessory) is drawn over the window's bottom inset too: the host reports
-  // the bar's extent from the frame's bottom edge (Material pads the bar itself for the navigation bar, edge to edge), so
-  // the window's inset is part of what covers the content and is padded with it. The emulator measured the last row 24 dp
-  // (the gesture navigation bar) under the system tab bar with the bar less the window's inset. Only with no in-flow
-  // chrome below the scroll view: an in-flow accessory rests above the window's inset and the bar (keyboardAccessoryRest).
-  const nativeBottom = useScreenNativeInsets().bottom;
-  const systemUnderBar =
-    nativeBottom > 0 && inFlowBottom === 0 ? 0 : window.bottom;
+  // The window's bottom inset (the navigation bar) covers the content as well: Android has no automatic adjustment and
+  // the content runs edge to edge, so it is padded — under a native bottom bar too (the system tab bar, its accessory:
+  // the host reports the bar's extent from the frame's bottom edge, Material padding the bar itself for the navigation
+  // bar), and on a screen with no bottom bar at all, whose last row otherwise stopped under the navigation bar (48 dp
+  // with 3-button navigation). Only with no in-flow chrome below the scroll view: an in-flow accessory rests above the
+  // window's inset and the bar (keyboardAccessoryRest), so the scroll view already ends above both.
+  const systemUnderBar = inFlowBottom === 0 ? 0 : window.bottom;
   const bottom = ios
     ? 0
     : Math.max(

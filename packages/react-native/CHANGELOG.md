@@ -25,3 +25,10 @@
   `large` / `inline` as `titleDisplayMode` (`floating` stays the variant). A drawn stack screen under the default
   header with `headerLargeTitleEnabled: false`, and `AppHeader.ForNavigation` under an `inline` chrome, draw the inline
   title.
+- Android: `ListGroupedPage` pads its content's bottom by the window's bottom inset plus the chrome over that edge
+  (`useInsets()`, `useChromeInsets()`), so the last group ends above the navigation bar when scrolled to the end; with
+  3-button navigation it stopped inside the bar. Bottom padding in its `contentContainerStyle` (a screen's scroll props
+  carry the bars there) counts as room it already has, so nothing is padded twice; a `contentInsetAdjustmentBehavior`
+  of `never` opts out. `ScreenScroll`, `useScreenScrollProps` and `useScreenContentStyle` pad the navigation bar on
+  Android screens with no bottom bar and under floating drawn chrome too (before, only under a native tab bar). iOS is
+  unchanged.

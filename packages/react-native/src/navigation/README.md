@@ -424,7 +424,7 @@ title (Android has no in-bar search yet); no glass or Liquid Glass circle when t
 - `ScreenScroll` / `useScreenScrollProps` clear the side insets by padding the content container (UIKit's automatic
   adjustment only shifts a vertical scroll view's offsets and never narrows its content); the background stays
   full-bleed. `ScreenScroll` adds the insets to the content container's own horizontal padding; with
-  `useScreenScrollProps` on a scroll view of your own, add them to yours. The system and native bars are cleared by the platform's adjustment, drawn chrome by a content inset.
+  `useScreenScrollProps` on a scroll view of your own, add them to yours. On iOS the system and native bars are cleared by the platform's adjustment, drawn chrome by a content inset; Android has no such adjustment, so the content container is padded by the status bar it lies under, the navigation bar and every bar over the bottom edge.
 - A non-scrolling screen opts in with `safeAreaEdges` (`['left', 'right']` for the side insets), per screen or as a
   navigator's `screenOptions` default. The host then pads the content natively, and `useScreenInsets()` reports 0 on
   those edges, so `ScreenScroll` and anything else reading the insets inside never pads them a second time.
