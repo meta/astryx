@@ -34,8 +34,8 @@ export const contextMenuSurface = createModuleLoader<typeof SurfaceModule>(
 );
 
 // Whether the last load of the menu failed. Every ContextMenu on the page
-// reads it: after one failed load, each trigger hands its next press to the
-// browser, not only the trigger whose intent started the load.
+// reads it. After one failed load, each trigger hands its next press to the
+// browser. This includes a trigger whose intent did not start the load.
 let hasLoadFailed = false;
 const failureListeners = new Set<() => void>();
 
