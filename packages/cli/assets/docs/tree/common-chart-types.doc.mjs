@@ -154,6 +154,10 @@ export const docs = {
           code: "'use client';\n\nimport {Chart, ChartAxis, ChartGrid, line} from '@astryxdesign/charts';\n\nconst data = [\n  {week: 'Jun 1', online: 42},\n  {week: 'Jun 8', online: 51},\n  {week: 'Jun 15', online: null},\n  {week: 'Jun 22', online: 61},\n  {week: 'Jun 29', online: 72},\n];\n\nexport default function LineChart() {\n  return (\n    <Chart\n      title=\"Weekly online orders\"\n      data={data}\n      xKey=\"week\"\n      height={220}\n      yDomain={[0, 90]}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"left\" />\n          <ChartAxis position=\"bottom\" />\n        </>\n      }\n      tooltip\n      series={[line('online', {label: 'Online orders', dots: true})]}\n    />\n  );\n}",
         },
         {
+          type: 'prose',
+          text: 'The line breaks on June 15 because that week’s report is missing, not because online orders dropped to zero.',
+        },
+        {
           type: 'heading',
           level: 3,
           text: "Do and don't",
@@ -279,16 +283,28 @@ export const docs = {
           code: "'use client';\n\nimport {\n  Chart,\n  ChartAxis,\n  ChartGrid,\n  band,\n  follow,\n  line,\n} from '@astryxdesign/charts';\n\nconst data = [\n  {week: 'Jul 6', estimate: 92, low: 83, high: 101},\n  {week: 'Jul 13', estimate: 101, low: 88, high: 114},\n  {week: 'Jul 20', estimate: 110, low: 94, high: 126},\n  {week: 'Jul 27', estimate: 117, low: 97, high: 137},\n];\n\nexport default function ConfidenceBandChart() {\n  const estimate = line('estimate', {label: 'Estimated orders'});\n  const series = [\n    band({series: follow(estimate), lower: 'low', upper: 'high'}),\n    estimate,\n  ];\n  return (\n    <Chart\n      title=\"Estimated orders and confidence band\"\n      subtitle=\"Orders per week · Pointwise 95% confidence band\"\n      data={data}\n      xKey=\"week\"\n      height={220}\n      yDomain={[0, 150]}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"left\" />\n          <ChartAxis position=\"bottom\" />\n        </>\n      }\n      tooltip\n      series={series}\n    />\n  );\n}",
         },
         {
+          type: 'prose',
+          text: 'The shaded band shows a 95% confidence interval for each weekly estimate, not a range for individual order counts.',
+        },
+        {
           type: 'code',
           lang: 'tsx',
           label: 'Average orders with error bars',
           code: "'use client';\n\nimport {Chart, ChartAxis, ChartGrid, bar, errorBar} from '@astryxdesign/charts';\n\nconst data = [\n  {product: 'Sneakers', low: 68, mean: 78, high: 88},\n  {product: 'Jackets', low: 51, mean: 62, high: 73},\n  {product: 'Bags', low: 45, mean: 53, high: 61},\n];\n\nexport default function ErrorBarChart() {\n  const series = [\n    bar('mean', {label: 'Average orders'}),\n    errorBar({low: 'low', high: 'high'}),\n  ];\n  return (\n    <Chart\n      title=\"Average orders with error bars\"\n      subtitle=\"95% confidence intervals\"\n      data={data}\n      xKey=\"product\"\n      height={220}\n      yDomain={[0, 100]}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"left\" />\n          <ChartAxis position=\"bottom\" />\n        </>\n      }\n      tooltip\n      series={series}\n    />\n  );\n}",
         },
         {
+          type: 'prose',
+          text: 'The bars show average orders for each product, and the whiskers show the 95% confidence interval around each average.',
+        },
+        {
           type: 'code',
           lang: 'tsx',
           label: 'Orders against a weekly target',
           code: "'use client';\n\nimport {\n  Chart,\n  ChartAxis,\n  ChartGrid,\n  line,\n  referenceLine,\n} from '@astryxdesign/charts';\n\nconst data = [\n  {week: 'Jun 1', online: 42},\n  {week: 'Jun 8', online: 51},\n  {week: 'Jun 15', online: 47},\n  {week: 'Jun 22', online: 61},\n  {week: 'Jun 29', online: 72},\n];\n\nexport default function ReferenceChart() {\n  const series = [\n    referenceLine({y: 55, y2: 65}),\n    line('online', {label: 'Online orders', dots: true}),\n    referenceLine({y: 60, label: 'Target: 60'}),\n  ];\n  return (\n    <Chart\n      title=\"Orders against a weekly target\"\n      subtitle=\"Orders per week · Near target: 55–65\"\n      data={data}\n      xKey=\"week\"\n      height={220}\n      yDomain={[0, 100]}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"left\" />\n          <ChartAxis position=\"bottom\" />\n        </>\n      }\n      tooltip\n      series={series}\n    />\n  );\n}",
+        },
+        {
+          type: 'prose',
+          text: 'The dashed line marks the 60-order target. The shaded band shows the near-target range of 55 to 65 orders.',
         },
       ],
       id: 'combining-marks',
@@ -315,6 +331,10 @@ export const docs = {
           lang: 'tsx',
           label: 'Delivery times by shipping method',
           code: "'use client';\n\nimport {Chart, ChartAxis, ChartGrid, dot} from '@astryxdesign/charts';\n\nconst data = [\n  {method: 'Standard', days: 2},\n  {method: 'Standard', days: 3},\n  {method: 'Standard', days: 3},\n  {method: 'Standard', days: 4},\n  {method: 'Standard', days: 4},\n  {method: 'Standard', days: 5},\n  {method: 'Express', days: 1},\n  {method: 'Express', days: 1},\n  {method: 'Express', days: 2},\n  {method: 'Express', days: 2},\n  {method: 'Express', days: 2},\n  {method: 'Express', days: 3},\n  {method: 'Pickup', days: 0},\n  {method: 'Pickup', days: 0},\n  {method: 'Pickup', days: 1},\n  {method: 'Pickup', days: 1},\n  {method: 'Pickup', days: 2},\n  {method: 'Pickup', days: 2},\n];\n\nexport default function DistributionChart() {\n  return (\n    <Chart\n      title=\"Delivery times by shipping method\"\n      subtitle=\"Days from order to delivery\"\n      data={data}\n      xKey=\"method\"\n      height={220}\n      yDomain={[0, 6]}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"left\" />\n          <ChartAxis position=\"bottom\" />\n        </>\n      }\n      tooltip\n      series={[dot('days', {label: 'Days to delivery', dodge: true})]}\n    />\n  );\n}",
+        },
+        {
+          type: 'prose',
+          text: 'Each dot is a shipment. Spreading the dots sideways keeps shipments with the same delivery time visible.',
         },
         {
           type: 'heading',

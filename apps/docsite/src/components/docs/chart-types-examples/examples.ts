@@ -5,7 +5,6 @@ import type {ComponentType} from 'react';
 type ChartTypeExample = {
   section: string;
   anchorId: string;
-  description?: string;
   load: () => Promise<{default: ComponentType}>;
 };
 
@@ -39,8 +38,6 @@ export const chartTypeExamples: Partial<Record<string, ChartTypeExample>> = {
   'Weekly online orders': {
     section: 'line-charts',
     anchorId: 'example-line-chart',
-    description:
-      'The line breaks on June 15 because that week’s report is missing, not because online orders dropped to zero.',
     load: () => import('./LineChart'),
   },
   'Online order volume': {
@@ -61,22 +58,16 @@ export const chartTypeExamples: Partial<Record<string, ChartTypeExample>> = {
   'Estimated orders and confidence band': {
     section: 'combining-marks',
     anchorId: 'example-confidence-band-chart',
-    description:
-      'The shaded band shows a 95% confidence interval for each weekly estimate, not a range for individual order counts.',
     load: () => import('./ConfidenceBandChart'),
   },
   'Average orders with error bars': {
     section: 'combining-marks',
     anchorId: 'example-error-bar-chart',
-    description:
-      'The bars show average orders for each product, and the whiskers show the 95% confidence interval around each average.',
     load: () => import('./ErrorBarChart'),
   },
   'Orders against a weekly target': {
     section: 'combining-marks',
     anchorId: 'example-reference-chart',
-    description:
-      'The dashed line marks the 60-order target. The shaded band shows the near-target range of 55 to 65 orders.',
     load: () => import('./ReferenceChart'),
   },
   'Product views and orders': {
@@ -87,8 +78,6 @@ export const chartTypeExamples: Partial<Record<string, ChartTypeExample>> = {
   'Delivery times by shipping method': {
     section: 'scatter-charts',
     anchorId: 'example-distribution-chart',
-    description:
-      'Each dot is a shipment. Spreading the dots sideways keeps shipments with the same delivery time visible.',
     load: () => import('./DistributionChart'),
   },
 };
