@@ -130,10 +130,13 @@ export const myTheme = defineTheme({
    *   contrast      'standard' | 'high' — 'high' widens the text/surface tone
    *                 gap, for dense data UI or bright and clinical screens
    *
-   * Whatever seed you pass, generated text holds >= 4.5:1 against its surface,
-   * --color-border-emphasized >= 3:1 against its surface, and
-   * --color-border-control (the edge of a field or a checkbox or radio box)
-   * >= 3:1 against its surface and page body. Two limits on that guarantee:
+   * Whatever seed you pass, generated text holds >= 4.5:1 against its surface
+   * and --color-border-emphasized >= 3:1 against its surface. The generator
+   * also tone-bumps --color-border-control (the edge of a field or a checkbox
+   * or radio box) until it reaches 3:1 against its surface and page body, but
+   * whether a rendered control needs a 3:1 edge is decided per control, in
+   * context (design:non-text-contrast DR3, DR6): check each control's
+   * identifying cue, not the token alone. Two limits on these guarantees:
    *
    *   - It covers what this config generates. Write one side of a pair by hand
    *     in `tokens` below — an accent without its --color-on-accent, a surface
