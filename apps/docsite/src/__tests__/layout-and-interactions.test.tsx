@@ -15,6 +15,7 @@ import {
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import ChartAnatomy from '../components/docs/foundations-examples/ChartAnatomy';
 import ExploreOrders from '../components/docs/foundations-examples/ExploreOrders';
+import LiveOrders from '../components/docs/foundations-examples/LiveOrders';
 import OrderStates from '../components/docs/foundations-examples/OrderStates';
 import OrderValues from '../components/docs/foundations-examples/OrderValues';
 import ProductSeries from '../components/docs/foundations-examples/ProductSeries';
@@ -267,4 +268,20 @@ it('keeps hidden channels operable and updates the built-in data table', () => {
   expect(
     within(table).getByRole('row', {name: 'Jun 1–7 148 98'}),
   ).toBeInTheDocument();
+});
+
+it('mounts the live chart status region empty and announces an update in it', () => {
+  const {container, rerender} = render(<LiveOrders />);
+  const statuses = () =>
+    Array.from(container.querySelectorAll('[role="status"]'));
+  const [mounted] = statuses();
+  expect(statuses()).toHaveLength(1);
+  expect(mounted).toBeEmptyDOMElement();
+
+  rerender(<LiveOrders status="The 9:20 count rose from 51 to 57 orders." />);
+
+  expect(statuses()).toEqual([mounted]);
+  expect(mounted).toHaveTextContent(
+    'The 9:20 count rose from 51 to 57 orders.',
+  );
 });
