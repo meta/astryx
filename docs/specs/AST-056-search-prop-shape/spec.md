@@ -75,11 +75,6 @@ query matched nothing", keeps that state distinct from "there is nothing here
 at all", and says how a capability that cannot work without a query declares
 that dependency.
 
-One object-valued `search` prop collecting these props is rejected in DEC-2: it
-would have cost nine deprecations across seven components, four of them a
-required prop, to solve a tidiness problem rather than one a person using an
-Astryx product meets.
-
 ## Ownership boundary
 
 **Owns**
@@ -335,11 +330,6 @@ A `MultiSelector` create capability takes the same shape (FR5).
   `component:CommandPalette` cite this record instead of each recording a
   private copy. `component:MultiSelector` is `authority: draft` and is drafting
   exactly such a copy; that claim is withdrawn in favour of FR5 and FR6 here.
-- A `hasCreate` + `onCreate` pair on `MultiSelector` is rejected by FR5, which admits
-  the same user need as `hasCreate` alone, reported through the component's
-  existing `onChange` with a descriptor naming the creation — the shape
-  `Tokenizer` already ships — so the capability cannot be half-configured and
-  one word does not carry two contracts.
 - `family:input-fields`, `spec:AST-002`, and `spec:AST-017` are read, not
   changed: field chrome, admission, and the deprecation lifecycle keep their
   owners.
