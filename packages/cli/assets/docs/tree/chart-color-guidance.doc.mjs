@@ -200,11 +200,11 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Legend:** Name each status in words, and pair each color with a visible label or icon, so color is not the only cue.',
+          text: '**Legend:** Give each status a visible label.',
         },
         {
           type: 'prose',
-          text: '**Color:** Use the semantic colors: {@link generic:chart-semantic-colors}.',
+          text: '**Color:** Use the semantic colors, and label them as {@link generic:chart-semantic-colors} describes.',
         },
       ],
     },
