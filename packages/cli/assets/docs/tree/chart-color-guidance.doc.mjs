@@ -172,7 +172,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Color:** When two colors only show direction, as in the share prices below, use the semantic colors: {@link generic:chart-semantic-colors}. For a graded ramp, use the diverging colors: {@link generic:chart-diverging-colors}. The **Diverging bar chart** (see {@link generic:common-chart-types}) shows profit and loss with the semantic colors.',
+          text: '**Color:** When two colors only show direction, as in the share prices below, use the semantic colors: {@link generic:chart-semantic-colors}. For a graded ramp, use the diverging colors: {@link generic:chart-diverging-colors}. The **Diverging bar chart** (see "Bar charts" in {@link generic:common-chart-types}) shows profit and loss with the semantic colors.',
         },
         {
           type: 'heading',
