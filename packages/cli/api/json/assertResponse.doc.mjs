@@ -21,7 +21,8 @@ export const doc = {
     'is not the one you asked for. Use it when a call site expects exactly one response ' +
     'type and any other outcome is a bug worth failing on.',
   importPath: '@astryxdesign/cli/json',
-  signature: 'assertResponse(raw: unknown, expectedType: string): any',
+  signature:
+    'assertResponse<T extends string>(raw: unknown, type: T): CLIResponse & {apiVersion: number; type: T}',
   keywords: ['json', 'assert', 'narrow', 'subprocess', 'envelope'],
   params: [
     {
@@ -32,31 +33,30 @@ export const doc = {
       required: true,
     },
     {
-      name: 'expectedType',
-      type: 'string',
+      name: 'type',
+      type: 'T',
       description:
-        "The response discriminant the caller requires (e.g. 'component.detail').",
+        "The response discriminant the caller requires (e.g. 'component.detail'); T extends string.",
       required: true,
     },
   ],
   returns: [
     {
-      type: 'any',
+      type: 'CLIResponse & {apiVersion: number; type: T}',
       description:
-        'The parsed envelope, guaranteed at runtime to carry the requested `type`. The published signature is untyped; cast to the matching *Response type for typed access.',
+        "The parsed envelope, its `type` narrowed to the requested literal. `data` stays unknown: cast it to the matching *Response type's `data` for typed access.",
     },
   ],
   throws: [
     {
       code: 'Error',
-      when: 'a plain Error with no code: the CLI returned an error envelope (its message is rethrown; code and suggestions are dropped), or the response `type` is not expectedType',
+      when: 'a plain Error with no code: the CLI returned an error envelope (its message is rethrown; code and suggestions are dropped), or the response `type` is not the requested type',
     },
   ],
   examples: [
     {
       label: 'Require one type',
-      code:
-        "const r = assertResponse(stdout, 'component.detail');\nr.data.name; // safe: any other outcome threw",
+      code: "import type {ComponentDetailResponse} from '@astryxdesign/cli/json';\n\nconst r = assertResponse(stdout, 'component.detail');\n// Any other outcome threw, so the cast is safe.\nconst data = r.data as ComponentDetailResponse['data'];\ndata.name;",
     },
   ],
   related: ['parseResponse', 'isError'],
