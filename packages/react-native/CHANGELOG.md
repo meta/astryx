@@ -20,3 +20,8 @@
   field (was 40, taller than the field).
 - iOS native button: the fitting size rounds up to the device pixel instead of whole points, so the medium button
   reports 34.333 pt at 3x.
+- The default drawn header gives AppHeader a stack screen's `headerLargeTitleEnabled` as `titleDisplayMode` (false:
+  inline, true: large; unset keeps the large default), and `AppHeader.ForNavigation` gives it the chrome's header
+  `large` / `inline` as `titleDisplayMode` (`floating` stays the variant). A drawn stack screen under the default
+  header with `headerLargeTitleEnabled: false`, and `AppHeader.ForNavigation` under an `inline` chrome, draw the inline
+  title.
