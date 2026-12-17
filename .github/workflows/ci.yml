@@ -5274,8 +5274,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      # The heavy-suite caps read the author's pull requests and runs.
-      actions: read
       contents: read
       pull-requests: read
     steps:
@@ -5628,8 +5626,6 @@ jobs:
         packages/core/src/hooks/__tests__/usePager.interaction
         internal/interaction-harness/
     permissions:
-      # The heavy-suite caps read the author's pull requests and runs.
-      actions: read
       contents: read
       pull-requests: read
     steps:
@@ -6297,8 +6293,6 @@ jobs:
       matrix:
         part: [contracts, fixtures]
     permissions:
-      # The heavy-suite caps read the author's pull requests and runs.
-      actions: read
       contents: read
       pull-requests: read
     steps:

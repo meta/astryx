@@ -318,6 +318,8 @@ describe('required contexts for a run that did not run its suites (Cindy, 2026-1
         job.steps.some(step => step.name === 'Per-author heavy-suite caps'),
         id,
       ).toBe(false);
+      // Nor reads the author's runs.
+      expect(job.permissions?.actions, id).toBeUndefined();
     }
     // heavy-ci runs the caps once a run, and passes the hold on.
     const heavy = ci.jobs['heavy-ci'];
@@ -325,6 +327,10 @@ describe('required contexts for a run that did not run its suites (Cindy, 2026-1
     expect(heavy.outputs.held_reason).toBe('${{ steps.caps.outputs.reason }}');
     const caps = heavy.steps.find(step => step.id === 'caps');
     expect(caps.uses).toBe('./.test-scope/.github/actions/heavy-caps');
+    // A release merge-back is never capped: heavy-ci skips it.
+    expect(String(heavy.if)).toContain(
+      "!startsWith(github.head_ref, 'chore/merge-v')",
+    );
     // The caps hold only a run whose change runs a heavy suite.
     const holdsFor = scope =>
       Boolean(
