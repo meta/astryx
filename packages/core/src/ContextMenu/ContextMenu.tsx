@@ -86,6 +86,7 @@ import {useMenuPress} from '../hooks/useMenuPress';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {useLongPressDetector} from '../hooks/useLongPress';
 import {isContextRequestKey, MENU_ECHO_MS} from '../gestures/contextRequestKey';
+import {isRtlElement} from '../hooks/isRtlElement';
 import {isAndroidPlatform} from '../utils/isApplePlatform';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {surfaceEdgeStyles} from '../Popover/surfaceEdge.stylex';
@@ -749,9 +750,7 @@ export function ContextMenu({
       let localX = 0;
       let localY = rect?.height ?? 0;
       if (rect && isKeyboardInvoked && trigger) {
-        const isRtl =
-          triggerRef.current != null &&
-          getComputedStyle(triggerRef.current).direction === 'rtl';
+        const isRtl = isRtlElement(triggerRef.current);
         localX = (isRtl ? trigger.right : trigger.left) - rect.left;
         localY = trigger.bottom - rect.top;
       } else if (rect && !isKeyboardInvoked) {
