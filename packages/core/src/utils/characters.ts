@@ -7,7 +7,8 @@
  * @output Exports characterCount, firstCharacter, truncateCharacters —
  *         replacements for .length / .charAt(0) / .slice(0, n) that measure
  *         and cut user-visible strings the way a person reads them — and
- *         splitCharacters, which internal/characters.ts re-exports
+ *         splitCharacters and hasGraphemeSegmenter, which
+ *         internal/characters.ts re-exports
  * @position Shared utility; consumed by Avatar, TextArea, PowerSearch, Table
  *
  * SYNC: When modified, update:
@@ -24,6 +25,13 @@ const characterSegmenter =
   typeof Intl.Segmenter === 'function'
     ? new Intl.Segmenter(undefined, {granularity: 'grapheme'})
     : null;
+
+/**
+ * Whether `splitCharacters` splits into grapheme clusters. It reads the same
+ * segmenter, captured when this module loads, so a caller that sizes the
+ * units differently in the fallback cannot disagree with the split.
+ */
+export const hasGraphemeSegmenter = characterSegmenter !== null;
 
 /**
  * What `splitCharacters` returns on a runtime without Intl.Segmenter.
