@@ -126,7 +126,7 @@ describe('the docs-only lane', () => {
       withoutReportGate(step(lint.jobs.lint, 'Check repository guardrails').if),
     ).toBe(lane);
     // ESLint itself still skips: no code changed.
-    expect(step(lint.jobs.lint, 'Run ESLint').if).toBe(
+    expect(withoutReportGate(step(lint.jobs.lint, 'Run ESLint').if)).toBe(
       "steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'",
     );
   });

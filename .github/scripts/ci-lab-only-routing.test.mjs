@@ -71,7 +71,7 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     expect(withoutReportGate(step('build', NOTICE).if)).toBe(
       "needs.build-storybook.outputs.lab_only == 'true'",
     );
-    expect(step('docsite-test', NOTICE).if).toBe(
+    expect(withoutReportGate(step('docsite-test', NOTICE).if)).toBe(
       "needs.docsite-build.outputs.lab_only == 'true'",
     );
     expect(ci.jobs['docsite-build'].outputs.lab_only).toBe(

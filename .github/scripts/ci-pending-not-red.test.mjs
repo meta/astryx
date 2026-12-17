@@ -233,17 +233,18 @@ describe('required contexts for a run that did not run its suites (Cindy, 2026-1
     },
   );
 
-  it('cancels, never fails, a run whose head a later push superseded while it ran', () => {
+  it('fails only on an old head, which the pull request no longer shows, when a later push superseded it mid-run', () => {
     for (const [context, job] of REQUIRED.slice(0, 3)) {
       const step = job.steps.find(
         item => item.name === 'Stop for a superseded head',
       );
       expect(step, context).toBeDefined();
-      expect(String(step.if), context).toContain(
-        "steps.head.outputs.superseded == 'true'",
+      expect(step.if, context).toBe(
+        "env.WITHHELD == '' && steps.head.outputs.superseded == 'true'",
       );
-      expect(step.run, context).toContain('gh run cancel');
-      expect(job.permissions?.actions, context).toBe('write');
+      expect(step.run, context).toMatch(/\bexit 1\s*$/);
+      // No required context's job may cancel the run.
+      expect(job.permissions?.actions, context).toBeUndefined();
     }
   });
 

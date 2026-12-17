@@ -230,8 +230,9 @@ jobs:
           exit 1
 
       # A run that a newer run for another head supersedes (a re-run of an
-      # older head) stops before it takes room, and the required contexts
-      # fail with the reason, never pass. superseded-runs cancels it.
+      # older head) stops before it takes room. The required contexts report
+      # under their waiting names, so they neither fail nor pass on that head.
+      # superseded-runs cancels it.
       - name: Check the pull request's head
         id: head
         uses: ./.ci-admission/.github/actions/superseded-runs
@@ -410,7 +411,8 @@ jobs:
   # wait, or a run that waited longer still waits. It cancels the run when its
   # token can. A fork's read-only token cannot; then
   # admission fails, the jobs behind it skip or stop, and build, test and
-  # docsite-test fail with the same reason, never skip or pass.
+  # docsite-test report under their waiting names, so they neither skip
+  # nor pass.
   ci-full:
     needs: [room, admission]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (github.event_name == 'pull_request' && !cancelled() && (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true')) }}
@@ -779,7 +781,8 @@ jobs:
   # pull request's run into main, from any author, in its first attempt, runs
   # only the fast checks (lint, typecheck): on a push, and when the pull
   # request is opened, reopened or marked ready. The heavy jobs skip, and the
-  # required checks fail with the reason until review passes: at the first
+  # required checks wait, reported under other names, until review passes:
+  # at the first
   # head whose review and spec gates pass, ci-review-pass.yml runs the run
   # again in full, and so does merge-guard before merge (any later attempt
   # runs everything). A spec-only, docs-only or Lab-only change is never deferred, nor a
@@ -1232,8 +1235,6 @@ jobs:
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     # contents and pull-requests read the pull request's head.
     permissions:
-      # actions: write lets a superseded run cancel itself.
-      actions: write
       contents: read
       pull-requests: read
     env:
@@ -1284,20 +1285,15 @@ jobs:
         if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         uses: ./.superseded-runs/.github/actions/superseded-runs
 
-      # A later push superseded this head while the run ran (a re-run of failed
-      # jobs keeps room's earlier look). The run stops as cancelled, never
-      # failed: the run for the current head reports this check.
+      # A later push superseded this head while the run ran, or a re-run of
+      # only the failed jobs kept room's earlier look. The check fails on this
+      # old head, which the pull request no longer shows, so a force-push back
+      # to it inherits no pass. The superseded-runs job cancels such a run
+      # first wherever its token can.
       - name: Stop for a superseded head
         if: env.WITHHELD == '' && steps.head.outputs.superseded == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "::notice title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
-          if gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"; then
-            # The cancel ends this job as cancelled; wait for it to land.
-            for _ in $(seq 1 60); do sleep 5; done
-          fi
-          echo "::error title=Superseded head::The run could not cancel itself, so this check fails for a superseded head."
+          echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
           exit 1
 
       # No package or docsite code changed (spec:AST-030 FR2): nothing here
@@ -2871,8 +2867,6 @@ jobs:
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && always() && !cancelled()) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     permissions:
-      # actions: write lets a superseded run cancel itself.
-      actions: write
       contents: read
       pull-requests: read
     env:
@@ -2923,20 +2917,15 @@ jobs:
         if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         uses: ./.superseded-runs/.github/actions/superseded-runs
 
-      # A later push superseded this head while the run ran (a re-run of failed
-      # jobs keeps room's earlier look). The run stops as cancelled, never
-      # failed: the run for the current head reports this check.
+      # A later push superseded this head while the run ran, or a re-run of
+      # only the failed jobs kept room's earlier look. The check fails on this
+      # old head, which the pull request no longer shows, so a force-push back
+      # to it inherits no pass. The superseded-runs job cancels such a run
+      # first wherever its token can.
       - name: Stop for a superseded head
         if: env.WITHHELD == '' && steps.head.outputs.superseded == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "::notice title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
-          if gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"; then
-            # The cancel ends this job as cancelled; wait for it to land.
-            for _ in $(seq 1 60); do sleep 5; done
-          fi
-          echo "::error title=Superseded head::The run could not cancel itself, so this check fails for a superseded head."
+          echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
           exit 1
 
       # The PR report says why the heavy checks did not run. Recorded here,
@@ -4031,8 +4020,6 @@ jobs:
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     # contents and pull-requests read the pull request's head.
     permissions:
-      # actions: write lets a superseded run cancel itself.
-      actions: write
       contents: read
       pull-requests: read
     env:
@@ -4083,20 +4070,15 @@ jobs:
         if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         uses: ./.superseded-runs/.github/actions/superseded-runs
 
-      # A later push superseded this head while the run ran (a re-run of failed
-      # jobs keeps room's earlier look). The run stops as cancelled, never
-      # failed: the run for the current head reports this check.
+      # A later push superseded this head while the run ran, or a re-run of
+      # only the failed jobs kept room's earlier look. The check fails on this
+      # old head, which the pull request no longer shows, so a force-push back
+      # to it inherits no pass. The superseded-runs job cancels such a run
+      # first wherever its token can.
       - name: Stop for a superseded head
         if: env.WITHHELD == '' && steps.head.outputs.superseded == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "::notice title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
-          if gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"; then
-            # The cancel ends this job as cancelled; wait for it to land.
-            for _ in $(seq 1 60); do sleep 5; done
-          fi
-          echo "::error title=Superseded head::The run could not cancel itself, so this check fails for a superseded head."
+          echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
           exit 1
 
       # No package or docsite code changed (spec:AST-030 FR2): nothing here

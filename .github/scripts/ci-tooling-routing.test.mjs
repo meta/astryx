@@ -18,7 +18,7 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 
-import {ungated} from './ci-pr-gate.mjs';
+import {ungated, withoutReportGate} from './ci-pr-gate.mjs';
 import {isCheckoutRetry} from './lib/checkout-retries.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -523,8 +523,6 @@ describe('Node-tooling CI routing', () => {
     const testJoin = step(ci.jobs.test, 'Require expected test-owner outcomes');
     expect(testJoin.run).toBe('node .github/scripts/ci-test-join.mjs');
     expect(ci.jobs.test.permissions).toEqual({
-      // A superseded run cancels itself.
-      actions: 'write',
       contents: 'read',
       'pull-requests': 'read',
     });
