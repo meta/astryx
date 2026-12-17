@@ -382,8 +382,8 @@ export const docs = {
           headers: ['Part', 'Appearance'],
           rows: [
             [
-              'Tooltip card',
-              '`--color-background-popover` fill, a 1px `--color-border` border, `--radius-container` corners, `--shadow-med`, and `--spacing-2` by `--spacing-3` padding. In React, the chart’s `tooltip` prop draws this card. It opens on hover and touch, not on keyboard focus, so also keep exact values in visible text or a table.',
+              'Hover card',
+              'Use an Astryx `HoverCard` for chart details. Open it above the chart on hover or keyboard focus, and make it available on tap.',
             ],
             [
               'Text',
