@@ -352,6 +352,10 @@ const VISUALIZATION_GUIDE_HREFS = new Map(
       '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks',
     'align two charts on the same x-axis':
       '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
+    'How many series': '/docs/visualization#how-many-series',
+    'Name and describe the chart':
+      '/docs/visualization#name-and-describe-the-chart',
+    'annotation types': '/docs/visualization#annotations',
   }),
 );
 
@@ -366,6 +370,7 @@ const VISUALIZATION_LINK_LABELS = new Map([
   ['visualization/references/chart-categorical-colors', 'Categorical colors'],
   ['visualization/references/chart-sequential-colors', 'Sequential colors'],
   ['visualization/references/chart-diverging-colors', 'Diverging colors'],
+  ['visualization/references/chart-semantic-colors', 'Semantic colors'],
   ['visualization/chart-styling/chart-color-guidance', 'Styling'],
   [
     'visualization/chart-styling/data-colors-in-renderers',
@@ -520,7 +525,12 @@ export function visualizationStylingLinks(text) {
 
 /** @param {any[]} sections */
 export function linkVisualizationSectionTables(sections) {
-  const choices = new Set(['Categorical', 'Sequential', 'Diverging']);
+  const choices = new Set([
+    'Categorical',
+    'Sequential',
+    'Diverging',
+    'Semantic',
+  ]);
   return sections.map(section => {
     if (
       section.id !== 'guidelines-color-sets' &&
@@ -828,15 +838,8 @@ export function mergeVisualizationTokenReference(pages, redirects) {
     !host.sections.some(section => section.id === 'guidelines-chart-styling')
   )
     return {pages, redirects};
-  const referenceColorTarget =
-    '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks';
   const destination = '/docs/visualization-chart-styling?tab=tokens';
-  const moved = {
-    ...redirects,
-    'visualization-references': destination,
-    // The Reference guide is gone; its color is described under Chart marks.
-    'visualization-references-chart-reference-colors': referenceColorTarget,
-  };
+  const moved = {...redirects, 'visualization-references': destination};
   for (const [slug, href] of Object.entries(redirects)) {
     if (!href.startsWith('/docs/visualization-references#')) continue;
     const anchor = href.split('#')[1];

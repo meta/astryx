@@ -48,7 +48,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: "Set the title as the chart's accessible name and the subtitle as its description through your library's name and description mechanism, not only as visible text. Without a title, `@astryxdesign/charts` generates a name from the series labels and the x key.",
+          text: "The title and subtitle also give the chart its accessible name and description. **What every chart needs** (see {@link generic:what-every-chart-needs}) says how to set them. Without a title, `@astryxdesign/charts` generates a name from the series labels and the x key.",
         },
         {
           type: 'heading',
@@ -60,7 +60,8 @@ export const docs = {
           style: 'do',
           items: [
             'Say what the chart is about ("Quarterly revenue"), not its type ("Bar chart") as it tells nothing about the data.',
-            'Put units, the period, and how to read the chart in the subtitle.',
+            'State a finding in the title only when the data shown supports it.',
+            'Put units, the period, and how to read the chart in the subtitle. Add the population or comparison when it matters.',
           ],
         },
         {
@@ -76,7 +77,11 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'For a small chart, use a data table: one row per x value, one column per series, and a caption. A tooltip is not a text alternative. `@astryxdesign/charts` renders a visually hidden data table when data rows × distinct data keys (annotations excluded) is 100 or less. For larger charts, see **how to provide a text alternative** (see {@link generic:layout-and-interactions-about}).',
+          text: 'For a small chart, use a data table. `@astryxdesign/charts` renders a visually hidden one for screen readers when data rows × distinct data keys (annotations excluded) is 100 or less. When people compare exact values, also show a visible table. A tooltip is not a text alternative. For larger charts, see **how to provide a text alternative** (see {@link generic:layout-and-interactions-about}).',
+        },
+        {
+          type: 'prose',
+          text: 'Shape the table to the chart:',
         },
         {
           type: 'table',
@@ -153,7 +158,6 @@ export const docs = {
           items: [
             'Keep labels horizontal and readable; thin them before rotating them.',
             'State the unit once: in the axis label, subtitle, or tick format.',
-            'Start the value axis of a bar chart at zero.',
           ],
         },
         {
@@ -193,7 +197,7 @@ export const docs = {
             ],
             [
               'Annotations',
-              'Annotations do not need to be shown in the legend as they carry their own labels. When a key helps, add a reference key with the same line treatment. See **how to style reference marks** (see {@link generic:chart-color-guidance}).',
+              'Annotations carry their own labels, so leave them out of the legend by default. When a key helps, add a reference key with the same line treatment. See **how to style reference marks** (see {@link generic:chart-color-guidance}).',
             ],
             [
               'Color ramps',
@@ -215,7 +219,7 @@ export const docs = {
           style: 'do',
           items: [
             'Order legend entries by the rules in **Data series** (see {@link generic:layout-and-interactions-about}).',
-            'Show annotations after series.',
+            'If you add annotations to the legend, list them after the data series.',
           ],
         },
       ],
@@ -317,7 +321,7 @@ export const docs = {
             'Label every reference line and range in words, with its value.',
             'Set annotation labels in a readable text role.',
             'Keep a band or range quieter than the series it surrounds.',
-            'Say in the subtitle or table what a band or error bar represents, such as a 95% interval.',
+            'Say in the subtitle or table what a band or error bar represents, such as a standard deviation, a standard error, or a 95% confidence interval.',
           ],
         },
         {

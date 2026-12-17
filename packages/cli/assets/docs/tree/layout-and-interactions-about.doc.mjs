@@ -125,7 +125,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use the title to state the chart’s purpose or a supported finding. Use the subtitle for context such as the period, unit, population, or comparison. Do not assert a trend that the displayed data does not support.',
+          text: 'Write the title and subtitle as **Name and describe the chart** (see {@link generic:chart-anatomy}) says.',
         },
         {
           type: 'prose',
@@ -142,7 +142,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Avoid showing more than 8 series in a chart. Beyond that they\'re hard to tell apart. To show more data, filter it, split it into several charts, or group the long tail into "Other". When grouping the long tail into "Other", label it with its contents, such as "Other (14 products)", and never put a series in it that the title or summary mentions.',
+          text: 'To decide how many series a chart can show, see **How many series** (see {@link generic:choose-a-chart}). When you group the long tail into "Other", label it with its contents, such as "Other (14 products)", and never put a series in it that the title or summary mentions.',
         },
         {
           type: 'prose',
@@ -344,7 +344,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Do not silently stop the alternative at a fixed row count. If the view summarizes or samples data, disclose that and provide a route to the relevant values. A screen-reader-only table does not help someone who needs a visible exact-value comparison.',
+          text: 'Do not silently stop the alternative at a fixed row count. If the view summarizes or samples data, disclose that and provide a route to the relevant values. **Data table and text alternative** (see {@link generic:chart-data-table-and-text-alternative}) says which form helps whom.',
         },
       ],
     },
@@ -626,7 +626,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'In other renderers, associate a visible title and a concise description through the supported semantic API. Describe the measure, period, relevant filters, and important finding or limitation, not merely the colors. Avoid making screen readers repeat the full data table as the chart’s description.',
+          text: "In other renderers, set the name and description through the renderer's supported semantic API. **What every chart needs** (see {@link generic:what-every-chart-needs}) says what each one holds.",
         },
       ],
     },
