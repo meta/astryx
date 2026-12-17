@@ -36,7 +36,7 @@ verified_by:
   ]
 modules: []
 families: []
-design_specs: []
+design_specs: [design:user-states]
 architecture:
   [
     architecture:public-component-api,
@@ -57,7 +57,7 @@ system_specs: [spec:AST-011, spec:AST-021, spec:AST-038, spec:AST-085]
 | Public contract         | One option row: a native checkbox named by `label` or `aria-label`, described by `description`, with optional `endContent` and `align`, rendered through ListItem. Inside a CheckboxList with a `value` array (collection mode), checked state comes from membership and `value` is required. Inside List, or inside a CheckboxList without `value` (standalone mode), the item reads `isChecked` and calls `onCheck`. |
 | Behavior                | The checkbox is the option's only tab stop. Row-surface clicks delegate to it when the item is editable and sits in a CheckboxList or has `onCheck`, or when it has `onClick`; an item `onClick` fires once per direct, keyboard, or row-surface click. Disabled, read-only, and busy states refuse toggling.                                                                                                          |
 | End-user impact         | People can operate each option by pointer, touch, and keyboard, hear its name, description, and checked, mixed, disabled, read-only, or busy state, and see a spinner while it saves.                                                                                                                                                                                                                                  |
-| Builder impact          | Where the item sits, and whether its parent list has `value`, selects the mode; `value` is required only in collection mode. Handlerless meaning, checked-row pointer feedback, consumer DOM-prop targets, read-only click propagation, and focus-ring ownership stay open questions (OQ1, OQ3–OQ6).                                                                                                                   |
+| Builder impact          | Where the item sits, and whether its parent list has `value`, selects the mode; `value` is required only in collection mode. Handlerless meaning, consumer DOM-prop targets, read-only click propagation, and focus-ring ownership stay open questions (OQ1, OQ3, OQ4, OQ6).                                                                                                                                           |
 | Compatibility/readiness | A checked, enabled, editable row reflects `selected` (FR15); no API or default change. Handlerless items and the double focus indicator are listed under Current-state impact.                                                                                                                                                                                                                                         |
 | Review checks           | Reject a second tab stop, a toggle while disabled, read-only, or busy, `isChecked` overriding a parent `value` array, an `onClick` that fires more than once per click, a dropped description relationship, or a new target, state, or event-routing API introduced without an owner decision.                                                                                                                         |
 | Governing rules         | `architecture:public-component-api/INV5–INV9`; `architecture:component-theming-surface/INV3–INV6`; `architecture:interaction-modality/INV1–INV5`; `architecture:component-test-sufficiency/INV1–INV7`; `spec:AST-021/FR8–FR10`; `spec:AST-085/FR1, FR7`; `spec:AST-011`; `spec:AST-038/FR7`; WCAG 2.2 1.3.1, 2.1.1, 4.1.2.                                                                                             |
@@ -147,7 +147,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | FR15 | A checked, enabled, editable row paints the checked-row fill and reflects a `selected` state on the row's `item` and `list-item` targets, so a theme can restyle checked rows and the text on that fill (`architecture:component-theming-surface` INV6). A read-only or disabled row paints no fill and reflects no state; its targets match unchecked rows. | `architecture:component-theming-surface/INV6`                                                                         |
 | FR16 | Shipped behavior, not a requirement until its open question is ruled: consumer DOM inputs split between two elements: data attributes and ARIA reach the row, while `onClick` runs on the checkbox and is typed for the row, so `event.currentTarget` is the checkbox and does not carry the row's data attributes (OQ3).                                    | `architecture:public-component-api/INV5`; `INV9` for any retype or move                                               |
 | FR17 | Shipped behavior, not a requirement until its open question is ruled: on a read-only item with `onClick`, the item stops the click's propagation, so React ancestors never receive those clicks, while they do for enabled items (OQ4). The item's own `onClick` still fires once per click (FR10).                                                          | Current source; shared clickable-container hook behavior                                                              |
-| FR18 | Shipped behavior, not a requirement until its open question is ruled: on an enabled, editable, checked row, the checked-row fill replaces the row's hover and pressed overlays, so pointer hover and hold give no row feedback (OQ5).                                                                                                                        | the Chromium accessibility suite; `design:user-states` leaves hover and selection treatment outside its current claim |
+| FR18 | An enabled, editable, checked row shows the hover layer over its checked-row fill, and a press paints the press layer over it (`design:user-states` DR10). FR18 gap: the checked-row fill replaces the row's hover overlay, so pointer hover gives no row feedback; a press still paints its overlay over the fill.                                          | the Chromium accessibility suite; `design:user-states` DR10 states the lost hover as a present-tense gap of its rules |
 | FR19 | One keyboard focus move paints two indicators: Item's row focus-within outline and CheckboxInput's indicator ring (OQ6). One focus move MUST have one owning indicator (`architecture:interaction-modality` INV3). Implementation gap: both indicators paint.                                                                                                | the Chromium accessibility suite; `architecture:interaction-modality/INV3`                                            |
 
 ### Allowed variation
@@ -216,7 +216,7 @@ durable constraints and their verification target.
 | Option row         | Full-width row with start checkbox, label and description, and end content. | List and Item                                              | Supporting      | FR1, FR9, FR13     |
 | Checkbox           | Presents the option's selection indicator.                                  | CheckboxInput owner and `design:user-states` for its press | Prominent       | FR1, FR6–FR8, FR11 |
 | Label, description | Name and describe the checkbox.                                             | Item                                                       | Primary content | FR2, FR3           |
-| Checked-row fill   | Supplements the checkbox state on enabled, editable checked rows.           | row `selected` state (FR15); FR18 open                     | Supporting      | FR12               |
+| Checked-row fill   | Supplements the checkbox state on enabled, editable checked rows.           | row `selected` state (FR15); hover over it: FR18           | Supporting      | FR12               |
 | Spinner            | Replaces the mark while the option is busy.                                 | Spinner                                                    | Supporting      | FR7                |
 
 This record carries no anatomy-theming map. The composed option anatomy and its
@@ -290,8 +290,6 @@ No component-local decision. CheckboxListItem applies `spec:AST-021` and
   authority owns ancestor propagation. The stop exists because the shared
   clickable-container hook would otherwise re-delegate a click that came from
   its `aria-readonly` delegate target back to it.
-- **OQ5 — What hover and pressed feedback should a checked row show?**
-  (`human-design`) The checked-row fill currently replaces both overlays.
 - **OQ6 — Which element paints the option's focus ring?** (`human-design`)
   `architecture:interaction-modality/INV3` requires one indicator; RadioList
   composes the same two painters.

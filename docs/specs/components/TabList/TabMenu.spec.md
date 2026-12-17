@@ -19,7 +19,7 @@ verified_by:
   ]
 modules: []
 families: [family:overlay-dismissal, family:action-groups]
-design_specs: [design:reduced-motion]
+design_specs: [design:reduced-motion, design:user-states]
 architecture:
   [
     architecture:component-style-authoring,
@@ -41,7 +41,7 @@ system_specs: []
 | Behavior                | A TabList entry that groups several tab values behind a menu button. Its label shows the selected option, else `label`; choosing an option selects that value and closes the menu.                 |
 | End-user impact         | Users reach overflow tab values from one entry and see which one is selected; keyboard users get APG menu-button behavior with a single tab stop inside the menu.                                  |
 | Builder impact          | None.                                                                                                                                                                                              |
-| Compatibility/readiness | Records shipped behavior; no public change. Five implementation gaps (see Current-state impact).                                                                                                   |
+| Compatibility/readiness | Records shipped behavior, except FR8's press (FR8 gap); no public change. Five implementation gaps (see Current-state impact).                                                                     |
 | Review checks           | Reject options without `menuitemradio` and `aria-checked`, more than one tab stop in the open menu, or a closed menu that leaves focus stranded.                                                   |
 | Governing rules         | `component:TabList` (strip edge geometry); `family:overlay-dismissal`; `architecture:interaction-modality`.                                                                                        |
 
@@ -56,7 +56,8 @@ usage lives in `TabMenu.doc.mjs`.
 ## Compatibility and migration
 
 - Released default preserved: `yes`
-- Compatibility class: records shipped behavior; no public change
+- Compatibility class: records shipped behavior, except FR8's press on the
+  trigger, which shows its hover look today (FR8 gap); no public change
 - Controlled/uncontrolled behavior: selection is the TabList's `value`; the
   menu's open state is internal
 - Migration decision: none
@@ -115,6 +116,7 @@ No component-local concept beyond the consumer props.
 | FR5 | Inside the menu one option is a tab stop, and ArrowUp, ArrowDown, Home, and End move it; ArrowLeft and ArrowRight are left to the strip; Enter, Space, or click on an option selects its value through the TabList and closes the menu; Escape and Tab close it. Closing returns focus to the trigger.                                                                                                                                                                                                    | Current source and tests |
 | FR6 | The trigger and options paint the shared focus outline.                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Current source           |
 | FR7 | In the open menu, a press (finger, pen or mouse) that lands on an option and slides across the options picks the one it lifts on, once, through that option's own activation, with the highlight following the pointer; a lift outside acts on nothing, and a mouse released outside closes the menu. The menu adopts `module:DropdownMenu/useMenuPress` for this (`family:action-groups` FR1–FR5; `module:DropdownMenu/useMenuPress` DEC-7). Keyboard and assistive-technology behavior is unchanged.    | Current source and tests |
+| FR8 | A press on the trigger paints the press layer of `design:user-states` DR10 through `architecture:press-feedback` recipe 1, the momentary control. FR8 gap: the trigger has a hover layer and no press layer, so a press shows its hover look.                                                                                                                                                                                                                                                             | `design:user-states`     |
 
 ### Allowed variation
 
@@ -165,6 +167,7 @@ recorded.
 | FR2, FR4       | `TabList.test.tsx` TabMenu label, heading, and menuitemradio tests                             | Selected and unselected                           | Wrong label or missing `aria-checked` fails.                                                                                                                         | `audit:TabMenu/behavior`      |
 | FR5            | `TabList.test.tsx` TabMenu keyboard navigation tests                                           | ArrowUp, ArrowDown, Home, End, Tab, Escape, Enter | Extra tab stops or a menu left open fails.                                                                                                                           | `audit:TabMenu/accessibility` |
 | FR7            | `TabList.test.tsx` TabMenu suite (touch and mouse slides)                                      | Touch and mouse slides across options             | Removing the adoption fails the slide tests.                                                                                                                         | —                             |
+| FR8            | `design:user-states` DR10 evidence: the trigger held, against its hover                        | Rest, hover and held trigger                      | A held trigger that looks like its hover fails. Verification gap: no committed test runs that check.                                                                 | —                             |
 | RTL relation   | RTL audit curated D2 target (`apps/storybook/rtl-audit/targets.json`) on `TabList / With menu` | Menu tab label and its chevron; LTR and RTL       | A label that is not at the inline start of its chevron fails D2.                                                                                                     | `audit:TabMenu/i18n-rtl`      |
 | Reduced motion | `TabMenuReducedMotion.a11y.chromium.spec.ts` (real Chromium)                                   | Reduced motion with a fine and a touch pointer    | A label color, hover fill or option fill that still fades under reduced motion fails, and so does an indicator that does not cross-fade or takes longer than 200 ms. | `audit:TabMenu/behavior`      |
 
