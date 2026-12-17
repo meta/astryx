@@ -27,6 +27,9 @@
 //   bundle       a release (dev=false) JavaScript bundle for the platform
 //   android      assemble      `gradlew assembleRelease` for one ABI (--abi, default arm64-v8a); the APK carries the
 //                              bundled JavaScript
+//                engine        the JavaScript engine and bundle are React Native's: no "[astryx] Static Hermes: on" or
+//                              tuned engine line in the Gradle log, React Native's Hermes library for the ABI in the
+//                              APK, and the bundled JavaScript is Hermes bytecode (React Native's hermesc)
 //                device steps  with --serial (an emulator or device you name; the app under test is the only thing
 //                              installed, launched and uninstalled): app-install, launch, labels (a UiAutomator dump
 //                              holds every label of the screen), screenshot (not one flat colour), logcat (no fatal
@@ -47,8 +50,7 @@
 // failed but a step was skipped, for example the device steps without --serial/--udid; each SKIP says why). Exit 0 on
 // PASS, 1 on FAIL, 3 on INCOMPLETE. <out> carries the .astryx-plain-dependency-smoke marker (a non-empty folder without
 // it is refused); its work/ folder (the generated app and its build) is removed at the end unless --keep or --app.
-// Known gaps, not failures: native halves that live in an opt-in capability (sheet drag, the system controls) draw
-// their fallbacks, and the launch steps the shell installs are skipped.
+// Known gap, not a failure: the launch steps the app shell installs are skipped (a plain app has no shell).
 import {spawnSync} from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -72,7 +74,7 @@ const SETUP_STEPS = ['create', 'install', 'prebuild'];
 /** The steps a run makes, in order. */
 export function stepsFor(flavour, platform) {
   const setup = flavour === 'expo' ? SETUP_STEPS : SETUP_STEPS.filter(step => step !== 'prebuild');
-  const build = platform === 'android' ? ['assemble'] : ['pods', 'build', 'engine'];
+  const build = platform === 'android' ? ['assemble', 'engine'] : ['pods', 'build', 'engine'];
   const device = platform === 'android' ? ['app-install', 'launch', 'labels', 'screenshot', 'logcat'] : ['app-install', 'launch', 'labels', 'screenshot'];
   return [...setup, 'guard', 'tsc', 'bundle', ...build, ...device];
 }
@@ -209,7 +211,20 @@ export function rawScreenColours(buffer) {
   return {width, height, colours: seen.size};
 }
 
-/** The engine lines a plain app's iOS logs must not hold. */
+/** Hermes bytecode's magic number, the first 8 bytes of a bundle React Native's hermesc compiled (little-endian). */
+export const HERMES_BYTECODE_MAGIC = Buffer.from([0xc6, 0x1f, 0xbc, 0x03, 0xc1, 0x03, 0x19, 0x1f]);
+
+/** What an APK's entry names and bundle say against React Native's own engine (`names`: the APK's entry names). */
+export function apkEngineProblems(names, abi, bundleHead) {
+  const problems = [];
+  if (!names.includes(`lib/${abi}/libhermes.so`) && !names.includes(`lib/${abi}/libhermesvm.so`)) problems.push(`no React Native Hermes library (lib/${abi}/libhermes.so or libhermesvm.so) in the APK`);
+  const astryx = names.filter(name => /AstryxStaticHermes|astryx[^/]*hermes/i.test(name));
+  if (astryx.length) problems.push(`Astryx engine files in the APK: ${astryx.slice(0, 3).join(', ')}`);
+  if (!bundleHead || !bundleHead.subarray(0, 8).equals(HERMES_BYTECODE_MAGIC)) problems.push('assets/index.android.bundle is not Hermes bytecode');
+  return problems;
+}
+
+/** The engine lines a plain app's build logs must not hold. */
 export function engineProblems(text) {
   const rules = [/\[astryx\] Static Hermes: on\b/, /\[astryx\] Hermes: Release builds use the tuned/];
   return text.split('\n').filter(line => rules.some(rule => rule.test(line))).slice(0, 5);
@@ -304,6 +319,19 @@ export async function runSmoke(args) {
     return result;
   };
   const adbRun = (step, adbArgs, options = {}) => run(step, adb[0], [...adb.slice(1), '-s', args.serial, ...adbArgs], {cwd: out, ...options});
+
+  // The Android engine step: the Gradle log, the APK's entries and the bundle's first bytes (unzip reads the APK).
+  const androidEngine = () => {
+    const apk = path.join(out, 'app-release.apk');
+    if (!fs.existsSync(apk)) throw new Error('no APK to inspect (assemble did not run)');
+    const listing = spawnSync('unzip', ['-Z1', apk], {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024});
+    if (listing.status !== 0) throw new Error(`unzip -Z1 failed: ${listing.stderr.trim()}`);
+    const bundle = spawnSync('unzip', ['-p', apk, 'assets/index.android.bundle'], {maxBuffer: 512 * 1024 * 1024});
+    const problems = [...engineProblems(readText(path.join(logs, 'assemble.log')) ?? ''), ...apkEngineProblems(listing.stdout.split('\n').filter(Boolean), args.abi, bundle.status === 0 ? bundle.stdout : null)];
+    fs.writeFileSync(path.join(logs, 'engine.log'), problems.length ? problems.join('\n') + '\n' : `stock engine: no Static Hermes or tuned-engine line, React Native's Hermes library for ${args.abi}, Hermes bytecode bundle\n`);
+    if (problems.length) throw new Error(problems.join('; '));
+    return `React Native's own engine: no Static Hermes or tuned-engine line, React Native's Hermes library for ${args.abi}, the bundle is Hermes bytecode`;
+  };
 
   const steps = {
     create() {
@@ -402,6 +430,7 @@ export async function runSmoke(args) {
       return `Release simulator build: ${path.basename(state.appBundle)} (${state.bundleId})`;
     },
     engine() {
+      if (args.platform === 'android') return androidEngine();
       const text = ['pods.log', 'build.log'].map(file => readText(path.join(logs, file)) ?? '').join('\n');
       const problems = engineProblems(text);
       if (fs.existsSync(path.join(app, 'ios', 'Pods', 'AstryxStaticHermes'))) problems.push('ios/Pods/AstryxStaticHermes exists');
@@ -435,7 +464,8 @@ export async function runSmoke(args) {
     launch() {
       if (args.platform === 'android') {
         adbRun('launch', ['logcat', '-c'], {check: false});
-        adbRun('launch', ['shell', 'monkey', '-p', state.packageName, '-c', 'android.intent.category.LAUNCHER', '1']);
+        // No system-key events: on an emulator with no hardware keys, monkey aborts at start without it.
+        adbRun('launch', ['shell', 'monkey', '--pct-syskeys', '0', '-p', state.packageName, '-c', 'android.intent.category.LAUNCHER', '1']);
         spawnSync('sleep', ['8']);
         const pid = adbRun('launch', ['shell', 'pidof', state.packageName], {check: false, capture: true});
         if (pid.status !== 0 || !String(pid.stdout).trim()) throw new Error(`${state.packageName} is not running 8 s after launch`);

@@ -350,15 +350,15 @@ block's default `launchModule` (Expo runs `main`); the Android shell has no laun
 
 ### Plugin options
 
-| Key            | Type         | Purpose                                                                                                                                                          |
-| -------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `capabilities` | string array | native capabilities to opt in (`camera`, `controls`, `media`, `microphone`, `navigation`, `pdf`, `photos`, `web`); unknown names fail the prebuild with the list |
-| `permissions`  | object       | purpose-string overrides, by option name (`{"camera": "Scan documents"}`)                                                                                        |
-| `privacy`      | object       | required-reason API choices a capability names                                                                                                                   |
-| `web`          | object       | the web capability's callback scheme and hosts                                                                                                                   |
-| `ios`          | object       | `prebuiltCore` (boolean; unset = Expo's default); `hermes` has no effect                                                                                         |
-| `android`      | object       | `fontScaleInPlace`, `cleartextPolicy`, `imagePipeline` (booleans)                                                                                                |
-| `extensions`   | string array | platform extension packages or app-relative folders                                                                                                              |
+| Key            | Type         | Purpose                                                                                                                                                                                                                |
+| -------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `capabilities` | string array | native capabilities to opt in (`camera`, `media`, `microphone`, `pdf`, `photos`, `web`; the native controls and navigation hosts are part of core, linked in every app); unknown names fail the prebuild with the list |
+| `permissions`  | object       | purpose-string overrides, by option name (`{"camera": "Scan documents"}`)                                                                                                                                              |
+| `privacy`      | object       | required-reason API choices a capability names                                                                                                                                                                         |
+| `web`          | object       | the web capability's callback scheme and hosts                                                                                                                                                                         |
+| `ios`          | object       | `prebuiltCore` (boolean; unset = Expo's default); `hermes` has no effect                                                                                                                                               |
+| `android`      | object       | `fontScaleInPlace`, `cleartextPolicy`, `imagePipeline` (booleans)                                                                                                                                                      |
+| `extensions`   | string array | platform extension packages or app-relative folders                                                                                                                                                                    |
 
 The full shape is `platform/plugin/options.schema.json` in `@astryxdesign/react-native` (the options are the library's,
 the same ones its shell generator reads from `package.json` `astryx`); an unknown key fails the prebuild naming the

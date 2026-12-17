@@ -50,7 +50,6 @@ def astryxUnknown = astryxListed - astryxAllCapabilities - astryxReservedCapabil
 if (!astryxUnknown.isEmpty()) {
     throw new GradleException("astryxCapabilities names ${astryxUnknown.join(', ')}; the capabilities are ${astryxAllCapabilities.join(', ')}")
 }
-def astryxListedInCore = astryxListed.intersect(astryxCoreCapabilities)
 def astryxOptedIn = astryxListed - astryxReservedCapabilities - astryxCoreCapabilities
 // What this build links: the core-linked capabilities and the opted-in ones (their source sets, packages and libraries).
 def astryxCapabilities = (astryxCoreCapabilities + astryxOptedIn).unique().sort()

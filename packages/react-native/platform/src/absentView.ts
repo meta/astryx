@@ -15,10 +15,11 @@ import {capabilityLinkState} from './capabilityLink';
 import {fail, type AstryxFailure, type AstryxViewReason} from './result';
 
 /**
- * The capabilities linked with core in every app (declarations `status: "core"`): one of them unlinked means the app's
- * native code predates the installed package, so the message asks for a native rebuild, not an opt-in.
+ * The capabilities linked with core in every app: one of them unlinked means the app's native code predates the
+ * installed package, so the message asks for a native rebuild, not an opt-in. It is the declarations with
+ * `status: "core"` (declarations/*.json); absentViewLink.test.tsx holds the two to the same list.
  */
-const LINKED_WITH_CORE: ReadonlySet<string> = new Set([
+export const LINKED_WITH_CORE: ReadonlySet<string> = new Set([
   'controls',
   'navigation',
 ]);

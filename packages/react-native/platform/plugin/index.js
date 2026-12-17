@@ -77,8 +77,8 @@ const CAPABILITIES = fs.readdirSync(DECLARATIONS).filter(name => name.endsWith('
 // and is left out of the native opt-in (the Podfile helper call and the Gradle property) — there is nothing to link.
 const RESERVED = CAPABILITIES.filter(name => JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).status === 'reserved');
 // A declaration with `status: "core"` (controls, navigation: the native half of the library's components): linked with
-// core in every app. Accepted in `capabilities` (with a deprecation warning for one minor), and left out of the list and
-// the native opt-in: there is nothing more to link.
+// core in every app. Accepted in `capabilities`, and left out of the list and the native opt-in: there is nothing more
+// to link.
 const CORE_CAPABILITIES = CAPABILITIES.filter(name => JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).status === 'core');
 /** The capabilities' names as the plugin lists them to an app: an internal one (the embedder) says it is host-only. */
 const CAPABILITY_LISTING = CAPABILITIES.map(name => (JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).internal ? `${name} (host-only: the app)` : name)).join(', ');
@@ -132,7 +132,6 @@ function normalize(options, context = {}) {
   const unknown = list.filter(name => !CAPABILITIES.includes(name));
   if (unknown.length) fail(`unknown capabilities ${unknown.join(', ')} (the capabilities are ${CAPABILITY_LISTING})`);
   const warnings = [];
-  const inCore = [...new Set(list)].filter(name => CORE_CAPABILITIES.includes(name)).sort();
   const capabilities = [...new Set(list)].filter(name => !CORE_CAPABILITIES.includes(name)).sort();
   const linked = capabilities.filter(name => !RESERVED.includes(name));
   const camera = given.camera ?? {};
@@ -225,8 +224,8 @@ function normalize(options, context = {}) {
     },
     /**
      * How React Native's core is built on iOS, only when the app's config says: `false` builds it from source, `true`
-     * keeps the prebuilt core, unset (undefined) leaves React Native's own default. (`ios.hermes`, accepted until 0.8.0,
-     * has no effect: the JavaScript engine is React Native's.)
+     * keeps the prebuilt core, unset (undefined) leaves React Native's own default. `ios.hermes` has no effect: the
+     * JavaScript engine is React Native's.
      */
     ios: {prebuiltCore: typeof ios.prebuiltCore === 'boolean' ? ios.prebuiltCore : undefined},
     /** The camera's options: `videoAudio`, video records sound (the camera listed and the option on). */

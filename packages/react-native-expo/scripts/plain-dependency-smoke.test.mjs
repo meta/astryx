@@ -10,6 +10,8 @@ import path from 'node:path';
 import {test} from 'node:test';
 import {
   PLAIN_LABELS,
+  HERMES_BYTECODE_MAGIC,
+  apkEngineProblems,
   engineProblems,
   logcatProblems,
   missingLabels,
@@ -56,7 +58,7 @@ test('arguments: flavour, platform and tarball; device flags only for their plat
 });
 
 test('steps: the guard runs before any build; Expo prebuilds; each platform has its build and device steps', () => {
-  assert.deepEqual(stepsFor('rn', 'android'), ['create', 'install', 'guard', 'tsc', 'bundle', 'assemble', 'app-install', 'launch', 'labels', 'screenshot', 'logcat']);
+  assert.deepEqual(stepsFor('rn', 'android'), ['create', 'install', 'guard', 'tsc', 'bundle', 'assemble', 'engine', 'app-install', 'launch', 'labels', 'screenshot', 'logcat']);
   assert.deepEqual(stepsFor('expo', 'ios'), ['create', 'install', 'prebuild', 'guard', 'tsc', 'bundle', 'pods', 'build', 'engine', 'app-install', 'launch', 'labels', 'screenshot']);
 });
 
@@ -132,4 +134,15 @@ test('summary: PASS, FAIL on any failure, INCOMPLETE when a step was skipped and
   assert.equal(summaryText(meta, [{step: 'guard', status: 'PASS', detail: 'plain', seconds: 0.1}]), 'tarball: astryxdesign-react-native-0.1.0.tgz sha256 ab\nflavour: rn  platform: android\nversions: react-native 0.88.2\nnode: v22.13.0\nPASS guard plain (0.1s)\nresult: PASS\n');
   assert.match(summaryText(meta, [{step: 'guard', status: 'PASS', detail: 'plain'}, {step: 'labels', status: 'SKIP', detail: 'not run: no --serial named a device'}]), /\nresult: INCOMPLETE\n$/);
   assert.match(summaryText({...meta, tarball: null}, [{step: 'guard', status: 'FAIL', detail: 'not a plain app'}, {step: 'labels', status: 'SKIP', detail: 'x'}]), /^tarball: \(the app at --app\)[\s\S]*\nresult: FAIL\n$/);
+});
+
+test('Android engine: React Native\'s Hermes library for the ABI, no Astryx engine file, a Hermes bytecode bundle', () => {
+  const bytecode = Buffer.concat([HERMES_BYTECODE_MAGIC, Buffer.from([0x60, 0, 0, 0])]);
+  const names = ['AndroidManifest.xml', 'assets/index.android.bundle', 'lib/arm64-v8a/libhermesvm.so', 'lib/arm64-v8a/libreactnative.so'];
+  assert.deepEqual(apkEngineProblems(names, 'arm64-v8a', bytecode), []);
+  assert.deepEqual(apkEngineProblems(['lib/x86_64/libhermes.so'], 'x86_64', bytecode), []);
+  assert.match(apkEngineProblems(names, 'x86_64', bytecode).join('\n'), /no React Native Hermes library \(lib\/x86_64\/libhermes\.so/);
+  assert.match(apkEngineProblems([...names, 'assets/AstryxStaticHermes.json'], 'arm64-v8a', bytecode).join('\n'), /Astryx engine files in the APK: assets\/AstryxStaticHermes\.json/);
+  assert.match(apkEngineProblems(names, 'arm64-v8a', Buffer.from('var __BUNDLE_START_TIME__')).join('\n'), /is not Hermes bytecode/);
+  assert.match(apkEngineProblems(names, 'arm64-v8a', null).join('\n'), /is not Hermes bytecode/);
 });

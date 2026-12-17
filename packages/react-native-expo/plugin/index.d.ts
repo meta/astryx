@@ -20,8 +20,7 @@ declare function withAstryxExpo<Config extends object>(
 declare namespace withAstryxExpo {
   /**
    * A capability an app may list: its native code is linked and its host declarations written. `controls` and
-   * `navigation` are part of core (linked in every app): still accepted, with a deprecation warning, and link nothing
-   * more (the names are removed from capability lists in 0.8.0).
+   * `navigation` are part of core (linked in every app): accepted, and they link nothing more.
    */
   type Capability =
     | 'camera'

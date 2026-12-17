@@ -208,8 +208,7 @@ function describeUses(uses) {
 }
 
 /**
- * The doctor item. `{status: 'ok'|'warn'|'fail'|'skip', detail, fix?}`; null when the package ships no map. `warn`: the
- * app lists a capability name that is now part of core.
+ * The doctor item. `{status: 'ok'|'fail'|'skip', detail, fix?}`; null when the package ships no map.
  */
 function checkCapabilityUse(appRoot, appJson, {map = loadMap(), files} = {}) {
   if (!map) return null;
@@ -232,11 +231,9 @@ function checkCapabilityUse(appRoot, appJson, {map = loadMap(), files} = {}) {
   return {status: 'ok', detail: used.length ? `the native halves the app's source uses are linked (${used.join(', ')})` : 'the app\'s source uses no capability beyond core'};
 }
 
-/** What a missing capability does on a device, by its kind of native code (from the contracts' native names). */
+/** What a missing capability does on a device: its native views and modules (the contracts' native names) are absent. */
 function consequence(capability, map) {
   const native = map.native?.[capability] ?? [];
-  if (capability === 'navigation') return 'a stack throws at first render and system tabs cannot draw';
-  if (native.some(name => /DragSnap|SwipeRow|ZoomPager|PanZoom/.test(name))) return 'sheets and toasts rest where they are and take no drag, swipe rows and zoom do nothing, and native controls draw the library\'s own';
   return `its native views and modules (${native.join(', ') || 'none'}) are absent from the build`;
 }
 

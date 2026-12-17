@@ -200,7 +200,7 @@ test('the Podfile gets the helper after use_native_modules!, once, and follows t
   assert.match(applyPodfile(once, {capabilities: []}), /astryx_capabilities\(%w\[\]\)/);
 });
 
-test('navigation and controls are part of core: listed, the names are accepted with a deprecation warning, dropped from the list and linked nowhere more', () => {
+test('navigation and controls are part of core: listed, the names are accepted, dropped from the list and linked nowhere more', () => {
   const options = normalize({capabilities: ['navigation', 'pdf', 'Controls']});
   assert.deepEqual(options.capabilities, ['pdf']);
   assert.deepEqual(options.linked, ['pdf']);
@@ -309,7 +309,7 @@ test("the helper's require comes before the Podfile's ENV defaults (a template) 
 // The helper's capability list over a stand-in CocoaPods target (the engine set-up stubbed): the pods it declares and
 // what it prints. Needs a Ruby with json (CocoaPods' own); skipped where there is none.
 const rubyJson = require('child_process').spawnSync('ruby', ['-e', 'require "json"']).status === 0;
-test('the Podfile helper: controls and navigation are part of core — accepted, no pod line, one deprecation warning; the opt-in names get their subspecs', {skip: !rubyJson && 'no ruby with json'}, () => {
+test('the Podfile helper: controls and navigation are part of core — accepted, no pod line; the opt-in names get their subspecs', {skip: !rubyJson && 'no ruby with json'}, () => {
   const helper = require('path').join(__dirname, '..', 'scripts', 'podfile', 'astryx_platform.rb');
   const script = `
 $pods = []; $warned = []; $printed = []
@@ -320,8 +320,6 @@ def current_target_definition() Target.new([Dependency.new('AstryxPlatform', {:p
 def pod(name, options = {}) $pods << name end
 require ${JSON.stringify(helper)}
 def astryx_react_native_core(*) end
-def astryx_hermes_engine(*) end
-def astryx_static_hermes(*) end
 astryx_capabilities(ARGV)
 print JSON.generate({pods: $pods, warned: $warned, printed: $printed})`;
   const run = names => JSON.parse(require('child_process').spawnSync('ruby', ['-rjson', '-e', script, '--', ...names], {encoding: 'utf8'}).stdout);

@@ -41,14 +41,14 @@ def astryx_react_native_core(prebuilt:)
     raise 'astryx_react_native_core: call it before use_react_native!, which reads RCT_USE_PREBUILT_RNCORE'
   end
   unless ASTRYX_RNCORE_ENV_AT_LOAD.empty?
-    Pod::UI.puts "[astryx] React Native core: RCT_USE_PREBUILT_RNCORE=#{ASTRYX_RNCORE_ENV_AT_LOAD} was set for this pod install and wins over prebuilt_core: #{prebuilt}" if defined?(Pod::UI)
+    Pod::UI.puts "[astryx] React Native core: RCT_USE_PREBUILT_RNCORE=#{ASTRYX_RNCORE_ENV_AT_LOAD} was set for this pod install and wins over prebuilt: #{prebuilt}" if defined?(Pod::UI)
     return
   end
   ENV['RCT_USE_PREBUILT_RNCORE'] = prebuilt ? '1' : '0'
   if prebuilt
-    Pod::UI.puts '[astryx] React Native core: prebuilt (prebuilt_core: true; its Release build keeps the assertion-on mount checks)' if defined?(Pod::UI)
+    Pod::UI.puts '[astryx] React Native core: prebuilt (prebuilt: true; its Release build keeps the assertion-on mount checks)' if defined?(Pod::UI)
   else
-    Pod::UI.puts '[astryx] React Native core: built from source (prebuilt_core: false; Release compiles out the prebuilt core\'s assertions)' if defined?(Pod::UI)
+    Pod::UI.puts '[astryx] React Native core: built from source (prebuilt: false; Release compiles out the prebuilt core\'s assertions)' if defined?(Pod::UI)
   end
 end
 

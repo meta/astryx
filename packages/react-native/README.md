@@ -56,7 +56,7 @@ npx astryx-react-native shell --check    # later: proves nothing in ios/ or andr
 
 `capabilities` is the native code you link: `camera`, `media`, `microphone`, `pdf`, `photos` and `web`, opted in, and
 `controls` (native controls, drag and swipe surfaces) and `navigation` (the native stack and tab bar), part of core
-and linked in every app (listing them warns and links nothing more); core (storage,
+and linked in every app (listing them links nothing more); core (storage,
 files, haptics, clipboard, permissions, glass, symbols) is always on:
 `doctor` fails on a component whose native half you left out. Keys: [platform/shell/README.md](platform/shell/README.md). Commit `package.json`, your JavaScript and the app-owned `shell/`
 folder (icons, launch screen, privacy manifest, `shell/ios/Podfile.lock`); gitignore `ios/` and `android/`.

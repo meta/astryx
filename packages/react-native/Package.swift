@@ -149,7 +149,7 @@ if existing(["ios/Tests"], under: "platform").count == 1 {
             name: "AstryxPlatformTests",
             dependencies: ["AstryxPlatform"] + (coreSwiftSources.isEmpty ? [] : ["AstryxPlatform-Swift"]) + react,
             path: "platform/ios/Tests",
-            cxxSettings: configurationDefines + testHeaderSearchPaths("../../") + [.headerSearchPath("../controls")]
+            cxxSettings: configurationDefines + testHeaderSearchPaths("../../")
         ))
 }
 

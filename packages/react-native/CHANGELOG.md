@@ -18,8 +18,9 @@
     stop when a long list unmounts). A developer's `RCT_USE_PREBUILT_RNCORE` for one `pod install` still wins.
   - Migration: an app that relied on the source build adds `"astryx": {"ios": {"prebuiltCore": false}}` (Expo:
     `ios: {prebuiltCore: false}` in the plugin options); a hand-written Podfile calls
-    `astryx_react_native_core(prebuilt: false)` before `use_react_native!`. Remove `prebuilt_core:`, `hermes:` and
-    `static_hermes:` from an `astryx_capabilities(…)` call, and `ios.hermes` from the options (it has no effect).
+    `astryx_react_native_core(prebuilt: false)` before `use_react_native!`. `astryx_capabilities(…)` takes the
+    capability list only: `prebuilt_core:`, `hermes:` and `static_hermes:` are dropped outright (pod install stops on
+    them), so remove them. `ios.hermes` in the options has no effect.
 - **The native controls and the navigation hosts link in every app.** The `controls` capability (native button, text
   field, date pickers, slider, segmented control, paste control, swipe row, drag snap, zoom pager, pan and zoom
   surface, pinch source) and the `navigation` capability (the native stack and tab hosts) build with core: on iOS
