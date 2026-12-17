@@ -233,6 +233,11 @@ function appendPseudoToSelectorList(selector: string, pseudo: string): string {
  */
 const COARSE_POINTER_QUERY = '(pointer: coarse)';
 const ACTIVE_PSEUDO = /:active(?![-\w])/g;
+const HOVER_PSEUDO = /^:hover(?![-\w])/;
+const PICKER_HOVER_TARGETS = new Set([
+  'calendar-day',
+  'date-range-input-preset',
+]);
 
 /**
  * The rules for one themed pseudo-class override. A themed `:active` follows
@@ -258,7 +263,7 @@ function pseudoRules(
 
 /** Insert the disabled guard into a `:hover` pseudo, keeping any pseudo-element last. */
 function guardHoverPseudo(pseudo: string): string {
-  if (!/^:hover(?![-\w])/.test(pseudo) || pseudo.includes('[aria-disabled')) {
+  if (!HOVER_PSEUDO.test(pseudo) || pseudo.includes('[aria-disabled')) {
     return pseudo;
   }
   const pseudoElement = pseudo.indexOf('::');
@@ -1450,7 +1455,12 @@ function generateComponentRules(
               toKebabCase,
             );
             for (const rule of pseudoRules(selector, pseudo, declarations)) {
-              parts.push(wrap(rule));
+              // Match the date controls' own hover capability guard.
+              const guardedRule =
+                PICKER_HOVER_TARGETS.has(component) && HOVER_PSEUDO.test(pseudo)
+                  ? `  @media (hover: hover) {\n${rule}\n  }`
+                  : rule;
+              parts.push(wrap(guardedRule));
             }
           }
         }

@@ -69,6 +69,7 @@ for (const mode of ['light', 'dark'] as const) {
       calendar.locator(`button[data-date="2026-01-${date}"]`);
     const interior = day(15);
     const rest = day(21);
+    const disabledInterior = day(16);
     const disabled = day(22);
     const primary = await tokenColor(rest, '--color-text-primary');
     const secondary = await tokenColor(rest, '--color-text-secondary');
@@ -101,10 +102,13 @@ for (const mode of ['light', 'dark'] as const) {
     await expect(day(20)).toHaveCSS('font-weight', '600');
     await expect(day(20)).toHaveCSS('color', onAccent);
     await expect(day(20)).toHaveCSS('background-color', accent);
-    await disabled.hover();
-    await expect(disabled).toHaveAttribute('aria-disabled', 'true');
-    await expect(disabled).toHaveCSS('font-weight', '400');
-    await expect(disabled).toHaveCSS('color', primary);
+    await expect(disabledInterior).toHaveAttribute('data-in-range', 'in-range');
+    for (const unavailable of [disabled, disabledInterior]) {
+      await expect(unavailable).toHaveAttribute('aria-disabled', 'true');
+      await unavailable.hover();
+      await expect(unavailable).toHaveCSS('font-weight', '400');
+      await expect(unavailable).toHaveCSS('color', primary);
+    }
     await page.mouse.move(0, 0);
     await page.addStyleTag({
       content:
@@ -157,12 +161,12 @@ for (const mode of ['light', 'dark'] as const) {
       const before = await boxes();
       await initial.hover();
       await expect(initial).toHaveCSS('color', primary);
-      expect(await boxes()).toEqual(before);
+      expect.soft(await boxes()).toEqual(before);
       await rest.hover();
       await expect(rest).toHaveCSS('font-weight', '600');
       await expect(rest).toHaveCSS('color', primary);
       await expect(rest).not.toHaveAttribute('aria-current', 'true');
-      expect(await boxes()).toEqual(before);
+      expect.soft(await boxes()).toEqual(before);
       await attach('Date preset hovered', group);
       await disabled.hover();
       await expect(disabled).toHaveAttribute('aria-disabled', 'true');
@@ -173,17 +177,18 @@ for (const mode of ['light', 'dark'] as const) {
       await expect(rest).toHaveAttribute('aria-current', 'true');
       await expect(rest).toHaveCSS('font-weight', '600');
       await expect(initial).toHaveCSS('font-weight', '400');
-      expect(await boxes()).toEqual(before);
+      expect.soft(await boxes()).toEqual(before);
       await attach('Date preset selected', group);
       if (layout === 'row') {
         await page.getByRole('button', {name: 'Disable presets'}).click();
         await expect(rest).toHaveAttribute('aria-current', 'true');
         await expect(rest).toHaveAttribute('aria-disabled', 'true');
         await expect(rest).toHaveCSS('color', disabledColor);
+        const disabledBoxes = await boxes();
         await rest.hover();
-        await expect(rest).toHaveCSS('font-weight', '600');
+        await expect(rest).toHaveCSS('font-weight', '400');
         await expect(rest).toHaveCSS('color', disabledColor);
-        expect(await boxes()).toEqual(before);
+        expect(await boxes()).toEqual(disabledBoxes);
       }
     });
   }

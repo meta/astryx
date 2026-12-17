@@ -541,34 +541,32 @@ export const neutralTheme = defineTheme({
       base: {
         ':where(:not(:disabled, [aria-disabled="true"], [data-in-range="in-range"], [data-selected="selected"]))':
           {color: 'var(--color-text-secondary)'},
-        ':hover:where(:not(:disabled, [aria-disabled="true"], [data-in-range="in-range"], [data-selected="selected"]))':
-          {
-            color:
-              'var(--_calendar-day-hover-color, var(--color-text-secondary))',
-            fontWeight:
-              'var(--_calendar-day-hover-weight, var(--font-weight-normal))',
-          },
+        ':hover:where(:not([data-selected="selected"]))': {
+          color: 'var(--color-text-primary)',
+          fontWeight: 'var(--font-weight-semibold)',
+        },
       },
-      'in-range': {fontWeight: 'var(--font-weight-semibold)'},
-      selected: {fontWeight: 'var(--font-weight-semibold)'},
-    },
-    'date-range-input-presets': {
-      base: {fontWeight: 'var(--font-weight-semibold)'},
+      'in-range': {
+        ':where(:not(:disabled, [aria-disabled="true"]))': {
+          fontWeight: 'var(--font-weight-semibold)',
+        },
+      },
+      selected: {
+        ':where(:not(:disabled, [aria-disabled="true"]))': {
+          fontWeight: 'var(--font-weight-semibold)',
+        },
+      },
     },
     'date-range-input-preset': {
       base: {
-        fontWeight: 'var(--font-weight-normal)',
-        ':hover:where(:not(:disabled, [aria-disabled="true"], [data-selected="selected"]))':
-          {
-            fontWeight:
-              'var(--_date-range-preset-hover-weight, var(--font-weight-normal))',
-          },
+        ':hover': {
+          color: 'var(--color-text-primary)',
+          fontWeight: 'var(--font-weight-semibold)',
+        },
       },
       selected: {
-        fontWeight: 'var(--font-weight-semibold)',
-        ':hover:where(:not(:disabled, [aria-disabled="true"]))': {
-          color:
-            'var(--_date-range-preset-hover-color, var(--color-text-accent))',
+        ':where(:not(:disabled, [aria-disabled="true"]))': {
+          fontWeight: 'var(--font-weight-semibold)',
         },
       },
     },

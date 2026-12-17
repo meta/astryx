@@ -12,7 +12,6 @@
  */
 
 import * as stylex from '@stylexjs/stylex';
-import {useCallback} from 'react';
 import type {DateRange} from '../utils/dateTypes';
 import {
   type PlainDate,
@@ -22,16 +21,13 @@ import {
 import {
   borderVars,
   colorVars,
-  fontWeightVars,
   radiusVars,
   spacingVars,
   typeScaleVars,
   typographyVars,
 } from '../theme/tokens.stylex';
-import {useThemeDefinition} from '../theme/useTheme';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {mergeProps} from '../utils/mergeProps';
-import {observeResize} from '../utils/sharedResizeObserver';
 import {themeProps} from '../utils/themeProps';
 import {
   registerEnglishFallback,
@@ -43,9 +39,6 @@ import type {DateRangePreset} from './DateRangeInput';
 registerEnglishFallback(english);
 
 const styles = stylex.create({
-  presetGroup: {
-    fontWeight: fontWeightVars['--font-weight-normal'],
-  },
   presetSidebar: {
     display: 'flex',
     flexDirection: 'column',
@@ -62,7 +55,6 @@ const styles = stylex.create({
     // Alone on its line, the group fills the line, so its inline-end divider
     // reaches the clipped edge.
     flexGrow: 1,
-    flexBasis: 'var(--_date-range-presets-basis, auto)',
     minWidth: 140,
   },
   // In the sheet the presets sit on one line under the title. The sheet's
@@ -97,14 +89,6 @@ const styles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
     textAlign: 'start',
-    '--_date-range-preset-hover-color': {
-      default: 'initial',
-      '@media (hover: hover)': colorVars['--color-text-primary'],
-    },
-    '--_date-range-preset-hover-weight': {
-      default: 'initial',
-      '@media (hover: hover)': fontWeightVars['--font-weight-semibold'],
-    },
   },
   presetButtonActive: {
     backgroundColor: colorVars['--color-accent-muted'],
@@ -118,7 +102,6 @@ const styles = stylex.create({
   presetButtonInRow: {
     flexShrink: 0,
     width: 'auto',
-    minInlineSize: 'var(--_date-range-preset-chip-size, auto)',
     whiteSpace: 'nowrap',
     paddingBlock: spacingVars['--spacing-1'],
     paddingInline: spacingVars['--spacing-3'],
@@ -127,123 +110,6 @@ const styles = stylex.create({
     borderColor: colorVars['--color-border'],
   },
 });
-
-function reservePresetWidths(group: HTMLDivElement, layout: 'sidebar' | 'row') {
-  const view = group.ownerDocument.defaultView;
-  if (!view) {
-    return;
-  }
-  const groupStyle = view.getComputedStyle(group);
-  const weight = groupStyle.fontWeight;
-  const regularWeight = groupStyle.getPropertyValue('--font-weight-normal');
-  if (!(Number(weight) > Number(regularWeight || '400'))) {
-    return;
-  }
-
-  const buttons = Array.from(group.querySelectorAll('button'));
-  const firstButton = buttons[0];
-  if (!firstButton) {
-    return;
-  }
-  const chipSize = '--_date-range-preset-chip-size';
-  const sidebarBasis = '--_date-range-presets-basis';
-  const inlineInsets = (style: CSSStyleDeclaration) =>
-    Number.parseFloat(style.paddingInlineStart) +
-    Number.parseFloat(style.paddingInlineEnd) +
-    Number.parseFloat(style.borderInlineStartWidth) +
-    Number.parseFloat(style.borderInlineEndWidth);
-  let measuredMetrics: string | undefined;
-  const measure = (fontsChanged = false) => {
-    const buttonStyle = view.getComputedStyle(firstButton);
-    const sidebarInsets = layout === 'sidebar' ? inlineInsets(groupStyle) : 0;
-    // An ordinary resize, including one caused by this reservation, does not
-    // change the labels' intrinsic widths. Hover weight is not a sizing input.
-    const metrics = [
-      groupStyle.fontWeight,
-      groupStyle.getPropertyValue('--font-weight-normal'),
-      buttonStyle.fontFamily,
-      buttonStyle.fontSize,
-      buttonStyle.fontStretch,
-      buttonStyle.fontKerning,
-      buttonStyle.fontFeatureSettings,
-      buttonStyle.fontVariationSettings,
-      buttonStyle.fontOpticalSizing,
-      buttonStyle.letterSpacing,
-      buttonStyle.wordSpacing,
-      buttonStyle.direction,
-      inlineInsets(buttonStyle),
-      sidebarInsets,
-    ].join('|');
-    if (!fontsChanged && measuredMetrics === metrics) {
-      return;
-    }
-    const original = buttons.map(button => button.style.cssText);
-    // Measure the one rendered label at both weights, before the browser paints.
-    // A proportional face can have different advances at each weight.
-    const widthsAt = (fontWeight: string) => {
-      for (const button of buttons) {
-        button.style.inlineSize = 'max-content';
-        button.style.minInlineSize = '0px';
-        button.style.fontWeight = fontWeight;
-      }
-      return buttons.map(button =>
-        Number.parseFloat(view.getComputedStyle(button).inlineSize),
-      );
-    };
-    const regular = widthsAt('var(--font-weight-normal)');
-    const emphasis = widthsAt(groupStyle.fontWeight);
-    const widths = regular.map((width, index) =>
-      Math.ceil(Math.max(width, emphasis[index])),
-    );
-    buttons.forEach((button, index) => {
-      button.style.cssText = original[index];
-    });
-    if (!widths.every(Number.isFinite)) {
-      return;
-    }
-    measuredMetrics = metrics;
-
-    if (layout === 'row') {
-      buttons.forEach((button, index) => {
-        button.style.setProperty(chipSize, `${widths[index]}px`);
-      });
-    } else {
-      group.style.setProperty(
-        sidebarBasis,
-        `${Math.max(...widths) + sidebarInsets}px`,
-      );
-    }
-  };
-  const unobserve = observeResize(group, () => measure());
-  const fonts = group.ownerDocument.fonts;
-  const onFontsChange = ({fontfaces}: FontFaceSetLoadEvent) => {
-    const normalizeFamily = (family: string) =>
-      family
-        .trim()
-        .replace(/^['"]|['"]$/g, '')
-        .toLowerCase();
-    const families = view
-      .getComputedStyle(firstButton)
-      .fontFamily.split(',')
-      .map(normalizeFamily);
-    if (
-      fontfaces.some(face => families.includes(normalizeFamily(face.family)))
-    ) {
-      measure(true);
-    }
-  };
-  fonts?.addEventListener('loadingdone', onFontsChange);
-  fonts?.addEventListener('loadingerror', onFontsChange);
-  return () => {
-    unobserve();
-    fonts?.removeEventListener('loadingdone', onFontsChange);
-    fonts?.removeEventListener('loadingerror', onFontsChange);
-    group.style.removeProperty(sidebarBasis);
-    for (const button of buttons) {
-      button.style.removeProperty(chipSize);
-    }
-  };
-}
 
 export function isRangeEqual(
   a: DateRange | null,
@@ -314,22 +180,13 @@ export function DateRangePresetList({
   onSelect,
 }: DateRangePresetListProps) {
   const t = useComponentTranslator();
-  const theme = useThemeDefinition();
-  const labelsKey = JSON.stringify(presets.map(preset => preset.label));
-  const presetGroupRef = useCallback(
-    (node: HTMLDivElement | null) =>
-      node ? reservePresetWidths(node, layout) : undefined,
-    [layout, labelsKey, theme],
-  );
   return (
     <div
-      ref={presetGroupRef}
       role="group"
       aria-label={t('@astryx.dateRangeInput.presetDateRanges')}
       {...mergeProps(
         themeProps('date-range-input-presets'),
         stylex.props(
-          styles.presetGroup,
           layout === 'sidebar' ? styles.presetSidebar : styles.presetRow,
         ),
       )}>

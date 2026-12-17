@@ -65,6 +65,7 @@ export const Range: StoryObj = {
       mode="range"
       focusDate="2026-01-01"
       value={{start: '2026-01-10', end: '2026-01-20'}}
+      dateConstraints={[date => date.getDate() !== 16]}
       max="2026-01-21"
     />
   ),
