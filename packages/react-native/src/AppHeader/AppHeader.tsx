@@ -1923,7 +1923,10 @@ export function AppHeaderForNavigation({
   const {header} = chrome;
   return (
     <AppHeaderWithData
-      variant={header.variant}
+      // The chrome's `large` / `inline` name the title display mode; `floating` is the variant.
+      {...(header.variant === 'floating'
+        ? {variant: 'floating' as const}
+        : {titleDisplayMode: header.variant})}
       scrollEdge={header.scrollEdge}
       {...(header.search !== undefined
         ? {
