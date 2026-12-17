@@ -4,9 +4,8 @@
  * @input Core's canonical focusable selector and the shared mutation observer
  * @output `@astryxdesign/core/internal/line-clamp`: FOCUSABLE_SELECTOR,
  *   observeMutations, flushMutations, TruncationTooltip and
- *   useTruncationTooltipInterest, re-exported by name for Lab's LineClamp,
- *   and TruncationTooltip, useTruncationTooltipInterest and
- *   firstStrongDirection for Charts' shortened axis titles
+ *   useTruncationTooltipInterest, re-exported by name for Lab's LineClamp
+ *   and Charts' axis titles
  * @position An internal entry reserved for Astryx's own packages:
  *   undocumented, outside the public API and its compatibility promise,
  *   versioned in lockstep with Core, and allowed only in Core, Lab and
@@ -25,4 +24,3 @@ export {
   TruncationTooltip,
   useTruncationTooltipInterest,
 } from '../Text/TruncationTooltip';
-export {firstStrongDirection} from '../i18n/firstStrongDirection';

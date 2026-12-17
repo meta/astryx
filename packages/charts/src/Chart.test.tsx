@@ -1321,27 +1321,34 @@ describe('Chart axis titles', () => {
       expect(describedBy()).toEqual([entry('left', LONG)]);
     });
 
+    // No right-to-left letter reads left to right, only right-to-left letters
+    // read right to left, and mixed scripts follow the page, so they set no
+    // direction.
     it.each([
       ['a Latin title', 'Revenue (USD)', 'ltr'],
       ['an Arabic title', 'الإيرادات الشهرية', 'rtl'],
-      ['a Latin title with Arabic words', 'Revenue الإيرادات', 'ltr'],
-      ['an Arabic title with Latin words', 'الإيرادات USD', 'rtl'],
+      ['a Latin title with Arabic words', 'Revenue الإيرادات', null],
+      ['an Arabic title with Latin words', 'الإيرادات USD', null],
       ['a title of digits and punctuation only', '2024–2025', 'ltr'],
     ])(
-      'isolates %s in the direction of its first strong character',
+      'isolates %s in the direction of its full text',
       (_, axisTitle, direction) => {
         const {container} = renderTitled({leftAxisTitle: axisTitle});
         const title = container.querySelector('svg text')!;
-        expect(title).toHaveAttribute('direction', direction);
+        if (direction == null) {
+          expect(title).not.toHaveAttribute('direction');
+        } else {
+          expect(title).toHaveAttribute('direction', direction);
+        }
         expect(getComputedStyle(title).getPropertyValue('unicode-bidi')).toBe(
           'isolate',
         );
       },
     );
 
-    it('reads a shortened title right to left when its first strong character is past the drawn digits', () => {
-      // The drawn prefix has digits only; the full title's first strong
-      // character is Arabic.
+    it('reads a shortened title right to left when its only letters are past the drawn digits', () => {
+      // The drawn prefix has digits only; the full title's letters are all
+      // Arabic.
       const {container} = renderTitled({
         height: 160,
         leftAxisTitle: '12345678901234567890 العربية',

@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[chore] Internal: the `internal/line-clamp` entry also re-exports `firstStrongDirection`, and its header says that Charts may import the entry. A consumer sees no change.
+[chore] Internal: the header of the `internal/line-clamp` entry says that Charts may import it too. A consumer sees no change.
 
 @marie-lucas

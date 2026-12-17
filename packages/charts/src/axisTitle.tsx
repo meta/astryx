@@ -13,7 +13,7 @@
  */
 
 import * as stylex from '@stylexjs/stylex';
-import {firstStrongDirection} from '@astryxdesign/core/internal/line-clamp';
+import {cutTextDirection} from '@astryxdesign/core/internal/text-direction';
 import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {fitText, type FittedText} from './internal/textFit';
 import {
@@ -45,9 +45,12 @@ export interface AxisTitleEntry {
   readonly text: string;
 }
 
-/** What a selected title draws, in the direction of its full text. */
-export interface FittedAxisTitle extends FittedText {
-  readonly direction: 'ltr' | 'rtl';
+/**
+ * What a selected title draws, in the direction of its full text. A title
+ * with no direction of its own follows the page.
+ */
+interface FittedAxisTitle extends FittedText {
+  readonly direction: 'ltr' | 'rtl' | undefined;
 }
 
 /** What each selected title draws; null when no glyph fits. */
@@ -112,14 +115,14 @@ export function fitAxisTitles(
   };
 }
 
-// The first strong character of the full title, not of the drawn prefix,
-// decides the direction, so a prefix of digits before Arabic text still
-// reads right to left. A title with no strong character reads left to right.
-// The ellipsis then lands at the end of the text on a page of either
-// direction.
+// The full title, not the drawn prefix, decides the direction, by Core's
+// rule for a label that cuts its own text: a title with no right-to-left
+// letter reads left to right, one whose letters are all right-to-left reads
+// right to left, and one that mixes both follows the page. So a prefix of
+// digits before Arabic text still reads right to left.
 function fitAxisTitle(title: string, length: number): FittedAxisTitle | null {
   const fitted = fitText(title, length, AXIS_TITLE_FONT_SIZE);
-  return fitted && {...fitted, direction: firstStrongDirection(title) ?? 'ltr'};
+  return fitted && {...fitted, direction: cutTextDirection(title).dir};
 }
 
 // The center line of each allowance, relative to the plot origin.
