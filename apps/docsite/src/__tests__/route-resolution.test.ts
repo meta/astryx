@@ -371,9 +371,22 @@ describe('route resolution', () => {
           block => block.type === 'heading' && block.text === 'Reference color',
         ),
     ).toBe(false);
-    expect(docRedirects['visualization-references-chart-marks-tokens']).toBe(
-      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks',
+    // Only guides that exist redirect: no element-token guide does.
+    expect(
+      Object.keys(docRedirects).filter(slug =>
+        slug.startsWith('visualization-references-'),
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        'visualization-references-chart-categorical-colors',
+      ]),
     );
+    expect(
+      Object.keys(docRedirects).filter(
+        slug =>
+          /-tokens$/.test(slug) && slug.startsWith('visualization-references-'),
+      ),
+    ).toEqual([]);
   });
 
   it('shows the chart types guide on the Chart types page, from its old slugs too', () => {

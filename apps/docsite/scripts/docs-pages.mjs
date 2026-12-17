@@ -840,18 +840,6 @@ export function mergeVisualizationTokenReference(pages, redirects) {
     const anchor = href.split('#')[1];
     moved[slug] = destination + '#' + anchor;
   }
-  for (const [guide, anchor] of [
-    ['surface', 'chart-surface'],
-    ['typography', 'typography'],
-    ['axes-and-gridlines', 'axes-and-gridlines'],
-    ['marks', 'chart-marks'],
-    ['legends', 'legends'],
-    ['tooltips', 'tooltips'],
-    ['annotations', 'annotations'],
-  ]) {
-    moved[`visualization-references-chart-${guide}-tokens`] =
-      `/docs/visualization-chart-styling?tab=guidelines#chart-styling-${anchor}`;
-  }
   const sections = reference.sections.map(section => ({
     ...section,
     id: 'tokens-' + section.id,
