@@ -57,7 +57,7 @@ function measureChart(width: number) {
   return () => act(() => measure.splice(0).forEach(notify => notify()));
 }
 
-it('draws the 30 trading days from the standard Astryx candlestick story', () => {
+it('draws the 25 trading days of the candlestick example', () => {
   const measure = measureChart(480);
   render(<SharePriceCandlestick />);
   measure();
@@ -65,12 +65,12 @@ it('draws the 30 trading days from the standard Astryx candlestick story', () =>
   const bodies = chart.querySelectorAll(
     'rect[fill="var(--color-success)"], rect[fill="var(--color-error)"]',
   );
-  expect(bodies).toHaveLength(30);
+  expect(bodies).toHaveLength(25);
   expect(
     chart.querySelectorAll(
       'line[stroke="var(--color-success)"], line[stroke="var(--color-error)"]',
     ),
-  ).toHaveLength(30);
+  ).toHaveLength(25);
 });
 
 it('uses default chart styling for the quarterly points and 12% target', () => {
