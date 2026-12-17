@@ -37,6 +37,10 @@ export const docs = {
       title: 'Color sets',
       content: [
         {
+          type: 'prose',
+          text: 'Choose the color set by what the colors show: named categories, one measure from low to high, values on either side of a midpoint, or a status.',
+        },
+        {
           type: 'table',
           headers: ['What you want to show', 'Use'],
           rows: [
@@ -214,7 +218,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Apply these shared visual treatments across chart types. Keep their purpose and behavior in the chart usage guidance.',
+          text: 'Style every chart type’s surface, text, axes, marks, legend, tooltip, and annotations with these tokens and sizes, in any renderer.',
         },
         {
           type: 'heading',
@@ -454,7 +458,11 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Give each series a categorical token in the order `tokens-data` lists them: blue, orange, purple, green, and so on. Apply these rules in your chart code; the renderer does not apply them for you. A series you color yourself still takes its slot, so the next series skips that token. From the eleventh series, the colors repeat from the first; report a warning when that happens.',
+          text: 'Give each series a categorical token in the order `tokens-data` lists them: blue, orange, purple, green, and so on.',
+        },
+        {
+          type: 'prose',
+          text: 'Apply these rules in your chart code; the renderer does not apply them for you. A series you color yourself still takes its slot, so the next series skips that token. From the eleventh series, the colors repeat from the first; report a warning when that happens.',
         },
       ],
     },
@@ -464,7 +472,11 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'To use a theme’s palette or brand colors in charts, assign them to the data tokens with `defineTheme()`, with separate light and dark values. Reading a data token uses that assignment, not the theme’s tonal palette automatically. Tokens the theme does not set keep Core’s defaults. `author-a-theme` shows how to define a theme.',
+          text: 'To use a theme’s palette or brand colors in charts, assign them to the data tokens with `defineTheme()`, with separate light and dark values.',
+        },
+        {
+          type: 'prose',
+          text: 'Reading a data token uses that assignment, not the theme’s tonal palette automatically. Tokens the theme does not set keep Core’s defaults. `author-a-theme` shows how to define a theme.',
         },
         {
           type: 'prose',
@@ -476,6 +488,10 @@ export const docs = {
       id: 'implementation-assign-colors-to-numeric-ranges',
       title: 'Assign colors to numeric ranges',
       content: [
+        {
+          type: 'prose',
+          text: 'Map each numeric range to one stop of a sequential ramp, and give unavailable data its own label, not a color.',
+        },
         {
           type: 'code',
           label: 'Assign the blue stops to request-count ranges',
@@ -526,7 +542,11 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Use the same tokens in every renderer: CSS references for SVG and DOM, and resolved values for Canvas and Vega-Lite config. Style a Recharts chart with theme tokens, in this guide, applies them to a complete Recharts chart and tooltip.',
+          text: 'Use the same tokens in every renderer: CSS references for SVG and DOM, and resolved values for Canvas and Vega-Lite config.',
+        },
+        {
+          type: 'prose',
+          text: 'Style a Recharts chart with theme tokens, in this guide, applies them to a complete Recharts chart and tooltip.',
         },
         {
           type: 'table',
@@ -565,7 +585,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: '*A Recharts bar chart and tooltip that use theme tokens for labels, grid, axis, target line, bars, hover states, and the tooltip card.*',
+          text: 'Apply the Chart styling tokens to a Recharts bar chart and its tooltip.',
         },
         {
           type: 'heading',
