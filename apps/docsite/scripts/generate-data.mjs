@@ -2190,7 +2190,12 @@ async function generateDocsRegistry() {
         : topic.sections,
       (text, lang = null) => {
         if (isVisualization && lang == null) {
-          text = visualizationPageLinks(text, docRedirects, pageSlugs);
+          text = visualizationPageLinks(
+            text,
+            docRedirects,
+            pageSlugs,
+            docTopics,
+          );
           if (topic.topic === 'visualization-chart-styling') {
             text = visualizationStylingLinks(text);
           }
