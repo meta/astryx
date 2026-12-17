@@ -65,6 +65,16 @@ split those additions rather than treating them as the new primary intent. Broad
 work stays only when the original change cannot be correct or safe without it; then
 request the smallest safe correction or a narrower mechanism.
 
+Each finding names its cause against the base: introduced by this pull request,
+pre-existing on the base, or depending on an open owner ruling. Only an introduced
+finding blocks. A pre-existing finding becomes a follow-up with an owner, and a
+finding that depends on a ruling waits for it. When an open ruling decides the pull
+request, the review asks that one ruling first and names the owner group that
+decides it. A re-review reports what grew since the first reviewed head, asks to
+split growth beyond the intent, and after three generations that still find a
+blocking item escalates to the owner instead of listing more fixes
+(`architecture:knowledge-contracts` INV15, DEC-29).
+
 ## Use specifications last, not first
 
 Review should produce the smallest ideal change that can land:
