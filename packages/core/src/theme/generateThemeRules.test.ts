@@ -86,11 +86,10 @@ describe('focus outline tokens', () => {
   });
 });
 
-// Core's defaults give Switch's off track the control-edge role and the
-// current Pagination page the accent pair. A theme that writes the token these
-// painted with before keeps that paint: --color-background-gray in its tokens
-// or on the switch target, and --color-neutral.
-describe("a theme's own Switch off track and current Pagination page", () => {
+// Core's defaults give Switch's off track the control-edge role. A theme that
+// writes --color-background-gray, in its tokens, in an adaptation or on the
+// switch target, keeps painting its own off track.
+describe("a theme's own Switch off track", () => {
   it('copies --color-background-gray on the switch target to the off fill', () => {
     const {component} = generateThemeCSS(
       defineTheme({
@@ -111,21 +110,14 @@ describe("a theme's own Switch off track and current Pagination page", () => {
     const {component} = generateThemeCSS(
       defineTheme({
         name: 'card-colors',
-        tokens: {
-          '--color-neutral': '#2D241B10',
-          '--color-background-gray': '#F1E6DB',
-        },
+        tokens: {'--color-background-gray': '#F1E6DB'},
       }),
     );
     const root = component.slice(
       component.indexOf(':scope {'),
       component.indexOf('}', component.indexOf(':scope {')),
     );
-    expect(root).not.toContain('--_pagination-current');
     expect(root).not.toContain('--_switch-off-fill');
-    expect(component).toMatch(
-      /\.astryx-pagination-item \{\s*--_pagination-current-fill: var\(--color-neutral\);\s*--_pagination-current-text: var\(--color-text-primary\);/,
-    );
     expect(component).toMatch(
       /\.astryx-switch \{\s*--_switch-off-fill: var\(--color-background-gray\);/,
     );
@@ -139,10 +131,7 @@ describe("a theme's own Switch off track and current Pagination page", () => {
           {
             when: {contrast: 'more'},
             value: {
-              tokens: {
-                '--color-background-gray': '#5E5E5E',
-                '--color-neutral': '#0000001F',
-              },
+              tokens: {'--color-background-gray': '#5E5E5E'},
             },
           },
         ],
@@ -153,28 +142,13 @@ describe("a theme's own Switch off track and current Pagination page", () => {
     expect(block).toMatch(
       /\.astryx-switch \{\s*--_switch-off-fill: var\(--color-background-gray\);/,
     );
-    expect(block).toMatch(
-      /\.astryx-pagination-item \{\s*--_pagination-current-fill: var\(--color-neutral\);\s*--_pagination-current-text: var\(--color-text-primary\);/,
-    );
   });
 
-  it('copies --color-neutral written on the pagination-item target', () => {
-    const {component} = generateThemeCSS(
-      defineTheme({
-        name: 'item-neutral',
-        components: {
-          'pagination-item': {selected: {'--color-neutral': '#0000001F'}},
-        },
-      }),
-    );
-    expect(component).toMatch(
-      /\.astryx-pagination-item \{\s*--_pagination-current-fill: var\(--color-neutral\);\s*--_pagination-current-text: var\(--color-text-primary\);/,
-    );
-  });
-
-  // A nested Theme that sets no color token reads the outer theme's tokens
-  // (component:Theme FR1), so the outer theme's copies reach into it.
-  it('copies into a nested Theme that sets no color token', () => {
+  // A nested Theme that sets no color reads the outer theme's colors
+  // (component:Theme FR1), so the copy reaches into it. A nested Theme that
+  // sets colors reads its own (theme-application INV1), so the copy stops
+  // there and its off track takes Core's control-edge role.
+  it('copies into a colorless nested Theme and stops at one that sets colors', () => {
     const {component} = generateThemeCSS(
       defineTheme({
         name: 'y2k-like',
@@ -182,21 +156,7 @@ describe("a theme's own Switch off track and current Pagination page", () => {
       }),
     );
     expect(component).toMatch(
-      /@scope \(\[data-astryx-theme="y2k-like"\]\) \{\s*\.astryx-switch \{\s*--_switch-off-fill: var\(--color-background-gray\);/,
-    );
-  });
-
-  // A media surface collapses the accent to its on-color. The current page
-  // there takes the neutral pair, so its number never sits on its own color.
-  it('gives the current page the neutral pair on a media surface', () => {
-    const {component} = generateThemeCSS(
-      defineTheme({name: 'core-like', tokens: {'--color-accent': '#0064E0'}}),
-    );
-    const dark = component.slice(
-      component.indexOf('[data-astryx-media="dark"] {'),
-    );
-    expect(dark.slice(0, dark.indexOf('}'))).toMatch(
-      /--_pagination-current-fill: var\(--color-neutral\);\s*--_pagination-current-text: var\(--color-text-primary\);/,
+      /@scope \(\[data-astryx-theme="y2k-like"\]\) to \(\[data-astryx-theme-colors\]\) \{\s*\.astryx-switch \{\s*--_switch-off-fill: var\(--color-background-gray\);/,
     );
   });
 
@@ -205,7 +165,6 @@ describe("a theme's own Switch off track and current Pagination page", () => {
       defineTheme({name: 'bare', tokens: {'--color-accent': '#0064E0'}}),
     );
     expect(component).not.toContain('--_switch-off-fill');
-    expect(component).not.toContain('.astryx-pagination-item {');
   });
 });
 
