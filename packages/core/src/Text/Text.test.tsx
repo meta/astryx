@@ -889,6 +889,107 @@ describe('truncated text shows one tooltip, not two', () => {
     }
   });
 
+  it('takes no stop when slotted into a link or a grid row inside a shadow root', async () => {
+    const restore = withOverflow();
+    const linkHost = document.createElement('div');
+    linkHost
+      .attachShadow({mode: 'open'})
+      .append(Object.assign(document.createElement('a'), {href: '/docs'}));
+    linkHost.shadowRoot?.firstElementChild?.append(
+      document.createElement('slot'),
+    );
+    const gridHost = document.createElement('div');
+    const grid = document.createElement('div');
+    grid.setAttribute('role', 'grid');
+    const row = document.createElement('div');
+    row.setAttribute('role', 'row');
+    row.tabIndex = 0;
+    const header = document.createElement('div');
+    header.setAttribute('role', 'rowheader');
+    header.append(document.createElement('slot'));
+    row.append(header);
+    grid.append(row);
+    gridHost.attachShadow({mode: 'open'}).append(grid);
+    const inLink = document.createElement('div');
+    linkHost.append(inLink);
+    const inRow = document.createElement('div');
+    gridHost.append(inRow);
+    document.body.append(linkHost, gridHost);
+    try {
+      render(
+        <Text type="body" maxLines={1}>
+          Slotted into a link, wider than the space it has
+        </Text>,
+        {container: inLink},
+      );
+      render(
+        <Text type="body" maxLines={1}>
+          Slotted into a grid row, wider than the space it has
+        </Text>,
+        {container: inRow},
+      );
+      render(
+        <Text type="body" maxLines={1}>
+          Beside the slots, wider than the space it has
+        </Text>,
+      );
+      await waitFor(() =>
+        expect(
+          textElement('Beside the slots, wider than the space it has'),
+        ).toHaveAttribute('tabindex', '0'),
+      );
+      expect(
+        textElement('Slotted into a link, wider than the space it has'),
+      ).not.toHaveAttribute('tabindex');
+      expect(
+        textElement('Slotted into a grid row, wider than the space it has'),
+      ).not.toHaveAttribute('tabindex');
+    } finally {
+      linkHost.remove();
+      gridHost.remove();
+      restore();
+    }
+  });
+
+  it('takes no stop when it holds a link inside a shadow root', async () => {
+    const restore = withOverflow();
+    const attachLink = (host: HTMLSpanElement | null) => {
+      if (host != null && host.shadowRoot == null) {
+        host.attachShadow({mode: 'open'}).append(
+          Object.assign(document.createElement('a'), {
+            href: '/docs',
+            textContent: 'docs',
+          }),
+        );
+      }
+    };
+    try {
+      render(
+        <>
+          <Text type="body" maxLines={1}>
+            Holds a link in a shadow root, wider than the space it has{' '}
+            <span ref={attachLink} />
+          </Text>
+          <Text type="body" maxLines={1}>
+            Beside it, wider than the space it has
+          </Text>
+        </>,
+      );
+      await waitFor(() =>
+        expect(
+          textElement('Beside it, wider than the space it has'),
+        ).toHaveAttribute('tabindex', '0'),
+      );
+      expect(
+        screen.getByText(/Holds a link in a shadow root/, {
+          ignore: '[role="tooltip"], [role="tooltip"] *',
+        }),
+      ).not.toHaveAttribute('tabindex');
+    } finally {
+      restore();
+    }
+  });
+
   it('becomes a tab stop when the content hiding it is revealed', async () => {
     const restore = withOverflow();
     // jsdom has no popover API; record which tooltips open.

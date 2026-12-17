@@ -177,13 +177,24 @@ export function focusOwnerOf(content: Element): Element | null {
   return null;
 }
 
-/** Whether `content` holds a control that takes focus, such as a link. */
+/**
+ * Whether `content` holds a control that takes focus, such as a link, also
+ * inside an open shadow root below it.
+ */
 export function holdsFocusTaker(content: Element): boolean {
-  for (const control of content.querySelectorAll(
-    `${INTERACTIVE_SELECTORS}, ${FOCUS_ONLY_ROLES}`,
-  )) {
-    if (takesFocus(control)) {
-      return true;
+  const scopes: ParentNode[] = [content];
+  for (let scope = scopes.pop(); scope != null; scope = scopes.pop()) {
+    for (const control of scope.querySelectorAll(
+      `${INTERACTIVE_SELECTORS}, ${FOCUS_ONLY_ROLES}`,
+    )) {
+      if (takesFocus(control)) {
+        return true;
+      }
+    }
+    for (const element of scope.querySelectorAll('*')) {
+      if (element.shadowRoot != null) {
+        scopes.push(element.shadowRoot);
+      }
     }
   }
   return false;
