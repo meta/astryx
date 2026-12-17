@@ -256,6 +256,7 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   'internal/module-loader',
   'internal/committed-ref',
   'internal/text-direction',
+  'internal/characters',
   'internal/clipboard-copy',
   'internal/shared-context',
   'internal/tour',
