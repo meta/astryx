@@ -124,6 +124,16 @@ const neutralLocalTokens: Record<string, TokenValue> = {
 /** The color modes neutral draws: light and dark. */
 export const colorModes = ['light', 'dark'] as const;
 
+/**
+ * The softer resting field edge, for fields whose own indicator identifies
+ * them (`design:non-text-contrast` DR3, DR6).
+ */
+const SOFT_FIELD_EDGE = {
+  base: {
+    '--color-border-control': `light-dark(${neutral.light[85]}, ${neutral.dark[35]})`,
+  },
+} as const;
+
 export const neutralTheme = defineTheme({
   name: 'neutral',
   localTokens: neutralLocalTokens,
@@ -183,7 +193,7 @@ export const neutralTheme = defineTheme({
     '--color-background-error-inverted': [red.light[40], red.dark[50]],
 
     '--color-accent': [neutral.light[10], neutral.dark[95]],
-    '--color-accent-muted': [neutral.light[95], neutral.dark[15]],
+    '--color-accent-muted': [neutral.light[85], neutral.dark[30]],
     '--color-neutral': [
       withAlpha(neutral.light[0], '0F'),
       withAlpha(neutral.dark[100], '1A'),
@@ -252,7 +262,7 @@ export const neutralTheme = defineTheme({
       withAlpha(neutral.dark[100], '1A'),
     ],
     '--color-border-emphasized': [neutral.light[85], neutral.dark[35]],
-    '--color-border-control': [neutral.light[85], neutral.dark[35]],
+    '--color-border-control': [neutral.light[55], neutral.dark[50]],
 
     // Effects
     '--color-skeleton': [neutral.light[85], neutral.dark[35]],
@@ -366,17 +376,17 @@ export const neutralTheme = defineTheme({
   },
 
   components: {
-    // Unchecked indicators need an edge to distinguish the box from its label.
-    'checkbox-indicator': {
-      base: {
-        '--color-border-control': `light-dark(${neutral.light[55]}, ${neutral.dark[50]})`,
-      },
-    },
-    'radio-indicator': {
-      base: {
-        '--color-border-control': `light-dark(${neutral.light[55]}, ${neutral.dark[50]})`,
-      },
-    },
+    // A field whose own indicator identifies it (a selector's chevron, a
+    // date or time field's calendar or clock icon) draws a softer resting
+    // edge. Other fields keep the shared 3:1 edge, because a field with a
+    // hidden label and no value has no other cue.
+    selector: SOFT_FIELD_EDGE,
+    'multi-selector': SOFT_FIELD_EDGE,
+    'complex-selector': SOFT_FIELD_EDGE,
+    'date-input': SOFT_FIELD_EDGE,
+    'date-range-input': SOFT_FIELD_EDGE,
+    'date-time-input': SOFT_FIELD_EDGE,
+    'time-input': SOFT_FIELD_EDGE,
     // In dark mode, secondary text falls under 4.5:1 on the selected fill
     // and under its hover. Selected rows use the next stop that clears both.
     item: {

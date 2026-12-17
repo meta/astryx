@@ -19,11 +19,6 @@ import {
   EnvelopeIcon,
   UserIcon,
 } from '@heroicons/react/24/outline';
-import {
-  EditableNoteColumn,
-  PlaceholderInput,
-  VisibleLabelInput,
-} from '../../../packages/core/src/TextInput/__tests__/TextInput.authoring.examples';
 
 const meta: Meta<typeof TextInput> = {
   title: 'Core/TextInput',
@@ -140,32 +135,6 @@ export const WithValue: Story = {
     label: 'Greeting',
     value: 'Hello, world!',
   },
-};
-
-export const VisibleLabelOnly: Story = {
-  render: () => <VisibleLabelInput />,
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'A comparison for checking field outlines. The label says what to enter; check separately whether the typing area is recognizable.',
-      },
-    },
-  },
-};
-export const HiddenLabelWithPlaceholder: Story = {
-  render: () => <PlaceholderInput />,
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'The placeholder suggests what to search for. The search icon stays visible after typing, and the hidden label still names the field.',
-      },
-    },
-  },
-};
-export const EditableTableColumn: Story = {
-  render: () => <EditableNoteColumn />,
 };
 
 export const AllVariations: Story = {

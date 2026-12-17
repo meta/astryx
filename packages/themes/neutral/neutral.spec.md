@@ -14,7 +14,7 @@ verified_by:
     scripts/check-segmented-control-label-contrast.test.mjs,
     packages/core/src/SegmentedControl/__tests__/SegmentedControlLabelContrast.a11y.chromium.spec.ts,
     packages/themes/neutral/src/neutralTheme.test.ts,
-    packages/core/src/palette/officialNeutral.test.ts,
+    packages/core/src/Field/__tests__/NeutralFieldEdges.a11y.chromium.spec.ts,
   ]
 package: '@astryxdesign/theme-neutral'
 source_theme: packages/themes/neutral/src/neutralTheme.ts
@@ -28,6 +28,7 @@ references:
     spec:AST-012,
     spec:AST-082,
     design:mobile-typography,
+    design:non-text-contrast,
   ]
 ---
 
@@ -150,16 +151,20 @@ accent, and Banner and the pale destructive Button use the portable overlay
 and neutral roles; Neutral adds no component override for any of them. Every new mapping needs exact-head theme review and
 rendered light/dark evidence; shared color alone is not enough.
 
-Neutral's shared control border, `--color-border-control`, is
-`neutral.light[85]` / `neutral.dark[35]` (`#d4d4d4` / `#525252`). Its muted
-accent, `--color-accent-muted`, is `neutral.light[95]` / `neutral.dark[15]`
-(`#f1f1f1` / `#262626`). These are the installed theme's colors, not the
-fallback stops used when generating a color scale. Text on the muted accent
-reads at 4.5:1 or more in both modes. Unchecked checkbox and radio indicators
-use `neutral.light[55]` / `neutral.dark[50]` (`#848484` / `#777777`) at their
-own boundary. They do not change the shared field border.
+Neutral's shared control edge, `--color-border-control`, is
+`neutral.light[55]` / `neutral.dark[50]` (`#848484` / `#777777`), at 3:1 or
+more on the surface, body and card in both modes (`architecture:theme-tokens`
+INV13). A `selector`, `multi-selector`, `complex-selector`, `date-input`,
+`date-range-input`, `date-time-input` and `time-input` draw a softer resting
+edge, `neutral.light[85]` / `neutral.dark[35]` (`#d4d4d4` / `#525252`). Each of
+those fields shows its own chevron, calendar or clock icon at 3:1 or more, so
+the icon identifies the field without its edge (`design:non-text-contrast`
+DR3, DR6). Every other field, and the checkbox and radio boxes, keep the
+shared edge.
 
-In dark mode Neutral lifts `--color-text-secondary` to
+Neutral's selected fill, `--color-accent-muted`, is `neutral.light[85]` /
+`neutral.dark[30]` (`#d4d4d4` / `#474747`). Text on it reads at 4.5:1 or more
+in both modes. In dark mode Neutral lifts `--color-text-secondary` to
 `neutral.dark[80]` on a selected `item` or `tree-list-item` (a checked
 CheckboxListItem row reflects `selected` on its `item` target), on a
 `citation` with `variant:number`, on a `file-input` with `mode:dropzone`,
@@ -244,6 +249,7 @@ output, and public APIs.
 | Contrast                  | Badge check plus rendered component matrix                                                                 | light/dark and interactive states                                                                                                                                                         | A required pairing falls below its threshold.                                                                                                               |
 | Selected runtime refs     | Deterministic regeneration plus exhaustive parity                                                          | every referenced family, mode, and stop                                                                                                                                                   | A generated reference is missing, extra, invalid, or differs from the committed full palette.                                                               |
 | Existing package contract | Theme build, package, and resolution tests                                                                 | runtime, CSS, declarations, public exports                                                                                                                                                | This record implies an artifact that the package does not ship.                                                                                             |
+| Field edges               | `NeutralFieldEdges.a11y.chromium.spec.ts` in Chromium                                                      | the seven softer-edge fields, TextInput and TextArea; light and dark; surface, body and card                                                                                              | A softer-edge field shows no indicator, or its indicator falls below 3:1 on the field; a field without its own indicator shows an edge below 3:1.           |
 | FR1 rules                 | Neutral theme tests of the rule list; native library tests that each platform rule applies on its platform | each rule; iOS and Android; the web; light and dark; a phone width and a wide iPad                                                                                                        | A rule is missing or out of order, a platform rule applies on another platform or on the web, or a resolved native value differs from Neutral's theme data. |
 | FR2 controls              | Native library control tests                                                                               | Button, IconButton, TextInput, Selector, SegmentedControl; a Button in the navigation header and in a bottom accessory; Switch, Slider, CheckboxInput, Badge, a list row; iOS and Android | A control that reads an element size does not follow the platform rule's value, or a fixed-size control or a list row changes height.                       |
 | FR3 text size             | Runs at large Dynamic Type sizes and large Android font scales                                             | body text; Button and TextInput labels; the largest standard text size                                                                                                                    | Text ignores the setting, or a control holds its height and clips its label.                                                                                |
