@@ -3,12 +3,12 @@ schema_version: 4
 template_version: 2
 kind: system-spec
 id: spec:AST-149
-authority: current
+authority: draft
 archive_reason: null
 superseded_by: null
 approved_by: cixzhang
 approved_at: 2026-12-16
-phase: accepted
+phase: proposed
 owners: [cixzhang]
 affects_architecture: []
 affects_families: []
@@ -153,12 +153,10 @@ ships the same files and behaves the same.
 
 ## Current-state impact
 
-- `spec:AST-112` FR4 and DEC-19: the Swift generated from the contracts is
-  built by FR3 and FR4 and is not committed.
-- `spec:AST-112` FR15: each package's documentation is built with the package;
-  its verification builds it instead of checking a committed copy.
-- `spec:AST-066` FR1 and `spec:AST-140` FR11: the data tokens and the native
-  seams are built, and building them is the check (FR10).
+- Current records that this record contradicts and that change when it
+  becomes current (OQ1): `spec:AST-112` FR4, DEC-19 and FR15, `spec:AST-066`
+  FR1, `spec:AST-140` FR11, and `spec:AST-093` FR5 commit generated files or
+  require a drift check on them.
 - Generated surfaces this record moves into `__generated__` and out of git:
 
   | Surface                                                  | Readers                         |
@@ -233,4 +231,11 @@ keep their own records' rules.
 
 ## Open questions
 
-None.
+- **OQ1 — Records to amend when this record becomes current.** These current
+  requirements commit a generated file or require a drift check on one, against
+  FR2 and FR10: `spec:AST-112` FR4 and DEC-19 (the Swift and Kotlin generated
+  from the contracts are committed and drift-checked) and FR15 (the
+  documentation drift check); `spec:AST-066` FR1 (the data-token drift check);
+  `spec:AST-140` FR11 (the native seam check); `spec:AST-093` FR5 (native
+  component changes pass the contract drift tests). Each changes in the pull
+  request that makes this record current.
