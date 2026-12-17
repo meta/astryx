@@ -10,6 +10,7 @@
 import * as stylex from '@stylexjs/stylex';
 import type {Meta, StoryObj} from '@storybook/react';
 import {useState} from 'react';
+import {Button} from '@astryxdesign/core/Button';
 import {Calendar, type DateRange} from '@astryxdesign/core/Calendar';
 import type {DateRangePreset} from '@astryxdesign/core/DateRangeInput';
 import {DateRangePresetList} from '../../../packages/core/src/DateRangeInput/DateRangePresetList';
@@ -39,16 +40,22 @@ function Presets({layout}: {layout: 'row' | 'sidebar'}) {
     start: '2026-01-14',
     end: '2026-01-20',
   });
+  const [isDisabled, setIsDisabled] = useState(false);
   return (
-    <DateRangePresetList
-      layout={layout}
-      presets={ranges}
-      value={range}
-      onSelect={setRange}
-      isDisabled={false}
-      isDateDisabled={() => false}
-      maxRangeSpan={14}
-    />
+    <>
+      <DateRangePresetList
+        layout={layout}
+        presets={ranges}
+        value={range}
+        onSelect={setRange}
+        isDisabled={isDisabled}
+        isDateDisabled={() => false}
+        maxRangeSpan={14}
+      />
+      {layout === 'row' && (
+        <Button label="Disable presets" onClick={() => setIsDisabled(true)} />
+      )}
+    </>
   );
 }
 

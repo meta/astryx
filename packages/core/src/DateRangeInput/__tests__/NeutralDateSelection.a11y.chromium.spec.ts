@@ -28,9 +28,14 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => storybook?.close());
 
-async function openStory(page: Page, story: string, mode: 'light' | 'dark') {
+async function openStory(
+  page: Page,
+  story: string,
+  mode: 'light' | 'dark',
+  theme: 'neutral' | 'stone' = 'neutral',
+) {
   await page.goto(
-    `${storybook.origin}/iframe.html?id=core-neutraldateselection--${story}&viewMode=story&globals=colorMode:${mode};astryxTheme:neutral`,
+    `${storybook.origin}/iframe.html?id=core-neutraldateselection--${story}&viewMode=story&globals=colorMode:${mode};astryxTheme:${theme}`,
   );
   await expect(page.locator('html')).toHaveCSS('color-scheme', mode);
 }
@@ -89,7 +94,11 @@ for (const mode of ['light', 'dark'] as const) {
       'aria-selected',
       'true',
     );
+    await interior.hover();
+    await expect(interior).toHaveCSS('font-weight', '600');
+    await expect(interior).toHaveCSS('color', primary);
     await day(20).hover();
+    await expect(day(20)).toHaveCSS('font-weight', '600');
     await expect(day(20)).toHaveCSS('color', onAccent);
     await expect(day(20)).toHaveCSS('background-color', accent);
     await disabled.hover();
@@ -144,6 +153,7 @@ for (const mode of ['light', 'dark'] as const) {
       await expect(initial).toHaveCSS('font-weight', '600');
       await expect(rest).toHaveCSS('font-weight', '400');
       const primary = await tokenColor(rest, '--color-text-primary');
+      const disabledColor = await tokenColor(disabled, '--color-text-disabled');
       const before = await boxes();
       await initial.hover();
       await expect(initial).toHaveCSS('color', primary);
@@ -157,6 +167,7 @@ for (const mode of ['light', 'dark'] as const) {
       await disabled.hover();
       await expect(disabled).toHaveAttribute('aria-disabled', 'true');
       await expect(disabled).toHaveCSS('font-weight', '400');
+      await expect(disabled).toHaveCSS('color', disabledColor);
       await rest.click();
       await page.mouse.move(0, 0);
       await expect(rest).toHaveAttribute('aria-current', 'true');
@@ -164,6 +175,46 @@ for (const mode of ['light', 'dark'] as const) {
       await expect(initial).toHaveCSS('font-weight', '400');
       expect(await boxes()).toEqual(before);
       await attach('Date preset selected', group);
+      if (layout === 'row') {
+        await page.getByRole('button', {name: 'Disable presets'}).click();
+        await expect(rest).toHaveAttribute('aria-current', 'true');
+        await expect(rest).toHaveAttribute('aria-disabled', 'true');
+        await expect(rest).toHaveCSS('color', disabledColor);
+        await rest.hover();
+        await expect(rest).toHaveCSS('font-weight', '600');
+        await expect(rest).toHaveCSS('color', disabledColor);
+        expect(await boxes()).toEqual(before);
+      }
     });
   }
 }
+
+test('Stone chips keep their intrinsic widths', async ({page}) => {
+  await openStory(page, 'preset-row', 'light', 'stone');
+  const buttons = page
+    .getByRole('group', {name: 'Preset date ranges'})
+    .getByRole('button');
+  await expect(buttons).toHaveCount(3);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  const sizes = await buttons.evaluateAll(nodes =>
+    nodes.map(node => {
+      const label = document.createRange();
+      label.selectNodeContents(node);
+      const css = getComputedStyle(node);
+      const inset =
+        Number.parseFloat(css.paddingInlineStart) +
+        Number.parseFloat(css.paddingInlineEnd) +
+        Number.parseFloat(css.borderInlineStartWidth) +
+        Number.parseFloat(css.borderInlineEndWidth);
+      return {
+        width: node.getBoundingClientRect().width,
+        intrinsic: label.getBoundingClientRect().width + inset,
+      };
+    }),
+  );
+  for (const {width, intrinsic} of sizes) {
+    expect(width).toBeCloseTo(intrinsic, 0);
+  }
+});

@@ -141,9 +141,42 @@ function reservePresetWidths(group: HTMLDivElement, layout: 'sidebar' | 'row') {
   }
 
   const buttons = Array.from(group.querySelectorAll('button'));
+  const firstButton = buttons[0];
+  if (!firstButton) {
+    return;
+  }
   const chipSize = '--_date-range-preset-chip-size';
   const sidebarBasis = '--_date-range-presets-basis';
-  const measure = () => {
+  const inlineInsets = (style: CSSStyleDeclaration) =>
+    Number.parseFloat(style.paddingInlineStart) +
+    Number.parseFloat(style.paddingInlineEnd) +
+    Number.parseFloat(style.borderInlineStartWidth) +
+    Number.parseFloat(style.borderInlineEndWidth);
+  let measuredMetrics: string | undefined;
+  const measure = (fontsChanged = false) => {
+    const buttonStyle = view.getComputedStyle(firstButton);
+    const sidebarInsets = layout === 'sidebar' ? inlineInsets(groupStyle) : 0;
+    // An ordinary resize, including one caused by this reservation, does not
+    // change the labels' intrinsic widths. Hover weight is not a sizing input.
+    const metrics = [
+      groupStyle.fontWeight,
+      groupStyle.getPropertyValue('--font-weight-normal'),
+      buttonStyle.fontFamily,
+      buttonStyle.fontSize,
+      buttonStyle.fontStretch,
+      buttonStyle.fontKerning,
+      buttonStyle.fontFeatureSettings,
+      buttonStyle.fontVariationSettings,
+      buttonStyle.fontOpticalSizing,
+      buttonStyle.letterSpacing,
+      buttonStyle.wordSpacing,
+      buttonStyle.direction,
+      inlineInsets(buttonStyle),
+      sidebarInsets,
+    ].join('|');
+    if (!fontsChanged && measuredMetrics === metrics) {
+      return;
+    }
     const original = buttons.map(button => button.style.cssText);
     // Measure the one rendered label at both weights, before the browser paints.
     // A proportional face can have different advances at each weight.
@@ -158,38 +191,53 @@ function reservePresetWidths(group: HTMLDivElement, layout: 'sidebar' | 'row') {
       );
     };
     const regular = widthsAt('var(--font-weight-normal)');
-    const emphasis = widthsAt(weight);
+    const emphasis = widthsAt(groupStyle.fontWeight);
     const widths = regular.map((width, index) =>
       Math.ceil(Math.max(width, emphasis[index])),
     );
     buttons.forEach((button, index) => {
       button.style.cssText = original[index];
     });
-    if (widths.length === 0 || !widths.every(Number.isFinite)) {
+    if (!widths.every(Number.isFinite)) {
       return;
     }
+    measuredMetrics = metrics;
 
     if (layout === 'row') {
       buttons.forEach((button, index) => {
         button.style.setProperty(chipSize, `${widths[index]}px`);
       });
     } else {
-      const inset =
-        Number.parseFloat(groupStyle.paddingInlineStart) +
-        Number.parseFloat(groupStyle.paddingInlineEnd) +
-        Number.parseFloat(groupStyle.borderInlineStartWidth) +
-        Number.parseFloat(groupStyle.borderInlineEndWidth);
-      group.style.setProperty(sidebarBasis, `${Math.max(...widths) + inset}px`);
+      group.style.setProperty(
+        sidebarBasis,
+        `${Math.max(...widths) + sidebarInsets}px`,
+      );
     }
   };
-  const unobserve = observeResize(group, measure);
+  const unobserve = observeResize(group, () => measure());
   const fonts = group.ownerDocument.fonts;
-  fonts?.addEventListener('loadingdone', measure);
-  fonts?.addEventListener('loadingerror', measure);
+  const onFontsChange = ({fontfaces}: FontFaceSetLoadEvent) => {
+    const normalizeFamily = (family: string) =>
+      family
+        .trim()
+        .replace(/^['"]|['"]$/g, '')
+        .toLowerCase();
+    const families = view
+      .getComputedStyle(firstButton)
+      .fontFamily.split(',')
+      .map(normalizeFamily);
+    if (
+      fontfaces.some(face => families.includes(normalizeFamily(face.family)))
+    ) {
+      measure(true);
+    }
+  };
+  fonts?.addEventListener('loadingdone', onFontsChange);
+  fonts?.addEventListener('loadingerror', onFontsChange);
   return () => {
     unobserve();
-    fonts?.removeEventListener('loadingdone', measure);
-    fonts?.removeEventListener('loadingerror', measure);
+    fonts?.removeEventListener('loadingdone', onFontsChange);
+    fonts?.removeEventListener('loadingerror', onFontsChange);
     group.style.removeProperty(sidebarBasis);
     for (const button of buttons) {
       button.style.removeProperty(chipSize);
@@ -267,10 +315,11 @@ export function DateRangePresetList({
 }: DateRangePresetListProps) {
   const t = useComponentTranslator();
   const theme = useThemeDefinition();
+  const labelsKey = JSON.stringify(presets.map(preset => preset.label));
   const presetGroupRef = useCallback(
     (node: HTMLDivElement | null) =>
       node ? reservePresetWidths(node, layout) : undefined,
-    [layout, presets, theme],
+    [layout, labelsKey, theme],
   );
   return (
     <div

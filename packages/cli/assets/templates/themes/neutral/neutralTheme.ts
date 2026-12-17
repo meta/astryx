@@ -539,9 +539,9 @@ export const neutralTheme = defineTheme({
 
     'calendar-day': {
       base: {
-        ':where(:not([data-in-range="in-range"], [data-selected="selected"], [aria-disabled="true"]))':
+        ':where(:not(:disabled, [aria-disabled="true"], [data-in-range="in-range"], [data-selected="selected"]))':
           {color: 'var(--color-text-secondary)'},
-        ':hover:where(:not([data-in-range="in-range"], [data-selected="selected"]))':
+        ':hover:where(:not(:disabled, [aria-disabled="true"], [data-in-range="in-range"], [data-selected="selected"]))':
           {
             color:
               'var(--_calendar-day-hover-color, var(--color-text-secondary))',
@@ -558,14 +558,15 @@ export const neutralTheme = defineTheme({
     'date-range-input-preset': {
       base: {
         fontWeight: 'var(--font-weight-normal)',
-        ':hover:where(:not([data-selected="selected"]))': {
-          fontWeight:
-            'var(--_date-range-preset-hover-weight, var(--font-weight-normal))',
-        },
+        ':hover:where(:not(:disabled, [aria-disabled="true"], [data-selected="selected"]))':
+          {
+            fontWeight:
+              'var(--_date-range-preset-hover-weight, var(--font-weight-normal))',
+          },
       },
       selected: {
         fontWeight: 'var(--font-weight-semibold)',
-        ':hover': {
+        ':hover:where(:not(:disabled, [aria-disabled="true"]))': {
           color:
             'var(--_date-range-preset-hover-color, var(--color-text-accent))',
         },
