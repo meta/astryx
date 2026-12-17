@@ -951,6 +951,93 @@ describe('truncated text shows one tooltip, not two', () => {
     }
   });
 
+  it('keeps its stop when the only control it holds cannot take focus from the keyboard', async () => {
+    const restore = withOverflow();
+    try {
+      render(
+        <>
+          <Text type="body" maxLines={1}>
+            Holds a disabled button, wider than the space it has{' '}
+            <button type="button" disabled>
+              Go
+            </button>
+          </Text>
+          <Text type="body" maxLines={1}>
+            Holds a hidden link, wider than the space it has{' '}
+            <a href="/docs" hidden>
+              docs
+            </a>
+          </Text>
+          <Text type="body" maxLines={1}>
+            Holds an inert link, wider than the space it has{' '}
+            <span inert>
+              <a href="/docs">docs</a>
+            </span>
+          </Text>
+          <Text type="body" maxLines={1}>
+            Holds a link out of the tab order, wider than the space it has{' '}
+            <a href="/docs" tabIndex={-1}>
+              docs
+            </a>
+          </Text>
+        </>,
+      );
+      for (const label of [
+        /Holds a disabled button/,
+        /Holds a hidden link/,
+        /Holds an inert link/,
+        /Holds a link out of the tab order/,
+      ]) {
+        await waitFor(() =>
+          expect(
+            screen.getByText(label, {
+              ignore: '[role="tooltip"], [role="tooltip"] *',
+            }),
+          ).toHaveAttribute('tabindex', '0'),
+        );
+      }
+    } finally {
+      restore();
+    }
+  });
+
+  it('counts a grid row inside a shadow root as inside its grid', async () => {
+    const restore = withOverflow();
+    const host = document.createElement('div');
+    host.setAttribute('role', 'grid');
+    const root = host.attachShadow({mode: 'open'});
+    const row = document.createElement('div');
+    row.setAttribute('role', 'row');
+    row.tabIndex = 0;
+    const header = document.createElement('div');
+    header.setAttribute('role', 'rowheader');
+    row.append(header);
+    root.append(row);
+    document.body.append(host);
+    try {
+      render(
+        <Text type="body" maxLines={1}>
+          In a shadow row of a light grid, wider than the space it has
+        </Text>,
+        {container: header},
+      );
+      render(
+        <Text type="body" maxLines={1}>
+          Next to the grid, wider than the space it has
+        </Text>,
+      );
+      await waitFor(() =>
+        expect(
+          textElement('Next to the grid, wider than the space it has'),
+        ).toHaveAttribute('tabindex', '0'),
+      );
+      expect(header.firstElementChild).not.toHaveAttribute('tabindex');
+    } finally {
+      host.remove();
+      restore();
+    }
+  });
+
   it('takes no stop when it holds a link inside a shadow root', async () => {
     const restore = withOverflow();
     const attachLink = (host: HTMLSpanElement | null) => {

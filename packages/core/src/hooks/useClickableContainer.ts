@@ -122,7 +122,16 @@ const FOCUS_WIDGETS = '[role="grid"], [role="treegrid"], [role="tree"]';
  */
 function takesFocus(element: Element): boolean {
   if (element.matches(FOCUS_ONLY_ROLES)) {
-    return element.parentElement?.closest(FOCUS_WIDGETS) != null;
+    for (
+      let node = parentAcrossShadow(element);
+      node != null;
+      node = parentAcrossShadow(node)
+    ) {
+      if (isElement(node) && node.matches(FOCUS_WIDGETS)) {
+        return true;
+      }
+    }
+    return false;
   }
   return (
     element.matches(INTERACTIVE_SELECTORS) &&
@@ -178,8 +187,36 @@ export function focusOwnerOf(content: Element): Element | null {
 }
 
 /**
- * Whether `content` holds a control that takes focus, such as a link, also
- * inside an open shadow root below it.
+ * Whether a keyboard user can reach `control` with Tab: it is not disabled or
+ * out of the tab order, and nothing between it and `content` hides it or
+ * makes it inert.
+ */
+function isTabReachable(control: Element, content: Element): boolean {
+  if (control.matches(':disabled, [tabindex="-1"]')) {
+    return false;
+  }
+  const view = control.ownerDocument.defaultView;
+  for (
+    let node: Node | null = control;
+    node != null && node !== content;
+    node = parentAcrossShadow(node)
+  ) {
+    if (
+      isElement(node) &&
+      (node.matches('[hidden], [inert], [aria-hidden="true"]') ||
+        view?.getComputedStyle(node).display === 'none')
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Whether `content` holds a control that takes focus and that a keyboard
+ * user can reach, such as a link, also inside an open shadow root below it.
+ * A disabled or hidden control is not such a path, so the content keeps its
+ * own stop.
  */
 export function holdsFocusTaker(content: Element): boolean {
   const scopes: ParentNode[] = [content];
@@ -187,7 +224,7 @@ export function holdsFocusTaker(content: Element): boolean {
     for (const control of scope.querySelectorAll(
       `${INTERACTIVE_SELECTORS}, ${FOCUS_ONLY_ROLES}`,
     )) {
-      if (takesFocus(control)) {
+      if (takesFocus(control) && isTabReachable(control, content)) {
         return true;
       }
     }
