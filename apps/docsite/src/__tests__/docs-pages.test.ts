@@ -842,6 +842,7 @@ describe('visualization guide links', () => {
       '[Categorical](#color-sets-categorical)',
       '[Sequential](#color-sets-sequential)',
       '[Diverging](#color-sets-diverging)',
+      '[Semantic](#color-sets-semantic)',
     ]);
     const blocks = section?.content ?? [];
     const heading = (text: string) =>
@@ -860,5 +861,20 @@ describe('visualization guide links', () => {
       const fragment = /#([^)]*)/.exec(choice[1])?.[1];
       expect([...blockIds.values()]).toContain(fragment);
     }
+    // Each set's Color line names its palette as the link text.
+    const colorLines = blocks
+      .filter(
+        block =>
+          block.type === 'prose' &&
+          block.text?.startsWith('**Color:** Use the ') &&
+          !block.text.includes('multi-hue'),
+      )
+      .map(block => block.text);
+    expect(colorLines).toEqual(
+      ['categorical', 'sequential', 'diverging', 'semantic'].map(
+        set =>
+          `**Color:** Use the [${set} colors](/docs/visualization-chart-styling?tab=tokens#${set}).`,
+      ),
+    );
   });
 });

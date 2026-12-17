@@ -339,6 +339,7 @@ const VISUALIZATION_LINK_LABELS = new Map([
   ['visualization/references/chart-categorical-colors', 'Categorical colors'],
   ['visualization/references/chart-sequential-colors', 'Sequential colors'],
   ['visualization/references/chart-diverging-colors', 'Diverging colors'],
+  ['visualization/references/chart-semantic-colors', 'Semantic colors'],
   ['visualization/chart-styling/chart-color-guidance', 'Styling'],
   [
     'visualization/chart-styling/data-colors-in-renderers',
@@ -638,7 +639,7 @@ const RENDERER_SECTION_LINKS = new Map([
 export function visualizationStylingLinks(text) {
   return text
     .replace(
-      /\b(categorical|sequential|diverging) colors: \[\w+ colors\]\((\/docs\/visualization-chart-styling\?tab=tokens#\1)\)/g,
+      /\b(categorical|sequential|diverging|semantic) colors: \[\w+ colors\]\((\/docs\/visualization-chart-styling\?tab=tokens#\1)\)/g,
       '[$1 colors]($2)',
     )
     .replace(
@@ -649,7 +650,12 @@ export function visualizationStylingLinks(text) {
 
 /** @param {any[]} sections */
 export function linkVisualizationSectionTables(sections) {
-  const choices = new Set(['Categorical', 'Sequential', 'Diverging']);
+  const choices = new Set([
+    'Categorical',
+    'Sequential',
+    'Diverging',
+    'Semantic',
+  ]);
   return sections.map(section => {
     if (
       section.id !== 'guidelines-color-sets' &&
