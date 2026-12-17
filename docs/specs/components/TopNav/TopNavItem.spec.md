@@ -141,10 +141,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Design relationships
 
-| Anatomy or state | Design requirement                | Representation authority       | Hierarchy role | Component contract |
-| ---------------- | --------------------------------- | ------------------------------ | -------------- | ------------------ |
-| Link             | Label with optional leading icon. | Current source and public docs | Prominent      | FR1, FR4           |
-| Selected state   | Neutral fill and stronger text.   | Current source                 | Prominent      | FR2                |
+| Anatomy or state | Design requirement                   | Representation authority       | Hierarchy role | Component contract |
+| ---------------- | ------------------------------------ | ------------------------------ | -------------- | ------------------ |
+| Link             | Label with optional leading icon.    | Current source and public docs | Prominent      | FR1, FR4           |
+| Selected state   | Muted accent fill and semibold text. | Current source                 | Prominent      | FR2                |
 
 `TopNavItem.doc.mjs` declares no anatomy of its own, so no anatomy-theming map
 is recorded.
