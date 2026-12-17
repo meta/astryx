@@ -6,8 +6,8 @@ id: spec:AST-149
 authority: current
 archive_reason: null
 superseded_by: null
-approved_by: null
-approved_at: null
+approved_by: cixzhang
+approved_at: 2026-12-16
 phase: accepted
 owners: [cixzhang]
 affects_architecture: [architecture:rtl-audit-evidence]
@@ -69,9 +69,8 @@ ships the same files and behaves the same.
   `prepack` regenerates its `__generated__` files before packing, and the
   packed tarball contains every generated file that its exports, bin, or
   shipped assets read. A pack check installs each packed tarball into a clean
-  project and loads each entry point and bin. A published package's behavior,
-  entry points, and asset paths are the same as when its generated files were
-  committed.
+  project and loads each entry point and bin. Moving a file into
+  `__generated__` changes no published entry point, asset path, or behavior.
 - **FR5 — Downstream outputs derive from their source packages.** The CLI's
   theme templates, swatch colors, and palette engine; React Native's themes,
   icon data, contracts, and export snapshot; and the Swift package's themes,
@@ -121,8 +120,8 @@ ships the same files and behaves the same.
 
 - `spec:AST-112` FR4 and DEC-19: the Swift generated from the contracts is
   built by FR3 and FR4 and is not committed.
-- `spec:AST-030` FR26: unchanged. Lab-only changes no longer touch the public
-  registry route lock, so its Lab entry-file exception has nothing to admit.
+- `spec:AST-030` FR26: unchanged. A Lab-only change does not touch the public
+  registry route lock (FR9), so its Lab entry-file exception admits nothing.
 - `architecture:rtl-audit-evidence`: its committed not-applicable ledger lists
   no Lab component (FR9).
 - Generated surfaces this record moves into `__generated__` and out of git:
