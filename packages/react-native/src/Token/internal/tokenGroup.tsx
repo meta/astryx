@@ -35,6 +35,7 @@ import {
   toggledSelection,
   type ChipGroupContextValue,
 } from './chipContext';
+import {reportUnsupportedNames} from '../../../platform/src/unsupportedNames';
 
 /** The group's props, plus the component name the drag owner's warnings use. */
 export type TokenGroupViewProps = TokenGroupCoreProps &
@@ -45,19 +46,21 @@ export type TokenGroupViewProps = TokenGroupCoreProps &
 /** Within this of a scroll edge counts as at the edge (sub-pixel rounding). */
 const EDGE_EPSILON = 0.5;
 
-export function TokenGroupView({
-  inspectName,
-  children,
-  label,
-  type = 'single',
-  value,
-  onChange,
-  size = 'md',
-  isDisabled = false,
-  layout = 'wrap',
-  backGesture,
-  ...base
-}: TokenGroupViewProps): React.JSX.Element {
+export function TokenGroupView(props: TokenGroupViewProps): React.JSX.Element {
+  reportUnsupportedNames('TokenGroupCoreProps', props);
+  const {
+    inspectName,
+    children,
+    label,
+    type = 'single',
+    value,
+    onChange,
+    size = 'md',
+    isDisabled = false,
+    layout = 'wrap',
+    backGesture,
+    ...base
+  } = props;
   const s = useTokenGroupStyles();
   const a = useAstryx();
   const [extent, setExtent] = React.useState({

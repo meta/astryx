@@ -36,6 +36,7 @@ import type {
   NativeTextInputProps,
 } from '../presentation/controls';
 import {capabilityRevision} from '../../../platform/src/capabilityRevision';
+import {reportUnsupportedNames} from '../../../platform/src/unsupportedNames';
 
 export const DATE_PICKER_CONTROLS: readonly (
   'DateInput' | 'TimeInput' | 'DateTimeInput' | 'DateRangeInput'
@@ -150,11 +151,11 @@ function AstryxNativeSegmentedControl({
 }
 
 /** The native TextField with the library's start icon resolved to its SF Symbol. */
-function AstryxNativeTextField({
-  startIcon,
-  ref,
-  ...rest
-}: NativeTextInputProps): React.JSX.Element | null {
+function AstryxNativeTextField(
+  props: NativeTextInputProps,
+): React.JSX.Element | null {
+  reportUnsupportedNames('NativeTextInputProps', props);
+  const {startIcon, ref, ...rest} = props;
   const NativeTextField = controlsPackage()?.NativeTextField;
   if (!NativeTextField) {
     return null;

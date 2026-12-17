@@ -24,6 +24,7 @@ import {AstryxPlatformInfo} from '../platformInfo/platformInfo';
 import {fail} from '../result';
 import NativePresentationHostView from '../specs/AstryxPresentationHostNativeComponent';
 import {presentationHostOverride} from '../overrides/presentationHost';
+import {reportUnsupportedNames} from '../unsupportedNames';
 
 export const NATIVE_PRESENTATION_COMPONENT_NAME = 'AstryxPresentationHost';
 /** The kinds the native view builds at revision 1; the reserved ones (codegen enum) present nothing. */
@@ -222,6 +223,7 @@ function sheetFlag(
   sheet: SheetOptions,
   name: 'hasGrabber' | 'expandsOnScroll' | 'isCovered' | 'isRetained',
 ): boolean | undefined {
+  reportUnsupportedNames('SheetOptions', sheet);
   let value = sheet[name];
   return value;
 }

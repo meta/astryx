@@ -36,6 +36,7 @@ import type {
   IconSourcePreference,
   SurfaceMaterial,
 } from './types';
+import {reportUnsupportedNames} from '../../../platform/src/unsupportedNames';
 
 export interface CapabilitiesState {
   /** `false`: every component takes its JavaScript fallback; the platform's objects are not called. */
@@ -96,15 +97,19 @@ export function resetCapabilitiesWarning(): void {
   warnedCapabilities = false;
 }
 
-export function AstryxCapabilitiesProvider({
-  isPlatformEnabled,
-  isHapticsEnabled,
-  iconSource,
-  surfaceMaterial,
-  nativePresentation,
-  onHaptic,
-  children,
-}: AstryxCapabilitiesProviderProps): React.JSX.Element {
+export function AstryxCapabilitiesProvider(
+  props: AstryxCapabilitiesProviderProps,
+): React.JSX.Element {
+  reportUnsupportedNames('AstryxCapabilitiesProviderProps', props);
+  const {
+    isPlatformEnabled,
+    isHapticsEnabled,
+    iconSource,
+    surfaceMaterial,
+    nativePresentation,
+    onHaptic,
+    children,
+  } = props;
   const parent = React.useContext(CapabilitiesContext);
   let hapticsEnabled = isHapticsEnabled;
   // A map literal is a new object each render; its content is what matters.

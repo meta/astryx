@@ -25,6 +25,7 @@ import {meetsRevision} from '../revisionEpoch';
 export type {StoragePrefixOptions} from './prefix';
 
 export {setStorageModuleForTesting} from './handle';
+import {reportUnsupportedCall} from '../unsupportedNames';
 
 /** The reasons `AstryxStorage` answers besides the common ones (src/result.ts). */
 export type StorageReason =
@@ -112,6 +113,12 @@ function makeStore<S extends object, R extends string>(
     async keys(
       options?: StoragePrefixOptions | string,
     ): Promise<StorageKeysResult<R>> {
+      if (typeof options === 'string') {
+        reportUnsupportedCall(
+          'AstryxStorageApi.keys',
+          'Pass one options object: `keys({prefix})`.',
+        );
+      }
       const prefix = prefixOf(options);
       const raw = await callNative(
         module(),
@@ -134,6 +141,12 @@ function makeStore<S extends object, R extends string>(
     async clear(
       options?: StoragePrefixOptions | string,
     ): Promise<StorageDoneResult<R>> {
+      if (typeof options === 'string') {
+        reportUnsupportedCall(
+          'AstryxStorageApi.clear',
+          'Pass one options object: `clear({prefix})`.',
+        );
+      }
       const prefix = prefixOf(options);
       const raw = await callNative(module(), 'clear', prefix ? {prefix} : {});
       if (failed(raw)) {

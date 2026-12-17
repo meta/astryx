@@ -12,6 +12,7 @@
 import React from 'react';
 import type {WriteTextResult} from '../../../platform/src/index';
 import {useClipboard} from './useClipboard';
+import {reportUnsupportedCall} from '../../../platform/src/unsupportedNames';
 
 /** A refused copy: the platform's failure (`reason`, `message`). */
 export type CopyFailure = Extract<WriteTextResult, {readonly ok: false}>;
@@ -53,6 +54,12 @@ export function useCopy(
   optionsOrOnCopied?: UseCopyOptions | (() => void),
   positionalOnCopyFailed?: (failure: CopyFailure) => void,
 ): CopyAction {
+  if (typeof optionsOrOnCopied === 'function') {
+    reportUnsupportedCall(
+      'useCopy',
+      'Pass one options object: `useCopy({onCopied, onCopyFailed})`.',
+    );
+  }
   const onCopied =
     typeof optionsOrOnCopied === 'function'
       ? optionsOrOnCopied

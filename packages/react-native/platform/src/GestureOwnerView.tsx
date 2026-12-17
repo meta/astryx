@@ -19,6 +19,7 @@ import {View} from 'react-native';
 import type {OwnerViewProps} from './gestureOwner/types';
 import {AstryxPlatform} from './platform';
 import NativeGestureOwnerView from './specs/AstryxGestureOwnerViewNativeComponent';
+import {reportUnsupportedNames} from './unsupportedNames';
 
 export const NATIVE_COMPONENT_NAME = 'AstryxGestureOwnerView';
 
@@ -35,16 +36,20 @@ export function isGestureOwnerAvailable(): boolean {
 
 export interface GestureOwnerViewProps extends OwnerViewProps {}
 
-export function GestureOwnerView({
-  owns,
-  releasesScroll,
-  ownsEdge,
-  backGesture,
-  depth: _depth,
-  ref,
-  children,
-  ...props
-}: GestureOwnerViewProps): React.JSX.Element {
+export function GestureOwnerView(
+  given: GestureOwnerViewProps,
+): React.JSX.Element {
+  reportUnsupportedNames('GestureOwnerViewProps', given);
+  const {
+    owns,
+    releasesScroll,
+    ownsEdge,
+    backGesture,
+    depth: _depth,
+    ref,
+    children,
+    ...props
+  } = given;
   if (!isGestureOwnerAvailable()) {
     return (
       <View ref={ref} {...props}>

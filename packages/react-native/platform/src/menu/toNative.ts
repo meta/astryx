@@ -16,6 +16,7 @@ import type {
   SystemMenuGroup,
 } from './types';
 import {sfSymbolFor} from './symbols';
+import {reportUnsupportedNames} from '../unsupportedNames';
 
 export type NativeMenuJSONElement =
   | {
@@ -108,6 +109,8 @@ export function toNativeMenu(
 function isDisabledOf(
   node: SystemMenuAction | SystemMenuGroup,
 ): boolean | undefined {
+  reportUnsupportedNames('SystemMenuAction', node);
+  reportUnsupportedNames('SystemMenuGroup', node);
   let value = node.isDisabled;
   return value;
 }

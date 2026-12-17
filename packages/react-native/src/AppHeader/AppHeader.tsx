@@ -144,6 +144,7 @@ import {sameProps} from './internal/sameProps';
 import {barTitlePlacement} from './internal/barSides';
 import {requiredPress} from '../internal/pressProps';
 import type {AppHeaderInternalProps} from './internal/dataProps';
+import {reportUnsupportedValues} from '../../platform/src/unsupportedNames';
 
 export type AppHeaderProps = AppHeaderCoreProps & RNBaseProps;
 
@@ -357,6 +358,7 @@ export function AppHeader({
 }: AppHeaderProps): React.JSX.Element | null {
   // The base props (tagged by the inspector) pass on to the variant's host (FloatingHeader's, or the bar's root).
   useInspectable('AppHeader', props);
+  reportUnsupportedValues('AppHeaderCoreProps', props);
   const screen = React.useContext(HeaderScreenContext);
   const inSlot = React.useContext(HeaderSlotContext);
   // In a sheet or a layer a content header is the sheet's top (in the layout flow); a data-props header keeps its own.

@@ -39,6 +39,7 @@ import {
   SafeAreaInsetsContext,
   SafeAreaProvider,
 } from '../../platform/src/safeArea/SafeAreaProvider';
+import {reportUnsupportedNames} from '../../platform/src/unsupportedNames';
 
 /** A host slot: a component that wraps the app (the platform package's native root, a navigation container). */
 export type AstryxAppRootSlot = React.ComponentType<{
@@ -76,22 +77,24 @@ export interface AstryxAppRootProps {
   readonly children?: React.ReactNode;
 }
 
-export function AstryxAppRoot({
-  theme,
-  nativeTheme,
-  components,
-  mode,
-  fonts,
-  icons,
-  textScaleOverride,
-  insets,
-  chrome,
-  hostServices,
-  nativeHosts,
-  navigation: Navigation,
-  safeArea = true,
-  children,
-}: AstryxAppRootProps): React.JSX.Element {
+export function AstryxAppRoot(props: AstryxAppRootProps): React.JSX.Element {
+  reportUnsupportedNames('AstryxAppRootProps', props);
+  const {
+    theme,
+    nativeTheme,
+    components,
+    mode,
+    fonts,
+    icons,
+    textScaleOverride,
+    insets,
+    chrome,
+    hostServices,
+    nativeHosts,
+    navigation: Navigation,
+    safeArea = true,
+    children,
+  } = props;
   const app = Navigation ? <Navigation>{children}</Navigation> : children;
   const services = (
     <HostServicesProvider

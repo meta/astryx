@@ -35,6 +35,7 @@ import type {
   TextFieldFocusEvent,
   TextFieldSizeEvent,
 } from '../specs/controls/AstryxNativeTextFieldNativeComponent';
+import {reportUnsupportedNames} from '../unsupportedNames';
 
 /**
  * The field's height before it reports one, at the default text size (see NativeButton's ESTIMATED_HEIGHT for why it
@@ -66,46 +67,48 @@ export function createNativeTextInput(
   Host: HostComponent<NativeTextFieldHostProps>,
   commands: NativeTextFieldCommands,
 ): React.ComponentType<NativeTextInputProps> {
-  function NativeTextInput({
-    value,
-    onChangeText,
-    placeholder,
-    size = 'md',
-    secureTextEntry = false,
-    keyboardType = 'default',
-    textContentType = 'none',
-    returnKey,
-    autoCapitalize = 'sentences',
-    autoCorrect = true,
-    spellCheck,
-    hasClear = false,
-    startSymbolName,
-    isLoading = false,
-    editable = true,
-    isDisabled = false,
-    status,
-    autoFocus = false,
-    tint: tintProp,
-    statusTint,
-    fieldStyle,
-    fill,
-    cornerRadius,
-    insetX,
-    colorScheme,
-    onFocus,
-    onBlur,
-    onSubmit,
-    accessibilityLabel = placeholder ?? '',
-    accessibilityHint,
-    accessible = true,
-    accessibilityState,
-    accessibilityLanguage,
-    ref,
-    testID,
-    nativeID,
-    style,
-    ...rest
-  }: NativeTextInputProps): React.JSX.Element {
+  function NativeTextInput(props: NativeTextInputProps): React.JSX.Element {
+    reportUnsupportedNames('NativeTextFieldProps', props);
+    const {
+      value,
+      onChangeText,
+      placeholder,
+      size = 'md',
+      secureTextEntry = false,
+      keyboardType = 'default',
+      textContentType = 'none',
+      returnKey,
+      autoCapitalize = 'sentences',
+      autoCorrect = true,
+      spellCheck,
+      hasClear = false,
+      startSymbolName,
+      isLoading = false,
+      editable = true,
+      isDisabled = false,
+      status,
+      autoFocus = false,
+      tint: tintProp,
+      statusTint,
+      fieldStyle,
+      fill,
+      cornerRadius,
+      insetX,
+      colorScheme,
+      onFocus,
+      onBlur,
+      onSubmit,
+      accessibilityLabel = placeholder ?? '',
+      accessibilityHint,
+      accessible = true,
+      accessibilityState,
+      accessibilityLanguage,
+      ref,
+      testID,
+      nativeID,
+      style,
+      ...rest
+    } = props;
     // Defaults from the provider (principle 8): the tint is the app's accent, the scheme the provider's.
     const provided = usePlatformAppearance();
     const tint = tintProp ?? provided.accent;

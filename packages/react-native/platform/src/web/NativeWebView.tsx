@@ -35,6 +35,7 @@ import type {NativeProps as WebViewHostProps} from '../specs/web/AstryxWebViewNa
 
 export type {NativeWebViewCommands} from './handles';
 import type {NativeWebViewCommands} from './handles';
+import {reportUnsupportedNames} from '../unsupportedNames';
 
 const REASONS: readonly WebContentErrorReason[] = [
   'offline',
@@ -245,36 +246,41 @@ export function createNativeWebView(
   Host: HostComponent<WebViewHostProps>,
   commands: NativeWebViewCommands | null,
 ): React.ComponentType<NativeWebViewProps> {
-  function NativeWebViewHost({
-    source,
-    allowedOrigins = NO_ORIGINS,
-    colorScheme,
-    textScale = 1,
-    isScrollEnabled = true,
-    layerTypeAndroid,
-    session,
-    allowedExternalSchemes,
-    preventsCapture,
-    applicationNameForUserAgent,
-    userAgent,
-    externalNavigation,
-    linkMenu,
-    onLinkMenuAction,
-    warm,
-    reloadsOnContentProcessEnd,
-    onContentProcessEnded,
-    onNavigationBlocked,
-    onLoadStart,
-    onLoad,
-    onError,
-    onProgress,
-    onContentHeight,
-    onMessage,
-    onOpenExternal,
-    ref,
-    style,
-    testID,
-  }: NativeWebViewProps): React.JSX.Element | null {
+  function NativeWebViewHost(
+    props: NativeWebViewProps,
+  ): React.JSX.Element | null {
+    reportUnsupportedNames('NativeWebViewProps', props);
+    reportUnsupportedNames('WebSessionOptions', props.session);
+    const {
+      source,
+      allowedOrigins = NO_ORIGINS,
+      colorScheme,
+      textScale = 1,
+      isScrollEnabled = true,
+      layerTypeAndroid,
+      session,
+      allowedExternalSchemes,
+      preventsCapture,
+      applicationNameForUserAgent,
+      userAgent,
+      externalNavigation,
+      linkMenu,
+      onLinkMenuAction,
+      warm,
+      reloadsOnContentProcessEnd,
+      onContentProcessEnded,
+      onNavigationBlocked,
+      onLoadStart,
+      onLoad,
+      onError,
+      onProgress,
+      onContentHeight,
+      onMessage,
+      onOpenExternal,
+      ref,
+      style,
+      testID,
+    } = props;
     const host = React.useRef<HostInstance>(null);
     const appearance = usePlatformAppearance();
     // A session or a bundle source the seam refuses: the native view is not rendered (nothing loads) and `onError` gets

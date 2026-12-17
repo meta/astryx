@@ -75,6 +75,10 @@ import type {
 } from '../specs/media/NativeAstryxAudio';
 import {missingReason} from '../capabilityLink';
 import {hasContractFeature} from '../revisionEpoch';
+import {
+  reportUnsupportedNames,
+  reportUnsupportedCall,
+} from '../unsupportedNames';
 
 const STATUSES: ReadonlySet<string> = new Set<MediaStatus>([
   'idle',
@@ -229,6 +233,7 @@ export function playerOptionsOf(options: MediaPlayerOptions = {}): {
   isMuted: boolean;
   isLooping: boolean;
 } {
+  reportUnsupportedNames('MediaPlayerOptions', options);
   let {allowsBackground, showsNowPlaying, skipIntervalSeconds, hasVideo} =
     options;
   return {
@@ -336,6 +341,10 @@ export function openAudio(
   // The player's subscribers and its last delivered state.
   const subscribers = new Set<(state: MediaState) => void>();
   if (onState) {
+    reportUnsupportedCall(
+      'AstryxAudioApi.open',
+      'Pass the listener to `player.subscribe` instead of a third argument.',
+    );
     subscribers.add(onState);
   }
   const opening: MediaState = {

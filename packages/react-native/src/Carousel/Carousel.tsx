@@ -62,6 +62,7 @@ import {
   type ScrollState,
 } from './internal/paging';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {reportUnsupportedNames} from '../../platform/src/unsupportedNames';
 
 export type CarouselProps = CarouselCoreProps & RNBaseProps;
 
@@ -79,6 +80,7 @@ export function Carousel({
   ...base
 }: CarouselProps): React.JSX.Element {
   useInspectable('Carousel', base);
+  reportUnsupportedNames('CarouselCoreProps', base);
   const s = useCarouselStyles();
   const stack = useStackStyles();
   const a = useAstryx();

@@ -24,6 +24,10 @@ import {NATIVE_ZOOM_PAGER_NAME, registerTestingReset, warnOnce} from '../host';
 import {accessibilityOf} from '../accessibilityForward';
 import {controlsHandles} from './handles';
 import {useNativeFrameEvent} from './nativeFrameEvent';
+import {
+  reportUnsupportedNames,
+  reportUnsupportedCall,
+} from '../unsupportedNames';
 
 export interface NativeZoomPagerCommands {
   setIndex(view: HostInstance, index: number, animated: boolean): void;
@@ -86,6 +90,12 @@ export function createNativeZoomPager(
             number | {readonly index: number; readonly isAnimated?: boolean},
           positionalIsAnimated: boolean = true,
         ) => {
+          if (typeof toOrOptions === 'number') {
+            reportUnsupportedCall(
+              'NativeZoomPagerHandle.setIndex',
+              'Pass one options object: `setIndex({index, isAnimated})`.',
+            );
+          }
           const to =
             typeof toOrOptions === 'number' ? toOrOptions : toOrOptions.index;
           const isAnimated =
@@ -97,6 +107,12 @@ export function createNativeZoomPager(
           }
         },
         resetZoom: (options?: boolean | {readonly isAnimated?: boolean}) => {
+          if (typeof options === 'boolean') {
+            reportUnsupportedCall(
+              'NativeZoomPagerHandle.resetZoom',
+              'Pass one options object: `resetZoom({isAnimated})`.',
+            );
+          }
           const isAnimated =
             typeof options === 'boolean'
               ? options
@@ -116,6 +132,12 @@ export function createNativeZoomPager(
             | {readonly zoom: ZoomState; readonly isAnimated?: boolean},
           positionalIsAnimated: boolean = true,
         ) => {
+          if (!('zoom' in zoomOrOptions)) {
+            reportUnsupportedCall(
+              'NativeZoomPagerHandle.zoomTo',
+              'Pass one options object: `zoomTo({zoom, isAnimated})`.',
+            );
+          }
           const zoom =
             'zoom' in zoomOrOptions ? zoomOrOptions.zoom : zoomOrOptions;
           const isAnimated =
@@ -232,6 +254,7 @@ export function isZoomPagerViewAvailable(): boolean {
  * result.ts); `isZoomPagerViewAvailable()` says which, so the caller runs its drawn pager instead.
  */
 export function ZoomPagerView(props: NativeZoomPagerProps): React.JSX.Element {
+  reportUnsupportedNames('NativeZoomPagerProps', props);
   if (ready === undefined) {
     const Host = controlsHandles().ZoomPager ?? null;
     const commands = controlsHandles().ZoomPagerCommands ?? null;

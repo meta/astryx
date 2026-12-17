@@ -56,6 +56,10 @@ import type {
   PdfScaleEvent,
 } from '../specs/pdf/AstryxPdfViewNativeComponent';
 import {pdfHandles} from './handles';
+import {
+  reportUnsupportedNames,
+  reportUnsupportedCall,
+} from '../unsupportedNames';
 
 /** The view revision that answers the find commands (the spec's version history). */
 export const PDF_FIND_REVISION = 2;
@@ -138,6 +142,7 @@ export function pdfSourceUri(source: PdfSource): string {
 
 export const PdfView = React.forwardRef<PdfViewHandle, PdfViewProps>(
   function AstryxPdfView(props, ref) {
+    reportUnsupportedNames('PdfViewProps', props);
     const {
       source,
       initialPageIndex: givenPageIndex,
@@ -323,6 +328,12 @@ export const PdfView = React.forwardRef<PdfViewHandle, PdfViewProps>(
             | {readonly pageIndex: number; readonly isAnimated?: boolean},
           positionalIsAnimated: boolean = true,
         ) {
+          if (typeof pageOrOptions === 'number') {
+            reportUnsupportedCall(
+              'PdfViewHandle.goToPage',
+              'Pass one options object: `goToPage({pageIndex, isAnimated})`.',
+            );
+          }
           const pageIndex =
             typeof pageOrOptions === 'number'
               ? pageOrOptions
@@ -340,6 +351,12 @@ export const PdfView = React.forwardRef<PdfViewHandle, PdfViewProps>(
           }
         },
         resetZoom(options?: boolean | {readonly isAnimated?: boolean}) {
+          if (typeof options === 'boolean') {
+            reportUnsupportedCall(
+              'PdfViewHandle.resetZoom',
+              'Pass one options object: `resetZoom({isAnimated})`.',
+            );
+          }
           const isAnimated =
             typeof options === 'boolean'
               ? options

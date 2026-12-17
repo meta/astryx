@@ -63,6 +63,7 @@ import {TOAST_CONTRACT, type ToastCoreProps} from './Toast.contract';
 import {TOAST_SWIPE, useToastStyles} from './Toast.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {inspectRefFor} from '../platform/inspect/registry';
+import {reportUnsupportedNames} from '../../platform/src/unsupportedNames';
 
 export type ToastProps = ToastCoreProps & RNBaseProps;
 
@@ -93,12 +94,14 @@ export function Toast({
   id,
   isHidden,
   backGesture,
+  ...unread
 }: ToastProps): React.JSX.Element | null {
   const inspectBase = {
     ...(id !== undefined ? {id} : null),
     ...(isHidden !== undefined ? {isHidden} : null),
   };
   useInspectable('Toast', inspectBase);
+  reportUnsupportedNames('ToastCoreProps', unread);
   const styles = useToastStyles();
   const a = useAstryx();
   const strings = useStrings();
