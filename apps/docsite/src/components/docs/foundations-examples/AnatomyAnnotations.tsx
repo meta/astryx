@@ -23,10 +23,12 @@ const styles = stylex.create({
     overflow: 'visible',
     pointerEvents: 'none',
   },
-  leader: {stroke: colorVars['--color-error'], strokeWidth: 1.5},
-  badge: {fill: colorVars['--color-error']},
+  // The inverted surface stays neutral in every theme, so no callout reads
+  // as an error or as a data series.
+  leader: {stroke: colorVars['--color-background-inverted'], strokeWidth: 1.5},
+  badge: {fill: colorVars['--color-background-inverted']},
   digit: {
-    fill: colorVars['--color-on-error'],
+    fill: colorVars['--color-background-surface'],
     fontSize: 11,
     fontWeight: 600,
     textAnchor: 'middle',
