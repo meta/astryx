@@ -16,7 +16,7 @@
  * - /packages/cli/assets/templates/blocks/components/TabList/ (showcase blocks)
  */
 
-import React, {useCallback, useId, useRef, type ReactNode} from 'react';
+import React, {useCallback, useId, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Icon} from '../Icon';
 import {renderIconSlot, type IconType} from '../Icon';
@@ -31,7 +31,6 @@ import {
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
-import {isFocusLost} from '../utils/focusReturn';
 import {usePopoverInternal} from '../Popover/usePopover';
 import {MENU_ITEM_SELECTOR} from '../DropdownMenu/menuItemRoles';
 import {useListFocus} from '../hooks/useListFocus';
@@ -325,8 +324,6 @@ export function TabMenu({
 }: TabMenuProps) {
   const tabListCtx = useTabListContext();
   const menuId = useId();
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
 
   const popover = usePopoverInternal({
     // The menu, not the layer, owns what a touch outside that pans does.
@@ -337,14 +334,9 @@ export function TabMenu({
     // The popup's own role="menu" is the exposed semantics; a modal dialog
     // wrapper would announce an unnamed dialog around the menu.
     role: 'none',
-    // Return focus to the trigger when closing the menu would lose it
-    // (Escape, select, or a press on nothing focusable). A press on another
-    // control keeps the focus it gave that control.
-    onHide: useCallback(() => {
-      if (isFocusLost(menuRef.current, buttonRef.current?.ownerDocument)) {
-        buttonRef.current?.focus();
-      }
-    }, []),
+    // No onHide: the popover's close returns focus to the trigger only when
+    // the close would lose it, so a press on another control keeps the focus
+    // it gave that control.
   });
 
   // The overflow menu is a composite widget: a single roving tab stop with
@@ -387,8 +379,8 @@ export function TabMenu({
   const handleMenuKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       // APG menu-button: Tab leaves the menu rather than walking its items.
-      // Close and let onHide return focus to the trigger, from which the
-      // browser's default Tab continues to the next element.
+      // Close it. The closing menu returns focus to the trigger, and the
+      // browser's default Tab continues from there.
       if (e.key === 'Tab') {
         popover.hide();
         return;
@@ -412,11 +404,8 @@ export function TabMenu({
     [tabListCtx, popover],
   );
 
-  const setMenuRef = useMergedRefs<HTMLDivElement>(listRef, menuRef);
-
   const setButtonRef = useMergedRefs<HTMLButtonElement>(
     popover.triggerRef,
-    buttonRef,
     ref,
   );
 
@@ -482,7 +471,7 @@ export function TabMenu({
       </button>
       {popover.render(
         <div
-          ref={setMenuRef}
+          ref={listRef}
           id={menuId}
           role="menu"
           aria-label={label}
