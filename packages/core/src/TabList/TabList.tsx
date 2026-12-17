@@ -82,6 +82,29 @@ registerEnglishFallback(english);
  */
 const TAB_STOP_SELECTOR = '[data-tab-value],[data-tab-menu]';
 
+/**
+ * Under `role="tablist"` the strip carries the widget role, so the caller's
+ * ARIA attributes go to it. `aria-hidden` stays on the root, so it still
+ * hides the whole TabList.
+ */
+function splitWidgetAria<P extends object>(
+  props: P,
+): {rootProps: Partial<P>; widgetAria: Partial<P>} {
+  const rootProps: Record<string, unknown> = {};
+  const widgetAria: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(props)) {
+    if (name.startsWith('aria-') && name !== 'aria-hidden') {
+      widgetAria[name] = value;
+    } else {
+      rootProps[name] = value;
+    }
+  }
+  return {
+    rootProps: rootProps as Partial<P>,
+    widgetAria: widgetAria as Partial<P>,
+  };
+}
+
 function preventFocus(e: React.MouseEvent) {
   e.preventDefault();
 }
@@ -205,10 +228,8 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    * `"tablist"` asks for the WAI-ARIA tabs pattern: `role="tablist"` /
    * `role="tab"` and `aria-selected`, with each tab pointing at the panel it
    * controls via its `panelId`. Only tabs may live in a tablist strip, and a
-   * tab does not navigate — an `href` is ignored there. `aria-label`,
-   * `aria-labelledby`, `aria-describedby`, `aria-description`,
-   * `aria-details`, `aria-owns`, `aria-roledescription`, and
-   * `aria-keyshortcuts` go to the tablist element.
+   * tab does not navigate — an `href` is ignored there. Every `aria-*`
+   * attribute except `aria-hidden` goes to the tablist element.
    *
    * Left unset, the strip is a `<nav>` landmark marking the current tab with
    * `aria-current`. Any other value is passed through to the element
@@ -451,13 +472,6 @@ export function TabList({
   onFocus: onFocusProp,
   onBlur: onBlurProp,
   'aria-label': ariaLabelFromProps,
-  'aria-labelledby': ariaLabelledBy,
-  'aria-describedby': ariaDescribedBy,
-  'aria-description': ariaDescription,
-  'aria-details': ariaDetails,
-  'aria-owns': ariaOwns,
-  'aria-roledescription': ariaRoleDescription,
-  'aria-keyshortcuts': ariaKeyShortcuts,
   'aria-orientation': _ariaOrientation,
   [EDGE_COMP_ATTR]: _edgeCompAttr,
   ...restProps
@@ -727,16 +741,9 @@ export function TabList({
           ? styles.fadeEnd
           : null;
 
-  // These ARIA attributes belong to whichever element carries the widget role.
-  const widgetAria = {
-    'aria-labelledby': ariaLabelledBy,
-    'aria-describedby': ariaDescribedBy,
-    'aria-description': ariaDescription,
-    'aria-details': ariaDetails,
-    'aria-owns': ariaOwns,
-    'aria-roledescription': ariaRoleDescription,
-    'aria-keyshortcuts': ariaKeyShortcuts,
-  };
+  const {rootProps, widgetAria} = isTabList
+    ? splitWidgetAria(restProps)
+    : {rootProps: restProps, widgetAria: null};
 
   // A tablist is not navigation, so the landmark element is only right under
   // the navigation pattern. The role is fixed by a prop rather than by what
@@ -747,10 +754,9 @@ export function TabList({
     <TabListContext value={contextValue}>
       <Wrapper
         ref={useMergedRefs(ref, listRef)}
-        {...restProps}
+        {...rootProps}
         role={isTabList ? undefined : role}
         aria-label={isTabList ? undefined : ariaLabel}
-        {...(isTabList ? null : widgetAria)}
         onKeyDown={handleRootKeyDown}
         onFocus={handleRootFocus}
         onBlur={handleRootBlur}
@@ -774,7 +780,7 @@ export function TabList({
           ref={attachStrip}
           role={isTabList ? 'tablist' : undefined}
           aria-label={isTabList ? ariaLabel : undefined}
-          {...(isTabList ? widgetAria : null)}
+          {...widgetAria}
           {...mergeProps(
             themeProps('tab-strip'),
             stylex.props(

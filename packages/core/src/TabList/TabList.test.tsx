@@ -1973,37 +1973,36 @@ describe('TabList ARIA pattern — role="tablist"', () => {
     );
   });
 
-  it('gives the tablist the caller’s other describing ARIA attributes', () => {
+  it('gives the tablist every other ARIA attribute, and keeps aria-hidden on the root', () => {
+    const widgetAria = {
+      'aria-description': 'Each view filters the same projects.',
+      'aria-details': 'views-details',
+      'aria-owns': 'views-extra',
+      'aria-roledescription': 'view switcher',
+      'aria-keyshortcuts': 'Alt+V',
+      'aria-busy': 'true',
+      'aria-controls': 'views-panel',
+    } as const;
     const {container} = render(
       <TabList
         value="a"
         onChange={() => {}}
         role="tablist"
         aria-label="Project views"
-        aria-description="Each view filters the same projects."
-        aria-details="views-details"
-        aria-owns="views-extra"
-        aria-roledescription="view switcher"
-        aria-keyshortcuts="Alt+V">
+        aria-hidden="true"
+        {...widgetAria}>
         <Tab value="a" label="Alpha" panelId="panel-a" />
       </TabList>,
     );
 
-    const tablist = screen.getByRole('tablist');
+    const tablist = container.querySelector('[role="tablist"]');
     const root = container.querySelector('.astryx-tab-list');
-    expect(tablist).toHaveAttribute(
-      'aria-description',
-      'Each view filters the same projects.',
-    );
-    expect(tablist).toHaveAttribute('aria-details', 'views-details');
-    expect(tablist).toHaveAttribute('aria-owns', 'views-extra');
-    expect(tablist).toHaveAttribute('aria-roledescription', 'view switcher');
-    expect(tablist).toHaveAttribute('aria-keyshortcuts', 'Alt+V');
-    expect(root).not.toHaveAttribute('aria-description');
-    expect(root).not.toHaveAttribute('aria-details');
-    expect(root).not.toHaveAttribute('aria-owns');
-    expect(root).not.toHaveAttribute('aria-roledescription');
-    expect(root).not.toHaveAttribute('aria-keyshortcuts');
+    for (const [name, value] of Object.entries(widgetAria)) {
+      expect(tablist).toHaveAttribute(name, value);
+      expect(root).not.toHaveAttribute(name);
+    }
+    expect(root).toHaveAttribute('aria-hidden', 'true');
+    expect(tablist).not.toHaveAttribute('aria-hidden');
   });
 
   it('renders no navigation landmark around the tabs', () => {
