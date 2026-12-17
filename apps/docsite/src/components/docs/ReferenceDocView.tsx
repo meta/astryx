@@ -89,27 +89,40 @@ const layoutExamples = {
   },
 };
 
+type DocBlock = DocSection['content'][number] | undefined;
+
+/**
+ * The entry a map holds for a code block's label in this section. Only the
+ * map's own keys count, and a section needs an id: otherwise an unknown label
+ * or an inherited property such as `toString` would compare two missing
+ * section ids as equal.
+ */
+function exampleEntry<T extends {section: string}>(
+  examples: Partial<Record<string, T>>,
+  section: DocSection,
+  block: DocBlock,
+): T | undefined {
+  if (block?.type !== 'code' || !block.label || section.id == null) {
+    return undefined;
+  }
+  const entry = Object.hasOwn(examples, block.label)
+    ? examples[block.label]
+    : undefined;
+  return entry?.section === section.id ? entry : undefined;
+}
+
 /** Whether the code block at this index has a live example in this section. */
 function liveExampleAt(section: DocSection, blockIndex: number): boolean {
   const block = section.content[blockIndex];
-  if (block?.type !== 'code' || !block.label || section.id == null) {
+  if (block?.type !== 'code' || !block.label) {
     return false;
   }
-  const label = block.label;
-  // An unknown label or an id-less section has no example to match, so it
-  // must not compare two missing values as equal.
-  const chartType = Object.hasOwn(chartTypeExamples, label)
-    ? chartTypeExamples[label]
-    : undefined;
-  const layout = Object.hasOwn(layoutExamples, label)
-    ? layoutExamples[label as keyof typeof layoutExamples]
-    : undefined;
   return (
-    chartType?.section === section.id ||
-    layout?.section === section.id ||
-    (label === 'Compare related charts' &&
+    exampleEntry(chartTypeExamples, section, block) != null ||
+    exampleEntry(layoutExamples, section, block) != null ||
+    (block.label === 'Compare related charts' &&
       section.id === 'guidelines-layout-responsiveness') ||
-    (label === 'Keep product series consistent' &&
+    (block.label === 'Keep product series consistent' &&
       section.id === 'guidelines-data-content')
   );
 }
@@ -257,11 +270,8 @@ export function ReferenceDocView({
                 return null;
               }
               const caption = captionAfter(section, blockIndex);
-              const chartType =
-                block.type === 'code' && block.label
-                  ? chartTypeExamples[block.label]
-                  : undefined;
-              if (chartType && chartType.section === section.id) {
+              const chartType = exampleEntry(chartTypeExamples, section, block);
+              if (chartType) {
                 return (
                   <ExampleBlock
                     key={blockIndex}
@@ -280,11 +290,8 @@ export function ReferenceDocView({
                   />
                 );
               }
-              const example =
-                block.type === 'code' && block.label
-                  ? layoutExamples[block.label as keyof typeof layoutExamples]
-                  : undefined;
-              if (example && example.section === section.id) {
+              const example = exampleEntry(layoutExamples, section, block);
+              if (example) {
                 const entry = {
                   anchorId: example.anchorId,
                   name: block.label ?? '',
