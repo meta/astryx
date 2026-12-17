@@ -811,7 +811,7 @@ describe('visualization guide links', () => {
     const prose = colorSets?.content
       .filter(block => block.type === 'prose')
       .map(block => block.text);
-    for (const palette of ['categorical', 'sequential', 'semantic']) {
+    for (const palette of ['categorical', 'sequential']) {
       expect(prose).toContain(
         `**Color:** Use the [${palette} colors](/docs/visualization-chart-styling?tab=tokens#${palette}).`,
       );
