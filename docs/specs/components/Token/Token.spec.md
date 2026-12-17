@@ -63,7 +63,8 @@ action beside the chip's own action.
 - Compatibility class: no public prop or default change. The DOM and styling
   output change: a plain-text label with no right-to-left letter gets
   `dir="ltr"`, and the label isolates its text (`unicode-bidi: isolate`); a cut
-  static token gains `tabindex="0"`; and a clickable or link-and-remove Label
+  static token that is not inside another control gains `tabindex="0"`; and a
+  clickable or link-and-remove Label
   ends in an ellipsis (FR7)
 - Controlled/uncontrolled behavior: not applicable; Token holds no state
 - Migration decision: none
@@ -157,7 +158,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 | State              | Required invariant                                                                                                                                                        | Allowed variation           |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| Static             | `span` root; Token adds no focusable element except a Remove button, and one stop on the root while the Label is cut (AR8).                                               | Tone, size, slots.          |
+| Static             | `span` root; Token adds no focusable element except a Remove button, and one stop on the root while the Label is cut outside another control (AR8).                       | Tone, size, slots.          |
 | Clickable          | One inner button named by the label, by a caller `aria-labelledby`, or inside PowerSearch by the filter token's full visible text (AR2); container click calls `onClick`. | End content.                |
 | Link               | Root is the link; focus outline on the link itself.                                                                                                                       | Router link component.      |
 | Link and remove    | Container holds a link and a sibling Remove button; surface click activates the link.                                                                                     | Modified and middle clicks. |
@@ -236,9 +237,10 @@ Consumer migration instructions belong in consumer docs and release notes.
   part of a focusable or activatable element's own content, such as a field's
   trigger, a Button, a link, or a ClickableCard or Item row with an action; it
   gets no stop of its own there, because an interactive element does not sit
-  inside another (AR1). Whether a tap on a static token in a container that
-  handles clicks but is not a control opens the tooltip follows
-  `component:Tooltip` OQ1. The tooltip text is the Label, so it adds no
+  inside another (AR1). A static token performs no action, so a tap opens its
+  tooltip (`component:Tooltip` FR5); a container that acts through a role-less
+  `onClick` is a caller fix that needs a role (`component:Tooltip` DEC-1), and
+  with that role the token is inside another control. The tooltip text is the Label, so it adds no
   description (DEC-1). Implementation
   gap: no token measures or shows a cut Label, and a static token is never a
   focus stop (Current-state impact).
@@ -295,7 +297,7 @@ token's text color.
 
 ## Decision log
 
-### DEC-1 — A cut chip label shows its full text to every input
+### DEC-1 — A cut chip label shows its full text on hover and focus, and on a tap where the chip has no action
 
 **Reference:** `component:Token/DEC-1`
 **Decider:** `<engineering owner>`, `<date>`
@@ -304,11 +306,13 @@ A chip cuts its label to keep one row, most often at large text or in a narrow
 field, and the cut text is often the part that tells chips apart. Assistive
 technology already reads the whole label, so the gap is sighted pointer, touch
 and keyboard users. A full-label tooltip that appears only while the label is
-cut reaches all three and changes nothing for a label that fits. A chip with an
-action already has a focus stop, and a tap keeps doing that action; a static
-chip gains one only while it is cut, with no click behavior, so a press still
-reaches the row or card around it. A chip inside another control, such as a
-field's trigger, gets no stop of its own. `component:Badge` FR4 applies the
+cut reaches pointer and keyboard users, and touch users where the chip has no
+action, and changes nothing for a label that fits. A chip with an action
+already has a focus stop, and a tap keeps doing that action, so a tap shows no
+tooltip there. A static chip gains a stop only while it is cut, with no click
+behavior, so a press still reaches the row or card around it. A chip inside
+another control, such as a field's trigger, gets no stop or tooltip of its own
+and shows no full label; a nested badge keeps its native `title` for a mouse. `component:Badge` FR4 applies the
 same rule to a badge.
 
 The cost: Badge and Token measure their label, so Badge becomes a client
