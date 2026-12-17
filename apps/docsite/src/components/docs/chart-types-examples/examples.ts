@@ -15,10 +15,10 @@ export const chartTypeExamples: Partial<Record<string, ChartTypeExample>> = {
     anchorId: 'example-bar-chart',
     load: () => import('./BarChart'),
   },
-  'Monthly profit and loss': {
+  'Headcount change by team': {
     section: 'bar-charts',
-    anchorId: 'example-diverging-bar-chart',
-    load: () => import('./DivergingBarChart'),
+    anchorId: 'example-diverging-heatmap-table',
+    load: () => import('./DivergingHeatmapTable'),
   },
   'Orders by product and channel': {
     section: 'bar-charts',

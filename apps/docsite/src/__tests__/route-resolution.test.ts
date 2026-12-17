@@ -489,7 +489,15 @@ describe('route resolution', () => {
       name.endsWith('.tsx'),
     )) {
       const source = readFileSync(new URL(file, directory), 'utf8');
-      const title = source.match(/\btitle="([^"]+)"/)?.[1];
+      // A chart names its title prop; a table names the text that labels it.
+      const labelledBy = source.match(/aria-labelledby=\{(\w+)\}/)?.[1];
+      const title =
+        source.match(/\btitle="([^"]+)"/)?.[1] ??
+        (labelledBy
+          ? source.match(
+              new RegExp(`\\bid=\\{${labelledBy}\\}[^>]*>\\s*([^<]+?)\\s*<`),
+            )?.[1]
+          : undefined);
       if (!title || sourceByTitle.has(title)) {
         throw new Error(`Expected a unique chart title in ${file}`);
       }
