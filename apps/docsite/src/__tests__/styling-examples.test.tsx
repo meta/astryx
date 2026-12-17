@@ -11,7 +11,7 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import '@testing-library/jest-dom/vitest';
-import {act, cleanup, render, screen} from '@testing-library/react';
+import {act, cleanup, render, screen, within} from '@testing-library/react';
 import {afterEach, expect, it, vi} from 'vitest';
 import SharePriceCandlestick from '../components/docs/foundations-examples/SharePriceCandlestick';
 import ChartStyling from '../components/docs/foundations-examples/ChartStyling';
@@ -62,6 +62,19 @@ it('draws the 25 trading days of the candlestick example', () => {
   render(<SharePriceCandlestick />);
   measure();
   const chart = screen.getByRole('img', {name: 'Example Co. share price'});
+  const table = screen.getByRole('table', {
+    name: 'Example Co. share price data',
+  });
+  expect(
+    within(table)
+      .getAllByRole('columnheader')
+      .map(cell => cell.textContent),
+  ).toEqual(['day', 'open', 'high', 'low', 'close']);
+  const rows = within(table).getAllByRole('row').slice(1);
+  expect(rows).toHaveLength(25);
+  expect(within(table).getAllByRole('cell')).toHaveLength(100);
+  expect(rows[0]).toHaveAccessibleName('Mar 3 47.24 47.48 46.21 46.58');
+  expect(rows[24]).toHaveAccessibleName('Apr 4 51.82 51.94 51.11 51.31');
   const bodies = chart.querySelectorAll(
     'rect[fill="var(--color-success)"], rect[fill="var(--color-error)"]',
   );
