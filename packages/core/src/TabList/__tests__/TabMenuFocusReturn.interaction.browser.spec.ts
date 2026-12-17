@@ -123,8 +123,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       page,
       browserName,
     }) => {
-      // WebKit does not focus a pressed button, so there the press leaves focus
-      // nowhere and it returns to the trigger.
+      // WebKit gives a pressed button no focus.
       test.skip(
         browserName === 'webkit',
         'WebKit gives a pressed button no focus',

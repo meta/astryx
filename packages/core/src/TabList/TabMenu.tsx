@@ -338,8 +338,8 @@ export function TabMenu({
     // wrapper would announce an unnamed dialog around the menu.
     role: 'none',
     // Return focus to the trigger when closing the menu would lose it
-    // (Escape, Tab, select, or a press on nothing focusable). A press on
-    // another control keeps the focus it gave that control.
+    // (Escape, select, or a press on nothing focusable). A press on another
+    // control keeps the focus it gave that control.
     onHide: useCallback(() => {
       if (isFocusLost(menuRef.current, buttonRef.current?.ownerDocument)) {
         buttonRef.current?.focus();
