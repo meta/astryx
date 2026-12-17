@@ -34,7 +34,7 @@ const examples = {
   },
   'Online orders by day and time of day': {
     load: () => import('./foundations-examples/Heatmap'),
-    Preview: dynamic(() => import('./foundations-examples/HeatmapPreview')),
+    Preview: dynamic(() => import('./foundations-examples/Heatmap')),
   },
 } satisfies Record<
   string,
