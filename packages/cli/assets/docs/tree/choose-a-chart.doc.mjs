@@ -4,15 +4,6 @@
  * @file `astryx docs visualization/choose-a-chart`: decide whether you need a chart, match the data to a chart type, and keep the number of series readable.
  */
 
-import {docs as layoutGuide} from './layout-and-interactions-about.doc.mjs';
-
-const groupedProducts = layoutGuide.sections
-  .flatMap(section => section.content)
-  .find(
-    block =>
-      block.type === 'code' && block.label === 'Keep product series consistent',
-  );
-
 /** @type {import('@astryxdesign/cli/authoring').ReferenceDoc} */
 export const docs = {
   type: 'generic',
@@ -133,7 +124,10 @@ export const docs = {
           type: 'prose',
           text: 'When you need several series, learn how to **assign colors that stay consistent** (see {@link generic:chart-color-guidance}).',
         },
-        ...(groupedProducts ? [groupedProducts] : []),
+        {
+          type: 'prose',
+          text: 'For a chart that groups the smaller series into one labeled "Other" line, see **Keep product series consistent** (see {@link generic:layout-and-interactions-about}).',
+        },
       ],
       id: 'how-many-series',
     },

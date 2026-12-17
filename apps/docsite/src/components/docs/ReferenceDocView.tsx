@@ -323,8 +323,7 @@ export function ReferenceDocView({
                 );
               }
               if (
-                (section.id === 'guidelines-data-content' ||
-                  section.id === 'how-many-series') &&
+                section.id === 'guidelines-data-content' &&
                 block.type === 'code' &&
                 block.label === 'Keep product series consistent'
               ) {

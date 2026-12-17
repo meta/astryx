@@ -194,14 +194,20 @@ describe('route resolution', () => {
           ),
       ),
     ).toBe(true);
+    // How many series links to the Layout & interactions example rather
+    // than printing its code a second time.
+    const series = root?.sections.find(
+      section => section.id === 'how-many-series',
+    );
+    expect(series?.content.some(block => block.type === 'code')).toBe(false);
     expect(
-      root?.sections
-        .find(section => section.id === 'how-many-series')
-        ?.content.some(
-          block =>
-            block.type === 'code' &&
-            block.label === 'Keep product series consistent',
-        ),
+      series?.content.some(
+        block =>
+          block.type === 'prose' &&
+          block.text?.includes(
+            '[Keep product series consistent](/docs/visualization-layout-and-interactions?tab=guidelines#keep-product-series-consistent)',
+          ),
+      ),
     ).toBe(true);
     const anatomy = root?.sections.find(section => section.id === 'anatomy');
     expect(anatomy?.content.map(block => block.type)).toEqual(['list']);

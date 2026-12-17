@@ -326,6 +326,8 @@ const VISUALIZATION_GUIDE_HREFS = new Map(
       '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
     'Data series':
       '/docs/visualization-layout-and-interactions?tab=guidelines#data-content-data-series',
+    'Keep product series consistent':
+      '/docs/visualization-layout-and-interactions?tab=guidelines#keep-product-series-consistent',
     'Streaming line chart':
       '/docs/visualization-layout-and-interactions?tab=guidelines#states-live-and-updating-data',
     'assign colors that stay consistent':
