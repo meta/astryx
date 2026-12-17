@@ -94,14 +94,18 @@ import {
   focusForLastInput,
   focusForLastInputTemporarily,
   isLayerFocusStranded,
-  prepareFocusRepairOnRemoval,
   restoreLayerFocus,
   revealReturnTarget,
   trackLayerFocus,
   type LayerFocusRecord,
 } from '../utils/focusReturn';
+import {
+  attachLayerFocus,
+  layerOpener,
+  noteFocusEnteringLayer,
+} from '../utils/focusReturnOpener';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
-import {isHTMLElement, isNode} from '../utils/nodeType';
+import {isHTMLElement} from '../utils/nodeType';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 import {
   reducesMotion,
@@ -119,7 +123,7 @@ type PointerHandler = (event: React.PointerEvent<HTMLDialogElement>) => void;
  * center, scaled to the given distance.
  */
 function getDialogDirection(
-  triggerEl: HTMLElement,
+  triggerEl: Element,
   distance = 16,
 ): {x: number; y: number} {
   const rect = triggerEl.getBoundingClientRect();
@@ -643,68 +647,22 @@ export function Dialog({
   // this Dialog is mounted, from before it opens until it unmounts.
   const {ref: modalityRef} = useInteractionModalityTracking();
 
-  const mergedDialogRef = useMergedRefs(ref, attachDialog, modalityRef);
-
-  // Capture the element that was focused when the dialog opened, for
-  // directional animation origin and focus restoration on close.
-  const triggerElementRef = useRef<HTMLElement | null>(null);
   const focusRecordRef = useRef<LayerFocusRecord | null>(null);
-
-  // This runs in a layout effect so the capture lands before any descendant's
-  // passive mount effect: all layout effects run before any passive effect,
-  // while a child's passive effect runs before this parent's passive effect.
-  // Content that mounts in the open commit — e.g. a DialogHeader focusing its
-  // own title on mount — would otherwise move document.activeElement inside
-  // the dialog before the capture ran, and closing would then restore focus
-  // to a detached node, stranding the user's focus on <body>.
-  //
-  // Only the closed-to-open edge captures. StrictMode replays this effect
-  // after the open commit's passive effects. By then Dialog has focused the
-  // title, so a replayed capture would take the title as the opener. The ref
-  // survives the replay. It starts false, so a dialog first mounted open still
-  // captures.
-  const wasOpenRef = useRef(false);
-  // A field with `autoFocus` takes focus while React commits it, before the
-  // layout effect below runs. The focus event it fires names the element that
-  // lost focus, which is the opener.
-  const autoFocusOpenerRef = useRef<Element | null>(null);
-  useLayoutEffect(() => {
-    const isOpenNow = !isInline && isOpen;
-    if (isOpenNow && !wasOpenRef.current) {
-      // The dialog's own document while it holds focus: an app can render a
-      // dialog into a second document (a same-origin iframe, a Document
-      // Picture-in-Picture window) through a portal, and a control there that
-      // opens it is focused in that document, which the page's document reports
-      // only as the iframe element, or not at all. A control in the page that
-      // opens such a dialog leaves focus in the page.
-      const dialogDocument = dialogRef.current?.ownerDocument ?? document;
-      const doc = dialogDocument.hasFocus() ? dialogDocument : document;
-      const focused = doc.activeElement as HTMLElement | null;
-      const movedIn =
-        focused != null && dialogRef.current?.contains(focused) === true;
-      triggerElementRef.current =
-        movedIn && isHTMLElement(autoFocusOpenerRef.current)
-          ? autoFocusOpenerRef.current
-          : focused;
-      if (focusRecordRef.current != null) {
-        cancelLayerFocus(focusRecordRef.current);
-      }
-      const opener = triggerElementRef.current;
-      focusRecordRef.current = trackLayerFocus({
-        getLayer: () => dialogRef.current,
-        opener: isHTMLElement(opener) ? opener : null,
-        doc,
-        isFocusMovedInOnOpen: true,
-        // The ring follows the last input in the opener's own document.
-        focus: element => {
-          focusForLastInputTemporarily(element, {preventScroll: true});
-          revealReturnTarget(element);
-        },
-      });
-    }
-    autoFocusOpenerRef.current = null;
-    wasOpenRef.current = isOpenNow;
-  }, [isOpen, isInline]);
+  // A root removed while open loses focus. `attachLayerFocus` sends it where a
+  // close would.
+  const attachFocusReturn = useCallback(
+    (node: HTMLDialogElement | null) =>
+      node == null
+        ? undefined
+        : attachLayerFocus(node, () => focusRecordRef.current),
+    [],
+  );
+  const mergedDialogRef = useMergedRefs(
+    ref,
+    attachDialog,
+    modalityRef,
+    attachFocusReturn,
+  );
 
   // Derive dismissal behavior from purpose
   const allowEscape = purpose !== 'required';
@@ -714,14 +672,16 @@ export function Dialog({
   // animate. The other entrances travel in from the opener's side, under full
   // motion only.
   const variantTravels = !isFullscreen && !opensSettled;
+  // The opener, read once as the dialog opens, before the frame paints. The
+  // entrance aims at it, also when it replays, and focus returns to it.
+  const openerRef = useRef<HTMLElement | SVGElement | null>(null);
 
   // Syncs the entrance offset in the dialog's style with the opener's
   // position, before the frame paints. It runs before the Effect below opens
   // the dialog, and again when an open dialog's variant starts to travel,
-  // which replays its entrance. The layout effect above captured the trigger
-  // before any descendant effect could move focus. Only the travelling
-  // keyframes use the offset, so an entrance that does not travel skips the
-  // read, which can force layout.
+  // which replays its entrance. Only the travelling keyframes use the offset,
+  // so an entrance that does not travel skips the read, which can force
+  // layout.
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (isInline || !isOpen || dialog == null) {
@@ -730,11 +690,12 @@ export function Dialog({
     if (!dialog.open) {
       dialog.style.setProperty('--dialog-dir-x', '0px');
       dialog.style.setProperty('--dialog-dir-y', '16px');
+      openerRef.current = layerOpener(dialog);
     }
     if (!variantTravels) {
       return;
     }
-    const trigger = triggerElementRef.current;
+    const trigger = openerRef.current;
     const aimAtOpener = () => {
       if (trigger && trigger !== trigger.ownerDocument.body) {
         const dir = getDialogDirection(trigger);
@@ -772,6 +733,23 @@ export function Dialog({
 
     if (isOpen) {
       if (!dialog.open) {
+        if (focusRecordRef.current != null) {
+          cancelLayerFocus(focusRecordRef.current);
+        }
+        const found = openerRef.current;
+        const opener = isHTMLElement(found) ? found : null;
+        focusRecordRef.current = trackLayerFocus({
+          getLayer: () => dialogRef.current,
+          opener,
+          // The opener's own document, also for an opener the return skips.
+          doc: found?.ownerDocument,
+          isFocusMovedInOnOpen: true,
+          // The ring follows the last input in the opener's own document.
+          focus: element => {
+            focusForLastInputTemporarily(element, {preventScroll: true});
+            revealReturnTarget(element);
+          },
+        });
         dialog.showModal();
         // React's autoFocus calls .focus() during commit, before showModal()
         // makes the dialog visible, so the focus silently fails.
@@ -833,36 +811,8 @@ export function Dialog({
         restoreLayerFocus(record, {wasStranded});
         cancelLayerFocus(record);
       }
-      triggerElementRef.current = null;
     }
   }, [isOpen, isInline]);
-
-  // A dialog that unmounts while open (rendered only while open, or removed
-  // with the rest of a view) never runs the close branch above. Focus the
-  // removal lost goes back to the opener.
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (isInline || dialog == null) {
-      return;
-    }
-    const repairOnRemoval = prepareFocusRepairOnRemoval(dialog);
-    return () => {
-      const record = focusRecordRef.current;
-      if (record == null) {
-        return;
-      }
-      repairOnRemoval(() => {
-        restoreLayerFocus(record, {warnsWhenNothingQualifies: false});
-      });
-      // After the repair's own check: a dialog StrictMode only pretended to
-      // unmount is still in the document and keeps its record.
-      queueMicrotask(() => {
-        if (!dialog.isConnected) {
-          cancelLayerFocus(record);
-        }
-      });
-    };
-  }, [isInline]);
 
   // Host app-global surfaces (toasts) inside this modal while it is open, so
   // they stay visible and operable above it.
@@ -1049,15 +999,7 @@ export function Dialog({
       ref={mergedDialogRef}
       {...safeProps}
       onFocusCapture={(event: React.FocusEvent<HTMLDialogElement>) => {
-        const from = event.relatedTarget;
-        if (
-          isOpen &&
-          !wasOpenRef.current &&
-          autoFocusOpenerRef.current == null &&
-          !(isNode(from) && event.currentTarget.contains(from))
-        ) {
-          autoFocusOpenerRef.current = from;
-        }
+        noteFocusEnteringLayer(event);
         (
           safeProps as {onFocusCapture?: React.FocusEventHandler}
         ).onFocusCapture?.(event);

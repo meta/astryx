@@ -5,14 +5,17 @@
 /**
  * @file BottomSheetSwitcherFocusReturn.a11y.browser.spec.ts
  * @input The `Core/BottomSheetSwitcher (deprecated)` stories "No scrim",
- *   "Removed while open", "Removed while open, no scrim" and "Step with an
- *   autoFocus field", in a built Storybook, with real keyboard input.
+ *   "Removed while open", "Removed while open, no scrim", "Step with an
+ *   autoFocus field" and "No scrim, in a frame", in a built Storybook, with
+ *   real keyboard and pointer input.
  * @output Browser evidence for `component:BottomSheet` FR11 and FR20 on the
  *   switcher: a flow without its scrim that closes with focus inside returns
  *   focus to its opener, and a switcher
  *   removed while its sheet is open returns focus to the flow's opener, with
  *   and without the scrim; a flow whose step mounts an autoFocus field as it
- *   opens returns focus to its opener (FR12, FR9).
+ *   opens returns focus to its opener (FR12, FR9); a flow without its scrim
+ *   in a same-origin frame returns focus to its opener, in the frame or in
+ *   the page.
  * @position jsdom stubs the dialog methods and implements neither `inert` nor
  *   the browser's own focus return, so only a browser shows where focus ends.
  */
@@ -113,3 +116,56 @@ for (const close of ['Escape', 'Done']) {
     await expect(opener).toBeFocused();
   });
 }
+
+for (const close of ['click', 'keyboard'] as const) {
+  test(`a flow without its scrim in a frame returns focus to its opener in that frame (Done by ${close})`, async ({
+    page,
+  }) => {
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=core-bottomsheetswitcher--no-scrim-in-frame&viewMode=story`,
+    );
+    const frame = page.frameLocator('iframe[title="Embedded frame"]');
+    const opener = frame.getByRole('button', {
+      name: 'Start in frame',
+      exact: true,
+    });
+    await opener.scrollIntoViewIfNeeded();
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    const done = frame.getByRole('button', {name: 'Done', exact: true});
+    await expect(done).toBeVisible();
+    await done.scrollIntoViewIfNeeded();
+    if (close === 'click') {
+      await done.click();
+    } else {
+      await done.focus();
+      await page.keyboard.press('Enter');
+    }
+    await expect(frame.getByRole('dialog')).toBeHidden();
+    // The frame's own document holds focus; the page reports only the frame.
+    await expect(opener).toBeFocused();
+  });
+}
+
+test('a flow without its scrim in a frame returns focus to the page control that opened it', async ({
+  page,
+}) => {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-bottomsheetswitcher--no-scrim-in-frame&viewMode=story`,
+  );
+  const opener = page.getByRole('button', {
+    name: 'Start from the page',
+    exact: true,
+  });
+  await opener.scrollIntoViewIfNeeded();
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const frame = page.frameLocator('iframe[title="Embedded frame"]');
+  const done = frame.getByRole('button', {name: 'Done', exact: true});
+  await expect(done).toBeVisible();
+  await done.scrollIntoViewIfNeeded();
+  await done.focus();
+  await page.keyboard.press('Enter');
+  await expect(frame.getByRole('dialog')).toBeHidden();
+  await expect(opener).toBeFocused();
+});

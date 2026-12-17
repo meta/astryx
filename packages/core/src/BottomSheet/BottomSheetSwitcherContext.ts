@@ -92,12 +92,12 @@ export interface BottomSheetSwitcherContextValue {
    * Called by a sheet host just before it presents its dialog modally, so the
    * switcher can remember the page element that opened the flow.
    */
-  onBeforeSheetPresent: (sheetId: string) => void;
+  onBeforeSheetPresent: (sheetId: string, dialog: HTMLDialogElement) => void;
   /**
    * Called by a sheet host just before it shows its dialog without the scrim,
    * so the switcher can remember the page element that opened the flow.
    */
-  onBeforeSheetShow: () => void;
+  onBeforeSheetShow: (dialog: HTMLDialogElement) => void;
   /**
    * Whether a modal sheet dialog that is already open sits beneath another
    * open sheet dialog in the top layer, so it must re-present to become the

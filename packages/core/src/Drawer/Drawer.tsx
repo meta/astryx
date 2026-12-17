@@ -85,6 +85,7 @@ import {layerClickBoundary} from '../Layer/layerClickBoundary';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
 import {composeEventHandlers, mergeProps, themeProps} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {noteFocusEnteringLayer} from '../utils/focusReturnOpener';
 import {container, overlayPaddingReset} from '../Layout';
 import {
   containerPaddingBlockEndVarStyles,
@@ -626,6 +627,11 @@ export function Drawer({
         ...safeProps,
         onClick: composeEventHandlers(onClickProp, scrimPress.onClick),
       })}
+      onFocusCapture={chainEventHandlers(
+        noteFocusEnteringLayer,
+        safeProps.onFocusCapture as
+          ((event: React.FocusEvent<HTMLDialogElement>) => void) | undefined,
+      )}
       // The hook records where the press started first. The caller's capture
       // handler then runs, also when a child prevented default.
       onPointerDownCapture={chainEventHandlers(

@@ -23,6 +23,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {hasActiveFocusTrapEscape, useFocusTrap} from '../hooks';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {Dialog} from '../Dialog';
+import {createPortal} from 'react-dom';
 import {hydrateRoot} from 'react-dom/client';
 import {renderToString} from 'react-dom/server';
 import {BottomSheet} from './BottomSheet';
@@ -123,6 +124,31 @@ function AutoFocusStepFlow() {
           {activeSheet === 'search' && <input aria-label="Query" autoFocus />}
         </BottomSheet>
       </BottomSheetSwitcher>
+    </>
+  );
+}
+
+/** A page control that opens a flow portaled into `doc`, a frame's document. */
+function PageOpensFrameFlow({doc}: {doc: Document}) {
+  const [activeSheet, setActiveSheet] = useState<string | null>(null);
+  return (
+    <>
+      <button type="button" onClick={() => setActiveSheet('search')}>
+        Start search
+      </button>
+      {createPortal(
+        <BottomSheetSwitcher
+          activeSheet={activeSheet}
+          onActiveSheetChange={setActiveSheet}>
+          <BottomSheet
+            sheetId="search"
+            label="Search"
+            data-testid="search-sheet">
+            {activeSheet === 'search' && <input aria-label="Query" autoFocus />}
+          </BottomSheet>
+        </BottomSheetSwitcher>,
+        doc.body,
+      )}
     </>
   );
 }
@@ -1349,6 +1375,56 @@ describe('BottomSheetSwitcher', () => {
     finishSheetTransition(getSheetLayer('search-sheet'), 'transform');
 
     expect(document.activeElement).toBe(opener);
+  });
+
+  it('returns focus to the control in the page that opened a flow in a frame whose step mounts an autoFocus field', () => {
+    // While focus is inside the frame, the page reports only the frame.
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    const second = frame.contentDocument!;
+    const view = second.defaultView!;
+    const {prototype: dialogPrototype} = view.HTMLDialogElement;
+    dialogPrototype.showModal = HTMLDialogElement.prototype.showModal;
+    dialogPrototype.show = HTMLDialogElement.prototype.show;
+    dialogPrototype.close = HTMLDialogElement.prototype.close;
+    view.matchMedia = window.matchMedia;
+    view.scrollTo = vi.fn();
+    try {
+      const {unmount} = render(<PageOpensFrameFlow doc={second} />);
+      const opener = screen.getByRole('button', {name: 'Start search'});
+      act(() => opener.focus());
+      fireEvent.click(opener);
+      expect(second.activeElement).toBe(second.querySelector('input'));
+
+      const dialog = second.querySelector<HTMLDialogElement>('dialog[open]');
+      fireEvent.keyDown(dialog!, {key: 'Escape'});
+      const layer = second.querySelector<HTMLElement>(
+        '[data-testid="search-sheet"]',
+      )?.parentElement;
+      finishSheetTransition(layer!, 'transform');
+
+      expect(opener).toHaveFocus();
+      unmount();
+    } finally {
+      frame.remove();
+    }
+  });
+
+  it("forwards a consumer's onFocusCapture to the step dialog", () => {
+    const onFocusCapture = vi.fn();
+    render(
+      <BottomSheetSwitcher
+        activeSheet="search"
+        onActiveSheetChange={() => {}}
+        onFocusCapture={onFocusCapture}>
+        <BottomSheet sheetId="search" label="Search" data-testid="search-sheet">
+          <button type="button">Inside</button>
+        </BottomSheet>
+      </BottomSheetSwitcher>,
+    );
+    act(() => screen.getByRole('button', {name: 'Inside'}).focus());
+
+    expect(onFocusCapture).toHaveBeenCalled();
   });
 
   it('captures a new focus trigger after switching through non-modal mode', () => {
