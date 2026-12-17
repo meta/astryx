@@ -197,7 +197,7 @@ export const docs = {
             ],
             [
               'Annotations',
-              'Annotations do not need to be shown in the legend as they carry their own labels. When a key helps, add a reference key with the same line treatment. See **how to style reference marks** (see "Annotations" under "Chart styling" in {@link generic:chart-color-guidance}).',
+              'Annotations do not need to be shown in the legend as they carry their own labels. When a key helps, add a reference key with the same line treatment. See **how to style reference marks** (see "Chart marks" under "Chart styling" in {@link generic:chart-color-guidance}).',
             ],
             [
               'Color ramps',
@@ -303,7 +303,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'In general, keep annotations out of the legend, the tooltip\'s series rows, and the series color order. Show a text label with its meaning and value inside the plot. See **how to style and label reference marks** (see "Annotations" under "Chart styling" in {@link generic:chart-color-guidance}).',
+          text: 'In general, keep annotations out of the legend, the tooltip\'s series rows, and the series color order. Show a text label with its meaning and value inside the plot. See **how to style and label reference marks** (see "Chart marks" under "Chart styling" in {@link generic:chart-color-guidance}).',
         },
         {
           type: 'heading',
