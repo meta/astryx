@@ -8,7 +8,7 @@ export const docs = {
   placement: {
     parent: 'namespace:chart-styling',
     slot: 'guides',
-    order: 20,
+    order: 10,
   },
   category: 'guide',
   description: 'Choose data colors and style charts with Astryx’s tokens.',
