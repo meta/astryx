@@ -92,11 +92,14 @@ describe('iconRegistry (global, RSC-compatible)', () => {
     expect(completeRegistry.upload).toBe(defaultIcons.upload);
   });
 
-  it('lets a complete icon registry omit drag in this release', () => {
+  it('requires drag in complete icon registries', () => {
     const {drag: _drag, ...withoutDrag} = defaultIcons;
-    const registry: IconRegistry = withoutDrag;
-    expect(registry).toBeDefined();
-    expect(getIconRegistry().drag).toBe(defaultIcons.drag);
+    // @ts-expect-error IconRegistry requires drag like every other IconName
+    const incompleteRegistry: IconRegistry = withoutDrag;
+    expect(incompleteRegistry).toBeDefined();
+
+    const completeRegistry: IconRegistry = defaultIcons;
+    expect(completeRegistry.drag).toBe(defaultIcons.drag);
   });
 
   it('lets a theme draw upload without changing arrowUp', () => {

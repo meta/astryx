@@ -205,8 +205,8 @@ name a complete registry could leave out.
 | codemod          | None: icon artwork is bespoke to each theme and cannot be synthesized                                                                                |
 | downstream       | The default registry, every bundled theme, and every CLI theme template supply `drag` (`spec:AST-017` FR29c)                                         |
 | transition       | no prior transition                                                                                                                                  |
-| state            | `deprecated`                                                                                                                                         |
-| open decision    | None beyond listing `CLN-0030` in the minor plan                                                                                                     |
+| state            | `removed`                                                                                                                                            |
+| open decision    | None                                                                                                                                                 |
 | target plan      | `CLN-0030` (`architecture:icon-resolution-and-component-slots`) in 0.8.0                                                                             |
 
 ## Open questions
