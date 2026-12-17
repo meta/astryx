@@ -126,17 +126,17 @@ ships the same files and behaves the same.
   no Lab component (FR9).
 - Generated surfaces this record moves into `__generated__` and out of git:
 
-  | Surface                                                  | Readers                                  |
-  | -------------------------------------------------------- | ---------------------------------------- |
-  | Theme palette references and receipts (six themes)       | theme packages, CLI, React Native, Swift |
-  | CLI theme templates, swatch colors, palette engine       | `astryx theme eject`, CLI docs           |
-  | CLI README generated tables                              | npm package page                         |
-  | React Native generated themes, icons, contracts, exports | React Native package, docs site          |
-  | Swift generated props, themes, tokens, localized strings | Swift package                            |
-  | Core data tokens, i18n runtime, CLDR tables, motion roles | Core, specs                             |
-  | Probe theme, setup contract, agent plugin skill          | visual gate, CLI, agent plugin           |
-  | Sandbox exported routes and motion-lab data              | sandbox build                            |
-  | Test durations                                           | CI sharding                              |
+  | Surface                                                   | Readers                                  |
+  | --------------------------------------------------------- | ---------------------------------------- |
+  | Theme palette references and receipts (six themes)        | theme packages, CLI, React Native, Swift |
+  | CLI theme templates, swatch colors, palette engine        | `astryx theme eject`, CLI docs           |
+  | CLI README generated tables                               | npm package page                         |
+  | React Native generated themes, icons, contracts, exports  | React Native package, docs site          |
+  | Swift generated props, themes, tokens, localized strings  | Swift package                            |
+  | Core data tokens, i18n runtime, CLDR tables, motion roles | Core, specs                              |
+  | Probe theme, setup contract, agent plugin skill           | visual gate, CLI, agent plugin           |
+  | Sandbox exported routes and motion-lab data               | sandbox build                            |
+  | Test durations                                            | CI sharding                              |
 
 - Already uncommitted outputs (the docs site's generated data, Core's
   generated locales, the CLI's pack-time catalogs) move into `__generated__`
@@ -144,20 +144,20 @@ ships the same files and behaves the same.
 
 ## Verification
 
-| Contract | Verification                                                                                       | Representative states                                        | Mutation or failure expectation                                         |
-| -------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| FR1      | Repository check lists every generator's output paths and asserts each is inside `__generated__`  | root scripts, package scripts, app scripts                   | A generator writing outside `__generated__` fails the check             |
-| FR2      | CI check over `git ls-files` at the pull request head                                              | tracked file in a nested `__generated__`                     | Committing any generated file fails the check and names it              |
-| FR3      | Fresh clone, `pnpm install`, then tests, type checks, Storybook build, sandbox build, `swift build` | clean clone; edited theme source with no explicit generate   | Removing the install hook or a package pre-step fails the clean run     |
-| FR3      | Generator rerun with unchanged inputs                                                              | second run after install                                     | A rewritten file or a stale leftover output fails                       |
-| FR4      | Pack check: pack, install into a clean project, load every entry point and bin                     | CLI `theme eject`, React Native import, Swift `apple/` build | A generated file missing from a tarball fails the load                  |
-| FR4      | Packed file list compared with the last published version's                                        | every published package                                      | A dropped or moved published path fails                                 |
-| FR5      | Theme-source change in a pull request                                                              | Neutral palette edit                                         | Any changed path outside the theme package, its tests, or Changeset fails |
-| FR6      | `swift build` from a checkout after install and from the packed `apple/` directory                 | Astryx and AstryxNative products                             | Missing generated Swift fails the build                                 |
-| FR7      | README check                                                                                       | CLI README                                                   | A generated marker in a committed document fails                        |
-| FR8      | Baseline check on a change that fixes a listed violation                                           | lint baseline with a fixed entry                             | Requiring the entry's removal fails the case                            |
-| FR9      | Lab-only change classification                                                                     | new Lab component with blocks and a story                    | Any required path outside `packages/lab/`, its stories, or Changeset fails |
-| FR10     | Scope classifier cases                                                                             | theme source change; `__generated__` path in a list          | A lane, owner, or review rule keyed on `__generated__` fails            |
+| Contract | Verification                                                                                        | Representative states                                        | Mutation or failure expectation                                            |
+| -------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| FR1      | Repository check lists every generator's output paths and asserts each is inside `__generated__`    | root scripts, package scripts, app scripts                   | A generator writing outside `__generated__` fails the check                |
+| FR2      | CI check over `git ls-files` at the pull request head                                               | tracked file in a nested `__generated__`                     | Committing any generated file fails the check and names it                 |
+| FR3      | Fresh clone, `pnpm install`, then tests, type checks, Storybook build, sandbox build, `swift build` | clean clone; edited theme source with no explicit generate   | Removing the install hook or a package pre-step fails the clean run        |
+| FR3      | Generator rerun with unchanged inputs                                                               | second run after install                                     | A rewritten file or a stale leftover output fails                          |
+| FR4      | Pack check: pack, install into a clean project, load every entry point and bin                      | CLI `theme eject`, React Native import, Swift `apple/` build | A generated file missing from a tarball fails the load                     |
+| FR4      | Packed file list compared with the last published version's                                         | every published package                                      | A dropped or moved published path fails                                    |
+| FR5      | Theme-source change in a pull request                                                               | Neutral palette edit                                         | Any changed path outside the theme package, its tests, or Changeset fails  |
+| FR6      | `swift build` from a checkout after install and from the packed `apple/` directory                  | Astryx and AstryxNative products                             | Missing generated Swift fails the build                                    |
+| FR7      | README check                                                                                        | CLI README                                                   | A generated marker in a committed document fails                           |
+| FR8      | Baseline check on a change that fixes a listed violation                                            | lint baseline with a fixed entry                             | Requiring the entry's removal fails the case                               |
+| FR9      | Lab-only change classification                                                                      | new Lab component with blocks and a story                    | Any required path outside `packages/lab/`, its stories, or Changeset fails |
+| FR10     | Scope classifier cases                                                                              | theme source change; `__generated__` path in a list          | A lane, owner, or review rule keyed on `__generated__` fails               |
 
 ## Decision log
 
@@ -168,8 +168,8 @@ ships the same files and behaves the same.
 
 One location and one rule make a generated file recognizable by its path and
 keep it out of every diff. Contributors review only what they wrote; a source
-change no longer rewrites copies in other packages, widens CI scope, or adds
-reviewers. Generation runs at install, at each development entry point, and at
+change rewrites no copy in another package, widens no CI scope, and adds no
+reviewer. Generation runs at install, at each development entry point, and at
 pack, so checkouts and published packages keep working.
 
 Rejected: committed generated files with drift checks, because every source
