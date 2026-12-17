@@ -326,6 +326,8 @@ const VISUALIZATION_GUIDE_HREFS = new Map(
       '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
     'Data series':
       '/docs/visualization-layout-and-interactions?tab=guidelines#data-content-data-series',
+    'Recharts, D3, and Vega-Lite':
+      '/docs/visualization-layout-and-interactions?tab=implementation#recharts-d3-and-vega-lite',
     'Keep product series consistent':
       '/docs/visualization-layout-and-interactions?tab=guidelines#keep-product-series-consistent',
     'Streaming line chart':

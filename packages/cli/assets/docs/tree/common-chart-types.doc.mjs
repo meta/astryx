@@ -46,6 +46,10 @@ export const docs = {
           text: 'Follow the **bar styling guidance** (see {@link generic:chart-color-guidance}) for bar color and corners. Choose shades with enough contrast against the chart surface in both modes. When touching segments are hard to distinguish, add a clear boundary or show their values in text.',
         },
         {
+          type: 'prose',
+          text: "**In other libraries:** In Recharts, use `Bar`: a shared `stackId` stacks series, and bars without one sit side by side. In D3, draw `rect` marks on a `scaleBand()` x scale, with `stack()` for stacks. In Vega-Lite, use `mark: 'bar'`: a `color` field stacks by default, and `xOffset` groups. **Recharts, D3, and Vega-Lite** (see {@link generic:layout-and-interactions-about}) adds the name, keyboard, and tooltip.",
+        },
+        {
           type: 'code',
           lang: 'tsx',
           label: 'Orders by product',
@@ -148,6 +152,10 @@ export const docs = {
           text: 'Show missing values as gaps rather than as zero. Show dots on a line only when single points matter, for example when data is sparse or readers compare specific measurements. Otherwise, leave them off and let the line carry the trend.',
         },
         {
+          type: 'prose',
+          text: "**In other libraries:** In Recharts, `Line` leaves a gap at a `null` value unless you set `connectNulls`. In D3, keep the gap with `line().defined(d => d.value != null)`. In Vega-Lite, `mark: 'line'` breaks at a `null` value. **Recharts, D3, and Vega-Lite** (see {@link generic:layout-and-interactions-about}) adds the name, keyboard, and tooltip.",
+        },
+        {
           type: 'code',
           lang: 'tsx',
           label: 'Weekly online orders',
@@ -196,6 +204,10 @@ export const docs = {
           text: 'Use the **area styling guidance** (see {@link generic:chart-color-guidance}) to choose the fill opacity and top-edge outline.',
         },
         {
+          type: 'prose',
+          text: "**In other libraries:** In Recharts, use `Area` with `fillOpacity={0.3}`, and a shared `stackId` to stack. In D3, use `area()`, with `stack()` for stacked areas. In Vega-Lite, use `mark: 'area'` with `opacity: 0.3`: a `color` field stacks by default. **Recharts, D3, and Vega-Lite** (see {@link generic:layout-and-interactions-about}) adds the name, keyboard, and tooltip.",
+        },
+        {
           type: 'code',
           lang: 'tsx',
           label: 'Online order volume',
@@ -234,6 +246,10 @@ export const docs = {
         {
           type: 'prose',
           text: 'Add marks to a chart to show more than one measure, or to give context such as uncertainty or a target.',
+        },
+        {
+          type: 'prose',
+          text: '**In other libraries:** In Recharts, put `Bar` and `Line` in a `ComposedChart`, add `ErrorBar` inside a `Bar`, use an `Area` whose values are `[low, high]` for a band, and use `ReferenceLine` or `ReferenceArea` for a target. In D3, draw each mark in its own group, in the layer order under Annotations in {@link generic:chart-color-guidance}. In Vega-Lite, `layer` the marks, with `errorbar`, `errorband`, and a `rule` or `rect` for a target. **Recharts, D3, and Vega-Lite** (see {@link generic:layout-and-interactions-about}) adds the name, keyboard, and tooltip.',
         },
         {
           type: 'heading',
@@ -319,6 +335,10 @@ export const docs = {
         {
           type: 'prose',
           text: "You can also use it for the distribution of one measure within categories. Points are spread sideways within their category, in a beeswarm layout, so they don't hide each other.",
+        },
+        {
+          type: 'prose',
+          text: "**In other libraries:** In Recharts, use `Scatter` in a `ScatterChart`. In D3, draw `circle` marks on two linear scales, and spread points sideways with `forceSimulation()` and `forceCollide()`. In Vega-Lite, use `mark: 'point'`, and jitter points with an `xOffset` from a `random()` calculation. **Recharts, D3, and Vega-Lite** (see {@link generic:layout-and-interactions-about}) adds the name, keyboard, and tooltip.",
         },
         {
           type: 'code',
