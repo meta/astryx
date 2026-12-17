@@ -820,7 +820,7 @@ export const NarrowSideLegend: Story = {
         position === 'end'
           ? legendBox.left - plotBox.right
           : legendBox.top - lastMonth!.getBoundingClientRect().bottom;
-      expect(visibleGap, `${label}: gap from chart content`).toBeCloseTo(16, 0);
+      expect(visibleGap, `${label}: gap from chart content`).toBeCloseTo(32, 0);
     }
   },
 };

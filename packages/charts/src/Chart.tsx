@@ -567,7 +567,7 @@ export function Chart({
             {legendConfig == null ? (
               renderSvg()
             ) : isLegendHorizontal ? (
-              <HStack gap={4}>
+              <HStack gap={8}>
                 {legendPosition === 'start' && legendElement}
                 <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
                   {plotAreaWidth > 0 ? (
@@ -579,7 +579,7 @@ export function Chart({
                 {legendPosition === 'end' && legendElement}
               </HStack>
             ) : (
-              <VStack gap={hasTopLegend ? 8 : 4}>
+              <VStack gap={8}>
                 {legendPosition === 'top' && legendElement}
                 {renderSvg()}
                 {legendPosition === 'bottom' && legendElement}
