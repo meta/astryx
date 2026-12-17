@@ -31,6 +31,7 @@ import {
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
+import {isFocusLost} from '../utils/focusReturn';
 import {usePopoverInternal} from '../Popover/usePopover';
 import {MENU_ITEM_SELECTOR} from '../DropdownMenu/menuItemRoles';
 import {useListFocus} from '../hooks/useListFocus';
@@ -325,6 +326,7 @@ export function TabMenu({
   const tabListCtx = useTabListContext();
   const menuId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const popover = usePopoverInternal({
     // The menu, not the layer, owns what a touch outside that pans does.
@@ -335,10 +337,13 @@ export function TabMenu({
     // The popup's own role="menu" is the exposed semantics; a modal dialog
     // wrapper would announce an unnamed dialog around the menu.
     role: 'none',
-    // Return focus to the trigger when the menu closes (Escape, Tab, select,
-    // or light dismiss) so keyboard focus is never dropped to <body>.
+    // Return focus to the trigger when closing the menu would lose it
+    // (Escape, Tab, select, or a press on nothing focusable). A press on
+    // another control keeps the focus it gave that control.
     onHide: useCallback(() => {
-      buttonRef.current?.focus();
+      if (isFocusLost(menuRef.current, buttonRef.current?.ownerDocument)) {
+        buttonRef.current?.focus();
+      }
     }, []),
   });
 
@@ -406,6 +411,8 @@ export function TabMenu({
     },
     [tabListCtx, popover],
   );
+
+  const setMenuRef = useMergedRefs<HTMLDivElement>(listRef, menuRef);
 
   const setButtonRef = useMergedRefs<HTMLButtonElement>(
     popover.triggerRef,
@@ -475,7 +482,7 @@ export function TabMenu({
       </button>
       {popover.render(
         <div
-          ref={listRef}
+          ref={setMenuRef}
           id={menuId}
           role="menu"
           aria-label={label}
