@@ -72,9 +72,12 @@ describe('a docs page', () => {
 });
 
 const TABBED_PAGES = [
-  {topic: 'data-visualization-styling', tabs: ['guidelines', 'implementation']},
   {
-    topic: 'data-visualization-layout-and-interactions',
+    topic: 'visualization-chart-styling',
+    tabs: ['guidelines', 'implementation'],
+  },
+  {
+    topic: 'visualization-layout-and-interactions',
     tabs: ['guidelines', 'implementation'],
   },
 ] as const;
@@ -164,7 +167,7 @@ describe('a tabbed docs page', () => {
   }
 
   it('keeps every internal link on the Data visualization pages and tabs valid', async () => {
-    const root = 'data-visualization';
+    const root = 'visualization';
     const pages = docTopics.filter(
       topic => topic.topic === root || topic.parent === root,
     );
@@ -176,7 +179,7 @@ describe('a tabbed docs page', () => {
     for (const {topic} of pages) {
       const tabs = TABBED_PAGES.find(page => page.topic === topic)?.tabs;
       const viewTabs: string[] = tabs ? [...tabs] : [''];
-      if (topic === `${root}-styling`) {
+      if (topic === `${root}-chart-styling`) {
         viewTabs.push('tokens');
       }
       const page = (await DocPage({
@@ -219,7 +222,7 @@ describe('a tabbed docs page', () => {
           const targetTab =
             url.searchParams.get('tab') ?? (href.startsWith('#') ? tab : null);
           expect(url.pathname, context).not.toMatch(
-            /^\/docs\/visualization(?:-|$)/,
+            /^\/docs\/(?:data-visualization|visualization-foundations|visualization-styling)(?:-|$)/,
           );
           const targets = views.get(url.pathname);
           if (targets) {

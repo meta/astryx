@@ -49,7 +49,7 @@ export const NESTED_NAMESPACE_PAGES = new Map([
     [
       'visualization/chart-types',
       'visualization/layout-and-interactions',
-      'visualization/foundations',
+      'visualization/chart-styling',
       'visualization/accessibility',
       'visualization/references',
     ],
@@ -65,19 +65,6 @@ export const NESTED_NAMESPACE_PAGES = new Map([
  */
 export const NESTED_PAGE_ALIASES = new Map([
   ['visualization/chart-types', ['visualization-chart-types-and-anatomy']],
-  ['visualization/foundations', ['visualization-styling']],
-]);
-
-// A website name can differ from the CLI namespace without changing CLI routes.
-const PAGE_SLUGS = new Map([
-  ['visualization', 'data-visualization'],
-  ['visualization/chart-types', 'data-visualization-chart-types'],
-  [
-    'visualization/layout-and-interactions',
-    'data-visualization-layout-and-interactions',
-  ],
-  ['visualization/foundations', 'data-visualization-styling'],
-  ['visualization/accessibility', 'data-visualization-accessibility'],
 ]);
 
 /**
@@ -111,7 +98,7 @@ export const ROOT_PAGE_ALIASES = new Map([
  * the integration guides were `cli/integrations/…` (/docs/cli-integrations-…)
  * before `authoring` took them, and the Writing docs page and one older alias
  * pointed into them. The data-colors guide sat directly under `visualization`
- * before Foundations held it. The choose-a-chart and chart-anatomy guides sat
+ * before Styling held it. The choose-a-chart and chart-anatomy guides sat
  * under Chart types before the root page held them, and the chart types guide
  * was `visualization/chart-types-and-anatomy/chart-types`. Each opens where its
  * guide's new slug does, on the root page or on a nested namespace's page.
@@ -134,7 +121,7 @@ export const MOVED_GUIDE_SLUGS = new Map([
     {
       pages: {
         'visualization-data-colors-in-renderers':
-          'visualization-foundations-data-colors-in-renderers',
+          'visualization-chart-styling-data-colors-in-renderers',
         'visualization-chart-types-and-anatomy-choose-a-chart':
           'visualization-choose-a-chart',
         'visualization-chart-types-and-anatomy-chart-anatomy':
@@ -248,12 +235,9 @@ export function sectionAnchors(sections) {
  * @type {Map<string, string[]>}
  */
 export const MOVED_GUIDE_ANCHORS = new Map([
+  ['visualization', ['visualization/chart-styling/data-colors-in-renderers']],
   [
-    'data-visualization',
-    ['visualization/foundations/data-colors-in-renderers'],
-  ],
-  [
-    'data-visualization-chart-types',
+    'visualization-chart-types',
     ['visualization/choose-a-chart', 'visualization/chart-anatomy'],
   ],
 ]);
@@ -315,57 +299,57 @@ export function withoutResolvedTokens(sections) {
 // destinations here so the authored docs can keep using CLI doc identities.
 const VISUALIZATION_GUIDE_HREFS = new Map(
   Object.entries({
-    'Chart types': '/docs/data-visualization-chart-types',
-    'Layout & interactions': '/docs/data-visualization-layout-and-interactions',
-    Styling: '/docs/data-visualization-styling',
-    Accessibility: '/docs/data-visualization-accessibility',
-    'Bar chart': '/docs/data-visualization-chart-types#bar-charts',
+    'Chart types': '/docs/visualization-chart-types',
+    'Layout & interactions': '/docs/visualization-layout-and-interactions',
+    Styling: '/docs/visualization-chart-styling',
+    Accessibility: '/docs/visualization-accessibility',
+    'Bar chart': '/docs/visualization-chart-types#bar-charts',
     'Diverging bar chart':
-      '/docs/data-visualization-chart-types#example-diverging-bar-chart',
+      '/docs/visualization-chart-types#example-diverging-bar-chart',
     'Stacked bar chart':
-      '/docs/data-visualization-chart-types#bar-charts-stacked-bar-chart',
+      '/docs/visualization-chart-types#bar-charts-stacked-bar-chart',
     'Grouped bar chart':
-      '/docs/data-visualization-chart-types#bar-charts-grouped-bar-chart',
-    'Line chart': '/docs/data-visualization-chart-types#line-charts',
+      '/docs/visualization-chart-types#bar-charts-grouped-bar-chart',
+    'Line chart': '/docs/visualization-chart-types#line-charts',
     'Stacked area chart':
-      '/docs/data-visualization-chart-types#example-stacked-area-chart',
-    'Scatter chart': '/docs/data-visualization-chart-types#scatter-charts',
+      '/docs/visualization-chart-types#example-stacked-area-chart',
+    'Scatter chart': '/docs/visualization-chart-types#scatter-charts',
     'Scatter chart with points spread sideways':
-      '/docs/data-visualization-chart-types#example-distribution-chart',
+      '/docs/visualization-chart-types#example-distribution-chart',
     'A confidence band around a line or error bars on bars or points':
-      '/docs/data-visualization-chart-types#combining-marks-annotations',
+      '/docs/visualization-chart-types#combining-marks-annotations',
     'A reference line or reference range':
-      '/docs/data-visualization-chart-types#combining-marks-annotations',
+      '/docs/visualization-chart-types#combining-marks-annotations',
     'Bars and a line on one y scale':
-      '/docs/data-visualization-chart-types#combining-marks-bars-and-lines-on-one-y-scale',
+      '/docs/visualization-chart-types#combining-marks-bars-and-lines-on-one-y-scale',
     'Two aligned charts that share the x-axis':
-      '/docs/data-visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
+      '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
     'Streaming line chart':
-      '/docs/data-visualization-layout-and-interactions?tab=guidelines#states-live-and-updating-data',
+      '/docs/visualization-layout-and-interactions?tab=guidelines#states-live-and-updating-data',
     'assign colors that stay consistent':
-      '/docs/data-visualization-styling?tab=implementation#assign-colors-to-series',
+      '/docs/visualization-chart-styling?tab=implementation#assign-colors-to-series',
     'how to provide a text alternative':
-      '/docs/data-visualization-accessibility#data-table-and-text-alternative',
+      '/docs/visualization-accessibility#data-table-and-text-alternative',
     'axis and gridline styling guidance':
-      '/docs/data-visualization-styling?tab=guidelines#chart-styling-axes-and-gridlines',
+      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-axes-and-gridlines',
     'make room for labels':
-      '/docs/data-visualization-layout-and-interactions?tab=guidelines#layout-responsiveness-labels-and-available-space',
+      '/docs/visualization-layout-and-interactions?tab=guidelines#layout-responsiveness-labels-and-available-space',
     'how to style reference marks':
-      '/docs/data-visualization-styling?tab=guidelines#chart-styling-chart-marks',
+      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks',
     'how to use sequential colors':
-      '/docs/data-visualization-styling?tab=guidelines#color-sets-sequential',
+      '/docs/visualization-chart-styling?tab=guidelines#color-sets-sequential',
     'legend styling guidance':
-      '/docs/data-visualization-styling?tab=guidelines#chart-styling-legends',
+      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-legends',
     'hover styling guidance':
-      '/docs/data-visualization-styling?tab=guidelines#chart-styling-tooltips',
+      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-tooltips',
     'how to style and label reference marks':
-      '/docs/data-visualization-styling?tab=guidelines#chart-styling-chart-marks',
+      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks',
     'bar styling guidance':
-      '/docs/data-visualization-styling?tab=guidelines#chart-styling-chart-marks',
+      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks',
     'area styling guidance':
-      '/docs/data-visualization-styling?tab=guidelines#chart-styling-chart-marks',
+      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks',
     'align two charts on the same x-axis':
-      '/docs/data-visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
+      '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
   }),
 );
 
@@ -374,15 +358,15 @@ const VISUALIZATION_LINK_LABELS = new Map([
   ['visualization', 'Data visualization'],
   ['visualization/chart-types', 'Chart types'],
   ['visualization/layout-and-interactions', 'Layout & interactions'],
-  ['visualization/foundations', 'Styling'],
+  ['visualization/chart-styling', 'Styling'],
   ['visualization/accessibility', 'Accessibility'],
   ['visualization/references', 'Token reference'],
   ['visualization/references/chart-categorical-colors', 'Categorical colors'],
   ['visualization/references/chart-sequential-colors', 'Sequential colors'],
   ['visualization/references/chart-diverging-colors', 'Diverging colors'],
-  ['visualization/foundations/chart-color-guidance', 'Styling'],
+  ['visualization/chart-styling/chart-color-guidance', 'Styling'],
   [
-    'visualization/foundations/data-colors-in-renderers',
+    'visualization/chart-styling/data-colors-in-renderers',
     'Renderer color setup',
   ],
   [
@@ -408,8 +392,8 @@ export function visualizationPageLinks(text, redirects, pageSlugs) {
     const href =
       redirects[slug] ?? (pageSlugs.has(slug) ? `/docs/${slug}` : null);
     if (!href) return null;
-    if (route === 'visualization/foundations/data-colors-in-renderers') {
-      return '/docs/data-visualization-styling?tab=implementation#choose-how-your-chart-renderer-reads-data-colors';
+    if (route === 'visualization/chart-styling/data-colors-in-renderers') {
+      return '/docs/visualization-chart-styling?tab=implementation#choose-how-your-chart-renderer-reads-data-colors';
     }
     return href;
   };
@@ -427,7 +411,7 @@ export function visualizationPageLinks(text, redirects, pageSlugs) {
       new RegExp('the text spacing values in `' + command + '`', 'g'),
       (match, route) =>
         route === 'visualization/accessibility/chart-motion-and-display-modes'
-          ? 'the text spacing values in [Zoom, reflow, and text settings](/docs/data-visualization-accessibility#zoom-reflow-and-text-settings)'
+          ? 'the text spacing values in [Zoom, reflow, and text settings](/docs/visualization-accessibility#zoom-reflow-and-text-settings)'
           : match,
     )
     .replace(new RegExp('`' + command + '`', 'g'), (match, route) => {
@@ -437,9 +421,9 @@ export function visualizationPageLinks(text, redirects, pageSlugs) {
     });
 }
 
-const STYLING_GUIDELINES = '/docs/data-visualization-styling?tab=guidelines';
+const STYLING_GUIDELINES = '/docs/visualization-chart-styling?tab=guidelines';
 const STYLING_IMPLEMENTATION =
-  '/docs/data-visualization-styling?tab=implementation';
+  '/docs/visualization-chart-styling?tab=implementation';
 
 const RENDERER_SECTION_LINKS = new Map([
   ['Color SVG charts with dataVars', 'color-svg-charts-with-datavars'],
@@ -487,12 +471,12 @@ export function visualizationStylingLinks(text) {
       `the [Build a themed Recharts bar chart example](${STYLING_IMPLEMENTATION}#style-a-recharts-chart-with-theme-tokens-build-a-themed-recharts-bar-chart)`,
     )
     .replace(
-      /\b(categorical|sequential|diverging) colors: \[\w+ colors\]\((\/docs\/data-visualization-styling\?tab=tokens#\1)\)/g,
+      /\b(categorical|sequential|diverging) colors: \[\w+ colors\]\((\/docs\/visualization-chart-styling\?tab=tokens#\1)\)/g,
       '[$1 colors]($2)',
     )
     .replace(
-      'yellow–orange–red multi-hue ramp in [Sequential colors](/docs/data-visualization-styling?tab=tokens#sequential)',
-      '[yellow–orange–red multi-hue ramp](/docs/data-visualization-styling?tab=tokens#sequential-yellow-orange-red)',
+      'yellow–orange–red multi-hue ramp in [Sequential colors](/docs/visualization-chart-styling?tab=tokens#sequential)',
+      '[yellow–orange–red multi-hue ramp](/docs/visualization-chart-styling?tab=tokens#sequential-yellow-orange-red)',
     )
     .replaceAll(
       'Use your own colors, in this guide,',
@@ -519,7 +503,7 @@ export function visualizationStylingLinks(text) {
       `[Chart styling](${STYLING_GUIDELINES}#chart-styling):`,
     )
     .replace(
-      'See Color sets and Chart styling in [Styling](/docs/data-visualization-styling#use-theme-colors-in-charts)',
+      'See Color sets and Chart styling in [Styling](/docs/visualization-chart-styling#use-theme-colors-in-charts)',
       `See [Color sets](${STYLING_GUIDELINES}#color-sets) and [Chart styling](${STYLING_GUIDELINES}#chart-styling)`,
     )
     .replace(
@@ -527,8 +511,8 @@ export function visualizationStylingLinks(text) {
       `in [Give configuration-driven renderers resolved colors](${STYLING_IMPLEMENTATION}#give-configuration-driven-renderers-resolved-colors).`,
     )
     .replace(
-      'Data content in [Layout & interactions](/docs/data-visualization-layout-and-interactions#layout-responsiveness)',
-      '[Data content](/docs/data-visualization-layout-and-interactions?tab=guidelines#data-content) in Layout & interactions',
+      'Data content in [Layout & interactions](/docs/visualization-layout-and-interactions#layout-responsiveness)',
+      '[Data content](/docs/visualization-layout-and-interactions?tab=guidelines#data-content) in Layout & interactions',
     );
 }
 
@@ -745,14 +729,13 @@ export async function rootNamespacePages(readDocs, root, options = {}) {
     nested: nestedRoutes = NESTED_NAMESPACE_PAGES.get(root) ?? [],
   } = options;
   const rootPage = await namespacePage(readDocs, root, {
-    slug: PAGE_SLUGS.get(root) ?? root,
     aliases,
     except: nestedRoutes,
   });
   const nested = [];
   for (const [sidebarOrder, route] of nestedRoutes.entries()) {
     const page = await namespacePage(readDocs, route, {
-      slug: PAGE_SLUGS.get(route) ?? routeSlug(route),
+      slug: routeSlug(route),
       aliases: NESTED_PAGE_ALIASES.get(route) ?? [],
     });
     if (!page) continue;
@@ -833,7 +816,7 @@ export function mergeFlatTopics(topics) {
 
 /** Project the CLI token guides into the Styling page. */
 export function mergeVisualizationTokenReference(pages, redirects) {
-  const host = pages.find(page => page.topic === 'data-visualization-styling');
+  const host = pages.find(page => page.topic === 'visualization-chart-styling');
   const reference = pages.find(
     page => page.topic === 'visualization-references',
   );
@@ -843,31 +826,12 @@ export function mergeVisualizationTokenReference(pages, redirects) {
     !host.sections.some(section => section.id === 'guidelines-chart-styling')
   )
     return {pages, redirects};
-  const referenceColorTarget =
-    '/docs/data-visualization-styling?tab=guidelines#chart-styling-chart-marks';
-  const destination = '/docs/data-visualization-styling?tab=tokens';
-  const moved = {
-    ...redirects,
-    'visualization-references': destination,
-    // The Reference guide is gone; its color is described under Chart marks.
-    'visualization-references-chart-reference-colors': referenceColorTarget,
-  };
+  const destination = '/docs/visualization-chart-styling?tab=tokens';
+  const moved = {...redirects, 'visualization-references': destination};
   for (const [slug, href] of Object.entries(redirects)) {
     if (!href.startsWith('/docs/visualization-references#')) continue;
     const anchor = href.split('#')[1];
     moved[slug] = destination + '#' + anchor;
-  }
-  for (const [guide, anchor] of [
-    ['surface', 'chart-surface'],
-    ['typography', 'typography'],
-    ['axes-and-gridlines', 'axes-and-gridlines'],
-    ['marks', 'chart-marks'],
-    ['legends', 'legends'],
-    ['tooltips', 'tooltips'],
-    ['annotations', 'annotations'],
-  ]) {
-    moved[`visualization-references-chart-${guide}-tokens`] =
-      `/docs/data-visualization-styling?tab=guidelines#chart-styling-${anchor}`;
   }
   const sections = reference.sections.map(section => ({
     ...section,

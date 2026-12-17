@@ -6,7 +6,7 @@ export const docs = {
   name: 'chart-color-guidance',
   title: 'Chart color and styling guidance',
   placement: {
-    parent: 'namespace:foundations',
+    parent: 'namespace:chart-styling',
     slot: 'guides',
     order: 20,
   },

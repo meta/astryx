@@ -2181,17 +2181,17 @@ async function generateDocsRegistry() {
   const pageSlugs = new Set(docTopics.map(topic => topic.topic));
   for (const topic of docTopics) {
     const isVisualization =
-      topic.topic === 'data-visualization' ||
-      topic.topic.startsWith('data-visualization-');
+      topic.topic === 'visualization' ||
+      topic.topic.startsWith('visualization-');
     const stem = topic.topic === GLOBAL_PAGE ? globalStem : cliStem;
     topic.sections = withCliCommands(
-      topic.topic === 'data-visualization-styling'
+      topic.topic === 'visualization-chart-styling'
         ? linkVisualizationSectionTables(topic.sections)
         : topic.sections,
       (text, lang = null) => {
         if (isVisualization && lang == null) {
           text = visualizationPageLinks(text, docRedirects, pageSlugs);
-          if (topic.topic === 'data-visualization-styling') {
+          if (topic.topic === 'visualization-chart-styling') {
             text = visualizationStylingLinks(text);
           }
         }
