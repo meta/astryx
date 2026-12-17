@@ -59,13 +59,18 @@ function probeLines(entry, index) {
       return [own(), {role: 'use', text: `export const v${index}: NonNullable<${owner}['${entry.name}']> = '${entry.value}';`}];
     case 'type':
       return [
+        // The module itself must resolve: a missing one would fail the name's import too, and prove nothing.
+        {role: 'owner', text: `import type * as m${index} from '${specifier(entry.file)}';`},
         {role: 'use', text: `import type {${entry.name} as e${index}} from '${specifier(entry.file)}';`},
         {role: 'use', text: `export type E${index} = e${index};`},
       ];
     case 'export': {
       const from = entry.entry ? entrySource(entry.entry) : entry.file;
       if (!from) throw new Error(`${entry.entry}: no source file`);
-      return [{role: 'use', text: `import type {${entry.name} as e${index}} from '${specifier(from)}';`}];
+      return [
+        {role: 'owner', text: `import type * as m${index} from '${specifier(from)}';`},
+        {role: 'use', text: `import type {${entry.name} as e${index}} from '${specifier(from)}';`},
+      ];
     }
     default:
       throw new Error(`unknown kind ${entry.kind}`);

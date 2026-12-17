@@ -76,10 +76,11 @@ test('an undefined value passes nothing', () => {
   expect(error).not.toHaveBeenCalled();
 });
 
-test('a call form reports once', () => {
+test('a call form reports once, and says it still works', () => {
   reportUnsupportedCall('Example.call', 'Pass one options object.');
   reportUnsupportedCall('Example.call', 'Pass one options object.');
   expect(error).toHaveBeenCalledTimes(1);
+  expect(String(error.mock.calls[0]?.[0])).toContain('it still works');
 });
 
 test('the app root reports a slot it does not take, and still renders its children', () => {

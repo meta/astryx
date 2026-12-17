@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Names this package does not take, refused loudly. A prop or option of a public type that is not one of its members
- * would otherwise be ignored without a word, so a development build reports it once per type and name with
- * `console.error`, naming what to use instead; release builds say nothing and pay one flag read.
+ * Props and options this package dropped, refused loudly. A dropped prop or option that an app still passes would
+ * otherwise be ignored without a word, so a development build reports each one scripts/unsupported-names.json marks as
+ * reported, once per type and name, with `console.error` naming what to use instead; release builds say nothing and
+ * pay one flag read. An unlisted name stays silent.
  *
  *   reportUnsupportedNames('NativeDragSnapProps', props);   // where the package reads a value of that type
  *   reportUnsupportedValues('AppHeaderCoreProps', props);   // a member's value the type does not take
@@ -79,14 +80,17 @@ export function reportUnsupportedValues(type: string, value: unknown): void {
   }
 }
 
-/** Reports a call form `method` does not take (`Type.method`), once, in development; `instead` says the form it takes. */
+/**
+ * Reports a call form outside `method`'s types (`Type.method`), once, in development: the method still runs it.
+ * `instead` says the form its types carry.
+ */
 export function reportUnsupportedCall(method: string, instead: string): void {
   if (!reportsNow()) {
     return;
   }
   report(
     `call:${method}`,
-    `Astryx: ${method} takes no such arguments. ${instead}`,
+    `Astryx: ${method} was called in a form its types do not carry; it still works. ${instead}`,
   );
 }
 
