@@ -142,7 +142,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Avoid showing more than 8 series in a chart. Beyond that they\'re hard to tell apart. To show more data, filter it, split it into several charts, or group the long tail into "Other". When grouping the long tail into "Other", label it with its contents, such as "Other (14 products)", and never put a series in it that the title or summary mentions.',
+          text: 'To decide how many series a chart can show, see **How many series** (see {@link generic:choose-a-chart}). When you group the long tail into "Other", label it with its contents, such as "Other (14 products)", and never put a series in it that the title or summary mentions.',
         },
         {
           type: 'prose',
