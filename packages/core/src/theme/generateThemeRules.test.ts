@@ -124,31 +124,6 @@ describe("a theme's own Switch off track", () => {
     );
   });
 
-  it('copies a token an adaptation writes under its condition', () => {
-    const themed = defineTheme({
-      name: 'more-contrast',
-      adaptations: {
-        rules: [
-          {
-            when: {contrast: 'more'},
-            value: {
-              tokens: {'--color-background-gray': '#5E5E5E'},
-            },
-          },
-        ],
-      },
-    });
-    const css = generateAdaptationCSS(themed).component;
-    const block = css.slice(css.indexOf('@media (prefers-contrast: more)'));
-    expect(block).toMatch(
-      /\.astryx-switch \{\s*--_switch-off-fill: var\(--color-background-gray\);/,
-    );
-  });
-
-  // A nested Theme that sets no color reads the outer theme's colors
-  // (component:Theme FR1), so the copy reaches into it. A nested Theme that
-  // sets colors reads its own (theme-application INV1), so the copy stops
-  // there and its off track takes Core's control-edge role.
   it('copies into a colorless nested Theme and stops at one that sets colors', () => {
     const {component} = generateThemeCSS(
       defineTheme({

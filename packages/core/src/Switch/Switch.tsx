@@ -290,7 +290,8 @@ const labelWrapperSizeStyles = stylex.create({
   },
 });
 
-// The off track's fill. A theme that writes --color-background-gray sets
+// The off track's fill. A theme that writes --color-background-gray in its
+// tokens, on the switch target, in an adaptation, or in onDark or onLight sets
 // --_switch-off-fill to it (generateThemeRules); otherwise the control-edge
 // role.
 const OFF_FILL = `var(--_switch-off-fill, ${colorVars['--color-border-control']})`;
@@ -542,10 +543,8 @@ const styles = stylex.create({
     },
   },
   // State-dependent colors with ancestor hover behavior. The off track is the
-  // control's only shape. A theme sets its fill through --color-background-gray,
-  // which the theme pipeline copies to --_switch-off-fill. Without a theme it
-  // takes the control-edge role, which reaches 3:1 against the page and the
-  // thumb in Core's defaults (WCAG 1.4.11).
+  // control's only shape, so by default it takes the control-edge role, which
+  // reaches 3:1 against the page and the thumb (WCAG 1.4.11).
   trackOff: {
     backgroundColor: {
       default: OFF_FILL,

@@ -1004,11 +1004,10 @@ function writesBackgroundGray(source: {
 
 /**
  * Core's off Switch track takes the control-edge role. Where a theme source
- * writes --color-background-gray, this rule on the Switch itself gives the
- * track that gray instead, under the source's own condition (a media
- * surface, or the media query around it). The caller bounds it at a Theme
- * that sets colors (themeColorsScope): a nested Theme that sets none reads
- * this theme's colors, and one that sets colors reads its own.
+ * writes the gray, this rule gives the track that gray. It applies under the
+ * source's own condition: a media surface, or the media query around it. The
+ * caller bounds it at a Theme that sets colors. A nested Theme that sets none
+ * reads this theme's colors, and one that sets colors reads its own.
  */
 function switchOffFillCopy(surface?: MediaSurface): string {
   const target = surface
@@ -2627,7 +2626,10 @@ function overlappingRuleBlocks(
 }
 
 /**
- * Generate CSS for on-media token and component overrides.
+ * Generate CSS for on-media token and component overrides, and the Switch
+ * off-fill copies (switchOffFillCopy) of the theme root and its onDark and
+ * onLight surfaces. Those copies lead the output, in a block bounded at a
+ * Theme that sets colors.
  *
  * Emitted in an unbounded @scope (no `to` limit) so the rules can reach
  * [data-astryx-media] elements. Parent theme component overrides flow through
