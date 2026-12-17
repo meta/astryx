@@ -7,6 +7,10 @@
 # with default settings, regardless of whether the data is actually stale.
 * text=auto eol=lf
 
+# The React Native app shell's Windows Gradle wrapper keeps the CRLF endings Gradle ships it with (its
+# templates/UPSTREAM.json fingerprint is of that file).
+packages/react-native/platform/shell/templates/android/gradlew.bat text eol=crlf
+
 # Vendored shadcn components — treat as binary (no diffs, no linguist stats)
 internal/vibe-tests/.baseline/components/ui/** linguist-generated=true binary
 
