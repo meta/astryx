@@ -10,6 +10,8 @@ import {
   referenceLine,
   useChartColors,
 } from '@astryxdesign/charts';
+import {VStack} from '@astryxdesign/core/Layout';
+import {Text} from '@astryxdesign/core/Text';
 
 export const initialOrders = [
   {time: '9:00', orders: 33},
@@ -22,7 +24,12 @@ export const initialOrders = [
 export default function LiveOrders({
   data = initialOrders,
   selectedTime = '9:00',
-}: {data?: typeof initialOrders; selectedTime?: string} = {}) {
+  status = '',
+}: {
+  data?: typeof initialOrders;
+  selectedTime?: string;
+  status?: string;
+} = {}) {
   const {neutral} = useChartColors().semantic;
   const series = [line('orders', {label: 'Orders', dots: true})];
   if (data.some(row => row.time === selectedTime)) {
@@ -37,21 +44,27 @@ export default function LiveOrders({
       : 'West · Simulated order counts';
 
   return (
-    <Chart
-      title="Recent orders"
-      subtitle={subtitle}
-      data={data}
-      xKey="time"
-      yDomain={[0, 60]}
-      height={185}
-      grid={<ChartGrid horizontal />}
-      axes={
-        <>
-          <ChartAxis position="left" />
-          <ChartAxis position="bottom" />
-        </>
-      }
-      series={series}
-    />
+    <VStack gap={status ? 3 : 0}>
+      <Chart
+        title="Recent orders"
+        subtitle={subtitle}
+        data={data}
+        xKey="time"
+        yDomain={[0, 60]}
+        height={185}
+        grid={<ChartGrid horizontal />}
+        axes={
+          <>
+            <ChartAxis position="left" />
+            <ChartAxis position="bottom" />
+          </>
+        }
+        series={series}
+      />
+      {/* Stays mounted, so screen readers hear each new status. */}
+      <Text as="div" role="status" type="supporting">
+        {status}
+      </Text>
+    </VStack>
   );
 }
