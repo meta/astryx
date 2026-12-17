@@ -27,7 +27,7 @@ internal class AstryxIconsWork(private val host: AstryxModuleHost) : AstryxIcons
   override fun cacheInfo(): AstryxIconsSeamCacheInfo = AstryxIconsSeamCacheInfo(count = AstryxIconCache.count.toDouble())
 
   override fun prefetch(request: AstryxIconsSeamPrefetchRequest, promise: AstryxSeamPromise<AstryxIconsSeamPrefetchResult>) {
-    // The app's runtime only: a project's runtime never borrows the app's client. Its icon views still draw local
+    // The app's runtime only: a namespaced runtime never borrows the app's client. Its icon views still draw local
     // masks; remote ones load as each view asks.
     if (!host.isApp) {
       promise.resolve(AstryxIconsSeamPrefetchResult("not-allowed", 0.0, 0.0, "not-allowed", "Icon prefetch runs in the app's runtime only."))

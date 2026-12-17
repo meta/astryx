@@ -16,7 +16,7 @@
 // - every theme, the library's addition names (LIBRARY ADDITION; ./icon-additions.mjs): the Lucide component each entry
 //   names, rendered like a theme registry entry (react-dom/server, lucide-react as the app's lockfile resolves, the
 //   registries' element props), unless the theme's own registry already draws that name.
-// Build time only: the theme packages and lucide-react are devDependencies of the doc app (react-dom is @astryxdesign/core's peer). The PNG masks
+// Build time only: the theme packages and lucide-react are devDependencies of the example app (react-dom is @astryxdesign/core's peer). The PNG masks
 // of the first releases (rasterised here with resvg) are gone: icons are vectors drawn by the platform's vector view.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,7 +37,7 @@ const NEUTRAL_NOTICES = ['LICENSE.lucide-react', 'LICENSE.astryx'];
 const ICON_NAMES = path.join(PACKAGE_ROOT, 'src/icons/generated/builtinIconNames.ts');
 export const ADDITION_NAMES = path.join(PACKAGE_ROOT, 'src/icons/generated/additionIconNames.ts');
 
-// The doc app's install when the repository has one; otherwise this package's own development dependencies.
+// The example app's install when the repository has one; otherwise this package's own development dependencies.
 const appRequire = createRequire(path.join(docAppFolder(REPO_ROOT) ? path.join(REPO_ROOT, docAppFolder(REPO_ROOT)) : PACKAGE_ROOT, 'package.json'));
 
 function packageRoot(name) {

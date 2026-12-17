@@ -279,7 +279,8 @@ test('bare plugin line: options from package.json astryx; the shell block fills 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-bare-plugin-'));
   try {
     const shell = {name: 'Fixture', displayName: 'Fixture App', ios: {bundleIdentifier: 'org.example.fixture', entitlements: {'com.apple.developer.associated-domains': ['applinks:example.org']}}, android: {applicationId: 'org.example.fixture'}};
-    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'fixture', astryx: {capabilities: ['controls'], shell, preview: {}}}));
+    const astryx = {capabilities: ['controls'], shell};
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'fixture', astryx}));
     assert.deepEqual(packageOptions(root), {capabilities: ['controls']});
     assert.equal(packageOptions(path.join(root, 'nope')), null);
     const stub = path.join(root, 'node_modules', '@expo', 'config-plugins');

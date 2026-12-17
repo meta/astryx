@@ -9,11 +9,11 @@
  * Stability: lab.
  *
  * Namespaces: every call works in the calling runtime's namespace, decided natively, never by JavaScript — the app's
- * own runtime is `app`; a project run by Astryx Preview's host (iOS) is `preview-<hash of its bundle URL's origin and
+ * own runtime is `app`; a project run by an embedder (iOS) is `ns-<hash of its bundle URL's origin and
  * path>`, so projects cannot read each other's data or the app's. Values are strings (the wrapper offers JSON helpers).
  *
- * What it carries: The first release; `clearProjectData` (the app's runtime only: removes everything one Preview
- * project stored); `clearProjectData` also removes the project's client certificates (keys,
+ * What it carries: The first release; `clearProjectData` (the app's runtime only: removes everything one namespaced
+ * runtime stored); `clearProjectData` also removes the project's client certificates (keys,
  * certificates, host bindings); 0.1, no bump — `ProjectDataResult.isWebDataCleared`, an optional result key (whether
  * the project's web view data went too; a binary before it leaves the key out); since the validation fix (no new
  * revision) an empty key is `invalid-key` on both platforms, as in AstryxSecureStorage. Every method is optional (R3),
@@ -65,7 +65,7 @@ export type StorageKeysResult = {
 
 export type StorageInfoResult = {
   status: string;
-  /** `app`, or `preview-<hash>` for a Preview project's runtime. */
+  /** `app`, or `ns-<hash>` for a namespaced runtime. */
   namespace: string;
   /** The keys stored (the `.key` files). */
   keyCount: number;
@@ -82,14 +82,14 @@ export type StorageInfoResult = {
 };
 
 export type ProjectDataRequest = {
-  /** The project's bundle URL (as the project host loads it). */
+  /** The project's bundle URL (as the embedder loads it). */
   bundleUrl: string;
 };
 
 export type ProjectDataResult = {
   /** `ok` or `error`. */
   status: string;
-  /** The namespace that was cleared (`preview-…`). */
+  /** The namespace that was cleared (`ns-…`). */
   namespace: string;
   /**
    * For `ok` (0.1, an optional result key: a binary built before it leaves it out): whether the project's web view data
@@ -98,7 +98,7 @@ export type ProjectDataResult = {
    */
   isWebDataCleared?: boolean;
   /**
-   * For `error`: `not-allowed` (called from a Preview project, or the URL is the app's own bundle — both natives also
+   * For `error`: `not-allowed` (called from a namespaced runtime, or the URL is the app's own bundle — both natives also
    * answer it for something that is not a URL, which JavaScript refuses first as `invalid-url`) or `error`. Neither
    * platform answers `unavailable`.
    */
@@ -117,9 +117,9 @@ export interface Spec extends TurboModule {
   clear?(request: StorageListRequest): Promise<StorageWriteResult>;
   getInfo?(request: StorageInfoRequest): Promise<StorageInfoResult>;
   /**
-   * The app's runtime only: removes everything a Preview project stored — its AstryxStorage values, AstryxSecureStorage
-   * secrets, AstryxFiles cache, cookies, HTTP cache, web view data and client certificates. The Preview
-   * host calls it when a project is removed.
+   * The app's runtime only: removes everything a namespaced runtime stored — its AstryxStorage values, AstryxSecureStorage
+   * secrets, AstryxFiles cache, cookies, HTTP cache, web view data and client certificates. The
+   * embedder calls it when it removes a namespace.
    */
   clearProjectData?(request: ProjectDataRequest): Promise<ProjectDataResult>;
 }

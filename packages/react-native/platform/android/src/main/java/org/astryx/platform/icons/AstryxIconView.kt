@@ -5,8 +5,8 @@
 // Engine-neutral: this file names no React Native type (React Native's view manager is AstryxIconViewManager.kt).
 // The mask is tinted with `tintColor` (SRC_IN: the PNG's alpha is the shape), fitted inside the view (aspect fit, as
 // `<Image resizeMode="contain">`), and flipped for `mirrored`.
-// Preview boundary (AstryxIconSource): the engine that creates the view decides which remote and file masks it may draw
-// ([mayLoadSource]; React Native's manager asks the view's runtime: a Preview project's draws local masks only — drawable
+// Project boundary (AstryxIconSource): the engine that creates the view decides which remote and file masks it may draw
+// ([mayLoadSource]; React Native's manager asks the view's runtime: a namespaced runtime's draws local masks only — drawable
 // names, file, asset:/ and data: URIs). A refused mask draws nothing and is logged once per process: no request leaves
 // through an icon (a project under `network: block` included), and the app's cached masks are not served to a project.
 // The app's runtime keeps every source, Metro's development assets included. With no decision (another engine), bundled
@@ -82,7 +82,7 @@ public class AstryxIconView(context: Context) : AppCompatImageView(context) {
   /**
    * Engine hook: whether a remote (http/https) or file mask may draw, asked with the mask's URI on the main thread before
    * the cache is. The engine that creates the view sets it once: React Native's manager answers from the view's runtime (a
-   * Preview project's draws only files it may read, never a remote mask). Null (the default): no remote or file mask
+   * Namespaced runtime's draws only files it may read, never a remote mask). Null (the default): no remote or file mask
    * draws, only bundled and `data:` masks.
    */
   public var mayLoadSource: ((String) -> Boolean)? = null
@@ -110,7 +110,7 @@ public class AstryxIconView(context: Context) : AppCompatImageView(context) {
     if (!mayLoad(next)) {
       setImageDrawable(null)
       if (remoteRefusalLogged.compareAndSet(false, true)) {
-        Log.e(TAG, "a Preview project's icon view draws only masks it may read (no remote mask, no file outside the project's); ${LogRedaction.url(next)} (and any later) draws nothing")
+        Log.e(TAG, "a namespaced runtime's icon view draws only masks it may read (no remote mask, no file outside the project's); ${LogRedaction.url(next)} (and any later) draws nothing")
       }
       return
     }

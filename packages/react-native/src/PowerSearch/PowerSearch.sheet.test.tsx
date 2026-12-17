@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * PowerSearch's sheet presentation (core main d34fe915, PowerSearch FR10–FR21, DEC-3, DEC-4, DEC-7). These tests check
+ * PowerSearch's sheet presentation (core's PowerSearchBottomSheet, PowerSearch FR10–FR21, DEC-3, DEC-4, DEC-7). These tests check
  * what the view tree sets (the trigger, the sheet's props, its pages, rows, footer, confirmations, names, focus and
  * announcement calls) and what onChange receives; not what VoiceOver or TalkBack read, what a device draws, or how a real
  * sheet moves. The test window (750 × 1334) is compact, so 'adaptive' answers the sheet.

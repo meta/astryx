@@ -58,7 +58,11 @@ const PLATFORM_OWNED_KEYS = new Set([
 /** Core's launch keys (read by AstryxSceneDelegate); the manifest sets them through `entry` and `launchModule(s)`. */
 const SHELL_KEYS_IOS = ['AstryxLaunchModule', 'AstryxLaunchModules', 'AstryxLaunchModuleArguments', 'AstryxBundleRoot', 'AstryxMetroPort', 'AstryxBackup', 'AstryxHTTPCache', 'AstryxLaunchFonts'];
 /** The `<application>` meta-data names the platform reads from an app's manifest (its process-start hooks' opt-outs). */
-const DECLARED_META_DATA = ['org.astryx.platform.cleartextPolicy', 'org.astryx.platform.fontScale', 'org.astryx.platform.imagePipeline', 'org.astryx.platform.preview.imagePipeline'];
+const DECLARED_META_DATA = [
+  'org.astryx.platform.cleartextPolicy',
+  'org.astryx.platform.fontScale',
+  'org.astryx.platform.imagePipeline',
+];
 /** The meta-data names the generator writes (the launch keys, read by AstryxReactActivity; the HTTP cache policy, by AstryxPlatformInitializer). */
 const SHELL_META_DATA = ['org.astryx.platform.launchModule', 'org.astryx.platform.launchModules', 'org.astryx.platform.launchModuleExtras', 'org.astryx.platform.bundleRoot', 'org.astryx.platform.httpCache'];
 
@@ -484,66 +488,6 @@ function findAppRoot(from) {
  * capability list, permissions, web and Android options; the generated shell's AstryxSceneDelegate and AstryxAppDelegate
  * make the registered claim themselves), `shell` the normalized shell block with `profiles` applied.
  */
-/**
- * The keys of `astryx.preview`, the block a project that runs inside the host app's Preview may carry beside `shell`
- * (all optional): what the CLI's `preview` verb reads to serve it (`module`, `name`, `port`, `entry`) and what the
- * host app hands the host prelude it evaluates in the project's runtime (`requires`, `ignoreHostCheck`, `fonts`; the
- * prelude's `sanitizePreludeOptions` reads those three and nothing else) or its Preview route (`launch`: the project's
- * colour behind it until its first frame). Neither the shell generator nor the config plugin acts on it; it is checked
- * here so a typo fails at `shell` time with the keys named.
- */
-const PREVIEW_KEYS = ['module', 'name', 'port', 'entry', 'requires', 'ignoreHostCheck', 'fonts', 'launch'];
-/** `astryx.preview.launch`: what the host app's Preview shows behind the project until its first frame. */
-const LAUNCH_KEYS = ['backgroundColor'];
-const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
-/** A font table as the prelude takes it: family → weight (`100`…`900`) → the PostScript name registered for it. */
-const FONT_WEIGHT = /^[1-9]00$/;
-
-function checkStringList(value, where) {
-  if (!Array.isArray(value) || value.some(item => typeof item !== 'string' || item.length === 0)) fail(`${where} must be an array of non-empty strings`);
-  return [...new Set(value)];
-}
-
-/** `astryx.preview`, checked (a missing block is null: a project need not carry one). */
-function normalizePreview(raw) {
-  if (raw === undefined || raw === null) return null;
-  if (!isObject(raw)) fail('astryx.preview must be an object');
-  unknownKeys(raw, PREVIEW_KEYS, 'astryx.preview');
-  const out = {};
-  if (raw.module !== undefined) out.module = checkString(raw.module, 'astryx.preview.module', IDENTIFIER, 'an AppRegistry module name');
-  if (raw.name !== undefined) out.name = checkDisplayName(raw.name, 'astryx.preview.name');
-  if (raw.entry !== undefined) out.entry = checkString(raw.entry, 'astryx.preview.entry', /^[\w./-]+$/, 'an entry file such as "index.js"');
-  if (raw.port !== undefined) {
-    if (!Number.isInteger(raw.port) || raw.port < 1 || raw.port > 65535) fail('astryx.preview.port must be an integer from 1 to 65535');
-    out.port = raw.port;
-  }
-  if (raw.requires !== undefined) out.requires = checkStringList(raw.requires, 'astryx.preview.requires');
-  if (raw.ignoreHostCheck !== undefined) {
-    if (typeof raw.ignoreHostCheck !== 'boolean') fail('astryx.preview.ignoreHostCheck must be true or false');
-    out.ignoreHostCheck = raw.ignoreHostCheck;
-  }
-  if (raw.fonts !== undefined) {
-    if (!isObject(raw.fonts)) fail('astryx.preview.fonts must be an object: family → weight → PostScript name');
-    for (const [family, faces] of Object.entries(raw.fonts)) {
-      if (!isObject(faces)) fail(`astryx.preview.fonts.${family} must be an object: weight → PostScript name`);
-      for (const [weight, name] of Object.entries(faces)) {
-        if (!FONT_WEIGHT.test(weight) || typeof name !== 'string' || name.length === 0) fail(`astryx.preview.fonts.${family}.${weight} must be a weight (100…900) with a PostScript name`);
-      }
-    }
-    out.fonts = raw.fonts;
-  }
-  if (raw.launch !== undefined) {
-    if (!isObject(raw.launch)) fail('astryx.preview.launch must be an object ({backgroundColor})');
-    unknownKeys(raw.launch, LAUNCH_KEYS, 'astryx.preview.launch');
-    const launch = {};
-    if (raw.launch.backgroundColor !== undefined) {
-      if (typeof raw.launch.backgroundColor !== 'string' || !HEX_COLOR.test(raw.launch.backgroundColor)) fail('astryx.preview.launch.backgroundColor must be a hex colour (#rgb, #rrggbb or #rrggbbaa)');
-      launch.backgroundColor = raw.launch.backgroundColor.toLowerCase();
-    }
-    out.launch = launch;
-  }
-  return out;
-}
 
 
 /** The warnings for an app's `astryx` block that are not errors. */
@@ -577,23 +521,20 @@ function readManifest(appRoot, {profiles = []} = {}) {
   if (!isObject(json.astryx) || json.astryx.shell === undefined) fail(`${file} has no astryx.shell block. The least the generator needs:\n${MINIMAL_SHELL}\n(name: the Xcode project and Gradle root project; the rest — displayName, version, links, fonts, localizations, profiles — has defaults; the platform README's "Generated app shells" lists every key)`);
   const {
     shell: rawShell,
-    preview: rawPreview,
     ...rawPlugin
   } = json.astryx;
   // The plugin's options, checked by the plugin (unknown keys, capability names, usage strings, web and Android).
   const pluginOptions = rawPlugin;
   const pluginNormalized = plugin.normalize(pluginOptions);
   const shell = normalizeShell(rawShell, {profiles, capabilities: pluginNormalized.capabilities, options: pluginNormalized});
-  const preview = normalizePreview(rawPreview);
   return {
     appRoot,
     packageName: typeof json.name === 'string' ? json.name : null,
     pluginOptions,
     plugin: pluginNormalized,
     shell,
-    preview,
     warnings: manifestWarnings(json.astryx),
   };
 }
 
-module.exports = {SHELL_REVISION, readManifest, selectedProfiles, PROFILE_ENV, normalizeShell, normalizePreview, manifestWarnings, findAppRoot, profileOnlyKeys, SHELL_KEYS, PREVIEW_KEYS, PROFILE_KEYS, ORIENTATIONS, DEVICES, BACKUPS, HTTP_CACHES, DECLARED_META_DATA, SHELL_META_DATA, SHELL_KEYS_IOS};
+module.exports = {SHELL_REVISION, readManifest, selectedProfiles, PROFILE_ENV, normalizeShell, manifestWarnings, findAppRoot, profileOnlyKeys, SHELL_KEYS, PROFILE_KEYS, ORIENTATIONS, DEVICES, BACKUPS, HTTP_CACHES, DECLARED_META_DATA, SHELL_META_DATA, SHELL_KEYS_IOS};

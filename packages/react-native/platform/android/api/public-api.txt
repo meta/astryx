@@ -1192,7 +1192,7 @@ fun org.astryx.platform.gestures.AstryxZoomPagerManager.setViewportWidth  # `@Re
 fun org.astryx.platform.gestures.AstryxZoomPagerManager.setZoomMax  # `@ReactProp` setter React Native finds by reflection on `AstryxZoomPagerManager`
 fun org.astryx.platform.gestures.AstryxZoomPagerManager.setZoomMs  # `@ReactProp` setter React Native finds by reflection on `AstryxZoomPagerManager`
 fun org.astryx.platform.images.AstryxImagePipeline.config  # host install hook: the Fresco configuration with the project guard
-fun org.astryx.platform.images.AstryxImagePipeline.setUp  # host install hook: sets the pipeline up once per process (AstryxReactApplication.onCreate; the Preview initializer)
+fun org.astryx.platform.images.AstryxImagePipeline.setUp  # host install hook: sets the pipeline up once per process (AstryxReactApplication.onCreate; the embedder's initializer)
 fun org.astryx.platform.images.AstryxImagePipeline.setsUp  # host install hook: the manifest meta-data opt-out rule (tests, the initializer)
 fun org.astryx.platform.keyboard.AstryxKeyboardDockManager.setBottomInset  # `@ReactProp` setter React Native finds by reflection on `AstryxKeyboardDockManager`
 fun org.astryx.platform.keyboard.AstryxKeyboardDockManager.setFollowsKeyboard  # `@ReactProp` setter React Native finds by reflection on `AstryxKeyboardDockManager`
@@ -1221,7 +1221,7 @@ fun org.astryx.platform.selectableText.AstryxSelectableTextManager.setSelectionC
 fun org.astryx.platform.vector.AstryxVectorViewManager.setScene  # `@ReactProp` setter React Native finds by reflection on `AstryxVectorViewManager`
 fun org.astryx.platform.web.AstryxWebView.drop  # the web view's end: React Native's manager calls it from onDropViewInstance, another engine when it removes the view for good
 interface org.astryx.platform.AstryxPlatformRegistry.Registration  # registry seam type: undoes one registration
-interface org.astryx.platform.CapabilityPolicy  # registry seam type: the Preview boundary's policy an app may register instead of the package's
+interface org.astryx.platform.CapabilityPolicy  # registry seam type: the project boundary's policy an app may register instead of the package's
 interface org.astryx.platform.ClientCertificateProvider  # registry seam type: the client certificate a namespace presents to a host
 interface org.astryx.platform.ExternalLinkHandler  # registry seam type: opens a link outside the app behind the project's Linking gate
 interface org.astryx.platform.NamespaceClearer  # registry seam type: clears one namespace's data in a package's stores
@@ -2064,7 +2064,7 @@ val org.astryx.platform.seam.AstryxWebViewSeamWebSessionCookie.path  # native se
 val org.astryx.platform.seam.AstryxWebViewSeamWebSessionCookie.value  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxZoomPagerSeamDecelerationRate.wire  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.selectableText.AstryxSelectableText.host  # the selectable text's seam host (AstryxSelectableTextHost): how another engine binds the React-free view
-var org.astryx.platform.icons.AstryxIconView.mayLoadSource  # engine hook: which remote and file masks the view may draw (the creating engine's Preview rule); null draws bundled and data: masks only
+var org.astryx.platform.icons.AstryxIconView.mayLoadSource  # engine hook: which remote and file masks the view may draw (the creating engine's project rule); null draws bundled and data: masks only
 var org.astryx.platform.icons.AstryxIconView.Companion.httpClientFactory  # engine hook: the HTTP client remote masks load through (React Native sets its OkHttp provider)
 val org.astryx.platform.icons.AstryxIconView.host  # the view's native seam (`AstryxIconViewHost`): what an engine writes props to
 val org.astryx.platform.app.AstryxAppLifecycle.META_DATA  # the manifest meta-data name of the opt-out
@@ -2072,7 +2072,7 @@ val org.astryx.platform.images.AstryxImagePipeline.META_DATA  # the manifest met
 val org.astryx.platform.navigation.AstryxNavigationEngine.currentActivity  # member of the engine interface the navigation hosts take: the activity the engine's views are shown in
 val org.astryx.platform.navigation.AstryxNavigationEngine.runtime  # member of the engine interface the navigation hosts take: the runtime the back order compares
 val org.astryx.platform.network.AstryxCleartextPolicy.interceptor  # host install hook: the OkHttp interceptor an app adds to its own clients
-var org.astryx.platform.pdf.AstryxPdfView.mayOpen  # engine hook: which sources the view may open (the creating engine's Preview rule); null opens what the app may read
+var org.astryx.platform.pdf.AstryxPdfView.mayOpen  # engine hook: which sources the view may open (the creating engine's project rule); null opens what the app may read
 var org.astryx.platform.pdf.AstryxPdfView.documentLabel  # engine hook: TalkBack's name for the document (React Native passes accessibilityLabel)
 val org.astryx.platform.pdf.AstryxPdfView.seamHost  # the view's engine-neutral seam host (org.astryx.platform.seam.AstryxPdfViewHost): another engine that creates the view sets its event sink, props and commands through it
 val org.astryx.platform.storage.AstryxFilesModule.seam  # the module's engine-neutral seam (org.astryx.platform.seam.AstryxFilesModule): another engine in the same runtime calls the file cache, downloads, bundled assets and exports through it

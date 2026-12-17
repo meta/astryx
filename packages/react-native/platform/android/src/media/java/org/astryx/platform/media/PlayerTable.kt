@@ -2,9 +2,9 @@
 
 // Lab code: not a support claim. The open players of every runtime's AstryxAudioModule, by id and by the module
 // (runtime) that owns each: the Android twin of AstryxAudioRegistry's player index. One
-// module exists per runtime (the app's, and one per project Astryx Preview runs) but the table AstryxVideoView reads is
+// module exists per runtime (the app's, and one per project an embedder runs) but the table AstryxVideoView reads is
 // one per process, so it is keyed by owner as well as id: an id another live runtime holds is refused, never shadowed
-// (the first registration stays), and a runtime's close or teardown removes only its own entries — a Preview project
+// (the first registration stays), and a runtime's close or teardown removes only its own entries — a namespaced runtime
 // that reuses or forges the app's id can neither re-point the app's video view to its player nor blank it. A view
 // resolves a player through its own runtime ([playerFor] with the owner test): a project's video view naming the app's
 // player id gets nothing, never the app's picture. Pure logic, main thread only; JVM-tested (src/media/test).
@@ -23,7 +23,7 @@ internal class PlayerTable<P : Any, O : Any> {
 
   /**
    * The open player named `id` when `ownedBy` accepts the runtime that opened it, else null: the one lookup a view uses,
-   * so another runtime's player under that id (the app's, from a Preview project) is never attached.
+   * so another runtime's player under that id (the app's, from a namespaced runtime) is never attached.
    */
   fun playerFor(id: String, ownedBy: (O) -> Boolean): P? = entries[id]?.takeIf { ownedBy(it.owner) }?.player
 

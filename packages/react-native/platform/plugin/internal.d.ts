@@ -44,11 +44,6 @@ export function applyAndroidManifest<Manifest>(
   options?: Options,
   context?: Context,
 ): Manifest;
-export function androidWarnings(
-  manifest: unknown,
-  options?: Options,
-  context?: Context,
-): string[];
 export function extensionNotices(
   options?: Options,
   context?: Context,

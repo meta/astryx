@@ -8,7 +8,7 @@
 // edge-to-edge flags), where this library cannot see them; a compile-checked line each beats a lookup by name. The
 // plain-http rule is not here (core's process-start initializer, AstryxPlatformInitializer, sets it up before onCreate);
 // the app's image pipeline is: `AstryxImagePipeline.setUp` from core (AstryxShellHooks.applicationCreated, shared with the app-lifecycle host) after React Native's native code is loaded, so an
-// app's MainApplication imports no Preview code (with the Preview capability its initializer has run the same set-up
+// app's MainApplication imports no embedder code (with the embedder capability its initializer has run the same set-up
 // already, and this call is a no-op).
 package org.astryx.platform.app
 

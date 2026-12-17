@@ -5,13 +5,13 @@
 // then checks
 //   - listAssets: the seeded ids newest first, with their sizes and dates, paged by the cursor (a page of 2 then the next);
 //   - albums: an album of two of them is listed with its title, kind and count and pages alone; asset info names the file;
-//   - a Preview project's runtime gets `not-allowed`;
+//   - a namespaced runtime gets `not-allowed`;
 //   - the thumbnail view: mounted in a window with a seeded id, it draws that picture (its pixels are the seeded colour)
 //     and reports onThumbnailLoad;
 //   - exportAssets: a JPEG bounded by maxPixels and the original, both files in the runtime's AstryxFiles cache, an unknown
 //     id failing `missing` without failing the rest; cancelExport answering `not-found` for an id with nothing running.
-// Hosted (PhotoKit needs an app process). The host app must already have full photo access: on a fresh simulator grant
-// it first (`xcrun simctl privacy <udid> grant photos <the host app's bundle id>`); without it the test is skipped, never
+// Hosted (PhotoKit needs an app process). The test host must already have full photo access: on a fresh simulator grant
+// it first (`xcrun simctl privacy <udid> grant photos <the test host's bundle id>`); without it the test is skipped, never
 // passed. Seeded pictures stay in the simulator's library (deleting asks the person). Simulator evidence only.
 #import <XCTest/XCTest.h>
 #import <React/RCTBridgeModule.h>
@@ -82,7 +82,7 @@ static UIImage *AstryxSolidImage(UIColor *color, CGSize size)
     status = done ? answered : [PHPhotoLibrary authorizationStatusForAccessLevel:PHAccessLevelReadWrite];
   }
   if (status != PHAuthorizationStatusAuthorized) {
-    XCTSkip(@"The host app has no full photo access (PHAuthorizationStatus %ld): grant it with `xcrun simctl privacy <udid> grant photos <host bundle id>` and run again", (long)status);
+    XCTSkip(@"The test host has no full photo access (PHAuthorizationStatus %ld): grant it with `xcrun simctl privacy <udid> grant photos <host bundle id>` and run again", (long)status);
   }
   // Dated after anything a person could have taken, later each run: the seeded three are the newest in the library.
   // A thousand seconds per second of wall time: each run's three (0, 60, 120 s apart) sort above every earlier run's.
@@ -264,9 +264,9 @@ static UIImage *AstryxSolidImage(UIColor *color, CGSize size)
   [module invalidate];
 }
 
-- (void)testAPreviewProjectIsNotAllowed
+- (void)testANamespacedRuntimeIsNotAllowed
 {
-  AstryxPhotoLibrary *module = [self moduleInNamespace:@"preview-project-test"];
+  AstryxPhotoLibrary *module = [self moduleInNamespace:@"ns-project-test"];
   NSDictionary *answer = [self list:module cursor:@"" pageSize:2];
   XCTAssertEqualObjects(answer[@"status"], @"error");
   XCTAssertEqualObjects(answer[@"reason"], @"not-allowed");

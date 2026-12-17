@@ -36,7 +36,7 @@ internal object ModuleSources {
           .sortedBy { it.relativeTo(moduleDir).path }
 
   /** The `Platforms:` header of a spec (`Platforms: iOS, Android.`): the platform names, lower-cased. */
-  /** A test-only native piece (the header's `Stability: dev-only`, contracts.json `devOnly`): never in a Preview table. */
+  /** A test-only native piece (the header's `Stability: dev-only`, contracts.json `devOnly`): never in a project table. */
   fun isDevOnly(spec: File): Boolean = Regex("""Stability:\s*dev-only\b""").containsMatchIn(spec.readText())
 
   fun platformsOf(spec: File): Set<String> {

@@ -407,7 +407,7 @@ static Props::Shared AstryxModalTestProps(bool visible, ModalHostViewAnimationTy
 
 - (void)testADeferredPresentationWhoseOwnerLeftMeanwhileIsDroppedAndTheOwnerHearsIt
 {
-  // Review dc2682a0: the project that asked (its boundary) goes away while the picker leaves; nothing comes up later
+  // The project that asked (its boundary) goes away while the picker leaves; nothing comes up later
   // over whatever is on screen, and the request fails instead of hanging.
   [self leavingPicker];
   UIViewController *next = [UIViewController new];

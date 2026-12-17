@@ -17,7 +17,7 @@ import {fail, type AstryxFailure, type AstryxViewReason} from './result';
 /** The failure an absent view reports: `not-linked` (with the opt-in named) when the app left its capability out, else `no-native-view`. */
 export function absentViewFailure<R extends string>(
   what: string,
-  capability?: AstryxCapabilityName | 'preview',
+  capability?: AstryxCapabilityName,
 ): AstryxFailure<R | AstryxViewReason> {
   if (
     capability !== undefined &&
@@ -56,7 +56,7 @@ export function useReportNoNativeView<
     ((failure: AstryxFailure<R | AstryxViewReason> & X) => void) | undefined,
   what: string,
   extra?: X,
-  capability?: AstryxCapabilityName | 'preview',
+  capability?: AstryxCapabilityName,
 ): void {
   const reported = useRef(false);
   const latest = useRef({onError, extra});

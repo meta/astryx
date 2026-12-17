@@ -15,8 +15,7 @@
  * | `controls` | `…/controls` | `NativeButton`, `NativeTextField`, date pickers, swipe row, drag snap, zoom pager; Android Material 3 |
  *
  * Each module type lists a capability's whole entry (each `src/<capability>/index.ts` ends with `export default {…}
- * satisfies <X>CapabilityModule`, so these types are checked against the code); direct users import the subpath. The
- * Preview capability (`…/preview`) is not loaded through it: the library never renders a project host.
+ * satisfies <X>CapabilityModule`, so these types are checked against the code); direct users import the subpath.
  */
 import type React from 'react';
 import packages from './platform-packages.json';

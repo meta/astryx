@@ -126,7 +126,7 @@ internal class AstryxAudioRecorderWork(private val host: AstryxModuleHost) : Rec
   private fun permissionError(reason: String, message: String) = AstryxAudioRecorderSeamRecorderPermissionResult("error", "", hasMicrophone(), reason, message)
 
   private fun askPermission(ask: Boolean, promise: AstryxSeamPromise<AstryxAudioRecorderSeamRecorderPermissionResult>) {
-    if (isProjectRuntime()) return promise.resolve(permissionError("not-allowed", "A Preview project may not use the microphone"))
+    if (isProjectRuntime()) return promise.resolve(permissionError("not-allowed", "A namespaced runtime may not use the microphone"))
     if (!declared()) return promise.resolve(permissionError(NOT_DECLARED, "${Manifest.permission.RECORD_AUDIO} is not declared; opt the microphone capability in"))
     val current = state()
     if (!ask || current == "granted" || current == "blocked") return promise.resolve(permissionOk(current))
@@ -163,7 +163,7 @@ internal class AstryxAudioRecorderWork(private val host: AstryxModuleHost) : Rec
 
   private fun startRecording(request: AstryxAudioRecorderSeamRecorderStartRequest, promise: AstryxSeamPromise<AstryxAudioRecorderSeamRecorderStartResult>) {
     val (options, invalid) = RecorderOptions.parse(request.recordingId, request.format, request.sampleRate, request.channels, request.bitRate, request.levelIntervalMs)
-    if (isProjectRuntime()) return promise.resolve(startFailure("not-allowed", "A Preview project may not use the microphone"))
+    if (isProjectRuntime()) return promise.resolve(startFailure("not-allowed", "A namespaced runtime may not use the microphone"))
     if (options == null) return promise.resolve(startFailure("invalid-option", invalid ?: "Invalid option"))
     if (!declared()) return promise.resolve(startFailure(NOT_DECLARED, "${Manifest.permission.RECORD_AUDIO} is not declared; opt the microphone capability in"))
     if (!granted()) return promise.resolve(startFailure("not-granted", "The microphone permission is not granted"))

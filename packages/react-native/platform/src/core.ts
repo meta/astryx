@@ -4,7 +4,7 @@
  * The platform core: what the package root (`@astryxdesign/react-native`) re-exports (one package). `./storage` carries
  * the storage and files objects; ./index.ts aggregates all of it for the library's own imports. The platform package's
  * public surface (README, "Public surface"). Everything here is API: the root provider and the engine set the library
- * consumes, this package's own components (the camera, the PDF view, the project host, the touch shield), its objects
+ * consumes, this package's own components (the camera, the PDF view, the embedder, the touch shield), its objects
  * for direct use (storage, files, the file picker, image codes), the result vocabulary every call answers with, and the
  * capability probes.
  *

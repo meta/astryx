@@ -6,7 +6,7 @@
 // Bar items (`headerLeftItems`/`headerRightItems`: data with a stable `id`, both in visual order, leading → trailing):
 // real UIBarButtonItems — `kind` button (press → onBarItemPress {id}), menu (a UIMenu from the shared AstryxMenuBuilder;
 // a row → onMenuSelect {barItemId, menuItemId}), spacer (a fixed space: on iOS 26 it separates glass groups) and flexibleSpacer. An
-// item shows its icon (SF Symbol, Astryx glyph or image URI through core's icon cache and its Preview boundary,
+// item shows its icon (SF Symbol, Astryx glyph or image URI through core's icon cache and its project boundary,
 // AstryxNavigationIcon), else its title; `accessibilityLabel` names an icon-only item (the option type requires it for an
 // item without a label, and the router warns in development when one arrives without either). iOS 26: `prominent` (the prominent style), `badge` (a count when it
 // is all digits, else text) or `badgeIndicator` (a dot), `sharesBackground` (UIKit's default is YES; the router sends
@@ -669,7 +669,7 @@ static char AstryxChromeTintedBarKey;
   }
 }
 
-/** The screen's runtime namespace (a Preview project's), or nil for the app's. */
+/** The screen's runtime namespace (a namespaced runtime's), or nil for the app's. */
 - (NSString *)runtimeNamespace
 {
   return AstryxNavigationRuntimeNamespace(_view);

@@ -5,7 +5,7 @@
 # Release builds: the SAME Hermes tag React Native ships (same JSI ABI, same bytecode version) plus the patches in
 # patches/ next to this script, compiled with CMAKE_BUILD_TYPE=Release (-O3) + ThinLTO instead of React Native's
 # MinSizeRel (-Os). The one patch today, 0001-export-compilejs.patch, exports hermes::compileJS from hermesvm (the VM
-# already contains the compiler) for the Preview compile cache (platform/ios/preview/AstryxPreviewCompileCache.mm);
+# already contains the compiler) for an embedder's compile cache;
 # the checks below allow exactly those added exports and that one header difference. Everything else is
 # Hermes' own utils/build-apple-framework.sh recipe for React Native's Release flavour: debugger off, Intl on, Apple
 # framework, -gdwarf, the same platforms, architectures and deployment targets, the same tarball layout
@@ -55,6 +55,16 @@ while [[ $# -gt 0 ]]; do
     -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
     *) echo "error: unknown argument $1" >&2; exit 2 ;;
   esac
+done
+
+# The patches this engine needs (the checks below allow exactly their exports). A checkout without them (an ignore
+# rule that kept them out of the repository, a partial copy) would otherwise build a stock engine without a word.
+REQUIRED_PATCHES=(0001-export-compilejs.patch)
+for p in "${REQUIRED_PATCHES[@]}"; do
+  if [[ ! -f "$SCRIPT_DIR/patches/$p" ]]; then
+    echo "error: $SCRIPT_DIR/patches/$p is missing: the engine needs every patch in REQUIRED_PATCHES (is *.patch ignored, so it never reached this checkout?)" >&2
+    exit 2
+  fi
 done
 
 if [[ -z $TAG || -z $VERSION ]]; then
@@ -251,7 +261,7 @@ exports_of() { nm -gU "$1" | awk '{print $3}' | sort -u; }
 HBC=$("$DEST/destroot/bin/hermesc" -version | sed -n 's/.*HBC bytecode version: *\([0-9]*\).*/\1/p')
 check "hermesc reports HBC bytecode version ($HBC)" '[[ -n $HBC ]]'
 check "no build machine paths in the binaries" '! grep -rl -e "$SRC" -e "$WORK" -e "$BUILD_SRC" "$DEST/destroot/Library" "$DEST/destroot/bin" > /dev/null'
-# The patched export every slice must carry (the Preview compile cache looks this exact overload up at run time:
+# The patched export every slice must carry (an embedder's compile cache looks this exact overload up at run time:
 # compileJS(source, sourceURL, bytecode, optimize, emitAsyncBreakCheck, diagHandler, sourceMapBuf, debug)).
 COMPILEJS_SYMBOL='__ZN6hermes9compileJSERKNSt3__112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES8_RS6_bbPNS_17DiagnosticHandlerENS0_8optionalINS0_17basic_string_viewIcS3_EEEEb'
 # Exports the patches add (and nothing else may differ from the stock engine): compileJS and its diagnostic interface.
@@ -260,7 +270,7 @@ if [[ ${#PATCHES[@]} -gt 0 ]]; then
   for entry in "${SLICES[@]}"; do
     fw=${entry#*:}; bin=$(binary_of "$fw")
     for arch in $(lipo -archs "$bin"); do
-      check "${entry%%:*} [$arch]: exports hermes::compileJS (the overload the Preview compile cache uses)" \
+      check "${entry%%:*} [$arch]: exports hermes::compileJS (the overload an embedder's compile cache uses)" \
         'nm -gU -arch "$arch" "$bin" | awk "{print \$3}" | grep -qx "$COMPILEJS_SYMBOL"'
     done
   done

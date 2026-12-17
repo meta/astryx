@@ -2353,7 +2353,7 @@
   "normalizer": "platform/contracts/normalize.mjs",
   "package": {
     "name": "@astryxdesign/react-native",
-    "version": "0.7.25"
+    "version": "0.7.26"
   },
   "revisionEpoch": 1,
   "schemaVersion": 1

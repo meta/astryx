@@ -1,6 +1,6 @@
 {
   "consumer": "inspector",
-  "description": "The navigation inspector (useNavigationInspector, the doc app's dev menu): its route view reads the root's public snapshot beside the raw tree and the action log.",
+  "description": "The navigation inspector (useNavigationInspector, the example app's dev menu): its route view reads the root's public snapshot beside the raw tree and the action log.",
   "owner": "navigation",
   "status": "active",
   "revision": 1,

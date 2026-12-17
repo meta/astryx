@@ -205,7 +205,7 @@ export interface PhotoLibraryChangeEvent {
 /**
  * `AstryxPhotoLibrary` (`@astryxdesign/react-native/photos`): the person's photo library, read. Every call resolves an
  * `AstryxResult`, never rejects: `no-module` / `not-linked` without the photos capability's native code, `unsupported`
- * on a binary without the method, `not-allowed` in a Preview project, and the reasons of `PhotoLibraryReason`.
+ * on a binary without the method, `not-allowed` in a namespaced runtime, and the reasons of `PhotoLibraryReason`.
  */
 export interface AstryxPhotoLibraryApi extends AstryxCapability {
   /** The app's photo access; never asks. */

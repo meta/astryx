@@ -14,10 +14,18 @@
 //                          menu on a long press: the area lifts as the preview, the backdrop dims, the system plays
 //                          its haptic. Taps go to the children as usual. `presentMenu` (no public API opens a context
 //                          interaction from code) lends the menu to the button as its primary action for one opening.
-// The button is not an accessibility element but a container whose elements are the React children (M4: it was taken
-// for a leaf button by hierarchy-walking clients, so a context-menu area's buttons were unreachable). A VoiceOver double tap
-// on the trigger either reaches JS (which sends `presentMenu`) or is synthesized as a tap at the element (which the
-// press hit test gives to the button); both open the menu.
+// Accessibility. With a tap trigger (a pull-down menu button: DropdownMenu, MoreMenu, a bar's menu item) the button IS
+// the accessibility element, and it reads as the trigger: its label, value, hint, traits, identifier, input labels and
+// custom actions and path are the trigger's (the first accessibility element among the React children), and activating,
+// incrementing, decrementing, a magic tap or an escape reach the trigger (a magic tap or an escape answers what the
+// trigger answers), so VoiceOver reads and orders it as before and a double tap reaches JS (which sends
+// `presentMenu`) or is synthesized as a tap at the element (which the press hit test gives to the button); both open the
+// menu. Nothing below the button is offered to accessibility clients: an element under a UIButton that is not itself
+// the element (the earlier container shape) made XCUITest's whole-app snapshot fail with kAXErrorIllegalArgument inside
+// a header with a scroll edge (iOS 27.0 simulator, AppHeader with a menu item over a soft edge), so every query and
+// gesture on that screen failed. With a long-press trigger (a ContextMenu area, which may hold several controls) the
+// button is not an element but a container whose elements are the React children (M4: it was taken for a leaf button by
+// hierarchy-walking clients, so a context-menu area's buttons were unreachable).
 //
 // JSON → UIMenu (src/menu/toNative.ts writes it; built by the shared AstryxMenuBuilder, which the navigation hosts' bar
 // item and title menus use too): action → UIAction (subtitle, SF Symbol image, state on/off,
@@ -59,7 +67,7 @@
 // open (the menu is dismissed then). The card's size and the container's origin are read when the menu opens: JS pins
 // the root's origin (left −10000, top 0), and a preview whose size changes while the menu is open keeps the opening's
 // card size (its content is clipped or padded). Without `hasPreview` nothing here applies and the area lifts as usual.
-// Only the app's own runtime gets the card (AstryxSystemMenuPreviewGate.h): in a Preview project's runtime this view
+// Only the app's own runtime gets the card (AstryxSystemMenuPreviewGate.h): in a namespaced runtime this view
 // ignores `hasPreview` and lifts the project's own area (revision 1's behaviour), so a project cannot present a card of
 // its own drawing at scene level, above the host's chrome.
 //
@@ -255,6 +263,7 @@ static os_log_t AstryxSystemMenuLog(void)
 - (BOOL)isPreviewRoot:(UIView *)view;
 - (BOOL)isShielded;
 - (BOOL)prepareButtonMenu;
+- (BOOL)isPressTrigger;
 @end
 
 @interface AstryxMenuButton : UIButton
@@ -264,13 +273,57 @@ static os_log_t AstryxSystemMenuLog(void)
 
 @implementation AstryxMenuButton
 
-// M4: the button is a container, not an element. With only isAccessibilityElement NO, accessibility clients that walk
-// the hierarchy as UIKit containers (idb's accessibility bridge, which drives AXPress) still took the UIButton for a
-// leaf "Button" and never reached the React children inside a context-menu area: the Threads post's "Open thread",
-// Like and the avatar were unreachable there. Its children are its accessibility elements, in order, and it carries no
-// button trait of its own.
+/**
+ * The first accessibility element among `view` and its descendants, depth first in the order accessibility reads them
+ * (a view's own accessibilityElements, else its subviews); nil when every one is hidden.
+ */
+static id AstryxMenuFirstAccessibilityElement(id node)
+{
+  if ([node isKindOfClass:UIView.class]) {
+    UIView *view = node;
+    if (view.hidden || view.accessibilityElementsHidden) return nil;
+  }
+  if ([node isAccessibilityElement]) return node;
+  NSArray *vended = [node accessibilityElements];
+  if (vended == nil && [node isKindOfClass:UIView.class]) vended = ((UIView *)node).subviews;
+  for (id child in vended) {
+    id found = AstryxMenuFirstAccessibilityElement(child);
+    if (found != nil) return found;
+  }
+  return nil;
+}
+
+/**
+ * Accessibility (see the header). Tap trigger: the button is the element and reads as the trigger, with nothing offered
+ * below it. Long-press trigger (M4): the button is a container, not an element; with only isAccessibilityElement NO,
+ * accessibility clients that walk the hierarchy as UIKit containers (idb's accessibility bridge, which drives AXPress)
+ * still took the UIButton for a leaf "Button" and never reached the React children inside a context-menu area (the
+ * Threads post's "Open thread", Like and the avatar), so its children are its accessibility elements, in order, and it
+ * carries no button trait of its own.
+ */
+- (nullable id)triggerElement
+{
+  for (UIView *child in self.subviews) {
+    if ([self.owner isPreviewRoot:child]) continue; // the off-screen custom preview (revision 2) is not the trigger
+    id found = AstryxMenuFirstAccessibilityElement(child);
+    if (found != nil) return found;
+  }
+  return nil;
+}
+
+- (BOOL)readsAsTrigger
+{
+  return [self.owner isPressTrigger];
+}
+
+- (BOOL)isAccessibilityElement
+{
+  return [self readsAsTrigger] && [self triggerElement] != nil;
+}
+
 - (NSArray *)accessibilityElements
 {
+  if ([self readsAsTrigger]) return nil;
   // The off-screen custom preview (revision 2) is not part of the area.
   NSMutableArray *elements = [NSMutableArray arrayWithCapacity:self.subviews.count];
   for (UIView *child in self.subviews) {
@@ -281,7 +334,98 @@ static os_log_t AstryxSystemMenuLog(void)
 
 - (UIAccessibilityTraits)accessibilityTraits
 {
-  return UIAccessibilityTraitNone;
+  return [self readsAsTrigger] ? [[self triggerElement] accessibilityTraits] : UIAccessibilityTraitNone;
+}
+
+- (nullable NSString *)accessibilityLabel
+{
+  return [self readsAsTrigger] ? [[self triggerElement] accessibilityLabel] : nil;
+}
+
+- (nullable NSString *)accessibilityValue
+{
+  return [self readsAsTrigger] ? [[self triggerElement] accessibilityValue] : nil;
+}
+
+- (nullable NSString *)accessibilityHint
+{
+  return [self readsAsTrigger] ? [[self triggerElement] accessibilityHint] : nil;
+}
+
+- (nullable NSString *)accessibilityLanguage
+{
+  return [self readsAsTrigger] ? [[self triggerElement] accessibilityLanguage] : [super accessibilityLanguage];
+}
+
+- (nullable NSString *)accessibilityIdentifier
+{
+  id trigger = [self readsAsTrigger] ? [self triggerElement] : nil;
+  if ([trigger respondsToSelector:@selector(accessibilityIdentifier)]) return [trigger accessibilityIdentifier];
+  return [super accessibilityIdentifier];
+}
+
+- (NSArray<NSString *> *)accessibilityUserInputLabels
+{
+  return [self readsAsTrigger] ? [[self triggerElement] accessibilityUserInputLabels] : [super accessibilityUserInputLabels];
+}
+
+- (nullable NSArray<UIAccessibilityCustomAction *> *)accessibilityCustomActions
+{
+  return [self readsAsTrigger] ? [[self triggerElement] accessibilityCustomActions] : [super accessibilityCustomActions];
+}
+
+- (CGRect)accessibilityFrame
+{
+  id trigger = [self readsAsTrigger] ? [self triggerElement] : nil;
+  return trigger != nil ? [trigger accessibilityFrame] : [super accessibilityFrame];
+}
+
+- (CGPoint)accessibilityActivationPoint
+{
+  id trigger = [self readsAsTrigger] ? [self triggerElement] : nil;
+  return trigger != nil ? [trigger accessibilityActivationPoint] : [super accessibilityActivationPoint];
+}
+
+- (BOOL)accessibilityActivate
+{
+  // As before, when the trigger was the element: JS answers (and sends presentMenu), or NO lets the system tap the
+  // activation point, which the press hit test gives to this button.
+  id trigger = [self readsAsTrigger] ? [self triggerElement] : nil;
+  return trigger != nil ? [trigger accessibilityActivate] : NO;
+}
+
+// The trigger's remaining actions reach it too, so a trigger with the adjustable role, a magic tap or an escape keeps
+// them. The long-press shape is a container, not an element, so these are not asked of it.
+- (void)accessibilityIncrement
+{
+  id trigger = [self readsAsTrigger] ? [self triggerElement] : nil;
+  if (trigger != nil) [trigger accessibilityIncrement];
+}
+
+- (void)accessibilityDecrement
+{
+  id trigger = [self readsAsTrigger] ? [self triggerElement] : nil;
+  if (trigger != nil) [trigger accessibilityDecrement];
+}
+
+- (BOOL)accessibilityPerformMagicTap
+{
+  id trigger = [self readsAsTrigger] ? [self triggerElement] : nil;
+  return trigger != nil ? [trigger accessibilityPerformMagicTap] : NO;
+}
+
+- (BOOL)accessibilityPerformEscape
+{
+  id trigger = [self readsAsTrigger] ? [self triggerElement] : nil;
+  return trigger != nil ? [trigger accessibilityPerformEscape] : NO;
+}
+
+- (nullable UIBezierPath *)accessibilityPath
+{
+  // accessibilityPath is in screen coordinates for every element, like accessibilityFrame, so the trigger's path needs
+  // no conversion; nil when the trigger has none.
+  id trigger = [self readsAsTrigger] ? [self triggerElement] : nil;
+  return trigger != nil ? [trigger accessibilityPath] : [super accessibilityPath];
 }
 
 - (void)setHighlighted:(BOOL)highlighted
@@ -411,6 +555,11 @@ static os_log_t AstryxSystemMenuLog(void)
   // The hosted preview root goes back to its slot first (clearing it), so the engine's removal takes it out of the
   // button, never leaving it in the preview controller's container.
   if (child == _hostedPreview) [self returnPreview];
+}
+
+- (BOOL)isPressTrigger
+{
+  return _isPress;
 }
 
 - (BOOL)isShielded
@@ -731,7 +880,7 @@ static os_log_t AstryxSystemMenuLog(void)
 }
 
 /** The lift starts from the trigger, not the whole view (which holds the off-screen preview). Nil: UIKit's default. */
-/** Whether this menu shows the custom card: `hasPreview`, in the app's own runtime only (never a Preview project's). */
+/** Whether this menu shows the custom card: `hasPreview`, in the app's own runtime only (never a namespaced runtime's). */
 - (BOOL)mayShowCustomPreview
 {
   return AstryxSystemMenuMayShowCustomPreview(self, _hasPreview);

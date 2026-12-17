@@ -28,7 +28,6 @@ import {
   isOnScreen,
   measureInspectables,
 } from './measure';
-import {parseInspectBridgeMessage} from './previewBridge';
 import {
   createInspectRegistry,
   INSPECT_NO_HOST,
@@ -457,115 +456,6 @@ describe('measureInspectables', () => {
         {width: 100, height: 100},
       ),
     ).toBe(false);
-  });
-});
-
-describe('the preview bridge messages', () => {
-  it('parses hello and snapshot messages and refuses anything else', () => {
-    expect(parseInspectBridgeMessage('{"type":"hello","version":1}')).toEqual({
-      type: 'hello',
-      version: 1,
-    });
-    const snapshot = parseInspectBridgeMessage(
-      JSON.stringify({
-        type: 'snapshot',
-        items: [
-          {
-            id: 1,
-            name: 'Button',
-            parentId: null,
-            x: 0,
-            y: 0,
-            width: 10,
-            height: 10,
-          },
-          {id: 'x'},
-        ],
-        window: {width: 390, height: 844},
-      }),
-    );
-    expect(snapshot).toEqual({
-      type: 'snapshot',
-      items: [
-        {
-          id: 1,
-          name: 'Button',
-          parentId: null,
-          x: 0,
-          y: 0,
-          width: 10,
-          height: 10,
-        },
-      ],
-      window: {width: 390, height: 844},
-    });
-    expect(parseInspectBridgeMessage('nope')).toBeNull();
-    // An untrusted project: only the documented fields, with their types; an item with a mistyped field is dropped.
-    const hostile = parseInspectBridgeMessage(
-      JSON.stringify({
-        type: 'snapshot',
-        window: {width: 'x', height: 844},
-        items: [
-          {
-            id: 1,
-            name: 'Button',
-            parentId: null,
-            x: 0,
-            y: 0,
-            width: 10,
-            height: 10,
-            variant: 'primary',
-            extra: {deep: true},
-          },
-          {
-            id: 2,
-            name: 'Card',
-            parentId: 1,
-            x: 0,
-            y: 0,
-            width: 10,
-            height: 10,
-            variant: {toString: 'boom'},
-          },
-          {
-            id: 3,
-            name: 'Text',
-            parentId: '1',
-            x: 0,
-            y: 0,
-            width: 10,
-            height: 10,
-          },
-          {
-            id: 4.5,
-            name: 'Icon',
-            parentId: null,
-            x: 0,
-            y: 0,
-            width: 10,
-            height: 10,
-          },
-          {id: 5, name: 'Icon', x: '0', y: 0, width: 10, height: 10},
-        ],
-      }),
-    );
-    expect(hostile).toEqual({
-      type: 'snapshot',
-      items: [
-        {
-          id: 1,
-          name: 'Button',
-          parentId: null,
-          x: 0,
-          y: 0,
-          width: 10,
-          height: 10,
-          variant: 'primary',
-        },
-      ],
-      window: {width: 0, height: 844},
-    });
-    expect(parseInspectBridgeMessage('{"type":"other"}')).toBeNull();
   });
 });
 

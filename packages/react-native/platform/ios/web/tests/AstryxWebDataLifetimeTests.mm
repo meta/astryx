@@ -122,14 +122,14 @@
 - (void)testNamespacesAreCountedApart
 {
   [_rule setPolicy:YES forNamespace:@"app"];
-  [_rule setPolicy:YES forNamespace:@"preview-0123456789abcdef"];
+  [_rule setPolicy:YES forNamespace:@"ns-0123456789abcdef"];
   [_rule viewOpenedInNamespace:@"app"];
-  [_rule viewOpenedInNamespace:@"preview-0123456789abcdef"];
-  [_rule viewClosedInNamespace:@"preview-0123456789abcdef"];
+  [_rule viewOpenedInNamespace:@"ns-0123456789abcdef"];
+  [_rule viewClosedInNamespace:@"ns-0123456789abcdef"];
   [self runScheduled];
-  XCTAssertEqualObjects(_clears, @[ @"preview-0123456789abcdef" ], @"the app's view is still up: only the project's store is cleared");
+  XCTAssertEqualObjects(_clears, @[ @"ns-0123456789abcdef" ], @"the app's view is still up: only the project's store is cleared");
   XCTAssertEqual([_rule liveViewsInNamespace:@"app"], 1u);
-  XCTAssertEqualObjects(_marks, (@[ @"mark:app", @"mark:preview-0123456789abcdef", @"unmark:preview-0123456789abcdef" ]));
+  XCTAssertEqualObjects(_marks, (@[ @"mark:app", @"mark:ns-0123456789abcdef", @"unmark:ns-0123456789abcdef" ]));
 }
 
 - (void)testPolicySetWhileAViewIsUpMarksAtOnceAndPolicyOffStopsClearing
@@ -170,9 +170,9 @@
 - (void)testStartSweepClearsPendingNamespacesWithoutALiveView
 {
   [_rule viewOpenedInNamespace:@"app"];
-  [_rule sweepPending:@[ @"app", @"preview-0123456789abcdef" ]];
-  XCTAssertEqualObjects(_clears, @[ @"preview-0123456789abcdef" ], @"the app has a view up already: left to its own close");
-  XCTAssertEqualObjects(_marks, @[ @"unmark:preview-0123456789abcdef" ]);
+  [_rule sweepPending:@[ @"app", @"ns-0123456789abcdef" ]];
+  XCTAssertEqualObjects(_clears, @[ @"ns-0123456789abcdef" ], @"the app has a view up already: left to its own close");
+  XCTAssertEqualObjects(_marks, @[ @"unmark:ns-0123456789abcdef" ]);
 }
 
 /**
@@ -218,7 +218,7 @@
   XCTAssertNotNil(pages);
   XCTAssertEqualObjects(pages, AstryxPageDataStoreIdentifier(), @"stable across calls (and launches: name-based)");
   XCTAssertNil(AstryxWebsiteDataStoreIdentifier(@"app"), @"the app namespace itself still names no store: its fetch jar is the shared one");
-  XCTAssertNotEqualObjects(pages, AstryxWebsiteDataStoreIdentifier(@"preview-0123456789abcdef"));
+  XCTAssertNotEqualObjects(pages, AstryxWebsiteDataStoreIdentifier(@"ns-0123456789abcdef"));
   // Its own derivation domain: no namespace string fed to the project derivation lands on it.
   XCTAssertNotEqualObjects(pages, AstryxWebsiteDataStoreIdentifier(@"app-pages"), @"no project namespace maps to the page store's identifier");
   XCTAssertNotEqualObjects(pages, AstryxWebsiteDataStoreIdentifier(@"app"), @"app names no store, but never this one either");
@@ -239,7 +239,7 @@
   }
   XCTAssertEqual(AstryxWebPageStoreFallback(nil, NO), !supported, @"the app's shared-store views: the fallback exactly where the page store is missing");
   XCTAssertFalse(AstryxWebPageStoreFallback(nil, YES), @"an ephemeral view has a store of its own");
-  XCTAssertFalse(AstryxWebPageStoreFallback(@"preview-0123456789abcdef", NO), @"a project's views have the project's store");
+  XCTAssertFalse(AstryxWebPageStoreFallback(@"ns-0123456789abcdef", NO), @"a project's views have the project's store");
 }
 
 - (void)testAnAppPageViewUsesThePageStoreNotTheDefaultOne API_AVAILABLE(ios(17.0))

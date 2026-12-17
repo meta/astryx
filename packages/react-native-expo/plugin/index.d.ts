@@ -69,7 +69,6 @@ declare namespace withAstryxExpo {
 
   /** The plugin's options: `["@astryxdesign/react-native", options]` in app.json / app.config. */
   interface AstryxPluginOptions {
-    /** The capabilities the app opts in (order and case do not matter). `preview` is host-only (the host app's project host): another app listing it is warned. */
     capabilities?: Capability[];
     /**
      * Purpose strings by option name, overriding the declaration's default and the app's own Info.plist value. The keys
@@ -233,12 +232,6 @@ declare namespace withAstryxExpo {
     options?: AstryxPluginOptions | null,
     context?: PluginContext,
   ): AndroidManifest;
-  /** Problems the plugin does not fix (the app owns them), as warning texts. */
-  function androidWarnings(
-    manifest: AndroidManifest,
-    options?: AstryxPluginOptions | null,
-    context?: PluginContext,
-  ): string[];
   /** One notice per listed extension and platform, naming the permissions its declaration carries. */
   function extensionNotices(
     options?: AstryxPluginOptions | null,

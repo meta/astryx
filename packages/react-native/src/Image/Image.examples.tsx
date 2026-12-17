@@ -90,7 +90,7 @@ export const examples = defineExamples<ImageProps>({
     },
     {
       kind: 'missing',
-      text: 'Where React Native’s Image draws instead of the platform’s image view (the web, a Preview project), `position` is not applied, `scale-down` fits like `contain`, and nothing is cached on disk beyond React Native’s own loader.',
+      text: 'Where React Native’s Image draws instead of the platform’s image view (the web, a namespaced runtime), `position` is not applied, `scale-down` fits like `contain`, and nothing is cached on disk beyond React Native’s own loader.',
     },
     {
       kind: 'platform',

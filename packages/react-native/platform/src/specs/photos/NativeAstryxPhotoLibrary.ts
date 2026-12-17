@@ -48,7 +48,7 @@
  *   access turned on or off in Settings), at most about once a second, after the first `getAccess`, `requestAccess` or
  *   `listAssets` of the runtime.
  *
- * A Preview project's runtime gets `not-allowed` from every method: the person's photo library is the app's alone (the
+ * A namespaced runtime gets `not-allowed` from every method: the person's photo library is the app's alone (the
  * module and the thumbnail view are not served to projects).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-13.

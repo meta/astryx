@@ -4,7 +4,7 @@ import React from 'react';
 import {NavigationRoot} from '@astryxdesign/react-native/navigation';
 import {CalendarApp} from './src/showcase/apps/calendar';
 
-// The Calendar showcase from the doc app, with its own navigators, under the Astryx router's root. index.js puts the
+// The Calendar showcase, with its own navigators, under the Astryx router's root. index.js puts the
 // platform's app root around it.
 export default function App(): React.JSX.Element {
   return (

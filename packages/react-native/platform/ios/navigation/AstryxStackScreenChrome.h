@@ -34,7 +34,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface AstryxStackScreenChrome : NSObject <AstryxHeaderSlotOwner>
 
-/** `view`: the screen, whose runtime namespace (the Preview boundary) image URIs are checked against. */
+/** `view`: the screen, whose runtime namespace (the project boundary) image URIs are checked against. */
 - (instancetype)initWithController:(UIViewController *)controller
                               view:(UIView *)view
                           delegate:(id<AstryxStackScreenChromeDelegate>)delegate NS_DESIGNATED_INITIALIZER;

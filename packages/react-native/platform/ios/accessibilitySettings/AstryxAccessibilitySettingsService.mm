@@ -14,7 +14,7 @@
 // turn) falls back to reading on the main queue once (outside the lock). Nothing runs at module creation (H10); the
 // seed is the platform's, once per process, not the module's.
 //
-// Each module instance (a Preview project's runtime has its own) reports changes through `onSettingsChange`: it
+// Each module instance (a namespaced runtime has its own) reports changes through `onSettingsChange`: it
 // starts from the snapshot its constants carried, follows the record's internal change notification on the main queue,
 // and emits only when the record differs from the last snapshot it reported, so a burst of notifications (Increase
 // Contrast posts more than one) is one event and a change between the constants read and the first observation is not

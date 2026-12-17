@@ -21,6 +21,7 @@ import {
 import {setPlatformInfoModuleForTesting} from './platformInfo/platformInfo';
 import {mockPlatform, resetPlatformForTesting} from './testing';
 import type {Spec as PlatformInfoSpec} from './specs/NativeAstryxPlatformInfo';
+import {setHostPreludeForTesting} from './hostPrelude';
 
 const info = (constants: Record<string, unknown>) =>
   ({getConstants: () => constants}) as unknown as PlatformInfoSpec;
@@ -145,9 +146,8 @@ test('a missing feature warns once per feature and process', () => {
   }
 });
 
-test('the warning names the remedy for its host: rebuild an app, update the host app under Preview', () => {
+test('the warning names the remedy for its host: rebuild an app, update the app of a namespaced runtime', () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-  const scope = globalThis as {__astryxPreviewPrelude?: unknown};
   try {
     resetContractFeatureWarningsForTesting();
     warnMissingContractFeature(
@@ -159,18 +159,18 @@ test('the warning names the remedy for its host: rebuild an app, update the host
       'Rebuild the app with the current package.',
     );
     resetContractFeatureWarningsForTesting();
-    scope.__astryxPreviewPrelude = {version: 1};
+    setHostPreludeForTesting({version: 1});
     warnMissingContractFeature(
       'AstryxStackHost',
       'pop-start',
       'a popStart listener hears nothing',
     );
     expect(warn.mock.calls[1]![0]).toContain(
-      'Update the host app to its current version.',
+      'Update the app to its current version.',
     );
     expect(warn.mock.calls[1]![0]).not.toContain('Rebuild');
   } finally {
-    delete scope.__astryxPreviewPrelude;
+    setHostPreludeForTesting(undefined);
     resetContractFeatureWarningsForTesting();
     warn.mockRestore();
   }

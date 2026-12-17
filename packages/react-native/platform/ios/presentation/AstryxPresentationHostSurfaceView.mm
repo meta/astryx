@@ -485,7 +485,7 @@ static void AstryxPresentationFlush(void)
     // Visibility animates; a style-only change (a light/dark switch) lands in the content's frame, unfaded.
     AstryxStatusBarApplyChange(_statusBarHidden != previousHidden, ^{
       [controller setNeedsStatusBarAppearanceUpdate];
-      // Through the window's root (and, in Preview, the chrome window over it, which decides the bars while it shows).
+      // Through the window's root (and, in an embedder, the chrome window over it, which decides the bars while it shows).
       AstryxStatusBarSetNeedsUpdate(controller.view);
     });
   }
@@ -615,8 +615,8 @@ static CGFloat AstryxDetentValue(CGFloat visibleHeight, CGFloat maximum, UIWindo
   } else {
     presentation.overrideTraitCollection = style == UIUserInterfaceStyleUnspecified ? nil : [UITraitCollection traitCollectionWithUserInterfaceStyle:style];
   }
-  // `canDismiss: false` holds for a Preview project's sheet as for a standalone app's: the project presents in its own
-  // window, under the host's chrome window, so the Preview's exit control stays reachable over any sheet it holds.
+  // `canDismiss: false` holds for a namespaced runtime's sheet as for a standalone app's: the project presents in its own
+  // window, under the host's chrome window, so the embedder's exit control stays reachable over any sheet it holds.
   controller.modalInPresentation = !props.canDismiss;
   // Swipe dismissal and resisted swipes reach the host for every style (a page or form sheet's swipe down).
   controller.presentationController.delegate = self;
@@ -734,7 +734,7 @@ static CGFloat AstryxDetentValue(CGFloat visibleHeight, CGFloat maximum, UIWindo
 
 /**
  * The controller to present from: the topmost one already presented above the page holding this view, in this view's
- * own window (its surface: the project host's second runtime presents over itself), never the key window's.
+ * own window (its surface: another runtime presents over itself), never the key window's.
  */
 - (UIViewController *)topPresenter
 {
@@ -744,7 +744,7 @@ static CGFloat AstryxDetentValue(CGFloat visibleHeight, CGFloat maximum, UIWindo
   if (refuse) return nil;  // a project's sheet outside its boundary presents nothing
   BOOL blocked = NO;
   UIViewController *presenter = AstryxPresenterForViewWithinBoundary(asker, &blocked);
-  // Inside a view-controller boundary (a Preview project) with something of the app's on top (its consent alert,
+  // Inside a view-controller boundary (a namespaced runtime) with something of the app's on top (its consent alert,
   // its menu): the sheet waits and tries again shortly, so it never presents over the app's prompt.
   if (blocked) [self retryPresentationSoon];
   return presenter;
@@ -801,7 +801,7 @@ static CGFloat AstryxDetentValue(CGFloat visibleHeight, CGFloat maximum, UIWindo
   controller.content = [self content];
   _presentedStyle = _presentationStyle;
   controller.modalPresentationStyle = AstryxModalStyle(_presentedStyle);
-  // A Preview project's full-screen kinds are full screen, as standalone: they present in the project's own window, under
+  // A namespaced runtime's full-screen kinds are full screen, as standalone: they present in the project's own window, under
   // the host's chrome window (the exit control stays above them).
   UIViewController *owner = AstryxPresentationOwnerForView([self runtimeView], NULL);
   // The status bar (revision 3): a full-screen presentation is asked by UIKit itself; an over-full-screen one takes it
@@ -834,7 +834,7 @@ static CGFloat AstryxDetentValue(CGFloat visibleHeight, CGFloat maximum, UIWindo
                             host->_presented = YES;
                             [host->_controller takeAccessibilityModality:host.isModal];
                             [host.eventSink onPresent];
-                            // The window's root (and, in Preview, the chrome over it) asks again: this presentation may
+                            // The window's root (and, in an embedder, the chrome over it) asks again: this presentation may
                             // answer the status bar now (revision 3).
                             AstryxStatusBarSetNeedsUpdate(host->_controller.view);
                             [host updatePresentation];
@@ -950,7 +950,7 @@ static CGFloat AstryxDetentValue(CGFloat visibleHeight, CGFloat maximum, UIWindo
   if (!_presented || _transitioning || _userDismissed || _controller == nil) return NO;
   id<AstryxPresentationHostHost> props = self;
   if (!props.isPresented) return NO;
-  // As standalone for a Preview project too: its presentation is in its own window, and the exit control (the chrome
+  // As standalone for a namespaced runtime too: its presentation is in its own window, and the exit control (the chrome
   // window) stays reachable to VoiceOver, so the caller's veto decides.
   if (!props.canDismiss) {
     [_eventSink onDismissAttempt:@"escape"];

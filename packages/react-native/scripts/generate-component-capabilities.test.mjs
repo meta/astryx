@@ -29,7 +29,6 @@ test('the dragging components, swipe rows and native-presentation controls need 
 
 test('every capability-named entry needs its capability; the router names need navigation', () => {
   for (const name of ['camera', 'controls', 'media', 'microphone', 'pdf', 'photos', 'web']) assert.equal(map.entries[`./${name}`], name);
-  assert.equal(map.entries['./preview'], undefined, 'the doc app host is not an app capability');
   assert.deepEqual(map.names.createStack, {...map.names.createStack, entry: './navigation', capabilities: ['navigation']});
   assert.equal(map.names.createStack.renderModes, undefined, 'a stack needs its host in every render mode');
   assert.deepEqual(map.names.createTabs.renderModes, ['system']);
@@ -75,7 +74,7 @@ test('a small package: reads, spec imports, the loader stop and the component bo
     fs.writeFileSync(path.join(root, file), text);
   };
   write('package.json', JSON.stringify({version: '0.0.0', exports: {'.': './src/index.ts', './navigation': './src/navigation/index.ts', './controls': './platform/src/controls/index.ts', './camera': './platform/src/camera/index.ts'}}));
-  write('platform/declarations/index.json', JSON.stringify({core: 'core', capabilities: ['camera', 'controls', 'navigation', 'preview']}));
+  write('platform/declarations/index.json', JSON.stringify({core: 'core', capabilities: ['camera', 'controls', 'navigation']}));
   write('contracts.json', JSON.stringify({contracts: {
     'view:AstryxDragSnap': {name: 'AstryxDragSnap', capability: 'controls', spec: 'platform/src/specs/controls/AstryxDragSnapNativeComponent.ts'},
     'view:AstryxStackHost': {name: 'AstryxStackHost', capability: 'navigation', spec: 'platform/src/specs/navigation/AstryxStackHostNativeComponent.ts'},

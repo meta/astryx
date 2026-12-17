@@ -16,7 +16,7 @@
 // Label = `tabBarLabel` or `title`, growing with the system font size and wrapping only between words (above the default
 // size a label whose longest word is wider than its destination steps its type down until it fits, never below the
 // default size: fitLabelWords); icon through the navigation hosts' shared loader (NavigationIcons): `{image}` — for a
-// glyph the router sends the theme's own mask — through core's icon cache under the Preview boundary rule, else `{glyph}`
+// glyph the router sends the theme's own mask — through core's icon cache under the project boundary rule, else `{glyph}`
 // as an app drawable, else its (or the label's) first character drawn; `{sf}` is iOS only; `tabBarBadge` = a BadgeDrawable with the text whole ('' = none; a tab
 // behind More badges the More destination with a dot); `tabBarAccessibilityLabel` = the destination's content
 // description (TalkBack: Material's item semantics — "tab, 2 of 4", selected, the badge read with it).
@@ -1306,7 +1306,7 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
   /**
    * The tab's icon now (cached, bundled, on disk or data:), or later through [later] (a fetch): the navigation hosts'
    * shared loader (NavigationIcons: `image` — on Android the theme's own mask for a glyph — through core's icon cache
-   * with the Preview boundary, else the glyph as an app drawable), else the glyph's (or the label's) first character drawn.
+   * with the project boundary, else the glyph as an app drawable), else the glyph's (or the label's) first character drawn.
    */
   private fun iconFor(screen: AstryxTabScreenView, later: (Drawable) -> Unit): Drawable =
       iconNow(screen, later) ?: LetterDrawable((screen.icon?.glyph ?: screen.label).take(1).uppercase())

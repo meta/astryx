@@ -1138,7 +1138,7 @@ importers:
   packages/react-native-expo:
     dependencies:
       '@astryxdesign/react-native':
-        specifier: 0.7.25
+        specifier: 0.7.26
         version: link:../react-native
       expo:
         specifier: '>=58.0.0'

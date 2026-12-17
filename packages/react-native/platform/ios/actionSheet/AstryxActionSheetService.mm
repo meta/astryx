@@ -46,7 +46,7 @@ static const double kModuleVersion = 1;
           reject:(AstryxSeamReject)reject
 {
   // Version 1: the top-most controller of the key window — for the app's runtime only; a project's request (no root
-  // tag to find its surface by) is refused rather than presented over whatever is on top (the Preview boundary).
+  // tag to find its surface by) is refused rather than presented over whatever is on top (the project boundary).
   UIViewController *owner = nil;
   UIViewController *presenter = _presenterProvider(nil, _namespaceProvider(), &owner);
   [self presentTitle:title

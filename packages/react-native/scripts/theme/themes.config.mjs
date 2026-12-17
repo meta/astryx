@@ -4,15 +4,15 @@
 // One list, read by:
 //   - generate-rn-theme.mjs   tokens (src/theme/generated/<name>Theme.ts) and the theme list (themes.ts);
 //   - icon-sources.mjs + generate-icon-paths.mjs   every theme's icon glyphs as path data (src/icons/generated/iconPaths.ts);
-//   - the doc app's scripts/sync-fonts.mjs  the font faces each theme's tokens name.
-// Each entry is an exact-pinned devDependency of the doc app (build time only; nothing reaches the runtime).
+//   - the example app's scripts/sync-fonts.mjs  the font faces each theme's tokens name.
+// Each entry is an exact-pinned devDependency of the example app (build time only; nothing reaches the runtime).
 // By the package's own convention it exports `<name>Theme` and `<name>IconRegistry` and ships
 // `src/<name>Theme.doc.mjs` (whose `displayName` is the label). This list is every theme a person can choose (the
 // generated ASTRYX_THEMES drives every picker), so a new theme appears everywhere once it is added here. Upstream's
 // `probe` theme is a private test fixture and is not listed. Core's token defaults are not a theme (core publishes
 // none): the generator emits them as the internal base layer only (CORE_DEFAULTS below).
 //
-// Adding a theme: add its package to the doc app's devDependencies and an entry here, then run
+// Adding a theme: add its package to the example app's devDependencies and an entry here, then run
 // `npm run theme`, `npm run icons` and the app's `node scripts/sync-fonts.mjs`, and export `<name>Theme` from
 // src/theme/public.ts (theme:check fails until it is).
 export const PUBLISHED_THEMES = [

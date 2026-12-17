@@ -6,12 +6,12 @@
 # (ASTRYX_POD_TESTS=1) and never for an app. Reads every symbol of the AstryxPlatform library in a build's products
 # directory (a static library or a framework binary). Also checks every app's Info.plist there for the test-build keys
 # (TEST_KEYS: declared profile-only, set only by a test shell profile): a shipped build carrying one set to true fails
-# (security aacfd52c: `AstryxCrashReportsTestTrigger` lets the app's own JS crash it on purpose).
+# (`AstryxCrashReportsTestTrigger` lets the app's own JS crash it on purpose).
 #
 #   platform/scripts/check-release-test-seams.sh <Build/Products/<Configuration>-<sdk> directory>
 set -euo pipefail
 products="${1:?usage: check-release-test-seams.sh <build products directory>}"
-# The seams that must never ship (security 8205f6fa: the WebRTC hardening override).
+# The seams that must never ship (the WebRTC hardening override).
 SEAMS=(AstryxWebSetPrivateHardeningForTesting sPrivateHardeningOverride
   # The appearance relay's pre-iOS 17 probe path, forced on in XCTests (ios/presentation/AstryxAppearanceRelay.h).
   AstryxAppearanceRelaySetWindowProbeForTesting sUsesWindowProbeForTesting
@@ -19,8 +19,6 @@ SEAMS=(AstryxWebSetPrivateHardeningForTesting sPrivateHardeningOverride
   AstryxAppearanceResetRunOverrideForTesting
   # The identity-redirect wiring seams: the keychain stand-in and the task registrations the XCTests drive.
   AstryxSetIdentityCredentialProviderForTesting sCredentialProviderForTesting astryx_registerTaskForTesting AstryxFilesDownloadDelegateForTesting
-  # The Preview compile cache's stand-ins (a compiler, a MAC key, a keychain answer, a cache directory).
-  AstryxPreviewCompileCacheTestSetCompiler AstryxPreviewCompileCacheTestSetMACKey AstryxPreviewCompileCacheTestSetKeychainStatus AstryxPreviewCompileCacheTestReset
   # The photo thumbnail loader's held requests (ios/photos/AstryxPhotoAssets.h: the stand-in XCTests answer them).
   AstryxPhotoThumbnailsHoldRequestsForTesting AstryxPhotoThumbnailsDeliverForTesting AstryxPhotoThumbnailsDropBoundedCachesForTesting sHoldRequestsForTesting)
 # Info.plist keys only a test build may set to true.

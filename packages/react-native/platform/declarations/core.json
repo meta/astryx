@@ -133,7 +133,7 @@
         "value": "on",
         "option": "android.imagePipeline",
         "owner": "plugin",
-        "note": "Absent means on: the app's image pipeline with the project guard is set up from core (the generated shell's AstryxReactApplication.onCreate, or the Preview capability's initializer before it). `disabled` leaves Fresco to the app (AstryxImagePipeline.config in hand). Written only through the option: `false` writes `disabled`, `true` writes `on`; without it the app's own entry stays."
+        "note": "Absent means on: the app's image pipeline with the project guard is set up from core (the generated shell's AstryxReactApplication.onCreate, or the embedder capability's initializer before it). `disabled` leaves Fresco to the app (AstryxImagePipeline.config in hand). Written only through the option: `false` writes `disabled`, `true` writes `on`; without it the app's own entry stays."
       },
       {
         "kind": "meta-data",

@@ -19,6 +19,7 @@ import {
   useInsets,
   type Insets4,
 } from './insets';
+import {setNamespacedRuntimeForTesting} from '../../platform/src/hostPrelude';
 
 /** React Native's Dimensions.set (what the native side's dimension updates call), typed loosely for the test. */
 const setDimensions = (dims: object): void =>
@@ -76,49 +77,11 @@ describe('useInsets default', () => {
     expect(seen).toEqual({top: 0, right: 0, bottom: 0, left: 0});
   });
 
-  it("inside a Preview project (its entry's flag): zero, never the host window's safe area", () => {
+  it("inside a namespaced runtime: zero, never the host window's safe area", () => {
     const platform = mockPlatform({safeArea: 'current'});
     restores.push(() => platform.restore());
-    const flagged = globalThis as {__astryxPreviewProject?: boolean};
-    flagged.__astryxPreviewProject = true;
-    restores.push(() => {
-      delete flagged.__astryxPreviewProject;
-    });
-    mount(<Probe />);
-    expect(seen).toEqual({top: 0, right: 0, bottom: 0, left: 0});
-    expect(seen).not.toEqual({top: 62, right: 0, bottom: 34, left: 0});
-  });
-
-  it("inside a Preview project marked only by the host's prelude (no /preview import): zero too", () => {
-    const platform = mockPlatform({safeArea: 'current'});
-    restores.push(() => platform.restore());
-    const scope = globalThis as {__astryxPreviewPrelude?: unknown};
-    scope.__astryxPreviewPrelude = {version: 1};
-    restores.push(() => {
-      delete scope.__astryxPreviewPrelude;
-    });
-    mount(<Probe />);
-    expect(seen).toEqual({top: 0, right: 0, bottom: 0, left: 0});
-  });
-
-  it("a Preview build before the prelude (only the host's inspector channel): zero; a marker without a numeric version is not one", () => {
-    const platform = mockPlatform({safeArea: 'current'});
-    restores.push(() => platform.restore());
-    const scope = globalThis as {
-      __astryxInspectHost?: unknown;
-      __astryxPreviewPrelude?: unknown;
-    };
-    scope.__astryxPreviewPrelude = true;
-    restores.push(() => {
-      delete scope.__astryxPreviewPrelude;
-    });
-    mount(<Probe />);
-    expect(seen?.top).toBe(62);
-    resetMeasuredWindowInsetsForTesting();
-    scope.__astryxInspectHost = () => undefined;
-    restores.push(() => {
-      delete scope.__astryxInspectHost;
-    });
+    setNamespacedRuntimeForTesting(true);
+    restores.push(() => setNamespacedRuntimeForTesting(false));
     mount(<Probe />);
     expect(seen).toEqual({top: 0, right: 0, bottom: 0, left: 0});
   });

@@ -5,6 +5,7 @@
 // proves the engine-neutral header compiles without React Native's headers.
 #import <AstryxPlatform/AstryxFilesCache.h>
 #import <AstryxPlatform/AstryxFilesService.h>
+#import <AstryxPlatform/AstryxStorageNamespace.h>
 #import <UIKit/UIKit.h>
 #import <XCTest/XCTest.h>
 
@@ -25,7 +26,7 @@
 {
   [super setUp];
   // A namespace of this test's own, so the app's cache folder is never touched.
-  _ns = [@"preview-" stringByAppendingString:[[NSUUID.UUID.UUIDString stringByReplacingOccurrencesOfString:@"-" withString:@""] substringToIndex:16].lowercaseString];
+  _ns = [AstryxProjectNamespacePrefix stringByAppendingString:[[NSUUID.UUID.UUIDString stringByReplacingOccurrencesOfString:@"-" withString:@""] substringToIndex:16].lowercaseString];
   _directory = AstryxFilesCacheDirectoryForNamespace(_ns);
   NSString *ns = _ns;
   _service = [[AstryxFilesService alloc] initWithNamespaceProvider:^NSString * {

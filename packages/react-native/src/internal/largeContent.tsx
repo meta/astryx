@@ -22,7 +22,7 @@
  * Why not `largeContentProps(title, {icon, image})`: props spread on a press reach only React Native core's view, which
  * has no image; carrying an icon name there would need a second native host drawing the same glyph the Icon already
  * draws, and could disagree with it. An artwork image (an arbitrary image source) is not offered: a fixed-size bar
- * control shows a glyph, and a source prop would bring fetching and file reads (and the Preview boundary) into a
+ * control shows a glyph, and a source prop would bring fetching and file reads (and the project boundary) into a
  * view that today only draws path data.
  *
  * Cost: one more vector view per press that uses `LargeContentIcon` (iOS only; drawn once, no per-frame work).

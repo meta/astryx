@@ -1,17 +1,16 @@
 # Astryx React Native — getting started
 
 For an engineer who has never seen this repository: install `@astryxdesign/react-native`, write JavaScript only, and
-see it run two ways — in the **host app** on your phone (Preview) and as a **native build** of your own (Mac for iOS;
-Mac or Linux for Android).
+see it run as a **native build** of your own (Mac for iOS; Mac or Linux for Android).
 
 The package is pre-1.0 (0.x): names can change between 0.x releases; a renamed or removed name keeps working
 for one minor and is listed in its `CHANGELOG.md`. A passing build or test is not native-support,
-accessibility, performance or device qualification; each component's page in the doc app labels its approximations
+accessibility, performance or device qualification; each component's page in the example app labels its approximations
 and gaps.
 
 Contents: [1. Install](#1-install) · [2. Start an app](#2-start-an-app) · [3. Run it](#3-run-it) ·
-[4. Preview in the host app](#4-preview-in-the-host-app) · [5. The API surface](#5-the-api-surface) · [Inside an organisation](#inside-an-organisation) · [`Intl` on device](#runtime-intl-on-device) ·
-[6. Known issues and where to report](#6-known-issues-and-where-to-report) ·
+[4. The API surface](#4-the-api-surface) · [Inside an organisation](#inside-an-organisation) · [`Intl` on device](#runtime-intl-on-device) ·
+[5. Known issues and where to report](#5-known-issues-and-where-to-report) ·
 Astryx in an Expo app (the `@astryxdesign/react-native-expo` package: its `docs/expo.md`) · [Custom themes](custom-themes.md)
 
 ## 1. Install
@@ -45,7 +44,7 @@ yarn add @astryxdesign/react-native@canary   # … with yarn
   native code links only where your app opts in (section 2).
 - **Node** 22.13 or later.
 - **npm, pnpm or yarn.** All three are supported and tested — the release tests run a created app through each one
-  (install, TypeScript, Jest, Metro, `preview bundle`); npm is the default. pnpm installs its strict
+  (install, TypeScript, Jest, Metro); npm is the default. pnpm installs its strict
   `node_modules`, where an app reaches only the packages its `package.json` lists: everything the package writes into
   an app (`.astryx/entry.js`, the shells, the templates' configs) imports only the package itself or what the app
   declares. `create --package-manager pnpm` is one command, like npm: it writes `pnpm-workspace.yaml` with
@@ -64,8 +63,7 @@ yarn add @astryxdesign/react-native@canary   # … with yarn
   `nodeLinker: node-modules`; React Native does not run under Plug'n'Play).
 
 - **Two packages, not more.** `@astryxdesign/react-native` is the open package; organisation-specific pieces ship as
-  one platform extension beside it ([Inside an organisation](#inside-an-organisation)). There is no separate Preview
-  package: a Preview project's runtime is the `./preview` entry of the one package.
+  one platform extension beside it ([Inside an organisation](#inside-an-organisation)).
 
 ## 2. Start an app
 
@@ -109,7 +107,7 @@ refused; `--no-install` implies `--no-shell`. It writes the project below, runs 
 `yarn install`) and the installed package's `shell`, so `ios/` and `android/` exist when it returns. Every hint the
 CLI prints (`doctor`'s fixes, a missing package) names the app's own manager, read from its
 lockfile or its `packageManager` field.
-The showcase templates write one of the doc app's showcase apps as a working app, generated from the app's own
+The showcase templates write one of the example app's showcase apps as a working app, generated from the app's own
 source and on the package's public API only: `assistant` (an AI chat helper), `camera` (a phone camera on the `camera`
 capability, simulated where there is no camera), `calendar`, `chat`, `gallery` (a photo grid and a zoomable pager), `maps`
 (a stylised map with a search and directions sheet), `music`, `notes-feed` (a two-column feed on native tabs),
@@ -125,10 +123,8 @@ the gems and the pods installed under the app when they are missing or stale, Me
 simulator or emulator; `--simulator`, `--device`, `--emulator`, `--configuration`/`--variant`, `--no-launch`,
 `--dry-run` prints the plan; exit 1 with a hint when a check stops it, 2 when a tool fails, with its last lines).
 `npx astryx-react-native apply` brings the config plugin's declarations into an app that keeps its own `ios/` and
-`android/` projects (`--check` reports instead of writing). Two more verbs:
-`npx astryx-react-native preview` (Preview loads your app from your dev server or from a bundle URL: `preview` serves
-this project with its QR code and link and runs the host check; `preview bundle` generates a hostable folder, which
-`preview serve` builds it when stale and serves it from this computer, or any https host serves it as it is) and `npx astryx-react-native doctor` (Node, Xcode or JDK, the Android SDK, the registry). Inside a project
+`android/` projects (`--check` reports instead of writing). One more verb:
+`npx astryx-react-native doctor` (Node, Xcode or JDK, the Android SDK, the registry). Inside a project
 the bin is on the path: `npx astryx-react-native <verb>`; `npx astryx-react-native --help` lists the verbs your
 installed version has.
 
@@ -215,7 +211,7 @@ installed version has.
    ```
 
    The plugin is the package's import rewrite: without it every import from `@astryxdesign/react-native` bundles the
-   whole catalog (Metro has no tree shaking); with it an app bundles the modules it names ("Bundle size", section 5).
+   whole catalog (Metro has no tree shaking); with it an app bundles the modules it names ("Bundle size", section 4).
 
    ```js
    // metro.config.js
@@ -325,7 +321,7 @@ installed version has.
    (the same `navigation` capability; `render="system"` checked on an Android emulator); native presentation (form sheets, full-screen modals) and the scroll edge effect
    stay iOS-only, so on Android a modal route draws the library's modal. Without the capability linked, `createStack`
    and system tabs throw at first render on either platform, naming the config line. The router's quick start and API reference are in the package's
-   `src/navigation/README.md`; the exact props of every component are in the doc app's **Components** tab, with
+   `src/navigation/README.md`; the exact props of every component are in the example app's **Components** tab, with
    examples and code.
 
 5. **Generate the shells**, then run:
@@ -388,7 +384,7 @@ The package ships built JavaScript, so no `transformIgnorePatterns` entry is nee
 icon, or code that spreads or enumerates an icon table, still needs `@astryxdesign` in the transform allow list (the
 PNG masks): `transformIgnorePatterns: ['node_modules/(?!(@astryxdesign|(jest-)?react-native|@react-native(-community)?)/)']`.
 
-## 5. The API surface
+## 4. The API surface
 
 One package, one `exports` map. Import from the root first; the subpaths are what the components are built on and what
 you reach for a capability no component covers.
@@ -412,18 +408,18 @@ you reach for a capability no component covers.
 
 **Where the reference lives** (all inside `node_modules/@astryxdesign/react-native/` once installed):
 
-- `README.md` — the short form of this page: install, start, first component, Preview, tests, entries.
+- `README.md` — the short form of this page: install, start, first component, tests, entries.
 - `platform/README.md` — the native platform: capabilities and host declarations, install, the generated app shells
   and the `astryx.shell` manifest, the result vocabulary, every object (`AstryxStorage`, `AstryxFiles`…) and view (`CameraView`, `PdfView`, `NativeWebView`, `NativeButton`…) with its API block and
   revision history, `./testing`.
-- `platform/docs/boundaries.md` — what Fast Refresh covers, what needs a rebuild, what Preview runs.
+- `platform/docs/boundaries.md` — what Fast Refresh covers, what needs a rebuild.
 - `platform/docs/extensions.md` — platform extensions (your own native modules on the platform's rules).
 - `docs/custom-themes.md` — your own theme: define it from a built-in one, apply it, runtime tokens, Astryx web
   themes, component overrides, light and dark, and what reaches the system chrome.
 - `src/navigation/README.md` — the router.
 - `CHANGELOG.md` — every rename and removal with its replacement; `docs/accepted-gaps.md` — the gaps accepted against
   each component's OS counterpart.
-- The **doc app** itself is the live catalog: its Components tab shows every component with its examples and code.
+- The **example app** itself is the live catalog: its Components tab shows every component with its examples and code.
 
 ### Bundle size
 
@@ -448,6 +444,33 @@ to: an installed package carries compiled JavaScript under `lib/` and its `expor
 `lib/` (the same files the root and the subpaths load — one copy of everything); a bundler configured with the
 `@astryxdesign/source` condition, which loads the TypeScript sources instead, passes `target: 'source'` to the plugin. Measured on a one-button app (iOS, release, minified): 3,146,811 bytes without the line,
 1,330,352 with it; the package holds both numbers in `bundle-budgets.json`, checked by its own gate.
+
+### Host services
+
+`AstryxAppRoot`'s `hostServices` fills the services the app owns; each one it leaves out keeps its default, and no
+default sends data off the device or writes a file:
+
+| Service       | Default                                                                              | The library reads it                        |
+| ------------- | ------------------------------------------------------------------------------------ | ------------------------------------------- |
+| `logger`      | warnings and errors to the console in development, nothing in release; debug nowhere | yes: a failed link open                     |
+| `flags`       | the caller's fallback                                                                | no                                          |
+| `analytics`   | every event dropped                                                                  | no                                          |
+| `links`       | React Native's `Linking`                                                             | yes: an `href` with no `LinkProvider` above |
+| `share`       | React Native's `Share` (text and a URL)                                              | no                                          |
+| `performance` | the global `performance`                                                             | no                                          |
+
+```tsx
+<AstryxAppRoot
+  hostServices={{
+    logger: myLogger, // {debug, warn, error}(scope, message, data?)
+    analytics: {event: (name, params) => myAnalytics.track(name, params)},
+  }}>
+  <App />
+</AstryxAppRoot>
+```
+
+A `HostServicesProvider` lower in the tree fills services for its subtree and inherits the rest; `useHostServices()`
+reads them.
 
 ## Inside an organisation
 
@@ -490,20 +513,18 @@ such as `@formatjs/intl-pluralrules/polyfill`), else from a one/other split (rig
 like it; a development build warns once for any other language). On iOS, `DateTimeFormat.formatToParts` exists but its part types are unreliable in multi-literal
 patterns, so don't rely on `type` there.
 
-## 6. Known issues and where to report
+## 5. Known issues and where to report
 
 Known issues:
 
 - **Android is behind iOS.** Native presentation (form sheets, full-screen modals) and the scroll edge effect are
-  iOS-only. Inside the host app's Preview, Android withholds the navigation views from projects (see section 4). Android health work (the PDF view's shared executor and cache, JVM unit tests as a gate) is in
+  iOS-only. Android health work (the PDF view's shared executor and cache, JVM unit tests as a gate) is in
   progress.
 - **Keyboard dock on iPad**: verified for tall and grown sheets and the no-keyboard case; the returning release is
   still being verified.
 - **A large title on an opaque coloured bar with a coloured title paints no glyphs** (the element tree has the title).
-  No product route of the doc app does that; a fix is in progress.
-- **Preview projects need the current host app build for the native bar**: on older builds a project on the Astryx
-  router renders without the navigation bar and back button, and `requires` cannot see a view the host withholds by
-  policy (the package's host check reads the served-component list; the app build has to report it).
+  No product route of the example app does that; a fix is in progress.
+
 - **`shell --check --if-present`** reads a stale, ignored `ios/` or `android/` build folder as a present shell; the fix
   is in review. `shell --check` without the flag is unaffected.
 - **Bundle size**: a one-`Button` app bundles about 2.25 MB more JavaScript and 396 assets than a bare React Native
@@ -512,4 +533,4 @@ Known issues:
 
 **Report a problem** through the channel that gave you the package (the package has no public home yet); include the
 package version (`npm ls @astryxdesign/react-native`),
-the platform, the host app build (Preview), and the smallest project that shows it.
+the platform, and the smallest project that shows it.

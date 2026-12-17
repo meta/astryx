@@ -4,16 +4,16 @@
 // ships, read and streamed (no size limit: content is never capped) as UTF-8 text or base64.
 //
 // What React Native's Image.resolveAssetSource gives a `require()`d asset on Android (AssetSourceResolver):
-// - a Release build loaded from the APK: a bare resource identifier (`src_preview_bundled_boundaryprobe`): the file is
+// - a Release build loaded from the APK: a bare resource identifier (`src_assets_bundled_boundaryprobe`): the file is
 //   `res/raw/<name>` (non-image assets) or `res/drawable-<density>/<name>` (images) — the file path inside the APK can
 //   be obfuscated (`res/EV.jsbundle`), so it is found by resource NAME (Resources.getIdentifier + openRawResource);
 // - a bundle loaded from a file (an update): `file://<bundle folder>/raw/<…>` or `…/drawable-<density>/<…>`;
 // - Metro in Debug: an http URL, fetched by JavaScript (src/storage/bundledAsset.ts);
 // - and an app's own `file:///android_asset/<path>` / `asset:///<path>` source (the APK's packaged assets).
 //
-// Preview boundary: in a Preview project's runtime (its namespace decided natively, StorageNamespace.of) only files the
+// Project boundary: in a namespaced runtime (its namespace decided natively, StorageNamespace.of) only files the
 // project may read (AstryxProjectNetworking's canonical-path rule: its own AstryxFiles cache, its camera captures) —
-// never the host app's resources, packaged assets or files (`not-allowed`, decided before any existence check). Android
+// never the app's resources, packaged assets or files (`not-allowed`, decided before any existence check). Android
 // serves an encrypted (sealed) project no asset files (it carries a single-file bundle only), so `astryx-sealed://` has
 // nothing to read there (`missing-file`).
 package org.astryx.platform.storage

@@ -119,7 +119,7 @@ test('info reads the namespace and sizes defensively (an unknown available size 
   memoryStorage({
     getInfo: jest.fn(async () => ({
       status: 'ok',
-      namespace: 'preview-0123456789abcdef',
+      namespace: 'ns-0123456789abcdef',
       keyCount: 2,
       usedBytes: 40,
       availableBytes: -1,
@@ -130,7 +130,7 @@ test('info reads the namespace and sizes defensively (an unknown available size 
   });
   await expect(AstryxStorage.info()).resolves.toEqual({
     ok: true,
-    namespace: 'preview-0123456789abcdef',
+    namespace: 'ns-0123456789abcdef',
     keyCount: 2,
     usedBytes: 40,
     availableBytes: null,
