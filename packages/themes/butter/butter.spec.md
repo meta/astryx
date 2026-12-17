@@ -107,6 +107,10 @@ These checks cover normal-sized text in each named component state; every pairin
 clears the 4.5:1 normal-text threshold. The same visible status icon and text
 label identify semantic states independently of color.
 
+`architecture:theme-tokens` INV15 gap: in dark mode, every hue text colour is
+ink for Butter's pale plates, so it reads at 1.34:1 (green) to 1.81:1 (gray) on
+the page body, and hue text painted on the page there is unreadable.
+
 ## Build and artifact contract
 
 The package and CLI template carry identical palette requests, generated

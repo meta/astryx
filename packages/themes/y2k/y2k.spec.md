@@ -114,6 +114,10 @@ under the canonical design rule instead.
 Focus and semantic-status states continue to use their dedicated accent or status
 rims and visible icons or text rather than the resting neutral border alone.
 
+`architecture:theme-tokens` INV15 gap: in dark mode, every hue text colour is
+ink for Y2K's pale plates, so it reads at 1.09:1 (gray) to 1.48:1 (green) on the
+page body, and hue text painted on the page there is unreadable.
+
 ## Build and artifact contract
 
 The package and CLI template carry identical palette requests, generated
