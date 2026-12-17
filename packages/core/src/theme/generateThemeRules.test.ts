@@ -86,9 +86,10 @@ describe('focus outline tokens', () => {
   });
 });
 
-// Core's defaults give Switch's off track the control-edge role. A theme that
-// writes --color-background-gray, in its tokens, in an adaptation or on the
-// switch target, keeps painting its own off track.
+// Core's defaults give Switch's off track the control-edge role. Wherever a
+// theme writes --color-background-gray (its tokens, the switch target, an
+// adaptation, an onDark or onLight surface), it keeps painting its own off
+// track there, bounded at a nested Theme that sets colors.
 describe("a theme's own Switch off track", () => {
   it('copies --color-background-gray on the switch target to the off fill', () => {
     const {component} = generateThemeCSS(
@@ -158,6 +159,42 @@ describe("a theme's own Switch off track", () => {
     expect(component).toMatch(
       /@scope \(\[data-astryx-theme="y2k-like"\]\) to \(\[data-astryx-theme-colors\]\) \{\s*\.astryx-switch \{\s*--_switch-off-fill: var\(--color-background-gray\);/,
     );
+  });
+
+  it("copies an adaptation's gray under its query, past a colorless nested Theme", () => {
+    const css = generateAdaptationCSS(
+      defineTheme({
+        name: 'adapted',
+        adaptations: {
+          rules: [
+            {
+              when: {contrast: 'more'},
+              value: {tokens: {'--color-background-gray': '#B00060'}},
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(css).toMatch(
+      /@media \(prefers-contrast: more\) \{\s*@scope \(\[data-astryx-theme="adapted"\]\) to \(\[data-astryx-theme-colors\]\) \{\s*\.astryx-switch \{\s*--_switch-off-fill: var\(--color-background-gray\);/,
+    );
+  });
+
+  it('copies an onDark-only gray on a dark media surface', () => {
+    const {component} = generateThemeCSS(
+      defineTheme({
+        name: 'on-dark',
+        onDark: {tokens: {'--color-background-gray': '#B00060'}},
+      }),
+    );
+    const copies = component.slice(
+      component.indexOf('to ([data-astryx-theme-colors]) {'),
+    );
+    expect(copies).toContain('[data-astryx-media="dark"]');
+    expect(copies).toMatch(
+      /\) \.astryx-switch \{\s*--_switch-off-fill: var\(--color-background-gray\);/,
+    );
+    expect(copies).not.toContain('[data-astryx-media="light"]:');
   });
 
   it('leaves the off fill to Core when the theme writes no gray', () => {
