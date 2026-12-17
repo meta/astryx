@@ -1244,6 +1244,35 @@ describe('the truncation tooltip mounts on the first interaction', () => {
       }
     });
 
+    it('adds no tab stop to text that measures only on interest, even after a hover finds it cut', async () => {
+      const {showPopover, restore} = withOverflowAndPopover();
+      try {
+        render(
+          <TextMeasureOnInterestContext value={true}>
+            <Text type="body" maxLines={1}>
+              {LABEL}
+            </Text>
+          </TextMeasureOnInterestContext>,
+        );
+        const text = screen.getByText(LABEL);
+        setWidths(text, 400);
+        fireEvent.pointerEnter(text, {pointerType: 'mouse'});
+        fireEvent.mouseEnter(text);
+        fireEvent.pointerMove(text, {pointerType: 'mouse'});
+        await waitFor(
+          () => {
+            expect(showPopover).toHaveBeenCalled();
+          },
+          {timeout: 3000},
+        );
+        // A keyboard user never makes it measure, so the pointer must not
+        // add stops a keyboard user never gets.
+        expect(text).not.toHaveAttribute('tabindex');
+      } finally {
+        restore();
+      }
+    });
+
     it('measures again at each hover, so text that stops fitting shows its tooltip', async () => {
       render(
         <TextMeasureOnInterestContext value={true}>

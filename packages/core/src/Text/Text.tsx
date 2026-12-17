@@ -365,7 +365,11 @@ export function Text({
     },
     [decideTabStop],
   );
-  const isTabStop = tooltipEnabled && !isExcludedByAncestor;
+  // Text that measures only at a hover, tap or focus takes no stop: a
+  // keyboard user never makes it measure, so its stops would follow the
+  // pointer.
+  const isTabStop =
+    tooltipEnabled && !isExcludedByAncestor && !measuresOnInterest;
 
   // Keep the merged ref stable across rerenders.
   const mergedRef = useMergedRefs(
