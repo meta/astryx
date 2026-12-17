@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] TabList: with `role="tablist"`, an `aria-describedby` now describes the tablist itself, as `aria-label` and `aria-labelledby` already name it, so a screen reader reads the description when focus enters the tabs. Before, it landed on the wrapper around them, where no screen reader reads it. The navigation pattern is unchanged.
+[fix] `TabList`: with `role="tablist"`, a caller's `aria-describedby`, `aria-details`, `aria-roledescription` and `aria-keyshortcuts` now go to the tablist itself, as `aria-label` and `aria-labelledby` already do, so a screen reader reads the description when focus enters the tabs. Before, they stayed on the wrapper around the tabs, where no screen reader reads them. The navigation pattern is unchanged.
 
 @cixzhang

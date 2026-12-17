@@ -206,8 +206,8 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    * `role="tab"` and `aria-selected`, with each tab pointing at the panel it
    * controls via its `panelId`. Only tabs may live in a tablist strip, and a
    * tab does not navigate — an `href` is ignored there. `aria-label`,
-   * `aria-labelledby`, and `aria-describedby` name and describe the tablist
-   * element.
+   * `aria-labelledby`, `aria-describedby`, `aria-details`,
+   * `aria-roledescription`, and `aria-keyshortcuts` go to the tablist element.
    *
    * Left unset, the strip is a `<nav>` landmark marking the current tab with
    * `aria-current`. Any other value is passed through to the element
@@ -452,6 +452,9 @@ export function TabList({
   'aria-label': ariaLabelFromProps,
   'aria-labelledby': ariaLabelledBy,
   'aria-describedby': ariaDescribedBy,
+  'aria-details': ariaDetails,
+  'aria-roledescription': ariaRoleDescription,
+  'aria-keyshortcuts': ariaKeyShortcuts,
   'aria-orientation': _ariaOrientation,
   [EDGE_COMP_ATTR]: _edgeCompAttr,
   ...restProps
@@ -721,6 +724,16 @@ export function TabList({
           ? styles.fadeEnd
           : null;
 
+  // The name, description and role description belong to whichever element
+  // carries the widget role.
+  const widgetAria = {
+    'aria-labelledby': ariaLabelledBy,
+    'aria-describedby': ariaDescribedBy,
+    'aria-details': ariaDetails,
+    'aria-roledescription': ariaRoleDescription,
+    'aria-keyshortcuts': ariaKeyShortcuts,
+  };
+
   // A tablist is not navigation, so the landmark element is only right under
   // the navigation pattern. The role is fixed by a prop rather than by what
   // the strip happens to hold, so this is settled once at the callsite.
@@ -733,8 +746,7 @@ export function TabList({
         {...restProps}
         role={isTabList ? undefined : role}
         aria-label={isTabList ? undefined : ariaLabel}
-        aria-labelledby={isTabList ? undefined : ariaLabelledBy}
-        aria-describedby={isTabList ? undefined : ariaDescribedBy}
+        {...(isTabList ? null : widgetAria)}
         onKeyDown={handleRootKeyDown}
         onFocus={handleRootFocus}
         onBlur={handleRootBlur}
@@ -758,10 +770,7 @@ export function TabList({
           ref={attachStrip}
           role={isTabList ? 'tablist' : undefined}
           aria-label={isTabList ? ariaLabel : undefined}
-          // The name and description belong to whichever element carries the
-          // widget role.
-          aria-labelledby={isTabList ? ariaLabelledBy : undefined}
-          aria-describedby={isTabList ? ariaDescribedBy : undefined}
+          {...(isTabList ? widgetAria : null)}
           {...mergeProps(
             themeProps('tab-strip'),
             stylex.props(

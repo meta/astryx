@@ -1973,6 +1973,30 @@ describe('TabList ARIA pattern — role="tablist"', () => {
     );
   });
 
+  it('gives the tablist the caller’s details, role description and key shortcuts', () => {
+    const {container} = render(
+      <TabList
+        value="a"
+        onChange={() => {}}
+        role="tablist"
+        aria-label="Project views"
+        aria-details="views-details"
+        aria-roledescription="view switcher"
+        aria-keyshortcuts="Alt+V">
+        <Tab value="a" label="Alpha" panelId="panel-a" />
+      </TabList>,
+    );
+
+    const tablist = screen.getByRole('tablist');
+    const root = container.querySelector('.astryx-tab-list');
+    expect(tablist).toHaveAttribute('aria-details', 'views-details');
+    expect(tablist).toHaveAttribute('aria-roledescription', 'view switcher');
+    expect(tablist).toHaveAttribute('aria-keyshortcuts', 'Alt+V');
+    expect(root).not.toHaveAttribute('aria-details');
+    expect(root).not.toHaveAttribute('aria-roledescription');
+    expect(root).not.toHaveAttribute('aria-keyshortcuts');
+  });
+
   it('renders no navigation landmark around the tabs', () => {
     const {container} = render(
       <TabList value="a" onChange={() => {}} role="tablist">
