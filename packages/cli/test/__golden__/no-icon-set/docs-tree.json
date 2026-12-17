@@ -1475,7 +1475,7 @@
       "visualization/chart-anatomy",
       "visualization/chart-types",
       "visualization/layout-and-interactions",
-      "visualization/foundations",
+      "visualization/chart-styling",
       "visualization/accessibility",
       "visualization/references"
     ],
@@ -1575,6 +1575,39 @@
     ],
     "mentions": []
   },
+  "visualization/chart-styling": {
+    "type": "docs.node",
+    "children": [
+      "visualization/chart-styling/data-colors-in-renderers",
+      "visualization/chart-styling/chart-color-guidance"
+    ],
+    "mentions": []
+  },
+  "visualization/chart-styling/chart-color-guidance": {
+    "type": "docs.detail",
+    "sections": [
+      "guidelines-use-colors-across-themes",
+      "guidelines-color-sets",
+      "guidelines-chart-styling",
+      "implementation-assign-colors-to-series",
+      "implementation-use-your-own-colors",
+      "implementation-assign-colors-to-numeric-ranges",
+      "implementation-apply-the-same-roles-in-other-renderers",
+      "implementation-style-a-recharts-chart-with-theme-tokens"
+    ],
+    "mentions": []
+  },
+  "visualization/chart-styling/data-colors-in-renderers": {
+    "type": "docs.detail",
+    "sections": [
+      "choose-a-path",
+      "use-datavars",
+      "use-raw-css-variables",
+      "draw-canvas-with-resolved-colors",
+      "configure-vega-lite"
+    ],
+    "mentions": []
+  },
   "visualization/chart-types": {
     "type": "docs.node",
     "children": [
@@ -1599,39 +1632,6 @@
       "choose-a-chart",
       "match-the-data-to-a-chart-type",
       "how-many-series"
-    ],
-    "mentions": []
-  },
-  "visualization/foundations": {
-    "type": "docs.node",
-    "children": [
-      "visualization/foundations/data-colors-in-renderers",
-      "visualization/foundations/chart-color-guidance"
-    ],
-    "mentions": []
-  },
-  "visualization/foundations/chart-color-guidance": {
-    "type": "docs.detail",
-    "sections": [
-      "guidelines-use-colors-across-themes",
-      "guidelines-color-sets",
-      "guidelines-chart-styling",
-      "implementation-assign-colors-to-series",
-      "implementation-use-your-own-colors",
-      "implementation-assign-colors-to-numeric-ranges",
-      "implementation-apply-the-same-roles-in-other-renderers",
-      "implementation-style-a-recharts-chart-with-theme-tokens"
-    ],
-    "mentions": []
-  },
-  "visualization/foundations/data-colors-in-renderers": {
-    "type": "docs.detail",
-    "sections": [
-      "choose-a-path",
-      "use-datavars",
-      "use-raw-css-variables",
-      "draw-canvas-with-resolved-colors",
-      "configure-vega-lite"
     ],
     "mentions": []
   },

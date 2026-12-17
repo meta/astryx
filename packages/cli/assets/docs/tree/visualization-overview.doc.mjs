@@ -29,7 +29,7 @@ export const docs = {
           items: [
             '**Chart types** (see {@link namespace:chart-types})',
             '**Layout & interactions** (see {@link namespace:layout-and-interactions})',
-            '**Styling** (see {@link namespace:foundations})',
+            '**Styling** (see {@link namespace:chart-styling})',
             '**Accessibility** (see {@link namespace:accessibility})',
           ],
         },

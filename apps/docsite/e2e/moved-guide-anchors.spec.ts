@@ -41,7 +41,7 @@ test('an anchor that did not move stays on the overview', async ({page}) => {
   expect(new URL(page.url()).hash).toBe('#overview');
 });
 
-for (const oldSlug of ['visualization-styling', 'visualization-foundations']) {
+for (const oldSlug of ['visualization-styling', 'visualization-chart-styling']) {
   test(`${oldSlug} keeps its tab and section`, async ({page}) => {
     await page.goto(`/docs/${oldSlug}?tab=tokens#sequential`);
     await page.waitForURL(

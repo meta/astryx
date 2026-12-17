@@ -49,7 +49,7 @@ export const NESTED_NAMESPACE_PAGES = new Map([
     [
       'visualization/chart-types',
       'visualization/layout-and-interactions',
-      'visualization/foundations',
+      'visualization/chart-styling',
       'visualization/accessibility',
       'visualization/references',
     ],
@@ -65,7 +65,7 @@ export const NESTED_NAMESPACE_PAGES = new Map([
  */
 export const NESTED_PAGE_ALIASES = new Map([
   ['visualization/chart-types', ['visualization-chart-types-and-anatomy']],
-  ['visualization/foundations', ['visualization-styling']],
+  ['visualization/chart-styling', ['visualization-styling']],
 ]);
 
 // A website name can differ from the CLI namespace without changing CLI routes.
@@ -76,7 +76,7 @@ const PAGE_SLUGS = new Map([
     'visualization/layout-and-interactions',
     'data-visualization-layout-and-interactions',
   ],
-  ['visualization/foundations', 'data-visualization-styling'],
+  ['visualization/chart-styling', 'data-visualization-styling'],
   ['visualization/accessibility', 'data-visualization-accessibility'],
 ]);
 
@@ -134,7 +134,7 @@ export const MOVED_GUIDE_SLUGS = new Map([
     {
       pages: {
         'visualization-data-colors-in-renderers':
-          'visualization-foundations-data-colors-in-renderers',
+          'visualization-chart-styling-data-colors-in-renderers',
         'visualization-chart-types-and-anatomy-choose-a-chart':
           'visualization-choose-a-chart',
         'visualization-chart-types-and-anatomy-chart-anatomy':
@@ -250,7 +250,7 @@ export function sectionAnchors(sections) {
 export const MOVED_GUIDE_ANCHORS = new Map([
   [
     'data-visualization',
-    ['visualization/foundations/data-colors-in-renderers'],
+    ['visualization/chart-styling/data-colors-in-renderers'],
   ],
   [
     'data-visualization-chart-types',
@@ -374,15 +374,15 @@ const VISUALIZATION_LINK_LABELS = new Map([
   ['visualization', 'Data visualization'],
   ['visualization/chart-types', 'Chart types'],
   ['visualization/layout-and-interactions', 'Layout & interactions'],
-  ['visualization/foundations', 'Styling'],
+  ['visualization/chart-styling', 'Styling'],
   ['visualization/accessibility', 'Accessibility'],
   ['visualization/references', 'Token reference'],
   ['visualization/references/chart-categorical-colors', 'Categorical colors'],
   ['visualization/references/chart-sequential-colors', 'Sequential colors'],
   ['visualization/references/chart-diverging-colors', 'Diverging colors'],
-  ['visualization/foundations/chart-color-guidance', 'Styling'],
+  ['visualization/chart-styling/chart-color-guidance', 'Styling'],
   [
-    'visualization/foundations/data-colors-in-renderers',
+    'visualization/chart-styling/data-colors-in-renderers',
     'Renderer color setup',
   ],
   [
@@ -408,7 +408,7 @@ export function visualizationPageLinks(text, redirects, pageSlugs) {
     const href =
       redirects[slug] ?? (pageSlugs.has(slug) ? `/docs/${slug}` : null);
     if (!href) return null;
-    if (route === 'visualization/foundations/data-colors-in-renderers') {
+    if (route === 'visualization/chart-styling/data-colors-in-renderers') {
       return '/docs/data-visualization-styling?tab=implementation#choose-how-your-chart-renderer-reads-data-colors';
     }
     return href;

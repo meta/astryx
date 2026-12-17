@@ -553,10 +553,10 @@ describe('route resolution', () => {
 
   it('opens the data-colors guide on the Foundations page, from its old slug too', () => {
     const foundations = pageBySlug.get('data-visualization-styling');
-    expect(docRedirects['visualization-foundations']).toBe(
+    expect(docRedirects['visualization-chart-styling']).toBe(
       '/docs/data-visualization-styling',
     );
-    expect(pageBySlug.has('visualization-foundations')).toBe(false);
+    expect(pageBySlug.has('visualization-chart-styling')).toBe(false);
     expect(foundations?.sections.map(section => section.title)).toContain(
       'Choose how your chart renderer reads data colors',
     );
@@ -565,7 +565,7 @@ describe('route resolution', () => {
       '/docs/data-visualization-styling#choose-how-your-chart-renderer-reads-data-colors';
     expect(ids).toContain('choose-how-your-chart-renderer-reads-data-colors');
     expect(
-      docRedirects['visualization-foundations-data-colors-in-renderers'],
+      docRedirects['visualization-chart-styling-data-colors-in-renderers'],
     ).toBe(target);
     expect(docRedirects['visualization-data-colors-in-renderers']).toBe(target);
     expect(pageBySlug.has('visualization-data-colors-in-renderers')).toBe(
