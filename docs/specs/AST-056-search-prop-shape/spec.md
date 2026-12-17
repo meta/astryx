@@ -146,9 +146,9 @@ that dependency.
   architecture or implementation unless callers or interoperating systems
   intentionally depend on that exact mechanism as a public protocol.
 
-## Evidence: every search-shaped prop in core today
+## Evidence: the search-shaped props FR1–FR5 were decided on
 
-Read from `packages/core/src`. This table is the evidence for FR1–FR5; it is
+This table is the reading of `packages/core/src` that FR1–FR5 rest on; it is
 not a migration plan.
 
 | Component           | Query input exists because                        | Who resolves the query                                 | Placeholder                                       | "Nothing matched"                                        | Query observable by the caller                       | Create affordance                                                                  | Other search-shaped props                                      |
