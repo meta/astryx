@@ -14,14 +14,14 @@ const data = [
 ];
 
 const formatOrders = (value: unknown) =>
-  value == null ? 'No report' : String(value);
+  value == null ? 'No data' : String(value);
 
 export default function OrderValues() {
   return (
     <VStack gap={3}>
       <Chart
         title="Daily orders"
-        subtitle="Tuesday: 0 orders · Wednesday: no report"
+        subtitle="Tuesday: 0 orders · Wednesday: no data"
         data={data}
         xKey="day"
         height={210}

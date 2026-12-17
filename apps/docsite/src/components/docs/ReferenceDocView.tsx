@@ -56,7 +56,7 @@ const layoutExamples = {
     anchorId: 'zero-and-missing-orders',
     previewWidth: 'min(520px, calc(100vw - 80px))',
     description:
-      'Tuesday recorded zero orders. Wednesday has no report, so it is shown as missing, not zero.',
+      'Tuesday recorded zero orders. Wednesday has no data, so the line breaks there and View counts says “No data”, not 0.',
     load: () => import('./foundations-examples/OrderValues'),
   },
   'Chart states': {
