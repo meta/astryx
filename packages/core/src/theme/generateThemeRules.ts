@@ -976,6 +976,34 @@ function tokenBlock(
   return hasEntries ? `  ${rootSelector} {\n${declarations}\n  }` : null;
 }
 
+/**
+ * Private component variables a theme sets when it writes a public token.
+ * Core's defaults give an off Switch track the control-edge role and the
+ * current Pagination page the accent pair. A theme that writes the token the
+ * component painted with before keeps that paint.
+ */
+const ROOT_TOKEN_COPIES: ReadonlyArray<
+  readonly [token: string, copy: string, value: string]
+> = [
+  [
+    '--color-background-gray',
+    '--_switch-off-fill',
+    'var(--color-background-gray)',
+  ],
+  ['--color-neutral', '--_pagination-current-fill', 'var(--color-neutral)'],
+  [
+    '--color-neutral',
+    '--_pagination-current-text',
+    'var(--color-text-primary)',
+  ],
+];
+
+function rootTokenCopies(tokens: Record<string, string>): [string, string][] {
+  return ROOT_TOKEN_COPIES.filter(([token]) => token in tokens).map(
+    ([, copy, value]) => [copy, value],
+  );
+}
+
 /** `components.button["variant:secondary"]`-style location for a rule. */
 function componentLocation(
   prefix: string,
@@ -1127,6 +1155,7 @@ export function generateThemeRules(
   const tokenRules = tokenBlock(theme, '', sink, [
     ...Object.entries(theme.tokens),
     ...rootAliases,
+    ...rootTokenCopies(theme.tokens),
   ]);
   if (tokenRules !== null) {
     parts.push(tokenRules);

@@ -164,6 +164,7 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
     {property: 'borderRadius', vars: ['--_segmented-control-radius']},
     {property: 'padding', vars: ['--_segmented-control-padding']},
   ],
+  switch: [{property: '--color-background-gray', vars: ['--_switch-off-fill']}],
   'switch-field': [
     {property: 'gap', vars: ['--_switch-field-gap'], replaces: true},
   ],

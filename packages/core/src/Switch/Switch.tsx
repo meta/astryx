@@ -290,6 +290,10 @@ const labelWrapperSizeStyles = stylex.create({
   },
 });
 
+// The off track's fill: a theme's own --color-background-gray, else the
+// control-edge role.
+const OFF_FILL = `var(--_switch-off-fill, ${colorVars['--color-border-control']})`;
+
 const styles = stylex.create({
   container: {
     display: 'flex',
@@ -537,14 +541,13 @@ const styles = stylex.create({
     },
   },
   // State-dependent colors with ancestor hover behavior. The off track is the
-  // control's only shape, so by default it takes the control-edge role, which
-  // reaches 3:1 against the page and the thumb in Core's defaults (WCAG
-  // 1.4.11). A theme still sets the off fill through --color-background-gray
-  // on the switch target, because its layer wins over this one.
+  // control's only shape. A theme sets its fill through --color-background-gray,
+  // which the theme pipeline copies to --_switch-off-fill. Without a theme it
+  // takes the control-edge role, which reaches 3:1 against the page and the
+  // thumb in Core's defaults (WCAG 1.4.11).
   trackOff: {
-    '--color-background-gray': colorVars['--color-border-control'],
     backgroundColor: {
-      default: colorVars['--color-background-gray'],
+      default: OFF_FILL,
       // Off = empty (Canvas) track; on = Highlight track, so the two states
       // stay distinguishable under forced colors.
       '@media (forced-colors: active)': 'Canvas',
@@ -555,7 +558,7 @@ const styles = stylex.create({
       // white track (white-on-white). Gating on `forced-colors: none` keeps
       // the tint out of forced colors and lets the system-color track stand.
       [stylex.when.ancestor(':hover', switchScope)]: {
-        '@media (hover: hover) and (forced-colors: none)': `color-mix(in srgb, ${colorVars['--color-background-gray']}, ${colorVars['--color-tint-hover']} 5%)`,
+        '@media (hover: hover) and (forced-colors: none)': `color-mix(in srgb, ${OFF_FILL}, ${colorVars['--color-tint-hover']} 5%)`,
       },
     },
   },

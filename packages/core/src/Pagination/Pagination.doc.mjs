@@ -221,6 +221,22 @@ export const docs = {
       {className: 'astryx-pagination-input-label', visualProps: ['size']},
       {className: 'astryx-pagination-input-total', visualProps: ['size']},
     ],
+    vars: [
+      {
+        name: '--_pagination-current-fill',
+        description:
+          "The current page's fill; set to --color-neutral where a theme writes that token",
+        default: 'var(--color-accent)',
+        private: true,
+      },
+      {
+        name: '--_pagination-current-text',
+        description:
+          "The current page's text color; set to --color-text-primary where a theme writes --color-neutral",
+        default: 'var(--color-on-accent)',
+        private: true,
+      },
+    ],
   },
   playground: {
     defaults: {

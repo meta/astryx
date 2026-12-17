@@ -233,8 +233,16 @@ export const docs = {
         default: '14px or 16px off, 16px or 20px on, by size',
         private: true,
       },
+      {
+        name: '--_switch-off-fill',
+        description:
+          "The off track's fill; set by --color-background-gray in a theme's tokens or on the switch target",
+        default: 'var(--color-border-control)',
+        private: true,
+      },
     ],
     derived: [
+      {property: '--color-background-gray', vars: ['--_switch-off-fill']},
       {property: 'gap', vars: ['--_switch-field-gap'], replaces: true},
       {property: 'width', vars: ['--_switch-thumb-width'], replaces: true},
       {property: 'height', vars: ['--_switch-thumb-height'], replaces: true},
