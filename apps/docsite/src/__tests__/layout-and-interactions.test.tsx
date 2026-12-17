@@ -99,12 +99,12 @@ it('shows the Anatomy example with the chart legend and labeled target', () => {
     'svg[aria-hidden="true"][pointer-events="none"]',
   );
   expect(annotations).toBeInTheDocument();
-  expect(annotations?.querySelectorAll('circle')).toHaveLength(7);
+  expect(annotations?.querySelectorAll('circle')).toHaveLength(8);
   expect(
     [...(annotations?.querySelectorAll('text') ?? [])].map(
       item => item.textContent,
     ),
-  ).toEqual(['1', '2', '5', '3', '4', '7', '8']);
+  ).toEqual(['1', '2', '5', '3', '4', '7', '8', '6']);
   const markerX = (number: string) =>
     Array.from(annotations?.querySelectorAll('text') ?? [])
       .find(label => label.textContent === number)

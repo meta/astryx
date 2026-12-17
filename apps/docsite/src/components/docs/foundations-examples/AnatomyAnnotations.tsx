@@ -129,10 +129,19 @@ export function AnatomyAnnotations({
     atRight(7, top + yScale(target)),
     {number: 8, x: leftCalloutX, y: firstY, to: {x: firstX - 5, y: firstY}},
   ];
-  if (hoveredIndex !== null && data[hoveredIndex]) {
-    const x = left + xPixel(data[hoveredIndex], xKey, xScale);
-    callouts.push({number: 6, x, y: top - 14, to: {x, y: top - 2}});
-  }
+  // Callout 6 marks where the tooltip opens. It rests on the last week, so
+  // every reader sees it, and follows the pointer while the tooltip is open.
+  const tooltipIndex =
+    hoveredIndex !== null && data[hoveredIndex]
+      ? hoveredIndex
+      : data.length - 1;
+  const tooltipX = left + xPixel(data[tooltipIndex], xKey, xScale);
+  callouts.push({
+    number: 6,
+    x: tooltipX,
+    y: top - 14,
+    to: {x: tooltipX, y: top - 2},
+  });
 
   return createPortal(
     <svg
