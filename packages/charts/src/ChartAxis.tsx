@@ -29,7 +29,7 @@ import {useLocale} from '@astryxdesign/core';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
 import {characterCount, truncateCharacters} from '@astryxdesign/core/utils';
 import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
-import {firstStrongDirection} from '@astryxdesign/core/internal/line-clamp';
+import {cutTextDirection} from '@astryxdesign/core/internal/text-direction';
 import {
   FLAT_BASELINE,
   LABEL_FONT_SIZE,
@@ -479,18 +479,24 @@ export function ChartAxis({
   );
 }
 
-type Direction = 'ltr' | 'rtl';
+/** A label's own direction; undefined when it follows the page. */
+type Direction = 'ltr' | 'rtl' | undefined;
 
 /**
  * The anchor that puts a label's physical right end at its tick: `end` for
- * left-to-right text and `start` for right-to-left text.
+ * left-to-right text and `start` for right-to-left text. A label that
+ * follows the page takes its anchor from the page's direction in CSS.
  */
-function rightEndAnchor(direction: Direction): 'start' | 'end' {
-  return direction === 'rtl' ? 'start' : 'end';
+function rightEndAnchor(direction: Direction) {
+  return direction === undefined
+    ? stylex.props(styles.leftLabel)
+    : {textAnchor: direction === 'rtl' ? ('start' as const) : ('end' as const)};
 }
 
-function leftEndAnchor(direction: Direction): 'start' | 'end' {
-  return direction === 'rtl' ? 'end' : 'start';
+function leftEndAnchor(direction: Direction) {
+  return direction === undefined
+    ? stylex.props(styles.rightLabel)
+    : {textAnchor: direction === 'rtl' ? ('end' as const) : ('start' as const)};
 }
 
 function CategoryTick({
@@ -509,9 +515,11 @@ function CategoryTick({
   transition: string | undefined;
 }) {
   const isHorizontal = position === 'top' || position === 'bottom';
-  // The full text's first strong character decides the direction, so a
-  // shortened label keeps its ellipsis at the end of its text.
-  const direction: Direction = firstStrongDirection(input.fullText) ?? 'ltr';
+  // The full text decides the direction, by Core's rule for a label that
+  // cuts its own text: no right-to-left letter reads left to right, only
+  // right-to-left letters read right to left, and mixed scripts follow the
+  // page. A shortened label keeps its ellipsis at the end of its text.
+  const direction = cutTextDirection(input.fullText).dir;
   const {lines} = label;
   const tickMark = isHorizontal ? (
     <line
@@ -573,7 +581,7 @@ function CategoryText({
       <text
         transform={transform}
         dy="0.32em"
-        textAnchor={rightEndAnchor(direction)}
+        {...rightEndAnchor(direction)}
         {...common}>
         {lines[0]}
       </text>
@@ -604,11 +612,9 @@ function CategoryText({
       x={x}
       y={(-(lines.length - 1) * LABEL_LINE_HEIGHT) / 2}
       dy={lines.length === 1 ? '0.32em' : undefined}
-      textAnchor={
-        position === 'left'
-          ? rightEndAnchor(direction)
-          : leftEndAnchor(direction)
-      }
+      {...(position === 'left'
+        ? rightEndAnchor(direction)
+        : leftEndAnchor(direction))}
       {...common}>
       {lines.length === 1
         ? lines[0]

@@ -1033,7 +1033,8 @@ describe('ChartAxis category label fit', () => {
     const data = [
       {product: 'المبيعات الإقليمية الشمالية', revenue: 1},
       {product: '2024 Q1 revenue by region', revenue: 2},
-      ...productData.slice(2),
+      {product: 'iPhone של דנה ושירה', revenue: 3},
+      ...productData.slice(3),
     ];
     render(
       <div dir="rtl">
@@ -1046,13 +1047,18 @@ describe('ChartAxis category label fit', () => {
       </div>,
     );
     reportWidth(390);
-    const [arabic, digits] = Array.from(
+    const [arabic, digits, mixed] = Array.from(
       screen.getByRole('group', {name: 'bottom axis'}).querySelectorAll('text'),
     );
     expect(arabic).toHaveAttribute('direction', 'rtl');
     expect(arabic).toHaveAttribute('text-anchor', 'start');
     expect(digits).toHaveAttribute('direction', 'ltr');
     expect(digits).toHaveAttribute('text-anchor', 'end');
+    // A label that mixes both scripts follows the page: no direction of its
+    // own, and an anchor from CSS that reads the page's direction.
+    expect(mixed).not.toHaveAttribute('direction');
+    expect(mixed).not.toHaveAttribute('text-anchor');
+    expect(mixed.getAttribute('class')).toBeTruthy();
   });
 
   it('gives a shortened label a hidden target with its full text, and a full label none (FR11, AR3)', async () => {
