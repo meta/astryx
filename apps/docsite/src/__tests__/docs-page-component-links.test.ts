@@ -10,19 +10,28 @@
  *   an explicit link points at a component page. The tabbed pages (Styling,
  *   Layout & interactions) are rendered: on each tab, each code span whose
  *   text is a component's name links once to its page, and nothing else
- *   links to a component page.
+ *   links to a component page. Each cross-reference on the Data visualization
+ *   pages opens the page, section and heading that the terminal docs name.
  * @position Docs page data verification. code-linkifiers.test.ts covers which
  *   code spans link.
  * Run: pnpm -F @astryxdesign/docsite test
  */
 
+import {execFileSync} from 'node:child_process';
+import path from 'node:path';
 import {cleanup, render} from '@testing-library/react';
 import {createElement, type ReactElement} from 'react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {outlineAnchors, routeSlug} from '../../scripts/docs-pages.mjs';
 import DocPage from '../app/(docs)/docs/[topic]/page';
 import {buildOutline} from '../components/docs/docOutline';
 import {components} from '../generated/componentRegistry';
-import {docTopics, type DocSection} from '../generated/docsRegistry';
+import {
+  docRedirects,
+  docTopics,
+  docsTreeRoutes,
+  type DocSection,
+} from '../generated/docsRegistry';
 
 const navigation = vi.hoisted(() => ({tab: ''}));
 
@@ -264,4 +273,187 @@ describe('a tabbed docs page', () => {
     );
     expect(total.length).toBeGreaterThan(0);
   });
+});
+
+/**
+ * A cross-reference as the terminal docs print it: an optional bold label,
+ * then the section (and heading) it names, then the command that opens the
+ * guide.
+ */
+const CLI_REFERENCE =
+  /(?:\*\*([^*]+)\*\* \(see )?(?:"([^"]+)"(?: under "([^"]+)")? in )?`astryx docs ([\w/-]+)`/g;
+
+/**
+ * A guide as the terminal docs read it, in JSON: the same CLI an agent runs,
+ * in its own process, because this file renders pages under jsdom.
+ */
+/** A block of a guide's section, as either surface carries it. */
+type TextBlock = {
+  text?: string;
+  items?: Array<string | {text?: string}>;
+  rows?: string[][];
+};
+
+/** What `astryx docs <route> --json` answers for a guide. */
+type GuideRead = {
+  type: string;
+  data: {sections?: Array<{title: string; content?: TextBlock[]}>};
+};
+
+function readDocs(route: string): GuideRead {
+  const astryx = path.resolve(
+    import.meta.dirname,
+    '../../node_modules/.bin/astryx',
+  );
+  return JSON.parse(
+    execFileSync(astryx, ['docs', route, '--detail', 'full', '--json'], {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    }),
+  );
+}
+
+/** The page that holds a guide, and the index of its first section there. */
+function guidePlace(route: string) {
+  const slug = routeSlug(route);
+  const [where, anchor] = (docRedirects[slug] ?? `/docs/${slug}`).split('#');
+  const topic = where.split('?')[0].slice('/docs/'.length);
+  const page = docTopics.find(each => each.topic === topic);
+  const start = anchor
+    ? outlineAnchors(page?.sections ?? []).find(
+        each => each.block === null && each.id === anchor,
+      )?.section
+    : 0;
+  return {page, start: start ?? -1};
+}
+
+/** The text of every block of a section, in order. */
+function sectionTexts(section: {content?: TextBlock[]}): string[] {
+  return (section.content ?? []).flatMap(block => [
+    ...(block.text ? [block.text] : []),
+    ...(block.items ?? []).map(item =>
+      typeof item === 'string' ? item : (item.text ?? ''),
+    ),
+    ...(block.rows ?? []).flat(),
+  ]);
+}
+
+const idOrders = new Map<string, Map<string, number>>();
+
+/** Every id a page renders on a tab, by its place in document order. */
+async function idOrder(topic: string, tab: string) {
+  const key = `${topic}?${tab}`;
+  let order = idOrders.get(key);
+  if (!order) {
+    navigation.tab = tab;
+    const page = (await DocPage({
+      params: Promise.resolve({topic}),
+    })) as ReactElement;
+    const {container, unmount} = render(createElement('div', null, page));
+    order = new Map(
+      [...container.querySelectorAll('[id]')].map((element, index) => [
+        element.id,
+        index,
+      ]),
+    );
+    unmount();
+    idOrders.set(key, order);
+  }
+  return order;
+}
+
+describe('Data visualization cross-references', () => {
+  afterEach(() => {
+    cleanup();
+    navigation.tab = '';
+  });
+
+  it('opens the page, section and heading the terminal docs name', async () => {
+    const routes = docsTreeRoutes.filter(route =>
+      route.startsWith('visualization/'),
+    );
+    const checked: string[] = [];
+    for (const route of routes) {
+      const read = readDocs(route);
+      if (read.type !== 'docs.detail' || !read.data.sections) {
+        continue;
+      }
+      const from = guidePlace(route);
+      expect(from.page, route).toBeDefined();
+      for (const [index, section] of (read.data.sections ?? []).entries()) {
+        const shown = from.page?.sections[from.start + index];
+        expect(shown?.title, `${route} section ${index}`).toBe(section.title);
+        const links = sectionTexts(shown ?? {}).flatMap(text =>
+          Array.from(text.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)),
+        );
+        for (const text of sectionTexts(section)) {
+          for (const [, label, first, under, target] of text.matchAll(
+            CLI_REFERENCE,
+          )) {
+            if (!label && !first) {
+              continue;
+            }
+            const name = label ?? first;
+            const context = `${route} › ${section.title}: "${name}" → ${target}`;
+            const link = links.find(([, linkText]) => linkText === name);
+            expect(link, context).toBeDefined();
+            links.splice(links.indexOf(link!), 1);
+            const url = new URL(link![2], 'https://example.com/docs/page');
+            const to = guidePlace(target);
+            expect(url.pathname, context).toBe(`/docs/${to.page?.topic}`);
+            if (!first) {
+              // No section named: the link opens where the guide starts.
+              const [, start] = (docRedirects[routeSlug(target)] ?? '').split(
+                '#',
+              );
+              expect(url.hash, context).toBe(start ? `#${start}` : '');
+              checked.push(context);
+              continue;
+            }
+            // The rendered page puts the anchor inside the named section, or
+            // inside the named heading's part of it.
+            const sectionTitle = under ?? first;
+            const heading = under ? first : null;
+            const sections = to.page?.sections ?? [];
+            const at = sections.findIndex(
+              (each, i) => i >= to.start && each.title === sectionTitle,
+            );
+            expect(at, context).toBeGreaterThanOrEqual(0);
+            const anchors = outlineAnchors(sections);
+            const block = heading
+              ? sections[at].content.findIndex(
+                  each => each.type === 'heading' && each.text === heading,
+                )
+              : null;
+            const startIndex = anchors.findIndex(
+              each => each.section === at && each.block === block,
+            );
+            expect(startIndex, context).toBeGreaterThanOrEqual(0);
+            const end = anchors
+              .slice(startIndex + 1)
+              .find(each =>
+                heading
+                  ? each.section !== at || each.block != null
+                  : each.section !== at,
+              );
+            const order = await idOrder(
+              to.page!.topic,
+              url.searchParams.get('tab') ?? '',
+            );
+            const at_ = order.get(decodeURIComponent(url.hash.slice(1)));
+            const begin = order.get(anchors[startIndex].id);
+            const next = end ? order.get(end.id) : undefined;
+            expect(at_, `${context}: no such anchor`).toBeDefined();
+            expect(begin, `${context}: no section anchor`).toBeDefined();
+            expect(at_! >= begin!, `${context}: before its section`).toBe(true);
+            if (next != null) {
+              expect(at_! < next, `${context}: after its section`).toBe(true);
+            }
+            checked.push(context);
+          }
+        }
+      }
+    }
+    expect(checked.length).toBeGreaterThan(40);
+  }, 120_000);
 });

@@ -453,7 +453,7 @@ describe('route resolution', () => {
       '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks',
     );
     expect(hrefs).toContain(
-      '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
+      '/docs/visualization-layout-and-interactions?tab=guidelines#layout-responsiveness-related-charts',
     );
   });
 
