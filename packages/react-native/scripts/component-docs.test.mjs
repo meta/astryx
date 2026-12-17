@@ -1,8 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The component docs (src/**/<Name>.doc.mjs, what `astryx component <Name>` serves) against the package:
+//   - coverage: every component a public entry exports (public-exports.json; not `./internal` or `./examples`) whose own
+//     same-name source is under src/ has a doc beside that source;
 //   - props: every doc's props (name, type, requiredness, default) are its contract's (scripts/component-docs-contract.mjs
-//     reads src/<Folder>/<Name>.contract.ts; a doc for a second name, coverage.json `aliasOf`, has its target's);
+//     reads src/<Folder>/<Name>.contract.ts), or, for a component with no contract, the props its source declares;
 //   - examples: every code example type-checks the way an app's module compiles it: strict TypeScript, React Native's
 //     TypeScript settings, the package imported by its name (resolved to its source), once per platform (the platform's
 //     module suffixes), and an example compiles on every platform it is for (all of them, unless its first line is
@@ -19,7 +21,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {contractProps} from './component-docs-contract.mjs';
+import {contractProps, exportedComponents, sourceProps} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -213,13 +215,14 @@ async function docsWithContracts() {
   for (const file of docFiles().map(file => path.dirname(file))) {
     for (const entry of fs.readdirSync(file)) if (entry.endsWith('.contract.ts')) contracts.set(entry.slice(0, -'.contract.ts'.length), path.join(file, entry));
   }
+  const sources = new Map(exportedComponents().map(item => [item.name, item.file]));
   const out = [];
   for (const file of docFiles()) {
     const module = await import(pathToFileURL(file).href);
     const doc = module.default ?? module.docs;
     if (!doc || doc.type !== 'component') continue;
     const source = coverage[doc.name]?.aliasOf ?? doc.name;
-    out.push({file: path.relative(PACKAGE_ROOT, file), doc, source, contract: contracts.get(source) ?? null});
+    out.push({file: path.relative(PACKAGE_ROOT, file), doc, source, contract: contracts.get(source) ?? null, sourceFile: sources.get(source) ?? null});
   }
   return out;
 }
@@ -250,14 +253,22 @@ test('every component doc example compiles as strict TypeScript', async () => {
   );
 });
 
-test("every component doc's props are its contract's", async () => {
+test('every component a public entry exports with its own source under src/ has a doc beside that source', () => {
+  const missing = exportedComponents()
+    .filter(({file}) => !fs.existsSync(file.replace(/\.tsx$/, '.doc.mjs')))
+    .map(({name, file}) => `${name} (${path.relative(PACKAGE_ROOT, file)})`);
+  assert.deepEqual(missing, []);
+});
+
+test("every component doc's props are its contract's (or, with no contract, its source's)", async () => {
   const problems = [];
-  for (const {file, doc, source, contract} of await docsWithContracts()) {
-    if (!contract) {
-      if ((doc.props ?? []).length) problems.push(`${file}: no ${source}.contract.ts for its props`);
+  for (const {file, doc, source, contract, sourceFile} of await docsWithContracts()) {
+    if (!contract && !sourceFile) {
+      if ((doc.props ?? []).length) problems.push(`${file}: no ${source}.contract.ts or exported ${source}.tsx for its props`);
       continue;
     }
-    for (const line of propsDrift(doc, contractProps(source, contract))) problems.push(`${file}: ${line}`);
+    const props = contract ? contractProps(source, contract) : sourceProps(source, sourceFile);
+    for (const line of propsDrift(doc, props)) problems.push(`${file}: ${line}`);
   }
   assert.deepEqual(problems, []);
 });

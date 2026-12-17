@@ -100,7 +100,7 @@ export default {
     {
       name: "value",
       type: "DateRange",
-      description: "Selected date range or null. Import the `DateRange` type from `@astryxdesign/core/DateRangeInput`; it is `{start: ISODateString, end: ISODateString}`. Do NOT redeclare your own DateRange type; use the exported one so TypeScript structurally matches.",
+      description: "Selected date range or null. Import the `DateRange` type from `@astryxdesign/react-native`; it is `{start: ISODateString, end: ISODateString}`. Do NOT redeclare your own DateRange type; use the exported one so TypeScript structurally matches.",
       required: true,
     },
     {
@@ -118,7 +118,7 @@ export default {
     {
       name: "min",
       type: "string",
-      description: "Minimum selectable date. `ISODateString` is a template literal type (`\\`${number}${number}${number}${number}-${number}${number}-${number}${number}\\``). Pass a string literal like `\"2026-01-28\"`, not a runtime string variable. Import it from `@astryxdesign/core/Calendar` or use `as ISODateString` if computing the value dynamically.",
+      description: "Minimum selectable date. `ISODateString` is a template literal type (`\\`${number}${number}${number}${number}-${number}${number}-${number}${number}\\``). Pass a string literal like `\"2026-01-28\"`, not a runtime string variable.",
     },
     {
       name: "max",

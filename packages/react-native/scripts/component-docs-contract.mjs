@@ -211,3 +211,102 @@ export function contractProps(name, file) {
   }
   return props;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Components with no contract: their props from the source
+// ---------------------------------------------------------------------------------------------
+
+/** The public entries whose components the docs cover (`internal` and `examples` hold the library's own plumbing). */
+const UNDOCUMENTED_ENTRIES = new Set(['./internal', './examples']);
+/** Sources and names a doc never covers: a folder of src/ and a flag of the public-exports record. None here. */
+const notCovered = {folder: null, name: () => false};
+
+/** Every file under a folder (no node_modules, no dot folders). */
+function filesUnder(dir, into = []) {
+  if (!fs.existsSync(dir)) return into;
+  for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+    if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) filesUnder(full, into);
+    else into.push(full);
+  }
+  return into;
+}
+
+/**
+ * The components a doc must cover: each PascalCase name a public entry exports (public-exports.json) whose own
+ * same-name source is a `.tsx` under src/, with that file. Sorted by name.
+ */
+export function exportedComponents() {
+  const snapshot = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'public-exports.json'), 'utf8'));
+  const sources = new Map();
+  for (const file of filesUnder(path.join(PACKAGE_ROOT, 'src')).sort()) {
+    const relative = path.relative(PACKAGE_ROOT, file).split(path.sep).join('/');
+    if (!file.endsWith('.tsx') || (notCovered.folder && relative.startsWith(notCovered.folder)) || /\.(test|examples|stories)\.tsx$/.test(file)) continue;
+    const stem = path.basename(file, '.tsx');
+    if (!sources.has(stem)) sources.set(stem, file);
+  }
+  const out = new Map();
+  for (const [entry, names] of Object.entries(snapshot.entries ?? {})) {
+    if (UNDOCUMENTED_ENTRIES.has(entry)) continue;
+    for (const [name, info] of Object.entries(names ?? {})) {
+      if (notCovered.name(info) || !/^[A-Z][a-z]/.test(name) || !sources.has(name) || out.has(name)) continue;
+      out.set(name, sources.get(name));
+    }
+  }
+  return [...out].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([name, file]) => ({name, file}));
+}
+
+let program = null;
+/** One TypeScript program over the package (its iOS settings), shared by every source read. */
+function packageProgram() {
+  if (program) return program;
+  const config = ts.readConfigFile(path.join(PACKAGE_ROOT, 'tsconfig.ios.json'), ts.sys.readFile);
+  const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, PACKAGE_ROOT);
+  program = ts.createProgram(parsed.fileNames, {...parsed.options, noEmit: true, skipLibCheck: true});
+  return program;
+}
+
+/**
+ * A component's props read from its source (for a component with no contract): the properties of its first
+ * parameter's type declared in this package (React Native's own props, such as a Pressable's, are not listed), each
+ * with its type as written, requiredness and words. Sorted as declared.
+ */
+export function sourceProps(name, file) {
+  const program = packageProgram();
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(file);
+  if (!source) return [];
+  const symbol = checker.getExportsOfModule(checker.getSymbolAtLocation(source)).find(item => item.name === name);
+  if (!symbol) return [];
+  const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+  const declaration = target.valueDeclaration ?? target.declarations?.[0];
+  if (!declaration) return [];
+  const type = checker.getTypeOfSymbolAtLocation(target, declaration);
+  const signature = type.getCallSignatures()[0];
+  const parameter = signature?.getParameters()[0];
+  if (!parameter) return [];
+  const props = checker.getTypeOfSymbolAtLocation(parameter, declaration);
+  const root = PACKAGE_ROOT + path.sep;
+  return props
+    .getProperties()
+    .map(property => {
+      const node = property.declarations?.find(item => item.getSourceFile().fileName.startsWith(root) && !item.getSourceFile().fileName.includes(`${path.sep}node_modules${path.sep}`));
+      if (!node || !(ts.isPropertySignature(node) || ts.isPropertyDeclaration(node))) return null;
+      if (omit.lines(node.getSourceFile()).has(node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line)) return null;
+      const words = jsDoc(node);
+      if (omit.words(words ?? '')) return null;
+      return {
+        name: property.name,
+        type: node.type ? compactType(node.type.getText()) : compactType(checker.typeToString(checker.getTypeOfSymbolAtLocation(property, node))),
+        description: words,
+        default: null,
+        required: !(property.flags & ts.SymbolFlags.Optional),
+        platforms: null,
+        at: `${node.getSourceFile().fileName}:${node.getStart()}`,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+    .map(({at, ...prop}) => prop);
+}

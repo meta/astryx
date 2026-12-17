@@ -58,7 +58,7 @@ export default {
     {
       name: "messages",
       type: "StringMessagesByLocale",
-      description: "Optional map of BCP 47 tag to a rich or generated runtime catalog. Import compact shipped catalogs from `@astryxdesign/core/locales/*.generated.js`; the shipped \"en\" catalog is always available and does not need to be listed here.",
+      description: "Optional map of BCP 47 tag to a rich or generated runtime catalog. The shipped \"en\" catalog is always available and does not need to be listed here.",
     },
     {
       name: "overrides",

@@ -72,10 +72,13 @@
 - Component docs for the Astryx CLI: every component has a `<Name>.doc.mjs` beside its source in the CLI's
   `ComponentDoc` shape (usage with the React Native differences from the web component, the React Native props, code
   examples), and the integration manifest declares `components: './src'`, so `astryx component <Name>` answers for a
-  React Native app. The ContextMenu and Breadcrumbs docs name the menu parts exported there under a second name
-  (ContextMenuItem, BreadcrumbMenuItem and their siblings) and the DropdownMenu part each is. A test checks each doc's
-  props against the component's contract and compiles each doc example against the package's types on every platform
-  it is for. The iOS Default theme's words move to `iosDefaultTheme.words.mjs`, outside the component docs.
+  React Native app. That is every component the package exports with its own source under `src/`: the catalog
+  components, the library additions, the providers, surfaces and Pressable (not `./internal` or the native views under
+  `platform/`). The ContextMenu and Breadcrumbs docs name the menu parts exported there under a second name
+  (ContextMenuItem, BreadcrumbMenuItem and their siblings) and the DropdownMenu part each is. A test checks that each
+  such component has a doc, checks each doc's props against the component's contract (or its source), and compiles each
+  doc example against the package's types on every platform it is for. The iOS Default theme's words move to
+  `iosDefaultTheme.words.mjs`, outside the component docs.
 - `ChromeRoute` (TabBar.ForNavigation's navigator state): a nested route's `key` is optional. A nested navigator's
   partial state (a deep link's, before that navigator mounts) leaves its routes' keys out, so a tab navigator's
   `tabBar` render prop passes its props straight to `TabBar.ForNavigation`. Code that reads
