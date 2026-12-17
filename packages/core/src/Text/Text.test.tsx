@@ -796,6 +796,51 @@ describe('truncated text shows one tooltip, not two', () => {
     }
   });
 
+  it('gets its stop back when content hidden after it attached, whose text changed while hidden, is revealed', async () => {
+    const restore = withOverflow();
+    try {
+      const {container, rerender} = render(
+        <div data-testid="panel">
+          <Text type="body" maxLines={1}>
+            First label, far wider than the space it has been given
+          </Text>
+        </div>,
+      );
+      await waitFor(() =>
+        expect(
+          textElement(
+            'First label, far wider than the space it has been given',
+          ),
+        ).toHaveAttribute('tabindex', '0'),
+      );
+      // A tab panel or carousel slide hides the content, and its text changes
+      // while it is hidden.
+      const panel = container.querySelector('[data-testid="panel"]')!;
+      act(() => panel.setAttribute('aria-hidden', 'true'));
+      rerender(
+        <div data-testid="panel" aria-hidden="true">
+          <Text type="body" maxLines={1}>
+            Second label, far wider than the space it has been given
+          </Text>
+        </div>,
+      );
+      const text = textElement(
+        'Second label, far wider than the space it has been given',
+      );
+      await waitFor(() => expect(text).not.toHaveAttribute('tabindex'));
+      rerender(
+        <div data-testid="panel">
+          <Text type="body" maxLines={1}>
+            Second label, far wider than the space it has been given
+          </Text>
+        </div>,
+      );
+      await waitFor(() => expect(text).toHaveAttribute('tabindex', '0'));
+    } finally {
+      restore();
+    }
+  });
+
   it('becomes a tab stop when the content hiding it is revealed', async () => {
     const restore = withOverflow();
     // jsdom has no popover API; record which tooltips open.

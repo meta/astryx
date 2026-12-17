@@ -287,7 +287,28 @@ export function Text({
   // again at each measurement, so a control that a container marks after the
   // text attaches still counts once the text is cut.
   const [isExcludedByAncestor, setIsExcludedByAncestor] = useState(false);
+  // The hidden ancestors found so far, each watched until the text detaches,
+  // so content revealed later (a closed Overlay's inert scrim, a collapsed
+  // drawer, a hidden tab panel) gets its stop when the attribute goes away.
+  const hiddenWatchesRef = useRef(new Map<Element, () => void>());
   const decideTabStop = useCallback((element: HTMLElement) => {
+    const watches = hiddenWatchesRef.current;
+    for (
+      let node = element.closest(HIDDEN_SELECTOR);
+      node != null;
+      node = node.parentElement?.closest(HIDDEN_SELECTOR) ?? null
+    ) {
+      if (!watches.has(node)) {
+        watches.set(
+          node,
+          observeMutations(
+            node,
+            {attributes: true, attributeFilter: ['aria-hidden', 'inert']},
+            () => decideTabStop(element),
+          ),
+        );
+      }
+    }
     setIsExcludedByAncestor(
       element.closest(HIDDEN_SELECTOR) != null ||
         focusOwnerOf(element) != null ||
@@ -327,8 +348,6 @@ export function Text({
     textRef,
   );
 
-  // Content revealed later (a closed Overlay's inert scrim, a collapsed
-  // drawer) gets its stop when the hiding attribute goes away.
   const controlRef = useCallback(
     (element: HTMLElement | null) => {
       if (element == null) {
@@ -342,25 +361,13 @@ export function Text({
           decideTabStop(element);
         }
       });
-      const unobserves: (() => void)[] = [];
-      for (
-        let node = element.closest(HIDDEN_SELECTOR);
-        node != null;
-        node = node.parentElement?.closest(HIDDEN_SELECTOR) ?? null
-      ) {
-        unobserves.push(
-          observeMutations(
-            node,
-            {attributes: true, attributeFilter: ['aria-hidden', 'inert']},
-            () => decideTabStop(element),
-          ),
-        );
-      }
       return () => {
         isAttached = false;
-        for (const unobserve of unobserves) {
+        const watches = hiddenWatchesRef.current;
+        for (const unobserve of watches.values()) {
           unobserve();
         }
+        watches.clear();
       };
     },
     [decideTabStop],
