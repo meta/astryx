@@ -54,6 +54,7 @@ import {usePopoverInternal} from '../Popover/usePopover';
 import {useListFocus} from '../hooks/useListFocus';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
+import {menuLeadingColumnStyles} from '../DropdownMenu/menuLeadingColumn.stylex';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useTypeahead} from '../hooks/useTypeahead';
@@ -731,6 +732,7 @@ function BreadcrumbMenuTrigger({
             themeProps('breadcrumb-menu'),
             stylex.props(
               menuStyles.menu,
+              menuLeadingColumnStyles.menu,
               hasOverflow
                 ? menuTouchActionStyles.scrolls
                 : menuTouchActionStyles.fits,

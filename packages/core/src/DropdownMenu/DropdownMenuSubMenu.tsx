@@ -60,6 +60,7 @@ import * as stylex from '@stylexjs/stylex';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
 import {Spinner} from '../Spinner';
 import {moveRegionsTab} from './menuRegionStops';
+import {menuLeadingColumnStyles} from './menuLeadingColumn.stylex';
 import {menuRowCornerStyles} from './menuRowCorners.stylex';
 import {menuRowSizeStyles} from './menuRowSize.stylex';
 import {Item} from '../Item';
@@ -1338,6 +1339,7 @@ export function DropdownMenuSubMenu(
           focusOutlineStyles.focusVisible,
           triggerStyles.root,
           menuRowCornerStyles.root,
+          menuLeadingColumnStyles.row,
           menuPressLitRowStyle,
           menuRowSizeStyles[menuSize],
           isOpen && triggerStyles.open,
@@ -1372,6 +1374,7 @@ export function DropdownMenuSubMenu(
                     {...surfaceOwnerProps}
                     {...stylex.props(
                       regionStyles.menu,
+                      menuLeadingColumnStyles.menu,
                       regionStyles.viewRowCorners,
                       hasOverflow && flyoutStyles.scrollable,
                       hasOverflow
@@ -1409,6 +1412,7 @@ export function DropdownMenuSubMenu(
                   {...menuPress.menuProps}
                   {...stylex.props(
                     drillInStyles.list,
+                    menuLeadingColumnStyles.menu,
                     !isTopView && drillInStyles.hidden,
                   )}>
                   {nestedContent}
@@ -1434,6 +1438,7 @@ export function DropdownMenuSubMenu(
                     {...surfaceOwnerProps}
                     {...stylex.props(
                       regionStyles.menu,
+                      menuLeadingColumnStyles.menu,
                       hasOverflow
                         ? flyoutStyles.touchPanYPinchZoom
                         : flyoutStyles.touchPinchZoom,
@@ -1469,6 +1474,7 @@ export function DropdownMenuSubMenu(
                     themeProps('dropdown-menu', {presentation: 'popover'}),
                     stylex.props(
                       flyoutStyles.menu,
+                      menuLeadingColumnStyles.menu,
                       surfaceEdgeStyles.edgeKeepingFocus,
                       hasOverflow
                         ? flyoutStyles.touchPanYPinchZoom
