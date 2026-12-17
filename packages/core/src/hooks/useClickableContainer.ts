@@ -48,7 +48,8 @@ import {
   pressDelegateRow,
   setPressDelegate,
 } from '../privateAttributes/pressDelegate.stylex';
-import {isElement, isHTMLElement} from '../utils/nodeType';
+import {isElement, isHTMLElement, isShadowRoot} from '../utils/nodeType';
+import {containsAlongFlatTree} from '../utils/flatTree';
 import {markedFocusOwner} from '../privateAttributes/focusOwner.stylex';
 import {isLayerRoot} from '../privateAttributes/layerRoot.stylex';
 
@@ -147,7 +148,7 @@ function takesFocus(element: Element): boolean {
  * opened from a card starts again.
  */
 export function focusOwnerOf(content: Element): Element | null {
-  let current = content.parentElement;
+  let current = parentElementAcrossShadow(content);
   while (current != null && current !== content.ownerDocument.body) {
     if (isLayerRoot(current)) {
       return null;
@@ -156,18 +157,27 @@ export function focusOwnerOf(content: Element): Element | null {
       return current;
     }
     const marked = markedFocusOwner(current);
-    if (marked != null && !marked.contains(content)) {
+    if (marked != null && !containsAlongFlatTree(marked, content)) {
       return marked;
     }
     if (current.matches(`[${PRESSABLE_CONTAINER_ATTRIBUTE}]`)) {
       const control = delegatedControlOf(current);
-      if (control != null && !control.contains(content)) {
+      if (control != null && !containsAlongFlatTree(control, content)) {
         return control;
       }
     }
-    current = current.parentElement;
+    current = parentElementAcrossShadow(current);
   }
   return null;
+}
+
+/** The parent element of `element`, or its shadow host at a shadow root. */
+export function parentElementAcrossShadow(element: Element): Element | null {
+  const parent = element.parentNode;
+  if (parent != null && isShadowRoot(parent)) {
+    return parent.host;
+  }
+  return element.parentElement;
 }
 
 /** Whether `content` holds a control that takes focus, such as a link. */

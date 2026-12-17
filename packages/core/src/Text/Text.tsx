@@ -47,7 +47,11 @@ import {
   truncationTooltipStyles,
 } from './text.stylex';
 import {useTruncationMeasure} from './useTruncation';
-import {focusOwnerOf, holdsFocusTaker} from '../hooks/useClickableContainer';
+import {
+  focusOwnerOf,
+  holdsFocusTaker,
+  parentElementAcrossShadow,
+} from '../hooks/useClickableContainer';
 import {
   TruncationTooltip,
   useTruncationTooltipInterest,
@@ -216,6 +220,16 @@ export function resolveStyleColor(color: TextColor): BuiltinTextColor {
 // Text inside (or itself) hidden from assistive technology takes no stop.
 const HIDDEN_SELECTOR = '[aria-hidden="true"], [inert]';
 
+/** The nearest hiding ancestor at or above `node`, across shadow roots. */
+function closestHidden(node: Element | null): Element | null {
+  for (let at = node; at != null; at = parentElementAcrossShadow(at)) {
+    if (at.matches(HIDDEN_SELECTOR)) {
+      return at;
+    }
+  }
+  return null;
+}
+
 /**
  * Semantic text component. Renders text with type-based styling from the theme.
  *
@@ -294,9 +308,9 @@ export function Text({
   const decideTabStop = useCallback((element: HTMLElement) => {
     const watches = hiddenWatchesRef.current;
     for (
-      let node = element.closest(HIDDEN_SELECTOR);
+      let node = closestHidden(element);
       node != null;
-      node = node.parentElement?.closest(HIDDEN_SELECTOR) ?? null
+      node = closestHidden(parentElementAcrossShadow(node))
     ) {
       if (!watches.has(node)) {
         watches.set(
@@ -310,7 +324,7 @@ export function Text({
       }
     }
     setIsExcludedByAncestor(
-      element.closest(HIDDEN_SELECTOR) != null ||
+      closestHidden(element) != null ||
         focusOwnerOf(element) != null ||
         holdsFocusTaker(element),
     );

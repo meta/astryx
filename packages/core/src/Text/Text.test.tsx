@@ -841,6 +841,54 @@ describe('truncated text shows one tooltip, not two', () => {
     }
   });
 
+  it('leaves focus to a link around its shadow host, and takes no stop under a hidden host', async () => {
+    const restore = withOverflow();
+    const linkHost = document.createElement('span');
+    const link = document.createElement('a');
+    link.href = '/docs';
+    link.append(linkHost);
+    const hiddenHost = document.createElement('div');
+    const hidden = document.createElement('div');
+    hidden.setAttribute('aria-hidden', 'true');
+    hidden.append(hiddenHost);
+    document.body.append(link, hidden);
+    const inLink = document.createElement('div');
+    linkHost.attachShadow({mode: 'open'}).append(inLink);
+    const inHidden = document.createElement('div');
+    hiddenHost.attachShadow({mode: 'open'}).append(inHidden);
+    try {
+      render(
+        <Text type="body" maxLines={1}>
+          Inside a shadow root in a link, wider than the space it has
+        </Text>,
+        {container: inLink},
+      );
+      render(
+        <Text type="body" maxLines={1}>
+          Inside a shadow root under aria-hidden, wider than the space it has
+        </Text>,
+        {container: inHidden},
+      );
+      render(
+        <Text type="body" maxLines={1}>
+          Beside them, wider than the space it has
+        </Text>,
+      );
+      await waitFor(() =>
+        expect(
+          textElement('Beside them, wider than the space it has'),
+        ).toHaveAttribute('tabindex', '0'),
+      );
+      const inShadow = (root: HTMLElement) => root.firstElementChild;
+      expect(inShadow(inLink)).not.toHaveAttribute('tabindex');
+      expect(inShadow(inHidden)).not.toHaveAttribute('tabindex');
+    } finally {
+      link.remove();
+      hidden.remove();
+      restore();
+    }
+  });
+
   it('becomes a tab stop when the content hiding it is revealed', async () => {
     const restore = withOverflow();
     // jsdom has no popover API; record which tooltips open.
