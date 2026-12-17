@@ -2,8 +2,8 @@
 
 Astryx for React Native, in one package: the components, the native platform layer with capabilities an app opts in,
 the Astryx router and the app-shell generator. You write JavaScript; the package carries
-the native code. Pre-1.0 (`0.x`): a minor version may change the API; a renamed or removed name keeps working for
-one minor and is listed in [CHANGELOG.md](CHANGELOG.md) with its replacement. It is not `@astryxdesign/native`, and a
+the native code. This package is in lab: its API is unstable and may change in any release, including patch releases; changes are listed in
+[CHANGELOG.md](CHANGELOG.md). Install the `canary` tag. It is not `@astryxdesign/native`, and a
 passing build or test is not native-support, accessibility, performance or device qualification. The
 long form of this page is the getting-started guide, [docs/getting-started.md](docs/getting-started.md).
 

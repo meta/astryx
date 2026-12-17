@@ -3,8 +3,8 @@
 For an engineer who has never seen this repository: install `@astryxdesign/react-native`, write JavaScript only, and
 see it run as a **native build** of your own (Mac for iOS; Mac or Linux for Android).
 
-The package is pre-1.0 (0.x): names can change between 0.x releases; a renamed or removed name keeps working
-for one minor and is listed in its `CHANGELOG.md`. A passing build or test is not native-support,
+The package is in lab: its API is unstable and may change in any release, including patch releases; changes are
+listed in its `CHANGELOG.md`. Install the `canary` tag. A passing build or test is not native-support,
 accessibility, performance or device qualification; each component's page in the example app labels its approximations
 and gaps.
 
