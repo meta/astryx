@@ -145,7 +145,8 @@ Lint and rendered audit are complementary:
   and Lab. A component cannot disappear from review merely because it has no
   story or because its story title changed. Missing renderability is itself a
   coverage gap when the component is in scope, unless a verified N/A admitted
-  under OQ1 carries it.
+  under OQ1 carries it. A Lab component's verified N/A is the Lab audit run's
+  reported result, not a ledger entry (`spec:AST-149` DEC-3).
 - **INV6 — Automatic and curated coverage compose.** Generic checks cover broadly
   discoverable icon, decoration, and positional relationships. Component-specific
   selectors are used only for semantics generic discovery cannot infer, such as
@@ -362,6 +363,10 @@ or behavior and the LTR and RTL audit finds no applicable dimension (D1, D5, D6
 or curated) in its stories; a component with no story has none, so its reason
 alone carries it. Any applicable dimension makes the entry stale and fails the
 audit (INV8), and a verified N/A never counts as measured or RTL-ready (INV4).
+A Lab component is not listed in `verified-not-applicable.json`
+(`spec:AST-149` FR9): its verified N/A is the Lab audit run's reported result,
+admitted on the same terms, and it enters the ledger when the component moves
+to Core.
 
 ### OQ2 — May pre-existing unexplained all-N/A enter removal-only known debt?
 

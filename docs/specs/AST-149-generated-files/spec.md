@@ -49,6 +49,13 @@ ships the same files and behaves the same.
   generated file in the repository lives in a directory named `__generated__`,
   at any depth. No file outside a `__generated__` directory is generated, and
   no authored file lives inside one.
+  - Three kinds of committed file are not generated files, although a tool
+    writes them, and each keeps its own record's check: a file a consumer
+    installs straight from a repository commit with no install step (the
+    agent plugin's skill, `spec:AST-081` FR13); an accepted palette snapshot,
+    which an author accepts (`spec:AST-008` DEC-10); and a measured record that
+    a scheduled job refreshes in its own pull request (the test-duration
+    records, `spec:AST-030` FR22).
 - **FR2 — Generated files are never committed.** The repository's root
   `.gitignore` ignores `__generated__/` at every depth. CI fails a pull request
   whose head tracks any path inside a `__generated__` directory, and names the
@@ -73,7 +80,7 @@ ships the same files and behaves the same.
   `__generated__` changes no published entry point, asset path, or behavior.
 - **FR5 — Downstream outputs derive from their source packages.** The CLI's
   theme templates, swatch colors, and palette engine; React Native's themes,
-  icon data, contracts, and export snapshot; and the Swift package's themes,
+  icon data, and contracts; and the Swift package's themes,
   tokens, localized strings, and generated props are built from Core and the
   theme packages by FR3 and FR4. A change to a theme package's source changes
   files only in that theme package, plus its tests and its Changeset.
@@ -89,11 +96,12 @@ ships the same files and behaves the same.
   generated reference on the docs site; `prepack` writes the tables into the
   packed README.
 - **FR8 — Committed contract records change only with their contract.**
-  - A committed record of a public contract (a package's public exports, the
-    public registry routes, an API report) is an authored record that a tool
-    may write. It changes only when that public contract changes.
-  - Measured data, such as test durations, and lists derived from source, such
-    as the sandbox's exported routes, are generated files (FR1).
+  - A committed record of a public contract (a package's public exports, such
+    as React Native's export snapshot, and the public registry routes) is an
+    authored record that a tool may write. It changes only when that public
+    contract changes.
+  - Lists derived from source, such as the sandbox's exported routes, are
+    generated files (FR1). A measured record is committed only as FR1 allows.
   - A ratchet baseline fails a change only for a new violation. A change that
     fixes a listed violation passes without editing the baseline; a scheduled
     job removes fixed entries.
@@ -120,23 +128,27 @@ ships the same files and behaves the same.
 
 - `spec:AST-112` FR4 and DEC-19: the Swift generated from the contracts is
   built by FR3 and FR4 and is not committed.
-- `spec:AST-030` FR26: unchanged. A Lab-only change does not touch the public
-  registry route lock (FR9), so its Lab entry-file exception admits nothing.
+- `spec:AST-112` FR15: each package's documentation is built with the package;
+  its verification builds it instead of checking a committed copy.
+- `spec:AST-066` FR1, `spec:AST-140` FR11, and `spec:AST-030` FR26 and FR33:
+  the data tokens, the native seams, the token docs, and React Native's
+  generated files are built, and building them is the check (FR10).
+- `spec:AST-030` FR26: a Lab component's entry file is its new story; the
+  public registry route lock lists no Lab component (FR9).
 - `architecture:rtl-audit-evidence`: its committed not-applicable ledger lists
-  no Lab component (FR9).
+  no Lab component (FR9); a Lab component's verified N/A is the Lab audit
+  run's reported result.
 - Generated surfaces this record moves into `__generated__` and out of git:
 
-  | Surface                                                   | Readers                                  |
-  | --------------------------------------------------------- | ---------------------------------------- |
-  | Theme palette references and receipts (six themes)        | theme packages, CLI, React Native, Swift |
-  | CLI theme templates, swatch colors, palette engine        | `astryx theme eject`, CLI docs           |
-  | CLI README generated tables                               | npm package page                         |
-  | React Native generated themes, icons, contracts, exports  | React Native package, docs site          |
-  | Swift generated props, themes, tokens, localized strings  | Swift package                            |
-  | Core data tokens, i18n runtime, CLDR tables, motion roles | Core, specs                              |
-  | Probe theme, setup contract, agent plugin skill           | visual gate, CLI, agent plugin           |
-  | Sandbox exported routes and motion-lab data               | sandbox build                            |
-  | Test durations                                            | CI sharding                              |
+  | Surface                                                   | Readers                         |
+  | --------------------------------------------------------- | ------------------------------- |
+  | CLI theme templates, swatch colors, palette engine        | `astryx theme eject`, CLI docs  |
+  | CLI README generated tables                               | npm package page                |
+  | React Native generated themes, icons, contracts           | React Native package, docs site |
+  | Swift generated props, themes, tokens, localized strings  | Swift package                   |
+  | Core data tokens, i18n runtime, CLDR tables, motion roles | Core, specs                     |
+  | Probe theme, setup contract                               | visual gate, CLI                |
+  | Sandbox exported routes and motion-lab data               | sandbox build                   |
 
 - Already uncommitted outputs (the docs site's generated data, Core's
   generated locales, the CLI's pack-time catalogs) move into `__generated__`
