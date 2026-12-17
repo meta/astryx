@@ -236,7 +236,7 @@ export const docs = {
       {
         name: 'Scroll buttons',
         required: false,
-        description: 'Start and end arrows shown when the strip overflows, for hover-capable pointers only.',
+        description: 'Start and end arrows shown when the strip overflows, on every device.',
       },
       {
         name: 'TabMenu',
@@ -383,7 +383,7 @@ export const docsDense = {
       {name: 'Tab strip', required: true, description: 'one scrolling row holding Tab + TabMenu children.'},
       {name: 'Tab', required: true, description: 'one destination / view.'},
       {name: 'Selected indicator', required: false, description: 'line under the selected tab.'},
-      {name: 'Scroll buttons', required: false, description: 'start/end arrows on overflow; hover pointers only.'},
+      {name: 'Scroll buttons', required: false, description: 'start/end arrows on overflow; every device.'},
       {name: 'TabMenu', required: false, description: 'tab opening a menu of more destinations; nav pattern only.'},
     ],
   },
