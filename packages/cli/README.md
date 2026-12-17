@@ -13,7 +13,7 @@ npx @astryxdesign/cli docs migration
 npx @astryxdesign/cli template --list
 ```
 
-Once it's a project dependency (`npm install -D @astryxdesign/cli`), the same scoped commands run the version you installed, or use your package manager's runner with the shorter name, such as `pnpm exec astryx component Button`. Never run the unscoped name through npx before the CLI is installed: `astryx` alone resolves to an unrelated npm package.
+Once it's a project dependency, added at the version of `@astryxdesign/core` the project has (`npm install -D -E @astryxdesign/cli@<core version>`; leave out `-E` when Core has a `^` or `~` range), the same scoped commands run the version you installed, or use your package manager's runner with the shorter name, such as `pnpm exec astryx component Button`. Never run the unscoped name through npx before the CLI is installed: `astryx` alone resolves to an unrelated npm package.
 
 ## Install it once for your computer
 

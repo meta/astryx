@@ -54,12 +54,12 @@ describe('package page install steps', () => {
     ]);
   });
 
-  it('keeps the CLI steps', () => {
-    expect(
-      getInstallSteps({...base, name: '@astryxdesign/cli'}).map(s => s.code),
-    ).toEqual([
-      'npm install -D @astryxdesign/cli',
+  it("adds the CLI at the project's Core version, which its exact Core peer needs", () => {
+    const steps = getInstallSteps({...base, name: '@astryxdesign/cli'});
+    expect(steps.map(s => s.code)).toEqual([
+      'npm install -D -E @astryxdesign/cli@<core version>',
       'npx @astryxdesign/cli component --list',
     ]);
+    expect(steps[0].label).toContain('@astryxdesign/core version');
   });
 });

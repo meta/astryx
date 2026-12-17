@@ -15,7 +15,6 @@ import {
   alignmentProblems,
   canaryOnlyNames,
   isPublished,
-  PENDING_ALIGNMENT,
   publishedPackages,
   releaseVersions,
 } from './published-manifests.mjs';
@@ -102,38 +101,21 @@ describe('alignmentProblems', () => {
   });
 });
 
-describe('the pending exception', () => {
-  it('lets only the CLI\'s optional Core peer stay "*"', () => {
-    expect(PENDING_ALIGNMENT).toHaveLength(1);
-    expect(
-      alignmentProblems(
-        {
-          name: '@astryxdesign/cli',
-          peerDependencies: {'@astryxdesign/core': '*'},
-        },
-        versions,
-      ),
-    ).toEqual([]);
-  });
-
-  it('does not cover another spec, field, dependency or package', () => {
-    const cases = [
-      {
-        name: '@astryxdesign/cli',
-        peerDependencies: {'@astryxdesign/core': '>=0.6.0'},
-      },
-      {name: '@astryxdesign/cli', dependencies: {'@astryxdesign/core': '*'}},
-      {
-        name: '@astryxdesign/cli',
-        peerDependencies: {'@astryxdesign/theme-neutral': '*'},
-      },
-      {
-        name: '@astryxdesign/theme-neutral',
-        peerDependencies: {'@astryxdesign/core': '*'},
-      },
-    ];
-    for (const manifest of cases) {
-      expect(alignmentProblems(manifest, versions)).toHaveLength(1);
+describe("the CLI's optional Core peer", () => {
+  it('refuses "*" and any other range, as for every other package', () => {
+    for (const spec of ['*', '>=0.6.0', '^0.7.9']) {
+      expect(
+        alignmentProblems(
+          {
+            name: '@astryxdesign/cli',
+            peerDependencies: {'@astryxdesign/core': spec},
+            peerDependenciesMeta: {'@astryxdesign/core': {optional: true}},
+          },
+          versions,
+        ),
+      ).toEqual([
+        `@astryxdesign/cli: peerDependencies @astryxdesign/core is "${spec}"; name this release's version, "0.7.9"`,
+      ]);
     }
   });
 });
@@ -240,11 +222,12 @@ describe('this repository', () => {
     expect(result.status).toBe(0);
   });
 
-  it('gives the CLI one optional peer, Core, kept at "*" until the next minor', () => {
-    const cli = JSON.parse(
-      fs.readFileSync(path.join(ROOT, 'packages/cli/package.json'), 'utf8'),
-    );
-    expect(cli.peerDependencies).toEqual({'@astryxdesign/core': '*'});
+  it("gives the CLI one optional peer, Core, at the CLI's own release version", () => {
+    const read = dir =>
+      JSON.parse(fs.readFileSync(path.join(ROOT, dir, 'package.json'), 'utf8'));
+    const cli = read('packages/cli');
+    expect(read('packages/core').version).toBe(cli.version);
+    expect(cli.peerDependencies).toEqual({'@astryxdesign/core': cli.version});
     expect(cli.peerDependenciesMeta).toEqual({
       '@astryxdesign/core': {optional: true},
     });
