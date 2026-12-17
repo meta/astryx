@@ -218,7 +218,7 @@ export const docs = {
           type: 'list',
           style: 'do',
           items: [
-            'Order legend entries by the rules in **Data series** (see {@link generic:layout-and-interactions-about}).',
+            'Order legend entries by the rules in **Data series** (see "Data series" under "Data content" in {@link generic:layout-and-interactions-about}).',
             'If you add annotations to the legend, list them after the data series.',
           ],
         },
