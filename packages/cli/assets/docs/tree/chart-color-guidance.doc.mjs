@@ -741,7 +741,7 @@ export const docs = {
             ],
             [
               'ReferenceLine layer',
-              'By default, Recharts 3 draws reference lines above bars, whatever their order in the JSX, which matches the layer order in Chart marks, under Chart styling. A `zIndex` prop changes this.',
+              'By default, Recharts 3 draws reference lines above bars, whatever their order in the JSX, which matches the layer order ("Annotations" under "Chart styling" in {@link generic:chart-color-guidance}). A `zIndex` prop changes this.',
             ],
           ],
         },
