@@ -24,8 +24,10 @@ yarn add @astryxdesign/react-native@canary   # … with yarn
 - **Inside an organisation** the package may come from an internal registry under an alias; the exact line, the
   `.npmrc` and any login step are in your organisation's companion documentation
   ([below](#inside-an-organisation)). Your code imports `@astryxdesign/react-native` either way.
-- **Hermes.** Release builds use React Native's own Hermes engine. The tuned engine and Static Hermes compiler
-  packages the Podfile helper can use are not on the public registry, and `create` lists neither for a registry install.
+- **Hermes.** The tuned engine package (`@astryxdesign/hermes-engine-ios`) and the Static Hermes compiler package
+  (`@astryxdesign/shermes-macos`) are not on the public npm registry. `create` lists the tuned engine as an optional
+  dependency only when this package comes from a registry alias (under that alias's scope) or a tarball with the
+  engine's tarball beside it; an app installed from the public registry builds Release with React Native's own Hermes.
 - **Peers.** `react >= 19` and `react-native >= 0.88.0 < 0.89.0` with the **New Architecture** on (there is no
   old-architecture path). `@react-native/virtualized-lists` is an optional peer at React Native's own version — React
   Native installs it, nothing to add; the chat transcript uses its list-context reset to be its own scroller inside
