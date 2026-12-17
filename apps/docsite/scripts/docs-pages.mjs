@@ -829,15 +829,8 @@ export function mergeVisualizationTokenReference(pages, redirects) {
     !host.sections.some(section => section.id === 'guidelines-chart-styling')
   )
     return {pages, redirects};
-  const referenceColorTarget =
-    '/docs/visualization-chart-styling?tab=guidelines#chart-styling-annotations';
   const destination = '/docs/visualization-chart-styling?tab=tokens';
-  const moved = {
-    ...redirects,
-    'visualization-references': destination,
-    // The Reference guide is gone; its color is described under Annotations.
-    'visualization-references-chart-reference-colors': referenceColorTarget,
-  };
+  const moved = {...redirects, 'visualization-references': destination};
   for (const [slug, href] of Object.entries(redirects)) {
     if (!href.startsWith('/docs/visualization-references#')) continue;
     const anchor = href.split('#')[1];
