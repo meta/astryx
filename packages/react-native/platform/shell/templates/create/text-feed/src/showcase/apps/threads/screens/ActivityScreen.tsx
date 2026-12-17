@@ -77,7 +77,8 @@ const useActivityStyles = createStyles(a => {
   const {space, color} = a.tokens;
   return {
     screen: {flex: 1, backgroundColor: color.backgroundBody},
-    chips: {paddingVertical: space.s2},
+    // The filter chips start on the 16 pt/dp page gutter, the title's and the avatars' edge.
+    chips: {paddingVertical: space.s2, paddingHorizontal: space.s4},
     surface: {backgroundColor: color.backgroundBody},
     row: {
       flexDirection: 'row',

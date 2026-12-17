@@ -40,7 +40,7 @@ const useBarStyles = createStyles(a => {
       flexDirection: 'row',
       alignItems: 'center',
       gap: space.s3,
-      paddingHorizontal: space.s3,
+      paddingHorizontal: space.s4,
       minHeight: size.elementLg,
     },
     rowInline: {paddingHorizontal: space.s2},

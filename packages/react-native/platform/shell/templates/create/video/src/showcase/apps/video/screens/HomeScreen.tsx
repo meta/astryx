@@ -15,7 +15,11 @@ import type {CategoryId, Video} from '../data';
 import {useVideoStore} from '../store';
 import {STRINGS} from '../strings';
 import {VideoCard} from '../components/VideoCard';
-import {useSafeAreaInsets, useScreenScrollProps} from '../../../../nav';
+import {
+  useSafeAreaInsets,
+  useScreenContentStyle,
+  useScreenScrollProps,
+} from '../../../../nav';
 
 const useHomeStyles = createStyles(a => ({
   root: {flex: 1, backgroundColor: a.tokens.color.backgroundBody},
@@ -54,6 +58,12 @@ export function HomeScreen(): React.JSX.Element {
     () => videosIn(category).filter(item => !state.hidden[item.id]),
     [category, state.hidden],
   );
+  // The screen's content padding (as the Channel page): on Android it seats the chips below the drawn top app bar (spacing
+  // audit G4: without it the chips and the first card's top sat behind the bar).
+  const bottom = insets.bottom + clearance + a.tokens.space.s4;
+  const contentStyle = useScreenContentStyle(
+    useMemo(() => ({paddingBottom: bottom}), [bottom]),
+  );
 
   return (
     <View style={s.root} testID="video-home">
@@ -65,9 +75,7 @@ export function HomeScreen(): React.JSX.Element {
         contentInsetAdjustmentBehavior="automatic"
         data={items}
         keyExtractor={item => item.id}
-        contentContainerStyle={{
-          paddingBottom: insets.bottom + clearance + a.tokens.space.s4,
-        }}
+        contentContainerStyle={contentStyle}
         ListHeaderComponent={
           <View style={s.chips}>
             <TokenGroup

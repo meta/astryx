@@ -31,11 +31,14 @@ import {formatPrice, shortAgo, useScreenStyles} from '../styles';
 import {FeedItem} from '../components/PostCard';
 import {FeedSeparator} from './FeedScreen';
 import {useScreenScrollProps} from '../../../../nav';
+import {FULL_WIDTH_ROW} from '../../../shared/rows';
 
 const useMenuStyles = createStyles(a => {
   const {space, color} = a.tokens;
   return {
     surface: {backgroundColor: color.backgroundSurface},
+    /** The Settings and Help rows: the section's vertical room, no inline padding (the rows bring the 16 gutter themselves). */
+    rowsSection: {paddingTop: space.s5, paddingBottom: space.s2},
     grid: {paddingHorizontal: space.s4},
     shortcut: {
       gap: space.s2,
@@ -117,6 +120,7 @@ export function MenuScreen(): React.JSX.Element {
       <ScrollView {...scroll}>
         <View style={m.surface}>
           <Item
+            {...FULL_WIDTH_ROW}
             label={ME.name}
             description={STRINGS.menuYourProfile}
             startContent={
@@ -172,14 +176,16 @@ export function MenuScreen(): React.JSX.Element {
             />
           </Grid>
         </View>
-        <View style={[s.section, m.surface]}>
+        <View style={[m.rowsSection, m.surface]}>
           <Item
+            {...FULL_WIDTH_ROW}
             label={STRINGS.menuSettings}
             startContent={<ItemGlyph icon="social:settings" tone="gray" />}
             onClick={() => notify(STRINGS.notInDemo)}
             id="social-menu-settings"
           />
           <Item
+            {...FULL_WIDTH_ROW}
             label={STRINGS.menuHelp}
             startContent={<ItemGlyph icon="social:help" tone="gray" />}
             onClick={() => notify(STRINGS.notInDemo)}
@@ -274,6 +280,7 @@ export function FriendsScreen(): React.JSX.Element {
         <View style={m.surface}>
           {friends.map(who => (
             <Item
+              {...FULL_WIDTH_ROW}
               key={who.id}
               label={who.name}
               description={who.city}
@@ -333,6 +340,7 @@ export function SavedScreen(): React.JSX.Element {
         <View style={m.surface}>
           {listings.map(item => (
             <Item
+              {...FULL_WIDTH_ROW}
               key={item.id}
               label={item.title}
               description={`${formatPrice(item.price)} · ${item.city}`}

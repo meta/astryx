@@ -7,7 +7,29 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import fs from 'node:fs';
-import {bracedBodies, dropDeniedComments, dropRegistryEntry, extractDeclaration, generateTemplate, rewriteEntries, scanFile, SHOWCASE, SPECS} from './generate-create-templates.mjs';
+import os from 'node:os';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import {
+  APP_SRC,
+  bracedBodies,
+  dropDeniedComments,
+  dropRegistryEntry,
+  extractDeclaration,
+  generateTemplate,
+  INPUTS,
+  internalApi,
+  internalUses,
+  PACKAGE_ROOT,
+  rewriteEntries,
+  scanFile,
+  SHARED_STAND_INS,
+  SHOWCASE,
+  SPECS,
+  TEMPLATES_DIR,
+} from './generate-create-templates.mjs';
+
+const ts = createRequire(path.join(PACKAGE_ROOT, 'package.json'))('typescript');
 
 test('extractDeclaration takes a one-line type, or a function to its closing brace, with the doc comment above it', () => {
   const text = "import x from 'y';\n\n/** A tone. */\nexport type Tone = 'a' | 'b';\n\n/** Colours. */\nexport function colours(t: Tone): string {\n  if (t) {\n    return 'a';\n  }\n  return 'b';\n}\n\nexport const other = 1;\n";
@@ -68,4 +90,153 @@ test('every spec generates (its sources exist, its imports are public, nothing d
     assert.ok(files.has('App.tsx') && files.has('README.md'), `${name}: App.tsx and README.md`);
     assert.ok([...files.keys()].some(file => file.startsWith(`src/showcase/apps/${SPECS[name].app}/`)), `${name}: the showcase app`);
   }
+});
+
+test('internalApi reads the @internal JSDoc tags of a library tree: tagged exports, the members of a tagged type, tagged members', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'internal-api-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'src', 'a'), {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'src', 'a', 'options.ts'),
+      [
+        '/** Public. */',
+        'export type Options = {',
+        '  title?: string;',
+        '  /** @internal The router reads it. */',
+        '  rowTitle?: boolean;',
+        '};',
+        '/**',
+        ' * @internal The composed header\'s own.',
+        ' */',
+        'export type HeaderOwn = {bigTitle?: boolean; menu?: string} & {items?: string[]};',
+        '/** @internal Test seam. */',
+        'export function resetForTesting(): void {}',
+        '/** Not tagged: @internals of the router are elsewhere. */',
+        'export function publicOne(): void {}',
+        '/** @internal */',
+        'function notExported(): void {}',
+        'export const VALUE = 1;',
+        '',
+      ].join('\n'),
+    );
+    fs.writeFileSync(path.join(dir, 'src', 'a', 'options.test.ts'), '/** @internal */\nexport const testOnly = 1;\n');
+    const api = internalApi([{label: 'fixture', dir}]);
+    assert.deepEqual([...api.names.keys()].sort(), ['HeaderOwn', 'resetForTesting']);
+    assert.deepEqual([...api.members.keys()].sort(), ['bigTitle', 'items', 'menu', 'rowTitle']);
+    assert.match(api.members.get('bigTitle'), /fixture src\/a\/options\.ts \(HeaderOwn\)/);
+  } finally {
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+test('internalUses flags an @internal import or option key in a template file and passes the public API', () => {
+  const api = {names: new Map([['resetForTesting', 'lib']]), members: new Map([['bigTitle', 'lib (HeaderOwn)']])};
+  const bad = [
+    "import {resetForTesting, Button} from '@astryxdesign/react-native';",
+    "export {resetForTesting as reset} from '@astryxdesign/react-native/navigation';",
+    'type Mine = {bigTitle?: boolean};',
+    'const options = {bigTitle: true, title: "x"};',
+    'const read = options.bigTitle;',
+    "const indexed = options['bigTitle'];",
+    'const {bigTitle} = options;',
+    'const bigTitle2 = {bigTitle};',
+    '',
+  ].join('\n');
+  const problems = internalUses('src/a.ts', bad, api);
+  assert.equal(problems.length, 8, problems.join('\n'));
+  assert.match(problems[0], /^src\/a\.ts:1: '@astryxdesign\/react-native' export resetForTesting is @internal \(lib\)/);
+  assert.match(problems[2], /^src\/a\.ts:3: option bigTitle is @internal \(lib \(HeaderOwn\)\)/);
+  const good = "import {Button} from '@astryxdesign/react-native';\nimport {resetForTesting} from './local';\nconst title = 'bigTitle';\nconst options = {title: 'x'};\n";
+  assert.deepEqual(internalUses('src/b.tsx', good, api), []);
+  assert.deepEqual(internalUses('README.md', bad, api), [], 'only TypeScript is read');
+});
+
+test("the library's @internal API is read from its sources: the composed header's options are @internal", () => {
+  const api = internalApi();
+  assert.ok(api.names.has('StackHeaderInternalOptions'), [...api.names.keys()].join(', '));
+  for (const option of ['headerLargeTitleEnabled', 'headerLargeTitleInRow', 'headerTitleMenu', 'headerLeftItems', 'headerRightItems']) assert.ok(api.members.has(option), option);
+});
+
+/** The names a module exports (declarations and export lists). */
+function exportedNames(file) {
+  const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+  const names = [];
+  for (const statement of source.statements) {
+    if (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause)) names.push(...statement.exportClause.elements.map(element => element.name.text));
+    else if (statement.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)) {
+      if (ts.isVariableStatement(statement)) names.push(...statement.declarationList.declarations.map(declaration => declaration.name.getText(source)));
+      else if (statement.name) names.push(statement.name.text);
+    }
+  }
+  return names.sort();
+}
+
+/** App nav exports a template's nav leaves out: the type naming the one router-only key the app still passes (src/nav). */
+const APP_ONLY_NAV_EXPORTS = ['PushedMenuOptions'];
+
+test("the templates' nav uses only public options and exports what the app's nav does (minus the router-only key's type)", {skip: !fs.existsSync(SHOWCASE) && 'no example app showcase in this checkout'}, () => {
+  const api = internalApi();
+  for (const relative of SHARED_STAND_INS) {
+    const own = path.join(INPUTS, '_shared', relative);
+    const app = path.join(APP_SRC, relative);
+    assert.deepEqual(internalUses(relative, fs.readFileSync(own, 'utf8'), api), [], `scripts/create-templates/_shared/${relative}`);
+    assert.deepEqual(exportedNames(own), exportedNames(app).filter(name => !APP_ONLY_NAV_EXPORTS.includes(name)), `scripts/create-templates/_shared/${relative} and the app's src/${relative} export different names`);
+  }
+  // Planted: the app's own nav names one composed header option (PushedMenuOptions' bar items), and the check names it.
+  const planted = internalUses('src/nav/index.ts', fs.readFileSync(path.join(APP_SRC, 'nav', 'index.ts'), 'utf8'), api);
+  assert.ok(planted.some(problem => /option headerRightItems is @internal/.test(problem)), planted.join('\n'));
+  // Planted in generation: a spec whose app reaches an @internal option fails to generate, naming it.
+  assert.throws(() => generateTemplate('camera', SPECS.camera, {internal: {names: new Map(), members: new Map([['headerShown', 'planted']])}}), /option headerShown is @internal \(planted\)/);
+});
+
+test('no committed create template uses an @internal API of the library', () => {
+  const api = internalApi();
+  const files = [];
+  const walk = dir => {
+    for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(file);
+      else if (/\.tsx?$/.test(entry.name)) files.push(file);
+    }
+  };
+  walk(TEMPLATES_DIR);
+  assert.ok(files.length > 100, `${files.length} template files`);
+  const problems = files.flatMap(file => internalUses(path.relative(TEMPLATES_DIR, file).split(path.sep).join('/'), fs.readFileSync(file, 'utf8'), api));
+  assert.deepEqual(problems, []);
+});
+
+/** The opening tag of each `<Name.Navigator …>` in `text` (to its closing `>`, an arrow's `=>` skipped). */
+function navigatorTags(text, name) {
+  const tags = [];
+  for (const match of text.matchAll(new RegExp(`<${name}\\.Navigator\\b`, 'g'))) {
+    let end = match.index + match[0].length;
+    while (end < text.length && !(text[end] === '>' && text[end - 1] !== '=')) end += 1;
+    tags.push(text.slice(match.index, end + 1));
+  }
+  return tags;
+}
+
+test("every stack of the showcase templates takes the template nav's stack options (large titles on its first screen, inline when pushed)", () => {
+  const stacks = [];
+  for (const name of Object.keys(SPECS)) {
+    const dir = path.join(TEMPLATES_DIR, name, 'src');
+    const visit = folder => {
+      for (const entry of fs.readdirSync(folder, {withFileTypes: true})) {
+        const file = path.join(folder, entry.name);
+        if (entry.isDirectory()) visit(file);
+        else if (/\.tsx$/.test(entry.name)) {
+          const text = fs.readFileSync(file, 'utf8');
+          for (const [, stack] of text.matchAll(/const (\w+) = createStack\b/g)) {
+            for (const tag of navigatorTags(text, stack)) stacks.push({where: `${name}/${path.relative(dir, file).split(path.sep).join('/')} <${stack}.Navigator>`, tag});
+          }
+        }
+      }
+    };
+    visit(dir);
+    // The template's nav is the shared one (a large title on a stack's first screen, inline when pushed).
+    assert.equal(fs.readFileSync(path.join(dir, 'nav', 'index.ts'), 'utf8').includes('function stackOptionSet('), true, `${name}/src/nav/index.ts`);
+  }
+  assert.ok(stacks.length >= Object.keys(SPECS).length, `${stacks.length} stack navigators`);
+  const off = stacks.filter(({tag}) => !/\bscreenOptions=\{nav\.stack(?:\.with\(|\})/.test(tag)).map(({where}) => where);
+  assert.deepEqual(off, [], 'stack navigators whose screenOptions are not the template nav\'s `nav.stack` (or `nav.stack.with(…)`)');
 });

@@ -34,6 +34,7 @@ export const STRINGS = {
   albumsBy: 'Albums by {artist}',
   songCount: '{count} songs',
   albumCount: '{count} albums',
+  artistCount: '{count} artists',
   playlistCount: '{count} playlists',
   pinned: 'Pinned',
   noSongsTitle: 'No songs',

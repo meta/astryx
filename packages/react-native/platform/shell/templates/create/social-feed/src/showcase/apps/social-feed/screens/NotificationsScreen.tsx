@@ -32,6 +32,7 @@ import {useSocialStore} from '../store';
 import {STRINGS} from '../strings';
 import {shortAgo, useScreenStyles} from '../styles';
 import {useIsFocused, useScreenScrollProps} from '../../../../nav';
+import {FULL_WIDTH_ROW} from '../../../shared/rows';
 
 type BadgeVariant = 'neutral' | 'info' | 'success' | 'warning' | 'error';
 
@@ -163,6 +164,7 @@ function NotificationRow({item}: {item: Notification}): React.JSX.Element {
   };
   return (
     <Item
+      {...FULL_WIDTH_ROW}
       label={notificationText(item)}
       labelLines={3}
       description={shortAgo(item.minutesAgo)}

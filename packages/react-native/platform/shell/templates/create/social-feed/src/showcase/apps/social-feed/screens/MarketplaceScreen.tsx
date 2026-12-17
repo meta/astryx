@@ -92,7 +92,8 @@ export const LISTING_SNAP_POINTS: number[] = [0.18, 0.5];
 const useMarketStyles = createStyles(a => {
   const {space, color} = a.tokens;
   return {
-    grid: {paddingHorizontal: space.s3, paddingBottom: space.s4},
+    // The grid and its category chips on the 16 pt/dp page gutter, the titles' edge.
+    grid: {paddingHorizontal: space.s4, paddingBottom: space.s4},
     row: {gap: space.s3},
     cell: {flex: 1, paddingBottom: space.s4},
     cellWords: {paddingTop: space.s1_5, gap: space.s0_5},
