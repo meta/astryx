@@ -320,8 +320,8 @@ const VISUALIZATION_GUIDE_HREFS = new Map(
       '/docs/visualization-chart-types#combining-marks-annotations',
     'A reference line or reference range':
       '/docs/visualization-chart-types#combining-marks-annotations',
-    'Bars and a line on one y scale':
-      '/docs/visualization-chart-types#combining-marks-bars-and-lines-on-one-y-scale',
+    'Bars and a line on one y-axis':
+      '/docs/visualization-chart-types#combining-marks-bars-and-lines-on-one-y-axis',
     'Two aligned charts that share the x-axis':
       '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
     'Streaming line chart':

@@ -102,7 +102,7 @@ export const docs = {
             ],
             [
               'Two measures with the same unit',
-              '**Bars and a line on one y scale** (see {@link generic:common-chart-types})',
+              '**Bars and a line on one y-axis** (see {@link generic:common-chart-types})',
             ],
             [
               'Two measures with different units',
