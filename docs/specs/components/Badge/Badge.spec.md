@@ -37,7 +37,7 @@ system_specs: []
 | Public contract         | A read-only, one-line label with a required `label`, an optional leading `icon`, and a theme-extensible `variant` (default `neutral`).                                                                                   |
 | Behavior                | The badge never wraps and is as wide as its label; a label wider than the available space is cut with an ellipsis inside the badge, and shows its full text in a tooltip while cut.                                      |
 | End-user impact         | Readers see a compact status or category label that stays inside its container; assistive technology reads the full label text.                                                                                          |
-| Builder impact          | None; the record describes shipped behavior.                                                                                                                                                                             |
+| Builder impact          | Consumers get no root `title`, a tab stop and full-label tooltip on a cut badge that is not inside another control, and a client-component Badge; no API change.                                                         |
 | Compatibility/readiness | No API or default changes. FR3 is a visible, non-breaking layout correction. FR4 replaces the root `title` with a full-label tooltip and a focus stop while its label is cut. One gap is listed in Current-state impact. |
 | Review checks           | Reject a badge that wraps or escapes its container, a native `title`, a tooltip or tab stop on a label that fits, a role or live region of its own, or a variant that is not reflected on `badge`.                       |
 | Governing rules         | `architecture:public-component-api/INV5,INV6,INV8`; `architecture:component-theming-surface/INV2,INV6,INV14`.                                                                                                            |
@@ -112,11 +112,16 @@ Consumer migration instructions belong in consumer docs and release notes.
 | FR1 | Badge renders one inline-flex `span` root, centered on both axes, with block size `--spacing-5` (at least that size once it grows with a set text size under `spec:AST-102` FR4; today's fixed size is a gap), no block padding, inline padding `--spacing-2`, `--radius-full` corners, inherited font family, `--text-supporting-size` and `--text-supporting-leading` type, and `--font-weight-medium` weight.                                                                           | Current source                          |
 | FR2 | When `icon` is supplied it renders directly inside the root, before the Label container, separated by `--spacing-1`; the label always renders inside its own Label container.                                                                                                                                                                                                                                                                                                              | Current source and tests                |
 | FR3 | The badge is one line and never wraps. The root is as wide as its content, so it does not stretch to fill a grid cell or the cross axis of a stack; it is capped at the inline size of its container and may shrink below its content size; a label that does not fit is clipped with a trailing ellipsis inside the Label container and does not escape the badge.                                                                                                                        | Current source and consumer docs        |
-| FR4 | While the badge cuts its label, a Tooltip shows the full label on a hover, a completed tap and keyboard focus, and the badge is one focus stop with no role or click behavior (`component:Token` AR8, DEC-1). A fitting label shows no tooltip and takes no focus. The badge sets no `title`. Implementation gap: a string or number label sets the root `title` whether or not it is clipped, and nothing shows it to keyboard or touch (Current-state impact).                           | Current source and tests                |
+| FR4 | While a badge that is not inside another control cuts its label, a Tooltip shows the full label on a hover, a completed tap and keyboard focus, and the badge is one focus stop with no role or click behavior (`component:Token` AR8, DEC-1). A fitting label shows no tooltip and takes no focus. The badge sets no `title`. Implementation gap: a string or number label sets the root `title` even when it fits, and nothing shows it to keyboard or touch (Current-state impact).     | Current source and tests                |
 | FR5 | `variant` defaults to `neutral`. `neutral` paints `--color-neutral` with primary text, and inside a `primary` or `destructive` Button it paints that Button's fill pair inverted (`component:Button` FR2); `info`, `success`, `warning`, and `error` paint their strong status fills (`--color-<status>`) with their matching `--color-on-<status>` text and keep a `CanvasText` outline in forced colors; each color variant paints its tinted background with its matching colored text. | Current source and consumer docs        |
 | FR6 | The `badge` target carries the resolved `variant` for every value, including a value a theme adds through `BadgeVariantMap`. A theme-added value receives no component fill or text color, so it renders the FR1 geometry over a transparent background in the inherited text color until a theme paints it.                                                                                                                                                                               | Current source and extensible-axis test |
 | FR7 | `ref` reaches the root `span`. Supported DOM, ARIA, data, and event props reach the root; `xstyle`, `className`, and `style` merge in that order after the component styles.                                                                                                                                                                                                                                                                                                               | Current source and tests                |
 | FR8 | Badge measures its label on the client to tell whether it is cut (FR4), so it is a client component. Its server render is the badge with no tooltip and no tab stop; the client adds them only while the label is cut.                                                                                                                                                                                                                                                                     | Current source and server-safety test   |
+
+FR4 limit: a badge inside another control, such as a `primary` or `destructive`
+Button (FR5) or `component:ChatComposerDrawer`'s collapsed summary, gets no
+focus stop of its own, so it shows no full label: a stop there would sit inside
+that control.
 
 ### Allowed variation
 
@@ -154,7 +159,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 ## Accessibility contract
 
 - **AR1 — Static text.** Badge adds no role or live region of its own, and one
-  tab stop only while its label is cut (FR4). It exposes its label as ordinary
+  tab stop only while its label is cut and it is not inside another control
+  (FR4). It exposes its label as ordinary
   text in reading order, so a changed label is not announced. A caller `role` or `tabIndex` passes through (FR7).
 - **AR2 — Meaning in text.** Badge renders `label` as text, and tone color
   supplements that text. An empty label renders a color-only badge with nothing
@@ -165,7 +171,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   (an Icon without a label is decorative under `component:Icon`).
 - **AR4 — Full text stays in the DOM.** Clipping is visual only: the complete
   label remains in the accessibility tree, and the FR4 tooltip shows it to
-  pointer, touch and keyboard users while the label is cut.
+  pointer, touch and keyboard users while the label is cut, unless the badge is
+  inside another control (FR4 limit).
 
 ## Design relationships
 
@@ -203,7 +210,7 @@ supplied icon keeps its own styling and inherits the badge text color.
 
 ## Decision log
 
-None recorded. The record describes shipped behavior.
+FR4 follows `component:Token` DEC-1; Badge records no decision of its own.
 
 ## Open questions
 
