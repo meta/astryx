@@ -45,6 +45,10 @@ import {InternationalizationProvider} from '../i18n';
 import {installPressFeedback} from '../utils/pressFeedback';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {getTooltip} from '../__tests__/tooltipDescription';
+import {colorVars} from '../theme/tokens.stylex';
+import {resolveThemeToken} from '../theme/tokens';
+import {compositeOver, contrastRatio} from '../theme/contrast';
+import {parseColor} from '../utils/color';
 
 afterEach(() => {
   __resetLiveRegionsForTest();
@@ -1803,6 +1807,67 @@ describe('hit area under a coarse pointer (Switch FR10)', () => {
       '4px',
     );
   });
+});
+
+// The off track paints --color-background-gray, which a theme sets on the
+// switch target. Core's own value for it on the track is one of these roles,
+// keyed by their token, so the test can read which role the track paints.
+const offTrackFills = stylex.create({
+  '--color-border-control': {
+    '--color-background-gray': colorVars['--color-border-control'],
+  },
+  '--color-border-emphasized': {
+    '--color-background-gray': colorVars['--color-border-emphasized'],
+  },
+});
+
+// The off track is the switch's only shape, and the thumb sits on it, so both
+// edges reach 3:1 in Core's defaults (WCAG 1.4.11).
+describe('off track contrast (WCAG 1.4.11)', () => {
+  function backgroundToken(el: Element): string {
+    const classes = el.className.split(' ');
+    return (
+      Object.entries(offTrackFills).find(([, style]) =>
+        stylex
+          .props(style)
+          .className!.split(' ')
+          .filter(name => !name.includes('__'))
+          .every(name => classes.includes(name)),
+      )?.[0] ?? '--color-background-gray'
+    );
+  }
+
+  it.each(['light', 'dark'] as const)(
+    'meets 3:1 against the page and the thumb in %s mode',
+    mode => {
+      const {container} = render(
+        <Switch label="Notifications" value={false} onChange={() => {}} />,
+      );
+      const token = backgroundToken(container.querySelector('.astryx-switch')!);
+      const track = resolveThemeToken(null, token, {
+        mode,
+      });
+      for (const against of [
+        '--color-background-surface',
+        '--color-background-body',
+        '--color-background-card',
+      ] as const) {
+        const page = resolveThemeToken(null, against, {mode});
+        expect(
+          contrastRatio(track, page),
+          `${mode}: ${token} ${track} on ${against} ${page}`,
+        ).toBeGreaterThanOrEqual(3);
+        const painted = compositeOver(parseColor(track)!, parseColor(page)!);
+        const thumb = resolveThemeToken(null, '--color-background-surface', {
+          mode,
+        });
+        expect(
+          contrastRatio(thumb, painted),
+          `${mode}: thumb ${thumb} on ${token} ${track} over ${against}`,
+        ).toBeGreaterThanOrEqual(3);
+      }
+    },
+  );
 });
 
 describe('forced colors (WCAG 1.4.11)', () => {
