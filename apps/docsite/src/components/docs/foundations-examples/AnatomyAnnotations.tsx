@@ -23,8 +23,8 @@ const styles = stylex.create({
     overflow: 'visible',
     pointerEvents: 'none',
   },
-  // The inverted surface stays neutral in every theme, so no callout reads
-  // as an error or as a data series.
+  // Callouts use the inverted surface pair that tooltips use, not a status
+  // or data color, so they don't read as an error or a series.
   leader: {stroke: colorVars['--color-background-inverted'], strokeWidth: 1.5},
   badge: {fill: colorVars['--color-background-inverted']},
   digit: {

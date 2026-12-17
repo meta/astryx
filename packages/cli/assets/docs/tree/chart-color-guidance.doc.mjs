@@ -176,7 +176,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Color:** When two colors only show direction, as in the share prices below, use the semantic colors: {@link generic:chart-semantic-colors}. For a graded ramp, use the diverging colors: {@link generic:chart-diverging-colors}. The **Diverging bar chart** (see {@link generic:common-chart-types}) shows profit and loss with the semantic colors.',
+          text: '**Color:** When two colors only show direction, as in the share prices below, use the semantic colors: {@link generic:chart-semantic-colors}. For a graded ramp, use the diverging colors: {@link generic:chart-diverging-colors}. The **Diverging bar chart** (see "Bar charts" in {@link generic:common-chart-types}) shows profit and loss with the semantic colors.',
         },
         {
           type: 'heading',
@@ -204,11 +204,11 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Legend:** Name each status in words, and pair each color with a visible label or icon, so color is not the only cue.',
+          text: '**Legend:** Give each status a visible label.',
         },
         {
           type: 'prose',
-          text: '**Color:** Use the semantic colors: {@link generic:chart-semantic-colors}.',
+          text: '**Color:** Use the semantic colors, and label them as {@link generic:chart-semantic-colors} describes.',
         },
       ],
     },
@@ -713,7 +713,7 @@ export const docs = {
             ],
             [
               'ReferenceLine layer',
-              'By default, Recharts 3 draws reference lines above bars, whatever their order in the JSX, which matches the layer order ("Annotations" under "Chart styling" in {@link generic:chart-color-guidance}). A `zIndex` prop changes this.',
+              'By default, Recharts 3 draws reference lines above bars, whatever their order in the JSX, which matches the layer order ("Annotations" under "Chart styling" in this guide). A `zIndex` prop changes this.',
             ],
           ],
         },
