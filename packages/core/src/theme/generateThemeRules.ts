@@ -983,6 +983,8 @@ function tokenBlock(
  * component painted with before keeps that paint. Each copy sits on the
  * component's own target, so it reads the token where the component renders:
  * a container that sets its own text color (a colored Card) still reaches it.
+ * The root theme's copies are not bounded at a nested Theme, which keeps the
+ * outer theme's tokens when it sets none of its own.
  */
 const TARGET_TOKEN_COPIES: ReadonlyArray<
   readonly [token: string, target: string, copy: string, value: string]
@@ -1198,7 +1200,6 @@ export function generateThemeRules(
   if (tokenRules !== null) {
     parts.push(tokenRules);
   }
-  parts.push(...targetTokenCopyRules(theme));
 
   // 1b. Base font — apply the theme's declared body font to the scope root.
   // Components styled with `font-family: inherit` (SideNav items, Buttons)
@@ -2649,6 +2650,16 @@ function overlappingRuleBlocks(
 }
 
 /**
+ * A media surface collapses the accent to its on-color, which the current
+ * Pagination page's default on-accent text would then sit on. Each surface
+ * gives the current page the neutral pair instead.
+ */
+const MEDIA_SURFACE_COPIES: ReadonlyArray<[string, string]> = [
+  ['--_pagination-current-fill', 'var(--color-neutral)'],
+  ['--_pagination-current-text', 'var(--color-text-primary)'],
+];
+
+/**
  * Generate CSS for on-media token and component overrides.
  *
  * Emitted in an unbounded @scope (no `to` limit) so the rules can reach
@@ -2722,6 +2733,7 @@ export function generateOnMediaCSS(
     const own: [string, string][] = [
       ...Object.entries(onMedia.tokens),
       ...statusRoleDefaults,
+      ...MEDIA_SURFACE_COPIES,
     ];
     const replayed = withRootAliases(
       withoutDeclarationCycles(
@@ -3131,15 +3143,22 @@ export function generateOnMediaCSS(
     }
   }
 
+  const rootCopies = targetTokenCopyRules(theme);
   if (
     parts.length === 0 &&
     adaptationMediaRoleBlocks.length === 0 &&
-    adaptationSurfaceSizeBlocks.length === 0
+    adaptationSurfaceSizeBlocks.length === 0 &&
+    rootCopies.length === 0
   ) {
     return '';
   }
 
   const blocks: string[] = [];
+  if (rootCopies.length > 0) {
+    // Not bounded at a nested Theme: a nested Theme that sets none of these
+    // tokens keeps reading this theme's.
+    blocks.push(`@scope (${scopeSelector}) {\n${rootCopies.join('\n\n')}\n}`);
+  }
   if (parts.length > 0) {
     const inner = parts.join('\n\n');
     blocks.push(
