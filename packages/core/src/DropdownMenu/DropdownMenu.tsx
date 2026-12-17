@@ -1124,6 +1124,20 @@ function DropdownMenuPopover({
   // has returned the surface it presents.
   const presentSurfaceRef = useRef<() => void>(() => {});
 
+  // Defer item focus until the layer has committed open, so focus restore
+  // captures the trigger instead of the first menu item.
+  const shouldFocusOnOpenRef = useRef(false);
+  const focusFrameRef = useRef<number | null>(null);
+  const focusCycleRef = useRef(0);
+  const isLayerOpenRef = useRef(false);
+  const cancelInitialFocus = useCallback(() => {
+    focusCycleRef.current += 1;
+    if (focusFrameRef.current != null) {
+      cancelAnimationFrame(focusFrameRef.current);
+      focusFrameRef.current = null;
+    }
+  }, []);
+
   // Focus lands somewhere stated when the menu closes. A press outside that
   // landed on a focusable control has already moved focus there; leave it.
   // Otherwise — a row acted, Escape, a press on nothing — focus returns to
@@ -1131,6 +1145,9 @@ function DropdownMenuPopover({
   // keyboard (the modality tracker decides; the suppressed style hides the
   // pointer case, which Safari would otherwise paint after a touch pick).
   const handleLayerHide = useCallback(() => {
+    isLayerOpenRef.current = false;
+    shouldFocusOnOpenRef.current = false;
+    cancelInitialFocus();
     touchOpenRef.current = null;
     releaseEntranceRef.current?.();
     releaseEntranceRef.current = null;
@@ -1149,7 +1166,7 @@ function DropdownMenuPopover({
     if (!isControlled) {
       setInternalIsOpen(false);
     }
-  }, [hideOpenFlyouts, isControlled, onOpenChange]);
+  }, [cancelInitialFocus, hideOpenFlyouts, isControlled, onOpenChange]);
 
   // How returned focus moves. After pointer input the trigger takes focus
   // without a ring. The helper's style reaches only the design system's own
@@ -1164,10 +1181,6 @@ function DropdownMenuPopover({
     },
     [prepareFocusReturn],
   );
-
-  // Defer item focus until the layer has committed open, so focus restore
-  // captures the trigger instead of the first menu item.
-  const shouldFocusOnOpenRef = useRef(false);
 
   // How the next open was initiated. Keyboard (and programmatic) opens focus
   // the first enabled item per the APG menu-button pattern; pointer opens
@@ -1187,13 +1200,14 @@ function DropdownMenuPopover({
   // Clears what an open arms. A refused open, or a hide that cancels a
   // pending open, leaves nothing for a later open, such as ArrowUp's last row.
   const disarmOpen = useCallback(() => {
+    cancelInitialFocus();
     notifyClickOnShowRef.current = false;
     pendingControlledOpenRef.current = false;
     openModalityRef.current = 'keyboard';
     shouldFocusOnOpenRef.current = false;
     focusLastOnOpenRef.current = false;
     touchOpenRef.current = null;
-  }, []);
+  }, [cancelInitialFocus]);
 
   // Synchronizes the dialog's name from the custom trigger's DOM, an external
   // system React does not own: the rendered control's accessible name is only
@@ -1206,6 +1220,8 @@ function DropdownMenuPopover({
   }, [renderTrigger, hasRegions, triggerName]);
 
   const handleLayerShow = useCallback(() => {
+    cancelInitialFocus();
+    isLayerOpenRef.current = true;
     acceptedOpenRef.current = true;
     takePressRef.current();
     holdOpeningPressRef.current();
@@ -1226,7 +1242,14 @@ function DropdownMenuPopover({
     if (!isControlled) {
       setInternalIsOpen(true);
     }
-  }, [isControlled, onClick, onOpenChange, renderTrigger, resetFocusReturn]);
+  }, [
+    cancelInitialFocus,
+    isControlled,
+    onClick,
+    onOpenChange,
+    renderTrigger,
+    resetFocusReturn,
+  ]);
 
   // The menu's name: the dialog around it with a header or footer, and the
   // Back row of a drilled-in view ("Back to <this>"), both read it.
@@ -1380,15 +1403,25 @@ function DropdownMenuPopover({
     if (!popover.isOpen || !shouldFocusOnOpenRef.current) {
       return;
     }
-    shouldFocusOnOpenRef.current = false;
-    requestAnimationFrame(() => {
+    const cycle = focusCycleRef.current;
+    focusFrameRef.current = requestAnimationFrame(() => {
+      const list = listRef.current;
+      if (
+        cycle !== focusCycleRef.current ||
+        !isLayerOpenRef.current ||
+        list == null ||
+        !list.isConnected
+      ) {
+        return;
+      }
+      focusFrameRef.current = null;
+      shouldFocusOnOpenRef.current = false;
       const focusEnd = focusLastOnOpenRef.current ? focusLast : focusFirst;
       focusLastOnOpenRef.current = false;
       const isPointerOpen = openModalityRef.current === 'pointer';
       // A pointer that lit a row before this frame keeps that row's
       // highlight: the row under the pointer stays the focused row.
-      const list = listRef.current;
-      const active = list?.ownerDocument.activeElement;
+      const active = list.ownerDocument.activeElement;
       const isRowLit =
         isPointerOpen &&
         active != null &&
@@ -1399,7 +1432,8 @@ function DropdownMenuPopover({
       }
       openModalityRef.current = 'keyboard';
     });
-  }, [popover.isOpen, focusFirst, focusLast, listRef]);
+    return cancelInitialFocus;
+  }, [popover.isOpen, focusFirst, focusLast, listRef, cancelInitialFocus]);
 
   // Under a finger, where the primary pointer is coarse, a tap or a drag during
   // the entrance reaches nothing, as in UIMenu. Keys and assistive technology
