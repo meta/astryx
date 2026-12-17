@@ -49,8 +49,14 @@ const colorStyles = stylex.create({
   secondary: {
     color: colorVars['--color-text-secondary'],
   },
+  // A media surface does not restyle the chip, so inherited text there takes
+  // the chip's own primary text, not the surface's.
   inherit: {
-    color: 'inherit',
+    color: {
+      default: 'inherit',
+      [stylex.when.ancestor('[data-astryx-media]')]:
+        colorVars['--color-text-primary'],
+    },
   },
 });
 
