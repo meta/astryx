@@ -77,7 +77,11 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'For a small chart, use a data table: one row per x value, one column per series, and a caption. A tooltip is not a text alternative. `@astryxdesign/charts` renders a visually hidden data table when data rows × distinct data keys (annotations excluded) is 100 or less. For larger charts, see **how to provide a text alternative** (see {@link generic:layout-and-interactions-about}).',
+          text: 'For a small chart, use a data table. `@astryxdesign/charts` renders a visually hidden one for screen readers when data rows × distinct data keys (annotations excluded) is 100 or less. When people compare exact values, also show a visible table. A tooltip is not a text alternative. For larger charts, see **how to provide a text alternative** (see {@link generic:layout-and-interactions-about}).',
+        },
+        {
+          type: 'prose',
+          text: 'Shape the table to the chart:',
         },
         {
           type: 'table',

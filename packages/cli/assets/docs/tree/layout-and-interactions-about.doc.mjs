@@ -340,7 +340,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Do not silently stop the alternative at a fixed row count. If the view summarizes or samples data, disclose that and provide a route to the relevant values. A screen-reader-only table does not help someone who needs a visible exact-value comparison.',
+          text: 'Do not silently stop the alternative at a fixed row count. If the view summarizes or samples data, disclose that and provide a route to the relevant values. **Data table and text alternative** (see {@link generic:chart-data-table-and-text-alternative}) says which form helps whom.',
         },
       ],
     },
