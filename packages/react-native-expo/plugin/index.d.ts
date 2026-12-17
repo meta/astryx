@@ -18,7 +18,10 @@ declare function withAstryxExpo<Config extends object>(
 ): Config;
 
 declare namespace withAstryxExpo {
-  /** A capability an app may list: its native code is linked and its host declarations written. */
+  /**
+   * A capability an app may list: its native code is linked and its host declarations written. `controls` and
+   * `navigation` are part of core (linked in every app): accepted, and they link nothing more.
+   */
   type Capability =
     | 'camera'
     | 'controls'
@@ -44,17 +47,11 @@ declare namespace withAstryxExpo {
   /** iOS shell options. */
   interface IosOptions {
     /**
-     * React Native's core: `false` (the default) builds it from source, so Release compiles out the prebuilt core's
-     * assertions (O(n²) unmount checks that get a Release app killed on a long list); `true` links the prebuilt core
-     * for build speed and keeps them.
+     * How React Native's core is built: `false` builds it from source, so Release compiles out the prebuilt core's
+     * assertions (O(n²) unmount checks that get a Release app killed on a long list); `true` links the prebuilt core and
+     * keeps them. Unset, Expo's default applies.
      */
     prebuiltCore?: boolean;
-    /**
-     * Hermes for Release builds: `'tuned'` (the default) uses the -O3 + ThinLTO build of React Native's own Hermes tag
-     * when one is available (the engine package installed in the app); `'stock'` keeps React Native's Release engine.
-     * Debug always keeps React Native's debug engine.
-     */
-    hermes?: 'tuned' | 'stock';
   }
 
   /** Android shell options. */
@@ -148,10 +145,8 @@ declare namespace withAstryxExpo {
       privateHardening: boolean;
     };
     ios: {
-      /** React Native's core: built from source (the default) or, with the opt-in, prebuilt. */
-      prebuiltCore: boolean;
-      /** Hermes for Release builds: the tuned engine when available (the default) or React Native's stock one. */
-      hermes: 'tuned' | 'stock';
+      /** How React Native's core is built: `false` from source, `true` prebuilt, undefined when the app's config does not say. */
+      prebuiltCore: boolean | undefined;
     };
     android: {
       fontScaleInPlace: boolean;

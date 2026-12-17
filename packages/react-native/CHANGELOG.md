@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+- **Breaking: linking capabilities changes no build setting.** `astryx_capabilities` in the Podfile (which the config
+  plugin and the shell write) adds the listed capabilities' native code and nothing else:
+  - The package no longer compiles JavaScript ahead of time with Static Hermes or replaces React Native's Release
+    Hermes engine: the generated iOS bundle phase is React Native's own, the Podfile helper sets up no compiler or
+    engine, and `platform/scripts/hermes/` is gone (`astryx.executables` lists three files). Release builds bundle
+    and run exactly as React Native (or Expo) does. An app with its own ahead-of-time step adds it to its own project;
+    the scene delegate runs an app's native code on the new runtime before React Native loads the bundle
+    (`+[AstryxSceneDelegate addRuntimeInitializer:]`). `create` no longer adds an engine package.
+  - How React Native's iOS core is built is the app's own setting: `ios.prebuiltCore` in the app's config
+    (`package.json` `astryx`, or the Expo plugin's options) is written as its own Podfile line,
+    `astryx_react_native_core(prebuilt: …)`. Without the key, React Native's default applies (the prebuilt core);
+    before, linking built the core from source. `create` writes `"ios": {"prebuiltCore": false}` into new apps, so
+    tool-made apps keep the source build, which compiles out the prebuilt Release core's assertions (an iOS watchdog
+    stop when a long list unmounts). A developer's `RCT_USE_PREBUILT_RNCORE` for one `pod install` still wins.
+  - Migration: an app that relied on the source build adds `"astryx": {"ios": {"prebuiltCore": false}}` (Expo:
+    `ios: {prebuiltCore: false}` in the plugin options); a hand-written Podfile calls
+    `astryx_react_native_core(prebuilt: false)` before `use_react_native!`. `astryx_capabilities(…)` takes the
+    capability list only: `prebuilt_core:`, `hermes:` and `static_hermes:` are dropped outright (pod install stops on
+    them), so remove them. `ios.hermes` in the options has no effect.
+- **The native controls and the navigation hosts link in every app.** The `controls` capability (native button, text
+  field, date pickers, slider, segmented control, paste control, swipe row, drag snap, zoom pager, pan and zoom
+  surface, pinch source) and the `navigation` capability (the native stack and tab hosts) build with core: on iOS
+  into `AstryxPlatform/Core` (no `AstryxPlatform/Controls` or `AstryxPlatform/Navigation` subspec, and no
+  `AstryxPlatform-Controls` or `AstryxPlatform-Navigation` Swift package product), on Android in the platform
+  module's always-built sources, with Material 3, AndroidX Fragment and AndroidX Transition among core's libraries.
+  `./controls`, `AstryxPlatform.linkState('controls' | 'navigation')` and the linked list keep the names; listing
+  either in a capability list is accepted and links nothing more. The opt-in capabilities are `camera`, `media`,
+  `microphone`, `pdf`, `photos` and `web`. Size: a created release app that listed neither grows by about 3.05 MB
+  (Android APK, arm64, no R8; Material 3 is most of it) and 2.24 MB (iOS executable); an app that listed both is
+  unchanged.
+- The hermetic export helper (`platform/shell/hermetic.js`, `hermetic-ios.sh`, `hermetic-android.sh`) is no longer in
+  the package.
 - First canary in this repository: the components, the router, the theme, the native platform layer for iOS and
   Android, and the `astryx rn` commands. The package is a lab package: it publishes to the `canary` tag only, at the
   version of `@astryxdesign/core` for the same commit.

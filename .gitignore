@@ -77,7 +77,6 @@ worktrees/
 
 # Patch files
 *.patch
-!packages/react-native/platform/scripts/hermes/patches/*.patch
 *.rej
 
 # Lockfiles (pnpm is the package manager — see pnpm-workspace.yaml)

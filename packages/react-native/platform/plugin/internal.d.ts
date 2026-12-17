@@ -53,6 +53,8 @@ export function packageOptions(
 ): Record<string, unknown> | null;
 export function declarations(capability: string): Record<string, any>;
 export const CAPABILITIES: readonly string[];
+/** The capability names that are part of core (`controls`, `navigation`): accepted in `capabilities`, linked with core in every app. */
+export const CORE_CAPABILITIES: readonly string[];
 export const CAPABILITY_LISTING: string;
 export const PACKAGE: string;
 export const PODFILE_MARK: string;
