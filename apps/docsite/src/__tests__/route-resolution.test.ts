@@ -517,9 +517,12 @@ describe('route resolution', () => {
     };
     const sections =
       pageBySlug.get('visualization-layout-and-interactions')?.sections ?? [];
-    const snippets = sections.flatMap(section =>
-      section.content.filter(block => block.type === 'code'),
-    );
+    // The Implementation recipes for other libraries have no preview.
+    const snippets = sections
+      .filter(section => section.id?.startsWith('guidelines-'))
+      .flatMap(section =>
+        section.content.filter(block => block.type === 'code'),
+      );
     expect(snippets.map(({label}) => label)).toEqual(Object.keys(files));
     for (const [label, file] of Object.entries(files)) {
       const source = readFileSync(
