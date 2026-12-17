@@ -153,7 +153,6 @@ export const docs = {
           items: [
             'Keep labels horizontal and readable; thin them before rotating them.',
             'State the unit once: in the axis label, subtitle, or tick format.',
-            'Start the value axis of a bar chart at zero.',
           ],
         },
         {
