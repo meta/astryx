@@ -90,6 +90,7 @@ function value(expression, {github, needs = {}, env = {}, steps = {}}) {
     'startsWith',
     'endsWith',
     'contains',
+    'format',
     `return (${source});`,
   )(
     github,
@@ -103,6 +104,8 @@ function value(expression, {github, needs = {}, env = {}, steps = {}}) {
     (text, prefix) => String(text ?? '').startsWith(prefix),
     (text, suffix) => String(text ?? '').endsWith(suffix),
     (list, item) => [].concat(list ?? []).includes(item),
+    (template, ...args) =>
+      template.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)] ?? '')),
   );
 }
 
@@ -171,6 +174,20 @@ const NOT_RUN = {
     github: github(),
     needs: {'heavy-ci': {result: 'success', outputs: {deferred: 'true'}}},
   },
+  'a push the heavy-suite cap holds': {
+    github: github(),
+    needs: {
+      'heavy-ci': {
+        result: 'success',
+        outputs: {
+          deferred: 'false',
+          held: 'true',
+          held_reason: 'Daily heavy-run cap reached.',
+        },
+      },
+    },
+    only: ['test'],
+  },
 };
 
 describe('required contexts for a run that did not run its suites (Cindy, 2026-12-16)', () => {
@@ -178,6 +195,7 @@ describe('required contexts for a run that did not run its suites (Cindy, 2026-1
     for (const [why, setup] of Object.entries(NOT_RUN)) {
       if (context === 'lint' && why !== 'a fork waiting for its ci:run label')
         continue;
+      if (setup.only && !setup.only.includes(context)) continue;
       it(`${context}: ${why} reports under another name and runs no step that fails`, () => {
         const input = {github: setup.github, needs: needsFor(job, setup.needs)};
         const name = String(resolve(job.name ?? context, input));
@@ -246,6 +264,49 @@ describe('required contexts for a run that did not run its suites (Cindy, 2026-1
       // No required context's job may cancel the run.
       expect(job.permissions?.actions, context).toBeUndefined();
     }
+  });
+
+  it('skips the capped heavy jobs, never failing them, when the heavy-suite cap holds the run', () => {
+    const held = {
+      'heavy-ci': {
+        result: 'success',
+        outputs: {deferred: 'false', held: 'true', held_reason: 'Queued.'},
+      },
+    };
+    for (const id of [
+      'pr-interaction',
+      'pr-interaction-webkit',
+      'test-build',
+    ]) {
+      const job = ci.jobs[id];
+      expect(
+        value(job.if, {github: github(), needs: needsFor(job, held)}),
+        id,
+      ).toBe(false);
+      expect(
+        value(job.if, {
+          github: github(),
+          needs: needsFor(job, {
+            'heavy-ci': {result: 'success', outputs: {deferred: 'false'}},
+          }),
+        }),
+        id,
+      ).toBe(true);
+      // No capped job runs the caps itself.
+      expect(
+        job.steps.some(step => step.name === 'Per-author heavy-suite caps'),
+        id,
+      ).toBe(false);
+    }
+    // heavy-ci runs the caps once a run, and passes the hold on.
+    const heavy = ci.jobs['heavy-ci'];
+    expect(heavy.outputs.held).toBe('${{ steps.caps.outputs.held }}');
+    expect(heavy.outputs.held_reason).toBe('${{ steps.caps.outputs.reason }}');
+    const caps = heavy.steps.find(step => step.id === 'caps');
+    expect(caps.uses).toBe('./.test-scope/.github/actions/heavy-caps');
+    // build and docsite-test run no capped job, so the hold leaves them.
+    for (const id of ['build', 'docsite-test'])
+      expect(String(ci.jobs[id].name), id).not.toContain('held');
   });
 
   it('reads a deferred run from its notice step, which succeeds', () => {

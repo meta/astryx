@@ -63,7 +63,10 @@ export function ungated(condition) {
       break;
     }
   }
-  if (expression.startsWith(`${HEAVY_RUNS} && (`))
+  const notHeld = `${HEAVY_RUNS} && ${HEAVY_NOT_HELD} && (`;
+  if (expression.startsWith(notHeld))
+    expression = expression.slice(notHeld.length, -1);
+  else if (expression.startsWith(`${HEAVY_RUNS} && (`))
     expression = expression.slice(HEAVY_RUNS.length + 5, -1);
   if (expression.startsWith(`${HEAVY_ADMITTED} && (`))
     expression = expression.slice(HEAVY_ADMITTED.length + 5, -1);
@@ -90,6 +93,25 @@ export const SHARED_AGENT_LOGINS = ['cixzhang'];
 export const HEAVY_CANDIDATE =
   "(github.event_name == 'pull_request' && github.run_attempt == '1' && " +
   "github.base_ref == 'main' && !startsWith(github.head_ref, 'chore/merge-v'))";
+
+/**
+ * A review-pass run: a later attempt the workflow token started
+ * (ci-review-pass.yml). `heavy-ci` runs for it only to apply the per-author
+ * caps (.github/actions/heavy-caps); a later attempt never defers.
+ */
+export const REVIEW_PASS_RUN =
+  "(github.event_name == 'pull_request' && github.run_attempt != '1' && " +
+  "github.triggering_actor == 'github-actions[bot]' && " +
+  "github.base_ref == 'main' && !startsWith(github.head_ref, 'chore/merge-v'))";
+
+/** The per-author caps hold this run's heavy suites. */
+export const HEAVY_HELD = "needs.heavy-ci.outputs.held == 'true'";
+
+/**
+ * A capped heavy job's guard after HEAVY_RUNS (pr-interaction,
+ * pr-interaction-webkit, test-build): it skips while the caps hold the run.
+ */
+export const HEAVY_NOT_HELD = "needs.heavy-ci.outputs.held != 'true'";
 
 /** `heavy-ci` decided to defer this push's heavy suites. */
 export const HEAVY_DEFERRED = "needs.heavy-ci.outputs.deferred == 'true'";

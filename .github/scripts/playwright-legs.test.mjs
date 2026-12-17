@@ -709,10 +709,13 @@ describe('the interaction leg count job in ci.yml', () => {
     // The lanes' gate, which admits main's nightly Chromium run and the
     // weekly full WebKit run.
     expect(counter.if).toBe(
-      ci.jobs['pr-interaction-webkit'].if.replace(
-        "(github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always()",
-        "(github.event_name != 'workflow_dispatch' || inputs.operation == 'interaction-full' && github.ref == 'refs/heads/main' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always()",
-      ),
+      // The caps hold only the proofs themselves.
+      ci.jobs['pr-interaction-webkit'].if
+        .replace("needs.heavy-ci.outputs.held != 'true' && ", '')
+        .replace(
+          "(github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always()",
+          "(github.event_name != 'workflow_dispatch' || inputs.operation == 'interaction-full' && github.ref == 'refs/heads/main' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always()",
+        ),
     );
     expect(counter.env).toEqual(ci.jobs['pr-interaction-webkit'].env);
     expect(counter.outputs).toEqual({
@@ -960,9 +963,7 @@ describe('the interaction proof legs in ci.yml', () => {
           step(job, "Keep the leg planner from the workflow's commit"),
         ),
       );
-      expect(at).toBeLessThan(
-        job.steps.indexOf(step(job, 'Check out the heavy-suite caps')),
-      );
+      expect(at).toBeLessThan(job.steps.indexOf(step(job, 'Heavy suite runs')));
       expect(count.env.CHANGED_FILES).toBe(
         '${{ steps.scope.outputs.changed_files_path }}',
       );
@@ -1369,9 +1370,7 @@ describe('the interaction proof legs in ci.yml', () => {
         step(job, "Keep the leg planner from the workflow's commit"),
       ),
     );
-    expect(at).toBeLessThan(
-      job.steps.indexOf(step(job, 'Check out the heavy-suite caps')),
-    );
+    expect(at).toBeLessThan(job.steps.indexOf(step(job, 'Heavy suite runs')));
     // Both plans cost an unrecorded spec as their counts do, from the
     // counts the count step wrote: the head checkout has replaced the scope
     // checkout by then.

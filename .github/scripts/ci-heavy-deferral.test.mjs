@@ -633,7 +633,15 @@ describe('a deferred push', () => {
     for (const id of HEAVY) {
       expect(starts(id, github), id).toBe(false);
       // The deferral sits right after the gate, and ungated() sees past it.
-      expect(String(ci.jobs[id].if), id).toContain(`&& (${HEAVY_RUNS} && (`);
+      // A capped job also skips while the caps hold the run.
+      const condition = String(ci.jobs[id].if);
+      expect(
+        condition.includes(`&& (${HEAVY_RUNS} && (`) ||
+          condition.includes(
+            `&& (${HEAVY_RUNS} && needs.heavy-ci.outputs.held != 'true' && (`,
+          ),
+        id,
+      ).toBe(true);
       expect(ungated(ci.jobs[id].if), id).not.toContain('heavy-ci');
     }
   });

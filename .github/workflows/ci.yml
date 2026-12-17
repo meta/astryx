@@ -794,10 +794,12 @@ jobs:
   # with room (spec:AST-030 FR16), and like room it holds one job.
   heavy-ci:
     needs: [room]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && ((github.event_name == 'pull_request' && github.run_attempt == '1' && github.base_ref == 'main' && !startsWith(github.head_ref, 'chore/merge-v')) && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true') }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (((github.event_name == 'pull_request' && github.run_attempt == '1' && github.base_ref == 'main' && !startsWith(github.head_ref, 'chore/merge-v')) || (github.event_name == 'pull_request' && github.run_attempt != '1' && github.triggering_actor == 'github-actions[bot]' && github.base_ref == 'main' && !startsWith(github.head_ref, 'chore/merge-v'))) && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 6
     permissions:
+      # actions: read lets the per-author caps count the author's heavy runs.
+      actions: read
       # checks: read lets the review read when the head was pushed.
       checks: read
       contents: read
@@ -805,6 +807,8 @@ jobs:
       statuses: read
     outputs:
       deferred: ${{ steps.decide.outputs.deferred }}
+      held: ${{ steps.caps.outputs.held }}
+      held_reason: ${{ steps.caps.outputs.reason }}
     steps:
       - name: Check out the scope action
         uses: actions/checkout@v7
@@ -815,6 +819,7 @@ jobs:
           # review-signal-decision.cjs).
           sparse-checkout: |
             .github/actions/test-scope
+            .github/actions/heavy-caps
             .github/scripts/lib
           path: .test-scope
           persist-credentials: false
@@ -848,7 +853,7 @@ jobs:
       # push: look for up to three minutes.
       - name: Read whether the review gate already passes at this head
         id: gate
-        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.release.outputs.counts != 'true'
+        if: github.run_attempt == '1' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.release.outputs.counts != 'true'
         uses: actions/github-script@v9
         env:
           HEAVY_MODULE: ${{ github.workspace }}/.test-scope/.github/scripts/lib/heavy-turn.mjs
@@ -922,6 +927,12 @@ jobs:
           REVIEW_PASSES: ${{ steps.gate.outputs.passes }}
           PUSH_PENDING: ${{ steps.gate.outputs.push_pending }}
         run: |
+          # A review-pass run (a later attempt) never defers; this job runs
+          # for it only for the per-author caps below.
+          if [ "$GITHUB_RUN_ATTEMPT" != 1 ]; then
+            echo 'deferred=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # A docs-only change arrives as spec-only: it builds and tests nothing.
           # A Lab-only change runs only fast work, so nothing is deferred (FR26),
           # and a React Native-only change runs the React Native lane instead of
@@ -941,6 +952,15 @@ jobs:
           fi
           echo "::notice title=Heavy CI deferred::Heavy CI deferred: runs when review passes and before merge. It starts on its own once the review app or an engineering owner approves this exact head (in React Native lab, only an engineering owner for a write-access author who is not one, unless a maintainer admitted the fork with its ci:run label) and the spec gate passes, while this run is at most six hours old. After that, mark the pull request draft, then ready, for a fresh run on the current main (a fork head needs its ci:run label first); a push or a main merge also works."
           echo "Heavy CI deferred: runs when review passes and before merge." >> "$GITHUB_STEP_SUMMARY"
+
+      # The per-author caps hold the heavy suites of a run that would run them
+      # (spec:AST-030 FR16). The capped jobs skip, and `test` reports under its
+      # waiting name with the reason, so no check turns red for a suite that
+      # did not run.
+      - name: Per-author heavy-suite caps
+        id: caps
+        if: steps.decide.outputs.deferred != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        uses: ./.test-scope/.github/actions/heavy-caps
 
   docsite-build:
     needs: [room, admission, heavy-ci]
@@ -2838,7 +2858,7 @@ jobs:
   # report (each skips its own work outside its scope), so this join projects
   # their combined result without creating another surface lane.
   test:
-    name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'test (waiting for the ci:run label)' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'test (CI is full)' || needs.room.outputs.superseded == 'true' && 'test (superseded head)' || needs.heavy-ci.outputs.deferred == 'true' && 'test (waiting for review)' || 'test' }}
+    name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'test (waiting for the ci:run label)' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'test (CI is full)' || needs.room.outputs.superseded == 'true' && 'test (superseded head)' || needs.heavy-ci.outputs.deferred == 'true' && 'test (waiting for review)' || needs.heavy-ci.outputs.held == 'true' && 'test (held by the heavy-suite cap)' || 'test' }}
     needs:
       [
         room,
@@ -2871,7 +2891,7 @@ jobs:
       pull-requests: read
     env:
       # Why this run reports no `test` check, or empty when it runs its suites.
-      WITHHELD: "${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'Waiting for a maintainer''s ci:run label: an outside contributor''s pull request runs CI once a maintainer adds it (spec:AST-030 FR17).' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'CI is full: re-run all jobs or push later. The run found no room under the CI ceiling.' || needs.room.outputs.superseded == 'true' && 'Superseded head: a newer run of this pull request is for another head. The newest run reports this check.' || needs.heavy-ci.outputs.deferred == 'true' && 'Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20).' || '' }}"
+      WITHHELD: "${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'Waiting for a maintainer''s ci:run label: an outside contributor''s pull request runs CI once a maintainer adds it (spec:AST-030 FR17).' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'CI is full: re-run all jobs or push later. The run found no room under the CI ceiling.' || needs.room.outputs.superseded == 'true' && 'Superseded head: a newer run of this pull request is for another head. The newest run reports this check.' || needs.heavy-ci.outputs.deferred == 'true' && 'Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20).' || needs.heavy-ci.outputs.held == 'true' && format('Held by the heavy-suite cap: {0}', needs.heavy-ci.outputs.held_reason) || '' }}"
     steps:
       # A run that does not run its suites reports this job under another
       # name (see the job's name), so the required check waits as expected
@@ -5231,7 +5251,7 @@ jobs:
   pr-interaction:
     name: pr-interaction (${{ matrix.leg }}/${{ strategy.job-total }})
     needs: [room, admission, heavy-ci, build-storybook, interaction-legs]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && ((github.event_name != 'workflow_dispatch' || inputs.operation == 'interaction-full' && github.ref == 'refs/heads/main') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.heavy-ci.outputs.held != 'true' && ((github.event_name != 'workflow_dispatch' || inputs.operation == 'interaction-full' && github.ref == 'refs/heads/main') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
     # Frame evidence measures timing: four cores, one Playwright worker.
     # The legs share the spec files by their recorded times
     # (playwright-legs.mjs), as few legs as keep each leg's setup and proofs
@@ -5384,47 +5404,6 @@ jobs:
         if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs != 'true'
         run: echo "This run's interaction proofs fit ${{ steps.legs.outputs.count }} legs, so this leg runs none."
 
-      # The caps step comes from the merge commit, not the pull request's
-      # head: a head that predates the step does not have it. The head
-      # checkout below replaces this directory.
-      - name: Check out the heavy-suite caps
-        id: checkout_2
-        if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          path: .heavy-caps
-          # .github/scripts/lib brings the .github/scripts files beside it,
-          # the ones the release-critical label check reads.
-          sparse-checkout: |
-            .github/actions/heavy-caps
-            .github/scripts/lib
-          persist-credentials: false
-
-      - name: Check out the heavy-suite caps (second try)
-        id: checkout_2_again
-        if: (steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          path: .heavy-caps
-          sparse-checkout: |
-            .github/actions/heavy-caps
-            .github/scripts/lib
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: (steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Per-author heavy-suite caps
-        if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
-        uses: ./.heavy-caps/.github/actions/heavy-caps
-
       # The daily heavy-run cap counts this step (spec:AST-030 FR16).
       - name: Heavy suite runs
         if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
@@ -5570,6 +5549,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+
   # The gesture, motion and harness interaction proofs in WebKit, the engine
   # of every iOS browser, for the code where WebKit and Chromium differ on
   # touch: the gesture host and recognizers, the motion runtime, the touch and
@@ -5596,7 +5576,7 @@ jobs:
         interaction-legs,
         webkit-weekly-request,
       ]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && ((github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.heavy-ci.outputs.held != 'true' && ((github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
     # Frame evidence measures timing: four cores, one Playwright worker.
     # The leg count plans as many legs as keep each one's setup and proofs
     # within ten minutes, as the Chromium proofs' count does, at most ten;
@@ -5801,47 +5781,6 @@ jobs:
         if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs != 'true'
         run: echo "This leg runs no WebKit proofs (${{ steps.legs.outputs.count }} leg(s) planned for this change)."
 
-      # The caps step comes from the merge commit, not the pull request's
-      # head: a head that predates the step does not have it. The head
-      # checkout below replaces this directory.
-      - name: Check out the heavy-suite caps
-        id: checkout_2
-        if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          path: .heavy-caps
-          # .github/scripts/lib brings the .github/scripts files beside it,
-          # the ones the release-critical label check reads.
-          sparse-checkout: |
-            .github/actions/heavy-caps
-            .github/scripts/lib
-          persist-credentials: false
-
-      - name: Check out the heavy-suite caps (second try)
-        id: checkout_2_again
-        if: (steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          path: .heavy-caps
-          sparse-checkout: |
-            .github/actions/heavy-caps
-            .github/scripts/lib
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: (steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Per-author heavy-suite caps
-        if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
-        uses: ./.heavy-caps/.github/actions/heavy-caps
-
       # The daily heavy-run cap counts this step (spec:AST-030 FR16).
       - name: Heavy suite runs
         if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
@@ -5989,6 +5928,7 @@ jobs:
           path: test-results/interaction-evidence
           if-no-files-found: ignore
           retention-days: 7
+
 
   # The weekly full WebKit run's verdict, as an artifact named for it. The
   # artifacts record every weekly result; no release check reads them, since
@@ -6341,7 +6281,7 @@ jobs:
   # contracts, and the vibe-tests fixtures that need the same Playwright setup.
   test-build:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.heavy-ci.outputs.held != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
@@ -6433,10 +6373,6 @@ jobs:
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
-      - name: Per-author heavy-suite caps
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true'
-        uses: ./.github/actions/heavy-caps
-
       # The daily heavy-run cap counts this step (spec:AST-030 FR16).
       - name: Heavy suite runs
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true'
@@ -6444,6 +6380,7 @@ jobs:
 
       - uses: ./.github/actions/setup
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true'
+
       - name: Install Playwright
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true'
         run: npx playwright install chromium
@@ -6466,6 +6403,7 @@ jobs:
       - name: Verify guest fixture contrast
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true' && matrix.part == 'fixtures'
         run: pnpm -F @astryxdesign/vibe-tests fixtures:contrast
+
 
   # The full visual plan first loads every Core story to learn which theming
   # targets it renders, and that scout is most of the job's time. It runs here
