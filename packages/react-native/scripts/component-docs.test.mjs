@@ -1,10 +1,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Every code example of the component docs (src/**/<Name>.doc.mjs, `examples[].code`) type-checks the way an app's
-// module compiles it, as the Astryx CLI checks web's doc examples: strict TypeScript, React Native's TypeScript settings,
-// the package imported by its name (resolved to its source). An example written as bare JSX (with statements before it)
-// becomes the body of a default-exported component; a name it uses but never defines or imports (app data such as
-// `items`, a placeholder such as `SampleTile`) is declared as `any`. The modules compile in memory; nothing is written.
+// The component docs (src/**/<Name>.doc.mjs, what `astryx component <Name>` serves) against the package:
+//   - props: every doc's props (name, type, requiredness, default) are its contract's (scripts/component-docs-contract.mjs
+//     reads src/<Folder>/<Name>.contract.ts; a doc for a second name, coverage.json `aliasOf`, has its target's);
+//   - examples: every code example type-checks the way an app's module compiles it: strict TypeScript, React Native's
+//     TypeScript settings, the package imported by its name (resolved to its source), once per platform (the platform's
+//     module suffixes), and an example compiles on every platform it is for (all of them, unless its first line is
+//     `// iOS only.` or `// Android only.`). An example written as bare JSX (with statements before it) becomes the
+//     body of a default-exported component. A name it uses but never defines or imports is app data and is declared
+//     as `any` when it is a lower-case or ALL_CAPS name, or one of the doc site's stand-ins (PLACEHOLDERS); a name the
+//     package exports that the example does not import, and any other undefined component name, fail.
+// The modules compile in memory; nothing is written.
 //
 //   node --test scripts/component-docs.test.mjs
 import assert from 'node:assert/strict';
@@ -13,6 +19,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {contractProps} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -22,6 +29,31 @@ const EXAMPLES_DIR = path.join(PACKAGE_ROOT, '__doc_examples__');
 const STUB_MODULE = 'doc-example-app';
 /** "Cannot find name 'x'", its "Did you mean" form and a shorthand entry with no value in scope: a name the example leaves to the app. */
 const UNDEFINED_NAME = new Set([2304, 2552, 18004]);
+/** The doc site's stand-ins an example may draw without defining them (placeholder boxes, static drawings of open surfaces, sample screens). */
+export const PLACEHOLDERS = new Set([
+  'ActionSample', 'CodeSample', 'ContainerSample', 'CustomThemeScreen', 'DrawerPreview', 'ExampleTile', 'FieldSample',
+  'LayerSample', 'MediaSample', 'MediaSurface', 'MenuPreview', 'MiniPlayer', 'MultiSelectorListPreview', 'PhotoSample',
+  'PlaceholderArt', 'PopoverPreview', 'RangePanel', 'ResultsPreview', 'RouterSample', 'SampleBlock', 'SampleTile',
+  'SampleTrigger', 'SelectorListPreview', 'SizeSample', 'StringsSample', 'ThemeSample', 'TimestampCardPreview',
+  'TokenizerMenuPreview',
+]);
+const PLATFORMS = ['ios', 'android'];
+const ONLY = /^\n?\/\/ (iOS|Android) only\.\n/;
+
+/** Every name the package's entries export (public-exports.json), with the specifier that exports it. */
+function packageExports() {
+  const snapshot = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'public-exports.json'), 'utf8'));
+  const names = new Map();
+  for (const [entry, list] of Object.entries(snapshot.entries ?? {})) {
+    for (const name of Object.keys(list ?? {})) if (!names.has(name)) names.set(name, entry === '.' ? PACKAGE_NAME : `${PACKAGE_NAME}/${entry.slice(2)}`);
+  }
+  return names;
+}
+
+/** Whether an undefined name may stand for app data or a doc-site stand-in. */
+function isAppName(name) {
+  return /^[a-z_$]/.test(name) || /^[A-Z][A-Z0-9_]+$/.test(name) || PLACEHOLDERS.has(name);
+}
 
 /** Every component doc under src/ (a `.doc.mjs` whose default export has examples). */
 function docFiles(dir = path.join(PACKAGE_ROOT, 'src'), into = []) {
@@ -104,7 +136,13 @@ async function examples() {
     const doc = module.default ?? module.docs;
     for (const [index, example] of (doc?.examples ?? []).entries()) {
       if (example?.kind === 'setup' || typeof example?.code !== 'string') continue;
-      out.push({file: path.relative(PACKAGE_ROOT, file), label: example.label ?? `examples[${index}]`, code: example.code});
+      const only = ONLY.exec(example.code);
+      out.push({
+        file: path.relative(PACKAGE_ROOT, file),
+        label: example.label ?? `examples[${index}]`,
+        code: only ? example.code.slice(only[0].length) : example.code,
+        platforms: only ? [only[1].toLowerCase()] : PLATFORMS,
+      });
     }
   }
   return out;
@@ -139,29 +177,59 @@ function platformDiagnostics(items, platform) {
       const names = undefinedNames[index] ?? [];
       return {...item, path: path.join(EXAMPLES_DIR, `e${index + 1}.tsx`), source: exampleModule(item.code, names.length ? `import {${names.join(', ')}} from '${STUB_MODULE}';` : '')};
     });
+  const exported = packageExports();
   const first = compile(build([]), new Set(), options);
-  const undefinedNames = first.map(list => [...new Set(list.filter(item => item.name).map(item => item.name))].sort());
+  const undefinedNames = first.map(list => [...new Set(list.filter(item => item.name && isAppName(item.name) && !exported.has(item.name)).map(item => item.name))].sort());
   const modules = build(undefinedNames);
-  return {modules, diagnostics: compile(modules, new Set(undefinedNames.flat()), options)};
+  const diagnostics = compile(modules, new Set(undefinedNames.flat()), options).map(list =>
+    list.map(item => (item.name && exported.has(item.name) ? {...item, text: `${item.text} (${item.name} is exported by ${exported.get(item.name)}: import it)`} : item)),
+  );
+  return {modules, diagnostics};
 }
 
 /**
- * Every strict-mode diagnostic in the docs' examples: `{file, label, line, text, source}`. Each example compiles for
- * iOS and for Android (a platform's own props resolve through its files); it fails when it compiles for neither, and
- * the iOS diagnostics are reported.
+ * Every strict-mode diagnostic in the examples (default: every doc's): `{file, label, platform, line, text, source}`.
+ * An example compiles for each platform it is for; a diagnostic on any of them fails it.
  */
-export async function exampleDiagnostics() {
-  const items = await examples();
-  const ios = platformDiagnostics(items, 'ios');
-  const android = platformDiagnostics(items, 'android');
-  return {
-    count: items.length,
-    diagnostics: ios.diagnostics.flatMap((list, index) =>
-      android.diagnostics[index].length === 0
-        ? []
-        : list.map(item => ({file: ios.modules[index].file, label: ios.modules[index].label, line: item.line, text: item.text, source: ios.modules[index].source.split('\n')[item.line - 1]?.trim()})),
-    ),
-  };
+export async function exampleDiagnostics(items) {
+  items ??= await examples();
+  const runs = Object.fromEntries(PLATFORMS.map(platform => [platform, platformDiagnostics(items, platform)]));
+  const diagnostics = [];
+  items.forEach((item, index) => {
+    for (const platform of item.platforms ?? PLATFORMS) {
+      const {modules, diagnostics: lists} = runs[platform];
+      for (const diagnostic of lists[index]) {
+        diagnostics.push({file: item.file, label: item.label, platform, line: diagnostic.line, text: diagnostic.text, source: modules[index].source.split('\n')[diagnostic.line - 1]?.trim()});
+      }
+    }
+  });
+  return {count: items.length, diagnostics};
+}
+
+/** Each doc with the contract its props come from: its own `<Name>.contract.ts`, or its target's for a second name. */
+async function docsWithContracts() {
+  const coverage = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'src/coverage.json'), 'utf8')).components ?? {};
+  const contracts = new Map();
+  for (const file of docFiles().map(file => path.dirname(file))) {
+    for (const entry of fs.readdirSync(file)) if (entry.endsWith('.contract.ts')) contracts.set(entry.slice(0, -'.contract.ts'.length), path.join(file, entry));
+  }
+  const out = [];
+  for (const file of docFiles()) {
+    const module = await import(pathToFileURL(file).href);
+    const doc = module.default ?? module.docs;
+    if (!doc || doc.type !== 'component') continue;
+    const source = coverage[doc.name]?.aliasOf ?? doc.name;
+    out.push({file: path.relative(PACKAGE_ROOT, file), doc, source, contract: contracts.get(source) ?? null});
+  }
+  return out;
+}
+
+/** Where a doc's props differ from its contract's: one line per difference. */
+export function propsDrift(doc, props) {
+  const shape = list => list.map(prop => JSON.stringify([prop.name, prop.type, Boolean(prop.required), prop.default ?? null]));
+  const have = shape(doc.props ?? []);
+  const want = shape(props);
+  return [...want.filter(item => !have.includes(item)).map(item => `missing or different: ${item}`), ...have.filter(item => !want.includes(item)).map(item => `not in the contract: ${item}`)];
 }
 
 test('exampleModule returns trailing JSX from a component and keeps the statements before it', () => {
@@ -180,4 +248,42 @@ test('every component doc example compiles as strict TypeScript', async () => {
     diagnostics.map(item => `${item.file} › ${item.label}: line ${item.line}: ${item.text}${item.source ? ` (${item.source})` : ''}`),
     [],
   );
+});
+
+test("every component doc's props are its contract's", async () => {
+  const problems = [];
+  for (const {file, doc, source, contract} of await docsWithContracts()) {
+    if (!contract) {
+      if ((doc.props ?? []).length) problems.push(`${file}: no ${source}.contract.ts for its props`);
+      continue;
+    }
+    for (const line of propsDrift(doc, contractProps(source, contract))) problems.push(`${file}: ${line}`);
+  }
+  assert.deepEqual(problems, []);
+});
+
+test('the props check reports a prop whose type or presence differs from the contract', () => {
+  const props = [{name: 'label', type: 'string', required: true, default: null}, {name: 'size', type: "'sm' | 'md'", required: false, default: "'md'"}];
+  assert.deepEqual(propsDrift({props: [{name: 'label', type: 'string', required: true}, {name: 'size', type: "'sm' | 'md'", default: "'md'"}]}, props), []);
+  assert.equal(propsDrift({props: [{name: 'label', type: 'number', required: true}, {name: 'size', type: "'sm' | 'md'", default: "'md'"}]}, props).length, 2);
+  assert.equal(propsDrift({props: [{name: 'label', type: 'string', required: true}]}, props).length, 1);
+});
+
+test('the compile check fails a missing import, a misspelled component and a one-platform prop on both platforms', async () => {
+  const item = (label, code, platforms = PLATFORMS) => ({file: 'probe', label, code, platforms});
+  const {diagnostics} = await exampleDiagnostics([
+    item('ok', `import {Button} from '${PACKAGE_NAME}';\n\n<Button label="Go" />\n`),
+    item('missing import', '<Button label="Go" />\n'),
+    item('misspelled', `import {Button} from '${PACKAGE_NAME}';\n\n<Buton label="Go" />\n`),
+    item('iOS prop everywhere', `import {Selector} from '${PACKAGE_NAME}';\n\n<Selector label="Fruit" options={[]} value="" menuStyle="popUp" />\n`),
+    item('iOS prop on iOS', `import {Selector} from '${PACKAGE_NAME}';\n\n<Selector label="Fruit" options={[]} value="" menuStyle="popUp" />\n`, ['ios']),
+    item('app data and a stand-in', `import {Button} from '${PACKAGE_NAME}';\n\n<SampleTile>{items.length}</SampleTile>\n<Button label={TITLE} onClick={handleClick} />\n`),
+  ]);
+  const failed = label => diagnostics.filter(entry => entry.label === label).map(entry => entry.platform);
+  assert.deepEqual(failed('ok'), []);
+  assert.deepEqual([...new Set(failed('missing import'))], ['ios', 'android']);
+  assert.deepEqual([...new Set(failed('misspelled'))], ['ios', 'android']);
+  assert.deepEqual([...new Set(failed('iOS prop everywhere'))], ['android']);
+  assert.deepEqual(failed('iOS prop on iOS'), []);
+  assert.deepEqual(failed('app data and a stand-in'), []);
 });
