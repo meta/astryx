@@ -356,7 +356,7 @@ export const docs = {
         {
           type: 'heading',
           level: 3,
-          text: 'Multi-hue ramps',
+          text: 'Multi-hue ramp',
         },
         {
           type: 'prose',
