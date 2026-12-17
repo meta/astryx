@@ -364,6 +364,7 @@ const VISUALIZATION_LINK_LABELS = new Map([
   ['visualization/references/chart-categorical-colors', 'Categorical colors'],
   ['visualization/references/chart-sequential-colors', 'Sequential colors'],
   ['visualization/references/chart-diverging-colors', 'Diverging colors'],
+  ['visualization/references/chart-semantic-colors', 'Semantic colors'],
   ['visualization/chart-styling/chart-color-guidance', 'Styling'],
   [
     'visualization/chart-styling/data-colors-in-renderers',
@@ -827,12 +828,12 @@ export function mergeVisualizationTokenReference(pages, redirects) {
   )
     return {pages, redirects};
   const referenceColorTarget =
-    '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks';
+    '/docs/visualization-chart-styling?tab=guidelines#chart-styling-annotations';
   const destination = '/docs/visualization-chart-styling?tab=tokens';
   const moved = {
     ...redirects,
     'visualization-references': destination,
-    // The Reference guide is gone; its color is described under Chart marks.
+    // The Reference guide is gone; its color is described under Annotations.
     'visualization-references-chart-reference-colors': referenceColorTarget,
   };
   for (const [slug, href] of Object.entries(redirects)) {

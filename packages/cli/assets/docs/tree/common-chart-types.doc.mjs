@@ -269,13 +269,8 @@ export const docs = {
           text: 'Annotations',
         },
         {
-          type: 'list',
-          style: 'unordered',
-          items: [
-            'Bands: Use a band to show a range around a line, such as a confidence interval or a forecast range.',
-            'Error bars: Use error bars to show uncertainty on bars or points. The low and high ends can differ in length.',
-            'Reference lines and ranges: Use a reference line for a target or a threshold, and a reference range for an acceptable band of values.',
-          ],
+          type: 'prose',
+          text: "Use an annotation for context the data doesn't carry, such as uncertainty or a target. The **annotation types** (see {@link generic:chart-anatomy}) say what each one shows and when to use it.",
         },
         {
           type: 'code',
@@ -294,25 +289,6 @@ export const docs = {
           lang: 'tsx',
           label: 'Orders against a weekly target',
           code: "'use client';\n\nimport {\n  Chart,\n  ChartAxis,\n  ChartGrid,\n  line,\n  referenceLine,\n} from '@astryxdesign/charts';\n\nconst data = [\n  {week: 'Jun 1', online: 42},\n  {week: 'Jun 8', online: 51},\n  {week: 'Jun 15', online: 47},\n  {week: 'Jun 22', online: 61},\n  {week: 'Jun 29', online: 72},\n];\n\nexport default function ReferenceChart() {\n  const series = [\n    referenceLine({y: 55, y2: 65}),\n    line('online', {label: 'Online orders', dots: true}),\n    referenceLine({y: 60, label: 'Target: 60'}),\n  ];\n  return (\n    <Chart\n      title=\"Orders against a weekly target\"\n      subtitle=\"Orders per week · Near target: 55–65\"\n      data={data}\n      xKey=\"week\"\n      height={220}\n      yDomain={[0, 100]}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"left\" />\n          <ChartAxis position=\"bottom\" />\n        </>\n      }\n      tooltip\n      series={series}\n    />\n  );\n}",
-        },
-        {
-          type: 'heading',
-          level: 4,
-          text: "Do and don't",
-        },
-        {
-          type: 'list',
-          style: 'do',
-          items: [
-            'Say what the band or error bars show, such as a standard deviation, a standard error or a 95% confidence interval.',
-          ],
-        },
-        {
-          type: 'list',
-          style: 'dont',
-          items: [
-            "Draw a target as an extra data series. It's context, not data.",
-          ],
         },
       ],
       id: 'combining-marks',
