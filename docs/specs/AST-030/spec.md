@@ -421,8 +421,9 @@ they are separately named.
   Comments that are not owner commands start no runner, and no scheduled job
   reads approvals.
 - **FR16 — One author's pull requests share the heavy suites.** On a pull
-  request into `main` whose change runs a heavy suite (not spec-only, docs-only,
-  Lab-only, docsite-only, tooling-only or React Native-only), the heavy browser suites (the interaction proofs and the Build
+  request into `main`, other than a release merge-back, whose change runs a
+  heavy suite (not spec-only, docs-only, Lab-only, docsite-only, tooling-only
+  or React Native-only), the heavy browser suites (the interaction proofs and the Build
   package's browser and fixture-contrast contracts) run only when the pull
   request is among its author's fifteen oldest open non-draft pull requests and
   the author has had at most one hundred heavy runs that UTC day. A heavy run is
@@ -484,8 +485,9 @@ they are separately named.
   unfinished CI run of its pull request that was created before it for
   another head; it never cancels a newer run, and a fork's run cancels
   nothing. A superseded run stops before it waits and cancels only itself.
-  `build`, `test` and `docsite-test` read the head again as they report, and
-  fail with the reason when it is no longer the run's head.
+  In a run that runs its suites, `build`, `test` and `docsite-test` read the
+  head again as they report, and fail with the reason when it is no longer the
+  run's head; a run that does not run them reports its waiting names (FR7).
 - **FR17 — A pull request runs CI when it is ready and a maintainer can vouch
   for it.** A draft pull request runs no CI, and marking it ready for review
   starts its pull-request run, which runs the fast checks and defers the heavy
