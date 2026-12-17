@@ -73,7 +73,7 @@ it('draws the 25 trading days of the candlestick example', () => {
   ).toHaveLength(25);
 });
 
-it('uses default chart styling for the quarterly points and 12% target', () => {
+it('uses default chart styling and no legend for the one-series quarterly chart', () => {
   const measure = measureChart(480);
   render(
     <Theme theme={neutralTheme} mode="light">
@@ -94,6 +94,8 @@ it('uses default chart styling for the quarterly points and 12% target', () => {
   ).toBeInTheDocument();
   expect(screen.getAllByText('Example target: 12%').length).toBeGreaterThan(0);
   expect(screen.getByRole('row', {name: 'Q1 11.7%'})).toBeInTheDocument();
+  // Anatomy: skip the legend for a single series.
+  expect(screen.queryByRole('list', {name: /legend/i})).not.toBeInTheDocument();
 });
 
 it('uses a blue ramp for response time independently of request count', () => {
