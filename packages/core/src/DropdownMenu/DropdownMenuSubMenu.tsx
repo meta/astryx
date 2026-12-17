@@ -32,13 +32,9 @@
  *   Enter / Space opens the flyout and focuses its first item; Left (Right in
  *   RTL) / Escape closes it and returns focus to the trigger row.
  *
- * Drill-in (the phone presentation): the root menu keeps a view stack
- * (useMenuDrillIn) and this row pushes its view onto it; the root shows the
- * view — a Back row named "Back to <parent>", then these rows — in place of
- * its own, portalled into the root's host so the row stays mounted and its
- * rows stay live. Back, Escape and ArrowLeft pop the view and return focus to
- * the row. The list keeps this level's own roving focus, typeahead and press
- * model, so nothing beside the row needs to know.
+ * Drill-in (the phone presentation): this row pushes its view onto the root
+ * menu's view stack (useMenuDrillIn). The root shows the view in place of its
+ * own rows. The row stays mounted, so its rows stay live.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/DropdownMenu/DropdownMenuSubMenu.doc.mjs
@@ -65,6 +61,7 @@ import {Icon, renderIconSlot, type IconType} from '../Icon';
 import {Spinner} from '../Spinner';
 import {moveRegionsTab} from './menuRegionStops';
 import {menuRowCornerStyles} from './menuRowCorners.stylex';
+import {menuRowSizeStyles} from './menuRowSize.stylex';
 import {Item} from '../Item';
 import {useLayer} from '../Layer/useLayer';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
@@ -92,12 +89,10 @@ import {
   typeScaleVars,
   focusVars,
 } from '../theme/tokens.stylex';
-import {
-  composeEventHandlers,
-  isImeKeyEvent,
-  isRenderable,
-  mergeProps,
-} from '../utils';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {isImeKeyEvent} from '../utils/ime';
+import {isRenderable} from '../utils/isRenderable';
+import {mergeProps} from '../utils/mergeProps';
 import {visibleText} from '../utils/accessibleName';
 import {
   cutTextDirection,
@@ -148,7 +143,6 @@ const triggerStyles = stylex.create({
   root: {
     boxSizing: 'border-box',
     width: '100%',
-    paddingBlock: spacingVars['--spacing-2'],
     paddingInline: spacingVars['--spacing-2'],
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-label-size'],
@@ -185,17 +179,6 @@ const triggerStyles = stylex.create({
     display: 'flex',
     alignItems: 'center',
   },
-});
-
-const triggerSizeStyles = stylex.create({
-  sm: {
-    paddingBlock: spacingVars['--spacing-1'],
-    paddingInline: spacingVars['--spacing-2'],
-  },
-  md: {
-    paddingBlock: spacingVars['--spacing-1-5'],
-  },
-  lg: {},
 });
 
 const flyoutStyles = stylex.create({
@@ -1356,7 +1339,7 @@ export function DropdownMenuSubMenu(
           triggerStyles.root,
           menuRowCornerStyles.root,
           menuPressLitRowStyle,
-          triggerSizeStyles[menuSize],
+          menuRowSizeStyles[menuSize],
           isOpen && triggerStyles.open,
           isDisabled && triggerStyles.disabled,
           xstyle,

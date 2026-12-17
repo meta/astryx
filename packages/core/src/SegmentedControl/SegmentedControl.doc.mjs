@@ -56,7 +56,7 @@ import {
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
 
-const SUMMARY = {
+const SUMMARY: Record<string, string> = {
   overview: '4 projects, 2 due this week.',
   activity: '18 updates since Monday.',
   members: '12 members, 3 pending invites.',
@@ -279,5 +279,6 @@ export const docsDense = {
     isDisabled: 'disables entire control',
     children: 'SegmentedControlItem children',
     xstyle: 'additional StyleX styles for container',
+    disabledMessage: 'why disabled (whole group, isDisabled); tooltip on hover/focus and describes each segment; use instead of Tooltip wrapper',
   },
 };

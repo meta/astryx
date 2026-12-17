@@ -86,5 +86,6 @@ export const docsDense = {
     width: 'card width',
     height: 'card height',
     maxWidth: 'max card width',
+    children: 'card content',
   },
 };

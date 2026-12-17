@@ -5,6 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {runCli} from '../../../test-utils/run-cli.mjs';
+import {overlayAuthoredDoc} from '../../../foundation/doc-compiler/overlays.mjs';
 
 const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-component-overlay-'));
 
@@ -38,23 +39,38 @@ describe('a translated read of a family doc keeps its members’ props', () => {
 });
 
 describe('a dense read matches member translations by name only', () => {
-  it('keeps the English text for a member the dense translation leaves out', async () => {
-    const english = await runCli(['component', 'Stack', '--json'], {cwd});
-    const dense = await runCli(['component', 'Stack', '--dense', '--json'], {
-      cwd,
+  it('keeps the English text for a member the dense translation leaves out', () => {
+    const english = {
+      name: 'Pair',
+      components: [
+        {
+          name: 'PairStart',
+          description: 'The leading half.',
+          props: [{name: 'gap', type: 'number', description: 'Space after.'}],
+        },
+        {
+          name: 'PairEnd',
+          description: 'The trailing half.',
+          props: [{name: 'gap', type: 'number', description: 'Space before.'}],
+        },
+      ],
+    };
+    const dense = {
+      components: [
+        {
+          name: 'PairEnd',
+          description: 'Trailing half.',
+          propDescriptions: {gap: 'Gap before.'},
+        },
+      ],
+    };
+    const read = overlayAuthoredDoc(english, dense);
+    expect(read.components[0]).toEqual(english.components[0]);
+    expect(read.components[1]).toEqual({
+      ...english.components[1],
+      description: 'Trailing half.',
+      props: [{name: 'gap', type: 'number', description: 'Gap before.'}],
     });
-    expect(dense.status, dense.stderr).toBe(0);
-    /** @param {string} out @param {string} member */
-    const entry = (out, member) =>
-      JSON.parse(out).data.components.find(
-        (/** @type {any} */ c) => c.name === member,
-      );
-    expect(entry(dense.stdout, 'Stack')).toEqual(
-      entry(english.stdout, 'Stack'),
-    );
-    expect(entry(dense.stdout, 'HStack')).not.toEqual(
-      entry(english.stdout, 'HStack'),
-    );
   });
 });
 

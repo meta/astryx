@@ -32,6 +32,7 @@
 import {useCallback, useEffect, useState} from 'react';
 import {
   createLongPressDetector,
+  type LongPressDetectorOptions,
   type LongPressTolerance,
 } from './longPressDetector';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
@@ -102,9 +103,12 @@ export function useLongPress(
   return {...handlers, start: startAt};
 }
 
-/** @internal useLongPress with a per-press tolerance (LongPressDetectorHandlers). */
+/**
+ * @internal useLongPress with a per-press tolerance (LongPressDetectorHandlers)
+ * and the detector's `claimsPress` option.
+ */
 export function useLongPressDetector(
-  options: UseLongPressOptions,
+  options: UseLongPressOptions & Pick<LongPressDetectorOptions, 'claimsPress'>,
 ): LongPressDetectorHandlers {
   const [detector] = useState(() => createLongPressDetector(options));
   // The detector reads only committed options. A render that React discards

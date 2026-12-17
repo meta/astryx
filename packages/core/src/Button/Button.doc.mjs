@@ -383,6 +383,11 @@ export const docsZh = {
       type: '(e: MouseEvent) => void | Promise<void>',
       description: '异步点击处理函数。返回的 Promise 处于 pending 状态时显示加载状态。',
     },
+    {name: 'isInterruptible', type: 'boolean', description: '在 clickAction 进行中保持按钮可点击：仍显示旋转器和 aria-busy，但按钮不禁用、操作不去重，再次点击会用新操作中断进行中的操作。', default: 'false'},
+    {name: 'href', type: 'string', description: '设置后按钮渲染为链接元素（<a> 或自定义链接组件）。目标地址遵循 Link `href` 属性所述的共享导航规则。'},
+    {name: 'as', type: 'ComponentType', description: '设置 href 时使用的自定义链接组件（如 Next.js Link）。'},
+    {name: 'target', type: 'string', description: '渲染为链接时的 HTML target 属性（如 "_blank"）。'},
+    {name: 'rel', type: 'string', description: '渲染为链接时的 HTML rel 属性（如 "noopener noreferrer"）。'},
   ],
   theming: {
     targets: [
@@ -431,7 +436,6 @@ export const docsDense = {
     elevation: 'resting shadow depth for floating buttons/FABs: none|low|med|high; ignored inside ButtonGroup',
     type: 'HTML button type; defaults to "button"',
     name: 'HTML name for form submission',
-    displayName: 'HTML name for form submission',
     value: 'HTML value for form submission',
     form: 'associates button with form element by ID',
     isLoading: 'shows spinner, blocks re-activation but stays focusable (aria-disabled, not native disabled); announces via live region',
@@ -445,5 +449,10 @@ export const docsDense = {
     onClick: 'standard click handler; fires before clickAction',
     clickAction: 'async click handler; shows loading while promise pending',
     isDisabled: 'disables button; uses aria-disabled instead of native disabled',
+    isInterruptible: 'keep clickable while clickAction pending: spinner + aria-busy shown, not disabled, no dedupe; re-click interrupts the in-flight action',
+    href: 'renders as a link (<a> or custom link component); destination follows the Link href navigation rule',
+    as: 'custom link component when href is set (e.g. Next.js Link)',
+    target: 'HTML target when rendered as a link (e.g. "_blank")',
+    rel: 'HTML rel when rendered as a link (e.g. "noopener noreferrer")',
   },
 };

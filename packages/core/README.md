@@ -99,6 +99,8 @@ npx @astryxdesign/cli init   # prints the getting-started steps; saves the Astry
 
 Then pick your setup below based on your framework and styling approach. The setup you pick wires the theme, so it replaces the theme step `init` prints.
 
+The Next.js and Vite setups below wire the theme by hand: your stylesheet imports the theme's `theme.css` and `fonts.css`. If you add the theme with `astryx theme add` instead, its generated `astryx-themes` module already imports both, so leave them out of your stylesheet; two imports register each font face twice. A toolchain that cannot import CSS from a JavaScript module still loads them itself.
+
 ### Next.js (simplest)
 
 The fastest way to get started. No build plugins, no PostCSS, no Babel config — Astryx ships pre-built CSS and JS, so you import four stylesheets (order matters) and wrap your app in a theme provider.
@@ -154,7 +156,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
 
 No build plugins needed; Astryx ships pre-built CSS that works alongside Tailwind.
 
-This `globals.css` is the whole file for a new app. For an app that already uses Tailwind, keep its own `@import "tailwindcss"` and put the `@layer` line above it, as `astryx docs styling-libraries/tailwind` shows under "Add Astryx to an app that already uses Tailwind". A `@layer` line below the Tailwind import silently inverts the cascade.
+This `globals.css` is the whole file for a new app. For an app that already uses Tailwind, keep its own `@import "tailwindcss"` and put the `@layer` line above it, as `astryx docs styling-libraries/tailwind` shows under "Add Astryx to an app that already uses Tailwind". A `@layer` line below the Tailwind import silently inverts the cascade. That recipe also shows the `color-scheme` lines an existing app needs, because `reset.css` makes the page follow the OS light or dark setting.
 
 **`src/app/globals.css`**
 

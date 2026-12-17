@@ -80,11 +80,11 @@ export const docsZh = {
     ],
   },
   propDescriptions: {
-    dictation: 'The return value from useChatDictation or useSpeechRecognition. Controls all button state.',
+    dictation: 'useChatDictation 或 useSpeechRecognition 的返回值。控制按钮的全部状态。',
     size: "按钮尺寸。不会跟随 ChatComposer 的密度：紧凑编写器中请传入 'sm'。",
-    isHiddenWhenUnsupported: 'When true, hides unsupported dictation; when false, keeps a disabled button visible.',
-    label: 'Accessible label override.',
-    xstyle: 'Additional StyleX styles.',
+    isHiddenWhenUnsupported: '为 true 时，不支持听写时隐藏按钮；为 false 时，保留一个可见的禁用按钮。',
+    label: '覆盖无障碍标签。',
+    xstyle: '额外的 StyleX 样式。',
   },
 };
 

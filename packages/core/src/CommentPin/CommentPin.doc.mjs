@@ -289,13 +289,15 @@ function InlineNote() {
       label: 'Threads in a side panel',
       code: `import {useState} from 'react';
 import {useCollapsible} from '@astryxdesign/core/Collapsible';
-import {CommentPin} from '@astryxdesign/core/CommentPin';
+import {CommentPin, type CommentUser} from '@astryxdesign/core/CommentPin';
 import {Drawer, DrawerHeader} from '@astryxdesign/core/Drawer';
 import {Layout, LayoutContent} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
 
-function ReviewPanel({threads}) {
-  const [openId, setOpenId] = useState(null);
+type Thread = {id: string; body: string; author: CommentUser};
+
+function ReviewPanel({threads}: {threads: Thread[]}) {
+  const [openId, setOpenId] = useState<string | null>(null);
   // One panel for every pin: the hook gives the panel its id and closes it.
   // Each pin says whether its own thread is the one open.
   const panel = useCollapsible({
@@ -423,9 +425,13 @@ const large = usePopover({dialogLabel: 'Comment from Ada'});
 // reader continues ("Focus when a pin goes away" in Accessibility).
 // The open thread shows in the side panel whose id is panel.regionProps.id, as in
 // "Threads in a side panel".
+import type {CommentUser} from '@astryxdesign/core/CommentPin';
+
+type Thread = {id: string; isResolved?: boolean; author: CommentUser};
+
 {threads
-  .filter(thread => !thread.isResolved)
-  .map(thread => (
+  .filter((thread: Thread) => !thread.isResolved)
+  .map((thread: Thread) => (
     <CommentPin
       key={thread.id}
       label={\`Open comment from \${thread.author.name}\`}

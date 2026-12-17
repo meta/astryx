@@ -12,6 +12,7 @@ owners: [cixzhang]
 review_triggers: [public-api, behavior, layout, theming, accessibility]
 verified_by:
   [
+    packages/core/src/DateRangeInput/DateRangeInput.invalidValue.test.tsx,
     packages/core/src/DateRangeInput/DateRangeInput.test.tsx,
     packages/core/src/DateRangeInput/DateRangeInput.calendar.test.tsx,
     packages/core/src/DateRangeInput/DateRangeInput.ssr.test.tsx,
@@ -444,6 +445,14 @@ under both. No theme target is added.
 
 - **OQ1 — Should the inner range-display trigger receive its own target, or remain
   represented only by the composite field surface?** (`human-api`)
+- **OQ2 — A caller range or bound that is not a date.** A `value` whose
+  `start` or `end` is a string that names no real day (`2026-02-30`,
+  `2026-13-01`) shows as no range, the same as `null`, in every presentation,
+  a `min` or `max` string that names no real day is no bound, and the field
+  does not throw. A string that is not `YYYY-MM-DD`, such as a five-digit
+  year, reads the same way. Open:
+  whether Astryx also exports a validating constructor for `ISODateString`,
+  or this reading is the whole answer.
 
 ## Content boundary
 

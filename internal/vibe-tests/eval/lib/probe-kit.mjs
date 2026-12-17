@@ -8,7 +8,7 @@
  * @position Imported by eval/tasks/<set>/<id>.probe.mjs and lib/grade.mjs
  */
 
-import {safeFetchError} from '../../../../.github/scripts/lib/fetch-error.js';
+import {safeFetchError} from './fetch-error.mjs';
 
 const STEP_TIMEOUT_MS = 5000;
 const KEY_HOLD_MS = 80;

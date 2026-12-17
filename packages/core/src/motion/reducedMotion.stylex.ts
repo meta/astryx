@@ -6,8 +6,8 @@
  * @output reducedMotionFadeConsts (the Reduced Motion cross-fade's duration
  *   and easing) for StyleX transitions, reducedMotionKeys (its two media
  *   keys, which a transition spells literally), and reducedMotionTransform
- *   (the parts that drop a transform's duration to zero under a theme that
- *   reduces motion for everyone)
+ *   (the parts that drop a transform's duration, and a press scale's amount,
+ *   to zero under a theme that reduces motion for everyone)
  * @position The CSS side of the Reduced Motion policy (reducedMotion.ts):
  *   values a transition takes under its two Reduce Motion media keys
  *
@@ -54,4 +54,11 @@ export const reducedMotionKeys = stylex.defineConsts({
 export const reducedMotionTransform = stylex.defineConsts({
   factor: '(1 - var(--_astryx-reduced-motion, 0))',
   settle: '0.01s * var(--_astryx-reduced-motion, 0)',
+  /**
+   * A press scale: 0.98, or the factor an open layer writes in
+   * `--_astryx-press-scale`. Under a theme that reduces motion for everyone
+   * the amount drops to none, so a press does not scale there.
+   */
+  pressScale:
+    'scale(calc(1 - (1 - var(--_astryx-press-scale, 0.98)) * (1 - var(--_astryx-reduced-motion, 0))))',
 });

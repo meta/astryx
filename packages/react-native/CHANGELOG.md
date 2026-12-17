@@ -1,0 +1,39 @@
+# @astryxdesign/react-native
+
+## Unreleased
+
+- First canary in this repository: the components, the router, the theme, the native platform layer for iOS and
+  Android, and the `astryx rn` commands. The package is a lab package: it publishes to the `canary` tag only, at the
+  version of `@astryxdesign/core` for the same commit.
+- The stack navigator (`createStack`, its options and option helpers, `StackHeader` and its parts, the screen scroll
+  helpers, `StackActions`, `stackRouter` and the stack types) ships in `./navigation` with the rest of the router: the
+  package is in lab as a whole, so it has no `./unstable/*` entries.
+- Neutral on iOS and Android: every text role (headings 1 to 6, large, body, label, supporting, code) takes the size and
+  line height of Neutral's touch text at every width, and `size.elementSm/Md/Lg` are 28 / 36 / 44 on both platforms;
+  inside the header and tab bars Neutral's controls keep their bar sizes.
+- Neutral on iOS: a md Button that the library draws (the default presentation) is 34.333 tall, from the new optional
+  token `size.buttonMd` (custom property `--size-button-md`); Android keeps 40. A glass Button (`surface="glass"`)
+  keeps its touch-target capsule (44 on iOS, 48 on Android), and inside the header and tab bars Neutral's controls keep
+  their bar sizes. Other md controls keep `size.elementMd`; a theme that sets no `size.buttonMd` draws Button md at
+  `size.elementMd` on iOS and 40 on Android. In a connected group (ButtonGroup, InputGroup) a md Button takes the
+  group's control height, `size.elementMd`, in every theme: on Android it is 32 in Stone and the other themes with a 32
+  field (was 40, taller than the field).
+- iOS native button: the fitting size rounds up to the device pixel instead of whole points, so the medium button
+  reports 34.333 pt at 3x.
+- The default drawn header gives AppHeader a stack screen's `headerLargeTitleEnabled` as `titleDisplayMode` (false:
+  inline, true: large; unset keeps the large default), and `AppHeader.ForNavigation` gives it the chrome's header
+  `large` / `inline` as `titleDisplayMode` (`floating` stays the variant). A drawn stack screen under the default
+  header with `headerLargeTitleEnabled: false`, and `AppHeader.ForNavigation` under an `inline` chrome, draw the inline
+  title.
+- Android: `ListGroupedPage` pads its content's bottom by the same rule as `ScreenScroll`, `useScreenScrollProps` and
+  `useScreenContentStyle`: the screen's bottom inset (the navigation bar where the screen's frame reaches it, a tab bar
+  over that edge) less chrome laid out in flow below the scroll view (a keyboard composer); outside a screen, the
+  window's bottom inset plus the app's chrome over that edge. The last group ends above the navigation bar when scrolled
+  to the end; with 3-button navigation it stopped inside the bar. Inside a router screen, a sheet that stops short of
+  the bottom and a page above a composer get no extra room. The caller's bottom padding in its `contentContainerStyle`
+  (`paddingBottom`, `paddingBlockEnd`, `paddingBlock` or `paddingVertical`, in React Native's order) counts as room it
+  already has: a number is compared (the larger of that number and the page's gap plus room is used); a non-numeric one
+  (a percentage) stays as given, with no room added, and a `padding` shorthand does not set the bottom; a
+  `contentInsetAdjustmentBehavior` of `never` opts out. The screen scroll helpers pad the navigation bar on Android
+  screens with no bottom bar and under chrome reported with `useReportChromeInset` too (before, only under a native or
+  drawn tab bar). iOS is unchanged.

@@ -32,7 +32,7 @@ export const docs = {
         {
           type: 'code',
           lang: 'text',
-          code: 'doc contribution added\n\n[ok] deploying\n\nDeclare doc root ./docs in astryx.integration.mjs.\n\n- docs/deploying.doc.mjs\n- astryx.integration.mjs',
+          code: 'doc contribution added\n\n[ok] deploying\n\nDeclared doc root ./docs in astryx.integration.mjs.\n\n- docs/deploying.doc.mjs\n- astryx.integration.mjs',
         },
         {
           type: 'list',

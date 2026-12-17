@@ -7,9 +7,10 @@
  * @output textDirectionProps, cutTextDirection (a cut label's direction),
  *   withTextDirection, isolatedText, cutText, and the `pageAlign` styles
  *   (localeTextStyles, truncatedTextStyles)
- * @position Core-internal helper, not exported from the package: the one
- *   owner of direction decisions for caller text (a locale's own direction
- *   comes from getLocaleDirection)
+ * @position Core-internal helper, not in the package entry: the one owner
+ *   of direction decisions for caller text (a locale's own direction comes
+ *   from getLocaleDirection). The internal entry
+ *   `@astryxdesign/core/internal/text-direction` re-exports cutTextDirection.
  */
 
 import {createElement, type ReactElement, type ReactNode} from 'react';
