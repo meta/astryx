@@ -184,7 +184,7 @@ it('uses semantic colors for both signs of monthly profit and loss', () => {
   ).toEqual(['Profit', 'Loss']);
 });
 
-it('keeps the eight token-backed Yellow–orange–red swatches and no Yellow–green–blue table', () => {
+it('keeps the five token-backed Yellow–orange–red swatches and no Yellow–green–blue table', () => {
   const blocks = sequential.sections.flatMap(section => section.content);
   const hasHeading = (text: string) =>
     blocks.findIndex(
@@ -196,16 +196,7 @@ it('keeps the eight token-backed Yellow–orange–red swatches and no Yellow–
   expect(index).toBeGreaterThanOrEqual(0);
   const table = blocks[index + 1];
   expect(table && 'rows' in table ? table.rows : undefined).toEqual(
-    [
-      'yellow-1',
-      'yellow-2',
-      'orange-2',
-      'orange-3',
-      'categorical-orange',
-      'orange-4',
-      'red-4',
-      'red-5',
-    ].map(hue => {
+    ['yellow-1', 'orange-2', 'orange-3', 'red-4', 'red-5'].map(hue => {
       const token = `--color-data-${hue}`;
       return [
         `\`${token}\``,
