@@ -16,7 +16,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {AstryxError} from '../error.mjs';
-import {assertWithin} from '../../foundation/fs/path-safety.mjs';
+import {assertWithin, PathSafetyError} from '../../foundation/fs/path-safety.mjs';
 import {ERROR_CODES} from '../../foundation/response/error-codes.mjs';
 import {
   THEME_DOC_SUFFIX,
