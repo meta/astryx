@@ -5,13 +5,11 @@
 /**
  * @input The live diverging heatmap table, its Chart types snippet, and the
  *   Cold / Warm token reference.
- * @output Coverage for Code tab parity, signed cell values, the No data cell,
+ * @output Coverage for the caption, signed cell values, the No data cell,
  *   the stepped legend, and the order of the diverging stops.
  * @position Docsite Chart types regression tests.
  */
 
-import {readFileSync} from 'node:fs';
-import {resolve} from 'node:path';
 import '@testing-library/jest-dom/vitest';
 import {cleanup, render, screen, within} from '@testing-library/react';
 import {afterEach, expect, it, vi} from 'vitest';
@@ -45,14 +43,6 @@ vi.mock('@stylexjs/stylex', () => {
 
 afterEach(cleanup);
 
-const source = readFileSync(
-  resolve(
-    __dirname,
-    '../components/docs/chart-types-examples/DivergingHeatmapTable.tsx',
-  ),
-  'utf8',
-);
-
 function coldWarmStops() {
   const blocks = diverging.sections.flatMap(section => section.content);
   const index = blocks.findIndex(
@@ -67,7 +57,8 @@ function coldWarmStops() {
   );
 }
 
-it('shows the live source under the Diverging heatmap table heading', () => {
+it('captions the example in prose after its code, under the Diverging heatmap table heading', () => {
+  // The Chart types route test checks that the code equals the live file.
   const blocks = chartTypes.sections.flatMap(section => section.content);
   const heading = blocks.findIndex(
     block =>
@@ -82,10 +73,6 @@ it('shows the live source under the Diverging heatmap table heading', () => {
   expect(code && 'label' in code ? code.label : undefined).toBe(
     'Headcount change by team',
   );
-  expect(code && 'code' in code ? code.code : undefined).toBe(
-    source.replace(/^\/\/[^\n]*\n\n/, '').trimEnd(),
-  );
-  // The caption follows the code as prose.
   const caption = blocks[blocks.indexOf(code!) + 1];
   expect(caption?.type).toBe('prose');
   expect('text' in caption ? caption.text : '').toContain('No data');
