@@ -35,7 +35,7 @@ export const docs = {
             '**Axes:** measure the values and place each category or point in time.',
             '**Gridlines:** help readers estimate values between axis labels.',
             "**Legend:** maps each series' color and shape to its name.",
-            '**Tooltip:** shows exact values where the crosshair marks the active point.',
+            '**Tooltip:** shows exact values for the hovered or focused position.',
             '**Annotation:** adds context, such as reference lines, confidence bands, or error bars.',
             '**Data marks:** the bars, lines, areas, or dots.',
           ],
@@ -218,7 +218,7 @@ export const docs = {
           type: 'list',
           style: 'do',
           items: [
-            'Show series in order when displaying non-categorical data.',
+            'Order legend entries by the rules in **Data series** (see "Data series" under "Data content" in {@link generic:layout-and-interactions-about}).',
             'If you add annotations to the legend, list them after the data series.',
           ],
         },

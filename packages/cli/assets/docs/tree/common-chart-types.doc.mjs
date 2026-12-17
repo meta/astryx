@@ -234,7 +234,7 @@ export const docs = {
         {
           type: 'heading',
           level: 3,
-          text: 'Bars and lines on one y scale',
+          text: 'Bars and lines on one y-axis',
         },
         {
           type: 'prose',

@@ -75,7 +75,7 @@ export const docs = {
           type: 'code',
           lang: 'tsx',
           label: 'Compare revenue and costs',
-          code: "'use client';\n\nimport {bar, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';\n\nconst data = [\n  {quarter: 'Q1', revenue: 128, costs: 82},\n  {quarter: 'Q2', revenue: 156, costs: 94},\n  {quarter: 'Q3', revenue: 143, costs: 88},\n  {quarter: 'Q4', revenue: 184, costs: 102},\n];\n\nexport default function FoundationsRevenueExample() {\n  return (\n    <Chart\n      data={data}\n      xKey=\"quarter\"\n      title=\"Quarterly revenue and costs\"\n      height={240}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"bottom\" />\n          <ChartAxis position=\"left\" />\n        </>\n      }\n      legend\n      tooltip\n      series={[\n        bar('revenue', {group: 'finances', label: 'Revenue'}),\n        bar('costs', {group: 'finances', label: 'Costs'}),\n      ]}\n    />\n  );\n}",
+          code: "'use client';\n\nimport {bar, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';\n\nconst data = [\n  {quarter: 'Q1', revenue: 128, costs: 82},\n  {quarter: 'Q2', revenue: 156, costs: 94},\n  {quarter: 'Q3', revenue: 143, costs: 88},\n  {quarter: 'Q4', revenue: 184, costs: 102},\n];\n\nexport default function QuarterlyRevenueAndCosts() {\n  return (\n    <Chart\n      data={data}\n      xKey=\"quarter\"\n      title=\"Quarterly revenue and costs\"\n      height={240}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"bottom\" />\n          <ChartAxis position=\"left\" />\n        </>\n      }\n      legend\n      tooltip\n      series={[\n        bar('revenue', {group: 'finances', label: 'Revenue'}),\n        bar('costs', {group: 'finances', label: 'Costs'}),\n      ]}\n    />\n  );\n}",
         },
         {
           type: 'prose',
@@ -124,7 +124,7 @@ export const docs = {
         {
           type: 'heading',
           level: 4,
-          text: 'Multi-hue ramps',
+          text: 'Multi-hue ramp',
         },
         {
           type: 'prose',
@@ -648,7 +648,7 @@ export const docs = {
             ],
             [
               'ReferenceLine layer',
-              'By default, Recharts 3 draws reference lines above bars, whatever their order in the JSX, which matches the layer order in chart chrome. A `zIndex` prop changes this.',
+              'By default, Recharts 3 draws reference lines above bars, whatever their order in the JSX, which matches the layer order ("Annotations" under "Chart styling" in this guide). A `zIndex` prop changes this.',
             ],
           ],
         },

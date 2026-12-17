@@ -157,6 +157,10 @@ export const docs = {
           text: "Keep each series' key, name and look stable across filters, sorts and related charts. Assign identity from the key, not the position, or colors shift when a series is filtered out.",
         },
         {
+          type: 'prose',
+          text: 'For several series, add a legend with matching swatches and a second cue such as a line style or marker.',
+        },
+        {
           type: 'code',
           lang: 'tsx',
           label: 'Keep product series consistent',
@@ -636,7 +640,7 @@ export const docs = {
           rows: [
             [
               '`isAnimationActive`',
-              'Recharts animates by default. Turn it off, or connect it to the reduced-motion preference. For several series, add a legend with matching swatches and a second cue such as a line style or marker.',
+              'Recharts animates by default. Turn it off, or connect it to the reduced-motion preference.',
             ],
           ],
         },
