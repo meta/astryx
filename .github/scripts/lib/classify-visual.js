@@ -348,6 +348,8 @@ function isProductFile(file) {
 function isIgnoredFile(file) {
   return (
     /\.test[.-]/.test(file) ||
+    /\.(?:spec|fixture)\.[cm]?[jt]sx?$/.test(file) ||
+    /(^|\/)(?:__fixtures__|__mocks__)\//.test(file) ||
     /\.stories\.[jt]sx?$/.test(file) ||
     /\.doc\.mjs$/.test(file) ||
     /\.md$/.test(file) ||
@@ -372,11 +374,13 @@ function isStyleSurfaceFile(file) {
   );
 }
 
+// Core source that ships. Tests, fixtures, docs, stories and examples do not.
 function isCoreRuntimeFile(file) {
   return (
     /^packages\/core\/src\/.+\.tsx?$/.test(file) &&
-    !/\.test\.tsx?$/.test(file) &&
-    !/\.stories\.tsx?$/.test(file)
+    !isIgnoredFile(file) &&
+    !/\.examples?\.tsx?$/.test(file) &&
+    !/(^|\/)examples?\//.test(file)
   );
 }
 
