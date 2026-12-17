@@ -12,7 +12,8 @@
  * source that already imports published package paths and add adjacent receipts
  * so Astryx can reconcile later releases without taking ownership of user edits.
  * An install is a copy: it replaces demo content and demo media as `template
- * copy` does. The item description discloses that; the receipt keeps its shape.
+ * copy` does. The item description discloses that, and so does the receipt a
+ * canary or 0.8.0-on registry writes (`receiptSchemaVersionFor`).
  */
 
 import * as fs from 'node:fs';
@@ -335,7 +336,7 @@ function withAuthoredSource(entry) {
   return {...entry, source: fillTemplatePlaceholders(source).source};
 }
 
-function withCompositionReceipt(item, identity, sourceVersion) {
+function withCompositionReceipt(item, identity, sourceVersion, replaced) {
   const [sourceFile, ...supportFiles] = item.files;
   const receiptTarget = registryReceiptTarget(sourceFile.target, item.name);
   const javascriptTarget = shadcnJavaScriptTarget(sourceFile.target);
@@ -358,6 +359,8 @@ function withCompositionReceipt(item, identity, sourceVersion) {
     },
     sourceVersion,
     receiptTarget,
+    demoMediaReplaced: replaced.demoMediaReplaced,
+    demoContentReplaced: replaced.demoContentReplaced,
     files: [
       {
         id: 'primary',
@@ -471,6 +474,7 @@ function blockItem(
     },
     identity,
     sourceVersion,
+    replaced,
   );
 }
 
@@ -543,6 +547,7 @@ function pageItem(
     },
     identity,
     sourceVersion,
+    replaced,
   );
 }
 

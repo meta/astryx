@@ -55,6 +55,8 @@ function receipt(content, overrides = {}) {
     item,
     sourceVersion: overrides.version ?? '0.5.0',
     receiptTarget,
+    demoMediaReplaced: overrides.demoMediaReplaced ?? 0,
+    demoContentReplaced: overrides.demoContentReplaced ?? 0,
     files: [
       {
         id: 'primary',
@@ -108,6 +110,8 @@ function remote(latest, overrides = {}) {
     item: itemIdentity,
     sourceVersion: overrides.version ?? '0.6.0',
     receiptTarget: receiptBaseTarget,
+    demoMediaReplaced: overrides.demoMediaReplaced ?? 0,
+    demoContentReplaced: overrides.demoContentReplaced ?? 0,
     files: receiptFiles,
   });
   const item = {
@@ -336,6 +340,61 @@ describe('registry composition upgrades', () => {
     expect(
       JSON.parse(fs.readFileSync(receiptPath, 'utf8')).source.version,
     ).toBe('0.6.0');
+  });
+
+  it('advances a version 2 receipt to the version 3 receipt a 0.8.0 registry serves', async () => {
+    const {sourcePath, receiptPath} = seed({base: 'old\n'});
+    expect(
+      JSON.parse(fs.readFileSync(receiptPath, 'utf8')).schemaVersion,
+    ).toBe(2);
+    const result = await reconcile(
+      {apply: true},
+      {
+        fetchImpl: remote('new\n', {
+          version: '0.8.0',
+          demoMediaReplaced: 2,
+          demoContentReplaced: 1,
+        }),
+      },
+    );
+
+    expect(result.summary).toMatchObject({updated: 1, invalid: 0});
+    expect(fs.readFileSync(sourcePath, 'utf8')).toBe('new\n');
+    expect(JSON.parse(fs.readFileSync(receiptPath, 'utf8'))).toMatchObject({
+      schemaVersion: 3,
+      demoMediaReplaced: 2,
+      demoContentReplaced: 1,
+      source: {version: '0.8.0'},
+    });
+  });
+
+  it('refreshes only the receipt of a version 2 install whose source is current', async () => {
+    const {sourcePath, receiptPath} = seed({base: 'same\n'});
+    const result = await reconcile(
+      {apply: true},
+      {fetchImpl: remote('same\n', {version: '0.8.0', demoMediaReplaced: 1})},
+    );
+
+    expect(result.summary).toMatchObject({receiptsRefreshed: 1, updated: 0});
+    expect(fs.readFileSync(sourcePath, 'utf8')).toBe('same\n');
+    expect(JSON.parse(fs.readFileSync(receiptPath, 'utf8'))).toMatchObject({
+      schemaVersion: 3,
+      demoMediaReplaced: 1,
+      demoContentReplaced: 0,
+    });
+  });
+
+  it('keeps the version 2 receipt a 0.7 registry serves', async () => {
+    const {receiptPath} = seed({base: 'old\n'});
+    const result = await reconcile(
+      {apply: true},
+      {fetchImpl: remote('new\n', {version: '0.7.23', demoMediaReplaced: 2})},
+    );
+
+    expect(result.summary).toMatchObject({updated: 1, invalid: 0});
+    const next = JSON.parse(fs.readFileSync(receiptPath, 'utf8'));
+    expect(next).toMatchObject({schemaVersion: 2, source: {version: '0.7.23'}});
+    expect(next).not.toHaveProperty('demoMediaReplaced');
   });
 
   it('updates the JavaScript install variant selected by stock ShadCN', async () => {

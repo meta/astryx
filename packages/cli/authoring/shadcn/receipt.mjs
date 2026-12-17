@@ -2,7 +2,8 @@
 
 /**
  * @file Shared provenance receipt contract for ShadCN-copied Astryx source.
- * @input A stable registry identity and exact canonical and format-specific install bytes.
+ * @input A stable registry identity, exact canonical and format-specific install
+ *   bytes, and the demo media and demo content the copy replaced.
  * @output Validated, deterministic receipts used by registry generation and upgrade.
  * @position Protocol boundary between the public ShadCN registry and `astryx upgrade`.
  */
@@ -11,7 +12,7 @@ import {createHash} from 'node:crypto';
 import * as path from 'node:path';
 import {z} from 'zod';
 
-export const REGISTRY_RECEIPT_SCHEMA_VERSION = 2;
+export const REGISTRY_RECEIPT_SCHEMA_VERSION = 3;
 export const PUBLIC_SHADCN_REGISTRY_ORIGIN = 'https://astryx.atmeta.com/shadcn';
 
 const receiptTargetSchema = z
@@ -105,15 +106,32 @@ const receiptV1Schema = z
 
 const receiptV2Schema = z
   .object({
-    schemaVersion: z.literal(REGISTRY_RECEIPT_SCHEMA_VERSION),
+    schemaVersion: z.literal(2),
     item: receiptItemSchema,
     source: receiptSourceSchema,
     files: z.array(receiptFileV2Schema).min(1),
   })
   .strict();
 
+const replacementCountSchema = z.number().int().nonnegative();
+
+const receiptV3Schema = z
+  .object({
+    schemaVersion: z.literal(REGISTRY_RECEIPT_SCHEMA_VERSION),
+    item: receiptItemSchema,
+    source: receiptSourceSchema,
+    demoMediaReplaced: replacementCountSchema,
+    demoContentReplaced: replacementCountSchema,
+    files: z.array(receiptFileV2Schema).min(1),
+  })
+  .strict();
+
 export const registryReceiptSchema = z
-  .discriminatedUnion('schemaVersion', [receiptV1Schema, receiptV2Schema])
+  .discriminatedUnion('schemaVersion', [
+    receiptV1Schema,
+    receiptV2Schema,
+    receiptV3Schema,
+  ])
   .superRefine((receipt, context) => {
     const identities = [
       {label: 'id', values: receipt.files.map(file => file.id)},
@@ -196,10 +214,29 @@ export function registryReceiptTarget(sourceTarget, itemName) {
 }
 
 /**
+ * The receipt version a registry built for `sourceVersion` writes. A CLI
+ * released before 0.8.0 validates a version 2 receipt strictly and refuses
+ * version 3, so a registry that serves such a release keeps version 2.
+ * Canary and 0.8.0 on, prereleases included, get version 3.
+ * @param {string} sourceVersion `canary` or an exact semantic version
+ * @returns {2 | 3}
+ */
+export function receiptSchemaVersionFor(sourceVersion) {
+  if (sourceVersion === 'canary') return REGISTRY_RECEIPT_SCHEMA_VERSION;
+  const [major, minor] = sourceVersion.split('.').map(Number);
+  return major > 0 || minor >= 8 ? REGISTRY_RECEIPT_SCHEMA_VERSION : 2;
+}
+
+/**
+ * The receipt for one installed item, at the version
+ * {@link receiptSchemaVersionFor} picks for `sourceVersion`. Only version 3
+ * records the replacement counts.
  * @param {{
  *   item: {name: string, path: string, aliases: string[], kind: 'showcase'|'example'|'block'|'page'},
  *   sourceVersion: string,
  *   receiptTarget: string,
+ *   demoMediaReplaced: number,
+ *   demoContentReplaced: number,
  *   files: Array<{
  *     id: string,
  *     target: string,
@@ -211,13 +248,20 @@ export function registryReceiptTarget(sourceTarget, itemName) {
  */
 export function createRegistryReceipt(input) {
   const receiptDir = path.posix.dirname(input.receiptTarget);
+  const schemaVersion = receiptSchemaVersionFor(input.sourceVersion);
   const receipt = {
-    schemaVersion: REGISTRY_RECEIPT_SCHEMA_VERSION,
+    schemaVersion,
     item: input.item,
     source: {
       package: '@astryxdesign/cli',
       version: input.sourceVersion,
     },
+    ...(schemaVersion === REGISTRY_RECEIPT_SCHEMA_VERSION
+      ? {
+          demoMediaReplaced: input.demoMediaReplaced,
+          demoContentReplaced: input.demoContentReplaced,
+        }
+      : {}),
     files: input.files.map(file => ({
       id: file.id,
       target: path.posix.relative(receiptDir, file.target),
