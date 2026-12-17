@@ -35,7 +35,7 @@ export const docs = {
             '**Axes:** measure the values and place each category or point in time.',
             '**Gridlines:** help readers estimate values between axis labels.',
             "**Legend:** maps each series' color and shape to its name.",
-            '**Tooltip:** shows exact values where the crosshair marks the active point.',
+            '**Tooltip:** shows exact values for the hovered or focused position.',
             '**Annotation:** adds context, such as reference lines, confidence bands, or error bars.',
             '**Data marks:** the bars, lines, areas, or dots.',
           ],
