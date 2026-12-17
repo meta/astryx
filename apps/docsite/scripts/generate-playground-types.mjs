@@ -86,13 +86,6 @@ declare module 'react/jsx-runtime' {
 }
 `;
 
-const reactDomTypes = `
-declare module 'react-dom' {
-  import type {ReactNode, ReactElement} from 'react';
-  export function createPortal(children: ReactNode, container: Element | DocumentFragment, key?: string | null): ReactElement;
-}
-`;
-
 const reactTypes = `
 declare module 'react' {
   export type ReactNode = any;
@@ -376,7 +369,6 @@ console.log(
 const output = {
   '@astryxdesign/core': astryxTypes,
   react: {'index.d.ts': reactTypes, 'jsx-runtime.d.ts': reactJsxRuntimeTypes},
-  'react-dom': {'index.d.ts': reactDomTypes},
   '@stylexjs/stylex': {'index.d.ts': stylexTypes},
   stylex: {'index.d.ts': stylexAliasTypes},
   '@heroicons/react': heroiconTypes,
