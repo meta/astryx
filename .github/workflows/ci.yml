@@ -783,7 +783,8 @@ jobs:
   # request is opened, reopened or marked ready. The heavy jobs skip, and the
   # required checks wait, reported under other names, until review passes:
   # at the first
-  # head whose review and spec gates pass, ci-review-pass.yml runs the run
+  # head whose review and spec gates pass, or that an engineering or design
+  # owner approves, ci-review-pass.yml runs the run
   # again in full, and so does merge-guard before merge (any later attempt
   # runs everything). A spec-only, docs-only or Lab-only change is never deferred, nor a
   # release merge-back, a release-branch pull request or a pull request whose

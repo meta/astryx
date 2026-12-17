@@ -979,7 +979,8 @@ Storybook story for anything you added or altered.
   request past either limit shows `test (held by the heavy-suite cap)` with the
   reason, and runs at a review-pass run once it is within them, or in full at
   its pre-merge re-run.
-  Engineering owners listed in `.github/ENGOWNERS` are not limited.
+  Engineering owners listed in `.github/ENGOWNERS` are not limited, and
+  neither is a head an engineering or design owner approved.
 - **The heavy suites run once review passes, and before merge.** A pull
   request's run into `main`, from any author, in its first attempt (a push, or
   the pull request opened, reopened or marked ready) runs lint and, in the CI
@@ -990,8 +991,9 @@ Storybook story for anything you added or altered.
   `release-critical` when someone with write access applied the label last.
   Once the review app (for an author with write access; in React Native lab,
   only for an engineering owner or a fork a maintainer admitted with `ci:run`)
-  or an engineering owner approves that exact head and the spec gate passes,
-  the `CI review pass` workflow runs that head's run again in full. The
+  approves that exact head and the spec gate passes, or an engineering or
+  design owner approves it, whatever the spec gate says, the `CI review pass`
+  workflow runs that head's run again in full. The
   `review-required` check can show success earlier, at an engineering owner's
   own push; that does not start the full run. merge-guard's pre-merge re-run
   also runs everything. **Re-run all jobs** on the latest run runs everything at
