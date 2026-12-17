@@ -161,6 +161,47 @@ describe("a theme's own Switch off track and current Pagination page", () => {
     );
   });
 
+  it('copies a token an adaptation writes under its condition', () => {
+    const themed = defineTheme({
+      name: 'more-contrast',
+      adaptations: {
+        rules: [
+          {
+            when: {contrast: 'more'},
+            value: {
+              tokens: {
+                '--color-background-gray': '#5E5E5E',
+                '--color-neutral': '#0000001F',
+              },
+            },
+          },
+        ],
+      },
+    });
+    const css = generateAdaptationCSS(themed).component;
+    const block = css.slice(css.indexOf('@media (prefers-contrast: more)'));
+    expect(block).toMatch(
+      /\.astryx-switch \{\s*--_switch-off-fill: var\(--color-background-gray\);/,
+    );
+    expect(block).toMatch(
+      /\.astryx-pagination-item \{\s*--_pagination-current-fill: var\(--color-neutral\);\s*--_pagination-current-text: var\(--color-text-primary\);/,
+    );
+  });
+
+  it('copies --color-neutral written on the pagination-item target', () => {
+    const {component} = generateThemeCSS(
+      defineTheme({
+        name: 'item-neutral',
+        components: {
+          'pagination-item': {selected: {'--color-neutral': '#0000001F'}},
+        },
+      }),
+    );
+    expect(component).toMatch(
+      /\.astryx-pagination-item \{\s*--_pagination-current-fill: var\(--color-neutral\);\s*--_pagination-current-text: var\(--color-text-primary\);/,
+    );
+  });
+
   it('leaves the off fill to Core when the theme writes no gray', () => {
     const {component} = generateThemeCSS(
       defineTheme({name: 'bare', tokens: {'--color-accent': '#0064E0'}}),
