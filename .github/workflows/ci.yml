@@ -962,7 +962,7 @@ jobs:
       # did not run.
       - name: Per-author heavy-suite caps
         id: caps
-        if: steps.decide.outputs.deferred != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.decide.outputs.deferred != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.rn_only != 'true'
         uses: ./.test-scope/.github/actions/heavy-caps
 
   docsite-build:
@@ -1254,7 +1254,7 @@ jobs:
   docsite-test:
     name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'docsite-test (waiting for the ci:run label)' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'docsite-test (CI is full)' || needs.room.outputs.superseded == 'true' && 'docsite-test (superseded head)' || needs.heavy-ci.outputs.deferred == 'true' && 'docsite-test (waiting for review)' || 'docsite-test' }}
     needs: [room, admission, heavy-ci, docsite-build, docsite-browser]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && !startsWith(github.base_ref, 'release/v') && !cancelled()) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && !cancelled()) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     # contents and pull-requests read the pull request's head.
     permissions:
@@ -1341,8 +1341,16 @@ jobs:
         run: |
           echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. This job's work is not required for a change only to the Lab package (spec:AST-030 FR26)."
 
+      # A release-branch pull request builds no docsite. The job still runs
+      # and reports `docsite-test` by its own name, because a job its `if:`
+      # skips reports its `name:` expression unexpanded.
+      - name: 'Not run: a release-branch pull request'
+        if: env.WITHHELD == '' && startsWith(github.base_ref, 'release/v')
+        run: |
+          echo "::notice title=Not run::A release-branch pull request builds and tests no docsite."
+
       - name: Require the docsite build and its browser contracts
-        if: env.WITHHELD == ''
+        if: env.WITHHELD == '' && !startsWith(github.base_ref, 'release/v')
         env:
           BUILD_RESULT: ${{ needs.docsite-build.result }}
           BROWSER: ${{ needs.docsite-build.outputs.browser }}

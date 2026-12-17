@@ -7,8 +7,8 @@
  * Every other event (a push to main, a merge-group entry, a dispatch) passes.
  *
  * Jobs that report a required context keep only the draft skip: for a pull
- * request CI does not run, their first step fails with the reason, because a
- * skipped required check counts as passing.
+ * request CI does not run, they report under a waiting name and their first
+ * step says why, because a skipped required check counts as passing.
  */
 
 const TRUSTED =
@@ -22,7 +22,7 @@ export const PR_CI_GATE = `(github.event_name != 'pull_request' || !github.event
 export const PR_REPORT_GATE =
   "(github.event_name != 'pull_request' || !github.event.pull_request.draft)";
 
-/** The condition of a required job's first step, which fails with the reason. */
+/** A pull request CI does not run: its required jobs report under a waiting name. */
 export const PR_HELD = `github.event_name == 'pull_request' && !${TRUSTED}`;
 
 /**

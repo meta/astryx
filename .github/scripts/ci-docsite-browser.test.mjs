@@ -310,7 +310,7 @@ describe('docsite-test, the required join', () => {
     ]);
     expect(join.if).toBe(
       gated(
-        "${{ github.event_name != 'workflow_dispatch' && !startsWith(github.base_ref, 'release/v') && !cancelled() }}",
+        "${{ github.event_name != 'workflow_dispatch' && !cancelled() }}",
         PR_REPORT_GATE,
       ),
     );
