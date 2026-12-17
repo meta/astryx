@@ -980,27 +980,49 @@ function tokenBlock(
  * Private component variables a theme sets when it writes a public token.
  * Core's defaults give an off Switch track the control-edge role and the
  * current Pagination page the accent pair. A theme that writes the token the
- * component painted with before keeps that paint.
+ * component painted with before keeps that paint. Each copy sits on the
+ * component's own target, so it reads the token where the component renders:
+ * a container that sets its own text color (a colored Card) still reaches it.
  */
-const ROOT_TOKEN_COPIES: ReadonlyArray<
-  readonly [token: string, copy: string, value: string]
+const TARGET_TOKEN_COPIES: ReadonlyArray<
+  readonly [token: string, target: string, copy: string, value: string]
 > = [
   [
     '--color-background-gray',
+    'astryx-switch',
     '--_switch-off-fill',
     'var(--color-background-gray)',
   ],
-  ['--color-neutral', '--_pagination-current-fill', 'var(--color-neutral)'],
   [
     '--color-neutral',
+    'astryx-pagination-item',
+    '--_pagination-current-fill',
+    'var(--color-neutral)',
+  ],
+  [
+    '--color-neutral',
+    'astryx-pagination-item',
     '--_pagination-current-text',
     'var(--color-text-primary)',
   ],
 ];
 
-function rootTokenCopies(tokens: Record<string, string>): [string, string][] {
-  return ROOT_TOKEN_COPIES.filter(([token]) => token in tokens).map(
-    ([, copy, value]) => [copy, value],
+/**
+ * The copy rules for the tokens a theme writes. They come before the theme's
+ * component rules, so a theme's own rule on the same target wins.
+ */
+function targetTokenCopyRules(tokens: Record<string, string>): string[] {
+  const byTarget = new Map<string, string[]>();
+  for (const [token, target, copy, value] of TARGET_TOKEN_COPIES) {
+    if (token in tokens) {
+      byTarget.set(target, [
+        ...(byTarget.get(target) ?? []),
+        `    ${copy}: ${value};`,
+      ]);
+    }
+  }
+  return [...byTarget].map(
+    ([target, lines]) => `  .${target} {\n${lines.join('\n')}\n  }`,
   );
 }
 
@@ -1155,11 +1177,11 @@ export function generateThemeRules(
   const tokenRules = tokenBlock(theme, '', sink, [
     ...Object.entries(theme.tokens),
     ...rootAliases,
-    ...rootTokenCopies(theme.tokens),
   ]);
   if (tokenRules !== null) {
     parts.push(tokenRules);
   }
+  parts.push(...targetTokenCopyRules(theme.tokens));
 
   // 1b. Base font — apply the theme's declared body font to the scope root.
   // Components styled with `font-family: inherit` (SideNav items, Buttons)
