@@ -816,16 +816,15 @@ describe('visualization guide links', () => {
         `**Color:** Use the [${palette} colors](/docs/visualization-chart-styling?tab=tokens#${palette}).`,
       );
     }
+    // The Diverging Color line links the diverging colors in place and
+    // leaves the other color sets to their own sections.
     const diverging = prose?.find(text =>
-      text?.startsWith('**Color:** When two colors only show direction'),
+      text?.startsWith('**Color:** When values fall above and below'),
     );
-    for (const link of [
-      '[semantic colors](/docs/visualization-chart-styling?tab=tokens#semantic)',
-      '[diverging colors](/docs/visualization-chart-styling?tab=tokens#diverging)',
-      '[Diverging bar chart](/docs/visualization-chart-types#bar-charts-diverging-bar-chart)',
-    ]) {
-      expect(diverging).toContain(link);
-    }
+    expect(diverging).toContain(
+      'use the [diverging colors](/docs/visualization-chart-styling?tab=tokens#diverging).',
+    );
+    expect(diverging).not.toMatch(/semantic|sequential|bar chart/i);
     const ramp = 'sequential-yellow-orange-red';
     expect(prose).toContain(
       `**Color:** Use the [yellow–orange–red multi-hue ramp](/docs/visualization-chart-styling?tab=tokens#${ramp}).`,

@@ -12,16 +12,18 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import '@testing-library/jest-dom/vitest';
 import {act, cleanup, render, screen, within} from '@testing-library/react';
-import {afterEach, expect, it, vi} from 'vitest';
+import {afterEach, expect, it, onTestFinished, vi} from 'vitest';
 import SharePriceCandlestick from '../components/docs/foundations-examples/SharePriceCandlestick';
 import ChartStyling from '../components/docs/foundations-examples/ChartStyling';
-import ResponseTimeDistribution from '../components/docs/foundations-examples/ResponseTimeDistribution';
+import ResponseTimeHeatmap from '../components/docs/foundations-examples/ResponseTimeHeatmap';
 import DivergingBarChart from '../components/docs/chart-types-examples/DivergingBarChart';
+import OrderChangeHeatmap from '../components/docs/foundations-examples/OrderChangeHeatmap';
 import {getChartColors} from '@astryxdesign/charts';
 import {resolveThemeTokens, Theme} from '@astryxdesign/core/theme';
 import {neutralTheme} from '@astryxdesign/theme-neutral/built';
 import {docs as guidance} from '../../../../packages/cli/assets/docs/tree/chart-color-guidance.doc.mjs';
 import {docs as sequential} from '../../../../packages/cli/assets/docs/tree/chart-sequential-colors.doc.mjs';
+import {docs as diverging} from '../../../../packages/cli/assets/docs/tree/chart-diverging-colors.doc.mjs';
 
 vi.mock('@stylexjs/stylex', () => ({
   create: <T,>(styles: T) => styles,
@@ -111,35 +113,85 @@ it('uses default chart styling and no legend for the one-series quarterly chart'
   expect(screen.queryByRole('list', {name: /legend/i})).not.toBeInTheDocument();
 });
 
-it('uses a blue ramp for response time independently of request count', () => {
+it('colors response times with the single-hue blue ramp from light to dark', () => {
+  const blocks = sequential.sections.flatMap(section => section.content);
+  const index = blocks.findIndex(
+    block =>
+      block.type === 'heading' && 'text' in block && block.text === 'Blue',
+  );
+  const table = blocks[index + 1];
+  // The Token reference lists the ramp from darkest to lightest.
+  const stops = (table && 'rows' in table ? table.rows : [])
+    .map(([cell]) => String(cell).replaceAll('`', ''))
+    .reverse();
+  expect(stops).toEqual(
+    [1, 2, 3, 4, 5].map(step => `--color-data-blue-${step}`),
+  );
+  const source = readFileSync(
+    resolve(
+      __dirname,
+      '../components/docs/foundations-examples/ResponseTimeHeatmap.tsx',
+    ),
+    'utf8',
+  );
+  expect(
+    [...source.matchAll(/token\('(--color-data-[a-z0-9-]+)'\)/g)].map(
+      ([, token]) => token,
+    ),
+  ).toEqual(stops);
+});
+
+it('labels the response-time scale in milliseconds and lists every time in a table', () => {
+  // jsdom has no SVG geometry. The heatmap reads its plot's screen matrix,
+  // and Astryx Charts falls back to the plot origin when it is null.
+  const svgProto = SVGElement.prototype as unknown as {
+    getScreenCTM?: () => null;
+  };
+  const hadGetScreenCTM = 'getScreenCTM' in svgProto;
+  if (!hadGetScreenCTM) {
+    svgProto.getScreenCTM = () => null;
+  }
+  onTestFinished(() => {
+    if (!hadGetScreenCTM) {
+      delete svgProto.getScreenCTM;
+    }
+  });
   const measure = measureChart(520);
   render(
     <Theme theme={neutralTheme} mode="light">
-      <ResponseTimeDistribution />
+      <ResponseTimeHeatmap />
     </Theme>,
   );
   measure();
-  const chart = screen.getByRole('img', {name: 'Requests by response time'});
-  const palette = getChartColors(neutralTheme).sequential.blue(5).reverse();
-  const bars = [...chart.querySelectorAll('g[clip-path] path')];
-  expect(bars.map(mark => mark.getAttribute('fill'))).toEqual(palette);
+  for (const label of ['100 ms', '250 ms', '400 ms']) {
+    expect(screen.getByText(label, {exact: true})).toBeInTheDocument();
+  }
+  expect(screen.getByText('View exact times')).toBeInTheDocument();
+  const table = screen.getByRole('table', {
+    name: 'Median response time by hour and weekday, in milliseconds',
+    hidden: true,
+  });
   expect(
-    screen.getByRole('row', {name: '100–199 ms 96 requests'}),
+    within(table).getByRole('row', {
+      name: '18:00 176 182 190 198 371',
+      hidden: true,
+    }),
   ).toBeInTheDocument();
-  expect(
-    screen.getByRole('row', {name: '400–499 ms 8 requests'}),
-  ).toBeInTheDocument();
-  expect(screen.queryByRole('list', {name: /legend/i})).not.toBeInTheDocument();
+  expect(within(table).getAllByRole('row', {hidden: true})).toHaveLength(6);
 });
 
 it.each([
   ['Daily share prices', 'foundations-examples/SharePriceCandlestick'],
   ['Online orders by day and time of day', 'foundations-examples/Heatmap'],
-  ['Chart styling in practice', 'foundations-examples/ChartStyling'],
-  ['Compare revenue and costs', 'FoundationsRevenueExample'],
   [
-    'Sequential colors by response time',
-    'foundations-examples/ResponseTimeDistribution',
+    'Change in online orders from last week',
+    'foundations-examples/OrderChangeHeatmap',
+  ],
+  ['Chart styling in practice', 'foundations-examples/ChartStyling'],
+  ['Compare revenue and costs', 'QuarterlyRevenueAndCosts'],
+  [
+    'Median response time by hour and weekday',
+    'foundations-examples/ResponseTimeHeatmap',
   ],
 ] as const)('shows the live source in the Code tab for %s', (label, file) => {
   const code = guidance.sections
@@ -199,7 +251,7 @@ it('uses semantic colors for both signs of monthly profit and loss', () => {
   ).toEqual(['Profit', 'Loss']);
 });
 
-it('keeps the five token-backed Yellow–orange–red swatches and no Yellow–green–blue table', () => {
+it('keeps the eight token-backed Yellow–orange–red swatches and no Yellow–green–blue table', () => {
   const blocks = sequential.sections.flatMap(section => section.content);
   const hasHeading = (text: string) =>
     blocks.findIndex(
@@ -211,7 +263,16 @@ it('keeps the five token-backed Yellow–orange–red swatches and no Yellow–g
   expect(index).toBeGreaterThanOrEqual(0);
   const table = blocks[index + 1];
   expect(table && 'rows' in table ? table.rows : undefined).toEqual(
-    ['yellow-1', 'orange-2', 'orange-3', 'red-4', 'red-5'].map(hue => {
+    [
+      'yellow-1',
+      'yellow-2',
+      'orange-2',
+      'orange-3',
+      'categorical-orange',
+      'orange-4',
+      'red-4',
+      'red-5',
+    ].map(hue => {
       const token = `--color-data-${hue}`;
       return [
         `\`${token}\``,
@@ -234,7 +295,7 @@ function relativeLuminance(hex: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-it('gets darker at each documented heatmap stop in Core and Neutral, light and dark', () => {
+it('builds the heatmap from Token reference stops that get darker in Core and Neutral, light and dark', () => {
   const blocks = sequential.sections.flatMap(section => section.content);
   const index = blocks.findIndex(
     block =>
@@ -243,19 +304,30 @@ it('gets darker at each documented heatmap stop in Core and Neutral, light and d
       block.text === 'Yellow–orange–red',
   );
   const table = blocks[index + 1];
-  const stops = (table && 'rows' in table ? table.rows : []).map(([cell]) =>
-    String(cell).replaceAll('`', ''),
+  const documented = (table && 'rows' in table ? table.rows : []).map(
+    ([cell]) => String(cell).replaceAll('`', ''),
   );
-  expect(stops).toHaveLength(5);
   const heatmap = readFileSync(
     resolve(__dirname, '../components/docs/foundations-examples/Heatmap.tsx'),
     'utf8',
   );
-  expect(
-    [...heatmap.matchAll(/token\('(--color-data-[a-z0-9-]+)'\)/g)].map(
-      ([, token]) => token,
-    ),
-  ).toEqual(stops);
+  const stops = [
+    ...heatmap.matchAll(/token\('(--color-data-[a-z0-9-]+)'\)/g),
+  ].map(([, token]) => token);
+  expect(stops.length).toBeGreaterThan(1);
+
+  const positions = stops.map(stop => documented.indexOf(stop));
+  stops.forEach((stop, i) => {
+    expect(positions[i], `${stop} is in the Token reference table`).not.toBe(
+      -1,
+    );
+  });
+  for (let stop = 1; stop < stops.length; stop++) {
+    expect(
+      positions[stop],
+      `${stops[stop]} comes after ${stops[stop - 1]} in the Token reference table`,
+    ).toBeGreaterThan(positions[stop - 1]);
+  }
 
   for (const [name, theme] of [
     ['Core', null],
@@ -272,4 +344,77 @@ it('gets darker at each documented heatmap stop in Core and Neutral, light and d
       }
     }
   }
+});
+
+it('colors the order-change heatmap with the Cold / Warm diverging stops, in order', () => {
+  const blocks = diverging.sections.flatMap(section => section.content);
+  const index = blocks.findIndex(
+    block =>
+      block.type === 'heading' &&
+      'text' in block &&
+      block.text === 'Cold / Warm',
+  );
+  const table = blocks.slice(index).find(block => 'rows' in block);
+  const stops = (table && 'rows' in table ? table.rows : []).map(([cell]) =>
+    String(cell).replaceAll('`', ''),
+  );
+  expect(stops).toHaveLength(11);
+  expect(stops[5]).toBe('--color-data-gray-1');
+  const source = readFileSync(
+    resolve(
+      __dirname,
+      '../components/docs/foundations-examples/OrderChangeHeatmap.tsx',
+    ),
+    'utf8',
+  );
+  expect(
+    [...source.matchAll(/token\('(--color-data-[a-z0-9-]+)'\)/g)].map(
+      ([, token]) => token,
+    ),
+  ).toEqual(stops);
+});
+
+it('labels the order-change scale at both ends and 0%, and lists every change in a table', () => {
+  // jsdom has no SVG geometry. The heatmap reads its plot's screen matrix,
+  // and Astryx Charts falls back to the plot origin when it is null.
+  const svgProto = SVGElement.prototype as unknown as {
+    getScreenCTM?: () => null;
+  };
+  const hadGetScreenCTM = 'getScreenCTM' in svgProto;
+  if (!hadGetScreenCTM) {
+    svgProto.getScreenCTM = () => null;
+  }
+  onTestFinished(() => {
+    if (!hadGetScreenCTM) {
+      delete svgProto.getScreenCTM;
+    }
+  });
+  const measure = measureChart(520);
+  render(
+    <Theme theme={neutralTheme} mode="light">
+      <OrderChangeHeatmap />
+    </Theme>,
+  );
+  measure();
+  // The table also holds 0% and +30%, so look for the labels outside it.
+  for (const label of ['−30%', '0%', '+30%']) {
+    expect(
+      screen
+        .getAllByText(label, {exact: true})
+        .filter(element => !element.closest('table')),
+      label,
+    ).toHaveLength(1);
+  }
+  expect(screen.getByText('View exact changes')).toBeInTheDocument();
+  const table = screen.getByRole('table', {
+    name: 'Change in online orders from last week',
+    hidden: true,
+  });
+  expect(
+    within(table).getByRole('row', {
+      name: 'Evening +10% −28% −4% +22% +30%',
+      hidden: true,
+    }),
+  ).toBeInTheDocument();
+  expect(within(table).getAllByRole('row', {hidden: true})).toHaveLength(4);
 });

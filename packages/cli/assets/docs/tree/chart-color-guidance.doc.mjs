@@ -79,7 +79,7 @@ export const docs = {
           type: 'code',
           lang: 'tsx',
           label: 'Compare revenue and costs',
-          code: "'use client';\n\nimport {bar, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';\n\nconst data = [\n  {quarter: 'Q1', revenue: 128, costs: 82},\n  {quarter: 'Q2', revenue: 156, costs: 94},\n  {quarter: 'Q3', revenue: 143, costs: 88},\n  {quarter: 'Q4', revenue: 184, costs: 102},\n];\n\nexport default function FoundationsRevenueExample() {\n  return (\n    <Chart\n      data={data}\n      xKey=\"quarter\"\n      title=\"Quarterly revenue and costs\"\n      height={240}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"bottom\" />\n          <ChartAxis position=\"left\" />\n        </>\n      }\n      legend\n      tooltip\n      // Slots 1 and 2: --color-data-categorical-blue, --color-data-categorical-orange.\n      series={[\n        bar('revenue', {group: 'finances', label: 'Revenue'}),\n        bar('costs', {group: 'finances', label: 'Costs'}),\n      ]}\n    />\n  );\n}",
+          code: "'use client';\n\nimport {bar, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';\n\nconst data = [\n  {quarter: 'Q1', revenue: 128, costs: 82},\n  {quarter: 'Q2', revenue: 156, costs: 94},\n  {quarter: 'Q3', revenue: 143, costs: 88},\n  {quarter: 'Q4', revenue: 184, costs: 102},\n];\n\nexport default function QuarterlyRevenueAndCosts() {\n  return (\n    <Chart\n      data={data}\n      xKey=\"quarter\"\n      title=\"Quarterly revenue and costs\"\n      height={240}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"bottom\" />\n          <ChartAxis position=\"left\" />\n        </>\n      }\n      legend\n      tooltip\n      // Slots 1 and 2: --color-data-categorical-blue, --color-data-categorical-orange.\n      series={[\n        bar('revenue', {group: 'finances', label: 'Revenue'}),\n        bar('costs', {group: 'finances', label: 'Costs'}),\n      ]}\n    />\n  );\n}",
         },
         {
           type: 'prose',
@@ -113,17 +113,17 @@ export const docs = {
         {
           type: 'heading',
           level: 5,
-          text: 'Sequential colors by response time',
+          text: 'Median response time by hour and weekday',
         },
         {
           type: 'code',
           lang: 'tsx',
-          label: 'Sequential colors by response time',
-          code: "'use client';\n\nimport {\n  bar,\n  Chart,\n  ChartAxis,\n  ChartGrid,\n  useChartColors,\n} from '@astryxdesign/charts';\n\nconst data = [\n  {range: '0–99', count: 32},\n  {range: '100–199', count: 96},\n  {range: '200–299', count: 51},\n  {range: '300–399', count: 17},\n  {range: '400–499', count: 8},\n];\n\nexport default function ResponseTimeDistribution() {\n  const ramp = useChartColors().sequential.blue(data.length).reverse();\n  const colorByRange = new Map(\n    data.map(({range}, index) => [range, ramp[index]]),\n  );\n\n  return (\n    <Chart\n      title=\"Requests by response time\"\n      subtitle=\"Number of requests · Shading repeats the response-time range\"\n      data={data}\n      xKey=\"range\"\n      formatXValue={range => `${range} ms`}\n      height={220}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"left\" />\n          <ChartAxis position=\"bottom\" formatTick={range => `${range} ms`} />\n        </>\n      }\n      series={[\n        bar('count', {\n          label: 'Requests',\n          color: ({range}) => colorByRange.get(String(range)) ?? ramp[0],\n          formatValue: value => `${value} requests`,\n        }),\n      ]}\n      tooltip\n    />\n  );\n}",
+          label: 'Median response time by hour and weekday',
+          code: "'use client';\n\nimport {Chart, ChartAxis, heatmapGL} from '@astryxdesign/charts';\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Text} from '@astryxdesign/core/Text';\nimport {useTheme} from '@astryxdesign/core/theme';\n\nconst days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];\nconst rows = [\n  {hour: '06:00', times: [118, 124, 121, 130, 126]},\n  {hour: '09:00', times: [212, 236, 228, 241, 205]},\n  {hour: '12:00', times: [268, 284, 296, 302, 255]},\n  {hour: '15:00', times: [244, 251, 263, 278, 232]},\n  {hour: '18:00', times: [176, 182, 190, 198, 371]},\n];\nconst data = rows.flatMap(({hour, times}) =>\n  times.map((ms, index) => ({day: days[index], hour, ms})),\n);\nconst domain: [number, number] = [100, 400];\n\nexport default function ResponseTimeHeatmap() {\n  const {token} = useTheme();\n  // One hue for one measure: lighter is faster, darker is slower.\n  const colorRange = [\n    token('--color-data-blue-1'),\n    token('--color-data-blue-2'),\n    token('--color-data-blue-3'),\n    token('--color-data-blue-4'),\n    token('--color-data-blue-5'),\n  ];\n  const [min, max] = domain;\n\n  return (\n    <VStack gap={3}>\n      <Chart\n        title=\"Median response time by hour and weekday\"\n        subtitle=\"Milliseconds · Weekdays, 06:00 to 18:00\"\n        data={data}\n        xKey=\"day\"\n        height={260}\n        margin={{left: 64}}\n        axes={\n          <>\n            <ChartAxis position=\"bottom\" />\n            <ChartAxis position=\"left\" />\n          </>\n        }\n        series={[\n          heatmapGL({\n            xKey: 'day',\n            yKey: 'hour',\n            valueKey: 'ms',\n            colorRange,\n            domain,\n          }),\n        ]}\n      />\n      <VStack gap={1}>\n        <div\n          aria-hidden=\"true\"\n          style={{\n            height: 12,\n            background: `linear-gradient(90deg in srgb, ${colorRange.join(', ')})`,\n          }}\n        />\n        <HStack justify=\"between\">\n          {[min, (min + max) / 2, max].map(ms => (\n            <Text key={ms} type=\"supporting\">\n              {ms} ms\n            </Text>\n          ))}\n        </HStack>\n      </VStack>\n      <details>\n        <summary>View exact times</summary>\n        <table>\n          <caption>\n            Median response time by hour and weekday, in milliseconds\n          </caption>\n          <thead>\n            <tr>\n              <th scope=\"col\">Hour</th>\n              {days.map(day => (\n                <th key={day} scope=\"col\">\n                  {day}\n                </th>\n              ))}\n            </tr>\n          </thead>\n          <tbody>\n            {rows.map(({hour, times}) => (\n              <tr key={hour}>\n                <th scope=\"row\">{hour}</th>\n                {times.map((ms, index) => (\n                  <td key={days[index]}>{ms}</td>\n                ))}\n              </tr>\n            ))}\n          </tbody>\n        </table>\n      </details>\n    </VStack>\n  );\n}",
         },
         {
           type: 'prose',
-          text: 'Bar height shows how many requests fell in each response-time range. The blue ramp shows response time, not request count. The axis labels identify each range, and the tooltip shows the exact count.',
+          text: 'Each cell shows the median response time for one weekday at one hour. One measure across a narrow range needs only one hue: lighter cells are faster and darker cells are slower. The legend uses the same scale, and the table shows the exact times. For a wider range that needs more distinct steps, use a multi-hue ramp, as in the next example.',
         },
         {
           type: 'heading',
@@ -176,7 +176,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Color:** When two colors only show direction, as in the share prices below, use the semantic colors: {@link generic:chart-semantic-colors}. For a graded ramp, use the diverging colors: {@link generic:chart-diverging-colors}. The **Diverging bar chart** (see "Bar charts" in {@link generic:common-chart-types}) shows profit and loss with the semantic colors.',
+          text: '**Color:** When values fall above and below a meaningful midpoint, such as no change, use the diverging colors: {@link generic:chart-diverging-colors}. Give each direction its own hue, make it stronger farther from the midpoint, and keep the midpoint neutral.',
         },
         {
           type: 'heading',
@@ -192,6 +192,21 @@ export const docs = {
         {
           type: 'prose',
           text: 'Each candle shows the opening, closing, high, and low share price on one trading day. Astryx uses the theme’s success color when the price closes at or above its open, and its error color when it closes below.',
+        },
+        {
+          type: 'heading',
+          level: 5,
+          text: 'Change in online orders from last week',
+        },
+        {
+          type: 'code',
+          lang: 'tsx',
+          label: 'Change in online orders from last week',
+          code: "'use client';\n\nimport {Chart, ChartAxis, heatmapGL} from '@astryxdesign/charts';\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Text} from '@astryxdesign/core/Text';\nimport {useTheme} from '@astryxdesign/core/theme';\n\nconst days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];\nconst rows = [\n  {window: 'Morning', change: [-24, -12, 0, 8, 18]},\n  {window: 'Afternoon', change: [-6, 4, 14, -18, 26]},\n  {window: 'Evening', change: [10, -28, -4, 22, 30]},\n];\nconst data = rows.flatMap(({window, change}) =>\n  change.map((percent, index) => ({day: days[index], window, percent})),\n);\nconst limit = 30;\nconst domain: [number, number] = [-limit, limit];\n\nfunction formatChange(percent: number) {\n  if (percent === 0) {\n    return '0%';\n  }\n  return percent > 0 ? `+${percent}%` : `−${-percent}%`;\n}\n\nexport default function OrderChangeHeatmap() {\n  const {token} = useTheme();\n  // Cold / Warm stops: blue for fewer orders, neutral for no change, red for more.\n  const colorRange = [\n    token('--color-data-blue-5'),\n    token('--color-data-blue-4'),\n    token('--color-data-blue-3'),\n    token('--color-data-blue-2'),\n    token('--color-data-blue-1'),\n    token('--color-data-gray-1'),\n    token('--color-data-red-1'),\n    token('--color-data-red-2'),\n    token('--color-data-red-3'),\n    token('--color-data-red-4'),\n    token('--color-data-red-5'),\n  ];\n\n  return (\n    <VStack gap={3}>\n      <Chart\n        title=\"Change in online orders from last week\"\n        subtitle=\"Percent change by day and time of day\"\n        data={data}\n        xKey=\"day\"\n        height={230}\n        margin={{left: 92}}\n        axes={\n          <>\n            <ChartAxis position=\"bottom\" />\n            <ChartAxis position=\"left\" />\n          </>\n        }\n        series={[\n          heatmapGL({\n            xKey: 'day',\n            yKey: 'window',\n            valueKey: 'percent',\n            colorRange,\n            domain,\n          }),\n        ]}\n      />\n      <VStack gap={1}>\n        <div\n          aria-hidden=\"true\"\n          style={{\n            height: 12,\n            background: `linear-gradient(90deg in srgb, ${colorRange.join(', ')})`,\n          }}\n        />\n        <HStack justify=\"between\">\n          {[-limit, 0, limit].map(percent => (\n            <Text key={percent} type=\"supporting\">\n              {formatChange(percent)}\n            </Text>\n          ))}\n        </HStack>\n      </VStack>\n      <details>\n        <summary>View exact changes</summary>\n        <table>\n          <caption>Change in online orders from last week</caption>\n          <thead>\n            <tr>\n              <th scope=\"col\">Time of day</th>\n              {days.map(day => (\n                <th key={day} scope=\"col\">\n                  {day}\n                </th>\n              ))}\n            </tr>\n          </thead>\n          <tbody>\n            {rows.map(({window, change}) => (\n              <tr key={window}>\n                <th scope=\"row\">{window}</th>\n                {change.map((percent, index) => (\n                  <td key={days[index]}>{formatChange(percent)}</td>\n                ))}\n              </tr>\n            ))}\n          </tbody>\n        </table>\n      </details>\n    </VStack>\n  );\n}",
+        },
+        {
+          type: 'prose',
+          text: 'Each cell shows how online orders changed from last week for one day and time of day. The scale is centered on no change: blue marks fewer orders, red marks more, and the colors get stronger farther from 0%. The legend labels both ends and the midpoint, and the table shows the exact changes.',
         },
         {
           type: 'heading',
@@ -427,9 +442,9 @@ export const docs = {
           headers: ['Part', 'Appearance', 'Light / Dark'],
           rows: [
             [
-              'Tooltip card',
-              '`--color-background-popover` fill, a 1px `--color-border` border, `--radius-container` corners, `--shadow-med`, and `--spacing-2` by `--spacing-3` padding. In React, the chart’s `tooltip` prop draws this card. It opens on hover and touch, not on keyboard focus, so also keep exact values in visible text or a table.',
-              'Light: {@swatch --color-background-popover light} fill, {@swatch --color-border light} border. Dark: {@swatch --color-background-popover dark} fill, {@swatch --color-border dark} border.',
+              'Hover card',
+              'Use an Astryx `HoverCard` for chart details. Open it above the chart on hover or keyboard focus, and make it available on tap.',
+              '{@swatch --color-background-surface light} / {@swatch --color-background-surface dark}',
             ],
             [
               'Text',
