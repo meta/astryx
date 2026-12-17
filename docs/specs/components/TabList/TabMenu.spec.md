@@ -157,7 +157,7 @@ recorded.
 
 - TabList supplies value, size, and the strip; `component:TabList` contracts
   its edge geometry.
-- `family:overlay-dismissal` owns shared Escape ordering, and that a close returns focus only when it would otherwise be lost, in the opener's document, and when that return scrolls (FR9). TabMenu owns the return target, the trigger (AV1).
+- `family:overlay-dismissal` owns shared Escape ordering, and the document focus returns in and when that return scrolls (FR9). TabMenu owns the return target, the trigger (AV1).
 
 ## Verification map
 
