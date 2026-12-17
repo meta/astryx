@@ -83,15 +83,13 @@ describe('real Core factories', () => {
           name: `astryx hook ${name}`,
           reason: 'a hook, not a template',
         });
+        const topic = await failure(docs(name, undefined, {cwd: REPO_ROOT}));
+        expect(topic.code).toBe('ERR_UNKNOWN_TOPIC');
+        expect(topic.suggestions[0]).toEqual({
+          name: `astryx hook ${name}`,
+          reason: 'a hook, not a docs topic',
+        });
       }
-      const topic = await failure(
-        docs('createPanGesture', undefined, {cwd: REPO_ROOT}),
-      );
-      expect(topic.code).toBe('ERR_UNKNOWN_TOPIC');
-      expect(topic.suggestions[0]).toEqual({
-        name: 'astryx hook createPanGesture',
-        reason: 'a hook, not a docs topic',
-      });
       // An unknown command that is a factory's name runs it with `hook`.
       expect(await findEntry('createAnimator')).toEqual({
         command: 'hook',
