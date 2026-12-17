@@ -77,7 +77,7 @@ async function openMenu(page: Page) {
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   test.describe(`with reduced motion ${reducedMotion}`, () => {
-    test.use({reducedMotion});
+    test.use({contextOptions: {reducedMotion}});
 
     test('Escape closes the menu and returns focus to the trigger', async ({
       page,
