@@ -15,7 +15,7 @@
  *   checked by theme/contrast.test.ts)
  */
 
-import {expect, test} from '@astryxdesign/a11y-spec/playwright';
+import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
@@ -65,6 +65,17 @@ function parseRgb(value: string): Rgb {
   return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0];
 }
 
+/** `color` painted over the opaque `under`, for a translucent fill. */
+function over(color: string, under: string): string {
+  const parts = color.match(/[\d.]+/g)?.map(Number) ?? [];
+  const alpha = parts[3] ?? 1;
+  const base = parseRgb(under);
+  const mixed = parseRgb(color).map((channel, i) =>
+    Math.round(channel * alpha + base[i] * (1 - alpha)),
+  );
+  return `rgb(${mixed.join(', ')})`;
+}
+
 function luminance([r, g, b]: Rgb): number {
   const channel = (c: number) => {
     const s = c / 255;
@@ -80,7 +91,7 @@ function contrast(a: string, b: string): number {
 }
 
 async function measure(
-  browserPage: import('@playwright/test').Page,
+  browserPage: Page,
   story: string,
   target: string,
   mode: 'light' | 'dark',
@@ -108,10 +119,7 @@ async function measure(
       }
       page = page.parentElement;
     }
-    const fill =
-      style.backgroundColor === 'rgba(0, 0, 0, 0)'
-        ? pageColor
-        : style.backgroundColor;
+    const fill = style.backgroundColor;
     const icon = element.querySelector('svg');
     return {
       edge: style.borderTopColor,
@@ -125,7 +133,7 @@ async function measure(
       path: `${process.env.ASTRYX_EVIDENCE_DIR}/neutral-${target}-${mode}-${background.replace('--color-background-', '')}.png`,
     });
   }
-  return read;
+  return {...read, fill: over(read.fill, read.page)};
 }
 
 for (const mode of ['light', 'dark'] as const) {
@@ -135,9 +143,10 @@ for (const mode of ['light', 'dark'] as const) {
         page,
       }) => {
         const read = await measure(page, story, target, mode, background);
-        expect(read.icon, `${target} renders an indicator`).not.toBeNull();
+        const icon = read.icon ?? '';
+        expect(icon, `${target} renders an indicator`).not.toBe('');
         expect(
-          contrast(read.icon!, read.fill),
+          contrast(icon, read.fill),
           `${target} indicator ${read.icon} on ${read.fill}`,
         ).toBeGreaterThanOrEqual(3);
       });
