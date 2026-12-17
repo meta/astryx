@@ -2,18 +2,16 @@
 
 /**
  * @file privateAttributes/focusOwner.stylex.ts
- * @input focus ring tokens
- * @output focusWithinOwner, the ring a wrapper draws only while its primary
- *   control has keyboard focus, and focusOwnerProps, which mark that control.
- *   focusOwnerGroupProps mark, with the same attribute, a layout cell that
- *   holds the control one level down
- * @position Owner module of the private focus-owner attribute: the only file
- *   that writes its name or its selector. Core wrappers spread these exports.
+ * @input Shared focus outline and field focus paint
+ * @output Wrapper focus styles and the props that mark the primary control
+ *   or the layout cell that contains it one level down
+ * @position Owner of the private focus-owner attribute and selector.
  *   No package entry exports it.
  */
 
 import * as stylex from '@stylexjs/stylex';
-import {focusVars} from '../theme/tokens.stylex';
+import {fieldFocusPaint} from '../Field/inputStyles.stylex';
+import {colorVars, focusVars} from '../theme/tokens.stylex';
 
 /** Spread on the wrapper's primary control: the control the ring is for. */
 export const focusOwnerProps = {'data-astryx-focus-owner': ''} as const;
@@ -32,8 +30,15 @@ const OWNER_FOCUSED =
 
 const statusFocusColor = {
   default: focusVars['--focus-outline-color'],
-  '@media (forced-colors: active)': 'Highlight',
+  '@media (forced-colors: active)': fieldFocusPaint.forcedBorder,
 } as const;
+const statusHoverPaint = {
+  default: 'none',
+  ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))': {
+    '@media (hover: hover)': 'var(--_status-text-entry-hover-shadow)',
+  },
+} as const;
+const STATUS_BORDER = 'var(--_status-text-entry-border)';
 
 // Rings only for the wrapper's own marked control: a direct child, or a child of
 // a marked cell. Every other control rings itself, and a nested component's
@@ -63,14 +68,21 @@ const styles = stylex.create({
   statusOutlineColor: {
     outlineColor: {default: null, [OWNER_FOCUSED]: statusFocusColor},
   },
+  statusRest: {
+    borderColor: STATUS_BORDER,
+    boxShadow: statusHoverPaint,
+  },
   statusEdge: {
     borderColor: {
-      default: 'var(--_status-text-entry-border)',
-      [OWNER_FOCUSED]: statusFocusColor,
+      default: STATUS_BORDER,
+      [OWNER_FOCUSED]: {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': fieldFocusPaint.forcedBorder,
+      },
     },
-    outlineOffset: {
-      default: '0',
-      [OWNER_FOCUSED]: `calc(-1 * ${focusVars['--focus-outline-width']})`,
+    boxShadow: {
+      ...statusHoverPaint,
+      [OWNER_FOCUSED]: `${fieldFocusPaint.shadowGeometry} ${colorVars['--color-accent-muted']}`,
     },
   },
   // The same ring, drawn as an overlay pseudo-element above the wrapper's
@@ -111,13 +123,12 @@ const styles = stylex.create({
 /** The wrapper's focus ring. */
 export const focusWithinOwner = styles.focusWithinOwner;
 
-/** A status field uses the same owner's outline, with system Highlight. */
-export const focusWithinOwnerStatus = [
+export const focusWithinOwnerStatusFallback = [
+  styles.statusRest,
   styles.focusWithinOwner,
   styles.statusOutlineColor,
 ] as const;
 
-/** Move that outline to the border when another visible status cue stays. */
 export const focusWithinOwnerStatusEdge = styles.statusEdge;
 
 /** The wrapper's focus ring, drawn above the wrapper's content. */

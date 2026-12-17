@@ -3,11 +3,13 @@
 
 /**
  * @file StatusFieldFocus.a11y.chromium.spec.ts
- * @input Neutral text fields with and without visible status cues
- * @output A visible keyboard focus edge that does not erase the status cue
- * @position Regression evidence for field focus, independent of selection colors
+ * @input Adjacent ordinary and status fields in the Neutral theme
+ * @output Matching painted keyboard focus edges with visible status cues
+ * @position Browser regression for focus paint and ownership
  */
 
+// @ts-expect-error -- pngjs ships no declarations; runtime support is pinned.
+import {PNG} from 'pngjs';
 import {
   expect,
   test,
@@ -20,25 +22,19 @@ import {
   serveStorybook,
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
-import {contrastRatio} from '../../theme/contrast';
 
-const statuses = [
-  {
-    story: 'error-status',
-    label: 'Email',
-    message: 'Please enter a valid email address',
-  },
-  {
-    story: 'warning-status',
-    label: 'Username',
-    message: 'This username is already taken',
-  },
-  {
-    story: 'success-status',
-    label: 'Username',
-    message: 'Username is available',
-  },
+const pairs = [
+  {name: 'error', icon: true, message: true},
+  {name: 'warning', icon: true, message: true},
+  {name: 'success', icon: true, message: true},
+  {name: 'detached', icon: false, message: true},
+  {name: 'tooltip', icon: true, message: false},
+  {name: 'notes', icon: true, message: false},
+  {name: 'date', icon: true, message: true},
 ] as const;
+
+type Pair = (typeof pairs)[number];
+type Mode = 'light' | 'dark';
 
 let storybook: StaticServer;
 test.beforeAll(async () => {
@@ -51,7 +47,7 @@ test.afterAll(async () => storybook?.close());
 async function open(
   page: Page,
   story: string,
-  mode: string,
+  mode: Mode,
   component = 'textinput',
 ) {
   await page.goto(
@@ -61,93 +57,109 @@ async function open(
   await expect(page.locator('html')).toHaveCSS('color-scheme', mode);
 }
 
-async function focusWithBlendedFill(
-  page: Page,
-  input: Locator,
-  shell: Locator,
-) {
+async function tabTo(page: Page, input: Locator) {
   await expect(input).toBeVisible();
-  const rest = await shell.evaluate(node => {
-    const style = getComputedStyle(node);
-    node.style.setProperty(
-      '--color-accent-muted',
-      style.backgroundColor,
-      'important',
-    );
-    return style.borderTopColor;
-  });
-  await expect(shell).toHaveCSS('outline-style', 'none');
-  await page.keyboard.press('Tab');
-  await expect(input).toBeFocused();
-  await expect(shell).toHaveCSS('outline-style', 'solid');
-  await expect(shell).toHaveCSS('box-shadow', 'none');
-  return rest;
+  for (let count = 0; count < 24; count++) {
+    await page.keyboard.press('Tab');
+    if (await input.evaluate(node => node.matches(':focus-visible'))) {
+      return;
+    }
+  }
+  await expect(input.and(page.locator(':focus-visible'))).toBeFocused();
 }
 
-async function focusPaint(shell: Locator) {
+async function stroke(shell: Locator) {
   return shell.evaluate(node => {
-    const style = getComputedStyle(node);
-    let outside = 'rgba(0, 0, 0, 0)';
-    for (
-      let ancestor = node.parentElement;
-      ancestor != null && outside === 'rgba(0, 0, 0, 0)';
-      ancestor = ancestor.parentElement
-    ) {
-      outside = getComputedStyle(ancestor).backgroundColor;
-    }
+    const css = getComputedStyle(node);
     return {
-      border: style.borderTopColor,
-      color: style.outlineColor,
-      offset: Number.parseFloat(style.outlineOffset),
-      width: Number.parseFloat(style.outlineWidth),
-      inside: style.backgroundColor,
-      outside,
+      color: css.borderTopColor,
+      width: css.borderTopWidth,
+      style: css.borderTopStyle,
+      shadow: css.boxShadow,
+      outline: css.outlineStyle,
     };
   });
 }
 
-async function attachFocus(page: Page) {
-  await test.info().attach('Focused field in context', {
-    body: await page.locator('#storybook-root').screenshot(),
-    contentType: 'image/png',
+async function topEdge(shell: Locator) {
+  const png = PNG.sync.read(await shell.screenshot({scale: 'css'}));
+  const center = Math.floor(png.width / 2);
+  // Sample across the border and inner paint, away from corners and text.
+  return Array.from({length: 6}, (_, row) => {
+    const i = (row * png.width + center) * 4;
+    return Array.from(png.data.subarray(i, i + 3));
   });
 }
 
+async function verifyPair(page: Page, pair: Pair) {
+  const role = pair.name === 'date' ? 'combobox' : 'textbox';
+  const shellClass =
+    pair.name === 'date'
+      ? '.astryx-date-input'
+      : pair.name === 'notes'
+        ? '.astryx-text-area'
+        : '.astryx-text-input';
+  const ordinary = page.getByRole(role, {
+    name: `Ordinary ${pair.name}`,
+    exact: true,
+  });
+  const status = page.getByRole(role, {
+    name: `Status ${pair.name}`,
+    exact: true,
+  });
+  const ordinaryShell = page.locator(shellClass).filter({has: ordinary});
+  const statusShell = page.locator(shellClass).filter({has: status});
+  const icon = statusShell.locator('.astryx-input-status-icon');
+  const message = page
+    .locator('.astryx-field')
+    .filter({has: status})
+    .locator('.astryx-field-status');
+  async function expectCues() {
+    if (pair.icon) {
+      await expect(icon).toBeVisible();
+    } else {
+      await expect(icon).toHaveCount(0);
+    }
+    if (pair.message) {
+      await expect(message).toHaveText('Check this value');
+    } else {
+      await expect(message).toHaveCount(0);
+    }
+    if (pair.message) {
+      await expect(message).toBeVisible();
+    }
+  }
+  await expect(status).toBeVisible();
+  await expectCues();
+  const rest = (await stroke(statusShell)).color;
+
+  await tabTo(page, ordinary);
+  const ordinaryStroke = await stroke(ordinaryShell);
+  const ordinaryPixels = await topEdge(ordinaryShell);
+  await tabTo(page, status);
+  expect(await stroke(statusShell)).toEqual(ordinaryStroke);
+  expect(ordinaryStroke.outline).toBe('none');
+  const statusPixels = await topEdge(statusShell);
+  expect(statusPixels).toEqual(ordinaryPixels);
+  await expectCues();
+
+  await page.keyboard.press('Tab');
+  await expect(status).not.toBeFocused();
+  await expect(statusShell).toHaveCSS('border-top-color', rest);
+  return statusPixels[0];
+}
+
 for (const mode of ['light', 'dark'] as const) {
-  for (const {story, label, message} of statuses) {
-    test(`${story} changes to one focus edge and keeps its status cue in ${mode}`, async ({
+  for (const pair of pairs) {
+    test(`${pair.name} status matches the ordinary focus edge in ${mode}`, async ({
       page,
     }) => {
-      await open(page, story, mode);
-      const input = page.getByRole('textbox', {name: label, exact: true});
-      const shell = page.locator('.astryx-text-input').filter({has: input});
-      const icon = shell.locator('.astryx-input-status-icon');
-      const statusMessage = page
-        .locator('.astryx-field')
-        .filter({has: input})
-        .locator('.astryx-field-status')
-        .getByText(message, {exact: true});
-      await expect(icon).toBeVisible();
-      await expect(statusMessage).toBeVisible();
-      const rest = await focusWithBlendedFill(page, input, shell);
-      const paint = await focusPaint(shell);
-      expect(paint.border).not.toBe(rest);
-      expect(paint.border).toBe(paint.color);
-      expect(paint.width).toBeGreaterThan(0);
-      expect(paint.offset).toBe(-paint.width);
-      expect(contrastRatio(paint.color, paint.inside)).toBeGreaterThanOrEqual(
-        3,
-      );
-      await expect(icon).toBeVisible();
-      await expect(statusMessage).toBeVisible();
-      await attachFocus(page);
-      await page.keyboard.press('Tab');
-      await expect(input).not.toBeFocused();
-      await expect(shell).toHaveCSS('border-top-color', rest);
+      await open(page, 'status-focus-comparison', mode);
+      await verifyPair(page, pair);
     });
   }
 
-  test(`detached status without a message keeps its border and outer focus outline in ${mode}`, async ({
+  test(`detached status without a message retains the outer fallback in ${mode}`, async ({
     page,
   }) => {
     await open(page, 'detached-status-without-message', mode);
@@ -157,53 +169,17 @@ for (const mode of ['light', 'dark'] as const) {
     await expect(input).toBeVisible();
     await expect(shell.locator('.astryx-input-status-icon')).toHaveCount(0);
     await expect(field.locator('.astryx-field-status')).toHaveCount(0);
-    const rest = await focusWithBlendedFill(page, input, shell);
-    const paint = await focusPaint(shell);
-    expect(paint.border).toBe(rest);
-    expect(paint.offset).toBeGreaterThan(0);
-    expect(contrastRatio(paint.color, paint.outside)).toBeGreaterThanOrEqual(3);
-    await attachFocus(page);
-  });
-
-  test(`an attached TextArea icon keeps the single focus edge in ${mode}`, async ({
-    page,
-  }) => {
-    await open(page, 'status-without-message', mode, 'textarea');
-    const input = page.getByRole('textbox', {name: 'Field', exact: true});
-    const shell = page.locator('.astryx-text-area').filter({has: input});
-    const icon = shell.locator('.astryx-input-status-icon');
-    await expect(icon).toBeVisible();
-    const rest = await focusWithBlendedFill(page, input, shell);
-    const paint = await focusPaint(shell);
-    expect(paint.border).not.toBe(rest);
-    expect(paint.border).toBe(paint.color);
-    expect(paint.offset).toBe(-paint.width);
-    expect(contrastRatio(paint.color, paint.inside)).toBeGreaterThanOrEqual(3);
-    await expect(icon).toBeVisible();
-  });
-
-  test(`detached status text remains visible with a single focus edge in ${mode}`, async ({
-    page,
-  }) => {
-    await open(page, 'status-variant-comparison', mode);
-    const input = page.getByRole('textbox', {name: 'Detached', exact: true});
-    const shell = page.locator('.astryx-text-input').filter({has: input});
-    const field = page.locator('.astryx-field').filter({has: input});
-    const message = field
-      .locator('.astryx-field-status')
-      .getByText('Enter a valid email', {exact: true});
-    await expect(message).toBeVisible();
-    await expect(shell.locator('.astryx-input-status-icon')).toHaveCount(0);
-    const rest = (await focusPaint(shell)).border;
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    await expect(input).toBeFocused();
+    const rest = (await stroke(shell)).color;
+    await expect(shell).toHaveCSS('outline-style', 'none');
+    await tabTo(page, input);
     await expect(shell).toHaveCSS('outline-style', 'solid');
-    const paint = await focusPaint(shell);
-    expect(paint.border).not.toBe(rest);
-    expect(paint.border).toBe(paint.color);
-    expect(paint.offset).toBe(-paint.width);
-    await expect(message).toBeVisible();
+    await expect(shell).toHaveCSS('border-top-color', rest);
+    await expect(shell).toHaveCSS('box-shadow', 'none');
+    expect(
+      await shell.evaluate(node =>
+        parseFloat(getComputedStyle(node).outlineOffset),
+      ),
+    ).toBeGreaterThan(0);
   });
 
   test(`Clear keeps focus without lighting its TextInput in ${mode}`, async ({
@@ -213,13 +189,11 @@ for (const mode of ['light', 'dark'] as const) {
     const input = page.getByRole('textbox', {name: 'Email', exact: true});
     const shell = page.locator('.astryx-text-input').filter({has: input});
     const button = shell.getByRole('button', {name: 'Clear Email'});
-    const rest = await focusWithBlendedFill(page, input, shell);
+    await expect(input).toBeVisible();
+    const rest = (await stroke(shell)).color;
+    await tabTo(page, input);
     await page.keyboard.press('Tab');
-    await expect(button).toBeFocused();
-    await expect(button).toHaveCSS('outline-style', 'solid');
-    await expect(shell).toHaveCSS('outline-style', 'none');
-    await expect(shell).toHaveCSS('box-shadow', 'none');
-    await expect(shell).toHaveCSS('border-top-color', rest);
+    await expectOnlyButtonFocus(shell, button, rest);
   });
 
   test(`the calendar button does not light the pointer DateInput in ${mode}`, async ({
@@ -230,20 +204,9 @@ for (const mode of ['light', 'dark'] as const) {
     const shell = page.locator('.astryx-date-input').filter({has: input});
     const button = shell.getByRole('button', {name: 'Open calendar'});
     await expect(button).toBeVisible();
-    const rest = (await focusPaint(shell)).border;
+    const rest = (await stroke(shell)).color;
     await page.keyboard.press('Tab');
-    await expect(button).toBeFocused();
-    await expect(button).toHaveCSS('outline-style', 'solid');
-    await expect(shell).toHaveCSS('outline-style', 'none');
-    await expect(shell).toHaveCSS('box-shadow', 'none');
-    await expect(shell).toHaveCSS('border-top-color', rest);
-    await page.keyboard.press('Tab');
-    await expect(input).toBeFocused();
-    await expect(shell).toHaveCSS('outline-style', 'solid');
-    const paint = await focusPaint(shell);
-    expect(paint.border).not.toBe(rest);
-    expect(paint.border).toBe(paint.color);
-    expect(paint.offset).toBe(-paint.width);
+    await expectOnlyButtonFocus(shell, button, rest);
   });
 
   test(`the status tooltip button keeps its own indicator in ${mode}`, async ({
@@ -254,21 +217,46 @@ for (const mode of ['light', 'dark'] as const) {
     const shell = page.locator('.astryx-text-input').filter({has: input});
     const button = shell.getByRole('button');
     await expect(button).toBeVisible();
-    const rest = (await focusPaint(shell)).border;
-    for (let count = 0; count < 3; count++) {
-      await page.keyboard.press('Tab');
-    }
-    await expect(input).toBeFocused();
-    await expect(shell).toHaveCSS('outline-style', 'solid');
-    const paint = await focusPaint(shell);
-    expect(paint.border).not.toBe(rest);
-    expect(paint.border).toBe(paint.color);
-    expect(paint.offset).toBe(-paint.width);
+    const rest = (await stroke(shell)).color;
+    await tabTo(page, input);
     await page.keyboard.press('Tab');
-    await expect(button).toBeFocused();
-    await expect(button).toHaveCSS('outline-style', 'solid');
-    await expect(shell).toHaveCSS('outline-style', 'none');
-    await expect(shell).toHaveCSS('box-shadow', 'none');
-    await expect(shell).toHaveCSS('border-top-color', rest);
+    await expectOnlyButtonFocus(shell, button, rest);
   });
 }
+
+async function expectOnlyButtonFocus(
+  shell: Locator,
+  button: Locator,
+  rest: string,
+) {
+  await expect(button).toBeFocused();
+  await expect(button).toHaveCSS('outline-style', 'solid');
+  await expect(shell).toHaveCSS('outline-style', 'none');
+  await expect(shell).toHaveCSS('box-shadow', 'none');
+  await expect(shell).toHaveCSS('border-top-color', rest);
+}
+
+test('a status focus edge matches the ordinary edge and paints system Highlight in forced colors', async ({
+  page,
+}) => {
+  await page.emulateMedia({forcedColors: 'active'});
+  await open(page, 'status-focus-comparison', 'light');
+  expect(
+    await page.evaluate(() => matchMedia('(forced-colors: active)').matches),
+  ).toBe(true);
+  await page.evaluate(() => {
+    const swatch = document.createElement('div');
+    swatch.id = 'system-highlight';
+    Object.assign(swatch.style, {
+      position: 'fixed',
+      right: '0',
+      bottom: '0',
+      width: '12px',
+      height: '12px',
+      backgroundColor: 'Highlight',
+    });
+    document.body.append(swatch);
+  });
+  const highlight = (await topEdge(page.locator('#system-highlight')))[0];
+  expect(await verifyPair(page, pairs[0])).toEqual(highlight);
+});

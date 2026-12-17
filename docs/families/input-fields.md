@@ -236,12 +236,12 @@ another implementation helper.
   enabled TextInput and TextArea, and in the standalone, enabled, non-busy
   pointer DateInput, the text editor owns its keyboard focus indicator. Clear,
   status, and calendar buttons keep their own indicators and do not light the
-  field. If an on-field status icon or visible status message remains, the focus
-  color replaces the status-colored edge. Otherwise the status edge remains
-  and the shared outline sits outside it. The focus cue uses system Highlight
-  in forced colors. Disabled, grouped, and status-free fields keep their own
-  focus treatments. Other input components and DateInput presentations are
-  outside this rule.
+  field. If a status icon or message remains visible, the field edge matches the
+  focused edge of the same field without status, with no separate outline.
+  Otherwise the status edge remains and the shared outline sits outside it.
+  The focus cue uses system Highlight in forced colors. Disabled, grouped, and
+  status-free fields keep their own focus treatments. Other input components and
+  DateInput presentations are outside this rule.
 - **FR9 — The focus-zoom floor is iOS-specific.** A text-entry control that uses
   the family focus-zoom guard MUST resolve its editable text to at least 16 CSS
   px on the supported iOS touch path. Android, desktop touch, and other non-iOS
