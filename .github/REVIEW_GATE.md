@@ -114,10 +114,12 @@ canary staging, so new components there are expected and never gate.
 
 - a new package (`packages/<name>/package.json` added)
 - a new component/module in a published `src/` (not lab)
-- a runtime change under `packages/core/src/**` (incl. styling `.tsx`; excludes
-  tests, test fixtures, docs, stories and examples: `*.test.*`, `*.spec.*`,
-  `*.fixture.*`, `__tests__/`, `__fixtures__/`, `__mocks__/`, `examples/`) —
-  core has high blast radius
+- a runtime change under `packages/core/src/**` (incl. styling `.tsx`) — core
+  has high blast radius. Files that no product code imports are not a runtime
+  change: names matching `*.test.*`, `*.test-*`, `*-testing.*`, `*.testing.*`,
+  `*.spec.*`, `*.fixture.*`, `*.bench.*`, `*.stories.*`, `*.example.*`,
+  `*.examples.*`, and files under `__tests__/`, `__fixtures__/`, `__mocks__/`,
+  `__snapshots__/`, `example/` or `examples/`
 - a public API surface change (a `src/**/index.ts(x)` barrel or a
   `package.json`)
 - any change in React Native lab (below), a bot's included

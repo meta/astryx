@@ -348,7 +348,8 @@ function isProductFile(file) {
 function isIgnoredFile(file) {
   return (
     /\.test[.-]/.test(file) ||
-    /\.(?:spec|fixture)\.[cm]?[jt]sx?$/.test(file) ||
+    /[.-]testing\.[cm]?[jt]sx?$/.test(file) ||
+    /\.(?:spec|fixture|bench)\.[cm]?[jt]sx?$/.test(file) ||
     /(^|\/)(?:__fixtures__|__mocks__)\//.test(file) ||
     /\.stories\.[jt]sx?$/.test(file) ||
     /\.doc\.mjs$/.test(file) ||
@@ -374,7 +375,10 @@ function isStyleSurfaceFile(file) {
   );
 }
 
-// Core source that ships. Tests, fixtures, docs, stories and examples do not.
+// Core source that product code can import. Files that no product code imports
+// (tests, test helpers, benchmarks, fixtures, mocks, snapshots, stories and
+// examples, by name) are not Core runtime. Keep this set the same as
+// `isCoreRuntime` in review-signal.yml.
 function isCoreRuntimeFile(file) {
   return (
     /^packages\/core\/src\/.+\.tsx?$/.test(file) &&

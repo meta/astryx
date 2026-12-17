@@ -642,13 +642,15 @@ jobs:
             // Any RUNTIME change under core/src (incl. styling .tsx) is
             // higher-blast-radius than a leaf change — core is what everything
             // composites over, so a change there warrants review even when it's
-            // styling-only. Tests, test fixtures, docs, stories and examples
-            // do not ship, so they are not a core change.
+            // styling-only. Core files that no product code imports are not a
+            // core change: tests, test helpers, benchmarks, fixtures, mocks,
+            // snapshots, stories and examples, by the names below.
             const isCoreRuntime = (p) =>
               /^packages\/core\/src\/.+\.tsx?$/.test(p) &&
               !/\.test[.-]/.test(p) &&
-              !/\.(?:spec|fixture|stories|examples?)\.tsx?$/.test(p) &&
-              !/(?:^|\/)(?:__tests__|__fixtures__|__mocks__|examples?)\//.test(p);
+              !/[.-]testing\.tsx?$/.test(p) &&
+              !/\.(?:spec|fixture|bench|stories|examples?)\.tsx?$/.test(p) &&
+              !/(?:^|\/)(?:__tests__|__fixtures__|__mocks__|__snapshots__|examples?)\//.test(p);
 
             // ============ HIGH-RISK CODE ============
             const codeReasons = [];
