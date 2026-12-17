@@ -288,3 +288,22 @@ it('mounts the live chart status region empty and announces an update in it', ()
     'The 9:20 count rose from 51 to 57 orders.',
   );
 });
+
+it('mounts the live chart status region empty even when it starts with a status', () => {
+  const {container, rerender} = render(
+    <LiveOrders status="The 9:20 count rose from 51 to 57 orders." />,
+  );
+  const statuses = () =>
+    Array.from(container.querySelectorAll('[role="status"]'));
+  const [mounted] = statuses();
+  expect(statuses()).toHaveLength(1);
+  expect(mounted).toBeEmptyDOMElement();
+  expect(
+    screen.getByText('The 9:20 count rose from 51 to 57 orders.'),
+  ).toBeInTheDocument();
+
+  rerender(<LiveOrders status="A 9:25 reading arrived." />);
+
+  expect(statuses()).toEqual([mounted]);
+  expect(mounted).toHaveTextContent('A 9:25 reading arrived.');
+});

@@ -11,14 +11,14 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import '@testing-library/jest-dom/vitest';
-import {act, cleanup, render, screen} from '@testing-library/react';
+import {act, cleanup, render, screen, within} from '@testing-library/react';
 import {afterEach, expect, it, vi} from 'vitest';
 import SharePriceCandlestick from '../components/docs/foundations-examples/SharePriceCandlestick';
 import ChartStyling from '../components/docs/foundations-examples/ChartStyling';
 import ResponseTimeDistribution from '../components/docs/foundations-examples/ResponseTimeDistribution';
 import DivergingBarChart from '../components/docs/chart-types-examples/DivergingBarChart';
 import {getChartColors} from '@astryxdesign/charts';
-import {Theme} from '@astryxdesign/core/theme';
+import {resolveThemeTokens, Theme} from '@astryxdesign/core/theme';
 import {neutralTheme} from '@astryxdesign/theme-neutral/built';
 import {docs as guidance} from '../../../../packages/cli/assets/docs/tree/chart-color-guidance.doc.mjs';
 import {docs as sequential} from '../../../../packages/cli/assets/docs/tree/chart-sequential-colors.doc.mjs';
@@ -62,6 +62,19 @@ it('draws the 25 trading days of the candlestick example', () => {
   render(<SharePriceCandlestick />);
   measure();
   const chart = screen.getByRole('img', {name: 'Example Co. share price'});
+  const table = screen.getByRole('table', {
+    name: 'Example Co. share price data',
+  });
+  expect(
+    within(table)
+      .getAllByRole('columnheader')
+      .map(cell => cell.textContent),
+  ).toEqual(['day', 'open', 'high', 'low', 'close']);
+  const rows = within(table).getAllByRole('row').slice(1);
+  expect(rows).toHaveLength(25);
+  expect(within(table).getAllByRole('cell')).toHaveLength(100);
+  expect(rows[0]).toHaveAccessibleName('Mar 3 47.24 47.48 46.21 46.58');
+  expect(rows[24]).toHaveAccessibleName('Apr 4 51.82 51.94 51.11 51.31');
   const bodies = chart.querySelectorAll(
     'rect[fill="var(--color-success)"], rect[fill="var(--color-error)"]',
   );
@@ -207,4 +220,56 @@ it('keeps the five token-backed Yellow–orange–red swatches and no Yellow–g
       ];
     }),
   );
+});
+
+/** WCAG 2.2 relative luminance of a #rrggbb color. */
+function relativeLuminance(hex: string) {
+  expect(hex).toMatch(/^#[0-9a-f]{6}$/i);
+  const [r, g, b] = [1, 3, 5].map(index => {
+    const channel = parseInt(hex.slice(index, index + 2), 16) / 255;
+    return channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+it('gets darker at each documented heatmap stop in Core and Neutral, light and dark', () => {
+  const blocks = sequential.sections.flatMap(section => section.content);
+  const index = blocks.findIndex(
+    block =>
+      block.type === 'heading' &&
+      'text' in block &&
+      block.text === 'Yellow–orange–red',
+  );
+  const table = blocks[index + 1];
+  const stops = (table && 'rows' in table ? table.rows : []).map(([cell]) =>
+    String(cell).replaceAll('`', ''),
+  );
+  expect(stops).toHaveLength(5);
+  const heatmap = readFileSync(
+    resolve(__dirname, '../components/docs/foundations-examples/Heatmap.tsx'),
+    'utf8',
+  );
+  expect(
+    [...heatmap.matchAll(/token\('(--color-data-[a-z0-9-]+)'\)/g)].map(
+      ([, token]) => token,
+    ),
+  ).toEqual(stops);
+
+  for (const [name, theme] of [
+    ['Core', null],
+    ['Neutral', neutralTheme],
+  ] as const) {
+    for (const mode of ['light', 'dark'] as const) {
+      const tokens = resolveThemeTokens(theme, {mode});
+      const luminances = stops.map(stop => relativeLuminance(tokens[stop]));
+      for (let stop = 1; stop < stops.length; stop++) {
+        expect(
+          luminances[stop],
+          `${name} ${mode}: ${stops[stop]} is darker than ${stops[stop - 1]}`,
+        ).toBeLessThan(luminances[stop - 1]);
+      }
+    }
+  }
 });
