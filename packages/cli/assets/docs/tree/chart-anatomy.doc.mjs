@@ -307,7 +307,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'In general, keep annotations out of the legend, the tooltip\'s series rows, and the series color order. Show a text label with its meaning and value inside the plot. See **how to style and label reference marks** (see "Annotations" under "Chart styling" in {@link generic:chart-color-guidance}).',
+          text: 'In general, keep annotations out of the legend, the tooltip\'s series rows, and the series color order. Show a text label with its meaning and value inside the plot. See **how to style and label reference marks** (see "Chart marks" under "Chart styling" in {@link generic:chart-color-guidance}).',
         },
         {
           type: 'heading',
