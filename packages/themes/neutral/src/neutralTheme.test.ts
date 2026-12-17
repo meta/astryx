@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, expect, it} from 'vitest';
-import {generateThemeCSS} from '@astryxdesign/core/theme';
+import {generateThemeCSS, resolveThemeTokens} from '@astryxdesign/core/theme';
 import {neutralPalettes} from './neutralPalettes';
 import {neutralTheme} from './neutralTheme';
 
@@ -618,45 +618,39 @@ describe('neutral theme component overrides', () => {
   });
 });
 
-describe('neutral field edges', () => {
+describe('neutral unchecked indicators', () => {
+  const backgrounds = [
+    '--color-background-surface',
+    '--color-background-body',
+    '--color-background-card',
+  ] as const;
   const {light, dark} = neutralPalettes.neutral;
-  const SOFT_TARGETS = [
-    'selector',
-    'multi-selector',
-    'complex-selector',
-    'date-input',
-    'date-range-input',
-    'date-time-input',
-    'time-input',
-  ];
 
-  it('keeps the shared control edge at the 3:1 stops', () => {
-    expect(neutralTheme.tokens['--color-border-control']).toBe(
-      lightDark(light[55], dark[50]),
-    );
-  });
-
-  it.each(SOFT_TARGETS)(
-    '%s draws the softer edge, which its own icon backs up',
+  it.each(['checkbox-indicator', 'radio-indicator'])(
+    '%s has a 3:1 outline without changing the shared fallback',
     target => {
-      const soft = lightDark(light[85], dark[35]);
-      expect(neutralTheme.components?.[target]?.base).toEqual({
-        '--color-border-control': soft,
-      });
+      const border = lightDark(light[55], dark[50]);
       const css = generateThemeCSS(neutralTheme).component;
+      expect(neutralTheme.components?.[target]?.base).toEqual({
+        '--color-border-control': border,
+      });
       const selector = new RegExp(`\\.astryx-${target}\\s*\\{([^}]+)\\}`);
       expect(css.match(selector)?.[1]).toContain(
-        `--color-border-control: ${soft};`,
+        `--color-border-control: ${border};`,
       );
-    },
-  );
-
-  it.each(['text-input', 'text-area', 'checkbox-indicator', 'radio-indicator'])(
-    '%s keeps the shared edge',
-    target => {
-      expect(
-        neutralTheme.components?.[target]?.base?.['--color-border-control'],
-      ).toBeUndefined();
+      expect(neutralTheme.tokens['--color-border-control']).toBe(
+        lightDark(light[85], dark[35]),
+      );
+      for (const mode of ['light', 'dark'] as const) {
+        const tokens = resolveThemeTokens(neutralTheme, {mode});
+        const edge = mode === 'light' ? light[55] : dark[50];
+        for (const background of backgrounds) {
+          expect(
+            contrastRatio(edge, tokens[background]),
+            `${target} ${mode} on ${background}`,
+          ).toBeGreaterThanOrEqual(3);
+        }
+      }
     },
   );
 });

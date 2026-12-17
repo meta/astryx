@@ -14,7 +14,7 @@
  */
 export const SWATCH_COLORS = {
   '--color-accent': ['#1B1B1B', '#F1F1F1'],
-  '--color-accent-muted': ['#D4D4D4', '#474747'],
+  '--color-accent-muted': ['#F1F1F1', '#262626'],
   '--color-background-blue': ['#B9D7FF', '#253C5A'],
   '--color-background-body': ['#F1F1F1', '#1B1B1B'],
   '--color-background-card': ['#FFFFFF', '#1B1B1B'],
@@ -34,7 +34,7 @@ export const SWATCH_COLORS = {
   '--color-background-yellow': ['#FAE19E', '#453A1C'],
   '--color-border': ['#00000014', '#FFFFFF1A'],
   '--color-border-blue': ['#A1CAFF', '#5AA0F8'],
-  '--color-border-control': ['#848484', '#777777'],
+  '--color-border-control': ['#D4D4D4', '#525252'],
   '--color-border-cyan': ['#85D5E9', '#49ADC4'],
   '--color-border-emphasized': ['#D4D4D4', '#525252'],
   '--color-border-error': ['#C0262C', '#FFAEA7'],
