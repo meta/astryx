@@ -312,7 +312,10 @@ export const OFFICIAL_NEUTRAL_STOPS: Readonly<
     {stop: 100, alpha: '1a'},
   ],
   '--color-text-info': [{stop: 45}, {stop: 80}],
-  '--color-accent-muted': [{stop: 95}, {stop: 15}],
+  '--color-accent-muted': [
+    {stop: 0, alpha: '0e'},
+    {stop: 100, alpha: '0c'},
+  ],
   '--color-info-muted': [{stop: 85}, {stop: 75, alpha: '3d'}],
   '--color-on-info-muted': [{stop: 25}, {stop: 80}],
   '--color-on-accent': [{stop: 100}, {stop: 5}],

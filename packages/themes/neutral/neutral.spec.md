@@ -151,13 +151,19 @@ and neutral roles; Neutral adds no component override for any of them. Every new
 rendered light/dark evidence; shared color alone is not enough.
 
 Neutral's shared control border, `--color-border-control`, is
-`neutral.light[85]` / `neutral.dark[35]` (`#d4d4d4` / `#525252`). Its muted
-accent, `--color-accent-muted`, is `neutral.light[95]` / `neutral.dark[15]`
-(`#f1f1f1` / `#262626`). These are the installed theme's colors, not the
-fallback stops used when generating a color scale. Text on the muted accent
-reads at 4.5:1 or more in both modes. Unchecked checkbox and radio indicators
-use `neutral.light[55]` / `neutral.dark[50]` (`#848484` / `#777777`) at their
-own boundary. They do not change the shared field border.
+`neutral.light[85]` / `neutral.dark[35]` (`#d4d4d4` / `#525252`). Unchecked
+checkbox and radio indicators use `neutral.light[55]` / `neutral.dark[50]`
+(`#848484` / `#777777`) at their own boundary. They do not change the shared
+field border.
+
+Neutral's `--color-accent-muted` is a translucent tint: `neutral.light[0]`
+with alpha `0e` (`#0000000e`) and `neutral.dark[100]` with alpha `0c`
+(`#ffffff0c`). It blends with the underlying surface rather than replacing it
+with an opaque gray. It draws approximately `#f1f1f1` over white and `#262626`
+over the dark page (`#1b1b1b`). These token mappings apply to Neutral, not to
+the fallback stops used when generating a color scale. Normal text on the tint
+must meet 4.5:1 against the composited background. The tint alone does not
+guarantee a visible selection or focus cue.
 
 In dark mode Neutral lifts `--color-text-secondary` to
 `neutral.dark[80]` on a selected `item` or `tree-list-item` (a checked

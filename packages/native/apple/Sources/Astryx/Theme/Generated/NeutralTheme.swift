@@ -10,7 +10,7 @@ extension Theme {
     light: Tokens(
       color: ColorTokens(
         accent: Color(.sRGB, red: 0.10588235294117647, green: 0.10588235294117647, blue: 0.10588235294117647, opacity: 1),
-        accentMuted: Color(.sRGB, red: 0.9450980392156862, green: 0.9450980392156862, blue: 0.9450980392156862, opacity: 1),
+        accentMuted: Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 0.054901960784313725),
         backgroundBlue: Color(.sRGB, red: 0.7254901960784313, green: 0.8431372549019608, blue: 1, opacity: 1),
         backgroundBody: Color(.sRGB, red: 0.9450980392156862, green: 0.9450980392156862, blue: 0.9450980392156862, opacity: 1),
         backgroundCard: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 1),
@@ -244,7 +244,7 @@ extension Theme {
     dark: Tokens(
       color: ColorTokens(
         accent: Color(.sRGB, red: 0.9450980392156862, green: 0.9450980392156862, blue: 0.9450980392156862, opacity: 1),
-        accentMuted: Color(.sRGB, red: 0.14901960784313725, green: 0.14901960784313725, blue: 0.14901960784313725, opacity: 1),
+        accentMuted: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 0.047058823529411764),
         backgroundBlue: Color(.sRGB, red: 0.1450980392156863, green: 0.23529411764705882, blue: 0.35294117647058826, opacity: 1),
         backgroundBody: Color(.sRGB, red: 0.10588235294117647, green: 0.10588235294117647, blue: 0.10588235294117647, opacity: 1),
         backgroundCard: Color(.sRGB, red: 0.10588235294117647, green: 0.10588235294117647, blue: 0.10588235294117647, opacity: 1),

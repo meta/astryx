@@ -300,11 +300,15 @@ describe('neutral theme palette mappings', () => {
   });
 });
 
-// A wash of `color` at `alpha` (0-255) over `background`, as the browser
-// composites `--color-neutral`, the hover tint.
-function composite(color: string, alpha: number, background: string): string {
+function composite(color: string, background: string): string {
+  if (!/^#[0-9a-f]{8}$/i.test(color) || !/^#[0-9a-f]{6}$/i.test(background)) {
+    throw new Error(
+      `Expected an RGBA tint and an opaque RGB backdrop: ${color} on ${background}`,
+    );
+  }
   const channel = (hex: string, offset: number) =>
     Number.parseInt(hex.slice(offset + 1, offset + 3), 16);
+  const alpha = channel(color, 6);
   return `#${[0, 2, 4]
     .map(offset =>
       Math.round(
@@ -319,42 +323,65 @@ function composite(color: string, alpha: number, background: string): string {
 }
 
 describe('neutral selected fill', () => {
-  // `--color-accent-muted` fills a selected row, a range, a highlighted line
-  // and a pressed preset. It must stand apart from every surface it sits on,
-  // and from the hover tint on that surface, in both modes.
-  const [, lightFill, darkFill] =
-    /^light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)$/i.exec(
-      String(neutralTheme.tokens?.['--color-accent-muted']),
-    ) ?? [];
-  const modes = [
-    {
-      name: 'light',
-      fill: lightFill,
-      surface: neutralPalettes.neutral.light[100],
-      body: neutralPalettes.neutral.light[95],
-      tint: neutralPalettes.neutral.light[0],
-      alpha: 0x0f,
-    },
-    {
-      name: 'dark',
-      fill: darkFill,
-      surface: neutralPalettes.neutral.dark[15],
-      body: neutralPalettes.neutral.dark[10],
-      tint: neutralPalettes.neutral.dark[100],
-      alpha: 0x1a,
-    },
-  ];
+  const backdrops = {
+    surface: '--color-background-surface',
+    page: '--color-background-body',
+    card: '--color-background-card',
+    popover: '--color-background-popover',
+    code: '--color-syntax-background',
+  } as const;
+  const modes = (['light', 'dark'] as const).map(name => {
+    const tokens = resolveThemeTokens(neutralTheme, {mode: name});
+    const tint = tokens['--color-accent-muted'];
+    const on = Object.fromEntries(
+      Object.entries(backdrops).map(([part, token]) => [
+        part,
+        {backdrop: tokens[token], fill: composite(tint, tokens[token])},
+      ]),
+    );
+    return {name, tokens, on};
+  });
 
+  it('blends with the underlying surface instead of replacing it', () => {
+    expect(neutralTheme.tokens['--color-accent-muted']).toBe(
+      lightDark('#0000000e', '#ffffff0c'),
+    );
+    const [light, dark] = modes;
+    expect(light.on).toEqual({
+      surface: {backdrop: '#ffffff', fill: '#f1f1f1'},
+      page: {backdrop: '#f1f1f1', fill: '#e4e4e4'},
+      card: {backdrop: '#ffffff', fill: '#f1f1f1'},
+      popover: {backdrop: '#ffffff', fill: '#f1f1f1'},
+      code: {backdrop: '#ffffff', fill: '#f1f1f1'},
+    });
+    expect(dark.on).toEqual({
+      surface: {backdrop: '#262626', fill: '#303030'},
+      page: {backdrop: '#1b1b1b', fill: '#262626'},
+      card: {backdrop: '#1b1b1b', fill: '#262626'},
+      popover: {backdrop: '#1b1b1b', fill: '#262626'},
+      code: {backdrop: '#111111', fill: '#1c1c1c'},
+    });
+  });
+
+  // The wash alone must stand apart from the surface, the page and their
+  // neutral hover tints. An alpha value does not have a contrast ratio on its own.
   it.each(modes)(
     'stands apart from the surface, the body and their hover tints in $name mode',
-    ({fill, surface, body, tint, alpha}) => {
-      for (const background of [
-        surface,
-        body,
-        composite(tint, alpha, surface),
-        composite(tint, alpha, body),
-      ]) {
-        expect(contrastRatio(fill, background)).toBeGreaterThanOrEqual(1.15);
+    ({on, tokens}) => {
+      for (const part of ['surface', 'page'] as const) {
+        const {backdrop, fill} = on[part];
+        const hover = composite(tokens['--color-neutral'], backdrop);
+        for (const [state, paint] of [
+          ['rest', backdrop],
+          ['hover', hover],
+        ]) {
+          expect
+            .soft(
+              contrastRatio(fill, paint),
+              `${part} ${state}: ${fill} on ${backdrop} vs ${paint}`,
+            )
+            .toBeGreaterThanOrEqual(1.15);
+        }
       }
     },
   );
@@ -418,9 +445,15 @@ describe('neutral selected fill', () => {
       'punctuation',
     ].map(token => `--color-syntax-${token}`),
   )('%s reads at 4.5:1 on a highlighted line in both modes', token => {
-    const [light, dark] = pair(neutralTheme.tokens[token]);
-    expect(contrastRatio(light, lightFill)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(dark, darkFill)).toBeGreaterThanOrEqual(4.5);
+    for (const {name, tokens, on} of modes) {
+      // A card CodeBlock has its own syntax background; a section does not.
+      for (const [part, {fill}] of Object.entries(on)) {
+        expect(
+          contrastRatio(tokens[token], fill),
+          `${name} ${part}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 
   // A selected row also shows the hover overlay over its fill
@@ -429,19 +462,18 @@ describe('neutral selected fill', () => {
     'item selected --color-text-secondary',
     'tree-list-item selected --color-text-secondary',
   ] as const)('%s reads at 4.5:1 on the hovered fill', name => {
-    const [light, dark] = foregrounds[name];
-    const lightHovered = composite(
-      neutralPalettes.neutral.light[0],
-      0x0d,
-      lightFill,
-    );
-    const darkHovered = composite(
-      neutralPalettes.neutral.dark[100],
-      0x0d,
-      darkFill,
-    );
-    expect(contrastRatio(light, lightHovered)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(dark, darkHovered)).toBeGreaterThanOrEqual(4.5);
+    for (const [index, {name: mode, tokens, on}] of modes.entries()) {
+      for (const part of ['surface', 'page', 'card', 'popover'] as const) {
+        const hovered = composite(
+          tokens['--color-overlay-hover'],
+          on[part].fill,
+        );
+        expect(
+          contrastRatio(foregrounds[name][index], hovered),
+          `${mode} ${part}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 
   it('scopes the lifted secondary text to selected rows, numbered citations and dropzones in the generated CSS', () => {
@@ -462,9 +494,18 @@ describe('neutral selected fill', () => {
   });
   it.each(Object.entries(foregrounds))(
     '%s reads at 4.5:1 on the fill in both modes',
-    (_, [light, dark]) => {
-      expect(contrastRatio(light, lightFill)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(dark, darkFill)).toBeGreaterThanOrEqual(4.5);
+    (label, foreground) => {
+      for (const [index, {name, on}] of modes.entries()) {
+        const parts = label.startsWith('--color-syntax-')
+          ? Object.keys(on)
+          : ['surface', 'page', 'card', 'popover'];
+        for (const part of parts) {
+          expect(
+            contrastRatio(foreground[index], on[part].fill),
+            `${name} ${part}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
     },
   );
 });

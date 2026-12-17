@@ -14,7 +14,7 @@
  */
 export const SWATCH_COLORS = {
   '--color-accent': ['#1B1B1B', '#F1F1F1'],
-  '--color-accent-muted': ['#F1F1F1', '#262626'],
+  '--color-accent-muted': ['#0000000E', '#FFFFFF0C'],
   '--color-background-blue': ['#B9D7FF', '#253C5A'],
   '--color-background-body': ['#F1F1F1', '#1B1B1B'],
   '--color-background-card': ['#FFFFFF', '#1B1B1B'],
