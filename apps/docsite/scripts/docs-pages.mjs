@@ -523,7 +523,12 @@ export function visualizationStylingLinks(text) {
 
 /** @param {any[]} sections */
 export function linkVisualizationSectionTables(sections) {
-  const choices = new Set(['Categorical', 'Sequential', 'Diverging']);
+  const choices = new Set([
+    'Categorical',
+    'Sequential',
+    'Diverging',
+    'Semantic',
+  ]);
   return sections.map(section => {
     if (
       section.id !== 'guidelines-color-sets' &&
