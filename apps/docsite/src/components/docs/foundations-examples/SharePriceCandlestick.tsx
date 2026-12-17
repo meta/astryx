@@ -4,7 +4,7 @@
 
 import {candlestick, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';
 
-// The same fictional trading days as the Basic Candlestick story.
+// Fictional trading days.
 const data = [
   {day: 'Mar 3', open: 47.24, high: 47.48, low: 46.21, close: 46.58},
   {day: 'Mar 4', open: 46.71, high: 46.98, low: 46.16, close: 46.45},
