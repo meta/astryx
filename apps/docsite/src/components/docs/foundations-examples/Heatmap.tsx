@@ -34,6 +34,7 @@ export default function OrdersHeatmap() {
     <VStack gap={3}>
       <Chart
         title="Online orders by day and time of day"
+        subtitle="Orders per time window · Mon–Fri · Sample counts"
         data={data}
         xKey="day"
         height={230}
