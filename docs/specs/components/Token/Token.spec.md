@@ -41,8 +41,8 @@ system_specs: [spec:AST-005, spec:AST-009, spec:AST-085]
 | Public contract         | An inline chip with a required string `label`, `size`, theme-extensible `color`, optional `icon` and `endContent`, and optional `onClick`, `href`, and `onRemove` interactions.                               |
 | Behavior                | `href` renders a link, `onClick` (or an enclosing trigger context) renders a container whose inner button wraps the label, and `onRemove` adds a separate remove button beside, never inside, them.           |
 | End-user impact         | Pointer users can activate the whole chip; keyboard and screen-reader users reach the chip's action and its remove action as separate, named controls.                                                        |
-| Builder impact          | Consumers get a full-label tooltip on a cut enabled token that is not inside another control, a tab stop on a cut static one, and an ellipsis on a clickable Label; no API change.                            |
-| Compatibility/readiness | No API or default change. AR8 adds a full-label tooltip to a cut Label of an enabled token outside another control and, for a cut static one, a focus stop. Four gaps are under Current-state impact.         |
+| Builder impact          | A cut token outside another control gets a full-label tooltip (on focus where it has a stop, on hover if enabled), a cut enabled static one a tab stop, and a clickable Label an ellipsis; no API change.     |
+| Compatibility/readiness | No API or default change. AR8 adds a full-label tooltip to a cut token outside another control (focus where it has a stop; hover if enabled), and a stop to a cut enabled static one. Four gaps are listed.   |
 | Review checks           | Reject a remove button nested in the link or the inner button, a remove target smaller than 24 by 24 CSS pixels, a native `disabled` attribute, or a token that navigates around the shared destination rule. |
 | Governing rules         | `family:navigation-destinations`; `spec:AST-005`; `spec:AST-085/FR1,FR2,FR5`; `architecture:public-component-api/INV5,INV6,INV8`; `architecture:component-theming-surface/INV6,INV14`.                        |
 
@@ -57,9 +57,10 @@ action beside the chip's own action.
 
 ## Compatibility and migration
 
-- Released default preserved: `no`. A cut token that is enabled and not inside
-  another control shows its full Label in a tooltip, and a cut static one is a
-  tab stop (`tabindex="0"`) (AR8)
+- Released default preserved: `no`. A cut token that is not inside another
+  control shows its full Label in a tooltip on keyboard focus wherever it has a
+  focus stop, and on a pointer hover while it is enabled; a cut enabled static
+  one is a tab stop (`tabindex="0"`) (AR8)
 - Compatibility class: no public prop or default change. The DOM and styling
   output change: a plain-text label with no right-to-left letter gets
   `dir="ltr"`, and the label isolates its text (`unicode-bidi: isolate`); a cut
@@ -226,14 +227,16 @@ Consumer migration instructions belong in consumer docs and release notes.
   runs the token's own action, in both text directions. Implementation gap: at
   `size="sm"` the 20px-tall root clips the extension, leaving a 24 by 20 target.
 - **AR7 — Description.** `description` sets `aria-description` on the root.
-- **AR8 — Cut label.** While a token that is enabled and not inside another
-  control cuts its Label, a Tooltip shows the full Label on a pointer hover and on keyboard
-  focus; a Label that fits shows none. In the clickable, link and
-  link-and-remove structures the focus of the token's own control shows it,
-  and a tap keeps doing the token's action, so it shows nothing
-  (`component:Tooltip` FR5). A static token, which has no action, also shows it
-  on a completed tap, and is one focus stop while its Label is cut, and only
-  then; that stop has no role and no click behavior, and every pointer press
+- **AR8 — Cut label.** While a token that is not inside another control cuts
+  its Label, a Tooltip shows the full Label on keyboard focus wherever the token
+  has a focus stop, enabled or disabled, since a disabled clickable token's
+  buttons and a disabled link with an accepted destination keep their stops
+  (FR5, `spec:AST-085` FR1), and on a pointer hover only while it is enabled; a
+  Label that fits shows none. In the clickable, link and link-and-remove
+  structures the focus of the token's own control shows it, and a tap keeps
+  doing the token's action, so it shows nothing (`component:Tooltip` FR5). An
+  enabled static token, which has no action, also shows it on a completed tap,
+  and is one focus stop while its Label is cut, and only then; that stop has no role and no click behavior, and every pointer press
   reaches the token's container. A token is inside another control when it is
   part of a focusable or activatable element's own content, such as a field's
   trigger, a Button, a link, or a ClickableCard or Item row with an action; it
@@ -246,9 +249,10 @@ Consumer migration instructions belong in consumer docs and release notes.
   gap: no token measures or shows a cut Label, and a static token is never a
   focus stop (Current-state impact).
 
-  AR8 gap: a cut disabled token shows no full label to any input: FR5 turns its
-  pointer events off, and a disabled link with a rejected destination has no
-  tab stop. Its full text stays in its accessible name.
+  AR8 limit: a disabled token's pointer events are off (FR5), so pointer and
+  touch users see no full label; a disabled static token gains no stop, and a
+  disabled link with a rejected destination has none, so those show none to any
+  input. Their full text stays in the accessibility tree.
 
   AR8 limit: a cut token inside another control, such as PowerSearch's sheet
   trigger or Tokenizer's field, gets no focus stop or tooltip of its own, so it
@@ -293,7 +297,7 @@ token's text color.
 | FR5, AR5                      | `Token.test.tsx` disabled tests                                                                                                                                                                            | Disabled clickable with remove; disabled static; disabled link with and without remove; a rejected destination before and after disablement                                                              | A native `disabled`, a lost tab stop, a tab stop added to a rejected destination by disabling, a disabled link with a destination, an unreflected disabled state, or a fired callback fails.                                                                                                                                                                                                      | `audit:Token/a11y`     |
 | AR2, AR3, AR7                 | `Token.test.tsx` accessibility suite                                                                                                                                                                       | Remove name, hidden label, description                                                                                                                                                                   | A missing remove name, lost hidden label, or missing description fails. Gap: no test asserts the link structure's content-derived name.                                                                                                                                                                                                                                                           | `audit:Token/a11y`     |
 | AR6                           | `TokenRemoveTarget.a11y.chromium.spec.ts`                                                                                                                                                                  | Pre-set filter tokens (default size), LTR and RTL                                                                                                                                                        | A remove target that misses its X edge or swallows a label press fails in real Chromium. Gap: the `sm` clipping is not covered.                                                                                                                                                                                                                                                                   | `audit:Token/a11y`     |
-| AR8                           | Gap: no test proves a cut Label shows its full text on hover and focus, and on a tap only on a static token, that a fitting Label or a disabled token shows none, or that a static stop passes on presses  | A static, clickable and link-and-remove token, each cut by width at 200% text and fitting                                                                                                                | A cut Label with no full-text tooltip, a tooltip on a fitting Label or on a tap that runs an action, a description added, or a static token's stop that takes a press fails                                                                                                                                                                                                                       | `audit:Token/a11y`     |
+| AR8                           | Gap: no test proves a cut Label's full text shows on focus where it has a stop, on hover if enabled, on a tap only on an enabled static token, and not when it fits, or that a static stop passes presses  | A static, clickable and link-and-remove token, each cut at 200% text and fitting, and a cut disabled clickable token                                                                                     | A cut Label with no full-text tooltip, a disabled token's stop that shows nothing on focus, a tooltip on a fitting Label or on a tap that runs an action, a description added, or a static stop that takes a press fails                                                                                                                                                                          | `audit:Token/a11y`     |
 | FR8                           | `Token.test.tsx` custom-color test; `extensibleAxes.test.ts`; `themingTargets.test.ts`                                                                                                                     | Theme-added color; map wiring                                                                                                                                                                            | Dropping the `color` reflection fails. Gap: no test asserts `data-size` or any tone's paint; those are visible only in `Token.stories.tsx`.                                                                                                                                                                                                                                                       | `audit:Token/theming`  |
 | FR9, AR4                      | `Token.stories.tsx` clickable and link fixtures in a browser                                                                                                                                               | Hover, press, keyboard focus on the token                                                                                                                                                                | Gap: no automated check covers overlays or indicators, and no story renders a clickable or link token with Remove, so the double indicator on Remove has no fixture.                                                                                                                                                                                                                              | `audit:Token/design`   |
 | PR1                           | Source review                                                                                                                                                                                              | Every structure                                                                                                                                                                                          | Gap: no automated check fails if Token adds a per-token listener, observer, or timer.                                                                                                                                                                                                                                                                                                             | `audit:Token/behavior` |
@@ -302,7 +306,7 @@ token's text color.
 
 ## Decision log
 
-### DEC-1 — An enabled cut chip label outside another control shows its full text on hover and focus, and on a tap where the chip has no action
+### DEC-1 — A cut chip label outside another control shows its full text on keyboard focus, on hover when enabled, and on a tap when enabled with no action
 
 **Reference:** `component:Token/DEC-1`
 **Decider:** `<engineering owner>`, `<date>`
@@ -311,15 +315,17 @@ A chip cuts its label to keep one row, most often at large text or in a narrow
 field, and the cut text is often the part that tells chips apart. Assistive
 technology already reads the whole label, so the gap is sighted pointer, touch
 and keyboard users. A full-label tooltip that appears only while the label is
-cut reaches pointer and keyboard users, and touch users where the chip has no
-action, and changes nothing for a label that fits. A chip with an action
+cut reaches keyboard users wherever the chip has a focus stop, pointer users
+while it is enabled, and touch users while it is enabled and has no action, and
+changes nothing for a label that fits. A chip with an action
 already has a focus stop, and a tap keeps doing that action, so a tap shows no
 tooltip there. A static chip gains a stop only while it is cut, with no click
 behavior, so a press still reaches the row or card around it. A chip inside
 another control, such as a field's trigger, gets no stop or tooltip of its own
 and shows no full label; a nested badge keeps its native `title` for a mouse. A
-disabled token shows no full label either, and its full text stays in its
-accessible name (the AR8 gap). `component:Badge` FR4 applies the
+disabled token keeps the keyboard path wherever FR5 keeps its stop; its pointer
+events are off, so pointer and touch users see no full label, and its full text
+stays in the accessibility tree (the AR8 limit). `component:Badge` FR4 applies the
 same rule to a badge.
 
 The cost: Badge and Token measure their label, so Badge becomes a client
