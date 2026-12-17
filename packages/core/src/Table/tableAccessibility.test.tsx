@@ -22,6 +22,7 @@ import type {
 import {TableBody} from './TableBody';
 import {TableRow} from './TableRow';
 import {TableCell} from './TableCell';
+import {useTableColumnsVirtualization} from './plugins/virtualization/useTableColumnsVirtualization';
 
 interface Person extends Record<string, unknown> {
   id: string;
@@ -260,6 +261,33 @@ describe('Table accessibility slot: activity (FR5)', () => {
     );
     expect(screen.queryByRole('grid')).toBeNull();
     expect(warnings(warn, 'a row has no unique valid key')).toHaveLength(1);
+  });
+
+  it('turns a module on for function keys 0 and "0" under virtualization, which renders them as two keys', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    function VirtualizedTable() {
+      const virtualization = useTableColumnsVirtualization({
+        initialViewportWidth: 400,
+      });
+      return (
+        <Table
+          data={[
+            {id: 0, name: 'Alice'},
+            {id: '0', name: 'Bob'},
+          ]}
+          columns={[{key: 'name', header: 'Name'}]}
+          idKey={item => item.id}
+          aria-label="People"
+          accessibility={testGrid}
+          virtualization={virtualization}
+        />
+      );
+    }
+    render(<VirtualizedTable />);
+    expect(screen.getByRole('grid')).toBeInTheDocument();
+    expect(warnings(warn, 'a row has no unique valid key')).toHaveLength(0);
+    expect(warnings(error, 'same key')).toHaveLength(0);
   });
 
   it('turns a module on for unique number keys from a function idKey', () => {

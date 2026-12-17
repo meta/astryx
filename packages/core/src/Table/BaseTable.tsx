@@ -800,12 +800,13 @@ function BaseTableInner<T extends Record<string, unknown>>({
     !windowAdmitted &&
     idKey != null &&
     // A module needs canonical identity. Table checks it privately: the rows
-    // keep their released keys and status. A function key keeps its type, but
-    // React compares keys as strings, so 0 and "0" are one key.
+    // keep their released keys and status. React compares the rendered keys
+    // as strings: legacy keys 0 and "0" are one key, canonical keys are not.
     resolveTableIdentity(data ?? [], idKey, true).every(
-      row =>
+      (row, index) =>
         row.identityStatus === 'valid' &&
-        renderedKeys.size < renderedKeys.add(`${row.key}`).size,
+        renderedKeys.size <
+          renderedKeys.add(`${identity[index].reactKey}`).size,
     );
   // An inert module passes every transform through. Admission reads the
   // columns of the named plugins, so the module's column transform applies
