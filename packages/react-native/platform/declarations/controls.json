@@ -2,7 +2,8 @@
   "$schema": "./schema.json",
   "schemaVersion": 1,
   "capability": "controls",
-  "summary": "The native button, text field and date pickers behind the library's presentation seam, and the swipe row, drag snap, zoom pager, pan and zoom surface and pinch source around a scroll view.",
+  "status": "core",
+  "summary": "Part of core: the native button, text field and date pickers behind the library's presentation seam, and the swipe row, drag snap, zoom pager, pan and zoom surface and pinch source around a scroll view. Their native code links with core in every app (core's declaration carries what it needs); the name is accepted in a capability list for one minor and links nothing more.",
   "testing": {
     "interface": {
       "entry": "./controls",
@@ -27,9 +28,7 @@
     }
   },
   "android": {
-    "libraries": [
-      "com.google.android.material:material"
-    ],
+    "libraries": [],
     "permissions": [],
     "components": [],
     "features": []

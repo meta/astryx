@@ -25,6 +25,7 @@ const ROOT_SKIP_DIRS = new Set(['ios', 'android', 'Pods', 'build', 'dist', 'cove
 /** An app config in code: not read (it runs), so its plugin options are unknown here. */
 const DYNAMIC_CONFIGS = ['app.config.ts', 'app.config.js', 'app.config.mjs', 'app.config.cjs'];
 
+
 /** The map, or null when this build of the package ships none. */
 function loadMap(file = path.join(__dirname, 'component-capabilities.json')) {
   try {
@@ -207,7 +208,8 @@ function describeUses(uses) {
 }
 
 /**
- * The doctor item. `{status: 'ok'|'fail'|'skip', detail, fix?}`; null when the package ships no map.
+ * The doctor item. `{status: 'ok'|'warn'|'fail'|'skip', detail, fix?}`; null when the package ships no map. `warn`: the
+ * app lists a capability name that is now part of core.
  */
 function checkCapabilityUse(appRoot, appJson, {map = loadMap(), files} = {}) {
   if (!map) return null;

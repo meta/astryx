@@ -17,21 +17,19 @@ test('the committed map is what the generator writes', () => {
   assert.equal(fs.readFileSync(OUTPUT, 'utf8'), render(map));
 });
 
-test('the dragging components, swipe rows and native-presentation controls need controls', () => {
-  const names = ['BottomSheet', 'Toast', 'Item', 'Slider', 'SegmentedControl', 'Switch', 'Button', 'TextInput', 'DateInput', 'TimeInput', 'DateTimeInput'];
-  for (const name of names) {
-    assert.deepEqual(map.names[name]?.capabilities, ['controls'], name);
-    assert.equal(map.names[name].entry, '.');
+test('the dragging components, swipe rows, native-presentation controls and the navigators need nothing listed: their native half is part of core', () => {
+  const names = ['BottomSheet', 'Toast', 'Item', 'Slider', 'SegmentedControl', 'Switch', 'Button', 'TextInput', 'DateInput', 'TimeInput', 'DateTimeInput', 'createStack', 'createTabs'];
+  for (const name of names) assert.equal(map.names[name], undefined, name);
+  // `status: "core"` declarations (controls, navigation) are not capabilities an app lists.
+  for (const name of ['controls', 'navigation']) {
+    assert.ok(!map.capabilities.includes(name), name);
+    assert.equal(map.native[name], undefined, name);
+    assert.equal(map.entries[`./${name}`], undefined, name);
   }
-  // The chain ends at the module that reads the capability or imports one of its specs.
-  assert.match(map.names.BottomSheet.via.controls.at(-1), /platform\/gestures\/native\.ts$/);
 });
 
-test('every capability-named entry needs its capability; the router names need navigation', () => {
-  for (const name of ['camera', 'controls', 'media', 'microphone', 'pdf', 'photos', 'web']) assert.equal(map.entries[`./${name}`], name);
-  assert.deepEqual(map.names.createStack, {...map.names.createStack, entry: './navigation', capabilities: ['navigation']});
-  assert.equal(map.names.createStack.renderModes, undefined, 'a stack needs its host in every render mode');
-  assert.deepEqual(map.names.createTabs.renderModes, ['system']);
+test('every opt-in capability-named entry needs its capability', () => {
+  for (const name of ['camera', 'media', 'microphone', 'pdf', 'photos', 'web']) assert.equal(map.entries[`./${name}`], name);
   assert.deepEqual(map.names.WebView.capabilities, ['web']);
 });
 
@@ -46,7 +44,7 @@ test('a component that uses a capability only when linked records it under enhan
 test('plain components and constants need nothing', () => {
   for (const name of ['Text', 'Avatar', 'Theme', 'List', 'AppHeader', 'VideoView', 'Pressable', 'AstryxProvider', 'DRAG_SNAP_FREE']) assert.equal(map.names[name], undefined, name);
   for (const capability of map.capabilities) assert.ok(map.native[capability].length > 0, `${capability} has native views or modules in the contracts`);
-  assert.ok(map.native.controls.includes('AstryxDragSnap'));
+  assert.ok(map.native.camera.includes('AstryxCameraView'));
 });
 
 test('parseModule: value imports, re-exports and capability reads; type-only imports do not count', () => {

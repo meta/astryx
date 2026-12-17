@@ -24,7 +24,7 @@ from the same release:
 npm install @astryxdesign/react-native@canary @astryxdesign/react-native-expo@canary
 ```
 
-Peers: `react >= 19`, `react-native >= 0.88.0 < 0.89.0` with the New Architecture; nothing else. No navigation peer. Node 22.13 or later. Built JavaScript with type declarations (`lib/`). npm (the default), pnpm and yarn are supported and tested; `create --package-manager pnpm` is one command, as with npm ([guide](docs/getting-started.md#1-install)). Optional tuned iOS Hermes engine (Release only): `@astryxdesign/hermes-engine-ios`. `create` lists it as an optional dependency, so a registry install gets it with nothing to add. Release keeps React Native's stock engine when the Hermes version or sha256 does not match; opt out with `"astryx": {"ios": {"hermes": "stock"}}` in `package.json` or `ASTRYX_HERMES=stock pod install`.
+Peers: `react >= 19`, `react-native >= 0.88.0 < 0.89.0` with the New Architecture; nothing else. No navigation peer. Node 22.13 or later. Built JavaScript with type declarations (`lib/`). npm (the default), pnpm and yarn are supported and tested; `create --package-manager pnpm` is one command, as with npm ([guide](docs/getting-started.md#1-install)). The package changes no build setting: the JavaScript engine and how React Native's core is built are React Native's (or Expo's), unless your app's config sets `ios.prebuiltCore` ([guide](docs/getting-started.md#1-install)).
 
 ## Start an app
 
@@ -35,7 +35,7 @@ project is in the [guide](docs/getting-started.md#2-start-an-app)):
 
 ```json
 "astryx": {
-  "capabilities": ["navigation", "controls"],
+  "capabilities": [],
   "shell": {
     "name": "MyApp",
     "displayName": "My App",
@@ -54,9 +54,10 @@ npx astryx-react-native doctor           # Node, Xcode or the JDK, the Android S
 npx astryx-react-native shell --check    # later: proves nothing in ios/ or android/ was hand-edited
 ```
 
-`capabilities` is the native code you link: `camera`, `controls`, `media`, `microphone`, `navigation`, `pdf`, `photos`,
-`web`; core (storage, files, haptics, clipboard, permissions, glass, symbols) is always on. Without `controls`
-sheets take no drag:
+`capabilities` is the native code you link: `camera`, `media`, `microphone`, `pdf`, `photos` and `web`, opted in, and
+`controls` (native controls, drag and swipe surfaces) and `navigation` (the native stack and tab bar), part of core
+and linked in every app (listing them warns and links nothing more); core (storage,
+files, haptics, clipboard, permissions, glass, symbols) is always on:
 `doctor` fails on a component whose native half you left out. Keys: [platform/shell/README.md](platform/shell/README.md). Commit `package.json`, your JavaScript and the app-owned `shell/`
 folder (icons, launch screen, privacy manifest, `shell/ios/Podfile.lock`); gitignore `ios/` and `android/`.
 
@@ -117,7 +118,7 @@ export function App() {
 A pressable takes `onPress` (React Native's name) or `onClick` (core Astryx's): the same press; with both, `onPress`
 runs. `AstryxAppRoot` is the one root an app mounts (theme, native hosts, insets, layers). `./navigation` is the Astryx
 router, with no third-party navigation dependency: `render="system"` on iOS is the platform's native stack and
-tab bar (list `navigation` in `capabilities`) on both platforms; unset, the library draws them. Native presentation and
+tab bar (part of core) on both platforms; unset, the library draws them. Native presentation and
 the scroll edge effect stay iOS-only (Android draws the modal). Router: [src/navigation/README.md](src/navigation/README.md).
 
 Every platform object answers a result, never throws — storage, for one:
@@ -154,19 +155,19 @@ asset transform for this package too: add `@astryxdesign` to `transformIgnorePat
 
 ## Entries
 
-| Entry                                                                             | For     | What                                                                                                               |
-| --------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
-| `.`                                                                               | app     | components, themes, hooks, `AstryxAppRoot`, host services, insets, the platform core                               |
-| `./navigation`                                                                    | app     | the Astryx router: `createStack`, `createTabs`, `NavigationRoot`, hooks, linking, persistence, Android back        |
-| `./storage`                                                                       | app     | storage, files                                                                                                     |
-| `./camera`, `./controls`, `./media`, `./microphone`, `./pdf`, `./photos`, `./web` | app     | the opt-in capabilities, with `navigation`: native code only where `astryx.capabilities` lists them                |
-| `./theme`, `./styles`, `./i18n`, `./markdown`                                     | app     | theme objects, style helpers, strings, the Markdown parser                                                         |
-| `./testing`, `./testing/jest-setup`                                               | app     | Jest fakes of the native side                                                                                      |
-| `./babel`, `./babel/config`                                                       | tooling | the import rewrite for `babel.config.js` (`create` writes it, `doctor` checks it): guide, "Bundle size"            |
-| `./shell`                                                                         | tooling | what the generated pre-entry (`.astryx/entry.js`) imports before the app's entry: the font registry                |
-| `./cli`                                                                           | tooling | the command line as a module                                                                                       |
-| `./declarations`, `./declarations/*`, `./internal/config-plugin`                  | tooling | the host declarations and the config plugin's internals (Expo apps: `@astryxdesign/react-native-expo`)             |
-| `./package.json`                                                                  | tooling | the package manifest                                                                                               |
-| `./host`                                                                          | host    | the plumbing the components and the capabilities share with core                                                   |
-| `./internal`, `./contract`                                                        | tooling | internals; no compatibility promise                                                                                |
-| reference                                                                         |         | the native platform's objects, views, result vocabulary and capabilities: [platform/README.md](platform/README.md) |
+| Entry                                                                             | For     | What                                                                                                                                         |
+| --------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.`                                                                               | app     | components, themes, hooks, `AstryxAppRoot`, host services, insets, the platform core                                                         |
+| `./navigation`                                                                    | app     | the Astryx router: `createStack`, `createTabs`, `NavigationRoot`, hooks, linking, persistence, Android back                                  |
+| `./storage`                                                                       | app     | storage, files                                                                                                                               |
+| `./camera`, `./controls`, `./media`, `./microphone`, `./pdf`, `./photos`, `./web` | app     | the opt-in capabilities, with `navigation`: native code only where `astryx.capabilities` lists them (`controls` and `navigation`: every app) |
+| `./theme`, `./styles`, `./i18n`, `./markdown`                                     | app     | theme objects, style helpers, strings, the Markdown parser                                                                                   |
+| `./testing`, `./testing/jest-setup`                                               | app     | Jest fakes of the native side                                                                                                                |
+| `./babel`, `./babel/config`                                                       | tooling | the import rewrite for `babel.config.js` (`create` writes it, `doctor` checks it): guide, "Bundle size"                                      |
+| `./shell`                                                                         | tooling | what the generated pre-entry (`.astryx/entry.js`) imports before the app's entry: the font registry                                          |
+| `./cli`                                                                           | tooling | the command line as a module                                                                                                                 |
+| `./declarations`, `./declarations/*`, `./internal/config-plugin`                  | tooling | the host declarations and the config plugin's internals (Expo apps: `@astryxdesign/react-native-expo`)                                       |
+| `./package.json`                                                                  | tooling | the package manifest                                                                                                                         |
+| `./host`                                                                          | host    | the plumbing the components and the capabilities share with core                                                                             |
+| `./internal`, `./contract`                                                        | tooling | internals; no compatibility promise                                                                                                          |
+| reference                                                                         |         | the native platform's objects, views, result vocabulary and capabilities: [platform/README.md](platform/README.md)                           |

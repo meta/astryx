@@ -104,9 +104,10 @@
         "status": {
           "enum": [
             "shipped",
-            "reserved"
+            "reserved",
+            "core"
           ],
-          "description": "`shipped` (default): the capability has native sources, a podspec subspec, a Gradle source set and an entry. `reserved`: the name is taken for a later release \u2014 the declaration declares nothing, the plugin, the Podfile helper and the Gradle module accept the name and link nothing, the package exports an empty entry, and the embedder's tables list its component names so a project runtime cannot claim them."
+          "description": "`shipped` (default): the capability has native sources, a podspec subspec, a Gradle source set and an entry. `reserved`: the name is taken for a later release \u2014 the declaration declares nothing, the plugin, the Podfile helper and the Gradle module accept the name and link nothing, the package exports an empty entry, and the embedder's tables list its component names so a project runtime cannot claim them. `core`: the native half of library components, linked with core in every app \u2014 its sources stay in their folders (ios/<capability>/, android/src/<capability>/) and build into core's subspec, Gradle module and Swift target; the declaration declares nothing (core's declaration carries what they need); its entry and linkState('<capability>') stay; the plugin, the Podfile helper and the Gradle module accept the name and link nothing more."
         },
         "reserved": {
           "type": "object",

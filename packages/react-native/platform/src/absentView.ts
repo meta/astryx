@@ -14,6 +14,15 @@ import type {AstryxCapabilityName} from './capabilities';
 import {capabilityLinkState} from './capabilityLink';
 import {fail, type AstryxFailure, type AstryxViewReason} from './result';
 
+/**
+ * The capabilities linked with core in every app (declarations `status: "core"`): one of them unlinked means the app's
+ * native code predates the installed package, so the message asks for a native rebuild, not an opt-in.
+ */
+const LINKED_WITH_CORE: ReadonlySet<string> = new Set([
+  'controls',
+  'navigation',
+]);
+
 /** The failure an absent view reports: `not-linked` (with the opt-in named) when the app left its capability out, else `no-native-view`. */
 export function absentViewFailure<R extends string>(
   what: string,
@@ -25,7 +34,9 @@ export function absentViewFailure<R extends string>(
   ) {
     return fail<R | AstryxViewReason>(
       'not-linked',
-      `The app did not opt the ${capability} capability in (capabilities: ["${capability}"] in the config plugin, or the Podfile helper and the Gradle property); the ${what} needs it`,
+      LINKED_WITH_CORE.has(capability)
+        ? `The app's native code predates the installed package: the ${capability} capability is part of core, so reinstall the native dependencies and rebuild the native app (a package older than this one links it with capabilities: ["${capability}"] in the config plugin, or the Podfile helper and the Gradle property); the ${what} needs it`
+        : `The app did not opt the ${capability} capability in (capabilities: ["${capability}"] in the config plugin, or the Podfile helper and the Gradle property); the ${what} needs it`,
     );
   }
   return fail<R | AstryxViewReason>(

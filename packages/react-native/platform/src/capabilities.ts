@@ -165,8 +165,8 @@ export interface ControlsCapabilityModule {
 }
 
 /**
- * `navigation`: the library's navigator host views (declarations/navigation.json): the iOS stack host now, the tab
- * names held for a later lane. Its native code links where the app lists it (`linkState('navigation')`); its entry
+ * `navigation`: the library's navigator host views (declarations/navigation.json): the stack and tab hosts. Its native
+ * code is part of core, linked in every app (`linkState('navigation')` stays the probe); its entry
  * (platform/src/navigation) is internal — the library's navigators reach it through `/host` and the library's router owns
  * the `/navigation` path — so `capability('navigation')` answers null.
  */

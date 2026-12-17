@@ -26,7 +26,6 @@
 #import "AstryxPlatformRegistry.h"
 #import "AstryxShellConfiguration.h"
 #import "AstryxShellLaunch.h"
-#import "AstryxStaticHermes.h"
 #import "AstryxStatusBarForwarding.h"
 
 @class RCTHost;
@@ -45,6 +44,18 @@ static NSArray<NSURL *> *AstryxSceneDelegateURLs(NSSet<UIOpenURLContext *> *_Nul
 // The opted-in launch link's appearance (cold and warm) is AstryxAppearance's (a binary with getRunOverride has it).
 const NSInteger AstryxSceneDelegateRevision = 1;
 
+namespace {
+NSMutableArray<void (^)(void *)> *gRuntimeInitializers;
+
+/** A copy of the runtime initializers added so far, in order. */
+NSArray<void (^)(void *)> *AstryxRuntimeInitializers()
+{
+  @synchronized(AstryxSceneDelegate.class) {
+    return gRuntimeInitializers ? [gRuntimeInitializers copy] : @[];
+  }
+}
+} // namespace
+
 /** React Native's factory delegate, forwarding its two decisions to the scene delegate (the override points). */
 @interface AstryxReactNativeFactoryDelegate : RCTDefaultReactNativeFactoryDelegate
 @property (nonatomic, weak) AstryxSceneDelegate *owner;
@@ -62,11 +73,11 @@ const NSInteger AstryxSceneDelegateRevision = 1;
   return [self.owner createRootViewController];
 }
 
-// The app runtime, before React Native loads main.jsbundle: a Release build's Static Hermes framework part runs here
-// (AstryxStaticHermes.h; inert in Debug and in builds without one).
+// The app runtime, before React Native loads the app's bundle: the app's own runtime initializers run here
+// (+[AstryxSceneDelegate addRuntimeInitializer:]).
 - (void)host:(RCTHost *)host didInitializeRuntime:(facebook::jsi::Runtime &)runtime
 {
-  AstryxStaticHermesEvaluate(runtime);
+  for (void (^initializer)(void *) in AstryxRuntimeInitializers()) initializer(&runtime);
 }
 
 @end
@@ -74,6 +85,15 @@ const NSInteger AstryxSceneDelegateRevision = 1;
 @implementation AstryxSceneDelegate {
   AstryxReactNativeFactoryDelegate *_factoryDelegate;
   RCTReactNativeFactory *_factory;
+}
+
++ (void)addRuntimeInitializer:(void (^)(void *runtime))initializer
+{
+  if (initializer == nil) return;
+  @synchronized(AstryxSceneDelegate.class) {
+    if (gRuntimeInitializers == nil) gRuntimeInitializers = [NSMutableArray array];
+    [gRuntimeInitializers addObject:[initializer copy]];
+  }
 }
 
 + (void)load

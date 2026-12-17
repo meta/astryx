@@ -358,10 +358,10 @@ function normalizeShell(raw, {profiles = [], capabilities, options} = {}) {
   if (!isObject(raw)) fail(`astryx.shell must be an object; the least the generator needs:\n${MINIMAL_SHELL}`);
   // The shape first (manifest.schema.json): an unknown key lists the allowed ones, a wrong type names the key.
   // A plugin option written under the shell by mistake, before the schema's unknown-key rule names it blindly: React
-  // Native's core choice is `astryx.ios.prebuiltCore` (the plugin's; the generated Podfile carries it as `prebuilt_core:`,
-  // whatever the helper's default is — the message names the key and the value given, not a default).
-  if (isObject(raw) && isObject(raw.ios) && raw.ios.prebuiltCore !== undefined) fail(`astryx.shell.ios.prebuiltCore is not a shell key: set astryx.ios.prebuiltCore (the config plugin's option, beside astryx.capabilities); the generated Podfile then carries \`prebuilt_core: ${raw.ios.prebuiltCore === true ? 'true' : 'false'}\``);
-  if (isObject(raw) && isObject(raw.ios) && raw.ios.hermes !== undefined) fail(`astryx.shell.ios.hermes is not a shell key: set astryx.ios.hermes (the config plugin's option, beside astryx.capabilities); the generated Podfile then carries \`hermes: :${raw.ios.hermes === 'stock' ? 'stock' : 'tuned'}\` when it is "stock"`);
+  // Native's core choice is `astryx.ios.prebuiltCore` (the plugin's; the generated Podfile carries it as its own
+  // astryx_react_native_core line — the message names the key and the value given).
+  if (isObject(raw) && isObject(raw.ios) && raw.ios.prebuiltCore !== undefined) fail(`astryx.shell.ios.prebuiltCore is not a shell key: set astryx.ios.prebuiltCore (the config plugin's option, beside astryx.capabilities); the generated Podfile then carries \`astryx_react_native_core(prebuilt: ${raw.ios.prebuiltCore === true ? 'true' : 'false'})\``);
+  if (isObject(raw) && isObject(raw.ios) && raw.ios.hermes !== undefined) fail('astryx.shell.ios.hermes is not a shell key, and the package no longer changes the JavaScript engine: remove it');
   const [problem] = validate(SCHEMA, raw, 'astryx.shell');
   if (problem) fail(problem.message);
   unknownKeys(raw, SHELL_KEYS, 'astryx.shell');

@@ -5,8 +5,6 @@
   "main": "index.js",
   "astryx": {
     "capabilities": [
-      "navigation",
-      "controls",
       "photos"
     ],
     "permissions": {
