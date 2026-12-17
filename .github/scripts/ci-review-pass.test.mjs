@@ -564,6 +564,45 @@ describe('an owner approval starts the full suites (Cindy, 2026-12-16: "for desi
     expect(await passes([ownerApproval('designer1', 'h1')], passed)).toBe(true);
   });
 
+  it("starts a run the per-author caps held again in full at an owner approval, never at the review app's", async () => {
+    // The caps held the run: test reports its held name, and the deferral
+    // step did not run.
+    const heldJobs = [
+      {
+        name: 'test (held by the heavy-suite cap)',
+        steps: [{name: 'Heavy CI deferred', conclusion: 'skipped'}],
+      },
+    ];
+    const start = async reviews => {
+      const pr = pull(1, 'h1');
+      const stub = stubGithub({
+        pulls: [pr],
+        runs: [ciRun(10, 'h1')],
+        jobs: {10: heldJobs},
+        statuses: {h1: passed},
+        reviews: {1: reviews},
+      });
+      const said = await turn.startHeavy({
+        ...REVIEW,
+        designOwners: ['designer1'],
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pr,
+      });
+      return [stub.calls.reRunWorkflow, said];
+    };
+    for (const login of ['owner1', 'designer1']) {
+      const [reruns, said] = await start([ownerApproval(login, 'h1')]);
+      expect(reruns, login).toEqual([10]);
+      expect(said, login).toMatch(/started run 10 again in full/);
+    }
+    // The review app's approval leaves a held run to a later head or the
+    // pre-merge re-run (FR16).
+    const [reruns] = await start([appApproval('h1')]);
+    expect(reruns).toEqual([]);
+  });
+
   it("keeps the review app's verdict behind the spec gate, and ignores anyone else", async () => {
     expect(await passes([appApproval('h1')], specPending)).toBe(false);
     expect(await passes([appApproval('h1')], passed)).toBe(true);

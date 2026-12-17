@@ -38,6 +38,18 @@ export const CI_WORKFLOW = 'ci.yml';
 /** The step every required check runs when its run deferred the heavy suites. */
 export const DEFERRED_STEP = 'Heavy CI deferred';
 
+/** The name `test` reports under when the per-author caps held its run. */
+export const HELD_TEST = 'test (held by the heavy-suite cap)';
+
+/**
+ * Whether the per-author caps (spec:AST-030 FR16) held a run's heavy suites:
+ * its `test` job reports under the held name.
+ * @param {Array<{name?: string}>} jobs
+ */
+export function held(jobs) {
+  return jobs.some(job => job.name === HELD_TEST);
+}
+
 /**
  * The oldest deferred run the heavy turn starts again. A re-run replays the
  * run's own merge commit, so an older run merges the head with a main that has
@@ -376,6 +388,7 @@ export function reviewAppOn(value) {
  *   designOwners?: string[],
  *   reviewApp?: string,
  *   onReason?: (text: string) => void,
+ *   onOwnerApproval?: () => void,
  * }} input
  */
 export async function heavyReviewPasses({
@@ -387,6 +400,7 @@ export async function heavyReviewPasses({
   designOwners = [],
   reviewApp = '',
   onReason = () => {},
+  onOwnerApproval = () => {},
 }) {
   const sha = pull.head.sha;
   const {data: statuses} = await github.rest.repos.listCommitStatusesForRef({
@@ -463,6 +477,7 @@ export async function heavyReviewPasses({
   // the spec gate.
   if (approvals.codeApprovedBy === 'owner' || approvals.designApproved) {
     onReason('an engineering or design owner approved this head');
+    onOwnerApproval();
     return true;
   }
   if (!reviewDecision.readSpecGate(statuses).satisfied) {
@@ -508,6 +523,7 @@ export async function startHeavy({
 }) {
   const sha = pull.head.sha;
   const at = `#${pull.number} at ${sha.slice(0, 8)}`;
+  let ownerApproved = false;
   if (
     !(await heavyReviewPasses({
       github,
@@ -517,6 +533,7 @@ export async function startHeavy({
       engOwners,
       designOwners,
       reviewApp,
+      onOwnerApproval: () => (ownerApproved = true),
     }))
   )
     return `${at}: review has not passed`;
@@ -548,7 +565,11 @@ export async function startHeavy({
     filter: 'latest',
     per_page: 100,
   });
-  if (!deferred(jobs)) return `${at}: run ${run.id} ran its heavy suites`;
+  // An owner's approval also starts a run the per-author caps held: the caps
+  // exempt a head an owner approved, so its re-run runs every suite.
+  const ownerStartsHeld = ownerApproved && held(jobs);
+  if (!deferred(jobs) && !ownerStartsHeld)
+    return `${at}: run ${run.id} ran its heavy suites`;
   await github.rest.actions.reRunWorkflow({owner, repo, run_id: run.id});
   return `${at}: started run ${run.id} again in full`;
 }
