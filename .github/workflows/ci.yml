@@ -1226,31 +1226,34 @@ jobs:
   # build passed and every browser leg passed, or the build's scope found no
   # browser contract to run. A skipped or cancelled leg otherwise fails it.
   docsite-test:
+    name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'docsite-test (waiting for the ci:run label)' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'docsite-test (CI is full)' || needs.room.outputs.superseded == 'true' && 'docsite-test (superseded head)' || needs.heavy-ci.outputs.deferred == 'true' && 'docsite-test (waiting for review)' || 'docsite-test' }}
     needs: [room, admission, heavy-ci, docsite-build, docsite-browser]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && !startsWith(github.base_ref, 'release/v') && !cancelled()) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     # contents and pull-requests read the pull request's head.
     permissions:
+      # actions: write lets a superseded run cancel itself.
+      actions: write
       contents: read
       pull-requests: read
+    env:
+      # Why this run reports no `docsite-test` check, or empty when it runs its suites.
+      WITHHELD: "${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'Waiting for a maintainer''s ci:run label: an outside contributor''s pull request runs CI once a maintainer adds it (spec:AST-030 FR17).' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'CI is full: re-run all jobs or push later. The run found no room under the CI ceiling.' || needs.room.outputs.superseded == 'true' && 'Superseded head: a newer run of this pull request is for another head. The newest run reports this check.' || needs.heavy-ci.outputs.deferred == 'true' && 'Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20).' || '' }}"
     steps:
-      - name: Require a branch in this repository or the ci:run label
-        if: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) }}
+      # A run that does not run its suites reports this job under another
+      # name (see the job's name), so the required check waits as expected
+      # instead of failing or passing (spec:AST-030 FR7).
+      - name: Say why this run does not report the check
+        if: env.WITHHELD != ''
         run: |
-          echo "::error::Waiting for a maintainer's ci:run label: an outside contributor's pull request runs CI once a maintainer adds it (spec:AST-030 FR17)."
-          exit 1
-
-      - name: Stop when CI is full
-        if: needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true'
-        run: |
-          echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
-          exit 1
+          echo "::notice title=Not run::$WITHHELD"
+          echo "$WITHHELD" >> "$GITHUB_STEP_SUMMARY"
 
       # The head can move after room's look, and a re-run of only the failed
       # jobs keeps that look, so this check reads the head again as it reports.
       - name: Check out the superseded-runs action
         id: checkout
-        if: github.event_name == 'pull_request'
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -1261,7 +1264,7 @@ jobs:
 
       - name: Check out the superseded-runs action (second try)
         id: checkout_again
-        if: (github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped')
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -1271,45 +1274,56 @@ jobs:
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
-        if: (github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success')
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Check the pull request's head
         id: head
-        if: github.event_name == 'pull_request'
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         uses: ./.superseded-runs/.github/actions/superseded-runs
 
+      # A later push superseded this head while the run ran (a re-run of failed
+      # jobs keeps room's earlier look). The run stops as cancelled, never
+      # failed: the run for the current head reports this check.
       - name: Stop for a superseded head
-        if: needs.room.outputs.superseded == 'true' || steps.head.outputs.superseded == 'true'
+        if: env.WITHHELD == '' && steps.head.outputs.superseded == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
+          echo "::notice title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
+          if gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"; then
+            # The cancel ends this job as cancelled; wait for it to land.
+            for _ in $(seq 1 60); do sleep 5; done
+          fi
+          echo "::error title=Superseded head::The run could not cancel itself, so this check fails for a superseded head."
           exit 1
 
       # No package or docsite code changed (spec:AST-030 FR2): nothing here
       # has work, so the check passes at once and says why. This is its own
       # success, never the deferral path below.
       - name: 'Not affected: no package or docsite changes'
-        if: needs.docsite-build.outputs.docs_only == 'true'
+        if: env.WITHHELD == '' && (needs.docsite-build.outputs.docs_only == 'true')
         run: |
           echo "::notice title=Not affected::Not affected: no package or docsite changes: this change touches only documentation, records or release notes, so there is nothing to build or test."
           echo "Not affected: no package or docsite changes. This change touches only documentation, records or release notes, so there is nothing to build or test." >> "$GITHUB_STEP_SUMMARY"
 
-      # A push defers the heavy suites until review passes (spec:AST-030 FR20): the
-      # required check fails with the reason, never passes as skipped.
+      # A push defers the heavy suites until review passes (spec:AST-030 FR20).
+      # The job reports under its waiting name, and this notice is the
+      # deferral the heavy turn and the PR report read.
       - name: Heavy CI deferred
         if: needs.heavy-ci.outputs.deferred == 'true'
         run: |
-          echo "::error::Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20)."
-          exit 1
+          echo "::notice title=Heavy CI deferred::Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20)."
 
       - name: 'Lab-only: Lab tests + Storybook build'
-        if: needs.docsite-build.outputs.lab_only == 'true'
+        if: env.WITHHELD == '' && (needs.docsite-build.outputs.lab_only == 'true')
         run: |
           echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. This job's work is not required for a change only to the Lab package (spec:AST-030 FR26)."
 
       - name: Require the docsite build and its browser contracts
+        if: env.WITHHELD == ''
         env:
           BUILD_RESULT: ${{ needs.docsite-build.result }}
           BROWSER: ${{ needs.docsite-build.outputs.browser }}
@@ -1322,6 +1336,7 @@ jobs:
           else
             [ "$BROWSER" = false ] && [ "$BROWSER_RESULT" = skipped ] || exit 1
           fi
+
 
   # Tests run as two parallel lanes joined by `test` below.
   #
@@ -2827,6 +2842,7 @@ jobs:
   # report (each skips its own work outside its scope), so this join projects
   # their combined result without creating another surface lane.
   test:
+    name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'test (waiting for the ci:run label)' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'test (CI is full)' || needs.room.outputs.superseded == 'true' && 'test (superseded head)' || needs.heavy-ci.outputs.deferred == 'true' && 'test (waiting for review)' || 'test' }}
     needs:
       [
         room,
@@ -2855,28 +2871,28 @@ jobs:
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && always() && !cancelled()) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     permissions:
+      # actions: write lets a superseded run cancel itself.
+      actions: write
       contents: read
       pull-requests: read
+    env:
+      # Why this run reports no `test` check, or empty when it runs its suites.
+      WITHHELD: "${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'Waiting for a maintainer''s ci:run label: an outside contributor''s pull request runs CI once a maintainer adds it (spec:AST-030 FR17).' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'CI is full: re-run all jobs or push later. The run found no room under the CI ceiling.' || needs.room.outputs.superseded == 'true' && 'Superseded head: a newer run of this pull request is for another head. The newest run reports this check.' || needs.heavy-ci.outputs.deferred == 'true' && 'Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20).' || '' }}"
     steps:
-      - name: Require a branch in this repository or the ci:run label
-        if: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) }}
+      # A run that does not run its suites reports this job under another
+      # name (see the job's name), so the required check waits as expected
+      # instead of failing or passing (spec:AST-030 FR7).
+      - name: Say why this run does not report the check
+        if: env.WITHHELD != ''
         run: |
-          echo "::error::Waiting for a maintainer's ci:run label: an outside contributor's pull request runs CI once a maintainer adds it (spec:AST-030 FR17)."
-          exit 1
-      # This job decides its own scope (no separate scope job): the step
-      # reads the PR's file list and the base's trusted classifier, and
-      # everything is in scope when it cannot decide.
-      - name: Stop when CI is full
-        if: needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true'
-        run: |
-          echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
-          exit 1
+          echo "::notice title=Not run::$WITHHELD"
+          echo "$WITHHELD" >> "$GITHUB_STEP_SUMMARY"
 
       # The head can move after room's look, and a re-run of only the failed
       # jobs keeps that look, so this check reads the head again as it reports.
       - name: Check out the superseded-runs action
         id: checkout
-        if: github.event_name == 'pull_request'
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -2887,7 +2903,7 @@ jobs:
 
       - name: Check out the superseded-runs action (second try)
         id: checkout_again
-        if: (github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped')
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -2897,20 +2913,30 @@ jobs:
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
-        if: (github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success')
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Check the pull request's head
         id: head
-        if: github.event_name == 'pull_request'
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         uses: ./.superseded-runs/.github/actions/superseded-runs
 
+      # A later push superseded this head while the run ran (a re-run of failed
+      # jobs keeps room's earlier look). The run stops as cancelled, never
+      # failed: the run for the current head reports this check.
       - name: Stop for a superseded head
-        if: needs.room.outputs.superseded == 'true' || steps.head.outputs.superseded == 'true'
+        if: env.WITHHELD == '' && steps.head.outputs.superseded == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
+          echo "::notice title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
+          if gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"; then
+            # The cancel ends this job as cancelled; wait for it to land.
+            for _ in $(seq 1 60); do sleep 5; done
+          fi
+          echo "::error title=Superseded head::The run could not cancel itself, so this check fails for a superseded head."
           exit 1
 
       # The PR report says why the heavy checks did not run. Recorded here,
@@ -2929,15 +2955,16 @@ jobs:
           path: heavy-ci-deferred.json
           retention-days: 7
 
-      # A push defers the heavy suites until review passes (spec:AST-030 FR20): the
-      # required check fails with the reason, never passes as skipped.
+      # A push defers the heavy suites until review passes (spec:AST-030 FR20).
+      # The job reports under its waiting name, and this notice is the
+      # deferral the heavy turn and the PR report read.
       - name: Heavy CI deferred
         if: needs.heavy-ci.outputs.deferred == 'true'
         run: |
-          echo "::error::Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20)."
-          exit 1
+          echo "::notice title=Heavy CI deferred::Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20)."
 
       - name: Check out the scope action
+        if: env.WITHHELD == ''
         id: checkout_2
         uses: actions/checkout@v7
         timeout-minutes: 5
@@ -2949,7 +2976,7 @@ jobs:
 
       - name: Check out the scope action (second try)
         id: checkout_2_again
-        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        if: env.WITHHELD == '' && (steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped')
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -2959,12 +2986,13 @@ jobs:
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
-        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        if: env.WITHHELD == '' && (steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success')
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Decide this job's scope
+        if: env.WITHHELD == ''
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
 
@@ -2972,13 +3000,13 @@ jobs:
       # has work, so the check passes at once and says why. This is its own
       # success, never the deferral path below.
       - name: 'Not affected: no package or docsite changes'
-        if: steps.scope.outputs.docs_only == 'true'
+        if: env.WITHHELD == '' && (steps.scope.outputs.docs_only == 'true')
         run: |
           echo "::notice title=Not affected::Not affected: no package or docsite changes: this change touches only documentation, records or release notes, so there is nothing to build or test."
           echo "Not affected: no package or docsite changes. This change touches only documentation, records or release notes, so there is nothing to build or test." >> "$GITHUB_STEP_SUMMARY"
 
       - name: 'Lab-only: Lab tests + Storybook build'
-        if: steps.scope.outputs.lab_only == 'true'
+        if: env.WITHHELD == '' && (steps.scope.outputs.lab_only == 'true')
         run: |
           echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. The test owners ran the Lab package's tests and the source-reading guard tests (spec:AST-030 FR26)."
 
@@ -2988,20 +3016,20 @@ jobs:
       # plan's check, which fails test-node, is the check that gates it.
       - name: Check out the repository
         id: checkout_3
-        if: steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'
+        if: env.WITHHELD == '' && (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true')
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Check out the repository (second try)
         id: checkout_3_again
-        if: (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        if: env.WITHHELD == '' && ((steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped')
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
-        if: (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
+        if: env.WITHHELD == '' && ((steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success')
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
@@ -3012,7 +3040,7 @@ jobs:
       # included (spec:AST-030 FR12); pr-visual's step summary names each one.
       # A main-side read it could not make blocks nothing.
       - name: Fail on the pull request's own screenshot changes
-        if: needs.pr-visual.outputs.visual_blocks == 'true'
+        if: env.WITHHELD == '' && (needs.pr-visual.outputs.visual_blocks == 'true')
         env:
           REASON: ${{ needs.pr-visual.outputs.visual_block_reason }}
         run: |
@@ -3027,7 +3055,7 @@ jobs:
       # or its decision step crashed) is the pull request's own incomplete run
       # while the base turns blocking on (spec:AST-030 FR12).
       - name: Fail when pr-visual ran but never decided
-        if: github.event_name == 'pull_request' && (needs.pr-visual.result == 'cancelled' || needs.pr-visual.result == 'failure') && needs.pr-visual.outputs.visual_block_reason == ''
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request' && (needs.pr-visual.result == 'cancelled' || needs.pr-visual.result == 'failure') && needs.pr-visual.outputs.visual_block_reason == '')
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -3054,7 +3082,7 @@ jobs:
           echo "pr-visual ended ($VISUAL_JOB) before it decided; blocking is off, so this reports only."
 
       - name: Fail on new Effects
-        if: github.event_name == 'pull_request' && needs.no-new-effects.result != 'success'
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request' && needs.no-new-effects.result != 'success')
         env:
           RESULT: ${{ needs.no-new-effects.result }}
         run: |
@@ -3066,7 +3094,7 @@ jobs:
       # (documentation, records or tooling only, or an interaction check), and
       # a skip passes here; a failure or a cancel fails the join.
       - name: Fail on removed or newly required API without a [breaking] Changeset
-        if: github.event_name == 'pull_request' && needs.breaking-changeset.result != 'success' && needs.breaking-changeset.result != 'skipped'
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request' && needs.breaking-changeset.result != 'success' && needs.breaking-changeset.result != 'skipped')
         env:
           RESULT: ${{ needs.breaking-changeset.result }}
         run: |
@@ -3074,7 +3102,7 @@ jobs:
           exit 1
 
       - name: Require expected test-owner outcomes
-        if: steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'
+        if: env.WITHHELD == '' && (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true')
         env:
           RELEASE_BUMP: ${{ steps.scope.outputs.release_bump }}
           RELEASE_BUMP_RESULT: ${{ needs.release-bump.result }}
@@ -3101,6 +3129,7 @@ jobs:
           A11Y_DEPENDENT_AUDITS_PLAN_RESULT: ${{ needs.a11y-dependent-audits-plan.result }}
           A11Y_DEPENDENT_AUDITS_COUNT: ${{ needs.a11y-dependent-audits-plan.outputs.count }}
         run: node .github/scripts/ci-test-join.mjs
+
 
   # Build the packages and Storybook, and analyze components (parallel with
   # test). Uploads the storybook preview and analysis artifacts for downstream
@@ -3996,30 +4025,34 @@ jobs:
   # gate passes. A skipped build-storybook job (a draft) skips this gate too;
   # a fork pull request without `ci:run` still reports here.
   build:
+    name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'build (waiting for the ci:run label)' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'build (CI is full)' || needs.room.outputs.superseded == 'true' && 'build (superseded head)' || needs.heavy-ci.outputs.deferred == 'true' && 'build (waiting for review)' || 'build' }}
     needs: [room, admission, heavy-ci, build-storybook, typecheck]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && !cancelled() && (needs.build-storybook.result != 'skipped' || needs.room.outputs.full == 'true' || needs.room.outputs.superseded == 'true' || needs.heavy-ci.outputs.deferred == 'true' || github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')))) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     # contents and pull-requests read the pull request's head.
     permissions:
+      # actions: write lets a superseded run cancel itself.
+      actions: write
       contents: read
       pull-requests: read
+    env:
+      # Why this run reports no `build` check, or empty when it runs its suites.
+      WITHHELD: "${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'Waiting for a maintainer''s ci:run label: an outside contributor''s pull request runs CI once a maintainer adds it (spec:AST-030 FR17).' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'CI is full: re-run all jobs or push later. The run found no room under the CI ceiling.' || needs.room.outputs.superseded == 'true' && 'Superseded head: a newer run of this pull request is for another head. The newest run reports this check.' || needs.heavy-ci.outputs.deferred == 'true' && 'Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20).' || '' }}"
     steps:
-      - name: Require a branch in this repository or the ci:run label
-        if: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) }}
+      # A run that does not run its suites reports this job under another
+      # name (see the job's name), so the required check waits as expected
+      # instead of failing or passing (spec:AST-030 FR7).
+      - name: Say why this run does not report the check
+        if: env.WITHHELD != ''
         run: |
-          echo "::error::Waiting for a maintainer's ci:run label: an outside contributor's pull request runs CI once a maintainer adds it (spec:AST-030 FR17)."
-          exit 1
-      - name: Stop when CI is full
-        if: needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true'
-        run: |
-          echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
-          exit 1
+          echo "::notice title=Not run::$WITHHELD"
+          echo "$WITHHELD" >> "$GITHUB_STEP_SUMMARY"
 
       # The head can move after room's look, and a re-run of only the failed
       # jobs keeps that look, so this check reads the head again as it reports.
       - name: Check out the superseded-runs action
         id: checkout
-        if: github.event_name == 'pull_request'
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -4030,7 +4063,7 @@ jobs:
 
       - name: Check out the superseded-runs action (second try)
         id: checkout_again
-        if: (github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped')
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -4040,50 +4073,62 @@ jobs:
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
-        if: (github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success')
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Check the pull request's head
         id: head
-        if: github.event_name == 'pull_request'
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         uses: ./.superseded-runs/.github/actions/superseded-runs
 
+      # A later push superseded this head while the run ran (a re-run of failed
+      # jobs keeps room's earlier look). The run stops as cancelled, never
+      # failed: the run for the current head reports this check.
       - name: Stop for a superseded head
-        if: needs.room.outputs.superseded == 'true' || steps.head.outputs.superseded == 'true'
+        if: env.WITHHELD == '' && steps.head.outputs.superseded == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
+          echo "::notice title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
+          if gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"; then
+            # The cancel ends this job as cancelled; wait for it to land.
+            for _ in $(seq 1 60); do sleep 5; done
+          fi
+          echo "::error title=Superseded head::The run could not cancel itself, so this check fails for a superseded head."
           exit 1
 
       # No package or docsite code changed (spec:AST-030 FR2): nothing here
       # has work, so the check passes at once and says why. This is its own
       # success, never the deferral path below.
       - name: 'Not affected: no package or docsite changes'
-        if: needs.build-storybook.outputs.docs_only == 'true'
+        if: env.WITHHELD == '' && (needs.build-storybook.outputs.docs_only == 'true')
         run: |
           echo "::notice title=Not affected::Not affected: no package or docsite changes: this change touches only documentation, records or release notes, so there is nothing to build or test."
           echo "Not affected: no package or docsite changes. This change touches only documentation, records or release notes, so there is nothing to build or test." >> "$GITHUB_STEP_SUMMARY"
 
-      # A push defers the heavy suites until review passes (spec:AST-030 FR20): the
-      # required check fails with the reason, never passes as skipped.
+      # A push defers the heavy suites until review passes (spec:AST-030 FR20).
+      # The job reports under its waiting name, and this notice is the
+      # deferral the heavy turn and the PR report read.
       - name: Heavy CI deferred
         if: needs.heavy-ci.outputs.deferred == 'true'
         run: |
-          echo "::error::Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20)."
-          exit 1
+          echo "::notice title=Heavy CI deferred::Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20)."
 
       - name: 'Lab-only: Lab tests + Storybook build'
-        if: needs.build-storybook.outputs.lab_only == 'true'
+        if: env.WITHHELD == '' && (needs.build-storybook.outputs.lab_only == 'true')
         run: |
           echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. The Storybook build job built the packages and typechecked Lab and its stories (spec:AST-030 FR26)."
 
       - name: Assert parallel builds succeeded
+        if: env.WITHHELD == ''
         run: |
           echo "build-storybook: ${{ needs.build-storybook.result }}"
           echo "typecheck:       ${{ needs.typecheck.result }}"
           [ "${{ needs.build-storybook.result }}" = "success" ] || exit 1
           [ "${{ needs.typecheck.result }}" = "success" ] || exit 1
+
 
   # A pull request that removes public API or makes a prop required needs a [breaking]
   # Changeset naming the package (scripts/release/changeset-coverage.mjs

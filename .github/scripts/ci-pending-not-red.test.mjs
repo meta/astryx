@@ -1,0 +1,243 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file ci-pending-not-red.test.mjs
+ * @input ci.yml and lint.yml, and the heavy turn's deferral reader
+ * @output Tests that a required context never fails, and never passes, for a
+ *   run that did not run its suites: a fork waiting for its ci:run label, a
+ *   full CI, a superseded head and a deferred push report under another
+ *   name and end without a failing step, so the required context stays
+ *   expected; a run that runs its suites reports the required name, and a
+ *   suite that failed still fails it (spec:AST-030 FR7, FR16, FR17, FR20)
+ * @position Workflow contract test, beside ci-heavy-deferral.test.mjs
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+import {describe, expect, it} from 'vitest';
+import yaml from 'yaml';
+
+import {deferred} from './lib/heavy-turn.mjs';
+
+const read = name =>
+  yaml.parse(
+    fs.readFileSync(
+      path.resolve(import.meta.dirname, '../workflows', name),
+      'utf8',
+    ),
+  );
+const ci = read('ci.yml');
+const lint = read('lint.yml');
+
+/** The required contexts and the workflow job that reports each one. */
+const REQUIRED = [
+  ['build', ci.jobs.build],
+  ['test', ci.jobs.test],
+  ['docsite-test', ci.jobs['docsite-test']],
+  ['lint', lint.jobs.lint],
+];
+
+function github({fork = false, labels = []} = {}) {
+  return {
+    event_name: 'pull_request',
+    repository: 'meta/astryx',
+    run_attempt: '1',
+    base_ref: 'main',
+    head_ref: 'fix/thing',
+    run_id: '1',
+    event: {
+      action: 'synchronize',
+      pull_request: {
+        draft: false,
+        head: {
+          sha: 'abc',
+          repo: {full_name: fork ? 'someone/astryx' : 'meta/astryx'},
+        },
+        labels: labels.map(name => ({name})),
+      },
+    },
+  };
+}
+
+/**
+ * An expression's value as Actions computes it. `needs` maps a job id to
+ * `{result, outputs}`; a missing job succeeded with no outputs.
+ */
+function value(expression, {github, needs = {}, env = {}, steps = {}}) {
+  const source = String(expression)
+    .replace(/^\$\{\{\s*|\s*\}\}$/g, '')
+    .replace(/\.labels\.\*\.name/g, '.labels.map(l => l.name)')
+    .replace(/needs\.([a-z][a-z0-9-]*)/g, 'needs["$1"]');
+  const all = new Proxy(needs, {
+    get: (target, key) => target[key] ?? {result: 'success', outputs: {}},
+  });
+  const stepsProxy = new Proxy(steps, {
+    get: (target, key) =>
+      target[key] ?? {outcome: 'success', conclusion: 'success', outputs: {}},
+  });
+  return Function(
+    'github',
+    'needs',
+    'env',
+    'steps',
+    'always',
+    'cancelled',
+    'success',
+    'failure',
+    'startsWith',
+    'endsWith',
+    'contains',
+    `return (${source});`,
+  )(
+    github,
+    all,
+    env,
+    stepsProxy,
+    () => true,
+    () => false,
+    () => Object.values(needs).every(need => need.result === 'success'),
+    () => Object.values(needs).some(need => need.result === 'failure'),
+    (text, prefix) => String(text ?? '').startsWith(prefix),
+    (text, suffix) => String(text ?? '').endsWith(suffix),
+    (list, item) => [].concat(list ?? []).includes(item),
+  );
+}
+
+/** A value that may be a plain string or one `${{ }}` expression. */
+function resolve(text, context) {
+  const raw = String(text ?? '');
+  return /^\$\{\{[\s\S]*\}\}$/.test(raw.trim()) ? value(raw.trim(), context) : raw;
+}
+
+/** The job's own env, resolved. */
+function jobEnv(job, context) {
+  return Object.fromEntries(
+    Object.entries(job.env ?? {}).map(([key, text]) => [
+      key,
+      String(resolve(text, context) ?? ''),
+    ]),
+  );
+}
+
+/** The steps that run for the context, in order. */
+function runningSteps(job, context) {
+  const env = jobEnv(job, context);
+  return job.steps.filter(step => {
+    if (step.if == null) return true;
+    const condition = String(step.if);
+    const hasStatus = /\b(always|cancelled|failure|success)\(\)/.test(condition);
+    return Boolean(value(condition, {...context, env})) || (hasStatus && false);
+  });
+}
+
+/** Every need the job names, succeeded, with these results and outputs. */
+function needsFor(job, overrides = {}) {
+  return Object.fromEntries(
+    [job.needs ?? []]
+      .flat()
+      .map(id => [id, overrides[id] ?? {result: 'success', outputs: {}}]),
+  );
+}
+
+const NOT_RUN = {
+  'a fork waiting for its ci:run label': {
+    github: github({fork: true}),
+    needs: {
+      room: {result: 'skipped', outputs: {}},
+      admission: {result: 'skipped', outputs: {}},
+      'heavy-ci': {result: 'skipped', outputs: {}},
+    },
+  },
+  'a full CI at room': {
+    github: github(),
+    needs: {room: {result: 'success', outputs: {full: 'true'}}},
+  },
+  'a full CI at admission': {
+    github: github(),
+    needs: {admission: {result: 'success', outputs: {full: 'true'}}},
+  },
+  "room's superseded head": {
+    github: github(),
+    needs: {room: {result: 'success', outputs: {superseded: 'true'}}},
+  },
+  'a deferred push': {
+    github: github(),
+    needs: {'heavy-ci': {result: 'success', outputs: {deferred: 'true'}}},
+  },
+};
+
+describe('required contexts for a run that did not run its suites (Cindy, 2026-12-16)', () => {
+  for (const [context, job] of REQUIRED) {
+    for (const [why, setup] of Object.entries(NOT_RUN)) {
+      if (context === 'lint' && why !== 'a fork waiting for its ci:run label')
+        continue;
+      it(`${context}: ${why} reports under another name and runs no step that fails`, () => {
+        const input = {github: setup.github, needs: needsFor(job, setup.needs)};
+        const name = String(resolve(job.name ?? context, input));
+        expect(name).not.toBe(context);
+        expect(name.startsWith(`${context} (`)).toBe(true);
+        const failing = runningSteps(job, input).filter(step =>
+          /\bexit 1\b/.test(String(step.run ?? '')),
+        );
+        expect(failing.map(step => step.name)).toEqual([]);
+        // Nor does it run the join that would read the suites.
+        const names = runningSteps(job, input).map(step => step.name);
+        expect(names).not.toContain('Assert parallel builds succeeded');
+        expect(names).not.toContain('Require expected test-owner outcomes');
+        expect(names).not.toContain('Require the docsite build and its browser contracts');
+      });
+    }
+
+    it(`${context}: a run that runs its suites reports the required name`, () => {
+      const input = {
+        github: github(),
+        needs: needsFor(job, {
+          'heavy-ci': {result: 'success', outputs: {deferred: 'false'}},
+        }),
+      };
+      expect(resolve(job.name ?? context, input)).toBe(context);
+    });
+  }
+
+  it.each([
+    ['build', 'build-storybook', 'Assert parallel builds succeeded'],
+    ['test', 'test-ui', 'Require expected test-owner outcomes'],
+    ['docsite-test', 'docsite-build', 'Require the docsite build and its browser contracts'],
+  ])('%s: a suite that failed still fails the required context', (context, suite, join) => {
+    const job = ci.jobs[context];
+    const input = {
+      github: github(),
+      needs: needsFor(job, {
+        'heavy-ci': {result: 'success', outputs: {deferred: 'false'}},
+        [suite]: {result: 'failure', outputs: {}},
+      }),
+    };
+    expect(resolve(job.name ?? context, input)).toBe(context);
+    // The join reads each suite's result and fails on a failed one.
+    expect(runningSteps(job, input).map(step => step.name)).toContain(join);
+  });
+
+  it('cancels, never fails, a run whose head a later push superseded while it ran', () => {
+    for (const [context, job] of REQUIRED.slice(0, 3)) {
+      const step = job.steps.find(item => item.name === 'Stop for a superseded head');
+      expect(step, context).toBeDefined();
+      expect(String(step.if), context).toContain("steps.head.outputs.superseded == 'true'");
+      expect(step.run, context).toContain('gh run cancel');
+      expect(job.permissions?.actions, context).toBe('write');
+    }
+  });
+
+  it("reads a deferred run from its notice step, which succeeds", () => {
+    const jobs = [
+      {
+        steps: [
+          {name: 'Require a branch in this repository or the ci:run label', conclusion: 'skipped'},
+          {name: 'Heavy CI deferred', conclusion: 'success'},
+        ],
+      },
+    ];
+    expect(deferred(jobs)).toBe(true);
+    expect(deferred([{steps: [{name: 'Heavy CI deferred', conclusion: 'skipped'}]}])).toBe(false);
+  });
+});
