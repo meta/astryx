@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 2,
+  "version": "0.7.28",
+  "branch": "release/v0.7.28",
+  "cutSha": "445c3d8351580c72e106ee52d18b75f4cd286421",
+  "changesets": [
+    {
+      "path": ".changeset/core-internal-text-direction.md",
+      "sha256": "1f3c404642dd86d4580860f735c9878f7edd67925fa638087794065f7f5a8943",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Internal: Core adds an internal entry through which Charts reaches the direction helper for a label's own text. Lint allows the entry in Core, Lab and Charts. Apps import nothing new.",
+      "contributors": [
+        "marie-lucas"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/date-inputs-invalid-value-no-crash.md",
+      "sha256": "54e94ef9e623a95c06a4258d5e43bb8cbdf8b0f745cf8594dbc0218075d173e2",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "DateInput and DateTimeInput: a `value` whose date does not exist, such as `2026-02-30T14:30` or `2026-13-01`, no longer throws and blanks the page in the popover and native presentations, and in DateInput's bottom sheet. The field shows it as no value, the same as `undefined`, in every presentation, so DateTimeInput's bottom sheet, which showed only the time of such a value, now shows no time either. A date-time whose date exists and whose time does not parse still shows its date and no time.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/date-range-input-invalid-value-no-crash.md",
+      "sha256": "4a2f9e5b30d2a2ceeb6a8d14ad3d96a5fba04b86c4528096773b32fb1e592a7a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "DateRangeInput, DateInput and DateTimeInput: a range `start` or `end`, `min` or `max` that is a date string naming no real day, such as `2026-02-30`, no longer throws during render or when a picker opens. DateRangeInput shows such a range as no range, the same as `null`, and every field reads such a bound as no bound, in every presentation and calendar. A missing or non-string end or bound keeps today's behavior.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/reset-color-scheme-docs.md",
+      "sha256": "05e86b26af49ba3067b33903283e5570e6b20133a02c943986f6f095279149d8",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The Tailwind recipe for an existing app shows the two `color-scheme` lines it needs, because `reset.css` makes the page follow the OS light or dark setting. The `AGENTS.md` block and the Core README point to them.",
+      "contributors": [
+        "nynexman4464"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-row-xstyle-doc.md",
+      "sha256": "9469844f57cf39277f5b916176f3dd2eb1ceced21aad940dbfc6c0be2038f76a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "TableRow's docs list its `xstyle` prop beside `children` and `isHeaderRow`: a list of StyleX styles applied after the Table's row styles, in English and Chinese, so `astryx component TableRow` and the docsite name it.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-selection-toolbar-count-doc.md",
+      "sha256": "e141602e893ef2a7a79baf75691363b75e2756b167dc5b294d27c8909a76cd36",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "TableSelectionToolbar's docs say that the default count text, \"{count} selected\", comes from the localized catalog and formats the count for the locale, so `renderSelectionLabel` is for domain-specific copy, not for localization.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tokenizer-max-entries-no-popup.md",
+      "sha256": "85218aa634502e3c3c0ae32007f7ae2bb6415faacc2487d6c3e2b13ee6110fb2",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Tokenizer: once `maxEntries` is reached, text typed into the field no longer opens a popup that reads \"No results found\" while more choices match, and no \"Create\" entry is offered. The popup stays closed until an entry is removed.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/typescript-fix-project-pm.md",
+      "sha256": "790946a57b785f791a7ccdda3b381ceb86a6742eb1a7c9dd93dce2143e20dbac",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "The doc type check, the prop-drift check (including its note for a TypeScript older than 4.8) and the `experimental icon new-set` receipt now name the TypeScript install with the project's package manager, as doctor's core-props check already does, and name no command when lockfiles of several package managers sit together and nothing in the project picks one. The icon set docs write that step as a package-manager step, so they show it with the reader's package manager like other docs.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    }
+  ]
+}
