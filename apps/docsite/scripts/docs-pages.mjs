@@ -363,6 +363,7 @@ const VISUALIZATION_LINK_LABELS = new Map([
   ['visualization/references', 'Token reference'],
   ['visualization/references/chart-categorical-colors', 'Categorical colors'],
   ['visualization/references/chart-sequential-colors', 'Sequential colors'],
+  ['visualization/references/chart-semantic-colors', 'Semantic colors'],
   ['visualization/references/chart-diverging-colors', 'Diverging colors'],
   ['visualization/chart-styling/chart-color-guidance', 'Styling'],
   [
@@ -471,7 +472,7 @@ export function visualizationStylingLinks(text) {
       `the [Build a themed Recharts bar chart example](${STYLING_IMPLEMENTATION}#style-a-recharts-chart-with-theme-tokens-build-a-themed-recharts-bar-chart)`,
     )
     .replace(
-      /\b(categorical|sequential|diverging) colors: \[\w+ colors\]\((\/docs\/visualization-chart-styling\?tab=tokens#\1)\)/g,
+      /\b(categorical|sequential|semantic|diverging) colors: \[\w+ colors\]\((\/docs\/visualization-chart-styling\?tab=tokens#\1)\)/g,
       '[$1 colors]($2)',
     )
     .replace(
