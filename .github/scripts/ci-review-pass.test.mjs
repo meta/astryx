@@ -524,6 +524,55 @@ describe('starting the heavy suites', () => {
   });
 });
 
+describe('an owner approval starts the full suites (Cindy, 2026-12-16: "for design and eng owner reviews, you can always run full CI without exception")', () => {
+  const ownerApproval = (login, sha, submittedAt = AFTER) => ({
+    user: {login, type: 'User'},
+    commit_id: sha,
+    state: 'APPROVED',
+    submitted_at: submittedAt,
+  });
+  // A head whose spec gate has not decided: no spec status yet.
+  const specPending = [{context: 'review-required', state: 'pending'}];
+  const passes = async (reviews, statuses) => {
+    const pr = pull(1, 'h1');
+    const stub = stubGithub({
+      pulls: [pr],
+      statuses: {h1: statuses},
+      reviews: {1: reviews},
+    });
+    return turn.heavyReviewPasses({
+      ...REVIEW,
+      designOwners: ['designer1'],
+      ...stub,
+      owner: 'o',
+      repo: 'r',
+      pull: pr,
+    });
+  };
+
+  it("starts them at an engineering owner's approval, whatever the spec gate", async () => {
+    expect(await passes([ownerApproval('owner1', 'h1')], specPending)).toBe(
+      true,
+    );
+    expect(await passes([ownerApproval('owner1', 'h1')], passed)).toBe(true);
+  });
+
+  it("starts them at a design owner's approval, whatever the spec gate", async () => {
+    expect(await passes([ownerApproval('designer1', 'h1')], specPending)).toBe(
+      true,
+    );
+    expect(await passes([ownerApproval('designer1', 'h1')], passed)).toBe(true);
+  });
+
+  it("keeps the review app's verdict behind the spec gate, and ignores anyone else", async () => {
+    expect(await passes([appApproval('h1')], specPending)).toBe(false);
+    expect(await passes([appApproval('h1')], passed)).toBe(true);
+    expect(await passes([ownerApproval('someone', 'h1')], passed)).toBe(false);
+    // An owner's approval of an older head starts nothing at this one.
+    expect(await passes([ownerApproval('owner1', 'h0')], passed)).toBe(false);
+  });
+});
+
 describe('reviews GitHub re-binds to a new head', () => {
   // [heavy turn, merge gate] for a write-access author's pull request.
   const both = async (reviews, extra = {}) => {

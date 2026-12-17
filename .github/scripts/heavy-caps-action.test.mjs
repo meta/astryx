@@ -66,6 +66,8 @@ async function check({
   attempt = '1',
   triggeringActor = 'author',
   engowners = ENGOWNERS,
+  designowners = '@designer-one\n',
+  reviews = [],
   labelers = {},
   permissions = {},
 } = {}) {
@@ -77,6 +79,7 @@ async function check({
       if (name === 'reason') messages.held.push(value);
     },
     setFailed: message => messages.failed.push(message),
+    info: () => {},
     warning: message => messages.warning.push(message),
     notice: message => messages.notice.push(message),
   };
@@ -107,13 +110,20 @@ async function check({
           if (permission instanceof Error) throw permission;
           return {data: {permission: permission ?? 'none'}};
         },
-        // The roster is read from the base commit only.
+        // The rosters are read from the base commit only.
         getContent: async ({path: file, ref}) => {
-          if (file !== '.github/ENGOWNERS' || ref !== 'base-sha')
+          const roster = {
+            '.github/ENGOWNERS': engowners,
+            '.github/DESIGNOWNERS': designowners,
+          }[file];
+          if (roster === undefined || ref !== 'base-sha')
             throw new Error(`unexpected read ${file}@${ref}`);
-          if (engowners instanceof Error) throw engowners;
-          return {data: {content: Buffer.from(engowners).toString('base64')}};
+          if (roster instanceof Error) throw roster;
+          return {data: {content: Buffer.from(roster).toString('base64')}};
         },
+      },
+      pulls: {
+        listReviews: async () => ({data: reviews}),
       },
       actions: {
         // Today's ci.yml runs on a branch name, from any repository.
@@ -353,6 +363,54 @@ describe('per-author caps on heavy suites (spec:AST-030 FR16)', () => {
     });
     expect(unread.held).toEqual([]);
     expect(unread.warning[0]).toContain('running the heavy suite');
+  });
+
+  it('never holds a head an engineering or design owner approved (Cindy, 2026-12-16)', async () => {
+    const crowded = {open: [...older15(), me], runs: runsOn(120)};
+    const approval = (login, sha = 'head-sha') => ({
+      user: {login},
+      commit_id: sha,
+      state: 'APPROVED',
+    });
+    const context = pullRequestContext({
+      head: {ref: 'fix/a', repo: {full_name: 'author/r'}, sha: 'head-sha'},
+    });
+    for (const login of ['owner-one', 'designer-one']) {
+      expect(
+        (await check({...crowded, context, reviews: [approval(login)]})).held,
+        login,
+      ).toEqual([]);
+    }
+    // Anyone else's approval, or an owner's approval of an older head, holds.
+    expect(
+      (await check({...crowded, context, reviews: [approval('someone')]})).held,
+    ).toEqual([QUEUED]);
+    expect(
+      (
+        await check({
+          ...crowded,
+          context,
+          reviews: [approval('owner-one', 'older-sha')],
+        })
+      ).held,
+    ).toEqual([QUEUED]);
+    // An owner who later asked for changes no longer exempts the head.
+    expect(
+      (
+        await check({
+          ...crowded,
+          context,
+          reviews: [
+            approval('owner-one'),
+            {
+              user: {login: 'owner-one'},
+              commit_id: 'head-sha',
+              state: 'CHANGES_REQUESTED',
+            },
+          ],
+        })
+      ).held,
+    ).toEqual([QUEUED]);
   });
 
   it('exempts bots and does not count the run deciding', async () => {

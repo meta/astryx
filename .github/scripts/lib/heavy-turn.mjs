@@ -9,9 +9,10 @@
  *
  * A pull-request push runs only the fast checks in its run's first attempt
  * and defers the heavy suites (the `heavy-ci` job). They run at a head that
- * passes the heavy turn (`heavyReviewPasses`): the spec half of the review
- * gate passes, and an engineering owner or the review app approved that exact
- * head. The app's approval counts for a write-access author and for a fork a
+ * passes the heavy turn (`heavyReviewPasses`): an engineering or design owner
+ * approved that exact head, or the spec half of the review gate passes and
+ * the review app approved it. The app's approval counts for a write-access
+ * author and for a fork a
  * maintainer admitted with `ci:run`. In React Native lab, a write-access author
  * who is not an engineering owner needs an engineering owner's approval to
  * start them, as only it clears that author's gate there, unless a maintainer
@@ -352,10 +353,11 @@ export function reviewAppOn(value) {
 /**
  * Whether a pull request's head may start its heavy suites (the heavy turn
  * only, spec:AST-030 FR20 and DEC-32). It clears no gate: merging still reads
- * `review-required`. The spec half of the review gate passes at the head, and a
- * review of that exact head approves the code: an engineering owner, or the
- * review app's latest verdict when the author has write access or the pull
- * request comes from a fork a maintainer admitted with `ci:run`. In React
+ * `review-required`. An engineering or design owner's approval of that exact
+ * head passes it whatever the spec gate says. Otherwise the spec half of the
+ * review gate passes at the head, and the review app's latest verdict
+ * approves it, when the author has write access or the pull request comes
+ * from a fork a maintainer admitted with `ci:run`. In React
  * Native lab a write-access author who is not an engineering owner needs an
  * engineering owner's approval, unless a maintainer admitted the fork.
  * The workflow
@@ -372,6 +374,7 @@ export function reviewAppOn(value) {
  *     user?: {login?: string},
  *   },
  *   engOwners: string[],
+ *   designOwners?: string[],
  *   reviewApp?: string,
  *   onReason?: (text: string) => void,
  * }} input
@@ -382,6 +385,7 @@ export async function heavyReviewPasses({
   repo,
   pull,
   engOwners,
+  designOwners = [],
   reviewApp = '',
   onReason = () => {},
 }) {
@@ -392,10 +396,6 @@ export async function heavyReviewPasses({
     ref: sha,
     per_page: 100,
   });
-  if (!reviewDecision.readSpecGate(statuses).satisfied) {
-    onReason('the spec gate is not satisfied at this head');
-    return false;
-  }
   const author = pull.user?.login?.toLowerCase() ?? '';
   const reviews = (
     await github.paginate(github.rest.pulls.listReviews, {
@@ -449,16 +449,28 @@ export async function heavyReviewPasses({
     repo,
     sha,
   });
-  const approved = reviewDecision.resolveReviewApprovals({
+  const approvals = reviewDecision.resolveReviewApprovals({
     reviews,
     headSha: sha,
     headPushedAt,
     engOwners,
-    designOwners: [],
+    designOwners,
     reviewApp: app,
     authorHasWrite: appCounts,
     engineeringOwnerOnly,
-  }).codeApproved;
+  });
+  // An engineering or design owner's approval of this head starts the full
+  // suites whatever the spec gate says. The review app's verdict waits for
+  // the spec gate.
+  if (approvals.codeApprovedBy === 'owner' || approvals.designApproved) {
+    onReason('an engineering or design owner approved this head');
+    return true;
+  }
+  if (!reviewDecision.readSpecGate(statuses).satisfied) {
+    onReason('the spec gate is not satisfied at this head');
+    return false;
+  }
+  const approved = approvals.codeApproved;
   const appVerdict = engineeringOwnerOnly
     ? "the review app's verdict does not count in React Native lab for this author"
     : `the review app's verdict ${appCounts ? 'counts' : 'does not count'} for this author`;
@@ -482,6 +494,7 @@ export async function heavyReviewPasses({
  *   repo: string,
  *   pull: {number: number, base?: {ref?: string}, head: {sha: string}, user?: {login?: string}},
  *   engOwners: string[],
+ *   designOwners?: string[],
  *   reviewApp?: string,
  * }} input
  */
@@ -491,6 +504,7 @@ export async function startHeavy({
   repo,
   pull,
   engOwners,
+  designOwners = [],
   reviewApp = '',
 }) {
   const sha = pull.head.sha;
@@ -502,6 +516,7 @@ export async function startHeavy({
       repo,
       pull,
       engOwners,
+      designOwners,
       reviewApp,
     }))
   )

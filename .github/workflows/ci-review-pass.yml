@@ -84,6 +84,7 @@ jobs:
         env:
           HEAVY_MODULE: ${{ github.workspace }}/.heavy-turn/.github/scripts/lib/heavy-turn.mjs
           ENG_OWNERS: ${{ vars.ENGOWNERS }}
+          DESIGN_OWNERS: ${{ vars.DESIGNOWNERS }}
           REVIEW_APP: ${{ vars.REVIEW_APP }}
         with:
           retries: 3
@@ -99,6 +100,7 @@ jobs:
                     ...context.repo,
                     pull,
                     engOwners: turn.ownerHandles(process.env.ENG_OWNERS),
+                    designOwners: turn.ownerHandles(process.env.DESIGN_OWNERS),
                     reviewApp: process.env.REVIEW_APP,
                   }),
                 );

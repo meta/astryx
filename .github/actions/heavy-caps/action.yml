@@ -13,7 +13,9 @@
 #   login also held to its five oldest pull requests and forty runs a day.
 # - An engineering owner (.github/ENGOWNERS, read from the base commit), a
 #   re-run someone starts (merge-guard's pre-merge restart) and a bot are
-#   exempt; a lookup that fails runs the suite. The review-pass run, which
+#   exempt; a lookup that fails runs the suite. So is a head an engineering
+#   or design owner (.github/DESIGNOWNERS) approved: every owner review can
+#   run full CI. The review-pass run, which
 #   ci-review-pass.yml starts with the workflow token, is held like a first
 #   run.
 # - So is a pull request labelled `release-critical` (spec:AST-030 DEC-30),
@@ -147,6 +149,40 @@ runs:
               .flatMap(line => line.match(/@[\w-]+/g) ?? [])
               .map(handle => handle.slice(1).toLowerCase());
             if (owners.includes(login.toLowerCase())) return;
+
+            // An engineering or design owner's approval of this exact head runs
+            // its heavy suites whatever the caps say: every owner review can
+            // run full CI. Each reviewer's latest verdict on the head counts.
+            // A lookup that fails grants nothing, and the caps apply.
+            try {
+              const {data: design} = await github.rest.repos.getContent({
+                ...context.repo, path: '.github/DESIGNOWNERS', ref: pr.base.sha,
+              });
+              const designOwners = Buffer.from(design.content, 'base64').toString('utf8')
+                .split('\n').map(line => line.replace(/#.*/, ''))
+                .flatMap(line => line.match(/@[\w-]+/g) ?? [])
+                .map(handle => handle.slice(1).toLowerCase());
+              const {data: reviews} = await github.rest.pulls.listReviews({
+                ...context.repo, pull_number: pr.number, per_page: 100,
+              });
+              const latest = new Map();
+              for (const review of reviews) {
+                const reviewer = review.user?.login?.toLowerCase();
+                if (!reviewer || review.commit_id !== pr.head?.sha) continue;
+                if (!['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(review.state)) continue;
+                latest.set(reviewer, review.state);
+              }
+              const ownerApproved = [...latest].some(
+                ([reviewer, state]) =>
+                  state === 'APPROVED' && (owners.includes(reviewer) || designOwners.includes(reviewer)),
+              );
+              if (ownerApproved) {
+                core.info('An engineering or design owner approved this head: the per-author caps do not hold it.');
+                return;
+              }
+            } catch (error) {
+              core.info(`Could not read the owners' reviews of this head (${error.message}); the per-author caps apply.`);
+            }
 
             for (const limit of limits) {
               const held = await limit();

@@ -859,6 +859,7 @@ jobs:
           HEAVY_MODULE: ${{ github.workspace }}/.test-scope/.github/scripts/lib/heavy-turn.mjs
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           ENG_OWNERS: ${{ vars.ENGOWNERS }}
+          DESIGN_OWNERS: ${{ vars.DESIGNOWNERS }}
           REVIEW_APP: ${{ vars.REVIEW_APP }}
         with:
           script: |
@@ -877,6 +878,7 @@ jobs:
               // a roster file existed keeps that older base sha.
               const roster = path => turn.baseRoster({github, ...context.repo, ref: pull.base.ref, path});
               const engOwnersText = fork ? await roster('.github/ENGOWNERS') : process.env.ENG_OWNERS;
+              const designOwnersText = fork ? await roster('.github/DESIGNOWNERS') : process.env.DESIGN_OWNERS;
               const reviewApp = fork ? await roster('.github/REVIEW_APP') : process.env.REVIEW_APP;
               let status = null;
               let reason = 'not read';
@@ -894,6 +896,7 @@ jobs:
                   ...context.repo,
                   pull: context.payload.pull_request,
                   engOwners: turn.ownerHandles(engOwnersText),
+                  designOwners: turn.ownerHandles(designOwnersText),
                   reviewApp,
                   onReason: text => (reason = text),
                 }));

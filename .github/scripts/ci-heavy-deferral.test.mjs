@@ -366,6 +366,7 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
       reviewApp: 'astracat-bot[bot]',
     });
     expect(rosterReads.sort()).toEqual([
+      '.github/DESIGNOWNERS',
       '.github/ENGOWNERS',
       '.github/REVIEW_APP',
     ]);
