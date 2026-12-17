@@ -3,8 +3,8 @@
 
 /**
  * @file NavigationSelectionWeight.a11y.chromium.spec.ts
- * @input Stock navigation and segmented-control examples in both color modes
- * @output Weight and muted accent assertions for the rendered states
+ * @input SideNav and TopNav in both modes; Segmented Control in light mode
+ * @output Selection weights and rendered navigation fill and text contrast
  * @position Regression test for shared selection weights and fills
  */
 
@@ -15,7 +15,34 @@ import {
   serveStorybook,
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
-import {contrastRatio} from '../../theme/contrast';
+import {compositeOver, contrastRatio} from '../../theme/contrast';
+import {parseColor, type RGBA} from '../../utils/color';
+
+function paintedSelectionFill(fill: string, backgrounds: string[]): RGBA {
+  const selected = parseColor(fill);
+  if (!selected) {
+    throw new Error(`Cannot resolve selection fill: ${fill}`);
+  }
+  if (selected.a === 1) {
+    return selected;
+  }
+  const layers: RGBA[] = [];
+  for (const background of backgrounds) {
+    const layer = parseColor(background);
+    if (!layer) {
+      throw new Error(`Cannot resolve selection backdrop: ${background}`);
+    }
+    if (layer.a === 1) {
+      const backdrop = layers.reduceRight(
+        (painted, overlay) => compositeOver(overlay, painted),
+        layer,
+      );
+      return compositeOver(selected, backdrop);
+    }
+    layers.push(layer);
+  }
+  throw new Error('Expected an opaque backdrop in the navigation story');
+}
 
 const examples = [
   {
@@ -73,16 +100,32 @@ for (const {story, role, selected, unselected} of examples) {
       } else {
         await expect(current).toHaveAttribute('aria-current', 'page');
         await expect(other).not.toHaveAttribute('aria-current', 'page');
-        const {mutedAccent, ink} = await current.evaluate(element => {
-          const swatch = document.createElement('span');
-          swatch.hidden = true;
-          swatch.style.backgroundColor = 'var(--color-accent-muted)';
-          element.append(swatch);
-          const mutedAccent = getComputedStyle(swatch).backgroundColor;
-          swatch.remove();
-          return {mutedAccent, ink: getComputedStyle(element).color};
-        });
-        expect(contrastRatio(ink, mutedAccent)).toBeGreaterThanOrEqual(4.5);
+        const {mutedAccent, ink, backgrounds} = await current.evaluate(
+          element => {
+            const swatch = document.createElement('span');
+            swatch.hidden = true;
+            swatch.style.backgroundColor = 'var(--color-accent-muted)';
+            element.append(swatch);
+            const mutedAccent = getComputedStyle(swatch).backgroundColor;
+            swatch.remove();
+            const backgrounds: string[] = [];
+            for (
+              let parent = element.parentElement;
+              parent;
+              parent = parent.parentElement
+            ) {
+              backgrounds.push(getComputedStyle(parent).backgroundColor);
+            }
+            return {
+              mutedAccent,
+              ink: getComputedStyle(element).color,
+              backgrounds,
+            };
+          },
+        );
+        expect(
+          contrastRatio(ink, paintedSelectionFill(mutedAccent, backgrounds)),
+        ).toBeGreaterThanOrEqual(4.5);
         await expect(current).toHaveCSS('background-color', mutedAccent);
         await expect(other).not.toHaveCSS('background-color', mutedAccent);
         await current.hover();
