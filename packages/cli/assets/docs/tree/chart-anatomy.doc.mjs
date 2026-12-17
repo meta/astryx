@@ -201,7 +201,7 @@ export const docs = {
             ],
             [
               'Color ramps',
-              'Show a legend when using sequential ramps on a single series. See **how to use sequential colors** (see "Sequential" under "Color sets" in {@link generic:chart-color-guidance}) and **how to use diverging colors** (see "Diverging" under "Color sets" in {@link generic:chart-color-guidance}).',
+              'Show a legend when using sequential or diverging ramps on a single series. See **how to use sequential colors** (see "Sequential" under "Color sets" in {@link generic:chart-color-guidance}) and **how to use diverging colors** (see "Diverging" under "Color sets" in {@link generic:chart-color-guidance}).',
             ],
           ],
         },
