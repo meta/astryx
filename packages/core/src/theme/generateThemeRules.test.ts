@@ -86,6 +86,80 @@ describe('focus outline tokens', () => {
   });
 });
 
+// Core's defaults give the current Pagination page the accent pair. A theme
+// that writes --color-neutral, in its tokens, in an adaptation or on the
+// pagination-item target, keeps its neutral fill and primary text.
+describe("a theme's own current Pagination page", () => {
+  it('writes the copies on the component, not on the theme root', () => {
+    const {component} = generateThemeCSS(
+      defineTheme({
+        name: 'card-colors',
+        tokens: {'--color-neutral': '#2D241B10'},
+      }),
+    );
+    const root = component.slice(
+      component.indexOf(':scope {'),
+      component.indexOf('}', component.indexOf(':scope {')),
+    );
+    expect(root).not.toContain('--_pagination-current');
+    expect(component).toMatch(
+      /\.astryx-pagination-item \{\s*--_pagination-current-fill: var\(--color-neutral\);\s*--_pagination-current-text: var\(--color-text-primary\);/,
+    );
+  });
+
+  it('copies a token an adaptation writes under its condition', () => {
+    const themed = defineTheme({
+      name: 'more-contrast',
+      adaptations: {
+        rules: [
+          {
+            when: {contrast: 'more'},
+            value: {tokens: {'--color-neutral': '#0000001F'}},
+          },
+        ],
+      },
+    });
+    const css = generateAdaptationCSS(themed).component;
+    const block = css.slice(css.indexOf('@media (prefers-contrast: more)'));
+    expect(block).toMatch(
+      /\.astryx-pagination-item \{\s*--_pagination-current-fill: var\(--color-neutral\);\s*--_pagination-current-text: var\(--color-text-primary\);/,
+    );
+  });
+
+  it('copies --color-neutral written on the pagination-item target', () => {
+    const {component} = generateThemeCSS(
+      defineTheme({
+        name: 'item-neutral',
+        components: {
+          'pagination-item': {selected: {'--color-neutral': '#0000001F'}},
+        },
+      }),
+    );
+    expect(component).toMatch(
+      /\.astryx-pagination-item \{\s*--_pagination-current-fill: var\(--color-neutral\);\s*--_pagination-current-text: var\(--color-text-primary\);/,
+    );
+  });
+
+  it('gives the current page the neutral pair on a media surface', () => {
+    const {component} = generateThemeCSS(
+      defineTheme({name: 'core-like', tokens: {'--color-accent': '#0064E0'}}),
+    );
+    const dark = component.slice(
+      component.indexOf('[data-astryx-media="dark"] {'),
+    );
+    expect(dark.slice(0, dark.indexOf('}'))).toMatch(
+      /--_pagination-current-fill: var\(--color-neutral\);\s*--_pagination-current-text: var\(--color-text-primary\);/,
+    );
+  });
+
+  it('leaves the current page to Core when the theme writes no neutral', () => {
+    const {component} = generateThemeCSS(
+      defineTheme({name: 'bare', tokens: {'--color-accent': '#0064E0'}}),
+    );
+    expect(component).not.toContain('.astryx-pagination-item {');
+  });
+});
+
 describe('generateThemeRules', () => {
   const theme = defineTheme(defaultInput);
   const rules = generateThemeRules(theme);

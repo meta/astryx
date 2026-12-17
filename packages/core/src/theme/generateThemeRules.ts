@@ -75,6 +75,7 @@ import {withoutUnsetComponents} from './mergeComponents';
 import {PRESS_BELIEVED_SELECTOR} from '../privateAttributes/press';
 import {ROOT_SCHEME_UNNAMED, rootSchemeIs} from '../privateAttributes/scheme';
 import {mediaDarkPageIs} from '../privateAttributes/mediaDarkPage';
+import {themeColorsSelector} from '../privateAttributes/themeColors';
 import {darkPageSides} from './invertedSurfaceSide';
 
 /**
@@ -974,6 +975,65 @@ function tokenBlock(
   const hasEntries =
     tokenEntries.length > 0 || Object.keys(source.localTokens ?? {}).length > 0;
   return hasEntries ? `  ${rootSelector} {\n${declarations}\n  }` : null;
+}
+
+/**
+ * Private component variables a theme sets when it writes a public token.
+ * Core's defaults give the current Pagination page the accent pair. A theme
+ * that writes --color-neutral keeps its neutral fill and primary text. Each
+ * copy sits on the component's own target, so it reads the token where the
+ * component renders.
+ */
+const TARGET_TOKEN_COPIES: ReadonlyArray<
+  readonly [token: string, target: string, copy: string, value: string]
+> = [
+  [
+    '--color-neutral',
+    'astryx-pagination-item',
+    '--_pagination-current-fill',
+    'var(--color-neutral)',
+  ],
+  [
+    '--color-neutral',
+    'astryx-pagination-item',
+    '--_pagination-current-text',
+    'var(--color-text-primary)',
+  ],
+];
+
+/** Whether a component block, at any depth, writes a custom property. */
+function blockWrites(block: unknown, name: string): boolean {
+  if (block === null || typeof block !== 'object' || Array.isArray(block)) {
+    return false;
+  }
+  return Object.entries(block).some(
+    ([key, value]) => key === name || blockWrites(value, name),
+  );
+}
+
+/**
+ * The copy rules for the tokens a rule source writes: in its tokens, or on
+ * the copy's own target. The root theme and each adaptation rule add their
+ * own, so a token written only under a condition is copied under that
+ * condition.
+ */
+function targetTokenCopyRules(source: ThemeRuleSource): string[] {
+  const byTarget = new Map<string, string[]>();
+  for (const [token, target, copy, value] of TARGET_TOKEN_COPIES) {
+    const component = target.replace(/^astryx-/, '');
+    if (
+      token in source.tokens ||
+      blockWrites(source.components?.[component], token)
+    ) {
+      byTarget.set(target, [
+        ...(byTarget.get(target) ?? []),
+        `    ${copy}: ${value};`,
+      ]);
+    }
+  }
+  return [...byTarget].map(
+    ([target, lines]) => `  .${target} {\n${lines.join('\n')}\n  }`,
+  );
 }
 
 /** `components.button["variant:secondary"]`-style location for a rule. */
@@ -2581,6 +2641,16 @@ function overlappingRuleBlocks(
 }
 
 /**
+ * A media surface collapses the accent to its on-color, which the current
+ * Pagination page's default on-accent text would then sit on. Each surface
+ * gives the current page the neutral pair instead.
+ */
+const MEDIA_SURFACE_COPIES: ReadonlyArray<[string, string]> = [
+  ['--_pagination-current-fill', 'var(--color-neutral)'],
+  ['--_pagination-current-text', 'var(--color-text-primary)'],
+];
+
+/**
  * Generate CSS for on-media token and component overrides.
  *
  * Emitted in an unbounded @scope (no `to` limit) so the rules can reach
@@ -2654,6 +2724,7 @@ export function generateOnMediaCSS(
     const own: [string, string][] = [
       ...Object.entries(onMedia.tokens),
       ...statusRoleDefaults,
+      ...MEDIA_SURFACE_COPIES,
     ];
     const replayed = withRootAliases(
       withoutDeclarationCycles(
@@ -3063,15 +3134,24 @@ export function generateOnMediaCSS(
     }
   }
 
+  const rootCopies = targetTokenCopyRules(theme);
   if (
     parts.length === 0 &&
     adaptationMediaRoleBlocks.length === 0 &&
-    adaptationSurfaceSizeBlocks.length === 0
+    adaptationSurfaceSizeBlocks.length === 0 &&
+    rootCopies.length === 0
   ) {
     return '';
   }
 
   const blocks: string[] = [];
+  if (rootCopies.length > 0) {
+    // Bounded at a Theme that sets colors, which reads its own. A nested Theme
+    // that sets none reads this theme's colors, so the copies reach into it.
+    blocks.push(
+      `@scope (${scopeSelector}) to (${themeColorsSelector()}) {\n${rootCopies.join('\n\n')}\n}`,
+    );
+  }
   if (parts.length > 0) {
     const inner = parts.join('\n\n');
     blocks.push(
@@ -3137,6 +3217,7 @@ function generateAdaptationRuleRules(
   if (tokens !== null) {
     parts.push(tokens);
   }
+  parts.push(...targetTokenCopyRules(rule));
 
   if (rule.components) {
     // An adaptation's color-mode blocks follow a flipped surface's
