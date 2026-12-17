@@ -924,7 +924,7 @@
     "packages/cli/clients/cli/lib/mcp-server.test.mjs": 2.6,
     "packages/cli/clients/cli/lib/mcp-tools.test.mjs": 1.9,
     "packages/cli/clients/cli/lib/parse-error-format.test.mjs": 1.5,
-    "packages/cli/clients/cli/lib/resolve-theme.test.mjs": 10.6,
+    "packages/cli/api/component/_theme.test.mjs": 10.6,
     "packages/cli/clients/cli/lib/stray-option.test.mjs": 0.5,
     "packages/cli/clients/cli/lib/unknown-command.test.mjs": 1.7,
     "packages/cli/clients/cli/refusals-name-a-run.test.mjs": 2.2,
