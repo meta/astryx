@@ -10,7 +10,7 @@
 import React from 'react';
 import {Text} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
-import {absentViewFailure} from './absentView';
+import {LINKED_WITH_CORE, absentViewFailure} from './absentView';
 import {
   resetPlatformForTesting,
   setPlatformInfoModuleForTesting,
@@ -221,4 +221,26 @@ test('CameraView keeps the simulated viewfinder when the camera capability is no
   setPlatformInfoModuleForTesting(binary(['camera']));
   mount(<CameraView onError={linked} />);
   expect(linked).not.toHaveBeenCalled();
+});
+
+test('the core-linked list is the declarations with status "core"', () => {
+  const fs = require('node:fs') as typeof import('node:fs');
+  const path = require('node:path') as typeof import('node:path');
+  const dir = path.join(__dirname, '..', 'declarations');
+  const core = fs
+    .readdirSync(dir)
+    .filter(
+      name =>
+        name.endsWith('.json') &&
+        !['schema.json', 'index.json', 'core.json'].includes(name),
+    )
+    .filter(
+      name =>
+        JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')).status ===
+        'core',
+    )
+    .map(name => name.slice(0, -'.json'.length))
+    .sort();
+  expect([...LINKED_WITH_CORE].sort()).toEqual(core);
+  expect(core.length).toBeGreaterThan(0);
 });

@@ -148,9 +148,6 @@ shared icon names under FR17.
   - The package's manifests declare no permission. The generated native
     project carries every permission the app needs (FR4).
 
-  FR3 gap: the native controls and the navigation hosts link only when an app
-  opts in a `controls` or a `navigation` capability.
-
 - **FR4 — Native code lives in the platform layer.**
   - The library layer contains no native code, and the package has no
     runtime dependency beyond `react`, `react-native`, and the Astryx packages

@@ -10,7 +10,7 @@
 //     "privacy": {"displaysAvailableBytes": true},
 //     "web": {"privateHardening": true},
 //     "android": {"fontScaleInPlace": false, "cleartextPolicy": true, "imagePipeline": true},
-//     "ios": {"prebuiltCore": false, "hermes": "tuned"},
+//     "ios": {"prebuiltCore": false},
 //     "extensions": ["@acme/astryx-ext-barometer", "./extensions/thermo"]
 //   }]
 //

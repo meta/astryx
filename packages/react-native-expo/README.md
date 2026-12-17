@@ -15,10 +15,7 @@ Install both from the `canary` tag: `latest` is a placeholder until the first st
 {
   "expo": {
     "plugins": [
-      [
-        "@astryxdesign/react-native-expo",
-        {"capabilities": ["navigation", "controls"]}
-      ]
+      ["@astryxdesign/react-native-expo", {"capabilities": ["camera"]}]
     ]
   }
 }
@@ -27,13 +24,13 @@ Install both from the `canary` tag: `latest` is a placeholder until the first st
 Then `npx expo prebuild` and build as usual. The setup, what prebuild writes, the launch steps and the options:
 [docs/expo.md](docs/expo.md).
 
-| What prebuild writes                                                                                | Where                                                                                                                                                    |
-| --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the listed capabilities' native code opted in, and their host declarations                          | the Podfile helper line (or Swift Package Manager products), the Gradle property, Info.plist, the privacy manifest, AndroidManifest                      |
-| `astryx.shell` (package.json) applied to Expo's project                                             | identity, icon, fonts, Info.plist keys, entitlements, resources, launch faces, link schemes, the pre-entry                                               |
-| the library's app-lifecycle calls (`AstryxAppLifecycle`)                                            | iOS `AppDelegate.swift`: `applicationWillLaunch()`, `reactNativeFactoryModuleName`, `createRootViewController()`, each marked `// @astryx app lifecycle` |
-| with `web`: the registered claim (`AstryxOpenURLClaim.h`)                                           | iOS `SceneDelegate.swift` `scene(_:openURLContexts:)` and `AppDelegate.swift` `application(_:open:options:)`, each marked `// @astryx open URL claim`    |
-| Expo's precompiled modules off while React Native's core builds from source (the library's default) | `ios/Podfile.properties.json` `EXPO_USE_PRECOMPILED_MODULES`, unless the app set it                                                                      |
+| What prebuild writes                                                                                    | Where                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the listed capabilities' native code opted in, and their host declarations                              | the Podfile helper line (or Swift Package Manager products), the Gradle property, Info.plist, the privacy manifest, AndroidManifest                      |
+| `astryx.shell` (package.json) applied to Expo's project                                                 | identity, icon, fonts, Info.plist keys, entitlements, resources, launch faces, link schemes, the pre-entry                                               |
+| the library's app-lifecycle calls (`AstryxAppLifecycle`)                                                | iOS `AppDelegate.swift`: `applicationWillLaunch()`, `reactNativeFactoryModuleName`, `createRootViewController()`, each marked `// @astryx app lifecycle` |
+| with `web`: the registered claim (`AstryxOpenURLClaim.h`)                                               | iOS `SceneDelegate.swift` `scene(_:openURLContexts:)` and `AppDelegate.swift` `application(_:open:options:)`, each marked `// @astryx open URL claim`    |
+| Expo's precompiled modules off while React Native's core builds from source (`ios.prebuiltCore: false`) | `ios/Podfile.properties.json` `EXPO_USE_PRECOMPILED_MODULES`, unless the app set it                                                                      |
 
 - **Versions.** The published plugin's peer on `@astryxdesign/react-native` is the exact version of its own release:
   install both from one release. The plugin checks the library's internal seam revision and names the fix when it does
