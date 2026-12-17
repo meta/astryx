@@ -1525,6 +1525,8 @@ describe('review-signal: tests, fixtures, stories and examples in Core are not a
     'packages/core/src/Item/Item.test.tsx',
     'packages/core/src/Item/Item.stories.tsx',
     'packages/core/src/Item/examples/Basic.tsx',
+    'packages/core/src/Item/Item.doc.mjs',
+    'packages/core/src/Item/Item.md',
   ])("lets a design owner's theme change with %s self-serve", async file => {
     const {mutations} = await runSignal({
       eventName: 'pull_request_target',
