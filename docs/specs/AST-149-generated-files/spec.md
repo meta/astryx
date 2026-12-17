@@ -6,8 +6,8 @@ id: spec:AST-149
 authority: draft
 archive_reason: null
 superseded_by: null
-approved_by: cixzhang
-approved_at: 2026-12-16
+approved_by: null
+approved_at: null
 phase: proposed
 owners: [cixzhang]
 affects_architecture: []
@@ -51,8 +51,8 @@ ships the same files and behaves the same.
   accepted visual-regression baselines (`architecture:knowledge-contracts`
   INV22, `spec:AST-030` FR12), release changelogs (`spec:AST-017` FR50), test
   snapshots (`__snapshots__/*.snap`), the interaction legs' duration record,
-  the theme packages' palette references and receipts and their checks (the
-  six theme records and `architecture:theme-tokens`), and Core's generated
+  the theme packages' palette references and receipts and their checks
+  (`spec:AST-008` DEC-10 and the six theme records), and Core's generated
   locales and runtime catalogs (`architecture:internationalization` INV15).
 - Committed records and audit lists that name Lab components, each governed by
   its own record: the public registry route lock and the Lab-only CI route
@@ -155,8 +155,8 @@ ships the same files and behaves the same.
 
 - Current records that this record contradicts and that change when it
   becomes current (OQ1): `spec:AST-112` FR4, DEC-19 and FR15, `spec:AST-066`
-  FR1, `spec:AST-140` FR11, and `spec:AST-093` FR5 commit generated files or
-  require a drift check on them.
+  FR1, `spec:AST-140` FR11, `spec:AST-093` FR5, `spec:AST-008` DEC-11, and
+  `spec:AST-030` FR33 commit generated files or require a drift check on them.
 - Generated surfaces this record moves into `__generated__` and out of git:
 
   | Surface                                                  | Readers                         |
@@ -237,5 +237,8 @@ keep their own records' rules.
   from the contracts are committed and drift-checked) and FR15 (the
   documentation drift check); `spec:AST-066` FR1 (the data-token drift check);
   `spec:AST-140` FR11 (the native seam check); `spec:AST-093` FR5 (native
-  component changes pass the contract drift tests). Each changes in the pull
-  request that makes this record current.
+  component changes pass the contract drift tests); `spec:AST-008` DEC-11 (the
+  CLI's palette engine is a committed copy checked byte for byte against
+  Core's source); `spec:AST-030` FR33 (the React Native lane runs the
+  package's generated-file checks). Each changes in the pull request that
+  makes this record current.
