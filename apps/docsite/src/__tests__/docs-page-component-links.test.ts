@@ -347,6 +347,15 @@ function guideStart(route: string) {
   return {page, start};
 }
 
+/**
+ * Whether a docsite section is the CLI section with this id. The Styling page
+ * shows the Token reference guides on its Tokens tab, with `tokens-` before
+ * each section id.
+ */
+function isSection(shownId: string | undefined, cliId: string | undefined) {
+  return shownId === cliId || shownId === `tokens-${cliId}`;
+}
+
 /** The text of every block of a section, in order. */
 function sectionTexts(section: {content?: TextBlock[]}): string[] {
   return (section.content ?? []).flatMap(block => [
@@ -406,7 +415,10 @@ describe('Data visualization cross-references', () => {
       for (const [index, section] of read.data.sections.entries()) {
         const shown = from.page?.sections[from.start + index];
         // The docsite shows this guide's section here.
-        expect(shown?.id, `${route} section ${index}`).toBe(section.id);
+        expect(
+          isSection(shown?.id, section.id),
+          `${route} section ${index}: ${shown?.id} is not ${section.id}`,
+        ).toBe(true);
         const links = sectionTexts(shown ?? {}).flatMap(text =>
           Array.from(text.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)),
         );
@@ -457,7 +469,10 @@ describe('Data visualization cross-references', () => {
             // The docsite: that section of that guide, on its tab.
             const pageSections = to.page?.sections ?? [];
             const onPage = pageSections[to.start + at];
-            expect(onPage?.id, context).toBe(cliSection.id);
+            expect(
+              isSection(onPage?.id, cliSection.id),
+              `${context}: ${onPage?.id} is not ${cliSection.id}`,
+            ).toBe(true);
             const tab = sectionTab(to.page!.topic, onPage);
             expect(url.searchParams.get('tab') ?? '', context).toBe(tab);
             const tabSections_ = pageSections.filter(
