@@ -12,7 +12,7 @@ export const docs = {
   placement: {
     parent: 'namespace:references',
     slot: 'guides',
-    order: 40,
+    order: 60,
   },
   category: 'guide',
   description: 'Example status colors built from the data color tokens.',

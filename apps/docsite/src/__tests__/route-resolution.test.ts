@@ -285,8 +285,8 @@ describe('route resolution', () => {
     ).toEqual([
       'tokens-categorical',
       'tokens-sequential',
-      'tokens-semantic',
       'tokens-diverging',
+      'tokens-semantic',
     ]);
     expect(
       sections.some(section => section.id === 'guidelines-chart-styling'),

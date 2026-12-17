@@ -43,6 +43,10 @@ export const docs = {
             ['Compare categories or named series', 'Categorical'],
             ['Show one measure from low to high', 'Sequential'],
             ['Compare values above and below a midpoint', 'Diverging'],
+            [
+              'Show a status, such as positive, warning, or negative',
+              'Semantic',
+            ],
           ],
         },
         {
@@ -184,6 +188,23 @@ export const docs = {
         {
           type: 'prose',
           text: 'Each candle shows the opening, closing, high, and low share price on one trading day. Astryx uses the theme’s success color when the price closes at or above its open, and its error color when it closes below.',
+        },
+        {
+          type: 'heading',
+          level: 3,
+          text: 'Semantic',
+        },
+        {
+          type: 'prose',
+          text: 'Use status colors when a color stands for a status, such as on track, at risk, or failing, not for a series or a value.',
+        },
+        {
+          type: 'prose',
+          text: '**Legend:** Name each status in words, and pair each color with a visible label or icon, so color is not the only cue.',
+        },
+        {
+          type: 'prose',
+          text: '**Color:** Use the semantic colors: {@link generic:chart-semantic-colors}.',
         },
       ],
     },
