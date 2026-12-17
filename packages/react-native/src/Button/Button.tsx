@@ -148,8 +148,11 @@ function ButtonBody({
       sizeStyle={
         glass !== undefined
           ? glass.sizeStyle
-          : resolvedSize === 'md' && isAndroid()
-            ? s.mdAndroid
+          : // A connected group's members take its control height.
+            resolvedSize === 'md' && group === null
+            ? isAndroid()
+              ? s.mdAndroid
+              : s.mdButton
             : s.size[resolvedSize]
       }
       {...(glass !== undefined ? {surface: glass} : null)}

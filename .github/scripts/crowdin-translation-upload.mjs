@@ -13,6 +13,7 @@
 
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
+import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
 export const LOCALES_DIR = 'packages/core/locales';
@@ -355,7 +356,11 @@ async function main() {
   await uploadTranslations({uploads, projectId, token});
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   main().catch(error => {
     console.error(`::error::${error.message}`);
     process.exit(1);

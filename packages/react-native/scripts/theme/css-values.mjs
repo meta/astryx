@@ -149,6 +149,13 @@ export function tidy(n) {
 /** A CSS length → dp/pt (`px` × 1, `rem`/`em` × 16, unitless 0). */
 export function toPoints(value) {
   const text = String(value).trim();
+  // `calc(<length> / <number>)`: an exact fraction of a length (Neutral's phone Button md, `calc(103px / 3)`).
+  const fraction = text.match(/^calc\(\s*(-?\d*\.?\d+(?:px|rem|em))\s*\/\s*(\d*\.?\d+)\s*\)$/);
+  if (fraction) {
+    const divisor = Number(fraction[2]);
+    if (divisor === 0) throw new Error(`not a length: ${value}`);
+    return tidy(toPoints(fraction[1]) / divisor);
+  }
   const match = text.match(/^(-?\d*\.?\d+)(px|rem|em)?$/);
   if (!match) throw new Error(`not a length: ${value}`);
   const n = Number(match[1]);
@@ -228,15 +235,22 @@ export function toShadow(value, mode = 'light') {
   });
 }
 
-/** Replaces `var(--name)` with values from `resolved` (one level at a time until none remain). */
-export function substituteVars(value, resolved) {
+/**
+ * Replaces `var(--name)` and `var(--name, fallback)` with values from `resolved` (one level at a time until none
+ * remain). A name `resolved` lacks takes its fallback, else fails; with `keepUnresolved` such a reference stays as
+ * written instead, fallback included, for a later pass that knows more names.
+ */
+export function substituteVars(value, resolved, {keepUnresolved = false} = {}) {
   let text = String(value);
   for (let guard = 0; guard < 20 && text.includes('var('); guard += 1) {
-    text = text.replace(/var\((--[\w-]+)\s*(?:,\s*([^)]*))?\)/g, (whole, name, fallback) => {
+    const next = text.replace(/var\((--[\w-]+)\s*(?:,\s*([^)]*))?\)/g, (whole, name, fallback) => {
       if (resolved[name] !== undefined) return resolved[name];
+      if (keepUnresolved) return whole;
       if (fallback !== undefined) return fallback;
       throw new Error(`unresolved ${whole}`);
     });
+    if (next === text) break;
+    text = next;
   }
   return text;
 }

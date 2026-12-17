@@ -631,4 +631,10 @@ async function main() {
   console.log(`Wrote ${OUTPUT} (${count} color tokens).`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  await main();
+}

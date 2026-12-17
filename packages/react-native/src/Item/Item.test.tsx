@@ -281,7 +281,7 @@ describe('Item', () => {
         typeof node.props.onLayout === 'function',
       {deep: true},
     )[0]!;
-    // The label's first line (body 17/22 on iOS).
+    // The label's first line (the theme's body line).
     const firstLine = a.scaled(
       Math.round(a.tokens.font.body.size * a.tokens.font.body.leading),
     );

@@ -255,3 +255,25 @@ describe('butter progress fills', () => {
     },
   );
 });
+
+describe('butter text fields', () => {
+  it("leave each field's border color to Core, so focus and status edges show", () => {
+    // A border color in a field target wins over Core's focus and status
+    // borders.
+    const fields = [
+      'text-input',
+      'text-area',
+      'number-input',
+      'date-input',
+      'time-input',
+      'selector',
+      'multi-selector',
+      'typeahead',
+      'tokenizer',
+    ];
+    for (const field of fields) {
+      const base = butterTheme.components?.[field]?.base ?? {};
+      expect(Object.keys(base), field).not.toContain('borderColor');
+    }
+  });
+});
