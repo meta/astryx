@@ -182,9 +182,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **PR1 — Shared press controller.** Every structure installs the shared
   document-level press controller once per mount through its counted
-  installer. Token adds one per-token observer that tells whether the Label is
-  cut, and, only while it is, the tooltip's listeners and show delay (AR8); it
-  adds no other per-token listener, observer, or timer. Only the
+  installer. Token tells whether its Label is cut through Core's shared size
+  observer (`utils/sharedResizeObserver`), and, only while it is, adds the
+  tooltip's listeners and show delay (AR8); it adds no other per-token listener,
+  observer, or timer. Only the
   link-and-remove container holds refs for click delegation.
 
 ## Accessibility contract
@@ -231,16 +232,21 @@ Consumer migration instructions belong in consumer docs and release notes.
   (`component:Tooltip` FR5). A static token, which has no action, also shows it
   on a completed tap, and is one focus stop while its Label is cut, and only
   then; that stop has no role and no click behavior, and every pointer press
-  reaches the token's container. Whether a tap that also acts on a container
-  around a static token opens the tooltip follows `component:Tooltip` OQ1. The
-  tooltip text is the Label, so it adds no description (DEC-1). Implementation
+  reaches the token's container. A token is inside another control when it is
+  part of a focusable or activatable element's own content, such as a field's
+  trigger, a Button, a link, or a ClickableCard or Item row with an action; it
+  gets no stop of its own there, because an interactive element does not sit
+  inside another (AR1). Whether a tap on a static token in a container that
+  handles clicks but is not a control opens the tooltip follows
+  `component:Tooltip` OQ1. The tooltip text is the Label, so it adds no
+  description (DEC-1). Implementation
   gap: no token measures or shows a cut Label, and a static token is never a
   focus stop (Current-state impact).
 
   AR8 limit: a cut token inside another control, such as PowerSearch's sheet
-  trigger or Tokenizer's field, gets no focus stop of its own, so it shows no
-  full label: a stop there would sit inside that control (`component:PowerSearch`
-  FR11, `component:Tokenizer` FR17).
+  trigger or Tokenizer's field, gets no focus stop or tooltip of its own, so it
+  shows no full label: a stop there would sit inside that control
+  (`component:PowerSearch` FR11, `component:Tokenizer` FR17).
 
 ## Design relationships
 

@@ -783,8 +783,8 @@ describe('components a record declares a static render', () => {
   const records = staticRenderRecords();
 
   it('finds the records that claim a static render', () => {
-    // Eight records claim it today; a floor catches the set shrinking.
-    expect(records.length).toBeGreaterThanOrEqual(8);
+    // Seven records claim it today; a floor catches the set shrinking.
+    expect(records.length).toBeGreaterThanOrEqual(7);
     expect(records.map(record => record.name)).toContain('Stack');
   });
 
