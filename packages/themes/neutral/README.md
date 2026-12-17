@@ -31,6 +31,13 @@ function App() {
 
 If you're using `@astryxdesign/build` for StyleX source compilation, import from the bare path. Otherwise, use `/built`.
 
+## Selection labels
+
+Selected Item, ListItem, TreeList, and Command Palette labels use semibold text
+(600). Checked rows in CheckboxList and RadioList keep regular labels; the
+checkmark or radio dot shows which choice is checked. The soft selected fill is
+unchanged. Table is unaffected.
+
 ## Approved palette
 
 The repository keeps Neutral's generation request in `palette.config.json`, the

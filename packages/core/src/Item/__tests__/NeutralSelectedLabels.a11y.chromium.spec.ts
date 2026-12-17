@@ -1,14 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope core/Item core/TreeList core/CommandPalette ^apps/storybook/stories/NeutralSelectedLabels ^packages/(themes/neutral|cli/assets/templates/themes/neutral)/
+// @pr-a11y scope core/Item core/List core/TreeList core/CommandPalette core/CheckboxList core/RadioList ^apps/storybook/stories/NeutralSelectedLabels ^packages/(themes/neutral|cli/assets/templates/themes/neutral)/
 
 /**
  * @file NeutralSelectedLabels.a11y.chromium.spec.ts
- * @input Selected and unselected Neutral rows with stock text
- * @output The label weight and text contrast after suppressing the selected fill
- * @position Regression evidence for the theme-owned selection cue
+ * @input Selected and checkable Neutral rows with stock text
+ * @output Selection label weight and contrast, and checked choice label weight
+ * @position Regression evidence for the theme-owned selection cues
  */
 
-import {expect, test} from '@astryxdesign/a11y-spec/playwright';
+import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -25,21 +25,26 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => storybook?.close());
 
+async function openRows(page: Page, mode: 'light' | 'dark') {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-neutralselectedlabels--rows&viewMode=story&globals=colorMode:${mode};astryxTheme:neutral`,
+  );
+  await holdMotionStill(page);
+  await expect(page.locator('html')).toHaveCSS('color-scheme', mode);
+  return page.getByTestId('selected-label-surface');
+}
+
 for (const mode of ['light', 'dark'] as const) {
   test(`Neutral selected rows retain semibold labels without their fill in ${mode}`, async ({
     page,
   }) => {
-    await page.goto(
-      `${storybook.origin}/iframe.html?id=core-neutralselectedlabels--rows&viewMode=story&globals=colorMode:${mode};astryxTheme:neutral`,
-    );
-    await holdMotionStill(page);
-    await expect(page.locator('html')).toHaveCSS('color-scheme', mode);
-    const surface = page.getByTestId('selected-label-surface');
+    const surface = await openRows(page, mode);
     const background = await surface.evaluate(
       node => getComputedStyle(node).backgroundColor,
     );
     for (const [pair, className] of [
       ['item', 'item'],
+      ['list', 'list-item'],
       ['tree-list', 'tree-list-item'],
       ['command-palette', 'command-palette-item'],
     ] as const) {
@@ -78,5 +83,29 @@ for (const mode of ['light', 'dark'] as const) {
       body: await surface.screenshot(),
       contentType: 'image/png',
     });
+  });
+
+  test(`Neutral choice labels stay regular after checking a row in ${mode}`, async ({
+    page,
+  }) => {
+    const surface = await openRows(page, mode);
+    for (const [pair, role, rowClass] of [
+      ['checkbox-list', 'checkbox', 'list-item'],
+      ['radio-list', 'radio', 'radio-list-item'],
+    ] as const) {
+      const group = surface.getByTestId(`${pair}-pair`);
+      const control = group.getByRole(role, {name: 'Activity'});
+      const label = group.getByText('Activity', {exact: true});
+      const row = group
+        .locator(`.astryx-${rowClass}`)
+        .filter({hasText: 'Activity'});
+      await expect(control).toBeEnabled();
+      await expect(control).not.toBeChecked();
+      await expect(label).toHaveCSS('font-weight', '400');
+      await label.click();
+      await expect(control).toBeChecked();
+      await expect(row).toHaveAttribute('data-selected', 'selected');
+      await expect(label).toHaveCSS('font-weight', '400');
+    }
   });
 }
