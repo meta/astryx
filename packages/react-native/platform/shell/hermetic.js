@@ -158,7 +158,7 @@ async function exportAndroid(options) {
   let shellState = 'skipped';
   if (!options.skipBuild) {
     shellState = await ensureShell(resolved.appRoot, 'android', {profiles: options.profiles ?? []});
-    // Through sh: the wrapper runs whether or not it kept its executable bit.
+    // Through sh, as the package's other local Gradle calls run it. ensureShell has already refused a wrapper that is not 0755.
     const gradle = spawn('sh', [path.join(resolved.appRoot, 'android', 'gradlew'), ...androidGradleArgs(resolved, options)], {cwd: path.join(resolved.appRoot, 'android'), stdio, env});
     if (gradle.error) fail(`could not run gradlew: ${gradle.error.message}`);
     if (gradle.status !== 0) return {status: gradle.status ?? 1, resolved, args: [], shell: shellState, failed: 'gradle'};

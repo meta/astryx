@@ -202,6 +202,8 @@ JNI="$OUT/app/src/main/jniLibs/arm64-v8a"
 mkdir -p "$OUT/gradle/wrapper" "$OUT/app/libs" "$JNI" "$OUT/app/src/main/assets" "$OUT/app/src/main/res/values"
 cp "$A/gradle/wrapper/gradle-wrapper.jar" "$A/gradle/wrapper/gradle-wrapper.properties" "$OUT/gradle/wrapper/"
 cp "$A/gradlew" "$A/gradlew.bat" "$OUT/"
+# The remote builder runs ./gradlew, so the exported wrapper is executable even when the app's copy lost its bit.
+chmod 0755 "$OUT/gradlew"
 
 # 4. Autolinked modules' AARs; then the native libraries none of the AARs or Maven dependencies carries (the app's own).
 MODULES=()
@@ -380,7 +382,7 @@ if [[ "$VERIFY" == 1 ]]; then
   V="$WORK/verify/$NAME"
   rm -rf "$WORK/verify"; mkdir -p "$WORK/verify"
   cp -R "$OUT" "$V"
-  (cd "$V" && sh ./gradlew assembleRelease --no-daemon --console=plain --max-workers="$WORKERS" > "$WORK/verify.log" 2>&1) ||
+  (cd "$V" && ./gradlew assembleRelease --no-daemon --console=plain --max-workers="$WORKERS" > "$WORK/verify.log" 2>&1) ||
     die "the export does not build ($WORK/verify.log)"
   APK="$(ls "$V"/app/build/outputs/apk/release/*.apk 2>/dev/null | sed -n 1p || true)"
   [[ -s "$APK" ]] || die "the export built no APK ($WORK/verify.log)"
