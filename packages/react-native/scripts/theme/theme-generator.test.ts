@@ -125,6 +125,15 @@ describe('theme generator', () => {
         `[c.toPoints('0.875rem'), c.toPoints('28px'), c.toPoints('0'), c.toMilliseconds('0.3s'), c.toLeading('1.4286'), c.toWeight('600')]`,
       ),
     ).toEqual([14, 28, 0, 300, 1.4286, 600]);
+    // An exact fraction of a length, to the generator's four decimals: 103/3 px.
+    expect(
+      css(`[c.toPoints('calc(103px / 3)'), c.toPoints('calc(1rem / 2)')]`),
+    ).toEqual([34.3333, 8]);
+    expect(
+      css(
+        `['calc(103 / 3)', 'calc(103px / 0)', 'calc(103px * 3)'].map(v => { try { c.toPoints(v); return 'no'; } catch (e) { return 'threw'; } })`,
+      ),
+    ).toEqual(['threw', 'threw', 'threw']);
     expect(
       css(
         `c.toShadow('0 2px 4px #0000000D, inset 0 0 0 1px light-dark(transparent, #fff)', 'dark')`,
@@ -162,6 +171,24 @@ describe('theme generator', () => {
         `(() => { try { c.toColor('color-mix(in srgb, red 50%, blue)'); return 'no'; } catch (e) { return 'threw'; } })()`,
       ),
     ).toBe('threw');
+  });
+
+  it('substitutes var() references, with fallbacks; an unknown name fails unless the caller keeps it', () => {
+    expect(
+      css(
+        `[c.substituteVars('var(--a)', {'--a': 'var(--b)', '--b': '4px'}), c.substituteVars('var(--x, 2px)', {}), c.substituteVars('var(--a, 2px)', {'--a': '1px'})]`,
+      ),
+    ).toEqual(['4px', '2px', '1px']);
+    expect(
+      css(
+        `(() => { try { return c.substituteVars('var(--x)', {}); } catch (e) { return e.message; } })()`,
+      ),
+    ).toBe('unresolved var(--x)');
+    expect(
+      css(
+        `[c.substituteVars('calc(var(--a) + var(--x))', {'--a': '1px'}, {keepUnresolved: true}), c.substituteVars('var(--x, 2px)', {}, {keepUnresolved: true})]`,
+      ),
+    ).toEqual(['calc(1px + var(--x))', 'var(--x, 2px)']);
   });
 
   it('lists exactly the configured themes (themes.config.mjs order) and exports each from the root barrel; core defaults stay internal', () => {
@@ -325,7 +352,8 @@ describe('theme generator', () => {
       pointer: 'coarse',
       widthBelow: 1024,
     });
-    // The platform rules (scripts/theme/platform-rules.mjs): element heights and type only, the same in both modes.
+    // The platform rules (scripts/theme/platform-rules.mjs): element heights, Button's md and the touch type only, the
+    // same in both modes.
     for (const [index, platform] of [
       [1, 'ios'],
       [2, 'android'],
@@ -344,20 +372,22 @@ describe('theme generator', () => {
           role,
           true,
         ]);
-        if (role.startsWith('display') || role === 'size') {
-          expect([platform, role, font[role]]).toEqual([platform, role, value]);
-        }
+        // Every role equals the coarse-pointer layer's: the display roles and the type scale it carries, and the text
+        // roles it takes from that rule (size and line height).
+        expect([platform, role, font[role]]).toEqual([platform, role, value]);
       }
     }
+    // iOS carries Button's own md height; Android keeps its 40.
     expect(neutralTheme.adaptations[1]?.light.size).toEqual({
       elementSm: 28,
       elementMd: 36,
       elementLg: 44,
+      buttonMd: 34.3333,
     });
     expect(neutralTheme.adaptations[2]?.light.size).toEqual({
-      elementSm: 32,
-      elementMd: 40,
-      elementLg: 48,
+      elementSm: 28,
+      elementMd: 36,
+      elementLg: 44,
     });
     // Every token a platform rule names is in its layer, even one equal to the theme's root (iOS sm 28).
     expect(neutralTheme.adaptations[1]?.light.size?.elementSm).toBe(28);
@@ -397,9 +427,19 @@ describe('theme platform condition', () => {
   });
 
   it("places the platform rules after the theme's own; a theme that declares a platform rule replaces the listed one", () => {
+    // A coarse-pointer rule with every text role the listed rules take.
     const touch = {
       when: {pointer: 'coarse', width: {below: 'lg'}},
-      tokens: {'--font-size-base': '1rem'},
+      tokens: Object.fromEntries([
+        ['--font-size-base', '1rem'],
+        ...[1, 2, 3, 4, 5, 6]
+          .map(level => `heading-${level}`)
+          .concat(['large', 'body', 'label', 'supporting', 'code'])
+          .flatMap(role => [
+            [`--text-${role}-size`, '1rem'],
+            [`--text-${role}-leading`, '1.5'],
+          ]),
+      ]),
     };
     expect(
       run(
@@ -417,7 +457,7 @@ describe('theme platform condition', () => {
     ).toEqual([
       [touch.when, null],
       [{platform: 'ios'}, '35px'],
-      [{platform: 'android'}, '40px'],
+      [{platform: 'android'}, '36px'],
     ]);
     expect(
       run(
@@ -427,12 +467,82 @@ describe('theme platform condition', () => {
     // The listed rules are theme configuration: custom properties and CSS lengths, as a theme package writes them.
     expect(
       run(
-        `PLATFORM_RULES.neutral.map(rule => [rule.when, rule.tokens['--size-element-md'], rule.tokens['--text-body-size'], rule.tokens['--text-body-leading']])`,
+        `PLATFORM_RULES.neutral.map(rule => [rule.when, rule.text, rule.tokens['--size-element-md'], rule.tokens['--size-button-md'] ?? null, rule.tokens['--text-body-size'] ?? null])`,
       ),
     ).toEqual([
-      [{platform: 'ios'}, '36px', '1.0625rem', '1.2941'],
-      [{platform: 'android'}, '40px', '1rem', '1.5'],
+      [{platform: 'ios'}, 'touch', '36px', 'calc(103px / 3)', null],
+      [{platform: 'android'}, 'touch', '36px', null, null],
     ]);
+  });
+
+  it("gives a `text: 'touch'` rule every text role's size and line height from the theme's coarse-pointer rule", () => {
+    const roles = [
+      'heading-1',
+      'heading-2',
+      'heading-3',
+      'heading-4',
+      'heading-5',
+      'heading-6',
+      'large',
+      'body',
+      'label',
+      'supporting',
+      'code',
+    ];
+    const touchTokens: Record<string, string> = {'--font-size-lg': '1.1875rem'};
+    for (const role of roles) {
+      touchTokens[`--text-${role}-size`] = '1rem';
+      touchTokens[`--text-${role}-leading`] = '1.5';
+      touchTokens[`--text-${role}-weight`] = '600';
+    }
+    touchTokens['--text-large-size'] = 'var(--font-size-lg)';
+    touchTokens['--text-heading-1-size'] = 'var(--font-size-lg, 2rem)';
+    touchTokens['--text-heading-2-size'] = 'var(--font-size-2xl)';
+    touchTokens['--text-heading-3-size'] = 'var(--font-size-3xl, 1.5rem)';
+    touchTokens['--text-display-1-size'] = '3rem';
+    const touch = {
+      when: {pointer: 'coarse', width: {below: 'lg'}},
+      tokens: touchTokens,
+    };
+    const rules = run(
+      `themeRules('neutral', {__adaptationRules: [${JSON.stringify(touch)}]}).map(rule => rule.tokens)`,
+    ) as Record<string, string>[];
+    for (const tokens of rules.slice(1)) {
+      const text = Object.keys(tokens).filter(name =>
+        name.startsWith('--text-'),
+      );
+      // Size and line height of the listed roles only: no weights, no display roles.
+      expect(text.sort()).toEqual(
+        roles
+          .flatMap(role => [`--text-${role}-leading`, `--text-${role}-size`])
+          .sort(),
+      );
+      expect(tokens['--text-body-size']).toBe('1rem');
+      expect(tokens['--text-body-leading']).toBe('1.5');
+      // A var() the coarse-pointer rule defines is resolved to its value, with or without a fallback; one it does not
+      // define stays as written, for the theme root to resolve.
+      expect(tokens['--text-large-size']).toBe('1.1875rem');
+      expect(tokens['--text-heading-1-size']).toBe('1.1875rem');
+      expect(tokens['--text-heading-2-size']).toBe('var(--font-size-2xl)');
+      expect(tokens['--text-heading-3-size']).toBe(
+        'var(--font-size-3xl, 1.5rem)',
+      );
+      expect(tokens['--size-element-md']).toBe('36px');
+    }
+    const missing = {
+      ...touch,
+      tokens: {...touchTokens, '--text-code-leading': undefined},
+    };
+    expect(
+      run(
+        `themeRules('neutral', {__adaptationRules: [${JSON.stringify(missing)}]})`,
+      ),
+    ).toMatch(
+      /^threw: neutral: the theme's coarse-pointer rule sets no --text-code-leading/,
+    );
+    expect(run(`themeRules('neutral', {__adaptationRules: []})`)).toMatch(
+      /^threw: neutral: a platform rule takes the theme's touch type, but the theme declares no coarse-pointer rule/,
+    );
   });
 });
 
