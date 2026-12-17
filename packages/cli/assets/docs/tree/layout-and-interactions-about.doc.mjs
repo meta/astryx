@@ -657,16 +657,69 @@ export const docs = {
       ],
     },
     {
-      id: 'implementation-accessible-names-and-descriptions',
-      title: 'Accessible names and descriptions',
+      id: 'implementation-recharts-d3-and-vega-lite',
+      title: 'Recharts, D3, and Vega-Lite',
       content: [
         {
           type: 'prose',
-          text: "In a Vega or Vega-Lite spec, the top-level `description` gives the chart its accessible name: Vega sets it as the `aria-label` of the view's container element ([Vega specification](https://vega.github.io/vega/docs/specification/)).",
+          text: 'Outside Astryx Charts, your code gives each chart three things: an accessible name and description, one Tab stop with arrow keys between points, and a tooltip that keyboard focus opens too. **What every chart needs** (see {@link generic:what-every-chart-needs}) says what the name and description hold, and **Keyboard** (see {@link generic:chart-keyboard}) gives the full key map.',
+        },
+        {
+          type: 'heading',
+          level: 3,
+          text: 'Recharts',
         },
         {
           type: 'prose',
-          text: "In other renderers, set the name and description through the renderer's supported semantic API. **What every chart needs** (see {@link generic:what-every-chart-needs}) says what each one holds.",
+          text: 'Recharts 3 turns on `accessibilityLayer` by default. The chart is one Tab stop, Left and Right open the tooltip and move it between positions, and the first focus opens it at the first position. The default tooltip content is a live region, so screen readers announce each move. Pass the visible title and subtitle as `title` and `desc`: they become the SVG’s `<title>` and `<desc>`, its accessible name and description. Set `role="group"`, because the default `application` role turns off a screen reader’s reading commands. Home, End, Up, and Down are not built in, and a custom tooltip `content` needs its own `role="status"`.',
+        },
+        {
+          type: 'code',
+          lang: 'tsx',
+          label: 'Recharts: name, keyboard, and tooltip',
+          code: '\'use client\';\n\nimport {Bar, BarChart, Tooltip, XAxis, YAxis} from \'recharts\';\nimport {dataVars} from \'@astryxdesign/core/theme/dataTokens.stylex\';\n\nexport function OrdersChart({data}: {data: {product: string; orders: number}[]}) {\n  return (\n    <BarChart\n      data={data}\n      width={480}\n      height={240}\n      title="Orders by product"\n      desc="Orders this week. Laptops lead with 128."\n      role="group">\n      <XAxis dataKey="product" />\n      <YAxis />\n      <Tooltip />\n      <Bar dataKey="orders" fill={dataVars[\'--color-data-categorical-blue\']} />\n    </BarChart>\n  );\n}',
+        },
+        {
+          type: 'prose',
+          text: 'Further reading: [Recharts BarChart API](https://recharts.github.io/en-US/api/BarChart/), [Recharts Tooltip API](https://recharts.github.io/en-US/api/Tooltip/).',
+        },
+        {
+          type: 'heading',
+          level: 3,
+          text: 'D3',
+        },
+        {
+          type: 'prose',
+          text: 'D3 leaves all three to your code. Name the SVG from the visible title and subtitle. Give each mark the `img` role and a name that says its value, and keep one mark in the Tab order with a roving `tabindex`. Open the same tooltip on focus as on pointer hover, and give it `aria-hidden="true"`: the focused mark’s name already says the value.',
+        },
+        {
+          type: 'code',
+          lang: 'js',
+          label: 'D3: name, keyboard, and tooltip',
+          code: "const svg = d3.select('#orders-chart').append('svg')\n  .attr('role', 'group')\n  .attr('aria-labelledby', 'orders-title')\n  .attr('aria-describedby', 'orders-subtitle');\n\nconst bars = svg.selectAll('rect').data(data).join('rect')\n  // Set x, y, width, height, and fill as usual.\n  .attr('role', 'img')\n  .attr('aria-label', d => `${d.product}, ${d.orders} orders`)\n  .attr('tabindex', (d, i) => (i === 0 ? 0 : -1))\n  .on('pointerenter focus', (event, d) => showTooltip(event.currentTarget, d))\n  .on('pointerleave blur', hideTooltip)\n  .on('keydown', (event, d) => {\n    const i = data.indexOf(d);\n    const next = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: data.length - 1}[event.key];\n    if (!(next >= 0 && next < data.length)) return;\n    event.preventDefault();\n    bars.attr('tabindex', (_, j) => (j === next ? 0 : -1));\n    bars.nodes()[next].focus();\n  });",
+        },
+        {
+          type: 'prose',
+          text: 'Further reading: [d3-selection](https://d3js.org/d3-selection).',
+        },
+        {
+          type: 'heading',
+          level: 3,
+          text: 'Vega-Lite',
+        },
+        {
+          type: 'prose',
+          text: 'Vega sets the top-level `description` as the `aria-label` of the view’s container, `view.container()`. Make that element the one Tab stop, and let the arrow keys set a parameter that outlines the active bar. Vega’s tooltip opens on hover only, so also show the active value in a visible `role="status"` line next to the chart; screen readers announce it. Vega’s marks have no IDs, so `aria-activedescendant` cannot point at them. In the example, `focusColor` is `--color-text-primary` resolved with `useTheme().token()`, and `status` is that line.',
+        },
+        {
+          type: 'code',
+          lang: 'js',
+          label: 'Vega-Lite: name, keyboard, and tooltip',
+          code: "const spec = {\n  description: 'Orders by product',\n  data: {values: data},\n  params: [{name: 'active', value: 0}],\n  transform: [{window: [{op: 'row_number', as: 'n'}]}],\n  mark: {type: 'bar', tooltip: true, strokeWidth: 2},\n  encoding: {\n    x: {field: 'product', type: 'nominal', sort: null},\n    y: {field: 'orders', type: 'quantitative'},\n    stroke: {condition: {test: 'datum.n === active', value: focusColor}, value: null},\n  },\n};\nconst {view} = await embed('#orders-chart', spec, {renderer: 'svg', actions: false});\nconst chart = view.container();\nchart.tabIndex = 0;\nchart.setAttribute('role', 'group');\nchart.setAttribute('aria-describedby', 'orders-subtitle');\n\nlet active = 0;\nconst show = n => {\n  active = n;\n  view.signal('active', n).runAsync();\n  status.textContent = `${data[n - 1].product}: ${data[n - 1].orders} orders`;\n};\nchart.addEventListener('focus', () => show(active || 1));\nchart.addEventListener('keydown', event => {\n  const next = {ArrowRight: active + 1, ArrowLeft: active - 1, Home: 1, End: data.length}[event.key];\n  if (!(next >= 1 && next <= data.length)) return;\n  event.preventDefault();\n  show(next);\n});",
+        },
+        {
+          type: 'prose',
+          text: 'Further reading: [Vega specification](https://vega.github.io/vega/docs/specification/), [Vega View API](https://vega.github.io/vega/docs/api/view/), [Vega-Lite parameters](https://vega.github.io/vega-lite/docs/parameter.html).',
         },
       ],
     },
