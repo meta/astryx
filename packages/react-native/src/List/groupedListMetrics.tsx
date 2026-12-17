@@ -177,15 +177,20 @@ function horizontalEdgeKeys(
 }
 
 /**
- * The bottom padding a content style sets (`paddingBottom`, else `paddingVertical`): a number, `'other'` for any other
- * value (a percentage), or undefined when it sets none. A `padding` shorthand never sets the page's bottom: the page's own
+ * The bottom padding a content style sets, in React Native's order for the bottom edge (`paddingBottom`, else
+ * `paddingBlockEnd`, else `paddingBlock`, else `paddingVertical`): a number, `'other'` for any other value (a
+ * percentage), or undefined when it sets none. A `padding` shorthand never sets the page's bottom: the page's own
  * `paddingVertical` comes before the caller's style and beats `padding`.
  */
 function contentBottom(
   style: ScrollViewProps['contentContainerStyle'],
 ): number | 'other' | undefined {
   const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>;
-  const value = flat.paddingBottom ?? flat.paddingVertical;
+  const value =
+    flat.paddingBottom ??
+    flat.paddingBlockEnd ??
+    flat.paddingBlock ??
+    flat.paddingVertical;
   if (value === undefined || value === null) {
     return undefined;
   }
@@ -220,10 +225,11 @@ const STRIP_HORIZONTAL: ViewStyle = {
  * where the screen's frame reaches it, a tab bar over that edge) less chrome laid out in flow below the page (a keyboard
  * composer); outside a screen, the window's bottom inset plus the app's chrome over that edge. The last group ends above
  * the navigation bar when scrolled to the end. Inside a router screen, a sheet that stops short of the bottom and a page
- * above a composer get no extra room. A numeric `paddingBottom` or `paddingVertical` in `contentContainerStyle` (a
- * screen's scroll props carry the bars there on Android) counts as room the page already has: the page pads the larger
- * of that number and its gap plus the room, never both. A non-numeric one (a percentage) stays as given, with no room
- * added. A `padding` shorthand does not set the page's bottom.
+ * above a composer get no extra room. The caller's bottom padding in `contentContainerStyle` (`paddingBottom`,
+ * `paddingBlockEnd`, `paddingBlock` or `paddingVertical`, in React Native's order; a screen's scroll props carry the bars
+ * there on Android) counts as room the page already has: a number is compared, and the page pads the larger of that
+ * number and its gap plus the room, never both; a non-numeric one (a percentage) stays as given, with no room added. A
+ * `padding` shorthand does not set the page's bottom.
  * `contentInsetAdjustmentBehavior="never"` opts out on Android as it does on iOS.
  */
 export function ListGroupedPage(

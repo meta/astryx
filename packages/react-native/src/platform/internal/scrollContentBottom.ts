@@ -12,12 +12,15 @@ import {useChromeInsets, useInsets} from '../insets';
 const ScrollContentBottomContext = createContext<number | null>(null);
 ScrollContentBottomContext.displayName = 'ScrollContentBottomContext';
 
-/** For the router's screens: the bottom room their scroll content pads on Android (useScrollContentBottomInset). */
+/**
+ * For the router's screens: the bottom room their scroll content pads on Android (useScrollContentBottomInset). `null`
+ * (a modal window's content, which covers the screen's bars) reads the window's insets and chrome again.
+ */
 export function ScrollContentBottomProvider({
   value,
   children,
 }: {
-  value: number;
+  value: number | null;
   children: React.ReactNode;
 }): React.JSX.Element {
   return React.createElement(

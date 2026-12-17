@@ -36,6 +36,7 @@ import {
 } from '../platform/insets';
 import {ScreenInsetsProvider} from '../navigation/core/insets';
 import {useScreenScrollProps} from '../navigation/chrome/screen';
+import {ModalWindow} from '../internal/modalWindow';
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -481,6 +482,68 @@ describe('ListGroupedPage (library addition): bottom room on Android', () => {
           ) as Record<string, unknown>
         ).paddingVertical,
       ).toBe('5%');
+    });
+  });
+
+  it("Android: the caller's logical bottom padding counts as the caller's bottom, in React Native's order", () => {
+    onPlatform('android', () => {
+      const flat = (style: object) =>
+        StyleSheet.flatten(
+          renderWithTheme(
+            <InsetsProvider insets={WINDOW}>
+              <ListGroupedPage contentContainerStyle={style}>
+                {groups()}
+              </ListGroupedPage>
+            </InsetsProvider>,
+          ).root.findAllByType(ScrollView)[0]!.props.contentContainerStyle,
+        ) as Record<string, unknown>;
+      // A number is compared with the gap plus the room (24 + 48): the larger wins.
+      for (const key of ['paddingBlockEnd', 'paddingBlock'] as const) {
+        expect([key, flat({[key]: 200}).paddingBottom]).toEqual([key, 200]);
+        expect([key, flat({[key]: 40}).paddingBottom]).toEqual([
+          key,
+          gap() + 48,
+        ]);
+        // A non-numeric one stays as given: no paddingBottom is laid over it.
+        const percent = flat({[key]: '5%'});
+        expect([key, percent[key], percent.paddingBottom]).toEqual([
+          key,
+          '5%',
+          undefined,
+        ]);
+      }
+      // React Native's order for the bottom edge: paddingBottom, then paddingBlockEnd, then paddingBlock or
+      // paddingVertical.
+      expect(
+        flat({paddingBottom: 200, paddingBlockEnd: '5%'}).paddingBottom,
+      ).toBe(200);
+      expect(
+        flat({paddingBlockEnd: 200, paddingBlock: '5%'}).paddingBottom,
+      ).toBe(200);
+      expect(
+        flat({paddingBlockEnd: '5%', paddingBlock: 200}).paddingBlockEnd,
+      ).toBe('5%');
+    });
+  });
+
+  it("Android: inside a modal window opened from a screen, the page takes the window's bottom room, not the screen's bars", () => {
+    onPlatform('android', () => {
+      // A system-tabs screen reports its bar and the navigation bar under it (128); the modal covers that bar.
+      const tree = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ScreenInsetsProvider
+            base={{top: 24, right: 0, bottom: 128, left: 0}}
+            nativeBars>
+            <ModalWindow
+              isPresented
+              animation="none"
+              onRequestClose={() => undefined}>
+              <ListGroupedPage>{groups()}</ListGroupedPage>
+            </ModalWindow>
+          </ScreenInsetsProvider>
+        </InsetsProvider>,
+      );
+      expect(bottomOf(tree)).toBe(gap() + 48);
     });
   });
 

@@ -15,6 +15,7 @@ applies_to:
     packages/react-native/src/navigation/core/insets.tsx,
     packages/react-native/src/navigation/chrome/screen.tsx,
     packages/react-native/src/List/groupedListMetrics.tsx,
+    packages/react-native/src/internal/modalWindow.tsx,
   ]
 verified_by:
   [
@@ -68,8 +69,13 @@ re-exported by an entry, so a value placed in it is public. The screen hooks in
    `ScreenScroll`, `useScreenScrollProps` and `useScreenContentStyle`, pads that
    room on Android.
 4. `ListGroupedPage` (`List/groupedListMetrics.tsx`) pads its section gap plus
-   that room on Android. Bottom padding in its content style counts as room it
-   already has, and `contentInsetAdjustmentBehavior="never"` turns it off.
+   that room on Android. A numeric bottom padding in its content style
+   (`paddingBottom`, `paddingBlockEnd`, `paddingBlock` or `paddingVertical`, in
+   React Native's order) counts as room it already has; a non-numeric one stays
+   as given; `contentInsetAdjustmentBehavior="never"` turns it off.
+5. A modal window (`ModalWindow`: Dialog, AlertDialog, CommandPalette, the modal
+   Drawer) covers the screen's bars, so its content reads the window's bottom
+   room (INV2), not the enclosing screen's.
 
 ## Boundaries and invariants
 
@@ -78,9 +84,10 @@ re-exported by an entry, so a value placed in it is public. The screen hooks in
   window's bottom inset is part of it only where the screen's frame reaches the
   window's bottom and no in-flow chrome rests on it. A drawn bar over the bottom
   edge counts by its whole height. The value is never below 0.
-- **INV2 — Outside a screen.** With no screen above, the bottom room is the
-  window's bottom inset plus the app's chrome over the bottom edge
-  (`InsetsProvider` `chrome`).
+- **INV2 — Outside a screen.** With no screen above, and inside a modal window
+  opened from a screen, the bottom room is the window's bottom inset plus the
+  app's chrome over the bottom edge (`InsetsProvider` `chrome`; none inside a
+  modal window).
 - **INV3 — Shared readers.** Every library surface that is a router screen's
   scroll content and pads Android's bottom edge reads
   `useScrollContentBottomInset()`: `useScreenContentPadding` and
@@ -109,6 +116,8 @@ the module itself reviews this record. The React Native Jest suites named in
   helpers' Android bottom padding.
 - `packages/react-native/src/List/groupedListMetrics.tsx` — `ListGroupedPage`'s
   Android bottom padding.
+- `packages/react-native/src/internal/modalWindow.tsx` — resets the bottom room
+  for a modal window's content.
 
 ## Deciding specs
 
