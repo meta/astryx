@@ -12,16 +12,18 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import '@testing-library/jest-dom/vitest';
 import {act, cleanup, render, screen, within} from '@testing-library/react';
-import {afterEach, expect, it, vi} from 'vitest';
+import {afterEach, expect, it, onTestFinished, vi} from 'vitest';
 import SharePriceCandlestick from '../components/docs/foundations-examples/SharePriceCandlestick';
 import ChartStyling from '../components/docs/foundations-examples/ChartStyling';
 import ResponseTimeDistribution from '../components/docs/foundations-examples/ResponseTimeDistribution';
 import DivergingBarChart from '../components/docs/chart-types-examples/DivergingBarChart';
+import OrderChangeHeatmap from '../components/docs/foundations-examples/OrderChangeHeatmap';
 import {getChartColors} from '@astryxdesign/charts';
 import {resolveThemeTokens, Theme} from '@astryxdesign/core/theme';
 import {neutralTheme} from '@astryxdesign/theme-neutral/built';
 import {docs as guidance} from '../../../../packages/cli/assets/docs/tree/chart-color-guidance.doc.mjs';
 import {docs as sequential} from '../../../../packages/cli/assets/docs/tree/chart-sequential-colors.doc.mjs';
+import {docs as diverging} from '../../../../packages/cli/assets/docs/tree/chart-diverging-colors.doc.mjs';
 
 vi.mock('@stylexjs/stylex', () => ({
   create: <T,>(styles: T) => styles,
@@ -135,6 +137,10 @@ it('uses a blue ramp for response time independently of request count', () => {
 it.each([
   ['Daily share prices', 'foundations-examples/SharePriceCandlestick'],
   ['Online orders by day and time of day', 'foundations-examples/Heatmap'],
+  [
+    'Change in online orders from last week',
+    'foundations-examples/OrderChangeHeatmap',
+  ],
   ['Chart styling in practice', 'foundations-examples/ChartStyling'],
   ['Compare revenue and costs', 'FoundationsRevenueExample'],
   [
@@ -272,4 +278,71 @@ it('gets darker at each documented heatmap stop in Core and Neutral, light and d
       }
     }
   }
+});
+
+it('colors the order-change heatmap with the Cold / Warm diverging stops, in order', () => {
+  const blocks = diverging.sections.flatMap(section => section.content);
+  const index = blocks.findIndex(
+    block =>
+      block.type === 'heading' &&
+      'text' in block &&
+      block.text === 'Cold / Warm',
+  );
+  const table = blocks.slice(index).find(block => 'rows' in block);
+  const stops = (table && 'rows' in table ? table.rows : []).map(([cell]) =>
+    String(cell).replaceAll('`', ''),
+  );
+  expect(stops).toHaveLength(11);
+  expect(stops[5]).toBe('--color-data-gray-1');
+  const source = readFileSync(
+    resolve(
+      __dirname,
+      '../components/docs/foundations-examples/OrderChangeHeatmap.tsx',
+    ),
+    'utf8',
+  );
+  expect(
+    [...source.matchAll(/token\('(--color-data-[a-z0-9-]+)'\)/g)].map(
+      ([, token]) => token,
+    ),
+  ).toEqual(stops);
+});
+
+it('labels the order-change scale at both ends and 0%, and lists every change in a table', () => {
+  // jsdom has no SVG geometry. The heatmap reads its plot's screen matrix,
+  // and Astryx Charts falls back to the plot origin when it is null.
+  const svgProto = SVGElement.prototype as unknown as {
+    getScreenCTM?: () => null;
+  };
+  const hadGetScreenCTM = 'getScreenCTM' in svgProto;
+  if (!hadGetScreenCTM) {
+    svgProto.getScreenCTM = () => null;
+  }
+  onTestFinished(() => {
+    if (!hadGetScreenCTM) {
+      delete svgProto.getScreenCTM;
+    }
+  });
+  const measure = measureChart(520);
+  render(
+    <Theme theme={neutralTheme} mode="light">
+      <OrderChangeHeatmap />
+    </Theme>,
+  );
+  measure();
+  for (const label of ['−30%', '0%', '+30%']) {
+    expect(screen.getAllByText(label, {exact: true}).length).toBeGreaterThan(0);
+  }
+  expect(screen.getByText('View exact changes')).toBeInTheDocument();
+  const table = screen.getByRole('table', {
+    name: 'Change in online orders from last week',
+    hidden: true,
+  });
+  expect(
+    within(table).getByRole('row', {
+      name: 'Evening +10% −28% −4% +22% +30%',
+      hidden: true,
+    }),
+  ).toBeInTheDocument();
+  expect(within(table).getAllByRole('row', {hidden: true})).toHaveLength(4);
 });

@@ -32,6 +32,10 @@ const examples = {
       () => import('./foundations-examples/SharePriceCandlestick'),
     ),
   },
+  'Change in online orders from last week': {
+    load: () => import('./foundations-examples/OrderChangeHeatmap'),
+    Preview: dynamic(() => import('./foundations-examples/OrderChangeHeatmap')),
+  },
   'Online orders by day and time of day': {
     load: () => import('./foundations-examples/Heatmap'),
     Preview: dynamic(() => import('./foundations-examples/Heatmap')),
@@ -48,6 +52,7 @@ const previewWidths: Record<string, string> = {
   'Sequential colors by response time': 'min(640px, calc(100vw - 72px))',
   'Daily share prices': 'min(640px, calc(100vw - 72px))',
   'Online orders by day and time of day': 'min(560px, calc(100vw - 72px))',
+  'Change in online orders from last week': 'min(560px, calc(100vw - 72px))',
 };
 
 function isExampleTitle(

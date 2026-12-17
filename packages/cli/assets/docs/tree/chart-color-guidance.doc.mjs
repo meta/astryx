@@ -172,7 +172,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Color:** When two colors only show direction, as in the share prices below, use the semantic colors: {@link generic:chart-semantic-colors}. For a graded ramp, use the diverging colors: {@link generic:chart-diverging-colors}. The **Diverging bar chart** (see "Bar charts" in {@link generic:common-chart-types}) shows profit and loss with the semantic colors.',
+          text: '**Color:** When values fall above and below a meaningful midpoint, such as no change, use the diverging colors: {@link generic:chart-diverging-colors}. Give each direction its own hue, make it stronger farther from the midpoint, and keep the midpoint neutral.',
         },
         {
           type: 'heading',
@@ -188,6 +188,21 @@ export const docs = {
         {
           type: 'prose',
           text: 'Each candle shows the opening, closing, high, and low share price on one trading day. Astryx uses the theme’s success color when the price closes at or above its open, and its error color when it closes below.',
+        },
+        {
+          type: 'heading',
+          level: 5,
+          text: 'Change in online orders from last week',
+        },
+        {
+          type: 'code',
+          lang: 'tsx',
+          label: 'Change in online orders from last week',
+          code: "'use client';\n\nimport {Chart, ChartAxis, heatmapGL} from '@astryxdesign/charts';\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Text} from '@astryxdesign/core/Text';\nimport {useTheme} from '@astryxdesign/core/theme';\n\nconst days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];\nconst rows = [\n  {window: 'Morning', change: [-24, -12, 0, 8, 18]},\n  {window: 'Afternoon', change: [-6, 4, 14, -18, 26]},\n  {window: 'Evening', change: [10, -28, -4, 22, 30]},\n];\nconst data = rows.flatMap(({window, change}) =>\n  change.map((percent, index) => ({day: days[index], window, percent})),\n);\nconst limit = 30;\nconst domain: [number, number] = [-limit, limit];\n\nfunction formatChange(percent: number) {\n  if (percent === 0) {\n    return '0%';\n  }\n  return percent > 0 ? `+${percent}%` : `−${-percent}%`;\n}\n\nexport default function OrderChangeHeatmap() {\n  const {token} = useTheme();\n  // Cold / Warm stops: blue for fewer orders, neutral for no change, red for more.\n  const colorRange = [\n    token('--color-data-blue-5'),\n    token('--color-data-blue-4'),\n    token('--color-data-blue-3'),\n    token('--color-data-blue-2'),\n    token('--color-data-blue-1'),\n    token('--color-data-gray-1'),\n    token('--color-data-red-1'),\n    token('--color-data-red-2'),\n    token('--color-data-red-3'),\n    token('--color-data-red-4'),\n    token('--color-data-red-5'),\n  ];\n\n  return (\n    <VStack gap={3}>\n      <Chart\n        title=\"Change in online orders from last week\"\n        subtitle=\"Percent change by day and time of day\"\n        data={data}\n        xKey=\"day\"\n        height={230}\n        margin={{left: 92}}\n        axes={\n          <>\n            <ChartAxis position=\"bottom\" />\n            <ChartAxis position=\"left\" />\n          </>\n        }\n        series={[\n          heatmapGL({\n            xKey: 'day',\n            yKey: 'window',\n            valueKey: 'percent',\n            colorRange,\n            domain,\n          }),\n        ]}\n      />\n      <VStack gap={1}>\n        <div\n          aria-hidden=\"true\"\n          style={{\n            height: 12,\n            background: `linear-gradient(90deg in srgb, ${colorRange.join(', ')})`,\n          }}\n        />\n        <HStack justify=\"between\">\n          {[-limit, 0, limit].map(percent => (\n            <Text key={percent} type=\"supporting\">\n              {formatChange(percent)}\n            </Text>\n          ))}\n        </HStack>\n      </VStack>\n      <details>\n        <summary>View exact changes</summary>\n        <table>\n          <caption>Change in online orders from last week</caption>\n          <thead>\n            <tr>\n              <th scope=\"col\">Time of day</th>\n              {days.map(day => (\n                <th key={day} scope=\"col\">\n                  {day}\n                </th>\n              ))}\n            </tr>\n          </thead>\n          <tbody>\n            {rows.map(({window, change}) => (\n              <tr key={window}>\n                <th scope=\"row\">{window}</th>\n                {change.map((percent, index) => (\n                  <td key={days[index]}>{formatChange(percent)}</td>\n                ))}\n              </tr>\n            ))}\n          </tbody>\n        </table>\n      </details>\n    </VStack>\n  );\n}",
+        },
+        {
+          type: 'prose',
+          text: 'Each cell shows how online orders changed from last week for one day and time of day. The scale is centered on no change: blue marks fewer orders, red marks more, and the colors get stronger farther from 0%. The legend labels both ends and the midpoint, and the table shows the exact changes.',
         },
         {
           type: 'heading',
