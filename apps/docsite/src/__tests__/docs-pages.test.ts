@@ -822,7 +822,7 @@ describe('visualization guide links', () => {
     for (const link of [
       '[semantic colors](/docs/visualization-chart-styling?tab=tokens#semantic)',
       '[diverging colors](/docs/visualization-chart-styling?tab=tokens#diverging)',
-      '[Diverging bar chart](/docs/visualization-chart-types#example-diverging-bar-chart)',
+      '[Diverging bar chart](/docs/visualization-chart-types#bar-charts-diverging-bar-chart)',
     ]) {
       expect(diverging).toContain(link);
     }
