@@ -25,10 +25,12 @@
   `large` / `inline` as `titleDisplayMode` (`floating` stays the variant). A drawn stack screen under the default
   header with `headerLargeTitleEnabled: false`, and `AppHeader.ForNavigation` under an `inline` chrome, draw the inline
   title.
-- Android: `ListGroupedPage` pads its content's bottom by the window's bottom inset plus the chrome over that edge
-  (`useInsets()`, `useChromeInsets()`), so the last group ends above the navigation bar when scrolled to the end; with
-  3-button navigation it stopped inside the bar. Bottom padding in its `contentContainerStyle` (a screen's scroll props
-  carry the bars there) counts as room it already has, so nothing is padded twice; a `contentInsetAdjustmentBehavior`
-  of `never` opts out. `ScreenScroll`, `useScreenScrollProps` and `useScreenContentStyle` pad the navigation bar on
-  Android screens with no bottom bar and under floating drawn chrome too (before, only under a native tab bar). iOS is
-  unchanged.
+- Android: `ListGroupedPage` pads its content's bottom by the same rule as `ScreenScroll`, `useScreenScrollProps` and
+  `useScreenContentStyle`: the screen's bottom inset (the navigation bar where the screen's frame reaches it, a tab bar
+  over that edge) less chrome laid out in flow below the scroll view (a keyboard composer); outside a screen, the
+  window's bottom inset plus the app's chrome over that edge. The last group ends above the navigation bar when scrolled
+  to the end; with 3-button navigation it stopped inside the bar. A sheet that stops short of the bottom and a page above
+  a composer get no extra room. Bottom padding in its `contentContainerStyle` counts as room it already has (the larger
+  of the two is used); a `contentInsetAdjustmentBehavior` of `never` opts out. The screen scroll helpers pad the
+  navigation bar on Android screens with no bottom bar and under floating drawn chrome too (before, only under a native
+  tab bar). iOS is unchanged.

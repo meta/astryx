@@ -29,7 +29,11 @@ import {
 } from './groupedListMetrics';
 import {groupedBackground} from '../theme/contrast';
 import type {ItemDensity} from '../Item/Item.styles';
-import {InsetsProvider, type Insets4} from '../platform/insets';
+import {
+  InsetsProvider,
+  useReportChromeInset,
+  type Insets4,
+} from '../platform/insets';
 import {ScreenInsetsProvider} from '../navigation/core/insets';
 import {useScreenScrollProps} from '../navigation/chrome/screen';
 
@@ -492,6 +496,76 @@ describe('ListGroupedPage (library addition): bottom room on Android', () => {
         </InsetsProvider>,
       );
       expect(bottomOf(padded)).toBe(gap());
+    });
+  });
+
+  it("Android, by the screen scroll helpers' rule: no extra room above an in-flow composer or in a sheet that stops short of the bottom", () => {
+    // A keyboard composer (KeyboardAccessoryView) reports in-flow chrome: it rests above the window's inset, and the page
+    // ends above it, so the page adds nothing (as ScreenScroll pads nothing there).
+    function Composer() {
+      useReportChromeInset('bottom', 56, {ridesKeyboard: true});
+      return null;
+    }
+    onPlatform('android', () => {
+      const composer = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ScreenInsetsProvider
+            base={{top: 88, right: 0, bottom: 48, left: 0}}
+            nativeBars>
+            <Composer />
+            <ListGroupedPage>{groups()}</ListGroupedPage>
+          </ScreenInsetsProvider>
+        </InsetsProvider>,
+      );
+      expect(bottomOf(composer)).toBe(gap());
+      // A presented sheet whose frame stops short of the window's bottom: its base bottom is 0, so the navigation bar is
+      // not under it and the page adds nothing.
+      const sheet = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ScreenInsetsProvider
+            base={{top: 0, right: 0, bottom: 0, left: 0}}
+            nativeBars
+            isPresented>
+            <ListGroupedPage>{groups()}</ListGroupedPage>
+          </ScreenInsetsProvider>
+        </InsetsProvider>,
+      );
+      expect(bottomOf(sheet)).toBe(gap());
+      // The same two places with a screen scroll view: the same bottom room (0).
+      const scrollBottom = (tree: ReturnType<typeof renderWithTheme>) =>
+        Number(
+          (
+            StyleSheet.flatten(
+              tree.root.findAllByType(ScrollView)[0]!.props
+                .contentContainerStyle,
+            ) as Record<string, unknown> | undefined
+          )?.paddingBottom ?? 0,
+        );
+      function ScreenList() {
+        return <ScrollView {...useScreenScrollProps()} />;
+      }
+      const composerScroll = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ScreenInsetsProvider
+            base={{top: 88, right: 0, bottom: 48, left: 0}}
+            nativeBars>
+            <Composer />
+            <ScreenList />
+          </ScreenInsetsProvider>
+        </InsetsProvider>,
+      );
+      expect(scrollBottom(composerScroll)).toBe(0);
+      const sheetScroll = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ScreenInsetsProvider
+            base={{top: 0, right: 0, bottom: 0, left: 0}}
+            nativeBars
+            isPresented>
+            <ScreenList />
+          </ScreenInsetsProvider>
+        </InsetsProvider>,
+      );
+      expect(scrollBottom(sheetScroll)).toBe(0);
     });
   });
 

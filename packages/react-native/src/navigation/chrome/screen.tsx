@@ -22,6 +22,7 @@ import {RefreshControl, ScrollView, StyleSheet, View} from 'react-native';
 import type {ScrollViewProps, StyleProp, ViewStyle} from 'react-native';
 import {isIOS} from '../../platform/constants';
 import {useInsets} from '../../platform/insets';
+import {useScrollContentBottomInset} from '../../platform/internal/scrollContentBottom';
 import {
   RevealScrollerProvider,
   useRevealScroller,
@@ -33,7 +34,6 @@ import {useAstryx} from '../../theme/useAstryx';
 import {useNavigation} from '../core/hooks';
 import {
   useScreenBaseInsets,
-  useScreenDrawnBottomOverContent,
   useScreenDrawnBottomUncovered,
   useScreenInFlowBottom,
   useScreenInsets,
@@ -374,8 +374,9 @@ export type ScreenScrollProps = {
  * through `useScreenContentStyle(yours)` (the screen's padding adds to yours), or its content starts under the chrome
  * (`npm run check:source` rule S1). Not for an inverted list (a chat transcript): it flips its content, so the top
  * padding lands at its visual bottom; give such a list the scroll target alone (`nativeID`, `ref`, the size reports).
- * On Android the bars are outside the
- * screen; drawn chrome is padding. The side insets (a landscape notch, a vertical bar column at the trailing edge) are
+ * On Android, with no automatic adjustment, the content container pads what covers it: the status bar it lies under, a
+ * native bar it lies under (a large title, a transparent bar), drawn chrome, and at the bottom the navigation bar and any
+ * bar over it (not an in-flow accessory, which the scroll view ends above). The side insets (a landscape notch, a vertical bar column at the trailing edge) are
  * content-container padding on both platforms: UIKit's adjustment only shifts a vertical scroll view's offsets and never
  * narrows its content, so content clears them by width.
  *
@@ -572,28 +573,12 @@ function useScreenContentPadding(key: FrameKey | null): ViewStyle | undefined {
     Math.max(useHeaderSearchInset(), Math.max(0, screen.top - baseTop)) +
     coveredTop +
     uncoveredTop;
-  // In-flow bottom chrome (a keyboard accessory) is below the scroll view, not over it: never padded for.
-  const inFlowBottom = useScreenInFlowBottom();
-  // A drawn tab bar covers the content by its whole height from the frame's bottom edge (its own foot over the navigation
-  // bar included), and nothing pads the system inset under it on Android (no automatic adjustment; the content runs edge
-  // to edge), so it is padded whole: the device measured the last card 24 dp (the navigation bar) short of the caller's
-  // padding with the bar less the window's inset. On an edge the host pads (`safeAreaEdges`), the
-  // part beyond that.
-  const drawnBottom = useScreenDrawnBottomOverContent();
-  // The window's bottom inset (the navigation bar) covers the content as well: Android has no automatic adjustment and
-  // the content runs edge to edge, so it is padded — under a native bottom bar too (the system tab bar, its accessory:
-  // the host reports the bar's extent from the frame's bottom edge, Material padding the bar itself for the navigation
-  // bar), and on a screen with no bottom bar at all, whose last row otherwise stopped under the navigation bar (48 dp
-  // with 3-button navigation). Only with no in-flow chrome below the scroll view: an in-flow accessory rests above the
-  // window's inset and the bar (keyboardAccessoryRest), so the scroll view already ends above both.
-  const systemUnderBar = inFlowBottom === 0 ? 0 : window.bottom;
-  const bottom = ios
-    ? 0
-    : Math.max(
-        0,
-        screen.bottom - systemUnderBar - inFlowBottom,
-        drawnBottom - inFlowBottom,
-      );
+  // Android has no automatic adjustment, and the content runs edge to edge. So the content pads the window's bottom
+  // inset, with or without a native bottom bar. An in-flow accessory rests above that inset and the bar. Then the scroll
+  // view already ends above both. A drawn tab bar covers the frame by its whole height. ListGroupedPage pads by the same
+  // rule (useScrollContentBottomInset).
+  const scrollBottom = useScrollContentBottomInset();
+  const bottom = ios ? 0 : scrollBottom;
   const left = Math.max(0, screen.left);
   const right = Math.max(0, screen.right);
   return useMemo<ViewStyle | undefined>(

@@ -26,8 +26,8 @@
  *   (insetGrouped Lists, each with its header and footer) a section gap apart, padded by `pagePadding` — UIKit's grouped
  *   table: one scroll, sections with headers and footers. It takes ScrollView's props (a screen's scroll props spread
  *   in); its content style may add vertical room but never horizontal padding or margin (a development warning says so,
- *   and the page keeps its own edge). Bottom room on Android: the page ends clear of the window's bottom inset and the
- *   chrome over it (see ListGroupedPage).
+ *   and the page keeps its own edge). Bottom room on Android: the page ends clear of the navigation bar and the bars over
+ *   it, by the screen scroll helpers' rule (see ListGroupedPage).
  * @position on a grouped page (groupedBackground) placed full width: apply `marginHorizontal` to the column holding the
  *   header, the card and the footer; the header and footer go outside the card.
  * RN/system control: none — Views and Text from tokens; React Native has no inset-grouped table.
@@ -39,7 +39,7 @@ import type {RNBaseProps} from '../contract/base';
 import {baseTargetProps} from '../internal/base';
 import {useItemStyles, type ItemDensity} from '../Item/Item.styles';
 import {isAndroid, isIOS} from '../platform/constants';
-import {useChromeInsets, useInsets} from '../platform/insets';
+import {useScrollContentBottomInset} from '../platform/internal/scrollContentBottom';
 import {groupedBackground} from '../theme/contrast';
 import {useAstryx} from '../theme/useAstryx';
 import {GROUPED_WIDE_WINDOW, useListStyles} from './List.styles';
@@ -208,10 +208,12 @@ const STRIP_HORIZONTAL: ViewStyle = {
  *
  * Bottom room: iOS clears the home indicator and the bars through the scroll view's automatic adjustment
  * (`contentInsetAdjustmentBehavior="automatic"`, which a screen's scroll props set). Android has no such adjustment and
- * an app there runs edge to edge, so the page pads its own bottom by the window's bottom inset (the navigation bar) plus
- * the chrome over that edge (a tab bar), as the library's inset providers give them at the page's place (`useInsets()`,
- * `useChromeInsets()`; 0 on an edge a screen's host pads natively), on top of its own section gap: the last group ends
- * above the navigation bar when scrolled to the end. Bottom padding in `contentContainerStyle` (a screen's scroll props
+ * an app there runs edge to edge, so the page pads its own bottom on top of its section gap, by the same rule as the
+ * screen scroll helpers (`useScrollContentBottomInset`): inside a screen, the screen's bottom inset (the navigation bar
+ * where the screen's frame reaches it, a tab bar over that edge) less chrome laid out in flow below the page (a keyboard
+ * composer); outside a screen, the window's bottom inset plus the app's chrome over that edge. The last group ends above
+ * the navigation bar when scrolled to the end; a sheet that stops short of the bottom and a page above a composer get
+ * no extra room. Bottom padding in `contentContainerStyle` (a screen's scroll props
  * carry the bars there on Android) counts as room the page already has: the page pads the larger of it and its own gap
  * plus the insets, never both. `contentInsetAdjustmentBehavior="never"` opts out on Android as it does on iOS.
  */
@@ -241,12 +243,11 @@ export function ListGroupedPage(
     paddingVertical: s.groupedPage.paddingVertical,
     gap: s.groupedPage.gap,
   };
-  // Android: no automatic adjustment, so the page clears the window's bottom inset and the chrome over it itself.
-  const windowBottom = useInsets().bottom;
-  const chromeBottom = useChromeInsets().bottom;
+  // Android: no automatic adjustment, so the page pads its bottom room itself, by the screen scroll helpers' rule.
+  const scrollBottom = useScrollContentBottomInset();
   const room =
     isAndroid() && rest.contentInsetAdjustmentBehavior !== 'never'
-      ? Math.max(0, windowBottom) + Math.max(0, chromeBottom)
+      ? scrollBottom
       : 0;
   const yours = room > 0 ? contentBottom(contentContainerStyle) : undefined;
   const pageBottom = Number(s.groupedPage.paddingVertical ?? 0);
