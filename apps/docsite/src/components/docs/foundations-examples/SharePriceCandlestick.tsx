@@ -4,7 +4,7 @@
 
 import {candlestick, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';
 
-// The same fictional trading days as the Basic Candlestick story.
+// Fictional trading days.
 const data = [
   {day: 'Mar 3', open: 47.24, high: 47.48, low: 46.21, close: 46.58},
   {day: 'Mar 4', open: 46.71, high: 46.98, low: 46.16, close: 46.45},
@@ -31,11 +31,6 @@ const data = [
   {day: 'Apr 2', open: 52.02, high: 52.4, low: 51.57, close: 51.76},
   {day: 'Apr 3', open: 51.65, high: 52.21, low: 51.45, close: 51.94},
   {day: 'Apr 4', open: 51.82, high: 51.94, low: 51.11, close: 51.31},
-  {day: 'Apr 7', open: 51.36, high: 51.78, low: 51.1, close: 51.64},
-  {day: 'Apr 8', open: 51.65, high: 52, low: 51.07, close: 51.25},
-  {day: 'Apr 9', open: 51.4, high: 52.53, low: 51.3, close: 52.15},
-  {day: 'Apr 10', open: 52.05, high: 52.46, low: 51.16, close: 51.36},
-  {day: 'Apr 11', open: 51.43, high: 52.17, low: 51.25, close: 52.04},
 ];
 
 export default function SharePriceCandlestick() {
@@ -44,7 +39,7 @@ export default function SharePriceCandlestick() {
       data={data}
       xKey="day"
       title="Example Co. share price"
-      subtitle="US dollars per share, 30 trading days from Mar 3"
+      subtitle="US dollars per share, 25 trading days from Mar 3"
       series={[
         candlestick({open: 'open', high: 'high', low: 'low', close: 'close'}),
       ]}
