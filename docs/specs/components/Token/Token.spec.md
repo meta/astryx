@@ -297,7 +297,7 @@ token's text color.
 
 ## Decision log
 
-### DEC-1 — A cut chip label shows its full text on hover and focus, and on a tap where the chip has no action
+### DEC-1 — A cut chip label outside another control shows its full text on hover and focus, and on a tap where the chip has no action
 
 **Reference:** `component:Token/DEC-1`
 **Decider:** `<engineering owner>`, `<date>`
