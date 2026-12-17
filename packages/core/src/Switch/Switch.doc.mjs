@@ -457,8 +457,16 @@ export const docsZh = {
         default: '按尺寸：关闭时 14px 或 16px，开启时 16px 或 20px',
         private: true,
       },
+      {
+        name: '--_switch-off-fill',
+        description:
+          '关闭状态轨道的填充色；由主题 tokens 中或 switch 目标上的 --color-background-gray 设置',
+        default: 'var(--color-border-control)',
+        private: true,
+      },
     ],
     derived: [
+      {property: '--color-background-gray', vars: ['--_switch-off-fill']},
       {property: 'gap', vars: ['--_switch-field-gap'], replaces: true},
       {property: 'width', vars: ['--_switch-thumb-width'], replaces: true},
       {property: 'height', vars: ['--_switch-thumb-height'], replaces: true},

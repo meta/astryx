@@ -1007,14 +1007,31 @@ const TARGET_TOKEN_COPIES: ReadonlyArray<
   ],
 ];
 
+/** Whether a component block, at any depth, writes a custom property. */
+function blockWrites(block: unknown, name: string): boolean {
+  if (block === null || typeof block !== 'object' || Array.isArray(block)) {
+    return false;
+  }
+  return Object.entries(block).some(
+    ([key, value]) => key === name || blockWrites(value, name),
+  );
+}
+
 /**
- * The copy rules for the tokens a theme writes. They come before the theme's
- * component rules, so a theme's own rule on the same target wins.
+ * The copy rules for the tokens a rule source writes: in its tokens, or on
+ * the copy's own target. The root theme and each adaptation rule add their
+ * own, so a token written only under a condition is copied under that
+ * condition. They come before the source's component rules, so a theme's own
+ * rule on the same target wins.
  */
-function targetTokenCopyRules(tokens: Record<string, string>): string[] {
+function targetTokenCopyRules(source: ThemeRuleSource): string[] {
   const byTarget = new Map<string, string[]>();
   for (const [token, target, copy, value] of TARGET_TOKEN_COPIES) {
-    if (token in tokens) {
+    const component = target.replace(/^astryx-/, '');
+    if (
+      token in source.tokens ||
+      blockWrites(source.components?.[component], token)
+    ) {
       byTarget.set(target, [
         ...(byTarget.get(target) ?? []),
         `    ${copy}: ${value};`,
@@ -1181,7 +1198,7 @@ export function generateThemeRules(
   if (tokenRules !== null) {
     parts.push(tokenRules);
   }
-  parts.push(...targetTokenCopyRules(theme.tokens));
+  parts.push(...targetTokenCopyRules(theme));
 
   // 1b. Base font — apply the theme's declared body font to the scope root.
   // Components styled with `font-family: inherit` (SideNav items, Buttons)
@@ -3188,6 +3205,7 @@ function generateAdaptationRuleRules(
   if (tokens !== null) {
     parts.push(tokens);
   }
+  parts.push(...targetTokenCopyRules(rule));
 
   if (rule.components) {
     // An adaptation's color-mode blocks follow a flipped surface's
