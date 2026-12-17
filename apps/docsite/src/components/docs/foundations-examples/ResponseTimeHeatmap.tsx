@@ -57,22 +57,25 @@ export default function ResponseTimeHeatmap() {
           }),
         ]}
       />
-      <VStack gap={1}>
-        <div
-          aria-hidden="true"
-          style={{
-            height: 12,
-            background: `linear-gradient(90deg in srgb, ${colorRange.join(', ')})`,
-          }}
-        />
-        <HStack justify="between">
-          {[min, (min + max) / 2, max].map(ms => (
-            <Text key={ms} type="supporting">
-              {ms} ms
-            </Text>
-          ))}
-        </HStack>
-      </VStack>
+      {/* The plot keeps its left-to-right order in every reading direction, so its scale does too. */}
+      <div dir="ltr">
+        <VStack gap={1}>
+          <div
+            aria-hidden="true"
+            style={{
+              height: 12,
+              background: `linear-gradient(90deg in srgb, ${colorRange.join(', ')})`,
+            }}
+          />
+          <HStack justify="between">
+            {[min, (min + max) / 2, max].map(ms => (
+              <Text key={ms} type="supporting">
+                {ms} ms
+              </Text>
+            ))}
+          </HStack>
+        </VStack>
+      </div>
       <details>
         <summary>View exact times</summary>
         <table>
