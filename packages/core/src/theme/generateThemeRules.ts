@@ -977,24 +977,6 @@ function tokenBlock(
   return hasEntries ? `  ${rootSelector} {\n${declarations}\n  }` : null;
 }
 
-/**
- * Private component variables a theme sets when it writes a public token.
- * Core's defaults give an off Switch track the control-edge role. A theme that
- * writes --color-background-gray keeps painting its off track with it. Each
- * copy sits on the component's own target, so it reads the token where the
- * component renders.
- */
-const TARGET_TOKEN_COPIES: ReadonlyArray<
-  readonly [token: string, target: string, copy: string, value: string]
-> = [
-  [
-    '--color-background-gray',
-    'astryx-switch',
-    '--_switch-off-fill',
-    'var(--color-background-gray)',
-  ],
-];
-
 /** Whether a component block, at any depth, writes a custom property. */
 function blockWrites(block: unknown, name: string): boolean {
   if (block === null || typeof block !== 'object' || Array.isArray(block)) {
@@ -1006,28 +988,38 @@ function blockWrites(block: unknown, name: string): boolean {
 }
 
 /**
- * The copy rules for the tokens a rule source writes: in its tokens, or on
- * the copy's own target. The root theme and each adaptation rule add their
- * own, so a token written only under a condition is copied under that
- * condition.
+ * Whether a theme source writes --color-background-gray: in its tokens or on
+ * the switch target. The source is the theme root, an adaptation rule, or an
+ * onDark or onLight surface.
  */
-function targetTokenCopyRules(source: ThemeRuleSource): string[] {
-  const byTarget = new Map<string, string[]>();
-  for (const [token, target, copy, value] of TARGET_TOKEN_COPIES) {
-    const component = target.replace(/^astryx-/, '');
-    if (
-      token in source.tokens ||
-      blockWrites(source.components?.[component], token)
-    ) {
-      byTarget.set(target, [
-        ...(byTarget.get(target) ?? []),
-        `    ${copy}: ${value};`,
-      ]);
-    }
-  }
-  return [...byTarget].map(
-    ([target, lines]) => `  .${target} {\n${lines.join('\n')}\n  }`,
+function writesBackgroundGray(source: {
+  tokens?: Record<string, unknown>;
+  components?: Record<string, unknown>;
+}): boolean {
+  return (
+    '--color-background-gray' in (source.tokens ?? {}) ||
+    blockWrites(source.components?.switch, '--color-background-gray')
   );
+}
+
+/**
+ * Core's off Switch track takes the control-edge role. Where a theme source
+ * writes --color-background-gray, this rule on the Switch itself gives the
+ * track that gray instead, under the source's own condition (a media
+ * surface, or the media query around it). The caller bounds it at a Theme
+ * that sets colors (themeColorsScope): a nested Theme that sets none reads
+ * this theme's colors, and one that sets colors reads its own.
+ */
+function switchOffFillCopy(surface?: MediaSurface): string {
+  const target = surface
+    ? `:is(${mediaSelector(surface)}) .astryx-switch`
+    : '.astryx-switch';
+  return `  ${target} {\n    --_switch-off-fill: var(--color-background-gray);\n  }`;
+}
+
+/** Rules in a theme's scope, bounded at a Theme that sets colors. */
+function themeColorsScope(scopeSelector: string, rules: string[]): string {
+  return `@scope (${scopeSelector}) to (${themeColorsSelector()}) {\n${rules.join('\n\n')}\n}`;
 }
 
 /** `components.button["variant:secondary"]`-style location for a rule. */
@@ -2756,7 +2748,11 @@ export function generateOnMediaCSS(
     );
   }
 
-  const emitSurface = (surface: MediaSurface, out: string[]): void => {
+  const emitSurface = (
+    surface: MediaSurface,
+    out: string[],
+    copies: string[] = [],
+  ): void => {
     const surfaceSink =
       surface.includes('@') && !surface.endsWith('@unflipped') ? quiet : sink;
     const side = sideOf(surface);
@@ -2780,6 +2776,9 @@ export function generateOnMediaCSS(
         surfaceSink,
       );
       out.push(`  ${mediaSelector(surface)} {\n${declarations}\n  }`);
+    }
+    if (writesBackgroundGray(onMedia)) {
+      copies.push(switchOffFillCopy(surface));
     }
 
     // Component overrides use the same lowering as root and adaptations so a
@@ -2826,39 +2825,35 @@ export function generateOnMediaCSS(
     }
     return Object.keys(own.tokens).every(token => token in its.tokens);
   };
+  // A surface's rules, and its Switch off-fill copies (switchOffFillCopy),
+  // each in the same media query.
+  const surfaceCopies: string[] = [];
+  const emitIn = (surface: MediaSurface, query?: string): void => {
+    const rules: string[] = [];
+    const copies: string[] = [];
+    emitSurface(surface, rules, copies);
+    const wrap = (list: string[]): string[] =>
+      query === undefined || list.length === 0
+        ? list
+        : [`  @media ${query} {\n${list.join('\n\n')}\n  }`];
+    parts.push(...wrap(rules));
+    surfaceCopies.push(...wrap(copies));
+  };
   for (const side of ['dark', 'light'] as const) {
     const other: MediaSide = side === 'dark' ? 'light' : 'dark';
     if (!flipped.has(other) || coveredBy(side, other)) {
-      emitSurface(side, parts);
+      emitIn(side);
       continue;
     }
     // Where a dark page flips the surface to the other side, this side's
     // rules leave it out, so what only this side sets (a fill it gives a
     // button) never reaches it there and the theme root's rules apply.
-    const byScheme: string[] = [];
-    emitSurface(`${side}@unflipped`, byScheme);
-    if (byScheme.length > 0) {
-      parts.push(
-        `  @media not all and (prefers-color-scheme: dark) {\n${byScheme.join('\n\n')}\n  }`,
-      );
-    }
-    const byPreference: string[] = [];
-    emitSurface(`${side}@unflipped-preference`, byPreference);
-    if (byPreference.length > 0) {
-      parts.push(
-        `  @media (prefers-color-scheme: dark) {\n${byPreference.join('\n\n')}\n  }`,
-      );
-    }
+    emitIn(`${side}@unflipped`, 'not all and (prefers-color-scheme: dark)');
+    emitIn(`${side}@unflipped-preference`, '(prefers-color-scheme: dark)');
   }
   for (const side of flipped) {
-    emitSurface(`${side}@dark-page`, parts);
-    const byPreference: string[] = [];
-    emitSurface(`${side}@dark-page-preference`, byPreference);
-    if (byPreference.length > 0) {
-      parts.push(
-        `  @media (prefers-color-scheme: dark) {\n${byPreference.join('\n\n')}\n  }`,
-      );
-    }
+    emitIn(`${side}@dark-page`);
+    emitIn(`${side}@dark-page-preference`, '(prefers-color-scheme: dark)');
   }
 
   /**
@@ -3117,23 +3112,22 @@ export function generateOnMediaCSS(
     }
   }
 
-  const rootCopies = targetTokenCopyRules(theme);
+  const offFillCopies = [
+    ...(writesBackgroundGray(theme) ? [switchOffFillCopy()] : []),
+    ...surfaceCopies,
+  ];
   if (
     parts.length === 0 &&
     adaptationMediaRoleBlocks.length === 0 &&
     adaptationSurfaceSizeBlocks.length === 0 &&
-    rootCopies.length === 0
+    offFillCopies.length === 0
   ) {
     return '';
   }
 
   const blocks: string[] = [];
-  if (rootCopies.length > 0) {
-    // Bounded at a Theme that sets colors, which reads its own. A nested Theme
-    // that sets none reads this theme's colors, so the copies reach into it.
-    blocks.push(
-      `@scope (${scopeSelector}) to (${themeColorsSelector()}) {\n${rootCopies.join('\n\n')}\n}`,
-    );
+  if (offFillCopies.length > 0) {
+    blocks.push(themeColorsScope(scopeSelector, offFillCopies));
   }
   if (parts.length > 0) {
     const inner = parts.join('\n\n');
@@ -3200,7 +3194,6 @@ function generateAdaptationRuleRules(
   if (tokens !== null) {
     parts.push(tokens);
   }
-  parts.push(...targetTokenCopyRules(rule));
 
   if (rule.components) {
     // An adaptation's color-mode blocks follow a flipped surface's
@@ -3299,6 +3292,16 @@ export function generateAdaptationCSS(
       continue;
     }
     blocks.push(generateAdaptationMediaBlock(rule.query, parts, scopeSelector));
+  }
+
+  // The Switch off-fill copy of an adaptation's gray, under that rule's query
+  // and bounded at a Theme that sets colors (switchOffFillCopy).
+  for (const rule of rules) {
+    if (writesBackgroundGray(rule)) {
+      blocks.push(
+        `@media ${rule.query} {\n  @scope (${scopeSelector}) to (${themeColorsSelector()}) {\n${indentRule(switchOffFillCopy())}\n  }\n}`,
+      );
+    }
   }
 
   // Replay explicit role writes after every generated source alias. This keeps
