@@ -1,5 +1,24 @@
 # @astryxdesign/cli
 
+# 0.7.28
+
+#### Fixes
+
+- The doc type check, the prop-drift check (including its note for a TypeScript older than 4.8) and the `experimental icon new-set` receipt now name the TypeScript install with the project's package manager, as doctor's core-props check already does, and name no command when lockfiles of several package managers sit together and nothing in the project picks one. The icon set docs write that step as a package-manager step, so they show it with the reader's package manager like other docs.
+
+#### Documentation
+
+- The Tailwind recipe for an existing app shows the two `color-scheme` lines it needs, because `reset.css` makes the page follow the OS light or dark setting. The `AGENTS.md` block and the Core README point to them.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+- @nynexman4464
+
+---
+
 # 0.7.27
 
 #### New Features
