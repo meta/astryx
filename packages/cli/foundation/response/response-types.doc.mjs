@@ -323,12 +323,12 @@ export const doc = {
     {
       value: 'hook.detail',
       description:
-        "One hook's full authored HookDoc. The envelope's package is @astryxdesign/core.",
+        "One hook's full authored HookDoc. The envelope's package is the package that documents the hook: @astryxdesign/core, or the installed integration whose hook doc it is.",
     },
     {
       value: 'hook.detail.params',
       description:
-        "Just one hook's parameters table (HookParamDoc[]). The envelope's package is @astryxdesign/core.",
+        "Just one hook's parameters table (HookParamDoc[]). The envelope's package is the package that documents the hook: @astryxdesign/core, or the installed integration whose hook doc it is.",
     },
 
     // theme

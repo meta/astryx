@@ -17,7 +17,7 @@ export const doc = {
     'useOverflow) that gets its own `.doc.mjs`. Hooks that are part of a component API ' +
     "(e.g. useImperativeDialog) belong in that component's MultiComponentDoc `components` " +
     "array instead. `HookDoc` is the hook-flavored view of the shared `type: 'function'` kind. " +
-    "`astryx hook` reads Core's hook docs only; an integration lists its hooks in a component doc's `components` array.",
+    "`astryx hook <name>` reads Core's hook doc of that name first, then a hook doc an installed integration documents under that name, then Core's nearest hook name; an integration documents a standalone hook as its own hook doc.",
   appliesTo: '{useX}.doc.mjs',
   fields: [
     {
