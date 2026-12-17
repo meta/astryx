@@ -9,6 +9,7 @@
 
 import type {Meta, StoryObj} from '@storybook/react';
 import {useState} from 'react';
+import {CheckboxInput} from '@astryxdesign/core/CheckboxInput';
 import {CheckboxList, CheckboxListItem} from '@astryxdesign/core/CheckboxList';
 import {
   CommandPaletteItem,
@@ -32,6 +33,7 @@ const rows = [
 
 function ChoiceRows() {
   const [checked, setChecked] = useState<string[]>([]);
+  const [standaloneChecked, setStandaloneChecked] = useState(false);
   const [radio, setRadio] = useState('overview');
 
   return (
@@ -45,6 +47,15 @@ function ChoiceRows() {
             <CheckboxListItem key={id} label={label} value={id} />
           ))}
         </CheckboxList>
+      </div>
+      <div data-testid="standalone-checkbox-pair">
+        <List>
+          <CheckboxListItem
+            label="Activity"
+            isChecked={standaloneChecked}
+            onCheck={setStandaloneChecked}
+          />
+        </List>
       </div>
       <div data-testid="radio-list-pair">
         <RadioList label="Radio choices" value={radio} onChange={setRadio}>
@@ -76,7 +87,18 @@ export const Rows: StoryObj = {
       <div data-testid="list-pair">
         <List>
           {rows.map(({id, label, isSelected}) => (
-            <ListItem key={id} label={label} isSelected={isSelected} />
+            <ListItem
+              key={id}
+              label={label}
+              isSelected={isSelected}
+              startContent={
+                <CheckboxInput
+                  label={`Pin ${label}`}
+                  value={false}
+                  isLabelHidden
+                />
+              }
+            />
           ))}
         </List>
       </div>

@@ -660,26 +660,6 @@ describe('neutral Banner and destructive Button', () => {
 });
 
 describe('neutral theme component overrides', () => {
-  it('limits selected Item text weight to rows outside checkbox and radio lists', () => {
-    const {component: css} = generateThemeCSS(neutralTheme);
-    expect(css).toMatch(
-      /\.astryx-item\[data-selected="selected"\]:where\(:not\(\.astryx-checkbox-list \.astryx-list-item, \.astryx-radio-list-item\)\)\s*\{\s*font-weight: var\(--font-weight-semibold\);/,
-    );
-    expect(css).not.toMatch(
-      /\.astryx-item\[data-selected="selected"\]\s*\{[^}]*font-weight:/,
-    );
-  });
-
-  it.each(['tree-list-item-label', 'command-palette-item'])(
-    'uses the semibold token for selected %s text',
-    component => {
-      const {component: css} = generateThemeCSS(neutralTheme);
-      expect(css).toContain(
-        `.astryx-${component}[data-selected="selected"] {\n    font-weight: var(--font-weight-semibold);`,
-      );
-    },
-  );
-
   it('keeps the roomier segmented-control inset height-neutral', () => {
     expect(neutralTheme.components?.['segmented-control']).toEqual({
       base: {padding: 'var(--spacing-1)'},

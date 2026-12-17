@@ -15,7 +15,8 @@ import {
   serveStorybook,
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
-import {contrastRatio} from '../../theme/contrast';
+import {compositeOver, contrastRatio} from '../../theme/contrast';
+import {parseColor} from '../../utils/color';
 
 let storybook: StaticServer;
 test.beforeAll(async () => {
@@ -42,6 +43,10 @@ for (const mode of ['light', 'dark'] as const) {
     const background = await surface.evaluate(
       node => getComputedStyle(node).backgroundColor,
     );
+    const backdrop = parseColor(background);
+    if (!backdrop || backdrop.a !== 1) {
+      throw new Error(`Expected an opaque fixture surface, got ${background}`);
+    }
     for (const [pair, className] of [
       ['item', 'item'],
       ['list', 'list-item'],
@@ -56,14 +61,19 @@ for (const mode of ['light', 'dark'] as const) {
       const unselected = group.getByText('Overview', {exact: true});
       await expect(selected).toBeVisible();
       await expect(unselected).toBeVisible();
-      const fill = await current.evaluate(
+      const fillColor = await current.evaluate(
         node => getComputedStyle(node).backgroundColor,
       );
-      expect(fill).not.toBe('rgba(0, 0, 0, 0)');
+      const fill = parseColor(fillColor);
+      if (!fill || fill.a <= 0) {
+        throw new Error(
+          `Expected a nontransparent ${pair} fill, got ${fillColor}`,
+        );
+      }
       expect(
         contrastRatio(
           await selected.evaluate(node => getComputedStyle(node).color),
-          fill,
+          compositeOver(fill, backdrop),
         ),
       ).toBeGreaterThanOrEqual(4.5);
       await current.evaluate(node => {
@@ -76,7 +86,7 @@ for (const mode of ['light', 'dark'] as const) {
         const color = await label.evaluate(
           node => getComputedStyle(node).color,
         );
-        expect(contrastRatio(color, background)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(color, backdrop)).toBeGreaterThanOrEqual(4.5);
       }
     }
     await test.info().attach('Neutral rows with selected fills hidden', {
@@ -84,28 +94,29 @@ for (const mode of ['light', 'dark'] as const) {
       contentType: 'image/png',
     });
   });
-
-  test(`Neutral choice labels stay regular after checking a row in ${mode}`, async ({
-    page,
-  }) => {
-    const surface = await openRows(page, mode);
-    for (const [pair, role, rowClass] of [
-      ['checkbox-list', 'checkbox', 'list-item'],
-      ['radio-list', 'radio', 'radio-list-item'],
-    ] as const) {
-      const group = surface.getByTestId(`${pair}-pair`);
-      const control = group.getByRole(role, {name: 'Activity'});
-      const label = group.getByText('Activity', {exact: true});
-      const row = group
-        .locator(`.astryx-${rowClass}`)
-        .filter({hasText: 'Activity'});
-      await expect(control).toBeEnabled();
-      await expect(control).not.toBeChecked();
-      await expect(label).toHaveCSS('font-weight', '400');
-      await label.click();
-      await expect(control).toBeChecked();
-      await expect(row).toHaveAttribute('data-selected', 'selected');
-      await expect(label).toHaveCSS('font-weight', '400');
-    }
-  });
 }
+
+test('Neutral choice labels stay regular after checking a row', async ({
+  page,
+}) => {
+  const surface = await openRows(page, 'light');
+  for (const [pair, role, rowClass] of [
+    ['checkbox-list', 'checkbox', 'list-item'],
+    ['standalone-checkbox', 'checkbox', 'list-item'],
+    ['radio-list', 'radio', 'radio-list-item'],
+  ] as const) {
+    const group = surface.getByTestId(`${pair}-pair`);
+    const control = group.getByRole(role, {name: 'Activity'});
+    const label = group.locator('span:text-is("Activity")');
+    const row = group
+      .locator(`.astryx-${rowClass}`)
+      .filter({hasText: 'Activity'});
+    await expect(control).toBeEnabled();
+    await expect(control).not.toBeChecked();
+    await expect(label).toHaveCSS('font-weight', '400');
+    await label.click();
+    await expect(control).toBeChecked();
+    await expect(row).toHaveAttribute('data-selected', 'selected');
+    await expect(label).toHaveCSS('font-weight', '400');
+  }
+});

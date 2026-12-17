@@ -383,7 +383,10 @@ export function CheckboxListItem({
           xstyle,
         ] as StyleXStyles
       }
-      className={className}
+      // Identify the choice row even when it is not inside CheckboxList.
+      className={['_astryx-checkbox-list-row', className]
+        .filter(Boolean)
+        .join(' ')}
       style={style}
       startContent={
         // Only the row's own checkbox: a checkbox placed in the row's content
