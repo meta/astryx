@@ -448,6 +448,42 @@ describe('ListGroupedPage (library addition): bottom room on Android', () => {
     });
   });
 
+  it('Android: a non-numeric bottom padding of the caller (a percentage) stays as given, with no room added', () => {
+    onPlatform('android', () => {
+      const flatBottom = (tree: ReturnType<typeof renderWithTheme>) =>
+        (
+          StyleSheet.flatten(
+            tree.root.findAllByType(ScrollView)[0]!.props.contentContainerStyle,
+          ) as Record<string, unknown>
+        ).paddingBottom;
+      const percent = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ListGroupedPage contentContainerStyle={{paddingBottom: '30%'}}>
+            {groups()}
+          </ListGroupedPage>
+        </InsetsProvider>,
+      );
+      expect(flatBottom(percent)).toBe('30%');
+      // `paddingVertical` as a percentage is the caller's bottom too (no paddingBottom set).
+      const padding = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ListGroupedPage contentContainerStyle={{paddingVertical: '5%'}}>
+            {groups()}
+          </ListGroupedPage>
+        </InsetsProvider>,
+      );
+      expect(flatBottom(padding)).not.toBe(gap() + 48);
+      expect(
+        (
+          StyleSheet.flatten(
+            padding.root.findAllByType(ScrollView)[0]!.props
+              .contentContainerStyle,
+          ) as Record<string, unknown>
+        ).paddingVertical,
+      ).toBe('5%');
+    });
+  });
+
   it("Android, inside a screen: once with a screen's scroll props spread in, nothing on an edge the host pads", () => {
     onPlatform('android', () => {
       // A stack screen with no bottom bar: the screen's scroll props carry the navigation bar; the page adds its gap once.

@@ -29,8 +29,9 @@
   `useScreenContentStyle`: the screen's bottom inset (the navigation bar where the screen's frame reaches it, a tab bar
   over that edge) less chrome laid out in flow below the scroll view (a keyboard composer); outside a screen, the
   window's bottom inset plus the app's chrome over that edge. The last group ends above the navigation bar when scrolled
-  to the end; with 3-button navigation it stopped inside the bar. A sheet that stops short of the bottom and a page above
-  a composer get no extra room. Bottom padding in its `contentContainerStyle` counts as room it already has (the larger
-  of the two is used); a `contentInsetAdjustmentBehavior` of `never` opts out. The screen scroll helpers pad the
+  to the end; with 3-button navigation it stopped inside the bar. A sheet that stops short of the bottom and a page
+  above a composer get no extra room. A numeric bottom padding in its `contentContainerStyle` counts as room it already
+  has (the larger of that number and the page's gap plus room is used); a non-numeric one (a percentage) stays as given,
+  with no room added; a `contentInsetAdjustmentBehavior` of `never` opts out. The screen scroll helpers pad the
   navigation bar on Android screens with no bottom bar and under floating drawn chrome too (before, only under a native
   tab bar). iOS is unchanged.

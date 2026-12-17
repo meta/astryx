@@ -176,13 +176,19 @@ function horizontalEdgeKeys(
   );
 }
 
-/** The bottom padding a content style sets (`paddingBottom`, else `paddingVertical`, else `padding`), when a number. */
+/**
+ * The bottom padding a content style sets (`paddingBottom`, else `paddingVertical`, else `padding`): a number, `'other'`
+ * for any other value (a percentage), or undefined when it sets none.
+ */
 function contentBottom(
   style: ScrollViewProps['contentContainerStyle'],
-): number | undefined {
+): number | 'other' | undefined {
   const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>;
   const value = flat.paddingBottom ?? flat.paddingVertical ?? flat.padding;
-  return typeof value === 'number' ? value : undefined;
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  return typeof value === 'number' ? value : 'other';
 }
 
 /** Drops an app's horizontal edge (the page's own `paddingHorizontal` follows it and beats `padding`; `marginHorizontal` beats `margin`). */
@@ -213,9 +219,10 @@ const STRIP_HORIZONTAL: ViewStyle = {
  * where the screen's frame reaches it, a tab bar over that edge) less chrome laid out in flow below the page (a keyboard
  * composer); outside a screen, the window's bottom inset plus the app's chrome over that edge. The last group ends above
  * the navigation bar when scrolled to the end; a sheet that stops short of the bottom and a page above a composer get
- * no extra room. Bottom padding in `contentContainerStyle` (a screen's scroll props
- * carry the bars there on Android) counts as room the page already has: the page pads the larger of it and its own gap
- * plus the insets, never both. `contentInsetAdjustmentBehavior="never"` opts out on Android as it does on iOS.
+ * no extra room. A numeric bottom padding in `contentContainerStyle` (a screen's scroll props carry the bars there on
+ * Android) counts as room the page already has: the page pads the larger of that number and its gap plus the room,
+ * never both. A non-numeric bottom padding (a percentage) stays as given, with no room added.
+ * `contentInsetAdjustmentBehavior="never"` opts out on Android as it does on iOS.
  */
 export function ListGroupedPage(
   props: ListGroupedPageProps,
@@ -251,8 +258,9 @@ export function ListGroupedPage(
       : 0;
   const yours = room > 0 ? contentBottom(contentContainerStyle) : undefined;
   const pageBottom = Number(s.groupedPage.paddingVertical ?? 0);
+  // A non-numeric bottom of the caller's (a percentage) stays as given: it cannot be compared with the room.
   const bottomRoom: ViewStyle | null =
-    room > 0
+    room > 0 && yours !== 'other'
       ? {paddingBottom: Math.max(yours ?? pageBottom, pageBottom + room)}
       : null;
   return (

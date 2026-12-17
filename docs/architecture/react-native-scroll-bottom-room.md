@@ -28,15 +28,15 @@ deciding_specs: [spec:AST-112/DEC-9]
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                                                        |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Governing contract      | `spec:AST-112` DEC-9: the core holds safe-area insets and measures its own insets.                                                                                                                                                                                                              |
-| System behavior         | On Android, each router screen computes one bottom room for its scroll content. The screen scroll helpers and `ListGroupedPage` both pad that room, so a grouped page and a screen scroll view in the same place end at the same bottom.                                                        |
-| End-user impact         | On Android, the last row of a screen scroll view and the last group of a grouped page end above the navigation bar and any bar over it. Above a keyboard composer and in a sheet that stops short of the bottom, they get no extra room. iOS is unchanged.                                      |
-| Builder impact          | A library scroll surface that pads Android's bottom edge reads `useScrollContentBottomInset()` and does not combine `useInsets()` and `useChromeInsets()` itself.                                                                                                                               |
-| Compatibility/readiness | Package-internal; no entry exports the module, and no public API changes.                                                                                                                                                                                                                       |
-| Review checks           | Reject a second Android bottom rule in a library scroll surface; an export of the module from an entry, or from a file an entry re-exports; an import of `navigation/` from a component outside it to get this value; padding of the window's inset where the screen's frame does not reach it. |
-| Governing rules         | `spec:AST-112` DEC-9.                                                                                                                                                                                                                                                                           |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Governing contract      | `spec:AST-112` DEC-9: the core holds safe-area insets and measures its own insets.                                                                                                                                                                                                                                                                                           |
+| System behavior         | On Android, each router screen computes one bottom room for its scroll content. The screen scroll helpers and `ListGroupedPage` both pad that room, so a grouped page and a screen scroll view in the same place end at the same bottom.                                                                                                                                     |
+| End-user impact         | On Android, the last row of a screen scroll view and the last group of a grouped page end above the navigation bar and any bar over it. Above a keyboard composer and in a sheet that stops short of the bottom, they get no extra room. iOS is unchanged.                                                                                                                   |
+| Builder impact          | A library scroll surface that sits inside a router screen as the screen's scroll content and pads Android's bottom edge reads `useScrollContentBottomInset()` and does not combine `useInsets()` and `useChromeInsets()` itself. Surfaces that span the window or lay out their own frame (`AppShell`, `Drawer`, the drawn `BottomSheet` body) keep their window-inset rule. |
+| Compatibility/readiness | Package-internal; no entry exports the module, and no public API changes.                                                                                                                                                                                                                                                                                                    |
+| Review checks           | Reject a second Android bottom rule in a library surface that is a router screen's scroll content; an export of the module from an entry, or from a file an entry re-exports; an import of `navigation/` from a component outside it to get this value; padding of the window's inset where the screen's frame does not reach it.                                            |
+| Governing rules         | `spec:AST-112` DEC-9.                                                                                                                                                                                                                                                                                                                                                        |
 
 This table is a review projection; the body below is authoritative.
 
@@ -81,10 +81,14 @@ re-exported by an entry, so a value placed in it is public. The screen hooks in
 - **INV2 — Outside a screen.** With no screen above, the bottom room is the
   window's bottom inset plus the app's chrome over the bottom edge
   (`InsetsProvider` `chrome`).
-- **INV3 — Shared readers.** Every library scroll surface that pads Android's
-  bottom edge reads `useScrollContentBottomInset()`: `useScreenContentPadding`
-  and `ListGroupedPage`. On iOS neither pads the value; the automatic
-  adjustment clears the bottom edge.
+- **INV3 — Shared readers.** Every library surface that is a router screen's
+  scroll content and pads Android's bottom edge reads
+  `useScrollContentBottomInset()`: `useScreenContentPadding` and
+  `ListGroupedPage`. On iOS neither pads the value; the automatic adjustment
+  clears the bottom edge. Surfaces that span the window or lay out their own
+  frame keep their own window-inset rule and are outside this record:
+  `AppShell`'s `height="fill"` scroll content, `Drawer`'s scroll content and the
+  drawn `BottomSheet` body pad the window's bottom inset.
 - **INV4 — Internal.** No package entry exports the module, and no file that an
   entry re-exports holds it.
 
