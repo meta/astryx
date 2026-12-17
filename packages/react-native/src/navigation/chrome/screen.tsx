@@ -573,10 +573,8 @@ function useScreenContentPadding(key: FrameKey | null): ViewStyle | undefined {
     Math.max(useHeaderSearchInset(), Math.max(0, screen.top - baseTop)) +
     coveredTop +
     uncoveredTop;
-  // Android has no automatic adjustment, and the content runs edge to edge. So the content pads the window's bottom
-  // inset, with or without a native bottom bar. An in-flow accessory rests above that inset and the bar. Then the scroll
-  // view already ends above both. A drawn tab bar covers the frame by its whole height. ListGroupedPage pads by the same
-  // rule (useScrollContentBottomInset).
+  // Android has no automatic adjustment, and the content runs edge to edge. So the content pads the bottom room its
+  // screen provides.
   const scrollBottom = useScrollContentBottomInset();
   const bottom = ios ? 0 : scrollBottom;
   const left = Math.max(0, screen.left);

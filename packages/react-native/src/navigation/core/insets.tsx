@@ -668,11 +668,6 @@ export function useScreenNativeBottomOverContent(): number {
   return useContext(ScreenInsetsContext)?.nativeOverContent.bottom ?? 0;
 }
 
-/** The drawn bars over the screen's bottom edge as an Android scroll view must pad them (`drawnOverContent`). */
-export function useScreenDrawnBottomOverContent(): number {
-  return useContext(ScreenInsetsContext)?.drawnOverContent.bottom ?? 0;
-}
-
 export function useScreenBaseInsets(): Insets4 {
   const value = useContext(ScreenInsetsContext);
   const window = useInsets();
