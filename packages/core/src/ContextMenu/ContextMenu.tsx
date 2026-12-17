@@ -733,10 +733,12 @@ export function ContextMenu({
       const rect = getAnchorBaseRect();
       // Shift+F10 and the Menu key fire a `contextmenu` event with no
       // pointer position. Chromium reports no button (-1) at the focused
-      // element's centre; other browsers report (0, 0). Either way the menu
-      // anchors to the trigger's bottom-left (menus-8).
+      // element's centre. Other browsers report (0, 0). Either way the menu
+      // anchors to the trigger's bottom-left. A finger's long press keeps
+      // its own point.
       const isKeyboardInvoked =
-        e.button === -1 ||
+        (e.button === -1 &&
+          (e.nativeEvent as Partial<PointerEvent>).pointerType !== 'touch') ||
         (e.clientX === 0 && e.clientY === 0 && e.detail === 0);
       // Convert the viewport cursor point into the trigger's local space so
       // the anchor lives inside the (scrollable) trigger context.
