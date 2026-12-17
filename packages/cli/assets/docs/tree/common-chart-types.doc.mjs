@@ -270,7 +270,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Use an annotation for context the data doesn't carry, such as uncertainty or a target. The **annotation types** (see "Annotations" in {@link generic:chart-anatomy}) say what each one shows and when to use it.",
+          text: 'Use an annotation for context the data doesn\'t carry, such as uncertainty or a target. The **annotation types** (see "Annotations" in {@link generic:chart-anatomy}) say what each one shows and when to use it.',
         },
         {
           type: 'code',
