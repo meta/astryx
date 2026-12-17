@@ -4,10 +4,7 @@
   "private": true,
   "main": "index.js",
   "astryx": {
-    "capabilities": [
-      "navigation",
-      "controls"
-    ],
+    "capabilities": [],
     "shell": {
       "name": "{{shellName}}",
       "displayName": "{{displayName}}",

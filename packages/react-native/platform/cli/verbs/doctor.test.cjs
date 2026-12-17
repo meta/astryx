@@ -501,18 +501,18 @@ test('declarations applied to an app\'s own native projects: through the apply v
 
 
 
-test('capabilities in use: a sheet imported without controls fails with the line to add; linked, it is ok; under a scope it is informational', async () => {
-  const root = app({manifest: {...MANIFEST, capabilities: ['navigation']}});
-  fs.writeFileSync(path.join(root, 'App.tsx'), "import {BottomSheet} from '@astryxdesign/react-native';\nexport default BottomSheet;\n");
+test('capabilities in use: a web view imported without web fails with the line to add; linked, it is ok; under a scope it is informational', async () => {
+  const root = app({manifest: {...MANIFEST, capabilities: ['camera']}});
+  fs.writeFileSync(path.join(root, 'App.tsx'), "import {WebView} from '@astryxdesign/react-native';\nexport default WebView;\n");
   const failed = byId(await doctor.diagnose(machine(root)))['capability-use'];
   assert.equal(failed.status, 'fail');
   assert.equal(failed.label, 'Capabilities in use');
-  assert.match(failed.detail, /BottomSheet \(App\.tsx:1\) needs the "controls" capability/);
-  assert.match(failed.fix, /^add "controls" to package\.json astryx\.capabilities/);
+  assert.match(failed.detail, /WebView \(App\.tsx:1\) needs the "web" capability/);
+  assert.match(failed.fix, /^add "web" to package\.json astryx\.capabilities/);
   const io = machine(root);
   assert.equal(await doctor.run([], io), 1);
-  assert.match(io.out, /FAIL {2}Capabilities in use: BottomSheet/);
-  const linked = app({manifest: {...MANIFEST, capabilities: ['navigation', 'controls']}});
-  fs.writeFileSync(path.join(linked, 'App.tsx'), "import {BottomSheet} from '@astryxdesign/react-native';\n");
+  assert.match(io.out, /FAIL {2}Capabilities in use: WebView/);
+  const linked = app({manifest: {...MANIFEST, capabilities: ['camera', 'web']}});
+  fs.writeFileSync(path.join(linked, 'App.tsx'), "import {WebView, BottomSheet} from '@astryxdesign/react-native';\n");
   assert.equal(byId(await doctor.diagnose(machine(linked)))['capability-use'].status, 'ok');
 });

@@ -51,10 +51,7 @@ npm i @astryxdesign/react-native@canary @astryxdesign/react-native-expo@canary
   "expo": {
     "scheme": "myapp",
     "plugins": [
-      [
-        "@astryxdesign/react-native-expo",
-        {"capabilities": ["navigation", "controls"]}
-      ]
+      ["@astryxdesign/react-native-expo", {"capabilities": ["camera"]}]
     ]
   }
 }
@@ -306,11 +303,12 @@ an earlier profiled prebuild left, so a shipped build made from it never carries
 
 The plugin merges and never replaces (a value the app already sets wins), and running prebuild again changes nothing.
 
-Expo's precompiled modules are off (`ios/Podfile.properties.json` `EXPO_USE_PRECOMPILED_MODULES: "false"`, what
-expo-build-properties' `ios.usePrecompiledModules: false` writes): they link against React Native's prebuilt core, and
-the library builds the core from source by default, so with them on `pod install` fetches Expo's sources into `Pods/`
-and the build fails. Expo's modules build from source beside the core. The plugin leaves the property alone when the
-app sets it, and writes nothing with `ios: {"prebuiltCore": true}`.
+With `ios: {"prebuiltCore": false}` (React Native's core built from source; the library's getting-started guide says
+why), Expo's precompiled modules are turned off too (`ios/Podfile.properties.json` `EXPO_USE_PRECOMPILED_MODULES:
+"false"`, what expo-build-properties' `ios.usePrecompiledModules: false` writes): they link against React Native's
+prebuilt core, so with them on `pod install` fetches Expo's sources into `Pods/` and the build fails. Expo's modules
+then build from source beside the core. The plugin leaves the property alone when the app sets it, and writes nothing
+when `prebuiltCore` is `true` or unset (Expo's defaults apply).
 Capabilities not listed write nothing and link no native code.
 
 ### Launch steps under Expo's app delegate
@@ -352,15 +350,15 @@ block's default `launchModule` (Expo runs `main`); the Android shell has no laun
 
 ### Plugin options
 
-| Key            | Type         | Purpose                                                                                                                                                          |
-| -------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `capabilities` | string array | native capabilities to opt in (`camera`, `controls`, `media`, `microphone`, `navigation`, `pdf`, `photos`, `web`); unknown names fail the prebuild with the list |
-| `permissions`  | object       | purpose-string overrides, by option name (`{"camera": "Scan documents"}`)                                                                                        |
-| `privacy`      | object       | required-reason API choices a capability names                                                                                                                   |
-| `web`          | object       | the web capability's callback scheme and hosts                                                                                                                   |
-| `ios`          | object       | `prebuiltCore` (boolean), `hermes` (`"tuned"` or `"stock"`)                                                                                                      |
-| `android`      | object       | `fontScaleInPlace`, `cleartextPolicy`, `imagePipeline` (booleans)                                                                                                |
-| `extensions`   | string array | platform extension packages or app-relative folders                                                                                                              |
+| Key            | Type         | Purpose                                                                                                                                                                                                                |
+| -------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `capabilities` | string array | native capabilities to opt in (`camera`, `media`, `microphone`, `pdf`, `photos`, `web`; the native controls and navigation hosts are part of core, linked in every app); unknown names fail the prebuild with the list |
+| `permissions`  | object       | purpose-string overrides, by option name (`{"camera": "Scan documents"}`)                                                                                                                                              |
+| `privacy`      | object       | required-reason API choices a capability names                                                                                                                                                                         |
+| `web`          | object       | the web capability's callback scheme and hosts                                                                                                                                                                         |
+| `ios`          | object       | `prebuiltCore` (boolean; unset = Expo's default); `hermes` has no effect                                                                                                                                               |
+| `android`      | object       | `fontScaleInPlace`, `cleartextPolicy`, `imagePipeline` (booleans)                                                                                                                                                      |
+| `extensions`   | string array | platform extension packages or app-relative folders                                                                                                                                                                    |
 
 The full shape is `platform/plugin/options.schema.json` in `@astryxdesign/react-native` (the options are the library's,
 the same ones its shell generator reads from `package.json` `astryx`); an unknown key fails the prebuild naming the
@@ -408,14 +406,7 @@ the router's presented screens (modals, sheets, full-screen routes), `react-nati
 `SafeAreaView` pads 0 and its hook keeps the window's insets, because the router adds no per-screen provider of that
 library. When a dependency needs that library's native component, wrap its subtree in that library's `SafeAreaProvider`.
 
-## Hermes
+## JavaScript engine
 
-| Setting                                                                                                            | Engine in iOS Release                                       |
-| ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| default (`"hermes": "tuned"`) with `@astryxdesign/hermes-engine-ios` installed and its version and sha256 matching | the tuned engine (React Native's Hermes at `-O3` + ThinLTO) |
-| the engine package absent, or not matching                                                                         | React Native's stock engine                                 |
-| `"ios": {"hermes": "stock"}` in the plugin options                                                                 | stock                                                       |
-| `ASTRYX_HERMES=stock pod install`                                                                                  | stock, for that install                                     |
-| React Native's `HERMES_ENGINE_TARBALL_PATH` set for `pod install`                                                  | that engine (it wins over both)                             |
-
-The tuned engine is optional; Debug builds always keep React Native's debug engine.
+The plugin does not change the JavaScript engine or the bundle: an Expo app runs Expo's Hermes and bundles as Expo
+does. (`ios.hermes` has no effect.)
