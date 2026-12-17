@@ -14,6 +14,7 @@ export default function BarChart() {
   return (
     <Chart
       title="Orders by product"
+      subtitle="Orders per week"
       data={data}
       xKey="product"
       height={220}

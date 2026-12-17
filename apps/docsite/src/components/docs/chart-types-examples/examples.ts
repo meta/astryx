@@ -58,14 +58,14 @@ export const chartTypeExamples: Partial<Record<string, ChartTypeExample>> = {
     anchorId: 'example-combined-chart',
     load: () => import('./CombinedChart'),
   },
-  'Estimated orders and confidence band': {
+  'Estimated weekly orders': {
     section: 'combining-marks',
     anchorId: 'example-confidence-band-chart',
     description:
       'The shaded band shows a 95% confidence interval for each weekly estimate, not a range for individual order counts.',
     load: () => import('./ConfidenceBandChart'),
   },
-  'Average orders with error bars': {
+  'Average orders by product': {
     section: 'combining-marks',
     anchorId: 'example-error-bar-chart',
     description:
