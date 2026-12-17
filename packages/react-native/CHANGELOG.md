@@ -25,3 +25,15 @@
   `large` / `inline` as `titleDisplayMode` (`floating` stays the variant). A drawn stack screen under the default
   header with `headerLargeTitleEnabled: false`, and `AppHeader.ForNavigation` under an `inline` chrome, draw the inline
   title.
+- Android: `ListGroupedPage` pads its content's bottom by the same rule as `ScreenScroll`, `useScreenScrollProps` and
+  `useScreenContentStyle`: the screen's bottom inset (the navigation bar where the screen's frame reaches it, a tab bar
+  over that edge) less chrome laid out in flow below the scroll view (a keyboard composer); outside a screen, the
+  window's bottom inset plus the app's chrome over that edge. The last group ends above the navigation bar when scrolled
+  to the end; with 3-button navigation it stopped inside the bar. Inside a router screen, a sheet that stops short of
+  the bottom and a page above a composer get no extra room. The caller's bottom padding in its `contentContainerStyle`
+  (`paddingBottom`, `paddingBlockEnd`, `paddingBlock` or `paddingVertical`, in React Native's order) counts as room it
+  already has: a number is compared (the larger of that number and the page's gap plus room is used); a non-numeric one
+  (a percentage) stays as given, with no room added, and a `padding` shorthand does not set the bottom; a
+  `contentInsetAdjustmentBehavior` of `never` opts out. The screen scroll helpers pad the navigation bar on Android
+  screens with no bottom bar and under chrome reported with `useReportChromeInset` too (before, only under a native or
+  drawn tab bar). iOS is unchanged.

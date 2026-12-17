@@ -55,6 +55,7 @@ import type {
   WindowInsetsSnapshot,
 } from '../../platform/insets';
 import {useAstryx} from '../../theme/useAstryx';
+import {ScrollContentBottomProvider} from '../../platform/internal/scrollContentBottom';
 import type {VerticalBarEdge} from '../../../platform/src/navigation';
 
 export type {InsetEdge};
@@ -468,6 +469,23 @@ export function ScreenInsetsProvider({
     }
     return sum;
   }, [reported]);
+  // Android's bottom room for the screen's scroll content (useScrollContentBottomInset): the content's bottom inset less
+  // the in-flow chrome below the scroll view. The window's inset is part of that inset only where this screen's frame
+  // reaches the window's bottom; with in-flow chrome it rests above the inset, so the inset is left out too. A drawn bar
+  // over the bottom edge covers the frame by its whole height.
+  const scrollContentBottom = useMemo(() => {
+    const underInFlow = keyboardChrome === 0 ? 0 : contentWindow.bottom;
+    return Math.max(
+      0,
+      contentInsets.bottom - underInFlow - keyboardChrome,
+      drawnOverContent.bottom - keyboardChrome,
+    );
+  }, [
+    keyboardChrome,
+    contentWindow.bottom,
+    contentInsets.bottom,
+    drawnOverContent.bottom,
+  ]);
   const value = useMemo<ScreenInsetsValue>(
     () => ({
       window,
@@ -556,7 +574,9 @@ export function ScreenInsetsProvider({
           {/* Always this element (null when there is no SafeAreaProvider, as the default): toggling it would remount the content. */}
           <SafeAreaInsetsContext.Provider value={contentSafeArea}>
             <WindowInsetsProvider value={windowSnapshot}>
-              {children}
+              <ScrollContentBottomProvider value={scrollContentBottom}>
+                {children}
+              </ScrollContentBottomProvider>
             </WindowInsetsProvider>
           </SafeAreaInsetsContext.Provider>
         </InsetsProvider>
@@ -646,11 +666,6 @@ export function useScreenDrawnBottomUncovered(): number {
  */
 export function useScreenNativeBottomOverContent(): number {
   return useContext(ScreenInsetsContext)?.nativeOverContent.bottom ?? 0;
-}
-
-/** The drawn bars over the screen's bottom edge as an Android scroll view must pad them (`drawnOverContent`). */
-export function useScreenDrawnBottomOverContent(): number {
-  return useContext(ScreenInsetsContext)?.drawnOverContent.bottom ?? 0;
 }
 
 export function useScreenBaseInsets(): Insets4 {

@@ -29,6 +29,14 @@ import {
 } from './groupedListMetrics';
 import {groupedBackground} from '../theme/contrast';
 import type {ItemDensity} from '../Item/Item.styles';
+import {
+  InsetsProvider,
+  useReportChromeInset,
+  type Insets4,
+} from '../platform/insets';
+import {ScreenInsetsProvider} from '../navigation/core/insets';
+import {useScreenScrollProps} from '../navigation/chrome/screen';
+import {ModalWindow} from '../internal/modalWindow';
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -357,5 +365,360 @@ describe('ListGroupedPage (library addition): owns the page edge', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+});
+
+describe('ListGroupedPage (library addition): bottom room on Android', () => {
+  // Android ignores contentInsetAdjustmentBehavior and an app runs edge to edge (React Native 0.88), so the page pads
+  // the window's bottom inset itself: on a 3-button navigation bar (48 dp) the last group otherwise ended under the bar
+  // when scrolled to the end. iOS keeps UIKit's automatic adjustment and pads nothing more.
+  const WINDOW: Insets4 = {top: 24, right: 0, bottom: 48, left: 0};
+  function groups() {
+    return [
+      <List key="g1" id="g1" variant="insetGrouped" header="Connections">
+        <ListItem label="Wi-Fi" />
+      </List>,
+      <List key="g2" id="g2" variant="insetGrouped" footer="Kept.">
+        <ListItem label="About" />
+      </List>,
+    ];
+  }
+  const bottomOf = (tree: ReturnType<typeof renderWithTheme>) => {
+    const flat = (StyleSheet.flatten(
+      tree.root.findAllByType(ScrollView)[0]!.props.contentContainerStyle,
+    ) ?? {}) as Record<string, unknown>;
+    return Number(flat.paddingBottom ?? flat.paddingVertical ?? 0);
+  };
+  const gap = () => metricsOf().a.tokens.space.s6;
+  function ScreenPage(props: {testID: string}) {
+    // A screen's scroll props spread in, as the router's typecheck promises they fit.
+    return (
+      <ListGroupedPage {...useScreenScrollProps()} id={props.testID}>
+        {groups()}
+      </ListGroupedPage>
+    );
+  }
+
+  for (const [label, navigationBar] of [
+    ['gesture navigation', 24],
+    ['3-button navigation', 48],
+  ] as const) {
+    it(`Android, ${label}: the content's bottom padding is the section gap plus the window's bottom inset`, () => {
+      onPlatform('android', () => {
+        const tree = renderWithTheme(
+          <InsetsProvider insets={{...WINDOW, bottom: navigationBar}}>
+            <ListGroupedPage contentInsetAdjustmentBehavior="automatic">
+              {groups()}
+            </ListGroupedPage>
+          </InsetsProvider>,
+        );
+        expect(bottomOf(tree)).toBe(gap() + navigationBar);
+      });
+    });
+  }
+
+  it("Android: the chrome over the bottom edge (an app's tab bar) is cleared too", () => {
+    onPlatform('android', () => {
+      const tree = renderWithTheme(
+        <InsetsProvider insets={WINDOW} chrome={{bottom: 80}}>
+          <ListGroupedPage>{groups()}</ListGroupedPage>
+        </InsetsProvider>,
+      );
+      expect(bottomOf(tree)).toBe(gap() + 48 + 80);
+    });
+  });
+
+  it('Android: bottom room in the content style counts as room the page has (the larger, never both)', () => {
+    onPlatform('android', () => {
+      const small = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ListGroupedPage contentContainerStyle={{paddingBottom: 40}}>
+            {groups()}
+          </ListGroupedPage>
+        </InsetsProvider>,
+      );
+      expect(bottomOf(small)).toBe(gap() + 48);
+      const large = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ListGroupedPage contentContainerStyle={{paddingBottom: 200}}>
+            {groups()}
+          </ListGroupedPage>
+        </InsetsProvider>,
+      );
+      expect(bottomOf(large)).toBe(200);
+    });
+  });
+
+  it('Android: a non-numeric bottom padding of the caller (a percentage) stays as given, with no room added', () => {
+    onPlatform('android', () => {
+      const flatBottom = (tree: ReturnType<typeof renderWithTheme>) =>
+        (
+          StyleSheet.flatten(
+            tree.root.findAllByType(ScrollView)[0]!.props.contentContainerStyle,
+          ) as Record<string, unknown>
+        ).paddingBottom;
+      const percent = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ListGroupedPage contentContainerStyle={{paddingBottom: '30%'}}>
+            {groups()}
+          </ListGroupedPage>
+        </InsetsProvider>,
+      );
+      expect(flatBottom(percent)).toBe('30%');
+      // `paddingVertical` as a percentage is the caller's bottom too (no paddingBottom set).
+      const padding = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ListGroupedPage contentContainerStyle={{paddingVertical: '5%'}}>
+            {groups()}
+          </ListGroupedPage>
+        </InsetsProvider>,
+      );
+      expect(flatBottom(padding)).not.toBe(gap() + 48);
+      expect(
+        (
+          StyleSheet.flatten(
+            padding.root.findAllByType(ScrollView)[0]!.props
+              .contentContainerStyle,
+          ) as Record<string, unknown>
+        ).paddingVertical,
+      ).toBe('5%');
+    });
+  });
+
+  it("Android: the caller's logical bottom padding counts as the caller's bottom, in React Native's order", () => {
+    onPlatform('android', () => {
+      const flat = (style: object) =>
+        StyleSheet.flatten(
+          renderWithTheme(
+            <InsetsProvider insets={WINDOW}>
+              <ListGroupedPage contentContainerStyle={style}>
+                {groups()}
+              </ListGroupedPage>
+            </InsetsProvider>,
+          ).root.findAllByType(ScrollView)[0]!.props.contentContainerStyle,
+        ) as Record<string, unknown>;
+      // A number is compared with the gap plus the room (24 + 48): the larger wins.
+      for (const key of ['paddingBlockEnd', 'paddingBlock'] as const) {
+        expect([key, flat({[key]: 200}).paddingBottom]).toEqual([key, 200]);
+        expect([key, flat({[key]: 40}).paddingBottom]).toEqual([
+          key,
+          gap() + 48,
+        ]);
+        // A non-numeric one stays as given: no paddingBottom is laid over it.
+        const percent = flat({[key]: '5%'});
+        expect([key, percent[key], percent.paddingBottom]).toEqual([
+          key,
+          '5%',
+          undefined,
+        ]);
+      }
+      // React Native's order for the bottom edge: paddingBottom, then paddingBlockEnd, then paddingBlock or
+      // paddingVertical.
+      expect(
+        flat({paddingBottom: 200, paddingBlockEnd: '5%'}).paddingBottom,
+      ).toBe(200);
+      expect(
+        flat({paddingBlockEnd: 200, paddingBlock: '5%'}).paddingBottom,
+      ).toBe(200);
+      expect(
+        flat({paddingBlockEnd: '5%', paddingBlock: 200}).paddingBlockEnd,
+      ).toBe('5%');
+    });
+  });
+
+  it("Android: inside a modal window opened from a screen, the page takes the window's bottom room, not the screen's bars", () => {
+    onPlatform('android', () => {
+      // A system-tabs screen reports its bar and the navigation bar under it (128); the modal covers that bar.
+      const tree = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ScreenInsetsProvider
+            base={{top: 24, right: 0, bottom: 128, left: 0}}
+            nativeBars>
+            <ModalWindow
+              isPresented
+              animation="none"
+              onRequestClose={() => undefined}>
+              <ListGroupedPage>{groups()}</ListGroupedPage>
+            </ModalWindow>
+          </ScreenInsetsProvider>
+        </InsetsProvider>,
+      );
+      expect(bottomOf(tree)).toBe(gap() + 48);
+    });
+  });
+
+  it('Android: a `padding` shorthand of the caller does not set the bottom; the page pads its gap plus the room', () => {
+    const warn = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => undefined);
+    try {
+      onPlatform('android', () => {
+        // The page's own paddingVertical comes before the caller's style and beats `padding`, so neither a number nor a
+        // percentage there is the page's bottom.
+        for (const padding of [100, '5%'] as const) {
+          const tree = renderWithTheme(
+            <InsetsProvider insets={WINDOW}>
+              <ListGroupedPage contentContainerStyle={{padding}}>
+                {groups()}
+              </ListGroupedPage>
+            </InsetsProvider>,
+          );
+          expect([padding, bottomOf(tree)]).toEqual([padding, gap() + 48]);
+        }
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("Android, inside a screen: once with a screen's scroll props spread in, nothing on an edge the host pads", () => {
+    onPlatform('android', () => {
+      // A stack screen with no bottom bar: the screen's scroll props carry the navigation bar; the page adds its gap once.
+      const stack = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ScreenInsetsProvider
+            base={{top: 88, right: 0, bottom: 48, left: 0}}
+            nativeBars>
+            <ScreenPage testID="stack" />
+          </ScreenInsetsProvider>
+        </InsetsProvider>,
+      );
+      expect(bottomOf(stack)).toBe(gap() + 48);
+      // A screen in system tabs: the host reports the tab bar and the navigation bar under it (128); the screen's scroll
+      // props pad that, and the page adds its gap once, not the bar twice.
+      const tabs = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ScreenInsetsProvider
+            base={{top: 24, right: 0, bottom: 128, left: 0}}
+            nativeBars>
+            <ScreenPage testID="tabs" />
+          </ScreenInsetsProvider>
+        </InsetsProvider>,
+      );
+      expect(bottomOf(tabs)).toBe(gap() + 128);
+      // The same tab screen without the scroll props: the page reads the same bar through the library's insets.
+      const bare = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ScreenInsetsProvider
+            base={{top: 24, right: 0, bottom: 128, left: 0}}
+            nativeBars>
+            <ListGroupedPage>{groups()}</ListGroupedPage>
+          </ScreenInsetsProvider>
+        </InsetsProvider>,
+      );
+      expect(bottomOf(bare)).toBe(gap() + 128);
+      // A host that pads the bottom natively (`safeAreaEdges`): the content is inside that padding, so only the gap.
+      const padded = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ScreenInsetsProvider
+            base={{top: 88, right: 0, bottom: 48, left: 0}}
+            paddedEdges={['bottom']}
+            nativeBars>
+            <ListGroupedPage>{groups()}</ListGroupedPage>
+          </ScreenInsetsProvider>
+        </InsetsProvider>,
+      );
+      expect(bottomOf(padded)).toBe(gap());
+    });
+  });
+
+  it("Android, by the screen scroll helpers' rule: no extra room above an in-flow composer or in a sheet that stops short of the bottom", () => {
+    // A keyboard composer (KeyboardAccessoryView) reports in-flow chrome: it rests above the window's inset, and the page
+    // ends above it, so the page adds nothing (as ScreenScroll pads nothing there).
+    function Composer() {
+      useReportChromeInset('bottom', 56, {ridesKeyboard: true});
+      return null;
+    }
+    onPlatform('android', () => {
+      const composer = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ScreenInsetsProvider
+            base={{top: 88, right: 0, bottom: 48, left: 0}}
+            nativeBars>
+            <Composer />
+            <ListGroupedPage>{groups()}</ListGroupedPage>
+          </ScreenInsetsProvider>
+        </InsetsProvider>,
+      );
+      expect(bottomOf(composer)).toBe(gap());
+      // A presented sheet whose frame stops short of the window's bottom: its base bottom is 0, so the navigation bar is
+      // not under it and the page adds nothing.
+      const sheet = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ScreenInsetsProvider
+            base={{top: 0, right: 0, bottom: 0, left: 0}}
+            nativeBars
+            isPresented>
+            <ListGroupedPage>{groups()}</ListGroupedPage>
+          </ScreenInsetsProvider>
+        </InsetsProvider>,
+      );
+      expect(bottomOf(sheet)).toBe(gap());
+      // The same two places with a screen scroll view: the same bottom room (0).
+      const scrollBottom = (tree: ReturnType<typeof renderWithTheme>) =>
+        Number(
+          (
+            StyleSheet.flatten(
+              tree.root.findAllByType(ScrollView)[0]!.props
+                .contentContainerStyle,
+            ) as Record<string, unknown> | undefined
+          )?.paddingBottom ?? 0,
+        );
+      function ScreenList() {
+        return <ScrollView {...useScreenScrollProps()} />;
+      }
+      const composerScroll = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ScreenInsetsProvider
+            base={{top: 88, right: 0, bottom: 48, left: 0}}
+            nativeBars>
+            <Composer />
+            <ScreenList />
+          </ScreenInsetsProvider>
+        </InsetsProvider>,
+      );
+      expect(scrollBottom(composerScroll)).toBe(0);
+      const sheetScroll = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ScreenInsetsProvider
+            base={{top: 0, right: 0, bottom: 0, left: 0}}
+            nativeBars
+            isPresented>
+            <ScreenList />
+          </ScreenInsetsProvider>
+        </InsetsProvider>,
+      );
+      expect(scrollBottom(sheetScroll)).toBe(0);
+    });
+  });
+
+  it('Android: contentInsetAdjustmentBehavior="never" opts out, as on iOS', () => {
+    onPlatform('android', () => {
+      const tree = renderWithTheme(
+        <InsetsProvider insets={WINDOW}>
+          <ListGroupedPage contentInsetAdjustmentBehavior="never">
+            {groups()}
+          </ListGroupedPage>
+        </InsetsProvider>,
+      );
+      expect(bottomOf(tree)).toBe(gap());
+    });
+  });
+
+  it('iOS: unchanged — the automatic adjustment clears the bottom; the content style is the gap alone', () => {
+    onPlatform('ios', () => {
+      const tree = renderWithTheme(
+        <InsetsProvider insets={{...WINDOW, bottom: 34}} chrome={{bottom: 49}}>
+          <ListGroupedPage contentInsetAdjustmentBehavior="automatic">
+            {groups()}
+          </ListGroupedPage>
+        </InsetsProvider>,
+      );
+      const flat = (StyleSheet.flatten(
+        tree.root.findAllByType(ScrollView)[0]!.props.contentContainerStyle,
+      ) ?? {}) as Record<string, unknown>;
+      expect(flat.paddingBottom).toBeUndefined();
+      expect(flat.paddingVertical).toBe(gap());
+    });
   });
 });
