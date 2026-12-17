@@ -484,6 +484,30 @@ describe('ListGroupedPage (library addition): bottom room on Android', () => {
     });
   });
 
+  it('Android: a `padding` shorthand of the caller does not set the bottom; the page pads its gap plus the room', () => {
+    const warn = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => undefined);
+    try {
+      onPlatform('android', () => {
+        // The page's own paddingVertical comes before the caller's style and beats `padding`, so neither a number nor a
+        // percentage there is the page's bottom.
+        for (const padding of [100, '5%'] as const) {
+          const tree = renderWithTheme(
+            <InsetsProvider insets={WINDOW}>
+              <ListGroupedPage contentContainerStyle={{padding}}>
+                {groups()}
+              </ListGroupedPage>
+            </InsetsProvider>,
+          );
+          expect([padding, bottomOf(tree)]).toEqual([padding, gap() + 48]);
+        }
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("Android, inside a screen: once with a screen's scroll props spread in, nothing on an edge the host pads", () => {
     onPlatform('android', () => {
       // A stack screen with no bottom bar: the screen's scroll props carry the navigation bar; the page adds its gap once.
