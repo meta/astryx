@@ -136,7 +136,8 @@ const styles = stylex.create({
       ':popover-open': 1,
     },
     transform: {
-      default: 'translateY(-4px)',
+      // A theme that reduces motion for everyone zeroes the offset.
+      default: `translateY(calc(-4px * ${reducedMotionTransform.factor}))`,
       ':popover-open': 'translateY(0)',
       '@media (prefers-reduced-motion: reduce)': 'none',
     },
@@ -156,7 +157,7 @@ const styles = stylex.create({
     transitionBehavior: 'allow-discrete',
     '@starting-style': {
       opacity: 0,
-      transform: 'translateY(-4px)',
+      transform: `translateY(calc(-4px * ${reducedMotionTransform.factor}))`,
     },
   },
   // Clamp the anchored layer to the space available below the nav so a tall

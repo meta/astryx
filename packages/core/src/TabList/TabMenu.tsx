@@ -40,7 +40,10 @@ import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useTabListContext} from './TabListContext';
 import type {TabListSize} from './TabListContext';
 import {tabScope} from './tab.markers.stylex';
-import {tabEdgeStop} from '../Layout/edgeCompensation.internal.stylex';
+import {
+  tabEdgeStop,
+  tabInset,
+} from '../Layout/edgeCompensation.internal.stylex';
 import {tabFocusRing} from './tabFocusRing.stylex';
 import {composeEventHandlers, mergeProps} from '../utils';
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -98,9 +101,10 @@ const styles = stylex.create({
     // The inline inset of each side, one value per side for the padding, the
     // indicator inset and the edge correction (`tabEdgeStop`). A theme
     // sets them too, with `paddingInline` (one value or two),
-    // `paddingInlineStart` or `paddingInlineEnd` on `tab-menu`.
-    '--_tab-inset-inline-start': spacingVars['--spacing-3'],
-    '--_tab-inset-inline-end': spacingVars['--spacing-3'],
+    // `paddingInlineStart`, `paddingInlineEnd`, or a `padding` shorthand
+    // whose left and right match, on `tab-menu`.
+    '--_tab-inset-inline-start': tabInset.inline,
+    '--_tab-inset-inline-end': tabInset.inline,
     paddingInline:
       'var(--_tab-inset-inline-start) var(--_tab-inset-inline-end)',
     backgroundColor: 'transparent',

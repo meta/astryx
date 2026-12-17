@@ -1,5 +1,60 @@
 # @astryxdesign/cli
 
+# 0.7.27
+
+#### New Features
+
+- Neutral uses its own palette for chart colors, inverted backgrounds, and tracks instead of inheriting Core's values. The existing token names stay the same. `neutralPalettes` includes brown and indigo, and palette generation uses Neutral's seeds for both. To keep Core's earlier colors in a Neutral-based theme, extend `neutralTheme` and set the affected tokens to Core's values.
+
+#### Fixes
+
+- Butter's field targets no longer override the border, so its fields show the same focus and status edges as Core. Before, a Butter text field kept the plain control edge when it had keyboard focus and when it had an error, warning or success status, so only a faint inner ring marked most focused fields. Fields with no status look the same at rest.
+- `astryx experimental export` names a native esbuild once when pnpm links the same copy into your project and into its hidden hoist: the `build:` reason and the missing-esbuild error no longer repeat it.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @rubyycheung
+- @vjeux
+
+---
+
+# 0.7.26
+
+#### Fixes
+
+- `astryx init --features` now skips empty items from a stray comma (such as `agents,`) instead of failing with an unknown feature that has an empty name. A list of only commas and spaces (such as `,`) is refused with ERR_INVALID_ARGUMENT instead of ERR_UNKNOWN_FEATURE.
+- When `theme add`, `theme remove` or `theme use` refuses an added theme whose package is not installed, or doctor's theme-owners check reports one, and a local theme or another package has the same name, the `theme add` command in that hint now includes `--package <package>`, so following it adds the package theme instead of the shadowing local theme (or, when two packages share the name, being refused as ambiguous).
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+
+---
+
+# 0.7.25
+
+#### Fixes
+
+- `astryx doctor`'s `core-props` check and `astryx experimental export`'s Core prop-name warning name the TypeScript and React types install commands with the project's package manager, such as `pnpm add -D typescript@6`, instead of always npm. When lockfiles of several package managers tie and nothing in the project picks one, they print no command and name the lockfiles instead.
+
+#### Documentation
+
+- `astryx template` lists ListInput's blocks among Core's component blocks: the "Tag options" showcase and the "Mailing list", "Budget allocation", and "Family member declaration" examples, which import ListInput from `@astryxdesign/core/ListInput`.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+- @ernestt
+
+---
+
 # 0.7.24
 
 #### New Features

@@ -37,12 +37,22 @@
  *     unknown answer is asked again and never skips.
  *   - A package whose `@astryxdesign` dependencies or peers do not name this
  *     release's versions is never published (see published-manifests.mjs).
+ *   - A package that lists executables (package.json `astryx.executables`)
+ *     is packed first, those files' executable bits are set and checked, and
+ *     that tarball is published (packed-executables.mjs).
  */
 
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
+
+import {
+  executableProblems,
+  packageExecutables,
+  withExecutableBits,
+} from './packed-executables.mjs';
 
 import {
   alignmentProblems,
@@ -179,6 +189,44 @@ export async function publishOnce({
   return {published: false, outcome: 'failed', attempts};
 }
 
+/**
+ * Packs the package in `dir` into `outDir` with `pack(dir, outDir)` (`pnpm
+ * pack`, which marks only `bin` targets executable), sets the executable bit
+ * on each file `astryx.executables` lists and checks the result. Returns the
+ * tarball's path; throws naming each listed file the tarball still lacks or
+ * carries without the bit.
+ */
+export function packWithExecutables({dir, outDir, manifest, pack}) {
+  pack(dir, outDir);
+  const tarballs = fs.readdirSync(outDir).filter(name => name.endsWith('.tgz'));
+  if (tarballs.length !== 1) {
+    throw new Error(
+      `expected one tarball in ${outDir} after packing ${dir}, found ${tarballs.length}`,
+    );
+  }
+  const tarball = path.join(outDir, tarballs[0]);
+  const fixed = withExecutableBits(
+    fs.readFileSync(tarball),
+    packageExecutables(manifest),
+  );
+  const problems = executableProblems(manifest, fixed);
+  if (problems.length > 0) {
+    throw new Error(
+      `${manifest.name}@${manifest.version} is not published: ${problems.join('; ')}`,
+    );
+  }
+  fs.writeFileSync(tarball, fixed);
+  return tarball;
+}
+
+function pnpmPack(dir, outDir) {
+  const result = spawnSync('pnpm', ['pack', '--pack-destination', outDir], {
+    cwd: dir,
+    stdio: 'inherit',
+  });
+  if (result.status !== 0) throw new Error(`pnpm pack failed in ${dir}`);
+}
+
 const BOOLEAN_FLAGS = new Set(['skip-if-package-absent']);
 
 function parseArgs(argv) {
@@ -256,30 +304,48 @@ async function main() {
       process.exit(1);
     }
   }
-  const result = await publishOnce({
-    name,
-    version,
-    attempts,
-    retryWaitsMs: waits ?? DEFAULT_RETRY_WAITS_MS,
-    readIntervalMs,
-    isPublished: () => registryHas({name, version, registry}),
-    publish: () =>
-      spawnSync(
-        'pnpm',
-        [
-          'publish',
-          dir,
-          '--tag',
-          tag,
-          '--provenance',
-          '--access',
-          'public',
-          '--no-git-checks',
-        ],
-        {stdio: 'inherit'},
-      ).status === 0,
-    log: message => console.log(message),
-  });
+  // A package that lists executables publishes the tarball packed here, with
+  // their bits set and checked; any other publishes its folder.
+  let target = dir;
+  let packDir = null;
+  if (packageExecutables(manifest).length > 0) {
+    packDir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-publish-'));
+    target = packWithExecutables({
+      dir,
+      outDir: packDir,
+      manifest,
+      pack: pnpmPack,
+    });
+  }
+  let result;
+  try {
+    result = await publishOnce({
+      name,
+      version,
+      attempts,
+      retryWaitsMs: waits ?? DEFAULT_RETRY_WAITS_MS,
+      readIntervalMs,
+      isPublished: () => registryHas({name, version, registry}),
+      publish: () =>
+        spawnSync(
+          'pnpm',
+          [
+            'publish',
+            target,
+            '--tag',
+            tag,
+            '--provenance',
+            '--access',
+            'public',
+            '--no-git-checks',
+          ],
+          {stdio: 'inherit'},
+        ).status === 0,
+      log: message => console.log(message),
+    });
+  } finally {
+    if (packDir) fs.rmSync(packDir, {recursive: true, force: true});
+  }
   if (!result.published) {
     console.error(
       `${name}@${version} is not on the registry after ${result.attempts} attempt(s).`,
@@ -290,7 +356,8 @@ async function main() {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   main().catch(error => {
     console.error(error.message);

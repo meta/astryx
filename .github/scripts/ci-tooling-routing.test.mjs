@@ -34,7 +34,7 @@ const BROAD_ONLY =
   "steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'";
 // The Build package's contracts skip a Lab-only change too (spec:AST-030
 // FR26); the Node lane runs its scoped share and guards.
-const BROAD_NOT_LAB = `${BROAD_ONLY} && steps.scope.outputs.lab_only != 'true'`;
+const BROAD_NOT_LAB = `${BROAD_ONLY} && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'`;
 
 // The Build package's test directory: an opt-in test there (one that runs only
 // with an `ASTRYX_*=1` switch) must run in test-build, with its switch set.
@@ -497,6 +497,9 @@ describe('Node-tooling CI routing', () => {
       'swizzle-proof',
       'test-build',
       'test-native-swift',
+      'test-react-native',
+      'test-react-native-ios',
+      'test-react-native-android',
       'pr-interaction',
       'pr-interaction-webkit',
       'pr-component-a11y-contracts',
@@ -544,6 +547,10 @@ describe('Node-tooling CI routing', () => {
       SWIZZLE_PROOF_RESULT: '${{ needs.swizzle-proof.result }}',
       TEST_BUILD_RESULT: '${{ needs.test-build.result }}',
       TEST_NATIVE_SWIFT_RESULT: '${{ needs.test-native-swift.result }}',
+      TEST_REACT_NATIVE_RESULT: '${{ needs.test-react-native.result }}',
+      TEST_REACT_NATIVE_IOS_RESULT: '${{ needs.test-react-native-ios.result }}',
+      TEST_REACT_NATIVE_ANDROID_RESULT:
+        '${{ needs.test-react-native-android.result }}',
       PR_INTERACTION_RESULT: '${{ needs.pr-interaction.result }}',
       PR_INTERACTION_WEBKIT_RESULT: '${{ needs.pr-interaction-webkit.result }}',
       PR_COMPONENT_A11Y_CONTRACTS_RESULT:
@@ -842,10 +849,9 @@ describe('Node-tooling CI routing', () => {
       // them the API changes report the CLI as unknown.
       const {builds} = runBaseBuild({needApi: true, changed});
       expect(builds).toContain('-F @astryxdesign/cli sync:api-types');
-      // A theme still builds only when its own directory changes.
-      expect(builds.includes('-F ./packages/themes/neutral/ build')).toBe(
-        changed.includes('packages/themes/neutral'),
-      );
+      // A theme builds when its own directory or a shared report input
+      // (Core and the CLI among them) changes, as the API report counts it.
+      expect(builds).toContain('-F ./packages/themes/neutral/ build');
     },
   );
 

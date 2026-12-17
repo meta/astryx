@@ -135,7 +135,7 @@ export function liveJobs(jobs) {
 // One line per workflow: ci-admission.test.mjs reads each estimate from it.
 // prettier-ignore
 const ESTIMATE = {
-  '.github/workflows/ci.yml': (run, jobs) => (run.event === 'workflow_dispatch' ? 48 : (legWidth(jobs) === 'tight' ? 20 : 20 + widenOf(jobs)) + swizzleOf(jobs)),
+  '.github/workflows/ci.yml': (run, jobs) => (run.event === 'workflow_dispatch' ? 48 : (legWidth(jobs) === 'tight' ? 21 : 21 + widenOf(jobs)) + swizzleOf(jobs)),
   '.github/workflows/deploy.yml': run => (run.event === 'push' ? 4 : 23),
   '.github/workflows/review-signal.yml': () => 2,
   '.github/workflows/audits-at-head.yml': () => 10,
