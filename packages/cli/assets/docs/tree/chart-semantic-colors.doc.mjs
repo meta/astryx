@@ -57,6 +57,10 @@ export const docs = {
             ],
           ],
         },
+        {
+          type: 'prose',
+          text: 'Keep a visible Warning label or icon, so color is not the only cue. Label Positive, Negative and Neutral too: they differ by color, not by lightness.',
+        },
       ],
     },
   ],
