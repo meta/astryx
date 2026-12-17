@@ -1412,7 +1412,7 @@ describe('Switch', () => {
         <Switch label="Wi-Fi" value={false} onChange={() => {}} />,
       );
       const off = look(container);
-      expect(off.fill).toContain('--color-background-gray');
+      expect(off.fill).toContain('--_switch-off-fill');
       expect(off.padding).toBe('4px');
       expect(off.fade[0]).toBe('background-color');
       expect(off.fade[1]).not.toMatch(/^(0s)?$/);
@@ -1809,33 +1809,49 @@ describe('hit area under a coarse pointer (Switch FR10)', () => {
   });
 });
 
-// The off track paints --color-background-gray, which a theme sets on the
-// switch target. Core's own value for it on the track is one of these roles,
-// keyed by their token, so the test can read which role the track paints.
+// The off track's possible fills, keyed by the colour role each paints in
+// Core's defaults, so the test can read which role the rendered track paints.
 const offTrackFills = stylex.create({
+  '--color-background-gray': {
+    backgroundColor: colorVars['--color-background-gray'],
+  },
   '--color-border-control': {
-    '--color-background-gray': colorVars['--color-border-control'],
+    backgroundColor: `var(--_switch-off-fill, ${colorVars['--color-border-control']})`,
   },
-  '--color-border-emphasized': {
-    '--color-background-gray': colorVars['--color-border-emphasized'],
-  },
+});
+// A declaration of the theme's gray on the track itself, which would hide a
+// theme's own --color-background-gray.
+const trackOwnGray = stylex.create({
+  gray: {'--color-background-gray': colorVars['--color-border-control']},
 });
 
 // The off track is the switch's only shape, and the thumb sits on it, so both
 // edges reach 3:1 in Core's defaults (WCAG 1.4.11).
 describe('off track contrast (WCAG 1.4.11)', () => {
-  function backgroundToken(el: Element): string {
+  // A custom-property style is not a typed StyleXStyles, so it comes in as
+  // unknown.
+  function hasClasses(el: Element, style: unknown): boolean {
     const classes = el.className.split(' ');
-    return (
-      Object.entries(offTrackFills).find(([, style]) =>
-        stylex
-          .props(style)
-          .className!.split(' ')
-          .filter(name => !name.includes('__'))
-          .every(name => classes.includes(name)),
-      )?.[0] ?? '--color-background-gray'
-    );
+    return stylex
+      .props(style as stylex.StyleXStyles)
+      .className!.split(' ')
+      .filter(name => !name.includes('__'))
+      .every(name => classes.includes(name));
   }
+
+  function backgroundToken(el: Element): string | undefined {
+    return Object.entries(offTrackFills).find(([, style]) =>
+      hasClasses(el, style),
+    )?.[0];
+  }
+
+  it("keeps a theme's own --color-background-gray on the off track", () => {
+    const {container} = render(
+      <Switch label="Notifications" value={false} onChange={() => {}} />,
+    );
+    const track = container.querySelector('.astryx-switch')!;
+    expect(hasClasses(track, trackOwnGray.gray)).toBe(false);
+  });
 
   it.each(['light', 'dark'] as const)(
     'meets 3:1 against the page and the thumb in %s mode',
@@ -1844,9 +1860,8 @@ describe('off track contrast (WCAG 1.4.11)', () => {
         <Switch label="Notifications" value={false} onChange={() => {}} />,
       );
       const token = backgroundToken(container.querySelector('.astryx-switch')!);
-      const track = resolveThemeToken(null, token, {
-        mode,
-      });
+      expect(token, 'the off track paints a known colour role').toBeDefined();
+      const track = resolveThemeToken(null, token!, {mode});
       for (const against of [
         '--color-background-surface',
         '--color-background-body',

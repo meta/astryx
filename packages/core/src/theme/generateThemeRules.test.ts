@@ -86,6 +86,63 @@ describe('focus outline tokens', () => {
   });
 });
 
+// Core's defaults give Switch's off track the control-edge role and the
+// current Pagination page the accent pair. A theme that writes the token these
+// painted with before keeps that paint: --color-background-gray in its tokens
+// or on the switch target, and --color-neutral.
+describe("a theme's own Switch off track and current Pagination page", () => {
+  it('copies a --color-background-gray token to the off fill', () => {
+    const {component} = generateThemeCSS(
+      defineTheme({
+        name: 'y2k-like',
+        tokens: {'--color-background-gray': '#F1E6DB'},
+      }),
+    );
+    expect(component).toContain(
+      '--_switch-off-fill: var(--color-background-gray);',
+    );
+  });
+
+  it('copies --color-background-gray on the switch target to the off fill', () => {
+    const {component} = generateThemeCSS(
+      defineTheme({
+        name: 'neutral-like',
+        components: {
+          switch: {
+            base: {'--color-background-gray': 'var(--color-border-emphasized)'},
+          },
+        },
+      }),
+    );
+    expect(component).toContain(
+      '--_switch-off-fill: var(--color-border-emphasized);',
+    );
+  });
+
+  it("keeps a theme's neutral current Pagination page", () => {
+    const {component} = generateThemeCSS(
+      defineTheme({
+        name: 'y2k-like',
+        tokens: {'--color-neutral': '#2D241B10'},
+      }),
+    );
+    expect(component).toContain(
+      '--_pagination-current-fill: var(--color-neutral);',
+    );
+    expect(component).toContain(
+      '--_pagination-current-text: var(--color-text-primary);',
+    );
+  });
+
+  it('leaves the off fill to Core when the theme writes no gray', () => {
+    const {component} = generateThemeCSS(
+      defineTheme({name: 'bare', tokens: {'--color-accent': '#0064E0'}}),
+    );
+    expect(component).not.toContain('--_switch-off-fill');
+    expect(component).not.toContain('--_pagination-current');
+  });
+});
+
 describe('generateThemeRules', () => {
   const theme = defineTheme(defaultInput);
   const rules = generateThemeRules(theme);

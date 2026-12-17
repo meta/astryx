@@ -85,10 +85,14 @@ function pageHash(page: number): string {
 // on it, in Core's defaults (WCAG 1.4.11 and 1.4.3).
 const currentPageFills = stylex.create({
   '--color-neutral': {backgroundColor: colorVars['--color-neutral']},
-  '--color-accent': {backgroundColor: colorVars['--color-accent']},
+  '--color-accent': {
+    backgroundColor: `var(--_pagination-current-fill, ${colorVars['--color-accent']})`,
+  },
 });
 const currentPageText = stylex.create({
-  '--color-on-accent': {color: colorVars['--color-on-accent']},
+  '--color-on-accent': {
+    color: `var(--_pagination-current-text, ${colorVars['--color-on-accent']})`,
+  },
 });
 
 describe('current page contrast (WCAG 1.4.11)', () => {
@@ -116,11 +120,7 @@ describe('current page contrast (WCAG 1.4.11)', () => {
       const textToken =
         tokenOn(current, currentPageText) ?? '--color-text-primary';
       expect(fillToken, 'the current page paints a known fill').toBeDefined();
-      const fill = resolveThemeToken(
-        null,
-        fillToken as keyof typeof colorVars,
-        {mode},
-      );
+      const fill = resolveThemeToken(null, fillToken!, {mode});
       const text = resolveThemeToken(null, textToken, {mode});
       for (const against of [
         '--color-background-surface',

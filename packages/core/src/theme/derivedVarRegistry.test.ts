@@ -311,7 +311,7 @@ const DIR_TO_REGISTRY_KEY: Record<string, string | string[]> = {
   ProgressBar: 'progress-bar-mark',
   Section: 'section',
   SegmentedControl: 'segmented-control',
-  Switch: ['switch-field', 'switch-thumb'],
+  Switch: ['switch', 'switch-field', 'switch-thumb'],
   TabList: ['tab', 'tab-menu'],
   Table: 'table-row',
   TextArea: 'text-area',
