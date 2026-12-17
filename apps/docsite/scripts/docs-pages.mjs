@@ -324,6 +324,8 @@ const VISUALIZATION_GUIDE_HREFS = new Map(
       '/docs/visualization-chart-types#combining-marks-bars-and-lines-on-one-y-axis',
     'Two aligned charts that share the x-axis':
       '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
+    'Data series':
+      '/docs/visualization-layout-and-interactions?tab=guidelines#data-content-data-series',
     'Streaming line chart':
       '/docs/visualization-layout-and-interactions?tab=guidelines#states-live-and-updating-data',
     'assign colors that stay consistent':
@@ -350,6 +352,10 @@ const VISUALIZATION_GUIDE_HREFS = new Map(
       '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks',
     'align two charts on the same x-axis':
       '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
+    'How many series': '/docs/visualization#how-many-series',
+    'Name and describe the chart':
+      '/docs/visualization#name-and-describe-the-chart',
+    'annotation types': '/docs/visualization#annotations',
   }),
 );
 
@@ -365,6 +371,7 @@ const VISUALIZATION_LINK_LABELS = new Map([
   ['visualization/references/chart-sequential-colors', 'Sequential colors'],
   ['visualization/references/chart-semantic-colors', 'Semantic colors'],
   ['visualization/references/chart-diverging-colors', 'Diverging colors'],
+  ['visualization/references/chart-semantic-colors', 'Semantic colors'],
   ['visualization/chart-styling/chart-color-guidance', 'Styling'],
   [
     'visualization/chart-styling/data-colors-in-renderers',
@@ -519,7 +526,12 @@ export function visualizationStylingLinks(text) {
 
 /** @param {any[]} sections */
 export function linkVisualizationSectionTables(sections) {
-  const choices = new Set(['Categorical', 'Sequential', 'Diverging']);
+  const choices = new Set([
+    'Categorical',
+    'Sequential',
+    'Diverging',
+    'Semantic',
+  ]);
   return sections.map(section => {
     if (
       section.id !== 'guidelines-color-sets' &&

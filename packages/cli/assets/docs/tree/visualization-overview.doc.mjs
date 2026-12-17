@@ -13,7 +13,7 @@ export const docs = {
   placement: {parent: 'namespace:visualization', slot: 'guides', order: 0},
   category: 'guide',
   description:
-    'The Data visualization pages: chart types, layout and interactions, styling, and accessibility.',
+    'The Data visualization guides in reading order, from choosing a chart to checking its accessibility, and where to start with another renderer.',
   sections: [
     {
       id: 'overview',
@@ -24,14 +24,23 @@ export const docs = {
           text: 'These guides help you build charts that are accurate, readable, and accessible, whether you’re building them yourself or working with an agent. The guidance applies to [Astryx Charts](https://github.com/meta/astryx/tree/main/packages/charts) and to charts built with other libraries.',
         },
         {
+          type: 'prose',
+          text: 'Read them in this order:',
+        },
+        {
           type: 'list',
-          style: 'unordered',
+          style: 'ordered',
           items: [
-            '**Chart types** (see {@link namespace:chart-types})',
-            '**Layout & interactions** (see {@link namespace:layout-and-interactions})',
-            '**Styling** (see {@link namespace:chart-styling})',
-            '**Accessibility** (see {@link namespace:accessibility})',
+            '**Choose a chart** (see {@link generic:choose-a-chart}): match your question and data to a chart type.',
+            '**Anatomy** (see {@link generic:chart-anatomy}): learn what each part of a chart does.',
+            '**Chart types** (see {@link namespace:chart-types}) and **Layout & interactions** (see {@link namespace:layout-and-interactions}): build the chart, and keep it readable as its size, data, and input change.',
+            '**Styling** (see {@link namespace:chart-styling}): apply data colors and chart styles. The **Token reference** (see {@link namespace:references}) lists the token values.',
+            '**Accessibility** (see {@link namespace:accessibility}): make the chart work for everyone, and check it before you ship.',
           ],
+        },
+        {
+          type: 'prose',
+          text: 'Using Recharts, D3, Vega-Lite, or another renderer? Start with {@link generic:data-colors-in-renderers}.',
         },
       ],
     },

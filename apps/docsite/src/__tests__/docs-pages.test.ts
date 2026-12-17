@@ -637,13 +637,14 @@ describe('visualization guide links', () => {
       '[Categorical](#color-sets-categorical)',
       '[Sequential](#color-sets-sequential)',
       '[Diverging](#color-sets-diverging)',
+      '[Semantic](#color-sets-semantic)',
     ]);
     const blocks = section?.content ?? [];
     const heading = (text: string) =>
       blocks.findIndex(
         block => block.type === 'heading' && block.text === text,
       );
-    const ramp = heading('Multi-hue ramps');
+    const ramp = heading('Multi-hue ramp');
     const example = heading('Online orders by day and time of day');
     expect(ramp).toBeGreaterThan(heading('Sequential'));
     expect(example).toBeGreaterThan(ramp);

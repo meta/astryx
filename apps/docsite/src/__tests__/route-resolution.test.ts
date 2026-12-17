@@ -171,9 +171,14 @@ describe('route resolution', () => {
     const overviewLinks = root?.sections[0]?.content.find(
       block => block.type === 'list',
     );
-    expect(overviewLinks?.items).toEqual(
-      subpages.map(([slug, title]) => `[${title}](/docs/${slug})`),
-    );
+    const path = (overviewLinks?.items ?? []).join('\n');
+    const positions = [
+      '[Choose a chart](/docs/visualization#choose-a-chart)',
+      '[Anatomy](/docs/visualization#anatomy)',
+      ...subpages.map(([slug, title]) => `[${title}](/docs/${slug})`),
+    ].map(link => path.indexOf(link));
+    expect(positions.every(at => at >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
     const choiceExamples = root?.sections
       .find(section => section.id === 'match-the-data-to-a-chart-type')
       ?.content.find(block => block.type === 'table');
@@ -351,15 +356,19 @@ describe('route resolution', () => {
     const styling =
       sections.find(section => section.id === 'guidelines-chart-styling')
         ?.content ?? [];
-    const chartMarks = styling.findIndex(block => block.text === 'Chart marks');
+    const annotations = styling.findIndex(
+      block => block.type === 'heading' && block.text === 'Annotations',
+    );
     const swatch = styling.findIndex(referenceSwatch);
-    const legends = styling.findIndex(block => block.text === 'Legends');
-    expect(chartMarks).toBeGreaterThanOrEqual(0);
-    expect(swatch).toBe(chartMarks + 1);
-    expect(legends).toBeGreaterThan(swatch);
+    const cornerRadius = styling.findIndex(
+      block => block.text === 'Corner radius limits',
+    );
+    expect(annotations).toBeGreaterThanOrEqual(0);
+    expect(swatch).toBe(annotations + 1);
+    expect(cornerRadius).toBeGreaterThan(swatch);
     expect(
       styling
-        .slice(chartMarks, legends)
+        .slice(annotations, cornerRadius)
         .filter(block => block.type === 'table'),
     ).toHaveLength(1);
     const referenceLine = styling[swatch]?.rows?.find(
