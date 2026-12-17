@@ -2,6 +2,7 @@
 
 'use client';
 
+import {useState} from 'react';
 import {
   Chart,
   ChartAxis,
@@ -12,6 +13,7 @@ import {
 } from '@astryxdesign/charts';
 import {VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
+import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 
 export const initialOrders = [
   {time: '9:00', orders: 33},
@@ -30,6 +32,15 @@ export default function LiveOrders({
   selectedTime?: string;
   status?: string;
 } = {}) {
+  // The status region mounts empty and announces only a status that changes
+  // after mount, so a screen reader hears each update once.
+  const [shownStatus, setShownStatus] = useState(status);
+  const [announcement, setAnnouncement] = useState('');
+  if (status !== shownStatus) {
+    setShownStatus(status);
+    setAnnouncement(status);
+  }
+
   const {neutral} = useChartColors().semantic;
   const series = [line('orders', {label: 'Orders', dots: true})];
   if (data.some(row => row.time === selectedTime)) {
@@ -61,10 +72,10 @@ export default function LiveOrders({
         }
         series={series}
       />
-      {/* Stays mounted, so screen readers hear each new status. */}
-      <Text as="div" role="status" type="supporting">
+      <Text as="div" type="supporting">
         {status}
       </Text>
+      <VisuallyHidden role="status">{announcement}</VisuallyHidden>
     </VStack>
   );
 }
