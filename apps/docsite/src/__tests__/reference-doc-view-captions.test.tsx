@@ -126,6 +126,22 @@ describe('live example captions', () => {
     ).toHaveLength(1);
   });
 
+  it('keeps prose after an unknown code label in a section with no id', () => {
+    view([
+      {
+        title: 'Overview',
+        content: [code('A snippet with no preview'), prose('Read this next.')],
+      },
+      {
+        title: 'More',
+        content: [code('toString'), prose('And this.')],
+      },
+    ]);
+    expect(screen.queryByRole('figure')).toBeNull();
+    expect(screen.getByText('Read this next.')).toBeInTheDocument();
+    expect(screen.getByText('And this.')).toBeInTheDocument();
+  });
+
   it('keeps prose after a code block with no live example as prose', () => {
     view([
       {

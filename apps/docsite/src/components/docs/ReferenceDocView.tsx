@@ -92,14 +92,21 @@ const layoutExamples = {
 /** Whether the code block at this index has a live example in this section. */
 function liveExampleAt(section: DocSection, blockIndex: number): boolean {
   const block = section.content[blockIndex];
-  if (block?.type !== 'code' || !block.label) {
+  if (block?.type !== 'code' || !block.label || section.id == null) {
     return false;
   }
   const label = block.label;
+  // An unknown label or an id-less section has no example to match, so it
+  // must not compare two missing values as equal.
+  const chartType = Object.hasOwn(chartTypeExamples, label)
+    ? chartTypeExamples[label]
+    : undefined;
+  const layout = Object.hasOwn(layoutExamples, label)
+    ? layoutExamples[label as keyof typeof layoutExamples]
+    : undefined;
   return (
-    chartTypeExamples[label]?.section === section.id ||
-    layoutExamples[label as keyof typeof layoutExamples]?.section ===
-      section.id ||
+    chartType?.section === section.id ||
+    layout?.section === section.id ||
     (label === 'Compare related charts' &&
       section.id === 'guidelines-layout-responsiveness') ||
     (label === 'Keep product series consistent' &&
