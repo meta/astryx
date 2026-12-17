@@ -311,12 +311,12 @@ export function ContextMenu({
   const openingGestureRef = useRef<number | null>(null);
 
   const [isOpen, setIsOpen] = useState(false);
-  // The menu or its sheet did not load. Each right-click or long press is the
-  // browser's own (its menu, or the iOS callout) and asks for the menu again;
-  // a load that succeeds hands the next one back to the menu. A browser's
-  // native `import()` keeps a failed module, so recovery takes a loader that
-  // fetches again. A failed menu load holds for every trigger on the page,
-  // whichever trigger's intent started it.
+  // After a failed menu load, each right-click or long press is the browser's
+  // own (its menu, or the iOS callout) and asks for the menu again, until a
+  // load succeeds. A browser's native `import()` keeps a failed module, so
+  // recovery takes a loader that fetches again. A failed menu load holds for
+  // every trigger on the page, whichever trigger's intent started it. After a
+  // failed sheet load, only the next press is the browser's.
   const hasSurfaceLoadFailed = useContextMenuSurfaceFailed();
   const [isSheetUnavailable, setIsSheetUnavailable] = useState(false);
   const isMenuUnavailable = hasSurfaceLoadFailed || isSheetUnavailable;
