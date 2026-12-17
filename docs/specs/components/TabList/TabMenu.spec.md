@@ -157,7 +157,7 @@ recorded.
 
 - TabList supplies value, size, and the strip; `component:TabList` contracts
   its edge geometry.
-- `family:overlay-dismissal` owns shared Escape ordering and the rule that a close returns focus only when it would otherwise be lost (FR9).
+- `family:overlay-dismissal` owns shared Escape ordering, and the document focus returns in and when the return scrolls (FR9).
 
 ## Verification map
 

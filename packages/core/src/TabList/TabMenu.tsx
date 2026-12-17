@@ -335,8 +335,7 @@ export function TabMenu({
     // wrapper would announce an unnamed dialog around the menu.
     role: 'none',
     // No onHide: the popover's close returns focus to the trigger only when
-    // the close would lose it, so a press on another control keeps the focus
-    // it gave that control.
+    // the close would lose it. A press on another control keeps its focus.
   });
 
   // The overflow menu is a composite widget: a single roving tab stop with
