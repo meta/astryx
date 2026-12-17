@@ -65,7 +65,8 @@ Three kinds of code meet in a component's import:
   Text and Heading, HoverCard, Popover and its sheet, DropdownMenu and
   ContextMenu menus, and any other layer a trigger opens. Its **surface
   module** holds the code only it needs: its layer, positioning, dismissal,
-  content, and its own gesture glue. Most surfaces load statically with their
+  content, and its own gesture glue; ContextMenu's trigger keeps its layer,
+  its press-outside dismissal and its long press (INV1). Most surfaces load statically with their
   trigger. Only the surfaces INV1 lists load on demand, with two
   exceptions: `Item`'s deprecated `Swipe/SwipeActionsLayer` `import()`,
   kept until CLN-0025 removes it in 0.8.0 (INV11), and Lab's emoji data
@@ -143,10 +144,13 @@ one pending load per module, caches a success, and resets after a failure.
   model, INV10). The eager part of such an entry holds only
   the trigger contract: the ARIA attributes and ids INV3 requires, the intent
   listeners, and the loader call. ContextMenu's eager part also holds its
-  layer (the cursor anchor, the placement and the open state) and its
-  long-press recognizer: a long press is the only way to open a context menu
-  on iOS, which sends no `contextmenu` event, so the trigger recognizes the
-  hold before the menu loads. A module inside a lazily loaded graph
+  layer (the cursor anchor, the placement and the open state), the sheet's
+  sub-menu path, the press-outside dismissal, the document's input-modality
+  tracking, and its long-press recognizer with the touch gesture counter: a
+  long press is the only way to open a context menu on iOS, which sends no
+  `contextmenu` event, so the trigger recognizes the hold before the menu
+  loads, and the dismissal and modality tracking must judge that same
+  press. A module inside a lazily loaded graph
   imports Core modules directly, never through a barrel
   (`scripts/core-single-bundle.test.mjs`). The list grows only by the rule above: a tooltip or a layer that is not immediately visible joins it in the pull request that adds its load, which reports the payload work first (DEC-6, fourth amendment).
   Every other surface, apart from Item's deprecated swipe layer above, loads
@@ -212,7 +216,9 @@ one pending load per module, caches a success, and resets after a failure.
   INV13). The bundler keeps one copy per page, whether a base import or a
   loaded surface brings them. `import()` targets a surface module, never a
   touch module. INV2's listeners recognize no gesture, so a base import that
-  defers its surface carries no touch code for it. Telling a tap from a
+  defers its surface carries no touch code for it, apart from ContextMenu's
+  trigger, which keeps its long-press recognizer and the gesture counter
+  statically (INV1). Telling a tap from a
   scroll belongs to the loaded surface, which reads the `click` that follows
   a tap.
 - **INV9 — A check holds the boundaries per entry.** A CI check builds each

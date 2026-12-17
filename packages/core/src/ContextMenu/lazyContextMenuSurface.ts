@@ -26,7 +26,7 @@ export const contextMenuSurface = createModuleLoader<typeof SurfaceModule>(
       warnOnce(
         'context-menu-surface-load',
         'ContextMenu',
-        'The menu did not load. The next right-click or long press shows the browser menu; the one after it loads the menu again.',
+        'The menu did not load. Each right-click or long press shows the browser menu and asks for the menu again.',
       ),
   },
 );
