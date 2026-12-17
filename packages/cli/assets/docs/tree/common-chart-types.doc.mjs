@@ -269,13 +269,8 @@ export const docs = {
           text: 'Annotations',
         },
         {
-          type: 'list',
-          style: 'unordered',
-          items: [
-            'Bands: Use a band to show a range around a line, such as a confidence interval or a forecast range.',
-            'Error bars: Use error bars to show uncertainty on bars or points. The low and high ends can differ in length.',
-            'Reference lines and ranges: Use a reference line for a target or a threshold, and a reference range for an acceptable band of values.',
-          ],
+          type: 'prose',
+          text: "Use an annotation for context the data doesn't carry, such as uncertainty or a target. The **annotation types** (see {@link generic:chart-anatomy}) say what each one shows and when to use it.",
         },
         {
           type: 'code',
@@ -299,13 +294,6 @@ export const docs = {
           type: 'heading',
           level: 4,
           text: "Do and don't",
-        },
-        {
-          type: 'list',
-          style: 'do',
-          items: [
-            'Say what the band or error bars show, such as a standard deviation, a standard error or a 95% confidence interval.',
-          ],
         },
         {
           type: 'list',

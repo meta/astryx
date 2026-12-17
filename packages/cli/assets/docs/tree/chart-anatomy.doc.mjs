@@ -316,7 +316,7 @@ export const docs = {
             'Label every reference line and range in words, with its value.',
             'Set annotation labels in a readable text role.',
             'Keep a band or range quieter than the series it surrounds.',
-            'Say in the subtitle or table what a band or error bar represents, such as a 95% interval.',
+            'Say in the subtitle or table what a band or error bar represents, such as a standard deviation, a standard error, or a 95% confidence interval.',
           ],
         },
         {
