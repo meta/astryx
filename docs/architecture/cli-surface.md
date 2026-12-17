@@ -818,8 +818,8 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
   the project's config cannot load, the read answers from Core alone, and
   `astryx doctor` reports the config (INV29). `hook --list` lists the run's base
   hooks only, as INV28 states.
-  INV48 gap: a hook read reads only Core's docs; a name that matches no Core
-  hook answers with Core's component doc of that name.
+  INV48 gap: a hook read reads only Core's docs, and for some names answers with
+  a Core component doc instead of a hook.
 - **INV40 — A template names its components for one read.** The
   `template.copy` receipt's `components` and the `template.show` response's
   `componentsToRead` list the components the source uses that
