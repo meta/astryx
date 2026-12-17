@@ -260,6 +260,12 @@ test('every component a public entry exports with its own source under src/ has 
   assert.deepEqual(missing, []);
 });
 
+test('the coverage list keeps components whose second letter is a capital (HStack) and leaves out constants', () => {
+  const names = new Set(exportedComponents().map(item => item.name));
+  for (const name of ['HStack', 'VStack', 'TokenGroup']) assert.ok(names.has(name), `${name} is missing from the coverage list`);
+  assert.ok(![...names].some(name => /^[A-Z0-9_]+$/.test(name)), 'an ALL_CAPS constant is in the coverage list');
+});
+
 test("every component doc's props are its contract's (or, with no contract, its source's)", async () => {
   const problems = [];
   for (const {file, doc, source, contract, sourceFile} of await docsWithContracts()) {

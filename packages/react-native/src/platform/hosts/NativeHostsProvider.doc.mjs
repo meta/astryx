@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "NativeHostsProvider",
   displayName: "Native Hosts Provider",
+  import: "@astryxdesign/react-native/host",
   group: "hosts",
   usage: {
     description: "The platform's native hosts under the library's seams, in one provider: the gesture owner (library drags keep their touches against the iOS 26+ content pop), the library's platform preferences (`AstryxCapabilitiesProvider`: the platform switch, haptics, icon source, surface material, native presentation, the haptic call log), the presentation host (UIKit sheets and popovers), the system menu (UIMenu with the Astryx icon table) and the action sheet. `AstryxAppRoot` renders it by default; a tree that mounts `AstryxProvider` itself adds it where the native hosts should take over. Every host is replaceable or removable (`null`: the library draws), and where the native views are absent each reports unavailable and the library draws anyway, so this is safe in Jest, on the web and in an app without the pod. The components call the platform's objects and views themselves (`AstryxHaptics`, `SymbolView`, the controls package, …); `isPlatformEnabled={false}` makes every one of them take its fallback.\n\nOn React Native (iOS and Android): this library only; no examples here.",

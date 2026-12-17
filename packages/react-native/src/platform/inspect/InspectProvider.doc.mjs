@@ -9,7 +9,7 @@ export default {
   displayName: "Inspect Provider",
   group: "inspect",
   usage: {
-    description: "InspectProvider and useInspectable: the opt-in component inspector (docs/showcase/inspector.md). Lab code: not a support claim.\n\nOn React Native (iOS and Android): this library only; no examples here.",
+    description: "InspectProvider and useInspectable: the opt-in component inspector.\n\nOn React Native (iOS and Android): this library only; no examples here.",
   },
   props: [
     {

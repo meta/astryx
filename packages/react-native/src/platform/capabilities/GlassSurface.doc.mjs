@@ -9,7 +9,7 @@ export default {
   displayName: "Glass Surface",
   group: "capabilities",
   usage: {
-    description: "GlassSurface and GlassGroup: the glass every piece of the library's nav chrome stands on (\"even if the app draw their own nav they can use the Liquid Glass\"). An app drawing its own bar, header or button uses them the same way the library's TabBar, AppHeader and IconButton do.\n\nOn React Native (iOS and Android): this library only; no examples here.",
+    description: "A View painted as chrome glass. With the platform's glass view the view IS the glass and its children sit inside it; otherwise a View with the material layer (or solid fill) behind its children. Layout, accessibility and touch props apply to the outer view in every paint.\n\nOn React Native (iOS and Android): this library only; no examples here.",
   },
   props: [
     {

@@ -9,7 +9,7 @@ export default {
   displayName: "Material Surface",
   group: "capabilities",
   usage: {
-    description: "Material for the library's floating surfaces (research §2 row 7: Toast, ChatLayout dock and scroll button, floating toolbars, the showcase nub — the \"controls layer\" Apple reserves glass for, never content cards).\n\nOn React Native (iOS and Android): this library only; no examples here.",
+    description: "A View painted as a material surface: its fill when opaque, else the backdrop behind its children.\n\nOn React Native (iOS and Android): this library only; no examples here.",
   },
   props: [
     {

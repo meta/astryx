@@ -246,15 +246,46 @@ export function exportedComponents() {
     const stem = path.basename(file, '.tsx');
     if (!sources.has(stem)) sources.set(stem, file);
   }
+  const specifiers = exportSpecifiers(snapshot);
   const out = new Map();
   for (const [entry, names] of Object.entries(snapshot.entries ?? {})) {
     if (UNDOCUMENTED_ENTRIES.has(entry)) continue;
     for (const [name, info] of Object.entries(names ?? {})) {
-      if (notCovered.name(info) || !/^[A-Z][a-z]/.test(name) || !sources.has(name) || out.has(name)) continue;
-      out.set(name, sources.get(name));
+      // A component name: PascalCase, not an ALL_CAPS constant (HStack and VStack are components).
+      if (notCovered.name(info) || !/^[A-Z](?![A-Z0-9_]*$)/.test(name) || !sources.has(name) || out.has(name)) continue;
+      out.set(name, {file: sources.get(name), specifier: specifiers.get(name)});
     }
   }
-  return [...out].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([name, file]) => ({name, file}));
+  return [...out].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([name, item]) => ({name, ...item}));
+}
+
+/**
+ * The specifier an app imports each public name from: the package root where it exports the name, else the first entry
+ * that does (never `./internal` or `./examples`).
+ */
+export function exportSpecifiers(snapshot = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'public-exports.json'), 'utf8'))) {
+  const packageName = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8')).name;
+  const out = new Map();
+  const entries = Object.entries(snapshot.entries ?? {}).filter(([entry]) => !UNDOCUMENTED_ENTRIES.has(entry));
+  entries.sort(([a], [b]) => (a === '.' ? -1 : b === '.' ? 1 : 0));
+  for (const [entry, names] of entries) {
+    for (const name of Object.keys(names ?? {})) if (!out.has(name)) out.set(name, entry === '.' ? packageName : `${packageName}/${entry.slice(2)}`);
+  }
+  return out;
+}
+
+/** The first paragraph of the words on a module's export (its JSDoc), or null. */
+export function exportSummary(name, file) {
+  const program = packageProgram();
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(file);
+  if (!source) return null;
+  const symbol = checker.getExportsOfModule(checker.getSymbolAtLocation(source)).find(item => item.name === name);
+  const target = symbol && symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+  const declaration = target?.valueDeclaration ?? target?.declarations?.[0];
+  const node = declaration && ts.isVariableDeclaration(declaration) ? declaration.parent.parent : declaration;
+  const words = node ? jsDoc(node) : null;
+  return words ? words.split(/\n\s*\n/)[0].replace(/\s+/g, ' ').trim() : null;
 }
 
 let program = null;

@@ -7,9 +7,10 @@ export default {
   type: "component",
   name: "NavigationRoot",
   displayName: "Navigation Root",
+  import: "@astryxdesign/react-native/navigation",
   group: "core",
   usage: {
-    description: "`NavigationRoot`: holds the state tree for every navigator below it, emits focus/blur after each change, reports `onStateChange`/`onReady`, and answers the navigation ref; it also owns linking, persistence and Android back. A root nested in another root's screen is isolated: its navigators never see the outer screen, and the outer navigation is not reachable through it. No `theme` prop: navigators take every visual from the Astryx theme.\n\nOn React Native (iOS and Android): this library only; no examples here.",
+    description: "Holds the state tree for every navigator below it, emits focus/blur after each change, reports `onStateChange`/`onReady`, and answers the navigation ref; it also owns linking, persistence and Android back. A root nested in another root's screen is isolated: its navigators never see the outer screen, and the outer navigation is not reachable through it. No `theme` prop: navigators take every visual from the Astryx theme.\n\nOn React Native (iOS and Android): this library only; no examples here.",
   },
   props: [
     {

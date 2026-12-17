@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "NativePresentationProvider",
   displayName: "Native Presentation Provider",
+  import: "@astryxdesign/react-native/host",
   group: "hosts",
   usage: {
     description: "The platform's presentation host (UIKit sheets and popovers) under the library's `PresentationHostProvider`.\n\nOn React Native (iOS and Android): this library only; no examples here.",

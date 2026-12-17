@@ -9,7 +9,7 @@ export default {
   displayName: "Astryx Provider",
   group: "theme",
   usage: {
-    description: "AstryxProvider (rn-library.md section 3.3; proposal B §1.4) — the library's theme root. Renders no view.\n\nOn React Native (iOS and Android): this library only; no examples here.",
+    description: "The library's theme root. Renders no view.\n\nOn React Native (iOS and Android): this library only; no examples here.",
   },
   props: [
     {

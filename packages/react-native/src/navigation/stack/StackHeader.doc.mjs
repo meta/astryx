@@ -7,9 +7,10 @@ export default {
   type: "component",
   name: "StackHeader",
   displayName: "Stack Header",
+  import: "@astryxdesign/react-native/navigation",
   group: "stack",
   usage: {
-    description: "Stack Header.\n\nOn React Native (iOS and Android): this library only; no examples here.",
+    description: "The screen's header, composed from parts. Renders nothing in the content; sets its navigator's options for this screen whenever the parts change.\n\nOn React Native (iOS and Android): this library only; no examples here.",
   },
   props: [
     {

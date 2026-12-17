@@ -28,7 +28,7 @@ export default {
       id: 'components',
       title: 'Component docs',
       content: [
-        {type: 'prose', text: `{@command component <Name>} answers from ${name}: what the component is for, its React Native props (a prop one platform alone offers says so) and code examples, then where it differs from the web component and what it adds on iOS and Android. The examples ship with the package, beside each component's doc. They are code to read and copy into an app, and they render only in an app on a device or a simulator.`},
+        {type: 'prose', text: `{@command component <Name>} answers from ${name}: what the component is for, its React Native props (a prop one platform alone offers says so) and, where the component has them, code examples, then where it differs from the web component and what it adds on iOS and Android. The examples ship with the package, beside each component's doc. They are code to read and copy into an app, and they render only in an app on a device or a simulator.`},
       ],
     },
     {
