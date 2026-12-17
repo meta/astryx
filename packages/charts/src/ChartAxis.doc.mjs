@@ -129,6 +129,20 @@ export const docs = {
       default: 'true for bottom; false for top, right, and left',
     },
     {
+      name: 'axisLineWidth',
+      type: 'number',
+      description:
+        'Width of the axis line in CSS pixels. It does not change the line color, tick marks, gridlines, or whether the line is shown. Non-positive or non-finite values fall back to 1.',
+      default: '1',
+    },
+    {
+      name: 'emphasizeZeroBaseline',
+      type: 'boolean',
+      description:
+        'Use the theme’s primary text color instead of the regular gridline color when the bottom axis represents zero, at the plot edge or within the plot. Use with axisLineWidth: 2 if the line also needs to be thicker. This option does not change the line width or affect other axes.',
+      default: 'false',
+    },
+    {
       name: 'showTicks',
       type: 'boolean',
       description: 'Whether to draw an outward mark at each retained tick.',

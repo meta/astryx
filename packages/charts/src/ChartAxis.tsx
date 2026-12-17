@@ -25,10 +25,11 @@ import * as stylex from '@stylexjs/stylex';
 import {useLocale} from '@astryxdesign/core';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
 import {characterCount, truncateCharacters} from '@astryxdesign/core/utils';
-import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {colorVars, typeScaleVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {zeroBaselineProps} from './privateAttributes/zeroBaseline.stylex';
 import {useChart} from './ChartContext';
 import type {ChartValueFormat} from './types';
-import {isBandScale} from './utils';
+import {DEFAULT_TICK_COUNT, isBandScale} from './utils';
 import {defaultValueText} from './valueText';
 import type {ScaleLinear, ScaleTime} from 'd3-scale';
 
@@ -61,6 +62,10 @@ export interface ChartAxisProps {
    * corresponding side axis to keep the visual edge grounded.
    */
   showAxisLine?: boolean;
+  /** Width of the axis line in CSS pixels. Does not affect tick marks. Default: `1`. */
+  axisLineWidth?: number;
+  /** Use the theme’s primary text color for a zero baseline, without changing its width. Default: `false`. */
+  emphasizeZeroBaseline?: boolean;
   /** Show perpendicular tick marks at each tick label. Default: `false`. */
   showTicks?: boolean;
 }
@@ -68,11 +73,22 @@ export interface ChartAxisProps {
 const styles = stylex.create({
   axisLine: {
     stroke: colorVars['--color-text-primary'],
-    strokeWidth: 1,
+  },
+  zeroBaseline: {
+    stroke: colorVars['--color-border-emphasized'],
+  },
+  emphasizedZeroBaseline: {
+    stroke: colorVars['--color-text-primary'],
   },
   tickMark: {
     stroke: colorVars['--color-text-primary'],
     strokeWidth: 1,
+  },
+  tickLabel: {
+    fill: colorVars['--color-text-secondary'],
+    fontSize: typeScaleVars['--text-supporting-size'],
+    fontWeight: typeScaleVars['--text-supporting-weight'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
   },
   // SVG resolves `start` and `end` against the text's direction. The axis
   // edge is physical, so a left label ends at its tick and a right label
@@ -87,6 +103,7 @@ const styles = stylex.create({
 });
 
 const TICK_SIZE = 6;
+const TICK_LABEL_GAP = 8;
 
 /**
  * Keeps at most `cap` ticks: every `step`-th tick from the first, plus the last
@@ -121,12 +138,14 @@ function thinTicks<T>(ticks: T[], cap: number): T[] {
  */
 export function ChartAxis({
   position,
-  tickCount = 5,
+  tickCount = DEFAULT_TICK_COUNT,
   maxTicks,
   formatTick,
   truncate,
   animated = true,
   showAxisLine = position === 'bottom',
+  axisLineWidth = 1,
+  emphasizeZeroBaseline = false,
   showTicks = false,
 }: ChartAxisProps) {
   // Tick marks need an axis line to anchor against; force it on when ticks
@@ -219,21 +238,19 @@ export function ChartAxis({
         ? `translate(${width},0)`
         : undefined;
 
-  // For the bottom axis, draw the axis line at y=0 when the domain spans
-  // negative values (so the axis line still represents zero, not the chart edge).
-  const axisLineY = (() => {
-    // Categorical y (e.g. heatmap rows): there is no meaningful zero, and the
-    // linear yScale is degenerate — anchor the bottom edge line to the plot edge
-    // so it frames the grid instead of cutting across the cells.
-    if (position !== 'bottom' || yBandScale) {
-      return 0;
-    }
-    const domain = yScale.domain();
-    if (domain[0] < 0 && domain[1] > 0) {
-      return yScale(0) - height;
-    }
-    return 0;
-  })();
+  // A bottom axis doubles as the zero guide when zero is at its edge or
+  // inside the plot. Categorical Y has no numeric zero.
+  const [yMin, yMax] = yScale.domain();
+  const isZeroBaseline =
+    position === 'bottom' && !yBandScale && yMin <= 0 && yMax > 0;
+  const axisLineY = isZeroBaseline && yMin < 0 ? yScale(0) - height : 0;
+  const resolvedAxisLineWidth =
+    Number.isFinite(axisLineWidth) && axisLineWidth > 0 ? axisLineWidth : 1;
+  const axisLineStyle = !isZeroBaseline
+    ? styles.axisLine
+    : emphasizeZeroBaseline
+      ? styles.emphasizedZeroBaseline
+      : styles.zeroBaseline;
 
   const tickTransition = animated
     ? 'transform 150ms linear, opacity 150ms ease'
@@ -247,7 +264,9 @@ export function ChartAxis({
           x2={isHorizontal ? width : 0}
           y1={isHorizontal ? axisLineY : 0}
           y2={isHorizontal ? axisLineY : height}
-          {...stylex.props(styles.axisLine)}
+          strokeWidth={resolvedAxisLineWidth}
+          {...(isZeroBaseline && zeroBaselineProps)}
+          {...stylex.props(axisLineStyle)}
         />
       )}
       {ticks.map(({value, offset, label}) => {
@@ -270,10 +289,12 @@ export function ChartAxis({
               }}>
               {showTicks && <line y2={y} {...stylex.props(styles.tickMark)} />}
               <text
-                y={position === 'bottom' ? TICK_SIZE + 12 : -(TICK_SIZE + 4)}
+                y={position === 'bottom' ? TICK_LABEL_GAP : -TICK_LABEL_GAP}
+                dominantBaseline={
+                  position === 'bottom' ? 'text-before-edge' : 'text-after-edge'
+                }
                 textAnchor="middle"
-                fill="var(--color-text-secondary)"
-                fontSize={12}>
+                {...stylex.props(styles.tickLabel)}>
                 {label}
               </text>
             </g>
@@ -291,11 +312,10 @@ export function ChartAxis({
             }}>
             {showTicks && <line x2={x} {...stylex.props(styles.tickMark)} />}
             <text
-              x={position === 'left' ? -(TICK_SIZE + 4) : TICK_SIZE + 4}
+              x={position === 'left' ? -TICK_LABEL_GAP : TICK_LABEL_GAP}
               dy="0.32em"
-              fill="var(--color-text-secondary)"
-              fontSize={12}
               {...stylex.props(
+                styles.tickLabel,
                 position === 'left' ? styles.leftLabel : styles.rightLabel,
               )}>
               {label}

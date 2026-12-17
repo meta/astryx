@@ -695,14 +695,13 @@ export const NarrowSideLegend: Story = {
           tooltip
           grid={<ChartGrid />}
           axes={<CompactAxes />}
-          height={240}
+          margin={position === 'end' ? {right: 0} : {bottom: 25}}
+          height={position === 'end' ? 240 : 233}
         />
       ))}
     </VStack>
   ),
   play: async ({canvasElement}) => {
-    // The default margins: 48 px at the start and 24 px at the end.
-    const horizontalMargin = 48 + 24;
     const tolerance = 0.5;
     const positions = ['bottom', 'end'] as const;
     const fixture = (position: (typeof positions)[number]) => {
@@ -774,6 +773,7 @@ export const NarrowSideLegend: Story = {
             legendBox.width -
             Number.parseFloat(getComputedStyle(legendRow).columnGap)
           : rootBox.width;
+      const horizontalMargin = position === 'end' ? 48 : 48 + 24;
       expect(
         Math.abs(plotBox.width - (availableWidth - horizontalMargin)),
         `${label}: plot width`,
@@ -816,6 +816,11 @@ export const NarrowSideLegend: Story = {
       }
       const lastMonth = glyphs.find(glyph => glyph.textContent === 'Dec');
       expect(lastMonth, `${label}: December label`).toBeDefined();
+      const visibleGap =
+        position === 'end'
+          ? legendBox.left - plotBox.right
+          : legendBox.top - lastMonth!.getBoundingClientRect().bottom;
+      expect(visibleGap, `${label}: gap from chart content`).toBeCloseTo(32, 0);
     }
   },
 };

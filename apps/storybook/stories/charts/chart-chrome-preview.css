@@ -1,0 +1,31 @@
+/* Paint proposals in these stories only. The chart package reads theme tokens. */
+[data-astryx-theme='neutral']
+  .chart-grid-proposal
+  > div
+  svg[role='img']
+  > g
+  > g:has(+ g[clip-path])
+  > line,
+[data-astryx-theme='neutral']
+  .chart-grid-proposal
+  svg[role='img']
+  > g
+  > g
+  > line[data-astryx-chart-zero-baseline],
+[data-astryx-theme='neutral']
+  .chart-grid-proposal
+  > svg[role='img']
+  > g
+  > g:has(+ g[clip-path])
+  > line {
+  stroke: light-dark(#949494, #777777);
+}
+
+[data-astryx-theme='neutral']
+  .chart-grid-proposal-emphasized
+  svg[role='img']
+  > g
+  > g
+  > line[data-astryx-chart-zero-baseline] {
+  stroke: light-dark(#000000, #ffffff);
+}

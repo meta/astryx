@@ -17,6 +17,8 @@ import {Profiler, createRef, useLayoutEffect, useState} from 'react';
 import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest';
 import {render, screen, act, within, fireEvent} from '@testing-library/react';
 import {Chart} from './Chart';
+import {ChartAxis} from './ChartAxis';
+import {ChartGrid} from './ChartGrid';
 import {observeResize} from '@astryxdesign/core/utils';
 import {useChart} from './ChartContext';
 import {bar, dot, line} from './marks';
@@ -307,6 +309,53 @@ describe('Chart accessible name', () => {
     expect(screen.getByRole('table')).toHaveAccessibleName(
       `Données pour ${label}`,
     );
+  });
+});
+
+describe('Chart default plot layout', () => {
+  const monthly = [
+    {month: 'Jan', value: 18},
+    {month: 'Feb', value: 31},
+    {month: 'Mar', value: 24},
+    {month: 'Apr', value: 42},
+  ];
+  const input = {
+    data: monthly,
+    xKey: 'month',
+    series: [bar('value')],
+    height: 244,
+  };
+
+  it('fits the automatic Y domain to the default guides, but honors an explicit domain', () => {
+    const automatic = computeLayout({...input, width: 600}).yScale;
+    expect(automatic.domain()).toEqual([0, 50]);
+    expect(automatic.ticks(5).at(-1)).toBe(50);
+    expect(automatic(50)).toBe(0);
+
+    const explicit = computeLayout({
+      ...input,
+      width: 600,
+      yDomain: [0, 43],
+    }).yScale;
+    expect(explicit.domain()).toEqual([0, 43]);
+    expect(explicit(43)).toBe(0);
+  });
+
+  it('keeps the categorical bar end gaps while the space between bars responds to width', () => {
+    const gaps = [336, 946].map(width => {
+      const {xScale} = computeLayout({...input, width});
+      if (!('bandwidth' in xScale)) {
+        throw new Error('Expected a band scale');
+      }
+      const first = xScale('Jan')!;
+      const last = xScale('Apr')!;
+      const barWidth = xScale.bandwidth();
+      expect(first).toBeCloseTo(16);
+      expect(width - last - barWidth).toBeCloseTo(16);
+      return xScale('Feb')! - first - barWidth;
+    });
+    expect(gaps[0]).toBeCloseTo(16);
+    expect(gaps[1]).toBeGreaterThan(gaps[0]!);
   });
 });
 
@@ -699,6 +748,51 @@ describe('Chart render delegation', () => {
     expect(strokes[1]).toBeTruthy();
     expect(strokes[0]).not.toBe(strokes[1]);
   });
+});
+
+it('omits the bottom axis without changing the other axis, grid geometry, or bars', () => {
+  const position = 'bottom';
+  const other = 'left';
+  function example(visible = true) {
+    return (
+      <Chart
+        data={data}
+        xKey="month"
+        series={[bar('revenue')]}
+        grid={<ChartGrid />}
+        axes={
+          <>
+            {visible && <ChartAxis position={position} showTicks />}
+            <ChartAxis position={other} />
+          </>
+        }
+      />
+    );
+  }
+  const {container, rerender} = render(example());
+  reportWidth(600);
+  const axis = (edge: string) =>
+    container.querySelector(`g[aria-label="${edge} axis"]`);
+  const plot = () => container.querySelector('g[clip-path]');
+  const grid = () => plot()?.previousElementSibling;
+  expect(axis(position)?.querySelector('text')).toBeInTheDocument();
+  expect(axis(position)?.querySelector('line')).toBeInTheDocument();
+  const otherMarkup = axis(other)?.outerHTML;
+  const gridMarkup = grid()?.outerHTML;
+  const plotMarkup = plot()?.outerHTML;
+  expect(otherMarkup).toBeDefined();
+  expect(grid()?.querySelector('line')).toBeInTheDocument();
+  expect(plot()?.querySelectorAll('path')).toHaveLength(3);
+
+  rerender(example(false));
+  expect(axis(position)).toBeNull();
+  expect(axis(other)?.outerHTML).toBe(otherMarkup);
+  expect(grid()?.outerHTML).toBe(gridMarkup);
+  expect(plot()?.outerHTML).toBe(plotMarkup);
+  expect(screen.getByRole('table')).toBeInTheDocument();
+
+  rerender(example(true));
+  expect(axis(position)).toBeInTheDocument();
 });
 
 describe('Chart legend slot', () => {

@@ -38,7 +38,9 @@ import {
   ChartValueTextContext,
   type ChartPointerInput,
 } from './ChartContext';
+import {plotGridScope} from './privateAttributes/zeroBaseline.stylex';
 import {
+  Heading,
   Text,
   VStack,
   HStack,
@@ -125,6 +127,14 @@ const styles = stylex.create({
   },
   title: {
     marginBlockEnd: spacingVars['--spacing-4'],
+  },
+  titleAboveLegend: {
+    marginBlockEnd: spacingVars['--spacing-2'],
+  },
+  plot: {
+    // A label centered on a plot-edge tick can extend past the SVG frame.
+    // The marks stay clipped independently to the plotting rectangle.
+    overflow: 'visible',
   },
   chartArea: {
     flex: 1,
@@ -505,9 +515,13 @@ export function Chart({
     data.length * tableKeys.length <= MAX_TABLE_POINTS;
 
   // ─── Legend ────────────────────────────────────────────────────────────
+  const legendItems = legendConfig
+    ? (legendConfig.items ?? deriveLegendItems(series))
+    : [];
+  const hasTopLegend = legendPosition === 'top' && legendItems.length > 0;
   const legendElement = legendConfig ? (
     <ChartLegend
-      items={legendConfig.items ?? deriveLegendItems(series)}
+      items={legendItems}
       position={legendConfig.position}
       alignment={legendConfig.alignment}
     />
@@ -535,14 +549,16 @@ export function Chart({
       {...mergeProps(stylex.props(styles.container, xstyle), className, style)}
       {...rest}>
       {(title || subtitle) && (
-        <div {...stylex.props(styles.title)}>
-          {/* Text in one script reads in its own direction, so punctuation
-              stays at its end. Mixed text follows the region. The block
-              keeps the region's direction and alignment. */}
+        <div
+          {...stylex.props(
+            styles.title,
+            hasTopLegend && styles.titleAboveLegend,
+          )}>
+          {/* Keep punctuation with the text without changing block alignment. */}
           {title && (
-            <Text type="body" weight="semibold" display="block">
+            <Heading level={4}>
               <span {...cutTextDirection(title)}>{title}</span>
-            </Text>
+            </Heading>
           )}
           {subtitle && (
             <Text type="supporting" display="block">
@@ -557,7 +573,7 @@ export function Chart({
             {legendConfig == null ? (
               renderSvg()
             ) : isLegendHorizontal ? (
-              <HStack gap={4}>
+              <HStack gap={8}>
                 {legendPosition === 'start' && legendElement}
                 <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
                   {plotAreaWidth > 0 ? (
@@ -569,7 +585,7 @@ export function Chart({
                 {legendPosition === 'end' && legendElement}
               </HStack>
             ) : (
-              <VStack gap={4}>
+              <VStack gap={8}>
                 {legendPosition === 'top' && legendElement}
                 {renderSvg()}
                 {legendPosition === 'bottom' && legendElement}
@@ -590,7 +606,8 @@ export function Chart({
         width="100%"
         height={safeHeight}
         aria-label={accessibleLabel}
-        aria-describedby={subtitle ? descId : undefined}>
+        aria-describedby={subtitle ? descId : undefined}
+        {...stylex.props(styles.plot)}>
         {title && <title>{title}</title>}
         {subtitle && <desc id={descId}>{subtitle}</desc>}
         <defs>
@@ -598,7 +615,9 @@ export function Chart({
             <rect x={0} y={0} width={innerWidth} height={innerHeight} />
           </clipPath>
         </defs>
-        <g transform={`translate(${margin.left},${margin.top})`}>
+        <g
+          transform={`translate(${margin.left},${margin.top})`}
+          {...stylex.props(plotGridScope)}>
           {/* 1. Grid */}
           {grid}
 

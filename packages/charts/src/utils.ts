@@ -9,6 +9,9 @@
 import type {ScaleBand} from 'd3-scale';
 import type {ChartScale} from './types';
 
+// A shared target lets the automatic Y range end on a default labeled guide.
+export const DEFAULT_TICK_COUNT = 5;
+
 /** Type guard for d3 band scales */
 export function isBandScale(scale: ChartScale): scale is ScaleBand<string> {
   return typeof scale === 'function' && 'bandwidth' in scale;

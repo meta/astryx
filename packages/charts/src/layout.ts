@@ -20,6 +20,7 @@ import type {
   YBaseline,
 } from './types';
 import {domainHintOf} from './domainHint';
+import {DEFAULT_TICK_COUNT} from './utils';
 
 /**
  * Fraction of the data range added as padding above/below for continuous-only
@@ -160,10 +161,15 @@ export function computeLayout({
     const [lo, hi] = finiteExtent(xValues as number[], hintLo, hintHi);
     xScale = scaleLinear().domain([lo, hi]).range(xRange).nice();
   } else {
-    xScale = scaleBand<string>()
-      .domain(xValues.map(String))
-      .range([0, width])
-      .padding(isCategoricalGrid ? 0 : 0.2);
+    // Give categorical bars a fixed end gap without fixing the gaps between
+    // bars. Leave at least half the plot available when it is very narrow.
+    const hasCategoricalBars =
+      !isCategoricalGrid && series.some(s => s.type === 'bar');
+    const barEndGap = Math.min(16, width / 4);
+    const band = scaleBand<string>().domain(xValues.map(String));
+    xScale = hasCategoricalBars
+      ? band.range([barEndGap, width - barEndGap]).paddingInner(0.2)
+      : band.range([0, width]).padding(isCategoricalGrid ? 0 : 0.2);
   }
 
   // ─── 2. Y domain from all series dataKeys ────────────────────────────
@@ -305,7 +311,7 @@ export function computeLayout({
   }
 
   const yScaleBase = scaleLinear().domain(yDomainFinal).range([height, 0]);
-  const yScale = applyNice ? yScaleBase.nice() : yScaleBase;
+  const yScale = applyNice ? yScaleBase.nice(DEFAULT_TICK_COUNT) : yScaleBase;
 
   // ─── 2b. Categorical y band scale ────────────────────────────────────
   // If any series declares a `yBandKey` (e.g. a heatmap's rows), the y-axis is
