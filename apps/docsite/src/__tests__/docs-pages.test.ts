@@ -879,8 +879,10 @@ describe('visualization guide links', () => {
           !block.text.includes('multi-hue'),
       )
       .map(block => block.text);
+    // The Diverging Color line explains when the scale fits; the in-place link
+    // test above checks its link.
     expect(colorLines).toEqual(
-      ['categorical', 'sequential', 'diverging', 'semantic'].map(
+      ['categorical', 'sequential', 'semantic'].map(
         set =>
           `**Color:** Use the [${set} colors](/docs/visualization-chart-styling?tab=tokens#${set}).`,
       ),
