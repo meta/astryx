@@ -11,14 +11,14 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import '@testing-library/jest-dom/vitest';
-import {act, cleanup, render, screen} from '@testing-library/react';
+import {act, cleanup, render, screen, within} from '@testing-library/react';
 import {afterEach, expect, it, vi} from 'vitest';
 import SharePriceCandlestick from '../components/docs/foundations-examples/SharePriceCandlestick';
 import ChartStyling from '../components/docs/foundations-examples/ChartStyling';
 import ResponseTimeDistribution from '../components/docs/foundations-examples/ResponseTimeDistribution';
 import DivergingBarChart from '../components/docs/chart-types-examples/DivergingBarChart';
 import {getChartColors} from '@astryxdesign/charts';
-import {Theme} from '@astryxdesign/core/theme';
+import {resolveThemeTokens, Theme} from '@astryxdesign/core/theme';
 import {neutralTheme} from '@astryxdesign/theme-neutral/built';
 import {docs as guidance} from '../../../../packages/cli/assets/docs/tree/chart-color-guidance.doc.mjs';
 import {docs as sequential} from '../../../../packages/cli/assets/docs/tree/chart-sequential-colors.doc.mjs';
@@ -57,20 +57,33 @@ function measureChart(width: number) {
   return () => act(() => measure.splice(0).forEach(notify => notify()));
 }
 
-it('draws the 30 trading days from the standard Astryx candlestick story', () => {
+it('draws the 25 trading days of the candlestick example', () => {
   const measure = measureChart(480);
   render(<SharePriceCandlestick />);
   measure();
   const chart = screen.getByRole('img', {name: 'Example Co. share price'});
+  const table = screen.getByRole('table', {
+    name: 'Example Co. share price data',
+  });
+  expect(
+    within(table)
+      .getAllByRole('columnheader')
+      .map(cell => cell.textContent),
+  ).toEqual(['day', 'open', 'high', 'low', 'close']);
+  const rows = within(table).getAllByRole('row').slice(1);
+  expect(rows).toHaveLength(25);
+  expect(within(table).getAllByRole('cell')).toHaveLength(100);
+  expect(rows[0]).toHaveAccessibleName('Mar 3 47.24 47.48 46.21 46.58');
+  expect(rows[24]).toHaveAccessibleName('Apr 4 51.82 51.94 51.11 51.31');
   const bodies = chart.querySelectorAll(
     'rect[fill="var(--color-success)"], rect[fill="var(--color-error)"]',
   );
-  expect(bodies).toHaveLength(30);
+  expect(bodies).toHaveLength(25);
   expect(
     chart.querySelectorAll(
       'line[stroke="var(--color-success)"], line[stroke="var(--color-error)"]',
     ),
-  ).toHaveLength(30);
+  ).toHaveLength(25);
 });
 
 it('uses default chart styling for the quarterly points and 12% target', () => {
@@ -214,4 +227,67 @@ it('keeps the eight token-backed Yellow–orange–red swatches and no Yellow–
       ];
     }),
   );
+});
+
+/** WCAG 2.2 relative luminance of a #rrggbb color. */
+function relativeLuminance(hex: string) {
+  expect(hex).toMatch(/^#[0-9a-f]{6}$/i);
+  const [r, g, b] = [1, 3, 5].map(index => {
+    const channel = parseInt(hex.slice(index, index + 2), 16) / 255;
+    return channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+it('builds the heatmap from Token reference stops that get darker in Core and Neutral, light and dark', () => {
+  const blocks = sequential.sections.flatMap(section => section.content);
+  const index = blocks.findIndex(
+    block =>
+      block.type === 'heading' &&
+      'text' in block &&
+      block.text === 'Yellow–orange–red',
+  );
+  const table = blocks[index + 1];
+  const documented = (table && 'rows' in table ? table.rows : []).map(
+    ([cell]) => String(cell).replaceAll('`', ''),
+  );
+  const heatmap = readFileSync(
+    resolve(__dirname, '../components/docs/foundations-examples/Heatmap.tsx'),
+    'utf8',
+  );
+  const stops = [
+    ...heatmap.matchAll(/token\('(--color-data-[a-z0-9-]+)'\)/g),
+  ].map(([, token]) => token);
+  expect(stops.length).toBeGreaterThan(1);
+
+  const positions = stops.map(stop => documented.indexOf(stop));
+  stops.forEach((stop, i) => {
+    expect(positions[i], `${stop} is in the Token reference table`).not.toBe(
+      -1,
+    );
+  });
+  for (let stop = 1; stop < stops.length; stop++) {
+    expect(
+      positions[stop],
+      `${stops[stop]} comes after ${stops[stop - 1]} in the Token reference table`,
+    ).toBeGreaterThan(positions[stop - 1]);
+  }
+
+  for (const [name, theme] of [
+    ['Core', null],
+    ['Neutral', neutralTheme],
+  ] as const) {
+    for (const mode of ['light', 'dark'] as const) {
+      const tokens = resolveThemeTokens(theme, {mode});
+      const luminances = stops.map(stop => relativeLuminance(tokens[stop]));
+      for (let stop = 1; stop < stops.length; stop++) {
+        expect(
+          luminances[stop],
+          `${name} ${mode}: ${stops[stop]} is darker than ${stops[stop - 1]}`,
+        ).toBeLessThan(luminances[stop - 1]);
+      }
+    }
+  }
 });
