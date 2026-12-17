@@ -27,7 +27,7 @@ export default function ResponseTimeDistribution() {
   return (
     <Chart
       title="Requests by response time"
-      subtitle="Darker blue means slower responses"
+      subtitle="Number of requests · Shading repeats the response-time range"
       data={data}
       xKey="range"
       formatXValue={range => `${range} ms`}
