@@ -1092,7 +1092,28 @@ export function outputRefusal(dest, root, remedy = OUT_REMEDY) {
 
 /** @param {string} dest absolute output path @param {string} root @returns {boolean} whether a build at `root` refuses to write `dest` */
 export function refusedOutput(dest, root) {
-  return outputRefusal(dest, root, '') !== null;
+  try {
+    confineOutput(dest, root, '');
+    return false;
+  } catch (err) {
+    if (
+      err instanceof AstryxError &&
+      err.code === ERROR_CODES.ERR_PATH_TRAVERSAL
+    ) {
+      // Only count paths that actually resolve outside root as outside outputs;
+      // unresolvable paths inside root should not trigger "outside" check remedies.
+      try {
+        assertWithin(dest, root, {allowAbsolute: true, label: 'output path'});
+        return true;
+      } catch (safetyErr) {
+        if (safetyErr instanceof PathSafetyError && safetyErr.unresolvableSymlink) {
+          return false;
+        }
+        return true;
+      }
+    }
+    throw err;
+  }
 }
 
 /** @param {string[]} dirs absolute directories @returns {string | null} the deepest directory containing all of them, or null across roots */
