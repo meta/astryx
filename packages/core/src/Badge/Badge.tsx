@@ -24,7 +24,7 @@ import {
   fontWeightVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import {isRenderable} from '../utils/isRenderable';
 import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';

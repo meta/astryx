@@ -71,8 +71,14 @@ export const docs = {
   examples: [
     {
       label: 'Master-detail order rows',
-      code: `const [expandedKeys, setExpandedKeys] = useState(new Set());
-const expansion = useTableRowExpansion({
+      code: `interface Order extends Record<string, unknown> {
+  id: string;
+  name: string;
+}
+
+const [expandedKeys, setExpandedKeys] = useState(() => new Set<string>());
+// Pass the row type: TypeScript cannot infer it from the config.
+const expansion = useTableRowExpansion<Order>({
   expandedKeys,
   onToggle: key =>
     setExpandedKeys(prev => {

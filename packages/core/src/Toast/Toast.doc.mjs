@@ -212,6 +212,8 @@ export const docsZh = {
     endContent: '尾部渲染的内容（如撤销按钮、链接）。操作标签应保持简短。',
     renderContent:
       "用你自己的布局替换该 toast 卡片内部的内容。Astryx 保留卡片本身、astryx-toast 主题目标和自动关闭行为（在 ToastViewport 中由视口播报该 toast，模态框之上也是如此；卡片本身不是实时区域），并把消息、endContent、解析后的 toast 设置和 dismiss 回调交给渲染函数。自定义渲染函数完全拥有布局中的控件：请组合所需的控件并通过它调用 dismiss。Astryx 不会向自定义内容注入后备关闭按钮。按 toast 单独设置：应用可通过封装 useToast 并在每次调用时传入来共享同一套布局；而由库代码发起、从不传入该参数的 toast 会渲染为普通的 Astryx toast。传入参数为 {body, endContent, type, isAutoHide, autoHideDuration, dismiss}，其中 type 为 'info' | 'error'。",
+    isExiting: '提示是否正在离开：播放退出动画并不再响应滑动。toast 视口在提示离开时设置它；仅在自行渲染 Toast 时设置。',
+    onDismiss: '提示被关闭时的回调。',
   },
   usage: {
     description:
@@ -329,5 +331,7 @@ export const docsDense = {
       'trailing end content (undo btn, link); keep action labels short',
     renderContent:
       'custom inner layout; receives content, resolved settings + dismiss callback; no injected fallback control',
+    isExiting: 'leaving: plays exit motion, ignores swipes; the viewport sets it; set only when rendering Toast yourself',
+    onDismiss: 'toast dismissed',
   },
 };

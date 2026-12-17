@@ -636,6 +636,7 @@ export const docsZh = {
       type: 'CSSProperties',
       description: '可视控件框的内联样式。',
     },
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
   ],
   theming: {
     targets: [
@@ -812,5 +813,11 @@ export const docsDense = {
     onBlur: 'Callback on blur.',
     autoComplete:
       'Native autocomplete attr, forwarded unchanged. Does not affect the controlled value.',
+    htmlMaxLength: 'native maxlength: browser stops typing past N UTF-16 units; separate from maxLength (soft counter); no truncation/validation of a controlled value; validate on the server too',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
+    enterKeyHint: 'touch keyboard Return key label (native enterkeyhint); only labels the key, Enter handling stays yours',
+    inputMode: 'touch keyboard to show (native inputmode): numeric, decimal, tel, search; does not change what is accepted',
+    autoCapitalize: 'touch keyboard capitalization (native autocapitalize); unset = iOS capitalizes sentences; off/none never',
+    hasAutoCorrect: 'touch keyboard autocorrect (native autocorrect); unset = browser decides; off for usernames/codes',
   },
 };

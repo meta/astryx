@@ -35,7 +35,7 @@ export const docs = {
     },
     {
       name: 'onPressedChange',
-      type: '(isPressed: boolean, event: MouseEvent) => void',
+      type: '(isPressed: boolean, event: React.MouseEvent<HTMLButtonElement>) => void',
       description: 'Called synchronously when pressed state should change. Receives the next state and the click event; call event.preventDefault() to skip pressedChangeAction. Without an Action, the callback produces no Action-pending feedback. Ignored for a ToggleButtonGroup member with a value.',
     },
     {

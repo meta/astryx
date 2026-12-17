@@ -32,7 +32,12 @@ import {
 import type {ChartValueFormat, SeriesDef, YBaseline} from './types';
 import type {ChartContext, ChartMargin, ChartPointerEvent} from './types';
 import {computeLayout} from './layout';
-import {ChartProvider, ChartValueTextContext} from './ChartContext';
+import {
+  ChartPointModeContext,
+  ChartProvider,
+  ChartValueTextContext,
+  type ChartPointerInput,
+} from './ChartContext';
 import {
   Text,
   VStack,
@@ -44,6 +49,7 @@ import {
 } from '@astryxdesign/core';
 import {useDevWarning, useMergedRefs} from '@astryxdesign/core/hooks';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
+import {cutTextDirection} from '@astryxdesign/core/internal/text-direction';
 import {mergeProps, observeResize} from '@astryxdesign/core/utils';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -392,6 +398,12 @@ export function Chart({
     }
   }, []);
 
+  const pointerInputRef = useRef<ChartPointerInput | null>(null);
+  const pointModeValue = useMemo(
+    () => ({series, inputRef: pointerInputRef}),
+    [series],
+  );
+
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<SVGRectElement>) => {
       const svg = svgRef.current;
@@ -406,6 +418,11 @@ export function Chart({
         return;
       }
       const cursor = point.matrixTransform(ctm);
+      pointerInputRef.current = {
+        pointerType: e.pointerType,
+        buttons: e.buttons,
+        pressure: e.pressure,
+      };
 
       // Find nearest point by x-distance only (full vertical column is the hover zone)
       let nearest: ChartPointerEvent['nearest'] = null;
@@ -519,41 +536,46 @@ export function Chart({
       {...rest}>
       {(title || subtitle) && (
         <div {...stylex.props(styles.title)}>
+          {/* Text in one script reads in its own direction, so punctuation
+              stays at its end. Mixed text follows the region. The block
+              keeps the region's direction and alignment. */}
           {title && (
             <Text type="body" weight="semibold" display="block">
-              {title}
+              <span {...cutTextDirection(title)}>{title}</span>
             </Text>
           )}
           {subtitle && (
             <Text type="supporting" display="block">
-              {subtitle}
+              <span {...cutTextDirection(subtitle)}>{subtitle}</span>
             </Text>
           )}
         </div>
       )}
       <ChartProvider value={ctx}>
         <ChartValueTextContext.Provider value={textContext}>
-          {legendConfig == null ? (
-            renderSvg()
-          ) : isLegendHorizontal ? (
-            <HStack gap={4}>
-              {legendPosition === 'start' && legendElement}
-              <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
-                {plotAreaWidth > 0 ? (
-                  renderSvg()
-                ) : (
-                  <div {...stylex.props(styles.reservedHeight(safeHeight))} />
-                )}
-              </div>
-              {legendPosition === 'end' && legendElement}
-            </HStack>
-          ) : (
-            <VStack gap={4}>
-              {legendPosition === 'top' && legendElement}
-              {renderSvg()}
-              {legendPosition === 'bottom' && legendElement}
-            </VStack>
-          )}
+          <ChartPointModeContext.Provider value={pointModeValue}>
+            {legendConfig == null ? (
+              renderSvg()
+            ) : isLegendHorizontal ? (
+              <HStack gap={4}>
+                {legendPosition === 'start' && legendElement}
+                <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
+                  {plotAreaWidth > 0 ? (
+                    renderSvg()
+                  ) : (
+                    <div {...stylex.props(styles.reservedHeight(safeHeight))} />
+                  )}
+                </div>
+                {legendPosition === 'end' && legendElement}
+              </HStack>
+            ) : (
+              <VStack gap={4}>
+                {legendPosition === 'top' && legendElement}
+                {renderSvg()}
+                {legendPosition === 'bottom' && legendElement}
+              </VStack>
+            )}
+          </ChartPointModeContext.Provider>
         </ChartValueTextContext.Provider>
       </ChartProvider>
       {renderDataTable()}

@@ -722,6 +722,9 @@ export function generateCompressedIndex(
   lines.push('SETUP (once, in app entry e.g. main.tsx) — without these, components render unstyled:');
   lines.push('  import "@astryxdesign/core/reset.css";');
   lines.push('  import "@astryxdesign/core/astryx.css";');
+  lines.push(
+    '  reset.css makes the page follow the OS light/dark setting. Existing app whose own colors don\'t follow it (no light-dark() or prefers-color-scheme): add :where(html:not([data-theme])) { color-scheme: light } after the imports, plus .dark { color-scheme: dark } if it puts .dark on <html>. A <Theme> doesn\'t change the app\'s own colors.',
+  );
   lines.push('');
 
   // Workflow — `build` is the front door, and every page starts from the

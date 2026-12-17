@@ -54,7 +54,7 @@ export const docs = {
 
 [ok] AcmeCarousel
 
-Declare component root ./components in astryx.integration.mjs.
+Declared component root ./components in astryx.integration.mjs.
 
 - components/AcmeCarousel.doc.mjs
 - components/AcmeCarousel.tsx

@@ -34,7 +34,7 @@ import {TableContext} from './TableContext';
 import {useBaseTablePlugins} from './useBaseTablePlugins';
 import {useScrollableArea} from '../hooks/useScrollableArea';
 import {scrollEdgeFadeStyles} from '../hooks/scrollEdgeFade';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import type {
   BaseTableProps,
@@ -370,7 +370,6 @@ function TableInner<T extends Record<string, unknown>>({
   const tablePlugin = useMemo(() => buildTableStylePlugin<T>(), []);
   const basePlugins = useMemo(() => [tablePlugin], [tablePlugin]);
 
-  // Convert named plugin record to stable memoized array
   const mergedPlugins = useBaseTablePlugins<T>(basePlugins, userPlugins);
 
   const contextValue = useMemo(

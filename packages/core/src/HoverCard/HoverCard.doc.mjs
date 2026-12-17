@@ -432,7 +432,7 @@ export const docsZh = {
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
   description:
-    'Hover/focus triggered overlay for displaying rich, interactive content anchored to trigger element.',
+    'Hover/focus triggered overlay for rich supplementary content anchored to its trigger.',
   usage: {
     description:
       'HoverCard shows additional info on hover/focus. Use for profile cards, link summaries, inline definitions.',

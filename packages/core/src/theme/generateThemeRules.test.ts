@@ -1617,6 +1617,81 @@ describe('derived var expansion', () => {
       expect(css).not.toContain('--_tab-list-inset-start');
     });
 
+    it('writes a padding shorthand whose left and right match to both sides, and to the root', () => {
+      const tabCss = rule('test-tab-shorthand', {padding: '6px 20px'});
+      expect(tabCss).toContain('--_tab-inset-inline-start: 20px');
+      expect(tabCss).toContain('--_tab-inset-inline-end: 20px');
+      const css = rootRule('test-tab-root-shorthand', {
+        tab: {base: {padding: '6px 20px 4px'}},
+      });
+      expect(css).toContain('--_tab-list-inset-start: 20px');
+      expect(css).toContain('--_tab-list-inset-end: 20px');
+    });
+
+    it('writes no side for a padding whose left and right differ, which flip with the direction', () => {
+      const tabCss = rule('test-tab-shorthand-physical', {
+        padding: '4px 10px 4px 30px',
+      });
+      expect(tabCss).not.toContain('--_tab-inset-inline');
+      expect(
+        rootRule('test-tab-root-physical', {
+          tab: {base: {paddingLeft: '30px'}},
+        }),
+      ).toBe('');
+    });
+
+    it('clears the sides when a later physical side follows, so the stop keeps the default inset', () => {
+      const css = rule('test-tab-physical-after', {
+        padding: '6px 20px',
+        paddingRight: '4px',
+      });
+      expect(css).toContain('padding-right: 4px');
+      expect(css).not.toContain('--_tab-inset-inline');
+      expect(
+        rootRule('test-tab-root-physical-after', {
+          tab: {base: {paddingInline: '20px', padding: '6px 4px 6px 20px'}},
+        }),
+      ).toBe('');
+      const later = rule('test-tab-logical-after-physical', {
+        paddingLeft: '30px',
+        paddingInline: '10px',
+      });
+      expect(later).toContain('--_tab-inset-inline-start: 10px');
+      expect(later).toContain('--_tab-inset-inline-end: 10px');
+    });
+
+    it('writes a color-mode block padding to the TabList root under the same mode', () => {
+      const rules = generateThemeRules(
+        defineTheme({
+          name: 'test-tab-root-mode',
+          components: {
+            tab: {base: {'@dark': {paddingInline: '8px 20px'}}},
+          },
+        }),
+      );
+      const rootModeRules = rules.filter(
+        r =>
+          r.includes('.astryx-tab-list') &&
+          r.includes('--_tab-list-inset-start: 8px'),
+      );
+      expect(rootModeRules.length).toBeGreaterThan(0);
+      for (const css of rootModeRules) {
+        expect(css).toContain('--_tab-list-inset-end: 20px');
+        // Only under a dark-mode condition, never on the resting root.
+        expect(css).toMatch(/dark/);
+        expect(css).toMatch(/:where\(/);
+      }
+      // The tab's own rule in the same mode keeps its sides.
+      const tabModeRule =
+        rules.find(
+          r =>
+            r.includes('.astryx-tab') &&
+            !r.includes('.astryx-tab-list') &&
+            r.includes('--_tab-inset-inline-start: 8px'),
+        ) ?? '';
+      expect(tabModeRule).toContain('--_tab-inset-inline-end: 20px');
+    });
+
     it('leaves the root to the base block: a state or TabMenu padding sets only its own stop', () => {
       const css = rootRule('test-tab-root-state', {
         tab: {selected: {paddingInline: '20px'}},
@@ -1648,7 +1723,24 @@ describe('derived var expansion', () => {
       end: '0.5px',
     });
     expect(inlinePaddingSides('paddingInline', '1px 2px 3px')).toBeNull();
-    expect(inlinePaddingSides('padding', '4px 8px')).toBeNull();
+    expect(inlinePaddingSides('padding', '4px')).toEqual({
+      start: '4px',
+      end: '4px',
+    });
+    expect(inlinePaddingSides('padding', '4px 0')).toEqual({
+      start: '0px',
+      end: '0px',
+    });
+    expect(inlinePaddingSides('padding', '1px 2px 3px 2px')).toEqual({
+      start: '2px',
+      end: '2px',
+    });
+    expect(inlinePaddingSides('padding', '1px 2px 3px 4px')).toBeNull();
+    expect(inlinePaddingSides('paddingLeft', '4px')).toBeNull();
+    expect(inlinePaddingSides('padding', '4px 8px')).toEqual({
+      start: '8px',
+      end: '8px',
+    });
   });
 
   it('reads the corners of a radius as its longhands take them', () => {

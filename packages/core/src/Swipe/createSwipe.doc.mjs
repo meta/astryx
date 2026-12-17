@@ -21,6 +21,13 @@ export const docs = {
   ],
   params: [
     {
+      name: 'options',
+      type: 'CreateSwipeOptions<Id>',
+      description:
+        'The actions on each side and how a release acts: the `options.*` fields below. Pass an object, even when it names no field.',
+      required: true,
+    },
+    {
       name: 'options.leading',
       type: 'ReadonlyArray<SwipeAction<Id>>',
       description:
@@ -76,7 +83,7 @@ export const docs = {
         name: 'Keyboard and assistive technology',
         category: 'Keyboard',
         description:
-          'The swipe is a touch accelerator. A closed row’s panels are out of the accessibility tree and the tab order; an open row’s entries are real buttons under `reveal`, named by their labels, and Escape closes the row. Every verb must also be reachable through the row’s own content.',
+          'The swipe is a touch accelerator. A closed row’s panels are out of the accessibility tree and the tab order; an open row’s entries are real buttons under `reveal`, named by their labels, and Escape closes the row while focus is inside it. Every verb must also be reachable through the row’s own content.',
       },
       {
         name: 'Reduce Motion',
