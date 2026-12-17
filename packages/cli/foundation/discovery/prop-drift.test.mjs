@@ -15,7 +15,7 @@ import {
   comparePropDocs,
   comparePropTables,
   PROPS_NOT_DOCUMENTED,
-  TYPESCRIPT_MISSING_REASON,
+  typescriptMissingReason,
 } from './prop-drift.mjs';
 import {unusableTypeScriptReason} from './project-typescript.mjs';
 
@@ -54,6 +54,16 @@ function withTypeScript() {
   fs.symlinkSync(
     TYPESCRIPT_DIR,
     path.join(pkg, 'node_modules', 'typescript'),
+    'dir',
+  );
+}
+
+/** React's types in the fixture, for props that name React's events. */
+function withReact() {
+  fs.mkdirSync(path.join(pkg, 'node_modules', '@types'), {recursive: true});
+  fs.symlinkSync(
+    path.dirname(require.resolve('@types/react/package.json')),
+    path.join(pkg, 'node_modules', '@types', 'react'),
     'dir',
   );
 }
@@ -193,6 +203,8 @@ describe('comparePropTables', () => {
   });
 
   it('judges no prop type, and says why, with a TypeScript older than 4.8', async () => {
+    // The install step names the project's package manager.
+    fs.writeFileSync(path.join(pkg, 'pnpm-lock.yaml'), '');
     const dir = path.join(pkg, 'node_modules', 'typescript');
     fs.mkdirSync(dir, {recursive: true});
     fs.writeFileSync(path.join(dir, 'package.json'), '{"version": "4.7.4"}');
@@ -208,7 +220,7 @@ describe('comparePropTables', () => {
       findings: [],
       typesCompared: 0,
       typesSkipped:
-        'TypeScript 4.7.4 is older than 4.8, the oldest the type comparison reads; install TypeScript 5.0 through 6 (`npm install -D typescript@6`), or on TypeScript 7 add `@typescript/typescript6`, to judge them',
+        'TypeScript 4.7.4 is older than 4.8, the oldest the type comparison reads; install TypeScript 5.0 through 6 (`pnpm add -D typescript@6`), or on TypeScript 7 add `@typescript/typescript6`, to judge them',
     });
   });
 
@@ -507,12 +519,7 @@ export const Forwarded = forwardRef(function Forwarded({variant = 'solid'}: {var
 
   it("reads `React.X` as React's own where the prop is declared, never as a bare name that means another type there", async () => {
     withTypeScript();
-    fs.mkdirSync(path.join(pkg, 'node_modules', '@types'), {recursive: true});
-    fs.symlinkSync(
-      path.dirname(require.resolve('@types/react/package.json')),
-      path.join(pkg, 'node_modules', '@types', 'react'),
-      'dir',
-    );
+    withReact();
     const keys = component(
       'Keys',
       [
@@ -1912,6 +1919,295 @@ function compareDocs(components) {
   return comparePropDocs(components, {packageDir: pkg, resolveFrom: [pkg]});
 }
 
+describe('comparePropTables with callbacks', () => {
+  /** @param {import('./prop-drift.mjs').PropDriftTable[]} tables */
+  const compareCallbacks = tables =>
+    comparePropTables(tables, {
+      packageDir: pkg,
+      resolveFrom: [pkg],
+      callbacks: true,
+    });
+
+  it('reports a callback documented as Function, an untyped parameter, a parameter count, and an exact type that differs', async () => {
+    withTypeScript();
+    withReact();
+    const table = component(
+      'Picker',
+      [
+        "import type {KeyboardEvent} from 'react';",
+        'export function Picker(props: {',
+        '  onPick?: (value: string, at: Date) => void;',
+        '  onKey?: (event: KeyboardEvent<HTMLDivElement>) => void;',
+        "  onMode?: (mode: 'a' | 'b') => void;",
+        '  onMany?: (value: string) => void;',
+        '  onCheck?: (value: string) => boolean;',
+        '}) { return null; }',
+      ].join('\n'),
+      {
+        props: [
+          prop('onPick', 'Function'),
+          prop('onKey', '(event) => void'),
+          prop('onMode', "(mode: 'a' | 'c') => void"),
+          prop('onMany', '(value: string, extra: number) => void'),
+          prop('onCheck', '(value: string) => string'),
+        ],
+      },
+    );
+
+    const report = await compareCallbacks([table]);
+
+    expect(report.unchecked).toEqual([]);
+
+    expect(report.findings).toEqual([]);
+    expect(
+      (report.callbackFindings ?? [])
+        .map(f => `${f.prop}: ${f.message}`)
+        .sort(),
+    ).toEqual([
+      'onCheck: "onCheck" documents its return as string, but the code takes boolean.',
+      'onKey: "onKey" documents "event" with no type.',
+      'onMany: "onMany" documents 2 parameter(s), but the code passes 1.',
+      `onMode: "onMode" documents its parameter "mode" as 'a' | 'c', but the code passes 'a' | 'b'.`,
+      'onPick: "onPick" is documented as Function; write its parameters and return type.',
+    ]);
+    expect(report.callbacksChecked).toBe(5);
+  });
+
+  it('accepts short forms and leaves forms it cannot judge, variants, and refused overloads unreported', async () => {
+    withTypeScript();
+    withReact();
+    const table = component(
+      'Field',
+      [
+        "import * as React from 'react';",
+        "type Reason = 'auto' | 'manual';",
+        'type Common = {',
+        '  onClick?: React.MouseEventHandler<HTMLButtonElement>;',
+        '  onDismiss?: (reason: Reason) => void;',
+        "  onLabel?: (label: 'a, b' | '(c)') => void;",
+        '  onId?: ((id: string) => void) | ((id: number) => void);',
+        '  onRange?: (value: string, at?: Date) => void;',
+        '  onRows?: (rows: ReadonlyArray<string>) => void;',
+        '  onSave?: () => void | Promise<void>;',
+        '};',
+        'type Single = Common & {hasClear?: false; onChange?: (value: string) => void};',
+        'type Clearable = Common & {hasClear: true; onChange?: (value: string | null) => void};',
+        'export function Field(props: Single | Clearable) { return null; }',
+      ].join('\n'),
+      {
+        props: [
+          prop('onClick', '(e: MouseEvent) => void'),
+          prop('onDismiss', "(reason: 'auto' | 'manual') => void"),
+          prop('onLabel', "(label: 'a, b' | '(c)') => void"),
+          prop('onId', '(id: string | number) => void'),
+          prop('onRange', '(value: string) => void'),
+          prop('onRows', '(rows: string[]) => void'),
+          prop('onSave', '() => void | Promise<void>'),
+          prop('onChange', '(value: string | null) => void'),
+          prop('hasClear', 'boolean'),
+        ],
+      },
+    );
+    const card = component(
+      'Card',
+      [
+        'type Standalone = {onSelect: (on: boolean) => void; group?: undefined};',
+        'type Member = {onSelect?: never; group: string};',
+        'export function Card(props: Standalone): null;',
+        'export function Card(props: Member): null;',
+        'export function Card(props: Standalone | Member) { return null; }',
+      ].join('\n'),
+      {
+        props: [
+          prop('onSelect', '(on: boolean) => void', {required: true}),
+          prop('group', 'string'),
+        ],
+      },
+    );
+
+    const report = await compareCallbacks([table, card]);
+
+    expect(report.unchecked).toEqual([]);
+    // Eight of nine: onChange and onSelect read the same as the text one
+    // variant declares, so the rules for types judge them; six others go to
+    // the signature. onId, a union of function types, is not checked.
+    expect(report.callbacksChecked).toBe(8);
+
+    expect(report.callbackFindings).toEqual([]);
+    // The same doc without the option: no callback is held to its signature.
+    const plain = await compare([table, card]);
+    expect(plain.callbackFindings).toBeUndefined();
+    expect(plain.callbacksChecked).toBeUndefined();
+  });
+
+  it('checks the one signature variants share, sets aside a refused overload, and stops pairing parameters at a rest parameter', async () => {
+    withTypeScript();
+    const table = component(
+      'Menu',
+      [
+        'type Single = {multiple?: false; onPick?: (value: string) => void; onOpen?: (open: boolean) => void};',
+        'type Multi = {multiple: true; onPick?: (value: string[]) => void; onOpen?: (open: boolean) => void};',
+        'type Both = {onBoth?: {(value: string): void; (value: number): void}};',
+        'export function Menu(props: (Single | Multi) & Both & {',
+        '  onLog?: (first: string, ...rest: number[]) => void;',
+        '  onPair?: (a: string, b: string) => void;',
+        '}) { return null; }',
+      ].join('\n'),
+      {
+        props: [
+          prop('multiple', 'boolean'),
+          prop('onPick', '(value) => void'),
+          prop('onOpen', '(open) => void'),
+          prop('onBoth', '(value) => void'),
+          prop('onLog', '(first: string, second: number) => void'),
+          prop('onPair', '(a: string) => void'),
+        ],
+      },
+    );
+    const card = component(
+      'Tile',
+      [
+        'type Standalone = {onSelect: (on: boolean) => void; group?: undefined};',
+        'type Member = {onSelect?: never; group: string};',
+        'export function Tile(props: Standalone): null;',
+        'export function Tile(props: Member): null;',
+        'export function Tile(props: Standalone | Member) { return null; }',
+      ].join('\n'),
+      {
+        props: [
+          prop('onSelect', '(on) => void', {required: true}),
+          prop('group', 'string'),
+        ],
+      },
+    );
+
+    const report = await compareCallbacks([table, card]);
+
+    expect(report.unchecked).toEqual([]);
+    expect(
+      (report.callbackFindings ?? []).map(
+        f => `${f.component}.${f.prop}: ${f.message}`,
+      ),
+    ).toEqual([
+      // Both variants declare the same signature: it is checked.
+      'Menu.onOpen: "onOpen" documents "open" with no type.',
+      'Menu.onPair: "onPair" documents 1 parameter(s), but the code passes 2.',
+      // The overload that refuses the prop is set aside.
+      'Tile.onSelect: "onSelect" documents "on" with no type.',
+    ]);
+    // Not checked: onPick (variants differ), onBoth (two call signatures).
+    // onLog is checked, and its second parameter pairs with no plain one.
+    expect(report.callbacksChecked).toBe(4);
+  });
+
+  it('reads a documented callback with null or undefined as that callback, and reports Function for a union of function types', async () => {
+    withTypeScript();
+    const table = component(
+      'Chooser',
+      [
+        'export function Chooser(props: {',
+        '  onPick?: (value: string) => void;',
+        '  onDrop?: ((value: string) => void) | null;',
+        '  onSelf?: (value: string) => void;',
+        '  onId?: ((id: string) => void) | ((id: number) => void);',
+        '}) { return null; }',
+      ].join('\n'),
+      {
+        props: [
+          prop('onPick', '((value) => void) | undefined'),
+          prop(
+            'onDrop',
+            '(((value: string, extra: number) => void) | null) | undefined',
+          ),
+          prop('onId', 'Function'),
+          prop('onSelf', '(this, value: string) => void'),
+        ],
+      },
+    );
+
+    const report = await compareCallbacks([table]);
+
+    expect(
+      (report.callbackFindings ?? [])
+        .map(f => `${f.prop}: ${f.message}`)
+        .sort(),
+    ).toEqual([
+      'onDrop: "onDrop" documents 2 parameter(s), but the code passes 1.',
+      'onId: "onId" is documented as Function; write its parameters and return type.',
+      'onPick: "onPick" documents "value" with no type.',
+      'onSelf: "onSelf" documents "this" with no type.',
+    ]);
+  });
+
+  it('pairs a rest parameter only with a rest parameter, reports Function for a union TypeScript cannot call, and keeps an unjudged callback in typesNotCompared', async () => {
+    withTypeScript();
+    withReact();
+    const table = component(
+      'Feed',
+      [
+        "import * as React from 'react';",
+        'const isText = (v: unknown) => typeof v === "string";',
+        'type Overloads = {(a: string): void; (a: number): void};',
+        'type Others = {(b: boolean): void; (b: Date): void};',
+        'export function Feed(props: {',
+        '  onValues?: (first: string, ...values: number[]) => void;',
+        '  onAny?: Overloads | Others;',
+        '  onClick?: React.MouseEventHandler<HTMLButtonElement>;',
+        '  onSome?: (a: string, b: number, ...rest: number[]) => void;',
+        '  onBound?: (a: string) => void;',
+        '  onThis?: (this: Window, a: string) => void;',
+        '  onGeneric?: <T extends string>(value: T) => void;',
+        '  onGuard?: (v: unknown) => v is string;',
+        '  onMaybe?: (value?: string) => void;',
+        '  onInferred?: typeof isText;',
+        '}) { return null; }',
+      ].join('\n'),
+      {
+        props: [
+          prop('onValues', '(first: string, ...values: string[]) => void'),
+          prop('onAny', 'Function'),
+          prop('onClick', '(e: MouseEvent) => void'),
+          prop('onSome', '(a: string) => void'),
+          prop('onBound', '(this: Window, a: string) => void'),
+          prop('onThis', '(a: string) => void'),
+          prop('onGeneric', '(value: string) => void'),
+          prop('onGuard', '(v: unknown) => boolean'),
+          prop('onMaybe', '(value: string) => void'),
+          prop('onInferred', '(v: unknown) => boolean'),
+        ],
+      },
+    );
+
+    const report = await compareCallbacks([table]);
+
+    expect(
+      (report.callbackFindings ?? [])
+        .map(f => `${f.prop}: ${f.message}`)
+        .sort(),
+    ).toEqual([
+      'onAny: "onAny" is documented as Function; write its parameters and return type.',
+      `onValues: "onValues" documents its parameter "values" as string[], but the code passes number[].`,
+    ]);
+    // Checked for its shape, its types not judged exactly, or only some of
+    // its parameters paired: still listed.
+    expect(report.typesNotCompared).toEqual([
+      expect.objectContaining({
+        component: 'Feed',
+        props: [
+          'onBound',
+          'onClick',
+          'onGeneric',
+          'onGuard',
+          'onInferred',
+          'onMaybe',
+          'onSome',
+          'onThis',
+        ],
+      }),
+    ]);
+  });
+});
+
 describe('comparePropDocs', () => {
   it('compares each entry of a multi-component doc against its own export, and skips hooks', async () => {
     withTypeScript();
@@ -2282,12 +2578,7 @@ export function Empty(props: EmptyProps | Record<string, never>) { return null; 
 
   it("reads props through React's component types, lists the ones typed any or named by the element they render, and loads the ambient types tsconfig includes", async () => {
     withTypeScript();
-    fs.mkdirSync(path.join(pkg, 'node_modules', '@types'), {recursive: true});
-    fs.symlinkSync(
-      path.dirname(require.resolve('@types/react/package.json')),
-      path.join(pkg, 'node_modules', '@types', 'react'),
-      'dir',
-    );
+    withReact();
     const tsconfig = path.join(pkg, 'tsconfig.json');
     const config = JSON.parse(fs.readFileSync(tsconfig, 'utf8'));
     fs.writeFileSync(
@@ -2392,6 +2683,7 @@ export const Hoc = withName((props: {label?: string}) => null);`;
   });
 
   it('skips with a reason, and compares nothing, without a TypeScript it can use', async () => {
+    fs.writeFileSync(path.join(pkg, 'package-lock.json'), '');
     const badge = component(
       'Badge',
       'export function Badge(props: {label: string}) { return null; }\n',
@@ -2407,8 +2699,9 @@ export const Hoc = withName((props: {label?: string}) => null);`;
       typesNotCompared: [],
     });
 
-    expect(await compare([badge])).toEqual(skipped(TYPESCRIPT_MISSING_REASON));
-    expect(TYPESCRIPT_MISSING_REASON).toContain('npm install -D typescript@6');
+    const missingReason = typescriptMissingReason(pkg);
+    expect(await compare([badge])).toEqual(skipped(missingReason));
+    expect(missingReason).toContain('npm install -D typescript@6');
     // TypeScript 7 has no JavaScript compiler API to load.
     const dir = path.join(pkg, 'node_modules', 'typescript');
     fs.mkdirSync(dir, {recursive: true});
@@ -2428,8 +2721,65 @@ export const Hoc = withName((props: {label?: string}) => null);`;
         unusableTypeScriptReason(
           '7.0.0',
           'documented props were not compared with the code',
+          {dir: pkg},
         ),
       ),
     );
+  });
+
+  it("names the project's package manager when TypeScript is missing or unusable, and no command when lockfiles tie", async () => {
+    const badge = component(
+      'Badge',
+      'export function Badge(props: {label: string}) { return null; }\n',
+      {props: [prop('label', 'number')]},
+    );
+    fs.writeFileSync(
+      path.join(pkg, 'package.json'),
+      JSON.stringify({
+        name: '@acme/widgets',
+        version: '1.0.0',
+        packageManager: 'pnpm@10.0.0',
+      }),
+    );
+    fs.writeFileSync(path.join(pkg, 'pnpm-lock.yaml'), '');
+
+    const missing = await compare([badge]);
+    expect(missing.status).toBe('skipped');
+    expect(missing.reason).toContain('pnpm add -D typescript@6');
+    expect(missing.reason).toContain('pnpm add -D @typescript/typescript6');
+    expect(missing.reason).not.toContain('npm install');
+
+    const dir = path.join(pkg, 'node_modules', 'typescript');
+    fs.mkdirSync(dir, {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        name: 'typescript',
+        version: '7.0.0',
+        exports: {'./package.json': './package.json'},
+      }),
+    );
+    const unusable = await compare([badge]);
+    expect(unusable.status).toBe('skipped');
+    expect(unusable.reason).toContain('pnpm add -D typescript@6');
+    expect(unusable.reason).toContain('pnpm add -D @typescript/typescript6');
+    expect(unusable.reason).not.toContain('npm install');
+  });
+
+  it('names no install command when the lockfiles tie', async () => {
+    const badge = component(
+      'Badge',
+      'export function Badge(props: {label: string}) { return null; }\n',
+      {props: [prop('label', 'number')]},
+    );
+    fs.writeFileSync(path.join(pkg, 'pnpm-lock.yaml'), '');
+    fs.writeFileSync(path.join(pkg, 'yarn.lock'), '');
+    const tie = await compare([badge]);
+    expect(tie.status).toBe('skipped');
+    expect(tie.reason).toMatch(
+      /(pnpm-lock\.yaml and yarn\.lock|yarn\.lock and pnpm-lock\.yaml) both sit in \S+/,
+    );
+    expect(tie.reason).not.toMatch(/(npm install|pnpm add|yarn add) -D/);
+    expect(tie.reason).toContain('TypeScript is not installed');
   });
 });

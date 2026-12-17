@@ -41,6 +41,7 @@ import {
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
 import {useRadioGroupTabStop} from '../utils/radioGroupTabStop';
+import {useInteractionModalityTracking} from '../utils/interactionModality';
 
 /**
  * Size of the radio controls, matching CheckboxInput sizes.
@@ -241,6 +242,7 @@ export function RadioList({
   const statusMessageID = useId();
 
   const groupRef = useRef<HTMLDivElement>(null);
+  const {ref: modalityRef, readModality} = useInteractionModalityTracking();
 
   // The radiogroup exposes the *effective* required state so a form-wide
   // `defaultOptionality="required"` is announced even when the group carries no
@@ -300,13 +302,22 @@ export function RadioList({
    * The redirect only runs when focus arrives from *outside* the group's own
    * radios (guarded via `relatedTarget` containment). Moving between radios
    * inside the group — arrow keys, clicks, programmatic focus of a sibling —
-   * is never hijacked.
+   * is never hijacked. Focus that a mouse, pen or touch press gives a radio
+   * also stays. Moving it can scroll the list, and the press then loses its
+   * click.
    */
   const handleFocus = useCallback(
     (e: React.FocusEvent<HTMLDivElement>) => {
       // Only correct the no-selection case; a selected value already provides
       // a deterministic native tab stop.
       if (value !== '') {
+        return;
+      }
+
+      // The tab stop is a keyboard concern. A pointer press focuses the radio
+      // it lands on; the next keydown without Ctrl, Alt or Meta hands entry
+      // back to the keyboard.
+      if (readModality() === 'pointer') {
         return;
       }
 
@@ -362,7 +373,7 @@ export function RadioList({
         intended.focus();
       }
     },
-    [value],
+    [value, readModality],
   );
 
   const tabStop = useRadioGroupTabStop(name);
@@ -396,6 +407,7 @@ export function RadioList({
         {...rest}
         ref={el => {
           groupRef.current = el;
+          modalityRef(el);
           if (typeof ref === 'function') {
             ref(el);
           } else if (ref) {

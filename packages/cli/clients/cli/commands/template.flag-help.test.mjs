@@ -107,6 +107,11 @@ describe('astryx template flag precedence', () => {
     expect(everything.status).toBe(1);
     expect(everything.envelope.code).toBe('ERR_INVALID_ARGUMENT');
 
+    // An empty --type is still a --type that --cdn refuses, not an absent one.
+    const emptyType = await templateJson(['--type=', '--cdn']);
+    expect(emptyType.status).toBe(1);
+    expect(emptyType.envelope.code).toBe('ERR_INVALID_ARGUMENT');
+
     const bare = await templateJson(['--cdn']);
     expect(bare.envelope.type).toBe('template.cdn');
     expect(bare.envelope.data.path).toBe('cdn.template.html');

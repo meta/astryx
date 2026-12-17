@@ -26,7 +26,7 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 
 const REPO = path.resolve(import.meta.dirname, '..');
 const require = createRequire(path.join(REPO, 'package.json'));
@@ -545,6 +545,7 @@ export const DEFERRED_LOADS = [
   ['Text/TruncationTooltip.tsx', '../Tooltip/Tooltip'],
   ['Text/cutTextOnKeyboardFocus.tsx', './cutText'],
   ['Timestamp/Timestamp.tsx', './TimestampHoverCard'],
+  ['Toast/useToast.tsx', './ToastViewport'],
   ['Tokenizer/Tokenizer.tsx', './TokenizerBottomSheet'],
 ];
 
@@ -1313,7 +1314,8 @@ async function main(argv) {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   main(process.argv.slice(2)).then(
     code => {
