@@ -136,7 +136,7 @@ the behavior.
   the Table's own Scroll region scrolls its columns inline, the Table's header
   and footer stay in flow. CSS makes that region their nearest scroll container
   on both axes, and Table adds no fallback positioning (`component:Table` FR38,
-  DEC-14).
+  DEC-16).
 - **FR11 — Native CSS sticky is conditional implementation detail.** Native
   `position: sticky` MAY be used when the browser's nearest CSS scroll container
   is also the system's effective owner on the requested axis. The implementation
@@ -213,12 +213,12 @@ the behavior.
   the Table is such an owner on the block axis: the Table scrolls in it where it
   is the Table's nearest effective block owner (FR18), its inline overflow stays
   in the Table's own scroll wrapper unless a referenced element takes the inline
-  axis too (`component:Table` FR37), and its sticky header and footer attach to
+  axis too (`component:Table` FR39), and its sticky header and footer attach to
   it where it is their nearest effective block owner (FR10, FR18), except while
   the Table's own Scroll region scrolls its columns inside it (FR10 exception).
   The configured container also sets where a data-mode Table given a rows
   capability measures, whether its rows window or fall back to full rendering
-  (`component:Table` FR36, FR37, DEC-13, DEC-14).
+  (`component:Table` FR36, FR39, DEC-13, DEC-16).
 - **FR20 — The reference component integrates container geometry.** ScrollableArea
   MUST publish the actual logical padding of its content box, using zero when no
   padding is requested. Its viewport MAY consume inherited padding only through an

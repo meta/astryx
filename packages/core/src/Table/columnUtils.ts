@@ -383,10 +383,8 @@ export function generateColumns<T extends Record<string, unknown>>(
   const firstItem = data[0];
   const keys = Object.keys(firstItem);
 
-  // Sample first few rows for content analysis
   const sampleRows = data.slice(0, Math.min(5, data.length));
 
-  // Measure each column
   const measurements = keys.map(key => {
     const headerLen = capitalize(key).length;
 

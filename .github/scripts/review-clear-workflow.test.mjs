@@ -28,6 +28,7 @@ const execute = new Function(
   'core',
   'process',
   'Buffer',
+  'exec',
   `return (async () => {\n${script}\n})();`,
 );
 
@@ -91,6 +92,11 @@ function harness(
     // The pull request's changed files; an Error makes the list read fail.
     files = [{filename: 'README.md', status: 'modified'}],
     changedFiles = files instanceof Error ? 1 : files.length,
+    // The head's names as `git diff --name-status -z` prints them, for a pull
+    // request whose list GitHub cannot give in full; null makes git fail.
+    gitNameStatus = null,
+    // The pull request's comments.
+    comments = [],
   } = {},
 ) {
   const calls = [];
@@ -132,9 +138,16 @@ function harness(
         getCommit: async () => ({
           data: {commit: {committer: {date: '2026-11-19T08:00:00Z'}}},
         }),
+        compareCommitsWithBasehead: async () => ({
+          data: {merge_base_commit: {sha: oldBaseSha}},
+        }),
         getContent: async ({ref, path: filePath}) => {
-          // The shared rate-limit wait, read before anything else.
-          if (filePath === '.github/scripts/lib/rate-limit-backoff.cjs') {
+          // The shared rate-limit wait, read before anything else, and the
+          // shared changed-files reader.
+          if (
+            filePath === '.github/scripts/lib/rate-limit-backoff.cjs' ||
+            filePath === '.github/scripts/review-signal-files.cjs'
+          ) {
             return {
               data: {
                 type: 'file',
@@ -170,6 +183,9 @@ function harness(
       issues: {
         addLabels: async input => calls.push({type: 'add-label', input}),
         removeLabel: async input => calls.push({type: 'remove-label', input}),
+        listComments: async () => ({data: comments}),
+        deleteComment: async input =>
+          calls.push({type: 'delete-comment', input}),
       },
       checks: {
         listSuitesForRef: async () => ({
@@ -195,13 +211,27 @@ function harness(
     warning: message => calls.push(`warning:${message}`),
   };
   const processValue = {
-    env: {ENG_OWNERS: '@engineer', REVIEW_APP: reviewApp},
+    env: {
+      ENG_OWNERS: '@engineer',
+      REVIEW_APP: reviewApp,
+      RUNNER_TEMP: '/tmp',
+    },
   };
-  return {calls, context, core, github, processValue};
+  const exec = {
+    getExecOutput: async (command, args) => {
+      if (args.includes('diff')) {
+        calls.push('git-diff');
+        if (gitNameStatus === null) throw new Error('git diff failed');
+        return {stdout: gitNameStatus, stderr: '', exitCode: 0};
+      }
+      return {stdout: '', stderr: '', exitCode: 0};
+    },
+  };
+  return {calls, context, core, exec, github, processValue};
 }
 
 async function run(h) {
-  await execute(h.github, h.context, h.core, h.processValue, Buffer);
+  await execute(h.github, h.context, h.core, h.processValue, Buffer, h.exec);
 }
 
 function mutations(calls) {
@@ -663,7 +693,7 @@ describe('review-clear: only an engineering owner clears a change in React Nativ
     );
   });
 
-  it('fails closed when GitHub returns only part of the file list', async () => {
+  it('fails closed when GitHub returns only part of the file list and git cannot name the rest', async () => {
     const h = harness([appReview('APPROVED')], {
       reviewApp: APP,
       changedFiles: 2,
@@ -671,9 +701,88 @@ describe('review-clear: only an engineering owner clears a change in React Nativ
 
     await run(h);
 
+    expect(h.calls).toContain('git-diff');
     expect(mutations(h.calls)).toEqual([]);
     expect(h.calls).toContainEqual(
-      expect.stringContaining('GitHub returned 1 of 2 changed files'),
+      expect.stringContaining('warning:Could not read the changed files'),
+    );
+  });
+
+  const nameStatus = paths => paths.map(name => `M\0${name}\0`).join('');
+  const manyOutside = count =>
+    Array.from({length: count}, (_, i) => `docs/page-${i}.md`);
+
+  it("reads a pull request over GitHub's 3,000-file list from git, and the app's approval counts outside React Native lab", async () => {
+    const paths = manyOutside(3001);
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      changedFiles: paths.length,
+      gitNameStatus: nameStatus(paths),
+    });
+
+    await run(h);
+
+    expect(h.calls).not.toContain('files');
+    expect(h.calls).toContain('git-diff');
+    expect(statusesOf(h.calls)).toEqual([
+      expect.objectContaining({state: 'success', description: APP_CLEARED}),
+    ]);
+  });
+
+  it("removes review-signal's not-classified marker when it clears a held gate", async () => {
+    const paths = manyOutside(3001);
+    const marker = '<!-- review-signal:above-file-limit -->\nNot classified.';
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      changedFiles: paths.length,
+      gitNameStatus: nameStatus(paths),
+      comments: [
+        {
+          id: 7,
+          user: {login: 'github-actions[bot]', type: 'Bot'},
+          body: marker,
+        },
+        {id: 8, user: {login: 'someone', type: 'User'}, body: marker},
+      ],
+    });
+
+    await run(h);
+
+    expect(statusesOf(h.calls)).toEqual([
+      expect.objectContaining({state: 'success', description: APP_CLEARED}),
+    ]);
+    expect(h.calls.filter(call => call?.type === 'delete-comment')).toEqual([
+      {type: 'delete-comment', input: expect.objectContaining({comment_id: 7})},
+    ]);
+  });
+
+  it("does not count the app's approval on a pull request over 3,000 files that changes React Native lab", async () => {
+    const paths = [...manyOutside(3000), nativeFile.filename];
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      changedFiles: paths.length,
+      gitNameStatus: nameStatus(paths),
+    });
+
+    await run(h);
+
+    expect(h.calls).toContain('git-diff');
+    expect(mutations(h.calls)).toEqual([]);
+  });
+
+  it('fails closed when git names a different number of files than the pull request', async () => {
+    const paths = manyOutside(3001);
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      changedFiles: paths.length + 1,
+      gitNameStatus: nameStatus(paths),
+    });
+
+    await run(h);
+
+    expect(mutations(h.calls)).toEqual([]);
+    expect(h.calls).toContainEqual(
+      expect.stringContaining('git named 3001 of 3002 changed files'),
     );
   });
 

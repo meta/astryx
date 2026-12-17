@@ -96,8 +96,18 @@ permissions: {}
 # (chore/merge-v*), and the build and audit jobs of a release-check a person or
 # the release tooling dispatches (one dispatched by github-actions[bot] stays
 # on standard runners, a cut-evidence run included). The release-check's short gating and join jobs
-# (release-authority, pr-a11y, a11y-contracts, pr-rtl, release-check) stay on ubuntu-slim. Arm jobs stay arm and x64 stay x64 on
+# (release-authority, pr-a11y, a11y-contracts, pr-rtl and release-check itself) take the same pool on that
+# dispatch, so the release-check needs no slim job. Arm jobs stay arm and x64 stay x64 on
 # both pools, so visual baselines and native builds see the same architecture.
+# GitHub runs only a few ubuntu-slim jobs at once, and other workflows fill
+# them. So every job behind the build, test and docsite-test contexts and the
+# admission jobs (room, admission, superseded-runs) take ubuntu-latest. A short
+# job there costs about three times an ubuntu-slim job, a cost accepted for
+# required-check latency. On a release merge-back (this repository's
+# chore/merge-v*-to-main branch), the required joins, the admission jobs and the
+# scope jobs take 4-core-ubuntu instead, so a release is not queued behind the
+# standard pool; a fork's branch name never picks it
+# (required-context-runners.test.mjs).
 #
 # One group per pull request (a fork's branch name can repeat across forks),
 # so a new push cancels the superseded run. Merge-queue entries and dispatches
@@ -126,8 +136,7 @@ concurrency:
 
 jobs:
   # Admit the whole run under CI's ceiling of about 120 concurrent jobs
-  # (spec:AST-030 FR16, DEC-16), in two jobs (slim on a pull request, standard
-  # on a dispatch): `room` waits until the
+  # (spec:AST-030 FR16, DEC-16), in two jobs: `room` waits until the
   # Storybook build has room and starts it, and `admission` waits for the rest
   # of the run unless it already fit. Every job here but build-storybook,
   # ci-full and superseded-runs needs admission, directly or through the jobs
@@ -148,9 +157,9 @@ jobs:
     # whether the whole run fit on that look. A pull-request run that finds no
     # room waits, up to its longest wait.
     if: (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')))
-    # A dispatch (a main or release check) may wait longer than a slim job's
-    # fifteen-minute cap, so it waits on a standard runner (spec:AST-030 DEC-16).
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'ubuntu-latest' || 'ubuntu-slim' }}
+    # A dispatch (a main or release check) may wait longer than a pull
+    # request's fifteen minutes, up to two hours (spec:AST-030 DEC-16).
+    runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 130 || 15 }}
     # pull-requests: read reads the pull request's current head.
     permissions:
@@ -282,7 +291,7 @@ jobs:
         timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 125 || 13 }}
         with:
           phase: room
-          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 20 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 21 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
@@ -302,9 +311,9 @@ jobs:
   admission:
     needs: [room]
     if: (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')))
-    # A dispatch (a main or release check) may wait longer than a slim job's
-    # fifteen-minute cap, so it waits on a standard runner (spec:AST-030 DEC-16).
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'ubuntu-latest' || 'ubuntu-slim' }}
+    # A dispatch (a main or release check) may wait longer than a pull
+    # request's fifteen minutes, up to two hours (spec:AST-030 DEC-16).
+    runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 130 || 15 }}
     # pull-requests: read reads who applied a release-critical label.
     permissions:
@@ -371,7 +380,7 @@ jobs:
           looks: ${{ needs.room.outputs.looks }}
           next: ${{ needs.room.outputs.next }}
           wide: ${{ needs.room.outputs.wide }}
-          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 20 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 21 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
@@ -432,7 +441,7 @@ jobs:
   # required context reads it, so its own failure fails nothing else.
   superseded-runs:
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     continue-on-error: true
     permissions:
@@ -456,7 +465,7 @@ jobs:
   maintenance-request:
     needs: [admission]
     if: github.event_name == 'workflow_dispatch' && inputs.operation == 'capture'
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     steps:
       - name: Require explicit main-branch maintenance
         run: |
@@ -471,7 +480,7 @@ jobs:
   webkit-weekly-request:
     needs: [admission]
     if: github.event_name == 'workflow_dispatch' && inputs.operation == 'webkit-weekly'
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     steps:
       - name: Require main
         run: |
@@ -488,7 +497,7 @@ jobs:
   release-authority:
     needs: [admission]
     if: github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check'
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '4-core-ubuntu' || 'ubuntu-latest' }}
     permissions:
       contents: read
     outputs:
@@ -779,11 +788,11 @@ jobs:
   # Every other run skips this job at once, so it delays nothing; every job
   # below it carries a status check, so the skip never skips them. It needs
   # only room, beside admission, so the Storybook build it gates still starts
-  # with room (spec:AST-030 FR16), and like room it holds one slim job.
+  # with room (spec:AST-030 FR16), and like room it holds one job.
   heavy-ci:
     needs: [room]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && ((github.event_name == 'pull_request' && github.run_attempt == '1' && github.base_ref == 'main' && !startsWith(github.head_ref, 'chore/merge-v')) && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true') }}
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 6
     permissions:
       # checks: read lets the review read when the head was pushed.
@@ -836,7 +845,7 @@ jobs:
       # push: look for up to three minutes.
       - name: Read whether the review gate already passes at this head
         id: gate
-        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.release.outputs.counts != 'true'
+        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.release.outputs.counts != 'true'
         uses: actions/github-script@v9
         env:
           HEAVY_MODULE: ${{ github.workspace }}/.test-scope/.github/scripts/lib/heavy-turn.mjs
@@ -905,15 +914,18 @@ jobs:
         env:
           SPEC_ONLY: ${{ steps.scope.outputs.spec_only }}
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
+          RN_ONLY: ${{ steps.scope.outputs.rn_only }}
           RELEASE_CRITICAL: ${{ steps.release.outputs.counts }}
           REVIEW_PASSES: ${{ steps.gate.outputs.passes }}
           PUSH_PENDING: ${{ steps.gate.outputs.push_pending }}
         run: |
           # A docs-only change arrives as spec-only: it builds and tests nothing.
-          # A Lab-only change runs only fast work, so nothing is deferred (FR26).
+          # A Lab-only change runs only fast work, so nothing is deferred (FR26),
+          # and a React Native-only change runs the React Native lane instead of
+          # the web test legs, beside Storybook, the guards and the scoped UI legs.
           # Nor is a pull request whose release-critical label counts (DEC-30),
           # or a head whose review gate already passes (DEC-32).
-          if [ "$SPEC_ONLY" = true ] || [ "$LAB_ONLY" = true ] || [ "$RELEASE_CRITICAL" = true ] || [ "$REVIEW_PASSES" = true ]; then
+          if [ "$SPEC_ONLY" = true ] || [ "$LAB_ONLY" = true ] || [ "$RN_ONLY" = true ] || [ "$RELEASE_CRITICAL" = true ] || [ "$REVIEW_PASSES" = true ]; then
             echo 'deferred=false' >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -1005,20 +1017,20 @@ jobs:
 
       - name: Check out the repository
         id: checkout_2
-        if: steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Check out the repository (second try)
         id: checkout_2_again
-        if: (steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        if: (steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
-        if: (steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        if: (steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
@@ -1026,14 +1038,14 @@ jobs:
       # Spec validation imports the canonical CLI discovery path, so the
       # lightweight docs path needs workspace dependencies too.
       - uses: ./.github/actions/setup
-        if: steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
 
       - name: Validate spec records
         if: (steps.scope.outputs.spec_only == 'true' || steps.scope.outputs.decided != 'true')
         run: node scripts/check-knowledge.mjs
 
       - name: Build docsite workspace dependencies
-        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         run: |
           pnpm -F @astryxdesign/core build
           pnpm --workspace-concurrency=4 \
@@ -1053,12 +1065,12 @@ jobs:
       # `build` generates the docsite data first, so the data tests below run
       # on the same generated files the production build used.
       - name: Build the docsite
-        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         run: pnpm -F @astryxdesign/docsite build
 
       - name: Decide whether the browser contracts apply
         id: browser
-        run: echo "applies=${{ (steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true') && (steps.scope.outputs.touches == 'true' || steps.scope.outputs.full_suite == 'true') }}" >> "$GITHUB_OUTPUT"
+        run: echo "applies=${{ (steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && (steps.scope.outputs.touches == 'true' || steps.scope.outputs.full_suite == 'true') }}" >> "$GITHUB_OUTPUT"
 
       # docsite-browser serves this build, never one of its own. The commit
       # stamp lets it check that the build is of the commit it checked out.
@@ -1074,7 +1086,8 @@ jobs:
 
       # Everything `next start` reads that the build generated and the
       # repository ignores: the server and static output, the generated data
-      # and theme, the ShadCN registry and the playground's vendored assets.
+      # and theme, the ShadCN registry, the playground's vendored assets and
+      # the docs images fixture's files.
       # Not the compile
       # cache, the build traces, source maps or file traces (*.nft.json, for
       # a standalone deployment), which serving never reads.
@@ -1099,6 +1112,7 @@ jobs:
             apps/docsite/public/monaco/
             apps/docsite/public/vendor/
             apps/docsite/public/shadcn/
+            apps/docsite/public/docs-images/docs-images-fixture/
           include-hidden-files: true
           if-no-files-found: error
           overwrite: true
@@ -1112,11 +1126,11 @@ jobs:
       # are listed as not built; the test names them as excluded and fails on
       # any other package missing from the surface.
       - name: Write the docsite's API surface
-        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         run: node scripts/api-report/cli.mjs --surface .api-surface-docsite
 
       - name: test-docsite (data tests)
-        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         env:
           # Relative to the repository root.
           ASTRYX_API_SURFACE: .api-surface-docsite
@@ -1125,7 +1139,7 @@ jobs:
       # A docsite-only change skips test-node, and the registry generator
       # lives in the docsite.
       - name: Verify the hidden production registry gate
-        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         run: node internal/shadcn-registry/verify-production-gate.mjs
 
   # The docsite browser contracts, against the build docsite-build uploaded:
@@ -1214,7 +1228,7 @@ jobs:
   docsite-test:
     needs: [room, admission, heavy-ci, docsite-build, docsite-browser]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && !startsWith(github.base_ref, 'release/v') && !cancelled()) }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     # contents and pull-requests read the pull request's head.
     permissions:
       contents: read
@@ -1569,7 +1583,7 @@ jobs:
       # (AST-036); the other shards run on other machines.
       - name: Run the isolated Markdown benchmark
         run: pnpm test:ui:isolated
-        if: matrix.shard == 1 && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: matrix.shard == 1 && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
 
   # Builds the core package once for every test-node leg, which downloads the
   # output instead of building it again. The output is every file the build
@@ -2095,7 +2109,7 @@ jobs:
   swizzle-proof-scope:
     needs: [admission, heavy-ci, run-labels]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -2296,13 +2310,13 @@ jobs:
         run: pnpm test:node packages/cli/test/swizzle-proof/swizzle-proof.${{ matrix.slice }}.test.mjs
 
   # The one pre-job left: a runner must be picked before its job starts, so
-  # this decides on a free slim runner whether native Swift changed, and
+  # this decides on a Linux runner whether native Swift changed, and
   # test-native-swift runs on macOS only then. It reads the same scope step as
   # every test job; anything undecidable picks macOS.
   native-swift-runner:
     needs: [admission, heavy-ci]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -2327,9 +2341,9 @@ jobs:
   test-native-swift:
     needs: [admission, heavy-ci, native-swift-runner]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
-    runs-on: ${{ needs.native-swift-runner.outputs.applies == 'true' && 'macos-15' || 'ubuntu-slim' }}
-    # The slim branch only reports that Swift is out of scope; a slim job
-    # stops at fifteen minutes.
+    runs-on: ${{ needs.native-swift-runner.outputs.applies == 'true' && 'macos-15' || 'ubuntu-latest' }}
+    # The Linux branch only reports that Swift is out of scope, inside the
+    # fifteen-minute job budget.
     timeout-minutes: ${{ needs.native-swift-runner.outputs.applies == 'true' && 30 || 15 }}
     permissions:
       contents: read
@@ -2398,6 +2412,244 @@ jobs:
           # PNGs are compressed already, so the archive does not compress them.
           compression-level: 0
           retention-days: 7
+
+  # The React Native lane (packages/react-native and packages/react-native-expo).
+  # A runner must be picked before its job starts, so this decides on a Linux
+  # runner which legs a change needs, the way native-swift-runner does:
+  # the JavaScript leg for every React Native change, the iOS compile when iOS
+  # sources, the podspec or the shell templates change, and the Android
+  # compile when Android sources or the shell templates change. Anything
+  # undecidable runs every leg. No leg starts a simulator, an emulator or a
+  # device.
+  react-native-runner:
+    needs: [admission, heavy-ci]
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    # A React Native-only change is a specialized lane, so the scope step
+    # reports `applies` false for it; its legs still run where it touches them.
+    outputs:
+      js: ${{ steps.js.outputs.applies == 'true' || steps.js.outputs.rn_only == 'true' && steps.js.outputs.touches == 'true' }}
+      ios: ${{ steps.ios.outputs.applies == 'true' || steps.ios.outputs.rn_only == 'true' && steps.ios.outputs.touches == 'true' }}
+      android: ${{ steps.android.outputs.applies == 'true' || steps.android.outputs.rn_only == 'true' && steps.android.outputs.touches == 'true' }}
+    steps:
+      - name: Check out the scope action
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with:
+          sparse-checkout: .github/actions/test-scope
+          path: .test-scope
+          persist-credentials: false
+
+      - name: Decide whether React Native changed
+        id: js
+        uses: ./.test-scope/.github/actions/test-scope
+        with:
+          paths: '^packages/react-native(-expo)?/|^\.github/scripts/react-native\.sh$|^\.github/actions/test-scope/|^pnpm-lock\.yaml$'
+
+      - name: Decide whether the React Native iOS compile applies
+        id: ios
+        uses: ./.test-scope/.github/actions/test-scope
+        with:
+          paths: '^packages/react-native/(platform/(ios|common|include|shell|scripts/podfile)/|AstryxPlatform\.podspec$|Package\.swift$)|^packages/react-native/(package\.json|react-native\.config\.js)$|^\.github/scripts/react-native\.sh$|^\.github/actions/test-scope/'
+
+      - name: Decide whether the React Native Android compile applies
+        id: android
+        uses: ./.test-scope/.github/actions/test-scope
+        with:
+          paths: '^packages/react-native/platform/(android|common|include|shell)/|^packages/react-native/(package\.json|react-native\.config\.js)$|^\.github/scripts/react-native\.sh$|^\.github/actions/test-scope/'
+
+  # Typecheck and Jest for the library and the platform layer, the
+  # generated-file, contracts and source checks, the platform layer's Node
+  # checks and the config plugin's tests. Like test-native-swift, each
+  # leg always reports, so the required `test` join reads it: it fails when
+  # the runner could not be decided, and passes without work when its leg is
+  # out of scope.
+  test-react-native:
+    needs: [admission, heavy-ci, react-native-runner]
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
+    runs-on: ubuntu-latest
+    # Out of scope, the leg only reports that; in scope or not, it stops at
+    # fifteen minutes.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      # A run CI admission turned away decides no runner either; say so, so the
+      # required check fails with the true reason. Admission skips when the
+      # first wait (room) stopped the run.
+      - name: Stop when CI admission refused the run
+        if: needs.admission.result == 'failure' || needs.admission.result == 'skipped'
+        run: |
+          echo "::error title=CI is full::CI admission refused this run (CI full); re-run all jobs."
+          exit 1
+
+      - name: Require a decided React Native runner
+        if: needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.react-native-runner.result != 'success'
+        run: |
+          echo "The React Native runner could not be decided; refusing to skip required work."
+          exit 1
+
+      - name: Skip React Native work outside its scope
+        if: needs.react-native-runner.outputs.js != 'true'
+        run: echo "No React Native change in this scope."
+
+      - name: Check out the repository
+        id: checkout
+        if: needs.react-native-runner.outputs.js == 'true'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+
+      - name: Check out the repository (second try)
+        id: checkout_again
+        if: (needs.react-native-runner.outputs.js == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+
+      - name: Stop when the checkout failed twice
+        if: (needs.react-native-runner.outputs.js == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
+
+      - name: Set up Node and pnpm
+        if: needs.react-native-runner.outputs.js == 'true'
+        uses: ./.github/actions/setup
+
+      - name: Run the React Native JavaScript checks
+        if: needs.react-native-runner.outputs.js == 'true'
+        run: bash .github/scripts/react-native.sh js
+
+  # pod install and an Xcode build, for the iOS Simulator SDK and without
+  # running a simulator, of a shell written by `create`, including the
+  # platform's XCTest targets.
+  test-react-native-ios:
+    needs: [admission, heavy-ci, react-native-runner]
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
+    runs-on: ${{ needs.react-native-runner.outputs.ios == 'true' && 'macos-15' || 'ubuntu-latest' }}
+    # The Linux branch only reports that the leg is out of scope, inside the
+    # fifteen-minute job budget.
+    timeout-minutes: ${{ needs.react-native-runner.outputs.ios == 'true' && 45 || 15 }}
+    permissions:
+      contents: read
+    steps:
+      # A run CI admission turned away decides no runner either; say so, so the
+      # required check fails with the true reason. Admission skips when the
+      # first wait (room) stopped the run.
+      - name: Stop when CI admission refused the run
+        if: needs.admission.result == 'failure' || needs.admission.result == 'skipped'
+        run: |
+          echo "::error title=CI is full::CI admission refused this run (CI full); re-run all jobs."
+          exit 1
+
+      - name: Require a decided React Native runner
+        if: needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.react-native-runner.result != 'success'
+        run: |
+          echo "The React Native runner could not be decided; refusing to skip required work."
+          exit 1
+
+      - name: Skip React Native iOS work outside its scope
+        if: needs.react-native-runner.outputs.ios != 'true'
+        run: echo "No React Native iOS change in this scope."
+
+      - name: Check out the repository
+        id: checkout
+        if: needs.react-native-runner.outputs.ios == 'true'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+
+      - name: Check out the repository (second try)
+        id: checkout_again
+        if: (needs.react-native-runner.outputs.ios == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+
+      - name: Stop when the checkout failed twice
+        if: (needs.react-native-runner.outputs.ios == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
+
+      - name: Set up Node and pnpm
+        if: needs.react-native-runner.outputs.ios == 'true'
+        uses: ./.github/actions/setup
+
+      - name: Compile a generated shell for iOS
+        if: needs.react-native-runner.outputs.ios == 'true'
+        run: bash .github/scripts/react-native.sh ios
+
+  # A Gradle build of the same shell, with the JVM unit tests. The shell's
+  # Gradle wrapper is validated against Gradle's published checksums first.
+  test-react-native-android:
+    needs: [admission, heavy-ci, react-native-runner]
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
+    runs-on: ubuntu-latest
+    # Out of scope, the leg only reports that, inside the fifteen-minute job
+    # budget.
+    timeout-minutes: ${{ needs.react-native-runner.outputs.android == 'true' && 45 || 15 }}
+    permissions:
+      contents: read
+    steps:
+      # A run CI admission turned away decides no runner either; say so, so the
+      # required check fails with the true reason. Admission skips when the
+      # first wait (room) stopped the run.
+      - name: Stop when CI admission refused the run
+        if: needs.admission.result == 'failure' || needs.admission.result == 'skipped'
+        run: |
+          echo "::error title=CI is full::CI admission refused this run (CI full); re-run all jobs."
+          exit 1
+
+      - name: Require a decided React Native runner
+        if: needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.react-native-runner.result != 'success'
+        run: |
+          echo "The React Native runner could not be decided; refusing to skip required work."
+          exit 1
+
+      - name: Skip React Native Android work outside its scope
+        if: needs.react-native-runner.outputs.android != 'true'
+        run: echo "No React Native Android change in this scope."
+
+      - name: Check out the repository
+        id: checkout
+        if: needs.react-native-runner.outputs.android == 'true'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+
+      - name: Check out the repository (second try)
+        id: checkout_again
+        if: (needs.react-native-runner.outputs.android == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+
+      - name: Stop when the checkout failed twice
+        if: (needs.react-native-runner.outputs.android == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
+
+      - name: Set up Node and pnpm
+        if: needs.react-native-runner.outputs.android == 'true'
+        uses: ./.github/actions/setup
+
+      - name: Set up Java
+        if: needs.react-native-runner.outputs.android == 'true'
+        uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      - name: Compile a generated shell for Android
+        if: needs.react-native-runner.outputs.android == 'true'
+        run: bash .github/scripts/react-native.sh android
 
   # The full shadcn registry install, preview and hidden production legs
   # (spec:AST-026 FR10, draft): every item through the pinned client. It runs
@@ -2495,7 +2747,7 @@ jobs:
   no-new-effects:
     needs: [admission, heavy-ci]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.admission.result == 'success' && github.event_name == 'pull_request') }}
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
@@ -2570,7 +2822,8 @@ jobs:
           retention-days: 30
 
   # Historical required check name. The Vitest lanes, the Build test owner,
-  # native Swift and the interaction proofs (Chromium and WebKit) always
+  # native Swift, the React Native legs and the interaction proofs (Chromium
+  # and WebKit) always
   # report (each skips its own work outside its scope), so this join projects
   # their combined result without creating another surface lane.
   test:
@@ -2587,6 +2840,9 @@ jobs:
         swizzle-proof,
         test-build,
         test-native-swift,
+        test-react-native,
+        test-react-native-ios,
+        test-react-native-android,
         pr-interaction,
         pr-interaction-webkit,
         pr-component-a11y-contracts,
@@ -2594,9 +2850,10 @@ jobs:
         pr-a11y-dependent-audits,
         pr-visual,
         no-new-effects,
+        breaking-changeset,
       ]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && always() && !cancelled()) }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     permissions:
       contents: read
       pull-requests: read
@@ -2777,8 +3034,20 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           VISUAL_JOB: ${{ needs.pr-visual.result }}
         run: |
-          config=$(curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw' "https://api.github.com/repos/$REPO/contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF" 2>/dev/null || true)
-          if printf '%s' "$config" | grep -Eq '"prBlocksOwnChanges"[[:space:]]*:[[:space:]]*true'; then
+          config=$(mktemp)
+          if ! curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw' "https://api.github.com/repos/$REPO/contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF" > "$config" 2>/dev/null; then
+            # The switch is a main-side read: unreadable, the run reports only, and says why.
+            echo "::warning title=Visual blocking state unreadable::Blocking state unreadable (curl failed: the base's visual-gate.config.json could not be downloaded); this run reports only."
+            echo "pr-visual ended ($VISUAL_JOB) before it decided; blocking state unreadable (curl failed), so this run reports only."
+            exit 0
+          fi
+          # The switch is one JSON object, read with JSON.parse as blocking.mjs reads it, or unreadable.
+          if ! enforced=$(node -e 'let c; try { c = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch { process.exit(1); } if (c === null || typeof c !== "object" || Array.isArray(c)) process.exit(1); process.stdout.write(String(c.prBlocksOwnChanges === true));' < "$config" 2>/dev/null); then
+            echo "::warning title=Visual blocking state unreadable::Blocking state unreadable (parse failed: the base's visual-gate.config.json is not one JSON object); this run reports only."
+            echo "pr-visual ended ($VISUAL_JOB) before it decided; blocking state unreadable (parse failed), so this run reports only."
+            exit 0
+          fi
+          if [ "$enforced" = true ]; then
             echo "::error title=Visual run incomplete::pr-visual ended ($VISUAL_JOB) before it decided, so this pull request's visual run is incomplete (spec:AST-030 FR12)."
             exit 1
           fi
@@ -2792,6 +3061,18 @@ jobs:
           echo "::error title=New Effects::no-new-effects ended '$RESULT': this pull request adds an Effect that does not pass, or the check could not run. Its summary lists each site and what to do (architecture:react-component-runtime INV3, INV3a)."
           exit 1
 
+      # A removed or newly required public API needs a [breaking] Changeset
+      # (breaking-changeset). It skips when the API report is out of scope
+      # (documentation, records or tooling only, or an interaction check), and
+      # a skip passes here; a failure or a cancel fails the join.
+      - name: Fail on removed or newly required API without a [breaking] Changeset
+        if: github.event_name == 'pull_request' && needs.breaking-changeset.result != 'success' && needs.breaking-changeset.result != 'skipped'
+        env:
+          RESULT: ${{ needs.breaking-changeset.result }}
+        run: |
+          echo "::error title=Breaking Changeset::breaking-changeset ended '$RESULT': this pull request removes released public API or makes a prop required with no [breaking] Changeset naming the package, or its API delta was unavailable. Its log names each item and what to do (spec:AST-017 FR7, DEC-36)."
+          exit 1
+
       - name: Require expected test-owner outcomes
         if: steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'
         env:
@@ -2801,6 +3082,7 @@ jobs:
           SPEC_ONLY: ${{ steps.scope.outputs.spec_only }}
           TOOLING_ONLY: ${{ steps.scope.outputs.tooling_only }}
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
+          RN_ONLY: ${{ steps.scope.outputs.rn_only }}
           TEST_UI_RESULT: ${{ needs.test-ui.result }}
           TEST_NODE_RESULT: ${{ needs.test-node.result }}
           NODE_BROWSER_CONTRACTS_RESULT: ${{ needs.node-browser-contracts.result }}
@@ -2809,6 +3091,9 @@ jobs:
           SWIZZLE_PROOF_RESULT: ${{ needs.swizzle-proof.result }}
           TEST_BUILD_RESULT: ${{ needs.test-build.result }}
           TEST_NATIVE_SWIFT_RESULT: ${{ needs.test-native-swift.result }}
+          TEST_REACT_NATIVE_RESULT: ${{ needs.test-react-native.result }}
+          TEST_REACT_NATIVE_IOS_RESULT: ${{ needs.test-react-native-ios.result }}
+          TEST_REACT_NATIVE_ANDROID_RESULT: ${{ needs.test-react-native-android.result }}
           PR_INTERACTION_RESULT: ${{ needs.pr-interaction.result }}
           PR_INTERACTION_WEBKIT_RESULT: ${{ needs.pr-interaction-webkit.result }}
           PR_COMPONENT_A11Y_CONTRACTS_RESULT: ${{ needs.pr-component-a11y-contracts.result }}
@@ -2832,7 +3117,7 @@ jobs:
   run-labels:
     needs: [admission, heavy-ci]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check'))) }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -2887,6 +3172,13 @@ jobs:
       # No package or docsite code changed: the required join says it is not
       # affected. This job runs in every attempt, a re-run included.
       docs_only: ${{ steps.scope.outputs.docs_only }}
+      # The API reports' outcomes, their merge base and scope, for
+      # breaking-changeset.
+      api_report_outcome: ${{ steps.api-report.outcome }}
+      api_released_outcome: ${{ steps.api-released.outcome }}
+      api_scope: ${{ steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' }}
+      merge_base: ${{ steps.merge-base.outputs.sha }}
+      interaction_check_base: ${{ env.INTERACTION_CHECK_BASE }}
     env:
       # A release interaction check compares a release candidate with
       # release/interaction-check-base, a throwaway cut far behind main: an
@@ -2986,8 +3278,8 @@ jobs:
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         uses: ./.github/actions/setup
 
-      # Main keeps each commit's size records and API surface for 14 days
-      # (deploy.yml): every public component's sizes, every published
+      # Main keeps each commit's size records for 14 days and its API surface
+      # for 90 (deploy.yml): every public component's sizes, every published
       # package's, and every published package's API report. The merge base is
       # compared from them; it is built here only when Main kept no component
       # record for it. The lookup runs before the Storybook build so that build
@@ -3080,6 +3372,52 @@ jobs:
           github-token: ${{ github.token }}
           path: .api-surface-base
 
+      # The latest release's API surface, for breaking-changeset: a removed or
+      # newly required row counts only when a release shipped it (spec:AST-017 FR2).
+      # Main keeps the surface of each commit (deploy.yml); this reads the one
+      # of the main commit the latest release was cut from. Repairs on a
+      # release branch are test-only (spec:AST-017 DEC-32), so that surface is
+      # the released one.
+      - name: Find the latest release's API surface
+        id: released-surface
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true'
+        continue-on-error: true
+        uses: actions/github-script@v9
+        with:
+          retries: 3
+          script: |
+            const {mainArtifactRunId} = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/lib/main-artifact.cjs`);
+            const tags = await github.paginate(github.rest.repos.listTags, {...context.repo, per_page: 100});
+            const {latestStableTag} = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/lib/latest-release-tag.cjs`);
+            const latest = latestStableTag(tags);
+            if (!latest) {
+              core.setFailed('No vX.Y.Z release tag was found.');
+              return;
+            }
+            const {data} = await github.rest.repos.compareCommitsWithBasehead({
+              ...context.repo,
+              basehead: `${latest.name}...main`,
+            });
+            const cut = data.merge_base_commit.sha;
+            const name = `api-surface-main-${cut}`;
+            const runId = await mainArtifactRunId({github, ...context.repo, name, sha: cut});
+            core.setOutput('tag', latest.name);
+            core.setOutput('tag_sha', latest.commit.sha);
+            core.setOutput('cut', cut);
+            core.setOutput('run_id', runId ?? '');
+            core.info(runId ? `Using ${name} from run ${runId} for ${latest.name}.` : `No ${name}; ${latest.name} is built here instead.`);
+
+      - name: Download main's API surface for the latest release
+        id: released-download
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true' && steps.released-surface.outputs.run_id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: api-surface-main-${{ steps.released-surface.outputs.cut }}
+          run-id: ${{ steps.released-surface.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: .api-surface-released
+
       # No component record of this merge base was read (Main kept none, or
       # its download failed): build the base beside the Storybook build and
       # record its sizes with this head's analyzer, so every changed component
@@ -3108,15 +3446,35 @@ jobs:
             cd .size-base
             pnpm install --frozen-lockfile
             # Core and its build tooling always build: the other component
-            # packages depend on them. Another package builds only when the
-            # pull request changes its source. A published package the base
-            # leaves unbuilt is reported from the head build only when none of
-            # its report inputs changed (SHARED_INPUTS in the API report CLI);
-            # otherwise it is reported as unknown, with no rows.
+            # packages depend on them. Without an API surface of this base,
+            # another package builds when any of its report inputs changed:
+            # its directory or one of the shared inputs below. The API report
+            # reads a package the base leaves unbuilt from the head build only
+            # when none of them changed, and otherwise reports it as unknown,
+            # with no rows, so this list is SHARED_INPUTS in the API report
+            # CLI, path for path (a contract test compares them). With the
+            # surface from Main, the base builds only for its sizes, and a
+            # package builds when its source changed.
+            shared_inputs=(
+              packages/core
+              packages/cli
+              internal/eslint-plugin-astryx/no-raw-private-attribute.js
+              tsconfig.json
+              pnpm-lock.yaml
+              scripts/build-css.mjs
+              packages/build/src/source-stylesheet.js
+              scripts/stylex-module-resolution.cjs
+              scripts/add-declaration-extensions.mjs
+            )
             pnpm -F @astryxdesign/build build
             pnpm -F @astryxdesign/core build
             for pkg in lab charts richtext vega; do
-              git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "packages/$pkg/src" || pnpm -F "@astryxdesign/$pkg" build
+              if [ "$NEED_API" = true ]; then
+                inputs=("packages/$pkg" "${shared_inputs[@]}")
+              else
+                inputs=("packages/$pkg/src")
+              fi
+              git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "${inputs[@]}" || pnpm -F "@astryxdesign/$pkg" build
             done
             # Main kept the sizes of this merge base: keep its record.
             if [ "$NEED_SIZES" = true ]; then
@@ -3125,7 +3483,7 @@ jobs:
             if [ "$NEED_API" = true ]; then
               {
                 for dir in packages/themes/*/; do
-                  git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "$dir" || pnpm -F "./$dir" build
+                  git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "$dir" "${shared_inputs[@]}" || pnpm -F "./$dir" build
                 done
                 # The CLI publishes declarations generated from its JSDoc.
                 # The head build always writes them, and the CLI report also
@@ -3362,7 +3720,9 @@ jobs:
           }
           EOF
 
-      # Advisory API changes (architecture:public-component-api INV24): each
+      # API changes (architecture:public-component-api INV24), evidence for
+      # review; breaking-changeset fails a removed or newly required row that has no
+      # [breaking] Changeset (spec:AST-017 FR7). Each
       # published package's report from this build, compared with the merge
       # base's surface (Main's record of it, else the base built above). A
       # package the surface lists but has no report for is reported as
@@ -3378,6 +3738,7 @@ jobs:
         run: echo "::notice::This pull request's head has no cli.mjs; merging main runs the API change report."
 
       - name: Report API changes
+        id: api-report
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request') && hashFiles('scripts/api-report/cli.mjs') != ''
         continue-on-error: true
         timeout-minutes: 2
@@ -3403,6 +3764,62 @@ jobs:
           fi
           node scripts/api-report/cli.mjs --changes --base "$BASE_SHA" "${SURFACE[@]}"
 
+      # Main kept no surface of the latest release's cut commit, or its
+      # download failed: build the release tag and record its surface. It runs
+      # only then, so its minutes show up only when it is needed. Its bound
+      # keeps it inside this job's own; when it runs out, breaking-changeset
+      # fails closed and a re-run tries again.
+      - name: Note a head that predates cli.mjs, for the released surface build
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true' && steps.released-surface.outputs.tag != '' && steps.released-download.outcome != 'success') && hashFiles('scripts/api-report/cli.mjs') == ''
+        run: echo "::notice::This pull request's head has no cli.mjs, so the latest release's API surface is not built and breaking-changeset fails closed; merging main runs it."
+
+      - name: Build the latest release's API surface without main's copy
+        id: released-build
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true' && steps.released-surface.outputs.tag != '' && steps.released-download.outcome != 'success' && hashFiles('scripts/api-report/cli.mjs') != ''
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          TAG: ${{ steps.released-surface.outputs.tag }}
+        run: |
+          git fetch -q --no-tags --depth=1 origin "+refs/tags/${TAG}:refs/tags/${TAG}"
+          git worktree add --detach .released-base "$TAG"
+          (cd .released-base && pnpm install --frozen-lockfile && pnpm build)
+          node scripts/api-report/cli.mjs --surface .api-surface-released --root .released-base
+
+      # The same API changes against the latest release, which
+      # breaking-changeset reads beside the merge base's. With no released
+      # surface this step fails, and breaking-changeset fails closed on it.
+      - name: Note a head that predates cli.mjs, for the latest release's API changes
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true') && hashFiles('scripts/api-report/cli.mjs') == ''
+        run: echo "::notice::This pull request's head has no cli.mjs, so its API changes against the latest release are not written and breaking-changeset fails closed; merging main runs it."
+
+      - name: Report API changes against the latest release
+        id: api-released
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true' && hashFiles('scripts/api-report/cli.mjs') != ''
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          TAG: ${{ steps.released-surface.outputs.tag }}
+          TAG_SHA: ${{ steps.released-surface.outputs.tag_sha }}
+          CUT: ${{ steps.released-surface.outputs.cut }}
+          DOWNLOADED: ${{ steps.released-download.outcome }}
+        run: |
+          if [ ! -f .api-surface-released/surface.json ]; then
+            echo "::error title=Released surface unavailable::No API surface of the latest release (${TAG:-no tag found}): main kept none for its cut commit and building it failed."
+            exit 1
+          fi
+          if [ "$DOWNLOADED" = success ]; then
+            echo "released surface: main artifact ${CUT}"
+            record=main
+          else
+            echo "released surface: built from ${TAG}"
+            record=build
+          fi
+          git cat-file -e "${TAG_SHA}^{commit}" 2>/dev/null || git fetch -q --no-tags --depth=1 origin "$TAG_SHA"
+          node scripts/api-report/cli.mjs --changes --base "$TAG_SHA" \
+            --base-surface .api-surface-released --base-record "$record" --out .api-released
+          cp .api-released/api-changes.json api-changes-released.json
+
       - name: Upload analysis artifact
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && (github.event_name == 'pull_request' || inputs.operation == 'release-check')
         uses: actions/upload-artifact@v7
@@ -3413,6 +3830,7 @@ jobs:
             pr-meta.json
             package-size.json
             api-changes.json
+            api-changes-released.json
             api-changes.md
           # merge-guard reads this run's api-changes.json up to a day after the
           # run, so the artifact outlives that.
@@ -3476,7 +3894,7 @@ jobs:
 
       - name: Checkout
         id: checkout_2
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -3485,7 +3903,7 @@ jobs:
 
       - name: Checkout (second try)
         id: checkout_2_again
-        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -3493,13 +3911,13 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Stop when the checkout failed twice
-        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Setup Node and pnpm
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         uses: ./.github/actions/setup
 
       # The doc, template and CLI typechecks resolve the built package types.
@@ -3510,7 +3928,7 @@ jobs:
       # dependencies' built types.
       - name: Find the merge base for the typecheck scope
         id: typecheck-base
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && github.event_name == 'pull_request' && steps.scope.outputs.full_suite == 'false'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && github.event_name == 'pull_request' && steps.scope.outputs.full_suite == 'false'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
@@ -3523,7 +3941,7 @@ jobs:
 
       - name: Choose the packages to typecheck
         id: typecheck-scope
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         env:
           FULL_SUITE: ${{ github.event_name == 'pull_request' && steps.scope.outputs.full_suite || 'true' }}
           MERGE_BASE: ${{ steps.typecheck-base.outputs.sha }}
@@ -3536,7 +3954,7 @@ jobs:
           node .github/scripts/typecheck-scope.mjs
 
       - name: Build packages
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         run: pnpm build
 
       # Every workspace package's own `typecheck` script: its sources and
@@ -3545,7 +3963,7 @@ jobs:
       # A PR head cut before `pnpm typecheck` existed runs the previous list,
       # loaded from the merge commit these steps come from.
       - name: Typecheck the packages in scope
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         env:
           WORKFLOW_SHA: ${{ github.sha }}
           SCOPE_MODE: ${{ steps.typecheck-scope.outputs.mode }}
@@ -3580,7 +3998,7 @@ jobs:
   build:
     needs: [room, admission, heavy-ci, build-storybook, typecheck]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && !cancelled() && (needs.build-storybook.result != 'skipped' || needs.room.outputs.full == 'true' || needs.room.outputs.superseded == 'true' || needs.heavy-ci.outputs.deferred == 'true' || github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')))) }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     # contents and pull-requests read the pull request's head.
     permissions:
       contents: read
@@ -3666,6 +4084,74 @@ jobs:
           echo "typecheck:       ${{ needs.typecheck.result }}"
           [ "${{ needs.build-storybook.result }}" = "success" ] || exit 1
           [ "${{ needs.typecheck.result }}" = "success" ] || exit 1
+
+  # A pull request that removes public API or makes a prop required needs a [breaking]
+  # Changeset naming the package (scripts/release/changeset-coverage.mjs
+  # rule 4); check:changesets admits it only once main declares the next
+  # breaking version. It judges build-storybook's two API reports, against
+  # the merge base and against the latest release, and fails closed when
+  # either did not succeed or wrote no comparison. It is its own job,
+  # so its failure holds neither the analysis artifact nor the build join. An
+  # interaction check, and a documentation, records or tooling-only change,
+  # compare no API, so it skips.
+  breaking-changeset:
+    name: Breaking Changeset for removed or newly required API
+    needs: [admission, build-storybook]
+    if: github.event_name == 'pull_request' && !cancelled() && needs.admission.result == 'success' && needs.build-storybook.result == 'success' && needs.build-storybook.outputs.api_scope == 'true' && needs.build-storybook.outputs.interaction_check_base != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      # The merge commit and its first parent: the Changesets this pull
+      # request adds or edits are the difference between them.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          fetch-depth: 2
+
+      - name: Checkout (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          fetch-depth: 2
+
+      - name: Stop when the checkout failed twice
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
+
+      - name: Setup Node
+        uses: ./.github/actions/setup
+        with:
+          install: 'false'
+
+      # A missing artifact leaves api-changes.json missing, and the check
+      # below fails closed on that.
+      - name: Download analysis artifact
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: pr-analysis
+
+      - name: Require a [breaking] Changeset for removed or newly required API
+        timeout-minutes: 2
+        env:
+          MERGE_BASE: ${{ needs.build-storybook.outputs.merge_base }}
+          REPORT_OUTCOME: ${{ needs.build-storybook.outputs.api_report_outcome }}
+          RELEASED_OUTCOME: ${{ needs.build-storybook.outputs.api_released_outcome }}
+        run: |
+          node scripts/release/changeset-coverage.mjs api-delta \
+            --merge-base "$MERGE_BASE" --base HEAD^1 --head HEAD \
+            --changes api-changes.json --report-outcome "$REPORT_OUTCOME" \
+            --released-changes api-changes-released.json --released-outcome "$RELEASED_OUTCOME"
 
   # CI keeps Storybook's static artifact for visual, accessibility, and RTL
   # checks. Vercel independently hosts both human Storybook and Sandbox
@@ -4246,7 +4732,7 @@ jobs:
   pr-a11y:
     needs: [pr-a11y-guards, pr-a11y-plan, pr-a11y-specs, run-labels]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (always() && ((github.event_name == 'pull_request' && needs.run-labels.outputs.a11y == 'true') || (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check'))) }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -4411,7 +4897,7 @@ jobs:
     name: Accessibility spec-test contracts
     needs: [build-storybook, a11y-contracts-shard]
     if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '4-core-ubuntu' || 'ubuntu-latest' }}
     permissions: {}
     steps:
       - name: Require every contract shard
@@ -5881,7 +6367,7 @@ jobs:
 
       - name: Decide whether this part's inputs changed
         id: part
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         env:
           FULL_SUITE: ${{ steps.scope.outputs.full_suite }}
           TOUCHES: ${{ steps.scope.outputs.touches }}
@@ -5902,56 +6388,56 @@ jobs:
 
       - name: Check out the repository
         id: checkout_2
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Check out the repository (second try)
         id: checkout_2_again
-        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
-        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Per-author heavy-suite caps
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true'
         uses: ./.github/actions/heavy-caps
 
       # The daily heavy-run cap counts this step (spec:AST-030 FR16).
       - name: Heavy suite runs
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true'
         run: 'true'
 
       - uses: ./.github/actions/setup
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true'
       - name: Install Playwright
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true'
         run: npx playwright install chromium
 
       # The Build package's contracts: the packed consumer's dependencies, the
       # production CSS-layer cascade, and cross-package StyleX markers in a
       # real browser. `pnpm test:build` owns the list.
       - name: Run Build package contracts
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true' && matrix.part == 'contracts'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true' && matrix.part == 'contracts'
         run: pnpm test:build
 
       # The fixtures part: the vibe-tests canonical setup compositions and the
       # guest fixture contrast need a production browser render.
       - name: Verify canonical setup compositions
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true' && matrix.part == 'fixtures'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true' && matrix.part == 'fixtures'
         env:
           ASTRYX_CANONICAL_SETUP_BROWSER: '1'
         run: pnpm vitest run internal/vibe-tests/setup-test/setup-canonical.test.ts --project node --maxWorkers=1
 
       - name: Verify guest fixture contrast
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.part.outputs.run == 'true' && matrix.part == 'fixtures'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true' && matrix.part == 'fixtures'
         run: pnpm -F @astryxdesign/vibe-tests fixtures:contrast
 
   # The full visual plan first loads every Core story to learn which theming
@@ -6541,7 +7027,10 @@ jobs:
           api "contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF" 'Accept: application/vnd.github.raw' > .base-visual-config.json 2>/dev/null || rm -f .base-visual-config.json
           # Without the checkout the decision script is missing: the run is still the pull request's own incomplete run.
           if [ ! -f .github/scripts/visual-gate/blocking.mjs ]; then
-            enforced=$(jq -r '.prBlocksOwnChanges == true' .base-visual-config.json 2>/dev/null || echo false)
+            if ! enforced=$(node -e 'let c; try { c = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch { process.exit(1); } if (c === null || typeof c !== "object" || Array.isArray(c)) process.exit(1); process.stdout.write(String(c.prBlocksOwnChanges === true));' < .base-visual-config.json 2>/dev/null); then
+              enforced=false
+              echo "::warning title=Visual blocking state unreadable::Blocking state unreadable (curl/parse failed: the base's visual-gate.config.json could not be read); this run reports only."
+            fi
             echo "::error title=Visual run incomplete::pr-visual stopped before its visual check could run."
             printf 'blocks=%s\nreason=incomplete\n' "$enforced" >> "$GITHUB_OUTPUT"; exit 0
           fi
@@ -7112,7 +7601,7 @@ jobs:
   pr-rtl:
     needs: [pr-rtl-shard, pr-rtl-merge, run-labels]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (always() && !cancelled() && ((github.event_name == 'pull_request' && needs.run-labels.outputs.rtl == 'true') || (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check'))) }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -8039,7 +8528,7 @@ jobs:
   a11y-dependent-audits-plan:
     needs: [room, admission, heavy-ci, build-storybook]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -8142,7 +8631,7 @@ jobs:
 
   # Each leg runs its share of the plan at the head that built the Storybook.
   # A plan that owes no audit starts no leg. A plan that did not succeed
-  # starts one leg on a slim runner, which fails with an error that says to
+  # starts one leg, which fails with an error that says to
   # re-run. The `test` join reads the legs' result, so a failing audit blocks
   # the merge.
   pr-a11y-dependent-audits:
@@ -8151,7 +8640,7 @@ jobs:
       [room, admission, heavy-ci, a11y-dependent-audits-plan, build-storybook]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true' && (needs.a11y-dependent-audits-plan.result != 'success' || needs.a11y-dependent-audits-plan.outputs.count != '0'))) }}
     # An empty count (the plan skipped) compares as 0.
-    runs-on: ${{ needs.a11y-dependent-audits-plan.outputs.count >= matrix.leg && 'ubuntu-latest' || 'ubuntu-slim' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     # A first run plans at most three legs, or four when that runs every owed
     # audit; a later run at the same head may plan up to six to run them all.
@@ -8348,7 +8837,7 @@ jobs:
         release-swizzle-proof,
       ]
     if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '4-core-ubuntu' || 'ubuntu-latest' }}
     permissions:
       contents: read
     steps:

@@ -191,7 +191,7 @@ export default function InvoicePreviewSplit() {
         {
           name: 'snaps',
           type: 'number[]',
-          description: 'Pixel values to snap to during resize.',
+          description: 'Pixel sizes the region rests at. defaultSize, a restored size, a drag\'s release, a key step and resize() settle on the nearest snap; a snap beyond minSize or maxSize counts as that bound. So defaultSize 250 with snaps [200, 400] renders at 200. A drag moves from snap to snap, except after it catches a pane that is sliding shut: then the edge follows the pointer to the next snap.',
         },
         {
           name: 'shrinkOrder',
@@ -383,7 +383,7 @@ export const docsDense = {
           'live maximum: pixels, exact N%, or percent(value, {min: pixel(value)}) / percent(value, {max: pixel(value)})',
         collapsible: 'region can collapse to size 0?',
         collapsedSize: 'px threshold under which a lift or key step collapses',
-        snaps: 'px values to snap to during resize',
+        snaps: 'px sizes the region rests at; defaultSize, a restored size, a drag\'s release, key steps and resize() settle on the nearest snap (one beyond min/max counts as that bound); a drag moves snap to snap, except after it catches a closing pane, when the edge follows the pointer to the next snap',
         shrinkOrder: 'cascade priority: lower number shrinks first',
         autoSaveId: 'key for persisting sizes + collapse state to localStorage',
         containerRef: 'element a percentage is a share of; omitted = viewport',

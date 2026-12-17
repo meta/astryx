@@ -129,7 +129,7 @@ canary staging, so new components there are expected and never gate.
 **Safe spaces** (never gate): `sandbox`, `storybook`, `lab`.
 **Design spaces** (advisory, not blocking): `themes`, `templates`, `docsite`.
 **React Native lab** (`packages/react-native/`, `packages/react-native-expo/`;
-canary-only, like `lab`): engineering owners self-serve, and a lab-only pull
+canary-only, like `lab`, in lab status under `spec:AST-112` FR14): engineering owners self-serve, and a lab-only pull
 request of theirs needs no owner decision (`architecture:knowledge-contracts`
 DEC-25). Every other author's change there is high-risk, and only an
 engineering owner's approval clears it; the review app's approval does not.
@@ -149,6 +149,8 @@ internal contributors' PRs. Owners still self-serve their own domain.
      other bot, outside React Native lab? → status success, exempt, stop
      resolve author bucket (DESIGNOWNERS → ENGOWNERS → contributor)
      detect high-risk / design from changed paths (lab filtered out)
+       (over GitHub's 3,000-file list limit, the paths come from a diff of
+        fetched git objects; nothing is checked out)
      read reviews → codeApproved / designApproved
        (code: ENGOWNER approval, or REVIEW_APP's latest exact-head
         verdict approving when the author has write/admin permission,

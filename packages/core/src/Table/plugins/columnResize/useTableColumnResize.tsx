@@ -188,16 +188,13 @@ function computeColumnWidths(drag: DragState, delta: number): number[] {
     const neighbor = snapshots[neighborIndex];
     const self = snapshots[resizeIndex];
 
-    // Clamp: neighbor can't go below its min
     const maxDelta = neighbor.initialWidth - neighbor.minWidth;
-    // Clamp: self can't go below its min
     const minDelta = self.minWidth - self.initialWidth;
     const clampedDelta = Math.max(minDelta, Math.min(delta, maxDelta));
 
     widths[neighborIndex] = neighbor.initialWidth - clampedDelta;
     widths[resizeIndex] = self.initialWidth + clampedDelta;
   } else {
-    // Direct resize: clamp to min/max
     const self = snapshots[resizeIndex];
     const newWidth = Math.min(
       self.maxWidth,
@@ -357,6 +354,70 @@ const headerCellRelative = stylex.create({
 // Drag State (ref-based, not React state — avoids re-renders during drag)
 // =============================================================================
 
+type InlineSizes = readonly [width: string, minWidth: string, maxWidth: string];
+
+function readInlineSizes(th: HTMLTableCellElement): InlineSizes {
+  return [th.style.width, th.style.minWidth, th.style.maxWidth];
+}
+
+function setInlineSizes(th: HTMLTableCellElement, sizes: InlineSizes) {
+  th.style.width = sizes[0];
+  th.style.minWidth = sizes[1];
+  th.style.maxWidth = sizes[2];
+}
+
+/**
+ * A header cell's sizes during a pointer drag. The drag writes each size as
+ * `calc(<n>px)`, so another write during the drag of the same pixels still
+ * differs from the drag's own write.
+ */
+interface HeldCell {
+  th: HTMLTableCellElement;
+  /** The sizes before the drag, with any value another writer set during it. */
+  restore: InlineSizes;
+  /** The drag's last write, or `null` before its first write. */
+  written: InlineSizes | null;
+}
+
+/**
+ * The sizes to give back on a cancel. A size another writer set during the
+ * drag stays.
+ */
+function restoredSizes(cell: HeldCell): InlineSizes {
+  const written = cell.written;
+  if (written == null) {
+    return cell.restore;
+  }
+  const current = readInlineSizes(cell.th);
+  return [
+    current[0] === written[0] ? cell.restore[0] : current[0],
+    current[1] === written[1] ? cell.restore[1] : current[1],
+    current[2] === written[2] ? cell.restore[2] : current[2],
+  ];
+}
+
+function holdCellWidth(cell: HeldCell, px: string) {
+  cell.restore = restoredSizes(cell);
+  const marked = `calc(${px})`;
+  setInlineSizes(cell.th, [marked, marked, marked]);
+  cell.written = readInlineSizes(cell.th);
+}
+
+/** Leaves the drag's last sizes on the cell as plain pixels. */
+function releaseCell(cell: HeldCell) {
+  const written = cell.written;
+  if (written == null) {
+    return;
+  }
+  const current = readInlineSizes(cell.th);
+  const plain = (size: string) => size.replace(/^calc\((.*)\)$/, '$1');
+  setInlineSizes(cell.th, [
+    current[0] === written[0] ? plain(current[0]) : current[0],
+    current[1] === written[1] ? plain(current[1]) : current[1],
+    current[2] === written[2] ? plain(current[2]) : current[2],
+  ]);
+}
+
 interface ColumnSnapshot {
   key: string;
   th: HTMLTableCellElement;
@@ -512,7 +573,6 @@ function ResizeHandle({
         });
       }
 
-      // Find our column and neighbor in the snapshots by key
       const resizeIndex = snapshots.findIndex(s => s.key === columnKey);
       let neighborIdx: number | null = null;
       if (neighborKey) {
@@ -537,16 +597,16 @@ function ResizeHandle({
       handle.style.setProperty('--indicator-width', '2px');
 
       // Apply initial snapshot widths to ALL columns (freezes layout)
+      const held: HeldCell[] = snapshots.map(s => ({
+        th: s.th,
+        restore: readInlineSizes(s.th),
+        written: null,
+      }));
       const initialWidths = computeColumnWidths(drag, 0);
-      snapshots.forEach((s, i) => {
-        const px = `${initialWidths[i]}px`;
-        s.th.style.width = px;
-        s.th.style.minWidth = px;
-        s.th.style.maxWidth = px;
+      held.forEach((cell, i) => {
+        holdCellWidth(cell, `${initialWidths[i]}px`);
       });
       setTableDragging(true);
-
-      // --- Window-level listeners ---
 
       function onMove(ev: PointerEvent) {
         const d = dragStateRef.current;
@@ -559,11 +619,8 @@ function ResizeHandle({
           getRTLMultiplier(d.snapshots[d.resizeIndex].th);
         const widths = computeColumnWidths(d, rawDelta);
 
-        d.snapshots.forEach((s, i) => {
-          const px = `${widths[i]}px`;
-          s.th.style.width = px;
-          s.th.style.minWidth = px;
-          s.th.style.maxWidth = px;
+        held.forEach((cell, i) => {
+          holdCellWidth(cell, `${widths[i]}px`);
         });
       }
 
@@ -600,6 +657,9 @@ function ResizeHandle({
         // between clearing and React re-rendering with the new columnWidths.
         // The plugin's transformHeaderCell will set the same pixel values on
         // the next render, seamlessly replacing these inline styles.
+        for (const cell of held) {
+          releaseCell(cell);
+        }
 
         if (Object.keys(updates).length > 0) {
           configRef.current.onColumnResizeEnd?.(updates);
@@ -620,12 +680,11 @@ function ResizeHandle({
         dragStateRef.current = null;
         setTableDragging(false);
 
-        // Restore to pre-drag state by clearing all inline styles
-        d.snapshots.forEach(s => {
-          s.th.style.width = '';
-          s.th.style.minWidth = '';
-          s.th.style.maxWidth = '';
-        });
+        // Clearing the sizes would also drop the declared widths and floors
+        // that Table wrote, so each cell gets back the sizes it had.
+        for (const cell of held) {
+          setInlineSizes(cell.th, restoredSizes(cell));
+        }
       }
 
       function cleanup() {
@@ -716,7 +775,6 @@ function ResizeHandle({
 
       const widths = computeColumnWidths(drag, delta);
 
-      // Apply computed widths to DOM
       snapshots.forEach((s, i) => {
         const px = `${widths[i]}px`;
         s.th.style.width = px;
@@ -1057,14 +1115,12 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
         props: HeaderCellRenderProps,
         column: TableColumn<T>,
       ): HeaderCellRenderProps {
-        // Skip columns that opt out of resizing
         if (column.resizable === false) {
           return props;
         }
 
         const overrideWidth = columnWidths?.[column.key];
 
-        // Derive per-column min width from the column's own width config
         const effectiveMinWidth = resolveColumnMinWidth(
           column.width,
           globalMinWidth,

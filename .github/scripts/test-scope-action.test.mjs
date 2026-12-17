@@ -184,6 +184,7 @@ describe('per-job scope step', () => {
         'lab_only',
         'lab_specs_path',
         'release_bump',
+        'rn_only',
         'spec_only',
         'times_only',
         'tooling_only',
@@ -384,6 +385,29 @@ describe('per-job scope step', () => {
       ),
     });
     expect(mixed.outputs).toMatchObject({lab_only: 'false', applies: 'true'});
+  });
+
+  it('does not apply on the React Native-only lane, and still says what the change touches', async () => {
+    const {outputs} = await decide({
+      files: changed(
+        'packages/react-native/platform/ios/controls/AstryxButtonView.mm',
+        '.changeset/rn-button.md',
+      ),
+      inputs: {paths: '^packages/react-native/platform/ios/'},
+    });
+    expect(outputs).toMatchObject({
+      rn_only: 'true',
+      lab_only: 'false',
+      applies: 'false',
+      touches: 'true',
+    });
+    const mixed = await decide({
+      files: changed(
+        'packages/react-native/src/Button/Button.tsx',
+        'packages/core/src/Button/Button.tsx',
+      ),
+    });
+    expect(mixed.outputs).toMatchObject({rn_only: 'false', applies: 'true'});
   });
 
   it('still runs a changed interaction spec on the Lab-only lane, alone (spec:AST-030 FR26)', async () => {

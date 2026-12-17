@@ -34,7 +34,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Rank the content in each region, then pick the weakest container that groups it. Type hierarchy and Card or rows cover each step; these rules hold for all of them.',
+          text: 'Rank the content in each region, then pick the weakest container that groups it. Type hierarchy and `Card` or rows cover each step; these rules hold for all of them.',
         },
         {
           type: 'list',
@@ -42,8 +42,8 @@ export const docs = {
           items: [
             'One lead per region; rank with weight and color; one primary action',
             'Leave body copy at its defaults; demote by weight and color, not size',
-            'Default to Section; use the weakest container that reads as a group',
-            'Render collections as rows (Table or List), edge-to-edge with dividers',
+            'Default to `Section`; use the weakest container that reads as a group',
+            'Render collections as rows (`Table` or `List`), edge-to-edge with dividers',
           ],
         },
         {
@@ -52,11 +52,11 @@ export const docs = {
           items: [
             'Grey and shrink body copy, so a whole region reads as secondary metadata',
             'The disabled color for content; it fails contrast and is for disabled controls',
-            'Card soup: each record wrapped in its own Card instead of rendered as rows',
+            '`Card` soup: each record wrapped in its own `Card` instead of rendered as rows',
             'Cards inside Cards, or full-width Cards stacked as page structure',
-            'Flexbox soup: nested ad-hoc flexboxes instead of Grid, Layout, Section, or FormLayout',
+            'Flexbox soup: nested ad-hoc flexboxes instead of `Grid`, `Layout`, `Section`, or `FormLayout`',
             'Two competing primary actions in one region',
-            'Badge as decoration; use StatusDot or Token for status and metadata',
+            '`Badge` as decoration; use `StatusDot` or `Token` for status and metadata',
           ],
         },
       ],
@@ -73,10 +73,10 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            'Body, the default: plain Text with no type, color, or size prop',
-            'Lead: Heading at the level matching page depth, or body Text at a heavier weight',
+            'Body, the default: plain `Text` with no type, color, or size prop',
+            'Lead: `Heading` at the level matching page depth, or body `Text` at a heavier weight',
             'Support: step to the secondary color, not to a smaller size',
-            'Metadata: the supporting type, or a StatusDot or Token instead of prose',
+            'Metadata: the supporting type, or a `StatusDot` or `Token` instead of prose',
           ],
         },
         {
@@ -113,9 +113,9 @@ export const docs = {
           style: 'ordered',
           items: [
             'spacing and gap: related items inside one group. The default rhythm',
-            'Divider: peers in a dense list or toolbar, or fencing a header from a scrollable body',
-            'Section: the default page-structure unit, related content under a heading. No border',
-            'Card: a self-contained widget (KPI tile, chart, gallery entry), or a hard boundary around critical content',
+            '`Divider`: peers in a dense list or toolbar, or fencing a header from a scrollable body',
+            '`Section`: the default page-structure unit, related content under a heading. No border',
+            '`Card`: a self-contained widget (KPI tile, chart, gallery entry), or a hard boundary around critical content',
           ],
         },
         {
@@ -132,7 +132,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Decision test: records render as rows, Table for columnar and List for single-line; a self-contained widget or hard boundary is a Card; everything else is a Section.',
+          text: 'Decision test: records render as rows, `Table` for columnar and `List` for single-line; a self-contained widget or hard boundary is a `Card`; everything else is a `Section`.',
         },
       ],
     },

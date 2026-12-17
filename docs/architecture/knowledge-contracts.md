@@ -1498,7 +1498,9 @@ gate; the review app's approval does not, since DEC-11 applies outside React
 Native lab. For a write-access author, the review app's approval does not start
 its heavy suites either, since they follow the review gate (`spec:AST-030`
 FR20); a maintainer-admitted fork keeps FR20's route, which starts the suites
-only and clears no gate.
+only and clears no gate. A React Native-only pull request (`spec:AST-030`
+FR33) defers nothing, so its React Native jobs run on every push that may run
+CI, whoever the author is; only its merge waits for the review gate.
 
 A current record that any of these pull requests changes still takes an
 engineering owner's `/approve-spec` at the head (DEC-14). The pull request that
