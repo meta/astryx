@@ -213,8 +213,8 @@ shared icon names under FR17.
   - The platform derives from the shared contracts: a private workspace
     package in this repository, `packages/contracts`, never published
     (DEC-19). Core's types and React Native's types build them in; the Swift
-    and Kotlin generated from them are committed, and a CI check fails when
-    they drift. No published package depends on the contracts package, and
+    and Kotlin generated from them are built at install, build, and pack time
+    and are never committed (`spec:AST-149` FR3, FR4). No published package depends on the contracts package, and
     web pages gain 0 bytes from it. `@astryxdesign/native` is deprecated: the
     shared contracts replace it (DEC-19).
 
@@ -830,8 +830,9 @@ and Astryx specs, releases and docs don't require them.
 Each package stays self-contained while every platform derives from one
 contract. The contracts are a private workspace package, `packages/contracts`,
 never published: Core's and React Native's types build them in, and the
-generated Swift and Kotlin are committed with a CI drift check, so no published
-package depends on it and web pages gain 0 bytes. `@astryxdesign/native` is
+generated Swift and Kotlin are built at install, build, and pack time and never
+committed (`spec:AST-149/DEC-1`), so no published package depends on it and web
+pages gain 0 bytes. `@astryxdesign/native` is
 deprecated, since the shared contracts replace it.
 
 ### DEC-20 — NavigationStack starts in the React Native lab
