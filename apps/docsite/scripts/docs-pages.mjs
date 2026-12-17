@@ -295,65 +295,28 @@ export function withoutResolvedTokens(sections) {
   }));
 }
 
-// Some visualization links lead to a tab or section of a guide. Map those
-// destinations here so the authored docs can keep using CLI doc identities.
-const VISUALIZATION_GUIDE_HREFS = new Map(
+/**
+ * Pages whose sections sit on tabs. A section belongs to the tab its id
+ * starts with (`guidelines-…`, `tokens-…`); any other to Implementation.
+ */
+const TABBED_VISUALIZATION_PAGES = new Set([
+  'visualization-chart-styling',
+  'visualization-layout-and-interactions',
+]);
+
+/**
+ * Labels whose link opens a part of the named section more precisely than
+ * the section itself: a heading or a live example inside it. The authored
+ * link names the section, so the CLI opens that section and the site opens
+ * this anchor inside it.
+ */
+const VISUALIZATION_LABEL_ANCHORS = new Map(
   Object.entries({
-    'Chart types': '/docs/visualization-chart-types',
-    'Layout & interactions': '/docs/visualization-layout-and-interactions',
-    Styling: '/docs/visualization-chart-styling',
-    Accessibility: '/docs/visualization-accessibility',
-    'Bar chart': '/docs/visualization-chart-types#bar-charts',
-    'Diverging bar chart':
-      '/docs/visualization-chart-types#example-diverging-bar-chart',
-    'Stacked bar chart':
-      '/docs/visualization-chart-types#bar-charts-stacked-bar-chart',
-    'Grouped bar chart':
-      '/docs/visualization-chart-types#bar-charts-grouped-bar-chart',
-    'Line chart': '/docs/visualization-chart-types#line-charts',
-    'Stacked area chart':
-      '/docs/visualization-chart-types#example-stacked-area-chart',
-    'Scatter chart': '/docs/visualization-chart-types#scatter-charts',
-    'Scatter chart with points spread sideways':
-      '/docs/visualization-chart-types#example-distribution-chart',
-    'A confidence band around a line or error bars on bars or points':
-      '/docs/visualization-chart-types#combining-marks-annotations',
-    'A reference line or reference range':
-      '/docs/visualization-chart-types#combining-marks-annotations',
-    'Bars and a line on one y scale':
-      '/docs/visualization-chart-types#combining-marks-bars-and-lines-on-one-y-scale',
-    'Two aligned charts that share the x-axis':
-      '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
-    'Streaming line chart':
-      '/docs/visualization-layout-and-interactions?tab=guidelines#states-live-and-updating-data',
-    'assign colors that stay consistent':
-      '/docs/visualization-chart-styling?tab=implementation#assign-colors-to-series',
-    'how to provide a text alternative':
-      '/docs/visualization-accessibility#data-table-and-text-alternative',
-    'axis and gridline styling guidance':
-      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-axes-and-gridlines',
-    'make room for labels':
-      '/docs/visualization-layout-and-interactions?tab=guidelines#layout-responsiveness-labels-and-available-space',
-    'how to style reference marks':
-      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks',
-    'how to use sequential colors':
-      '/docs/visualization-chart-styling?tab=guidelines#color-sets-sequential',
-    'legend styling guidance':
-      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-legends',
-    'hover styling guidance':
-      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-tooltips',
-    'how to style and label reference marks':
-      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks',
-    'bar styling guidance':
-      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks',
-    'area styling guidance':
-      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks',
-    'align two charts on the same x-axis':
-      '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
-    'How many series': '/docs/visualization#how-many-series',
-    'Name and describe the chart':
-      '/docs/visualization#name-and-describe-the-chart',
-    'annotation types': '/docs/visualization#annotations',
+    'Stacked bar chart': 'bar-charts-stacked-bar-chart',
+    'Grouped bar chart': 'bar-charts-grouped-bar-chart',
+    'Diverging bar chart': 'bar-charts-diverging-bar-chart',
+    'Stacked area chart': 'example-stacked-area-chart',
+    'Scatter chart with points spread sideways': 'example-distribution-chart',
   }),
 );
 
@@ -382,15 +345,81 @@ const VISUALIZATION_LINK_LABELS = new Map([
     'visualization/accessibility/chart-motion-and-display-modes',
     'Motion and display modes',
   ],
+  ['tokens/tokens-data', 'Data Visualization Tokens'],
+  ['author-a-theme', 'Custom themes'],
+  ['styling-overview', 'Styling overview'],
+  ['styling-libraries/non-css-processing', 'Non-CSS Processing'],
 ]);
 
 /**
- * Project resolved cross-references to the site's current page and tab.
+ * Where a section of a guide opens on the site: the page that holds the
+ * guide, its tab, and the anchor of the named section, or of the named
+ * heading inside it, as the page's outline builds them.
+ * @param {string} route the guide's docs route
+ * @param {string} title the section's title, as the CLI opens it
+ * @param {string | null} heading a heading inside that section
+ * @param {Record<string, string>} redirects
+ * @param {Array<{topic: string, sections: any[]}>} pages
+ * @returns {string}
+ * @throws when the guide has no page, or no such section or heading: a
+ *   renamed section fails the build instead of dropping its link
+ */
+export function visualizationSectionHref(
+  route,
+  title,
+  heading,
+  redirects,
+  pages,
+) {
+  const slug = routeSlug(route);
+  const [pathAndTab, firstAnchor] = (redirects[slug] ?? `/docs/${slug}`).split(
+    '#',
+  );
+  const pagePath = pathAndTab.split('?')[0];
+  const page = pages.find(each => `/docs/${each.topic}` === pagePath);
+  const where = `"${title}"${heading ? ` > "${heading}"` : ''} in ${route}`;
+  if (!page) throw new Error(`docs: no page holds ${where}.`);
+  const anchors = outlineAnchors(page.sections);
+  const from = firstAnchor
+    ? (anchors.find(each => each.block === null && each.id === firstAnchor)
+        ?.section ?? 0)
+    : 0;
+  const index = page.sections.findIndex(
+    (section, at) => at >= from && section.title === title,
+  );
+  const block = heading
+    ? (page.sections[index]?.content ?? []).findIndex(
+        each => each?.type === 'heading' && each.text === heading,
+      )
+    : null;
+  const id = anchors.find(
+    each => each.section === index && each.block === block,
+  )?.id;
+  if (index < 0 || block === -1 || !id) {
+    throw new Error(`docs: /docs/${page.topic} has no section ${where}.`);
+  }
+  const sectionId = page.sections[index].id ?? '';
+  const tab = TABBED_VISUALIZATION_PAGES.has(page.topic)
+    ? (['guidelines', 'tokens'].find(each =>
+        sectionId.startsWith(`${each}-`),
+      ) ?? 'implementation')
+    : null;
+  return `${pagePath}${tab ? `?tab=${tab}` : ''}#${id}`;
+}
+
+/**
+ * Project resolved cross-references to the site's current page and tab. The
+ * CLI prints a link as the command that opens its guide, after the section it
+ * names: `**Label** (see "Section" in `astryx docs <route>`)`, or
+ * `"Heading" under "Section" in `…``. The site links the label, or the section
+ * or heading name, to that section's anchor on the page that holds the guide.
  * @param {string} text
  * @param {Record<string, string>} redirects
  * @param {Set<string>} pageSlugs
+ * @param {Array<{topic: string, sections: any[]}>} [pages] the pages that
+ *   hold the guides, to find a named section on
  */
-export function visualizationPageLinks(text, redirects, pageSlugs) {
+export function visualizationPageLinks(text, redirects, pageSlugs, pages = []) {
   /** @param {string} route */
   const target = route => {
     const slug = routeSlug(route);
@@ -402,22 +431,38 @@ export function visualizationPageLinks(text, redirects, pageSlugs) {
     }
     return href;
   };
-  const command =
-    '(?:astryx|npx @astryxdesign/cli) docs (visualization(?:/[\\w-]+)*)';
+  /**
+   * @param {string} route
+   * @param {string | undefined} first the section, or the heading when
+   *   `under` names the section
+   * @param {string | undefined} under
+   */
+  const sectionHref = (route, first, under) =>
+    under
+      ? visualizationSectionHref(route, under, first, redirects, pages)
+      : visualizationSectionHref(route, first, null, redirects, pages);
+  const command = '(?:astryx|npx @astryxdesign/cli) docs ([\\w/-]+)';
+  const named = '"([^"]+)"(?: under "([^"]+)")? in ';
   return text
     .replace(
-      new RegExp('\\*\\*([^*]+)\\*\\* \\(see `' + command + '`\\)', 'g'),
-      (match, label, route) => {
-        const href = VISUALIZATION_GUIDE_HREFS.get(label) ?? target(route);
-        return href ? `[${label}](${href})` : match;
+      new RegExp(
+        '\\*\\*([^*]+)\\*\\* \\(see (?:' + named + ')?`' + command + '`\\)',
+        'g',
+      ),
+      (match, label, first, under, route) => {
+        if (first == null) {
+          const href = target(route);
+          return href ? `[${label}](${href})` : match;
+        }
+        const href = sectionHref(route, first, under);
+        const anchor = VISUALIZATION_LABEL_ANCHORS.get(label);
+        return `[${label}](${anchor ? href.replace(/#.*$/, `#${anchor}`) : href})`;
       },
     )
     .replace(
-      new RegExp('the text spacing values in `' + command + '`', 'g'),
-      (match, route) =>
-        route === 'visualization/accessibility/chart-motion-and-display-modes'
-          ? 'the text spacing values in [Zoom, reflow, and text settings](/docs/visualization-accessibility#zoom-reflow-and-text-settings)'
-          : match,
+      new RegExp(named + '`' + command + '`', 'g'),
+      (_match, first, under, route) =>
+        `[${first}](${sectionHref(route, first, under)})`,
     )
     .replace(new RegExp('`' + command + '`', 'g'), (match, route) => {
       const href = target(route);
@@ -426,7 +471,6 @@ export function visualizationPageLinks(text, redirects, pageSlugs) {
     });
 }
 
-const STYLING_GUIDELINES = '/docs/visualization-chart-styling?tab=guidelines';
 const STYLING_IMPLEMENTATION =
   '/docs/visualization-chart-styling?tab=implementation';
 
@@ -446,35 +490,13 @@ const RENDERER_SECTION_LINKS = new Map([
   ],
 ]);
 
-/** Link the section names the CLI describes in prose without web routes.
+/**
+ * Link the color-set names the Styling guide writes beside its token
+ * reference links, and the multi-hue ramp to its own table.
  * @param {string} text
  */
 export function visualizationStylingLinks(text) {
   return text
-    .replaceAll(
-      '`tokens-data`',
-      '[Data Visualization Tokens](/docs/tokens#data-visualization-tokens)',
-    )
-    .replaceAll(
-      '`styling-overview`',
-      '[Styling overview](/docs/styling-overview)',
-    )
-    .replaceAll(
-      '`non-css-processing`',
-      '[Non-CSS Processing](/docs/styling-libraries#non-css-processing)',
-    )
-    .replaceAll(
-      '`author-a-theme`',
-      '[Custom themes](/docs/theme#custom-themes)',
-    )
-    .replaceAll(
-      '`data-colors-in-renderers`',
-      `[Renderer color setup](${STYLING_IMPLEMENTATION}#choose-how-your-chart-renderer-reads-data-colors)`,
-    )
-    .replace(
-      'the Style a Recharts chart with theme tokens example',
-      `the [Build a themed Recharts bar chart example](${STYLING_IMPLEMENTATION}#style-a-recharts-chart-with-theme-tokens-build-a-themed-recharts-bar-chart)`,
-    )
     .replace(
       /\b(categorical|sequential|diverging) colors: \[\w+ colors\]\((\/docs\/visualization-chart-styling\?tab=tokens#\1)\)/g,
       '[$1 colors]($2)',
@@ -482,42 +504,6 @@ export function visualizationStylingLinks(text) {
     .replace(
       'yellow–orange–red multi-hue ramp in [Sequential colors](/docs/visualization-chart-styling?tab=tokens#sequential)',
       '[yellow–orange–red multi-hue ramp](/docs/visualization-chart-styling?tab=tokens#sequential-yellow-orange-red)',
-    )
-    .replaceAll(
-      'Use your own colors, in this guide,',
-      `[Use your own colors](${STYLING_IMPLEMENTATION}#use-your-own-colors)`,
-    )
-    .replaceAll(
-      'Assign colors to numeric ranges, in this guide',
-      `[Assign colors to numeric ranges](${STYLING_IMPLEMENTATION}#assign-colors-to-numeric-ranges)`,
-    )
-    .replaceAll(
-      'Typography, under Chart styling',
-      `[Typography](${STYLING_GUIDELINES}#chart-styling-typography)`,
-    )
-    .replaceAll(
-      'Corner radius limits, under Chart styling',
-      `[Corner radius limits](${STYLING_GUIDELINES}#chart-styling-corner-radius-limits)`,
-    )
-    .replaceAll(
-      'Style a Recharts chart with theme tokens, in this guide,',
-      `[Style a Recharts chart with theme tokens](${STYLING_IMPLEMENTATION}#style-a-recharts-chart-with-theme-tokens)`,
-    )
-    .replaceAll(
-      'Chart styling, in this guide:',
-      `[Chart styling](${STYLING_GUIDELINES}#chart-styling):`,
-    )
-    .replace(
-      'See Color sets and Chart styling in [Styling](/docs/visualization-chart-styling#use-theme-colors-in-charts)',
-      `See [Color sets](${STYLING_GUIDELINES}#color-sets) and [Chart styling](${STYLING_GUIDELINES}#chart-styling)`,
-    )
-    .replace(
-      'in the renderer guide.',
-      `in [Give configuration-driven renderers resolved colors](${STYLING_IMPLEMENTATION}#give-configuration-driven-renderers-resolved-colors).`,
-    )
-    .replace(
-      'Data content in [Layout & interactions](/docs/visualization-layout-and-interactions#layout-responsiveness)',
-      '[Data content](/docs/visualization-layout-and-interactions?tab=guidelines#data-content) in Layout & interactions',
     );
 }
 

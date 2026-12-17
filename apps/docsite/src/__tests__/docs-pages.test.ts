@@ -487,13 +487,6 @@ describe('visualization guide links', () => {
     ).toBe(`[Token reference](${host}) shows the colors.`);
     expect(
       visualizationPageLinks(
-        '**Line chart** (see `astryx docs visualization/chart-types/common-chart-types`)',
-        redirects,
-        pages,
-      ),
-    ).toBe('[Line chart](/docs/visualization-chart-types#line-charts)');
-    expect(
-      visualizationPageLinks(
         '`astryx docs visualization/references --full`',
         redirects,
         pages,
@@ -501,11 +494,104 @@ describe('visualization guide links', () => {
     ).toBe('`astryx docs visualization/references --full`');
   });
 
+  // Two guides on one tabbed page and one guide on a page of its own, as
+  // namespacePage lays them out: each guide's slug redirects to its start.
+  const guidePages = [
+    {
+      topic: 'visualization-chart-styling',
+      sections: [
+        {id: 'choose-a-path', title: 'Overview', content: []},
+        {
+          id: 'guidelines-chart-styling',
+          title: 'Chart styling',
+          content: [
+            {type: 'heading', text: 'Chart marks'},
+            {type: 'heading', text: 'Annotations'},
+          ],
+        },
+        {id: 'implementation-overview', title: 'Overview', content: []},
+      ],
+    },
+    {
+      topic: 'visualization-chart-types',
+      sections: [
+        {id: 'bar-charts', title: 'Bar charts', content: []},
+        {id: 'line-charts', title: 'Line charts', content: []},
+      ],
+    },
+  ];
+  const guideRedirects = {
+    'visualization-chart-styling-data-colors-in-renderers':
+      '/docs/visualization-chart-styling#overview',
+    'visualization-chart-styling-chart-color-guidance':
+      '/docs/visualization-chart-styling#chart-styling',
+    'visualization-chart-types-common-chart-types':
+      '/docs/visualization-chart-types#bar-charts',
+  };
+  const linkOf = (text: string) =>
+    visualizationPageLinks(
+      text,
+      guideRedirects,
+      new Set(guidePages.map(page => page.topic)),
+      guidePages,
+    );
+
+  it('opens the section or heading a link names, on the page and tab that hold its guide', () => {
+    expect(
+      linkOf(
+        '**Line chart** (see "Line charts" in `astryx docs visualization/chart-types/common-chart-types`)',
+      ),
+    ).toBe('[Line chart](/docs/visualization-chart-types#line-charts)');
+    expect(
+      linkOf(
+        'See **how to style reference marks** (see "Annotations" under "Chart styling" in `astryx docs visualization/chart-styling/chart-color-guidance`).',
+      ),
+    ).toBe(
+      'See [how to style reference marks](/docs/visualization-chart-styling?tab=guidelines#chart-styling-annotations).',
+    );
+    // A section named without a label links its own name. The guide's
+    // "Overview" is the one after its start, not the page's first.
+    expect(
+      linkOf(
+        'See "Overview" in `astryx docs visualization/chart-styling/chart-color-guidance`.',
+      ),
+    ).toBe(
+      'See [Overview](/docs/visualization-chart-styling?tab=implementation#overview-2).',
+    );
+    // A label that names a part of the section opens that part.
+    expect(
+      linkOf(
+        '**Stacked bar chart** (see "Bar charts" in `astryx docs visualization/chart-types/common-chart-types`)',
+      ),
+    ).toBe(
+      '[Stacked bar chart](/docs/visualization-chart-types#bar-charts-stacked-bar-chart)',
+    );
+    // A link that names no section opens the guide's start.
+    expect(
+      linkOf(
+        '**Bar chart** (see `astryx docs visualization/chart-types/common-chart-types`)',
+      ),
+    ).toBe('[Bar chart](/docs/visualization-chart-types#bar-charts)');
+  });
+
+  it('fails the build on a link to a section or heading that does not exist', () => {
+    expect(() =>
+      linkOf(
+        '**Line chart** (see "Line graphs" in `astryx docs visualization/chart-types/common-chart-types`)',
+      ),
+    ).toThrow('has no section "Line graphs"');
+    expect(() =>
+      linkOf(
+        'See "Tooltips" under "Chart styling" in `astryx docs visualization/chart-styling/chart-color-guidance`.',
+      ),
+    ).toThrow('"Chart styling" > "Tooltips"');
+  });
+
   it('links audited references to precise destinations and leaves renderer headings unchanged', () => {
     const bySlug = (slug: string) =>
       docTopics.find(page => page.topic === slug);
     expect(JSON.stringify(bySlug('visualization')?.sections)).toContain(
-      '[Two aligned charts that share the x-axis](/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts)',
+      '[Two aligned charts that share the x-axis](/docs/visualization-layout-and-interactions?tab=guidelines#layout-responsiveness-related-charts)',
     );
     expect(
       JSON.stringify(bySlug('visualization-accessibility')?.sections),

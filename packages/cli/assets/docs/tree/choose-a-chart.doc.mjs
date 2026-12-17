@@ -62,59 +62,59 @@ export const docs = {
           rows: [
             [
               'Compare values across a few categories',
-              '**Bar chart** (see {@link generic:common-chart-types})',
+              '**Bar chart** (see "Bar charts" in {@link generic:common-chart-types})',
             ],
             [
               'A part-to-whole split across categories',
-              '**Stacked bar chart** (see {@link generic:common-chart-types}), with few segments',
+              '**Stacked bar chart** (see "Bar charts" in {@link generic:common-chart-types}), with few segments',
             ],
             [
               'Compare sub-groups within each category',
-              '**Grouped bar chart** (see {@link generic:common-chart-types})',
+              '**Grouped bar chart** (see "Bar charts" in {@link generic:common-chart-types})',
             ],
             [
               'Values on both sides of zero',
-              '**Diverging bar chart** (see {@link generic:common-chart-types})',
+              '**Diverging bar chart** (see "Bar charts" in {@link generic:common-chart-types})',
             ],
             [
               'A trend over time or another ordered x',
-              '**Line chart** (see {@link generic:common-chart-types})',
+              '**Line chart** (see "Line charts" in {@link generic:common-chart-types})',
             ],
             [
               'Cumulative or stacked volume over time',
-              '**Stacked area chart** (see {@link generic:common-chart-types})',
+              '**Stacked area chart** (see "Area charts" in {@link generic:common-chart-types})',
             ],
             [
               'The relationship between two measures',
-              '**Scatter chart** (see {@link generic:common-chart-types})',
+              '**Scatter chart** (see "Scatter charts" in {@link generic:common-chart-types})',
             ],
             [
               'The distribution of one measure within categories',
-              '**Scatter chart with points spread sideways** (see {@link generic:common-chart-types}) within each category',
+              '**Scatter chart with points spread sideways** (see "Scatter charts" in {@link generic:common-chart-types}) within each category',
             ],
             [
               'Uncertainty around values',
-              '**A confidence band around a line or error bars on bars or points** (see {@link generic:common-chart-types})',
+              '**A confidence band around a line or error bars on bars or points** (see "Annotations" under "Combining marks" in {@link generic:common-chart-types})',
             ],
             [
               'A target or threshold',
-              '**A reference line or reference range** (see {@link generic:common-chart-types})',
+              '**A reference line or reference range** (see "Annotations" under "Combining marks" in {@link generic:common-chart-types})',
             ],
             [
               'Two measures with the same unit',
-              '**Bars and a line on one y scale** (see {@link generic:common-chart-types})',
+              '**Bars and a line on one y scale** (see "Bars and lines on one y scale" under "Combining marks" in {@link generic:common-chart-types})',
             ],
             [
               'Two measures with different units',
-              '**Two aligned charts that share the x-axis** (see {@link generic:common-chart-types})',
+              '**Two aligned charts that share the x-axis** (see "Related charts" under "Layout & responsiveness" in {@link generic:layout-and-interactions-about})',
             ],
             [
               'Open, high, low, and close prices',
-              '[Candlestick chart](https://github.com/meta/astryx/blob/main/packages/charts/src/marks/candlestick.doc.mjs)',
+              '**Candlestick chart** (see "Daily share prices" under "Color sets" in {@link generic:chart-color-guidance})',
             ],
             [
               'Values that arrive live',
-              '**Streaming line chart** (see {@link generic:layout-and-interactions-about})',
+              '**Streaming line chart** (see "Live and updating data" under "States" in {@link generic:layout-and-interactions-about})',
             ],
             ['Exact values to look up', '`Table`'],
           ],
@@ -131,7 +131,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'When you need several series, learn how to **assign colors that stay consistent** (see {@link generic:chart-color-guidance}).',
+          text: 'When you need several series, learn how to **assign colors that stay consistent** (see "Assign colors to series" in {@link generic:chart-color-guidance}).',
         },
         ...(groupedProducts ? [groupedProducts] : []),
       ],
