@@ -228,7 +228,7 @@ export const WithNumberSteppers: Story = {
     docs: {
       description: {
         story:
-          'The compact steppers are shown on fine pointers and hidden on coarse pointers, regardless of viewport width. Direct entry and arrow-key stepping remain available.',
+          'The compact steppers show under every pointer, touch screens included; under a finger each grows its touch target toward 44 px. Direct entry and arrow-key stepping remain available.',
       },
     },
   },

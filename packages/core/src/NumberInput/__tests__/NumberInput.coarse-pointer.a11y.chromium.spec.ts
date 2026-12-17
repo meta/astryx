@@ -77,6 +77,29 @@ for (const width of [390, 1280]) {
           await decrement.click();
           await expect(input).toHaveValue('2');
         }
+        // With a larger root text size, the row stays as tall as the stepper
+        // column under every pointer, so no stepper glyph overruns its button.
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '20px';
+        });
+        const rows = await control.evaluate(element => {
+          const buttons = [
+            ...element.querySelectorAll('.astryx-number-input-stepper'),
+          ];
+          return buttons.map(button => ({
+            button: button.getBoundingClientRect().height,
+            glyph:
+              button.querySelector('svg')?.getBoundingClientRect().height ?? 0,
+          }));
+        });
+        expect(rows).toHaveLength(2);
+        for (const row of rows) {
+          expect(row.button).toBeGreaterThanOrEqual(row.glyph);
+        }
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '';
+        });
+
         await input.focus();
         await input.press('ArrowUp');
         await expect(input).toHaveValue('3');

@@ -744,10 +744,6 @@ export function NumberInput({
     containerStyle,
   });
   const pressable = usePressFeedback();
-  // Under a finger each stepper's target grows toward 44 px where no
-  // neighbor's target is nearer.
-  const watchIncrementHitArea = useTouchHitArea(hasNumberSteppers);
-  const watchDecrementHitArea = useTouchHitArea(hasNumberSteppers);
   const t = useComponentTranslator();
   const locale = useLocale();
   const isEffectivelyRequired = useResolvedRequired({isRequired, isOptional});
@@ -765,6 +761,12 @@ export function NumberInput({
   const inputGroup = useInputGroup();
   const inputGroupState = use(InputGroupInternalContext);
   const isDisabled = isDisabledProp || inputGroupState.isDisabled;
+  // Under a finger each stepper's target grows toward 44 px where no
+  // neighbor's target is nearer. An uneditable field's steppers do nothing,
+  // so they claim no taps around the field.
+  const hasStepperHitArea = hasNumberSteppers && !isDisabled && !isReadOnly;
+  const watchIncrementHitArea = useTouchHitArea(hasStepperHitArea);
+  const watchDecrementHitArea = useTouchHitArea(hasStepperHitArea);
 
   // Pending input while user is typing (null = show formatted value)
   const [pendingInput, setPendingInput] = useState<string | null>(null);
@@ -1156,8 +1158,8 @@ export function NumberInput({
     }
     // Any new press ends a running hold, whichever pointer made it.
     cancelStepperHold();
-    // Steppers render only under a non-coarse primary pointer, so a hold is a
-    // mouse or pen press. A finger keeps the single step of its click.
+    // A hold repeats for a mouse or a pen press. A finger keeps the single
+    // step of its click.
     if (
       event.button !== 0 ||
       event.pointerType === 'touch' ||
