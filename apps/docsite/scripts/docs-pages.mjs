@@ -827,12 +827,12 @@ export function mergeVisualizationTokenReference(pages, redirects) {
   )
     return {pages, redirects};
   const referenceColorTarget =
-    '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks';
+    '/docs/visualization-chart-styling?tab=guidelines#chart-styling-annotations';
   const destination = '/docs/visualization-chart-styling?tab=tokens';
   const moved = {
     ...redirects,
     'visualization-references': destination,
-    // The Reference guide is gone; its color is described under Chart marks.
+    // The Reference guide is gone; its color is described under Annotations.
     'visualization-references-chart-reference-colors': referenceColorTarget,
   };
   for (const [slug, href] of Object.entries(redirects)) {

@@ -328,10 +328,6 @@ export const docs = {
               'Fill with the series color at 30% opacity, or fade from 30% at the top to transparent at the baseline. Outline the top edge only in the series color.',
             ],
             [
-              'Reference line',
-              'Use a dashed line for a target, threshold, or comparison value. Default to `--color-data-neutral`, or choose another color from the active theme’s data palette. Make sure the line stands out against the chart background in light and dark mode and is distinct from the plotted series. Label it with its name and value. If it appears in a legend, match the line style. Default in light mode: {@swatch --color-data-neutral light}. Default in dark mode: {@swatch --color-data-neutral dark}.',
-            ],
-            [
               'Hover region on bar charts',
               'Use `--color-overlay-hover` and `--radius-none` to highlight the band without changing the series color.',
             ],
@@ -340,10 +336,6 @@ export const docs = {
               'Draw a vertical line using `--color-text-primary` and `--border-width` at the hovered x value.',
             ],
           ],
-        },
-        {
-          type: 'prose',
-          text: 'Layer order, bottom to top: bars, reference ranges, confidence bands, reference and target lines, lines, then error bars.',
         },
         {
           type: 'heading',
@@ -412,9 +404,17 @@ export const docs = {
               'Annotation labels',
               'Use `--color-text-secondary`. Put reference line labels inside the plot at the end of the line. See Typography, under Chart styling.',
             ],
+            [
+              'Reference line',
+              'Use a dashed line for a target, threshold, or comparison value. Default to `--color-data-neutral`, or choose another color from the active theme’s data palette. Make sure the line stands out against the chart background in light and dark mode and is distinct from the plotted series. Label it with its name and value. If it appears in a legend, match the line style. Default in light mode: {@swatch --color-data-neutral light}. Default in dark mode: {@swatch --color-data-neutral dark}.',
+            ],
             ['Error bars', 'Use `--color-text-primary`.'],
             ['Confidence band', 'Use the series color at 15% opacity.'],
           ],
+        },
+        {
+          type: 'prose',
+          text: 'Layer order, bottom to top: bars, reference ranges, confidence bands, reference and target lines, lines, then error bars.',
         },
         {
           type: 'heading',
