@@ -327,11 +327,16 @@ describe('route resolution', () => {
         docRedirects['visualization-references-chart-' + id + '-colors'],
       ).toBe(target + '#' + id);
     }
+    // The Reference guide never shipped, so its address has no redirect.
     expect(
-      docRedirects['visualization-references-chart-reference-colors'],
-    ).toBe(
-      '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks',
-    );
+      Object.hasOwn(
+        docRedirects,
+        'visualization-references-chart-reference-colors',
+      ),
+    ).toBe(false);
+    expect(
+      pageBySlug.has('visualization-references-chart-reference-colors'),
+    ).toBe(false);
     const referenceSwatch = (
       block: (typeof sections)[number]['content'][number],
     ) =>
@@ -371,22 +376,16 @@ describe('route resolution', () => {
           block => block.type === 'heading' && block.text === 'Reference color',
         ),
     ).toBe(false);
-    // Only guides that exist redirect: no element-token guide does.
+    // Only guides that exist redirect: the four palette guides.
     expect(
-      Object.keys(docRedirects).filter(slug =>
-        slug.startsWith('visualization-references-'),
-      ),
+      Object.keys(docRedirects)
+        .filter(slug => slug.startsWith('visualization-references-'))
+        .sort(),
     ).toEqual(
-      expect.arrayContaining([
-        'visualization-references-chart-categorical-colors',
-      ]),
-    );
-    expect(
-      Object.keys(docRedirects).filter(
-        slug =>
-          /-tokens$/.test(slug) && slug.startsWith('visualization-references-'),
+      ['categorical', 'diverging', 'semantic', 'sequential'].map(
+        id => `visualization-references-chart-${id}-colors`,
       ),
-    ).toEqual([]);
+    );
   });
 
   it('shows the chart types guide on the Chart types page, from its old slugs too', () => {
