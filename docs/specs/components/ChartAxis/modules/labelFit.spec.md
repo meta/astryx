@@ -184,7 +184,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - `component:ChartAxis` (draft) owns the axis's scale, placement, tick text plumbing, edge line, tick marks, `truncate` (FR5) and `maxTicks` (FR4), and the continuous density. This module refines its labels on a band scale.
 - `component:Chart` (draft) owns the base inset and the plot geometry. FR9 sets the inset on a category axis's edge.
-- `module:Chart/axisTitle` (draft) shares the per-script estimate (FR5 there) and the tooltip behavior (FR7 there), and its title allowance adds outside the label room.
+- `module:Chart/axisTitle` (current) shares the per-script estimate (FR5 there) and the tooltip behavior (FR7 there), and its title allowance adds outside the label room.
 - `spec:AST-115` owns the full text (FR13, FR15). Its FR10 keeps formats out of layout, except that a category axis's tick text sets its label fit and label room.
 - `component:Tooltip` owns the truncation tooltip that FR11 shows; FR11 owns when a label shows it and where its target is.
 - `architecture:internationalization` INV8 owns locale-sensitive word segmentation, which FR6 uses through the provider locale.
