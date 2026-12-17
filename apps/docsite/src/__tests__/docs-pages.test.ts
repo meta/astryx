@@ -10,6 +10,8 @@ import {
   rootNamespacePages,
   sectionAnchors,
   withCliCommands,
+  withGuideCommands,
+  visualizationGuidePlaces,
   visualizationPageLinks,
 } from '../../scripts/docs-pages.mjs';
 import {buildOutline} from '../components/docs/docOutline';
@@ -496,11 +498,17 @@ describe('visualization guide links', () => {
 
   // Two guides on one tabbed page and one guide on a page of its own, as
   // namespacePage lays them out: each guide's slug redirects to its start.
+  // The second Styling guide repeats a title and a heading of the first, so
+  // a lookup that strays out of its guide finds them.
   const guidePages = [
     {
       topic: 'visualization-chart-styling',
       sections: [
-        {id: 'choose-a-path', title: 'Overview', content: []},
+        {
+          id: 'choose-a-path',
+          title: 'Overview',
+          content: [{type: 'heading', text: 'Tooltips'}],
+        },
         {
           id: 'guidelines-chart-styling',
           title: 'Chart styling',
@@ -515,8 +523,19 @@ describe('visualization guide links', () => {
     {
       topic: 'visualization-chart-types',
       sections: [
-        {id: 'bar-charts', title: 'Bar charts', content: []},
-        {id: 'line-charts', title: 'Line charts', content: []},
+        {
+          id: 'bar-charts',
+          title: 'Bar charts',
+          content: [
+            {type: 'heading', text: 'Stacked bar chart'},
+            {type: 'code', label: 'Orders by product and channel'},
+          ],
+        },
+        {
+          id: 'area-charts',
+          title: 'Area charts',
+          content: [{type: 'code', label: 'Total order volume by channel'}],
+        },
       ],
     },
   ];
@@ -527,21 +546,57 @@ describe('visualization guide links', () => {
       '/docs/visualization-chart-styling#chart-styling',
     'visualization-chart-types-common-chart-types':
       '/docs/visualization-chart-types#bar-charts',
+    'visualization-chart-types-moved-guide':
+      '/docs/visualization-chart-types#no-such-section',
   };
+  const guideRoutes = [
+    'visualization/chart-styling',
+    'visualization/chart-styling/data-colors-in-renderers',
+    'visualization/chart-styling/chart-color-guidance',
+    'visualization/chart-types/common-chart-types',
+    'visualization/chart-types/moved-guide',
+  ];
+  const places = visualizationGuidePlaces(
+    guideRoutes,
+    guideRedirects,
+    guidePages,
+  );
   const linkOf = (text: string) =>
     visualizationPageLinks(
       text,
       guideRedirects,
       new Set(guidePages.map(page => page.topic)),
-      guidePages,
+      places,
     );
+
+  it('places each guide on its page, up to the next guide', () => {
+    const range = (route: string) => {
+      const place = places.get(route);
+      return place && [place.page.topic, place.start, place.end];
+    };
+    expect(
+      range('visualization/chart-styling/data-colors-in-renderers'),
+    ).toEqual(['visualization-chart-styling', 0, 1]);
+    expect(range('visualization/chart-styling/chart-color-guidance')).toEqual([
+      'visualization-chart-styling',
+      1,
+      3,
+    ]);
+    expect(range('visualization/chart-styling')).toEqual([
+      'visualization-chart-styling',
+      0,
+      3,
+    ]);
+    // A redirect whose anchor names no section gives its guide no place.
+    expect(places.has('visualization/chart-types/moved-guide')).toBe(false);
+  });
 
   it('opens the section or heading a link names, on the page and tab that hold its guide', () => {
     expect(
       linkOf(
-        '**Line chart** (see "Line charts" in `astryx docs visualization/chart-types/common-chart-types`)',
+        '**Area chart** (see "Area charts" in `astryx docs visualization/chart-types/common-chart-types`)',
       ),
-    ).toBe('[Line chart](/docs/visualization-chart-types#line-charts)');
+    ).toBe('[Area chart](/docs/visualization-chart-types#area-charts)');
     expect(
       linkOf(
         'See **how to style reference marks** (see "Annotations" under "Chart styling" in `astryx docs visualization/chart-styling/chart-color-guidance`).',
@@ -550,21 +605,13 @@ describe('visualization guide links', () => {
       'See [how to style reference marks](/docs/visualization-chart-styling?tab=guidelines#chart-styling-annotations).',
     );
     // A section named without a label links its own name. The guide's
-    // "Overview" is the one after its start, not the page's first.
+    // "Overview" is its own, not the page's first.
     expect(
       linkOf(
         'See "Overview" in `astryx docs visualization/chart-styling/chart-color-guidance`.',
       ),
     ).toBe(
       'See [Overview](/docs/visualization-chart-styling?tab=implementation#overview-2).',
-    );
-    // A label that names a part of the section opens that part.
-    expect(
-      linkOf(
-        '**Stacked bar chart** (see "Bar charts" in `astryx docs visualization/chart-types/common-chart-types`)',
-      ),
-    ).toBe(
-      '[Stacked bar chart](/docs/visualization-chart-types#bar-charts-stacked-bar-chart)',
     );
     // A link that names no section opens the guide's start.
     expect(
@@ -574,17 +621,89 @@ describe('visualization guide links', () => {
     ).toBe('[Bar chart](/docs/visualization-chart-types#bar-charts)');
   });
 
-  it('fails the build on a link to a section or heading that does not exist', () => {
+  it('opens the heading or example a label names, once the build finds it in the named section', () => {
+    expect(
+      linkOf(
+        '**Stacked bar chart** (see "Bar charts" in `astryx docs visualization/chart-types/common-chart-types`)',
+      ),
+    ).toBe(
+      '[Stacked bar chart](/docs/visualization-chart-types#bar-charts-stacked-bar-chart)',
+    );
+    expect(
+      linkOf(
+        '**Stacked area chart** (see "Area charts" in `astryx docs visualization/chart-types/common-chart-types`)',
+      ),
+    ).toBe(
+      '[Stacked area chart](/docs/visualization-chart-types#example-stacked-area-chart)',
+    );
+    // The section the link names does not hold the heading or the example.
     expect(() =>
       linkOf(
-        '**Line chart** (see "Line graphs" in `astryx docs visualization/chart-types/common-chart-types`)',
+        '**Stacked bar chart** (see "Area charts" in `astryx docs visualization/chart-types/common-chart-types`)',
       ),
-    ).toThrow('has no section "Line graphs"');
+    ).toThrow('holding {"heading":"Stacked bar chart"}');
+    expect(() =>
+      linkOf(
+        '**Stacked area chart** (see "Bar charts" in `astryx docs visualization/chart-types/common-chart-types`)',
+      ),
+    ).toThrow('holding {"example":"Total order volume by channel"');
+  });
+
+  it('fails the build on a link to a section or heading outside the named guide', () => {
+    expect(() =>
+      linkOf(
+        '**Line chart** (see "Line charts" in `astryx docs visualization/chart-types/common-chart-types`)',
+      ),
+    ).toThrow('has no section "Line charts"');
     expect(() =>
       linkOf(
         'See "Tooltips" under "Chart styling" in `astryx docs visualization/chart-styling/chart-color-guidance`.',
       ),
     ).toThrow('"Chart styling" > "Tooltips"');
+    // Chart styling sits after the renderer guide's last section, in the
+    // next guide on the page: it is not the renderer guide's.
+    expect(() =>
+      linkOf(
+        'See "Chart styling" in `astryx docs visualization/chart-styling/data-colors-in-renderers`.',
+      ),
+    ).toThrow('has no section "Chart styling"');
+    // A guide whose redirect names no section of its page.
+    expect(() =>
+      linkOf(
+        'See "Bar charts" in `astryx docs visualization/chart-types/moved-guide`.',
+      ),
+    ).toThrow('no page section holds visualization/chart-types/moved-guide');
+  });
+
+  it("links a guide's own sections through the guide that holds them", () => {
+    const [, colorGuidance] = withGuideCommands(
+      guidePages[0].sections.map(section => ({
+        ...section,
+        content: [
+          {
+            type: 'prose',
+            text: 'See "Annotations" under "Chart styling" in this guide.',
+          },
+        ],
+      })),
+      'visualization-chart-styling',
+      places,
+    );
+    expect(linkOf(colorGuidance.content[0].text ?? '')).toBe(
+      'See [Annotations](/docs/visualization-chart-styling?tab=guidelines#chart-styling-annotations).',
+    );
+    expect(() =>
+      withGuideCommands(
+        [
+          {
+            title: 'Loose',
+            content: [{type: 'prose', text: '"X" in this guide'}],
+          },
+        ],
+        'visualization-nowhere',
+        places,
+      ),
+    ).toThrow('no guide holds it');
   });
 
   it('links audited references to precise destinations and leaves renderer headings unchanged', () => {
