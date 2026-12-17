@@ -1052,8 +1052,10 @@ function confineOutput(dest, root, remedy, shown = dest) {
     });
   } catch (err) {
     if (!(err instanceof PathSafetyError)) throw err;
+    // A path the guard could not read (a symlink loop, a folder it cannot
+    // enter, a name too long) is not outside; its own message says why.
     throw new AstryxError(
-      err.code === ERROR_CODES.ERR_PATH_TRAVERSAL
+      err.code === ERROR_CODES.ERR_PATH_TRAVERSAL && !err.unresolvableSymlink
         ? `Output path "${shown}" is outside the working directory (${root}). ${remedy}`
         : err.message,
       undefined,
@@ -1067,19 +1069,30 @@ function confineOutputs(writes, root, remedy) {
   for (const write of writes) confineOutput(write.dest, root, remedy);
 }
 
-/** @param {string} dest absolute output path @param {string} root @returns {boolean} whether a build at `root` refuses to write `dest` */
-export function refusedOutput(dest, root) {
+/**
+ * Why a build at `root` refuses to write `dest`, or null when it writes it.
+ * @param {string} dest absolute output path
+ * @param {string} root the working directory
+ * @param {string} [remedy] what to do instead; ends the message
+ * @returns {string | null}
+ */
+export function outputRefusal(dest, root, remedy = OUT_REMEDY) {
   try {
-    confineOutput(dest, root, '');
-    return false;
+    confineOutput(dest, root, remedy);
+    return null;
   } catch (err) {
     if (
       err instanceof AstryxError &&
       err.code === ERROR_CODES.ERR_PATH_TRAVERSAL
     )
-      return true;
+      return err.message;
     throw err;
   }
+}
+
+/** @param {string} dest absolute output path @param {string} root @returns {boolean} whether a build at `root` refuses to write `dest` */
+export function refusedOutput(dest, root) {
+  return outputRefusal(dest, root, '') !== null;
 }
 
 /** @param {string[]} dirs absolute directories @returns {string | null} the deepest directory containing all of them, or null across roots */
