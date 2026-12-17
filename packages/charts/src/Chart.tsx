@@ -38,6 +38,7 @@ import {
   ChartValueTextContext,
   type ChartPointerInput,
 } from './ChartContext';
+import {plotGridScope} from './privateAttributes/zeroBaseline.stylex';
 import {
   Heading,
   Text,
@@ -608,7 +609,9 @@ export function Chart({
             <rect x={0} y={0} width={innerWidth} height={innerHeight} />
           </clipPath>
         </defs>
-        <g transform={`translate(${margin.left},${margin.top})`}>
+        <g
+          transform={`translate(${margin.left},${margin.top})`}
+          {...stylex.props(plotGridScope)}>
           {/* 1. Grid */}
           {grid}
 

@@ -10,6 +10,7 @@
 import {useMemo} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {zeroBaselineStyles} from './privateAttributes/zeroBaseline.stylex';
 import {useChart} from './ChartContext';
 import {DEFAULT_TICK_COUNT, isBandScale} from './utils';
 import type {ScaleLinear, ScaleTime} from 'd3-scale';
@@ -63,17 +64,14 @@ export function ChartGrid({
       ? Math.min(Math.floor(tickCount), 1000)
       : 5;
 
-  // Skip the y=0 line when emphasizing it via the axis. Without this we'd
-  // double-draw on top of the axis line. Each line carries its tick `value`,
-  // used as a stable React key — the pixel position can be NaN/duplicated for
-  // degenerate (zero-range / unmeasured) scales and would collide as a key.
+  // Keep the zero guide even without a bottom axis. CSS suppresses it only
+  // when the same plot already has a visible axis stroke at zero.
   const hLines = useMemo(() => {
     if (!horizontal) {
       return [];
     }
     return yScale
       .ticks(safeTickCount)
-      .filter(tick => tick !== 0)
       .map(tick => ({value: tick, pos: yScale(tick)}));
   }, [horizontal, yScale, safeTickCount]);
 
@@ -102,7 +100,10 @@ export function ChartGrid({
           x2={width}
           y1={pos}
           y2={pos}
-          {...stylex.props(styles.gridLine)}
+          {...stylex.props(
+            styles.gridLine,
+            value === 0 && zeroBaselineStyles.guide,
+          )}
         />
       ))}
       {vLines.map(({value, pos}) => (

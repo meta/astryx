@@ -26,6 +26,7 @@ import {useLocale} from '@astryxdesign/core';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
 import {characterCount, truncateCharacters} from '@astryxdesign/core/utils';
 import {colorVars, typeScaleVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {zeroBaselineProps} from './privateAttributes/zeroBaseline.stylex';
 import {useChart} from './ChartContext';
 import type {ChartValueFormat} from './types';
 import {DEFAULT_TICK_COUNT, isBandScale} from './utils';
@@ -270,6 +271,7 @@ function ChartAxisContent({
           y1={isHorizontal ? axisLineY : 0}
           y2={isHorizontal ? axisLineY : height}
           strokeWidth={resolvedAxisLineWidth}
+          {...(isZeroBaseline && zeroBaselineProps)}
           {...stylex.props(axisLineStyle)}
         />
       )}

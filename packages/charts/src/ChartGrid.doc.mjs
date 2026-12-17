@@ -70,7 +70,7 @@ export const docs = {
       name: 'horizontal',
       type: 'boolean',
       description:
-        'Whether to draw horizontal guides at continuous y ticks other than zero.',
+        'Whether to draw horizontal guides at continuous y ticks. At zero, an existing bottom-axis stroke takes precedence.',
       default: 'true',
     },
     {

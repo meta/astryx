@@ -3,9 +3,9 @@
 /**
  * @file ChartGrid.test.tsx
  * @input Uses vitest, @testing-library/react, Chart, ChartGrid, bar mark
- * @output Functional tests for grid lines — horizontal default, the skipped
- *         y=0 line, vertical lines at band/continuous positions, combined
- *         directions, and safe continuous tick-count handling
+ * @output Functional tests for horizontal guides including zero, vertical
+ *         lines at band/continuous positions, combined directions, and safe
+ *         continuous tick-count handling
  * @position Colocated test for ChartGrid.tsx (issue #4295 viz coverage)
  */
 
@@ -64,16 +64,15 @@ function renderGrid(grid: React.ReactNode) {
 }
 
 describe('ChartGrid', () => {
-  it('draws horizontal lines across the plot for every y tick except the y=0 baseline', () => {
+  it('keeps the zero guide when there is no bottom axis stroke', () => {
     const {lines} = renderGrid(<ChartGrid />);
-    // Domain [0, 10] → ticks 0,2,4,6,8,10; the 0 line is skipped → 5 lines.
-    expect(lines).toHaveLength(5);
+    // Domain [0, 10] gives six ticks, including zero at the bottom.
+    expect(lines).toHaveLength(6);
+    expect(lines[0]).toHaveAttribute('y1', '244');
     for (const l of lines) {
       expect(l.getAttribute('x1')).toBe('0');
-      expect(l.getAttribute('x2')).toBe('528'); // full plot width
-      expect(l.getAttribute('y1')).toBe(l.getAttribute('y2')); // horizontal
-      // y=0 maps to the plot bottom (244) — never double-drawn over the axis.
-      expect(l.getAttribute('y1')).not.toBe('244');
+      expect(l.getAttribute('x2')).toBe('528');
+      expect(l.getAttribute('y1')).toBe(l.getAttribute('y2'));
     }
   });
 
@@ -93,7 +92,7 @@ describe('ChartGrid', () => {
 
   it('combines horizontal and vertical lines when both are enabled', () => {
     const {lines} = renderGrid(<ChartGrid horizontal vertical />);
-    expect(lines).toHaveLength(8); // 5 horizontal + 3 vertical
+    expect(lines).toHaveLength(9); // 6 horizontal + 3 vertical
   });
 
   it('uses zero to request no continuous grid lines', () => {
@@ -105,7 +104,7 @@ describe('ChartGrid', () => {
     const {lines} = renderGrid(
       <ChartGrid tickCount={Number.POSITIVE_INFINITY} />,
     );
-    expect(lines).toHaveLength(5);
+    expect(lines).toHaveLength(6);
   });
 
   it('caps a huge continuous tick request without throwing', () => {

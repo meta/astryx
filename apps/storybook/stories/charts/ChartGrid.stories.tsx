@@ -1,8 +1,15 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import type {ComponentProps} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {Chart, ChartAxis, ChartGrid, bar, line} from '@astryxdesign/charts';
 import './chart-chrome-preview.css';
+
+type PreviewArgs = ComponentProps<typeof ChartGrid> & {
+  xAxis?: 'Labels and line' | 'Labels only' | 'Hidden';
+  emphasizeZero?: boolean;
+  multipleLegendItems?: boolean;
+};
 
 // Reserve room for tick labels, without adding a gutter around the plot.
 const GRID_PLOT_MARGIN = {top: 0, right: 0, bottom: 28, left: 32};
@@ -11,10 +18,10 @@ const MONTHLY_PLOT_MARGIN = {...GRID_PLOT_MARGIN, left: 22};
 const GRID_CHART_HEIGHT = 272;
 
 const CATEGORICAL_DATA = [
-  {month: 'January', value: 18},
-  {month: 'February', value: 31},
-  {month: 'March', value: 24},
-  {month: 'April', value: 42},
+  {month: 'January', value: 18, target: 24},
+  {month: 'February', value: 31, target: 28},
+  {month: 'March', value: 24, target: 32},
+  {month: 'April', value: 42, target: 36},
 ];
 
 const REQUESTS_BY_HOUR = [
@@ -43,15 +50,29 @@ const meta = {
     horizontal: true,
     vertical: false,
     tickCount: 5,
+    xAxis: 'Labels and line',
+    emphasizeZero: false,
   },
   argTypes: {
     tickCount: {control: {type: 'range', min: 0, max: 10, step: 1}},
+    xAxis: {
+      control: 'select',
+      options: ['Labels and line', 'Labels only', 'Hidden'],
+      name: 'X axis',
+    },
+    emphasizeZero: {control: 'boolean', name: 'Emphasize zero line'},
+    multipleLegendItems: {table: {disable: true}, control: false},
   },
-  render: args => (
+  render: ({xAxis, emphasizeZero, multipleLegendItems, ...args}) => (
     <Chart
       data={CATEGORICAL_DATA}
       xKey="month"
-      series={[bar('value', {label: 'Requests resolved'})]}
+      series={[
+        bar('value', {label: 'Requests resolved'}),
+        ...(multipleLegendItems
+          ? [line('target', {label: 'Monthly target'})]
+          : []),
+      ]}
       title="Customer support"
       subtitle="April was the busiest month."
       className="chart-grid-spacing-preview"
@@ -59,7 +80,12 @@ const meta = {
       grid={<ChartGrid {...args} />}
       axes={
         <>
-          <ChartAxis position="bottom" />
+          <ChartAxis
+            position="bottom"
+            visible={xAxis !== 'Hidden'}
+            showAxisLine={xAxis !== 'Labels only'}
+            emphasizeZeroBaseline={emphasizeZero}
+          />
           <ChartAxis position="left" />
         </>
       }
@@ -67,13 +93,16 @@ const meta = {
       margin={MONTHLY_PLOT_MARGIN}
     />
   ),
-} satisfies Meta<typeof ChartGrid>;
+} satisfies Meta<PreviewArgs>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** Change either direction and try any density from zero to ten. */
-export const Playground: Story = {name: 'Grid playground'};
+export const Playground: Story = {
+  name: 'Chart overview',
+  args: {multipleLegendItems: true},
+};
 
 /** Horizontal guides are on by default when ChartGrid is present. */
 export const HorizontalOnly: Story = {
