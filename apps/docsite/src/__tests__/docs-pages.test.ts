@@ -606,10 +606,20 @@ describe('visualization guide links', () => {
     const prose = colorSets?.content
       .filter(block => block.type === 'prose')
       .map(block => block.text);
-    for (const palette of ['categorical', 'sequential', 'diverging']) {
+    for (const palette of ['categorical', 'sequential', 'semantic']) {
       expect(prose).toContain(
         `**Color:** Use the [${palette} colors](/docs/visualization-chart-styling?tab=tokens#${palette}).`,
       );
+    }
+    const diverging = prose?.find(text =>
+      text?.startsWith('**Color:** When two colors only show direction'),
+    );
+    for (const link of [
+      '[semantic colors](/docs/visualization-chart-styling?tab=tokens#semantic)',
+      '[diverging colors](/docs/visualization-chart-styling?tab=tokens#diverging)',
+      '[Diverging bar chart](/docs/visualization-chart-types#example-diverging-bar-chart)',
+    ]) {
+      expect(diverging).toContain(link);
     }
     const ramp = 'sequential-yellow-orange-red';
     expect(prose).toContain(
