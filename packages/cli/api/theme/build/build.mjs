@@ -1069,50 +1069,16 @@ function confineOutputs(writes, root, remedy) {
   for (const write of writes) confineOutput(write.dest, root, remedy);
 }
 
-/**
- * Why a build at `root` refuses to write `dest`, or null when it writes it.
- * @param {string} dest absolute output path
- * @param {string} root the working directory
- * @param {string} [remedy] what to do instead; ends the message
- * @returns {string | null}
- */
-export function outputRefusal(dest, root, remedy = OUT_REMEDY) {
-  try {
-    confineOutput(dest, root, remedy);
-    return null;
-  } catch (err) {
-    if (
-      err instanceof AstryxError &&
-      err.code === ERROR_CODES.ERR_PATH_TRAVERSAL
-    )
-      return err.message;
-    throw err;
-  }
-}
-
-/** @param {string} dest absolute output path @param {string} root @returns {boolean} whether a build at `root` refuses to write `dest` */
+/** @param {string} dest absolute output path @param {string} root @returns {boolean} whether a build at `root` refuses to write `dest` as outside root */
 export function refusedOutput(dest, root) {
   try {
-    confineOutput(dest, root, '');
+    assertWithin(dest, root, {allowAbsolute: true, label: 'output path'});
     return false;
   } catch (err) {
-    if (
-      err instanceof AstryxError &&
-      err.code === ERROR_CODES.ERR_PATH_TRAVERSAL
-    ) {
-      // Only count paths that actually resolve outside root as outside outputs;
-      // unresolvable paths inside root should not trigger "outside" check remedies.
-      try {
-        assertWithin(dest, root, {allowAbsolute: true, label: 'output path'});
-        return true;
-      } catch (safetyErr) {
-        if (safetyErr instanceof PathSafetyError && safetyErr.unresolvableSymlink) {
-          return false;
-        }
-        return true;
-      }
-    }
-    throw err;
+    if (!(err instanceof PathSafetyError)) throw err;
+    // Unresolvable paths inside root should not trigger "outside" check remedies.
+    if (err.unresolvableSymlink) return false;
+    return true;
   }
 }
 

@@ -276,7 +276,10 @@ export function extractTgz(packed, dest, arg) {
     try {
       if (/^[a-z]:/i.test(name)) throw new Error('drive');
       target = assertWithin(name, root, {label: 'archive entry'});
-    } catch {
+    } catch (err) {
+      if (err instanceof PathSafetyError && err.unresolvableSymlink) {
+        throw bad(err.message);
+      }
       throw bad(`${name} would land outside the archive's folder`);
     }
     if (type === '5') fs.mkdirSync(target, {recursive: true});
