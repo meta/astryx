@@ -206,8 +206,9 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    * `role="tab"` and `aria-selected`, with each tab pointing at the panel it
    * controls via its `panelId`. Only tabs may live in a tablist strip, and a
    * tab does not navigate — an `href` is ignored there. `aria-label`,
-   * `aria-labelledby`, `aria-describedby`, `aria-details`,
-   * `aria-roledescription`, and `aria-keyshortcuts` go to the tablist element.
+   * `aria-labelledby`, `aria-describedby`, `aria-description`,
+   * `aria-details`, `aria-owns`, `aria-roledescription`, and
+   * `aria-keyshortcuts` go to the tablist element.
    *
    * Left unset, the strip is a `<nav>` landmark marking the current tab with
    * `aria-current`. Any other value is passed through to the element
@@ -452,7 +453,9 @@ export function TabList({
   'aria-label': ariaLabelFromProps,
   'aria-labelledby': ariaLabelledBy,
   'aria-describedby': ariaDescribedBy,
+  'aria-description': ariaDescription,
   'aria-details': ariaDetails,
+  'aria-owns': ariaOwns,
   'aria-roledescription': ariaRoleDescription,
   'aria-keyshortcuts': ariaKeyShortcuts,
   'aria-orientation': _ariaOrientation,
@@ -724,12 +727,13 @@ export function TabList({
           ? styles.fadeEnd
           : null;
 
-  // The name, description and role description belong to whichever element
-  // carries the widget role.
+  // These ARIA attributes belong to whichever element carries the widget role.
   const widgetAria = {
     'aria-labelledby': ariaLabelledBy,
     'aria-describedby': ariaDescribedBy,
+    'aria-description': ariaDescription,
     'aria-details': ariaDetails,
+    'aria-owns': ariaOwns,
     'aria-roledescription': ariaRoleDescription,
     'aria-keyshortcuts': ariaKeyShortcuts,
   };

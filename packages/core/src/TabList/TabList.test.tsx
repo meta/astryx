@@ -1973,14 +1973,16 @@ describe('TabList ARIA pattern — role="tablist"', () => {
     );
   });
 
-  it('gives the tablist the caller’s details, role description and key shortcuts', () => {
+  it('gives the tablist the caller’s other describing ARIA attributes', () => {
     const {container} = render(
       <TabList
         value="a"
         onChange={() => {}}
         role="tablist"
         aria-label="Project views"
+        aria-description="Each view filters the same projects."
         aria-details="views-details"
+        aria-owns="views-extra"
         aria-roledescription="view switcher"
         aria-keyshortcuts="Alt+V">
         <Tab value="a" label="Alpha" panelId="panel-a" />
@@ -1989,10 +1991,17 @@ describe('TabList ARIA pattern — role="tablist"', () => {
 
     const tablist = screen.getByRole('tablist');
     const root = container.querySelector('.astryx-tab-list');
+    expect(tablist).toHaveAttribute(
+      'aria-description',
+      'Each view filters the same projects.',
+    );
     expect(tablist).toHaveAttribute('aria-details', 'views-details');
+    expect(tablist).toHaveAttribute('aria-owns', 'views-extra');
     expect(tablist).toHaveAttribute('aria-roledescription', 'view switcher');
     expect(tablist).toHaveAttribute('aria-keyshortcuts', 'Alt+V');
+    expect(root).not.toHaveAttribute('aria-description');
     expect(root).not.toHaveAttribute('aria-details');
+    expect(root).not.toHaveAttribute('aria-owns');
     expect(root).not.toHaveAttribute('aria-roledescription');
     expect(root).not.toHaveAttribute('aria-keyshortcuts');
   });
