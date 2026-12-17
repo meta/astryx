@@ -95,8 +95,6 @@ lines.push(
 );
 lines.push('');
 
-lines.push("import {createPortal} from 'react-dom';");
-lines.push("import {useTranslator} from '@astryxdesign/core/i18n';");
 lines.push(
   "import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';",
 );
@@ -373,8 +371,6 @@ lines.push(`  react: {
     useRef,
   },`);
 
-lines.push("  'react-dom': {createPortal},");
-
 // stylex
 lines.push("  '@stylexjs/stylex': {default: stylexMock, ...stylexMock},");
 lines.push('  stylex: {default: stylexMock, ...stylexMock},');
@@ -433,7 +429,6 @@ for (const {specifier, identifier} of nestedModules) {
 const spreads = components.map(n => `    ...${n},`).join('\n');
 lines.push(`  '@astryxdesign/core': {
 ${spreads}
-    useTranslator,
   },`);
 
 // Lucide icons + Heroicons

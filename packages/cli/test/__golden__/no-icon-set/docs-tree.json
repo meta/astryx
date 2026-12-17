@@ -1664,8 +1664,8 @@
     "children": [
       "visualization/references/chart-categorical-colors",
       "visualization/references/chart-sequential-colors",
-      "visualization/references/chart-semantic-colors",
-      "visualization/references/chart-diverging-colors"
+      "visualization/references/chart-diverging-colors",
+      "visualization/references/chart-semantic-colors"
     ],
     "mentions": []
   },

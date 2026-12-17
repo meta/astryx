@@ -59,7 +59,7 @@ export const docs = {
           type: 'list',
           style: 'do',
           items: [
-            'Say what the chart is about ("Quarterly revenue"), not its type ("Bar chart") as it tells nothing about the data.',
+            'Say what the chart is about ("Quarterly revenue"), not its type ("Bar chart"), which says nothing about the data.',
             'Put units, the period, and how to read the chart in the subtitle.',
           ],
         },
