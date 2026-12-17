@@ -10,8 +10,8 @@
  *   SVG, and `SvgTruncationTarget`, the same target inside the SVG for
  *   browsers without CSS anchor positioning. Each shows the full text in
  *   Core's truncation tooltip.
- * @position Private to Chart's axis titles (`module:Chart/axisTitle`). Other
- *   chart text uses it only once its own record admits it. The caller draws
+ * @position Private to Chart's axis titles. Other chart text uses it only
+ *   once its own record admits it. The caller draws
  *   the text, estimates its box, names the SVG as a CSS anchor, and renders
  *   both targets: CSS shows one of them.
  */

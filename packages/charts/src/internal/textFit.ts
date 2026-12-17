@@ -6,8 +6,8 @@
  * @output Exports `estimateTextWidth`, a conservative drawn-width estimate,
  *   and `fitText`, the text that fits a length, shortened with an ellipsis at
  *   whole user-perceived characters
- * @position Private to Chart's axis titles (`module:Chart/axisTitle`). Other
- *   chart text uses it only once its own record admits it.
+ * @position Private to Chart's axis titles. Other chart text uses it only
+ *   once its own record admits it.
  *
  * The estimate gives each user-perceived character a width by its class, in
  * em: narrow Latin glyphs, lowercase letters and digits, capitals, wide Latin

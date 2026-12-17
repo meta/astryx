@@ -1698,7 +1698,7 @@ describe('Chart axis titles', () => {
         });
         const tooltip = screen.getByRole('tooltip', {hidden: true});
         expect(tooltip).toHaveTextContent(LONG);
-        // AR2: the tooltip is undescribed and its content is hidden from AT.
+        // The tooltip is undescribed and its content is hidden from AT.
         expect(tooltip.querySelector('[aria-hidden="true"]')).toHaveTextContent(
           LONG,
         );
