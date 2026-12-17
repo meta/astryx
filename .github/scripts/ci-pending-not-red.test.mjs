@@ -68,7 +68,9 @@ function value(expression, {github, needs = {}, env = {}, steps = {}}) {
   const source = String(expression)
     .replace(/^\$\{\{\s*|\s*\}\}$/g, '')
     .replace(/\.labels\.\*\.name/g, '.labels.map(l => l.name)')
-    .replace(/needs\.([a-z][a-z0-9-]*)/g, 'needs["$1"]');
+    .replace(/needs\.([a-z][a-z0-9-]*)/g, 'needs["$1"]')
+    // An Actions string writes an apostrophe as two quotes.
+    .replace(/(?<=\w)''(?=\w)/g, "\\'");
   const all = new Proxy(needs, {
     get: (target, key) => target[key] ?? {result: 'success', outputs: {}},
   });
