@@ -39,7 +39,7 @@ system_specs: []
 | End-user impact         | Readers see a compact status or category label that stays inside its container; assistive technology reads the full label text.                                                                                          |
 | Builder impact          | None; the record describes shipped behavior.                                                                                                                                                                             |
 | Compatibility/readiness | No API or default changes. FR3 is a visible, non-breaking layout correction. FR4 replaces the root `title` with a full-label tooltip and a focus stop while its label is cut. One gap is listed in Current-state impact. |
-| Review checks           | Reject a badge that wraps or escapes its container, a `title` derived from a rich label, a badge that adds its own role, tab stop, or live region, or a variant that is not reflected on `badge`.                        |
+| Review checks           | Reject a badge that wraps or escapes its container, a native `title`, a tooltip or tab stop on a label that fits, a role or live region of its own, or a variant that is not reflected on `badge`.                       |
 | Governing rules         | `architecture:public-component-api/INV5,INV6,INV8`; `architecture:component-theming-surface/INV2,INV6,INV14`.                                                                                                            |
 
 This table is a review projection; the body below is authoritative.
@@ -52,7 +52,9 @@ built-in tones that a theme can extend.
 
 ## Compatibility and migration
 
-- Released default preserved: `yes`
+- Released default preserved: `no`. The root no longer carries a `title`; a
+  cut badge is one tab stop and shows its full label in a tooltip (FR4); and
+  Badge is a client component that measures its label (FR8)
 - Compatibility class: no public prop or default change. The DOM and styling
   output change: a plain-text label with no right-to-left letter gets
   `dir="ltr"`, and the label isolates its text (`unicode-bidi: isolate`). FR3
@@ -81,7 +83,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   overflow treatment.
 - The built-in `variant` tones and the reflection of `variant` on the `badge`
   theming target.
-- Deriving the root `title` from a string or number label.
+- Measuring whether the label is cut, and the full-label tooltip and focus
+  stop while it is (FR4).
 
 **Does not own / non-goals**
 
@@ -99,7 +102,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Concept          | Closed values or states                                                                                                                                          | Meaning                                               | Availability by variant/orientation/state | Default   | Owner             | Stability | Invalid-value behavior                                                                                                             |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------- | --------- | ----------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Tone (`variant`) | Semantic: `neutral`, `info`, `success`, `warning`, `error`; color: `blue`, `cyan`, `green`, `orange`, `pink`, `purple`, `red`, `teal`, `yellow`; theme additions | Selects the badge fill and text color.                | All badges                                | `neutral` | `component:Badge` | Stable    | A theme-added value is reflected on `badge` and receives no component fill or color (FR6); TypeScript rejects unregistered values. |
-| Label            | string, number, or rich node                                                                                                                                     | The visible badge content.                            | Always rendered; required                 | Required  | `component:Badge` | Stable    | An empty string renders an empty label and no `title`.                                                                             |
+| Label            | string, number, or rich node                                                                                                                                     | The visible badge content.                            | Always rendered; required                 | Required  | `component:Badge` | Stable    | An empty string renders an empty label, which is never cut.                                                                        |
 | Icon             | present; absent                                                                                                                                                  | Optional caller-supplied node shown before the label. | All badges                                | absent    | `component:Badge` | Stable    | Absent renders no icon and no placeholder.                                                                                         |
 
 ## Behavioral and layout contract
@@ -113,13 +116,13 @@ Consumer migration instructions belong in consumer docs and release notes.
 | FR5 | `variant` defaults to `neutral`. `neutral` paints `--color-neutral` with primary text, and inside a `primary` or `destructive` Button it paints that Button's fill pair inverted (`component:Button` FR2); `info`, `success`, `warning`, and `error` paint their strong status fills (`--color-<status>`) with their matching `--color-on-<status>` text and keep a `CanvasText` outline in forced colors; each color variant paints its tinted background with its matching colored text. | Current source and consumer docs        |
 | FR6 | The `badge` target carries the resolved `variant` for every value, including a value a theme adds through `BadgeVariantMap`. A theme-added value receives no component fill or text color, so it renders the FR1 geometry over a transparent background in the inherited text color until a theme paints it.                                                                                                                                                                               | Current source and extensible-axis test |
 | FR7 | `ref` reaches the root `span`. Supported DOM, ARIA, data, and event props reach the root; `xstyle`, `className`, and `style` merge in that order after the component styles.                                                                                                                                                                                                                                                                                                               | Current source and tests                |
-| FR8 | Badge uses no hooks, measurement, or client-only API, so it renders identically on the server and the client.                                                                                                                                                                                                                                                                                                                                                                              | Current source and server-safety test   |
+| FR8 | Badge measures its label on the client to tell whether it is cut (FR4), so it is a client component. Its server render is the badge with no tooltip and no tab stop; the client adds them only while the label is cut.                                                                                                                                                                                                                                                                     | Current source and server-safety test   |
 
 ### Allowed variation
 
 - **AV1 — Theme paint.** A theme may change any visual property of `badge`,
   including per-`variant` fill, text color, height, and radius, without changing
-  anatomy, the one-line rule, or the `title` rule.
+  anatomy, the one-line rule, or the FR4 full-label rule.
 - **AV2 — Label content.** Label length and content may vary; clipping position
   depends on the available inline size.
 
@@ -127,31 +130,32 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 | State               | Required invariant                                                        | Allowed variation                |
 | ------------------- | ------------------------------------------------------------------------- | -------------------------------- |
-| Default             | Neutral tone, one line, `title` equal to the string label.                | Label text.                      |
+| Default             | Neutral tone, one line; a label that fits has no tooltip or tab stop.     | Label text.                      |
 | With icon           | Icon renders before the Label container on the inline-start side.         | Icon artwork and size.           |
-| Count               | A number label renders as text and sets `title` to its string form.       | Tone.                            |
-| Long label, narrow  | The badge stays within its container and the label ends in an ellipsis.   | Clip position.                   |
-| Rich label          | The node renders inside the Label container and no `title` is set.        | Node content.                    |
+| Count               | A number label renders as text.                                           | Tone.                            |
+| Long label, narrow  | Stays in its container; the label ends in an ellipsis and FR4 applies.    | Clip position.                   |
+| Rich label          | The node renders inside the Label container; FR4 applies when cut.        | Node content.                    |
 | Theme-added variant | `data-variant` names the added value; no component fill or color applies. | Theme paint for the added value. |
 
 ### Transformation and precedence order
 
 - **ORD1 — Root attributes.** Component class and `data-variant` → component
-  styles → `xstyle` → `className` → `style` → derived `title` → remaining
-  caller props.
+  styles → `xstyle` → `className` → `style` → the FR4 tab stop while cut →
+  remaining caller props.
 - **ORD2 — Content order.** Icon, then Label container, in logical inline
   order.
 
 ### Performance and resources
 
-- **PR1 — Static render.** Badge registers no listener, observer, timer, or
-  effect and performs no layout measurement.
+- **PR1 — Measured only for the cut.** Badge observes its label's size to tell
+  whether it is cut, and registers the tooltip's listeners and show delay only
+  while it is (FR4).
 
 ## Accessibility contract
 
-- **AR1 — Static text.** Badge adds no role, tab stop, or live region of its
-  own and exposes its label as ordinary text in reading order, so a changed
-  label is not announced. A caller `role` or `tabIndex` passes through (FR7).
+- **AR1 — Static text.** Badge adds no role or live region of its own, and one
+  tab stop only while its label is cut (FR4). It exposes its label as ordinary
+  text in reading order, so a changed label is not announced. A caller `role` or `tabIndex` passes through (FR7).
 - **AR2 — Meaning in text.** Badge renders `label` as text, and tone color
   supplements that text. An empty label renders a color-only badge with nothing
   in the accessibility tree; supplying a meaningful label is the callsite's
@@ -194,7 +198,7 @@ supplied icon keeps its own styling and inherits the badge text color.
 | FR1, FR3                      | `Badge.stories.tsx` long-label fixture in a browser                                           | Long labels in tight space                                                                                         | A label that wraps or escapes the badge is visible in the rendered fixture.                                                                                                                                                | `audit:Badge/layout`   |
 | FR3                           | `BadgeInLayouts.a11y.chromium.spec.ts` over the `Core/Badge` In layouts story                 | A badge alone in a Grid cell and in a VStack; a badge in a crowded HStack                                          | A badge as wide as the cell or the stack, a cut label in the grid or the stack, or a badge that escapes the row or shows its whole label in the crowded row, fails.                                                        | `audit:Badge/layout`   |
 | FR6                           | `extensibleAxes.test.ts`, `themingTargets.test.ts`                                            | `BadgeVariantMap`, `badge` target                                                                                  | Removing `variant` from the target reflection or the doc's `visualProps` fails the structural checks. Gap: no test renders a theme-added value, so the unthemed fallback is verified by source review only.                | `audit:Badge/theming`  |
-| FR8, PR1                      | `serverSafeComponents.test.ts`                                                                | Import graph                                                                                                       | Adding a hook or a client-only import to Badge fails the server-safety invariant.                                                                                                                                          | `audit:Badge/behavior` |
+| FR8, PR1                      | `serverSafeComponents.test.ts`                                                                | Import graph                                                                                                       | Gap: the test lists Badge as server-safe, and it fails once Badge measures its label (FR4); Badge then leaves that list.                                                                                                   | `audit:Badge/behavior` |
 | `design:bidirectionality` DR2 | `MixedDirectionText.a11y.chromium.spec.ts`                                                    | `https://`, `.com`, `+3`, `@alice`, `iPhone جديد` and `example.com موقع` under RTL and LTR (Mixed Direction story) | A label whose weak or neutral characters reorder under RTL (`//:https`, `com.`, `3+`, `alice@`), or right-to-left text with a leading Latin word that lays out left to right, fails on each character's rendered position. | `audit:Badge/layout`   |
 
 ## Decision log
@@ -203,10 +207,7 @@ None recorded. The record describes shipped behavior.
 
 ## Open questions
 
-- **OQ1 — How should the full text of a clipped label reach keyboard and touch
-  users?** (`human-design`) Options include a measured tooltip shown only when
-  the label is clipped, which makes Badge a client component and focusable
-  while clipped, or leaving recovery to the callsite.
+None.
 
 ## Content boundary
 
