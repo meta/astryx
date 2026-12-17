@@ -36,20 +36,18 @@ export function isGestureOwnerAvailable(): boolean {
 
 export interface GestureOwnerViewProps extends OwnerViewProps {}
 
-export function GestureOwnerView(
-  given: GestureOwnerViewProps,
-): React.JSX.Element {
-  reportUnsupportedNames('GestureOwnerViewProps', given);
-  const {
-    owns,
-    releasesScroll,
-    ownsEdge,
-    backGesture,
-    depth: _depth,
-    ref,
-    children,
-    ...props
-  } = given;
+export function GestureOwnerView({
+  owns,
+  releasesScroll,
+  ownsEdge,
+  backGesture,
+  depth: _depth,
+  ref,
+  children,
+  ...props
+}: GestureOwnerViewProps): React.JSX.Element {
+  // A name the props type does not carry lands in the rest.
+  reportUnsupportedNames('GestureOwnerViewProps', props);
   if (!isGestureOwnerAvailable()) {
     return (
       <View ref={ref} {...props}>
