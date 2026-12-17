@@ -92,8 +92,10 @@ contract does not claim token-granular pruning that the compiler does not provid
   `dataTokenDefaults` MUST NOT be hand-maintained independently from `dataVars`.
   The generated values, names, and types are built from the canonical
   `.stylex.ts` source at install, build, and pack time (`spec:AST-149` FR3,
-  FR4), and building them is the check. The canonical file MUST keep a static object
-  literal because StyleX rejects an imported object as a `defineVars()` argument.
+  FR4), and building them is the check. The canonical file MUST keep a static
+  object literal because StyleX rejects an imported object as a `defineVars()`
+  argument. FR1 gap: `check:data-tokens` still compares committed generated
+  values with the canonical source.
 
 - **FR2 — Data variables are an explicit public StyleX subpath.** Core MUST
   export `dataVars` from

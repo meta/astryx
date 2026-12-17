@@ -358,7 +358,8 @@ follows the same rules, so they live once, here.
   - The seam is generated from the same specs as the contracts (FR1), one per
     native view or module. The seam is built with the package
     (`spec:AST-149` FR3, FR4), so a spec change reaches it with no committed
-    copy.
+    copy. FR11 gap: the package's `check:generated` still compares committed
+    seams with the specs.
   - A native view `<Name>` has two interfaces:
     - `<Name>Host`: one typed settable property per prop, in spec order; one
       method per command, with typed arguments; `eventSink`, the object the

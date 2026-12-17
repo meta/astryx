@@ -20,10 +20,10 @@ affects_consumer_docs: []
 
 ## Intent
 
-A contributor changes a source file and reviews only that change. Every file a
-tool writes from other repository files is built on the contributor's machine,
-in CI, and when a package is packed, and is never committed. A theme change
-touches only its theme package; a Lab change touches only the Lab package. No
+A contributor changes a source file and reviews only that change. Every
+generated file (FR1) is built on the contributor's machine, in CI, and when a
+package is packed, and is never committed. A theme change touches only its
+theme package; a Lab change touches only the Lab package. No
 pull request carries a regenerated copy, so no copy pulls in another package's
 CI lanes, owners, or review rules, and no drift check fails because a copy was
 not refreshed.
@@ -43,19 +43,39 @@ ships the same files and behaves the same.
 
 ## Requirements
 
-- **FR1 — Generated files live only in `__generated__` directories.** A file
-  is generated when a script, compiler, or test-update command writes it from
-  other repository files or from measurement, and no person edits it. Every
-  generated file in the repository lives in a directory named `__generated__`,
-  at any depth. No file outside a `__generated__` directory is generated, and
-  no authored file lives inside one.
-  - Three kinds of committed file are not generated files, although a tool
-    writes them, and each keeps its own record's check: a file a consumer
-    installs straight from a repository commit with no install step (the
-    agent plugin's skill, `spec:AST-081` FR13); an accepted palette snapshot,
-    which an author accepts (`spec:AST-008` DEC-10); and a measured record that
-    a scheduled job refreshes in its own pull request (the test-duration
-    records, `spec:AST-030` FR22).
+- **FR1 — Generated files live only in `__generated__` directories.** A
+  generated file is a file of one of these kinds, which a script or compiler
+  writes from other repository files and no person edits:
+  - the CLI's theme templates, swatch colors, palette engine, pack-time
+    catalogs, and README tables;
+  - React Native's generated themes, icon data, and contracts;
+  - the Swift package's generated props, themes, tokens, and localized
+    strings;
+  - Core's data tokens, i18n runtime, CLDR tables, and motion roles;
+  - the probe theme and the setup contract;
+  - the sandbox's exported routes and motion-lab data, and the docs site's
+    generated data.
+
+  Every generated file lives in a directory named `__generated__`, at any
+  depth, and no authored file lives inside one. A tool-written file of any
+  other kind is outside this record and stays where its own record puts it.
+  FR8's contract records and these committed files keep their own record's
+  check: a file a consumer installs straight from a repository commit with no
+  install step (the agent plugin's skill, `spec:AST-081` FR13); an accepted
+  palette snapshot, which an author accepts (`spec:AST-008` DEC-10); and a
+  measured record that a scheduled job refreshes in its own pull request (the
+  Node legs' test-duration records, `spec:AST-030` FR22).
+
+  FR1 gap: other tool-written files stay committed, or in their own folders,
+  outside `__generated__` under their own records: accepted visual-regression
+  baselines (`architecture:knowledge-contracts` INV22, `spec:AST-030` FR12),
+  release changelogs (`spec:AST-017` FR50), test snapshots
+  (`__snapshots__/*.snap`), the interaction legs' duration record
+  (`.github/playwright-leg-durations.json`), the theme packages' palette
+  references and receipts with their checks (the six theme records and
+  `architecture:theme-tokens`), and Core's generated locales
+  (`architecture:internationalization` INV15).
+
 - **FR2 — Generated files are never committed.** The repository's root
   `.gitignore` ignores `__generated__/` at every depth. CI fails a pull request
   whose head tracks any path inside a `__generated__` directory, and names the
@@ -110,7 +130,9 @@ ships the same files and behaves the same.
   stories and its Changeset. No committed record or audit ledger outside
   `packages/lab/` lists a Lab component; the audits still run on Lab stories
   and report their results. A Lab-only change keeps the Lab-only CI route
-  (`spec:AST-030` FR26).
+  (`spec:AST-030` FR26). FR9 gap: `apps/storybook/rtl-audit/targets.json`
+  lists Lab story targets, and the comment-provenance and shared-identity lint
+  baselines list Lab files, outside `packages/lab/`.
 - **FR10 — CI scope and review follow sources.** A source change runs the
   lanes of every package that generates from it, and those lanes generate
   before they test. No lane, code owner, or record review rule is selected by
@@ -136,8 +158,8 @@ ships the same files and behaves the same.
 - `spec:AST-030` FR26: a Lab component's entry file is its new story; the
   public registry route lock lists no Lab component (FR9).
 - `architecture:rtl-audit-evidence`: its committed not-applicable ledger lists
-  no Lab component (FR9); a Lab component's verified N/A is the Lab audit
-  run's reported result.
+  no Lab component (FR9); a Lab component's verified N/A reason lives in a
+  ledger inside `packages/lab/`, and the Lab audit run admits and reports it.
 - Generated surfaces this record moves into `__generated__` and out of git:
 
   | Surface                                                   | Readers                         |
@@ -150,9 +172,8 @@ ships the same files and behaves the same.
   | Probe theme, setup contract                               | visual gate, CLI                |
   | Sandbox exported routes and motion-lab data               | sandbox build                   |
 
-- Already uncommitted outputs (the docs site's generated data, Core's
-  generated locales, the CLI's pack-time catalogs) move into `__generated__`
-  directories.
+- Already uncommitted outputs (the docs site's generated data, the CLI's
+  pack-time catalogs) move into `__generated__` directories.
 
 ## Verification
 
