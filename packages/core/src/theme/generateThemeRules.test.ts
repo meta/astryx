@@ -91,18 +91,6 @@ describe('focus outline tokens', () => {
 // painted with before keeps that paint: --color-background-gray in its tokens
 // or on the switch target, and --color-neutral.
 describe("a theme's own Switch off track and current Pagination page", () => {
-  it('copies a --color-background-gray token to the off fill', () => {
-    const {component} = generateThemeCSS(
-      defineTheme({
-        name: 'y2k-like',
-        tokens: {'--color-background-gray': '#F1E6DB'},
-      }),
-    );
-    expect(component).toContain(
-      '--_switch-off-fill: var(--color-background-gray);',
-    );
-  });
-
   it('copies --color-background-gray on the switch target to the off fill', () => {
     const {component} = generateThemeCSS(
       defineTheme({
@@ -119,24 +107,6 @@ describe("a theme's own Switch off track and current Pagination page", () => {
     );
   });
 
-  it("keeps a theme's neutral current Pagination page", () => {
-    const {component} = generateThemeCSS(
-      defineTheme({
-        name: 'y2k-like',
-        tokens: {'--color-neutral': '#2D241B10'},
-      }),
-    );
-    expect(component).toContain(
-      '--_pagination-current-fill: var(--color-neutral);',
-    );
-    expect(component).toContain(
-      '--_pagination-current-text: var(--color-text-primary);',
-    );
-  });
-
-  // A colored Card sets its own --color-text-primary for its fill. The copies
-  // sit on the component's own element, so a current page inside the Card
-  // reads the Card's text color, not the page's.
   it('writes the copies on the components, not on the theme root', () => {
     const {component} = generateThemeCSS(
       defineTheme({
@@ -202,12 +172,40 @@ describe("a theme's own Switch off track and current Pagination page", () => {
     );
   });
 
+  // A nested Theme that sets no color token reads the outer theme's tokens
+  // (component:Theme FR1), so the outer theme's copies reach into it.
+  it('copies into a nested Theme that sets no color token', () => {
+    const {component} = generateThemeCSS(
+      defineTheme({
+        name: 'y2k-like',
+        tokens: {'--color-background-gray': '#F1E6DB'},
+      }),
+    );
+    expect(component).toMatch(
+      /@scope \(\[data-astryx-theme="y2k-like"\]\) \{\s*\.astryx-switch \{\s*--_switch-off-fill: var\(--color-background-gray\);/,
+    );
+  });
+
+  // A media surface collapses the accent to its on-color. The current page
+  // there takes the neutral pair, so its number never sits on its own color.
+  it('gives the current page the neutral pair on a media surface', () => {
+    const {component} = generateThemeCSS(
+      defineTheme({name: 'core-like', tokens: {'--color-accent': '#0064E0'}}),
+    );
+    const dark = component.slice(
+      component.indexOf('[data-astryx-media="dark"] {'),
+    );
+    expect(dark.slice(0, dark.indexOf('}'))).toMatch(
+      /--_pagination-current-fill: var\(--color-neutral\);\s*--_pagination-current-text: var\(--color-text-primary\);/,
+    );
+  });
+
   it('leaves the off fill to Core when the theme writes no gray', () => {
     const {component} = generateThemeCSS(
       defineTheme({name: 'bare', tokens: {'--color-accent': '#0064E0'}}),
     );
     expect(component).not.toContain('--_switch-off-fill');
-    expect(component).not.toContain('--_pagination-current');
+    expect(component).not.toContain('.astryx-pagination-item {');
   });
 });
 
