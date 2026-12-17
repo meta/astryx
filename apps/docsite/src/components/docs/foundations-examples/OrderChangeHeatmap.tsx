@@ -68,22 +68,25 @@ export default function OrderChangeHeatmap() {
           }),
         ]}
       />
-      <VStack gap={1}>
-        <div
-          aria-hidden="true"
-          style={{
-            height: 12,
-            background: `linear-gradient(90deg in srgb, ${colorRange.join(', ')})`,
-          }}
-        />
-        <HStack justify="between">
-          {[-limit, 0, limit].map(percent => (
-            <Text key={percent} type="supporting">
-              {formatChange(percent)}
-            </Text>
-          ))}
-        </HStack>
-      </VStack>
+      {/* The plot keeps its left-to-right order in every reading direction, so its scale does too. */}
+      <div dir="ltr">
+        <VStack gap={1}>
+          <div
+            aria-hidden="true"
+            style={{
+              height: 12,
+              background: `linear-gradient(90deg in srgb, ${colorRange.join(', ')})`,
+            }}
+          />
+          <HStack justify="between">
+            {[-limit, 0, limit].map(percent => (
+              <Text key={percent} type="supporting">
+                {formatChange(percent)}
+              </Text>
+            ))}
+          </HStack>
+        </VStack>
+      </div>
       <details>
         <summary>View exact changes</summary>
         <table>

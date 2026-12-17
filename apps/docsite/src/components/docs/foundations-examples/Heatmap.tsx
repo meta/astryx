@@ -34,6 +34,7 @@ export default function OrdersHeatmap() {
     <VStack gap={3}>
       <Chart
         title="Online orders by day and time of day"
+        subtitle="Orders per time window · Mon–Fri · Sample counts"
         data={data}
         xKey="day"
         height={230}
@@ -54,22 +55,25 @@ export default function OrdersHeatmap() {
           }),
         ]}
       />
-      <VStack gap={1}>
-        <div
-          aria-hidden="true"
-          style={{
-            height: 12,
-            background: `linear-gradient(90deg in srgb, ${colorRange.join(', ')})`,
-          }}
-        />
-        <HStack justify="between">
-          {[min, (min + max) / 2, max].map(count => (
-            <Text key={count} type="supporting">
-              {count} orders
-            </Text>
-          ))}
-        </HStack>
-      </VStack>
+      {/* The plot keeps its left-to-right order in every reading direction, so its scale does too. */}
+      <div dir="ltr">
+        <VStack gap={1}>
+          <div
+            aria-hidden="true"
+            style={{
+              height: 12,
+              background: `linear-gradient(90deg in srgb, ${colorRange.join(', ')})`,
+            }}
+          />
+          <HStack justify="between">
+            {[min, (min + max) / 2, max].map(count => (
+              <Text key={count} type="supporting">
+                {count} orders
+              </Text>
+            ))}
+          </HStack>
+        </VStack>
+      </div>
       <details>
         <summary>View exact order counts</summary>
         <table>
