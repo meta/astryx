@@ -174,7 +174,7 @@ export const docs = {
           type: 'list',
           style: 'do',
           items: [
-            'Keep the x intervals consistent, so **equal distances mean equal time** (see "Accuracy" under "Data content" in {@link generic:layout-and-interactions-about}).',
+            'Space points by their time, so **equal distances mean equal time** (see "Accuracy" under "Data content" in {@link generic:layout-and-interactions-about}).',
           ],
         },
         {
