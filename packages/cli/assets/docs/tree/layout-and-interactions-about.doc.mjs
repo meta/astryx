@@ -133,7 +133,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Write the title and subtitle as **Name and describe the chart** (see {@link generic:chart-anatomy}) says.',
+          text: 'For how to word the title and subtitle, see **Name and describe the chart** (see "Name and describe the chart" in {@link generic:chart-anatomy}).',
         },
         {
           type: 'prose',
@@ -150,7 +150,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'To decide how many series a chart can show, see **How many series** (see {@link generic:choose-a-chart}). When you group the long tail into "Other", label it with its contents, such as "Other (14 products)", and never put a series in it that the title or summary mentions.',
+          text: 'To decide how many series a chart can show, see **How many series** (see "How many series" in {@link generic:choose-a-chart}). When you group the long tail into "Other", label it with its contents, such as "Other (14 products)", and never put a series in it that the title or summary mentions.',
         },
         {
           type: 'prose',

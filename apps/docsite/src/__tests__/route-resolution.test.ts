@@ -171,9 +171,14 @@ describe('route resolution', () => {
     const overviewLinks = root?.sections[0]?.content.find(
       block => block.type === 'list',
     );
-    expect(overviewLinks?.items).toEqual(
-      subpages.map(([slug, title]) => `[${title}](/docs/${slug})`),
-    );
+    const path = (overviewLinks?.items ?? []).join('\n');
+    const positions = [
+      '[Choose a chart](/docs/visualization#choose-a-chart)',
+      '[Anatomy](/docs/visualization#anatomy)',
+      ...subpages.map(([slug, title]) => `[${title}](/docs/${slug})`),
+    ].map(link => path.indexOf(link));
+    expect(positions.every(at => at >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
     const choiceExamples = root?.sections
       .find(section => section.id === 'match-the-data-to-a-chart-type')
       ?.content.find(block => block.type === 'table');

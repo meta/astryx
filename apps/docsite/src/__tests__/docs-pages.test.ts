@@ -842,6 +842,7 @@ describe('visualization guide links', () => {
       '[Categorical](#color-sets-categorical)',
       '[Sequential](#color-sets-sequential)',
       '[Diverging](#color-sets-diverging)',
+      '[Semantic](#color-sets-semantic)',
     ]);
     const blocks = section?.content ?? [];
     const heading = (text: string) =>

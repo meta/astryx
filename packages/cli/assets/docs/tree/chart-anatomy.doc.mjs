@@ -201,7 +201,7 @@ export const docs = {
             ],
             [
               'Annotations',
-              'Annotations do not need to be shown in the legend as they carry their own labels. When a key helps, add a reference key with the same line treatment. See **how to style reference marks** (see "Annotations" under "Chart styling" in {@link generic:chart-color-guidance}).',
+              'Annotations carry their own labels, so leave them out of the legend by default. When a key helps, add a reference key with the same line treatment. See **how to style reference marks** (see "Annotations" under "Chart styling" in {@link generic:chart-color-guidance}).',
             ],
             [
               'Color ramps',
@@ -218,8 +218,8 @@ export const docs = {
           type: 'list',
           style: 'do',
           items: [
-            'Order legend entries by the rules in **Data series** (see {@link generic:layout-and-interactions-about}).',
-            'Show annotations after series.',
+            'Order legend entries by the rules in **Data series** (see "Data series" under "Data content" in {@link generic:layout-and-interactions-about}).',
+            'If you add annotations to the legend, list them after the data series.',
           ],
         },
       ],
