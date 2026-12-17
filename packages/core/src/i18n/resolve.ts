@@ -22,7 +22,6 @@
  * - /packages/core/src/i18n/__tests__/resolve.test.ts
  */
 
-import IntlMessageFormat from 'intl-messageformat';
 import type {
   Locale,
   Overrides,
@@ -31,24 +30,7 @@ import type {
 } from './types';
 import {englishFallback} from './englishFallback';
 import {warnOnce, __resetDevWarnings} from '../utils/devWarning';
-
-/**
- * Cache of parsed ICU MessageFormat objects keyed by `${locale}::${message}`.
- * IntlMessageFormat parsing is non-trivial; caching avoids reparsing on every
- * render. The cache is unbounded in principle but bounded in practice by the
- * static set of astryx keys.
- */
-const formatterCache = new Map<string, IntlMessageFormat>();
-
-function getFormatter(message: string, locale: Locale): IntlMessageFormat {
-  const cacheKey = `${locale}::${message}`;
-  let f = formatterCache.get(cacheKey);
-  if (f === undefined) {
-    f = new IntlMessageFormat(message, locale);
-    formatterCache.set(cacheKey, f);
-  }
-  return f;
-}
+import {__resetMessageFormatForTests, formatMessage} from './messageFormat';
 
 /**
  * Walk a BCP 47 tag from most-specific to least-specific.
@@ -145,11 +127,7 @@ export function getResolve(
       return result;
     }
 
-    const formatted = getFormatter(result, locale).format(values);
-    // IntlMessageFormat.format returns string | (string | React elements) — we
-    // only ever pass string values so it will be a string; assert for the type
-    // system.
-    return formatted as string;
+    return formatMessage(result, values, locale);
   };
 }
 
@@ -158,6 +136,6 @@ export function getResolve(
  * @internal
  */
 export function __resetForTests(): void {
-  formatterCache.clear();
+  __resetMessageFormatForTests();
   __resetDevWarnings();
 }
