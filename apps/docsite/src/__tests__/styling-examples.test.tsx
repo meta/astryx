@@ -376,8 +376,14 @@ it('labels the order-change scale at both ends and 0%, and lists every change in
     </Theme>,
   );
   measure();
+  // The table also holds 0% and +30%, so look for the labels outside it.
   for (const label of ['−30%', '0%', '+30%']) {
-    expect(screen.getAllByText(label, {exact: true}).length).toBeGreaterThan(0);
+    expect(
+      screen
+        .getAllByText(label, {exact: true})
+        .filter(element => !element.closest('table')),
+      label,
+    ).toHaveLength(1);
   }
   expect(screen.getByText('View exact changes')).toBeInTheDocument();
   const table = screen.getByRole('table', {
