@@ -68,6 +68,7 @@ import {
   findMenu,
   isModalPresentation,
   largeTitleCollapses,
+  searchFieldColors,
   toNativeScreenProps,
   usesNativeSearch,
   warnRemovedItemKeys,
@@ -88,7 +89,9 @@ import {
   warnDrawnSearchWithoutHeader,
 } from './HeaderSearchField';
 import {
+  nativeScreenAppearance,
   ScreenAppearanceScope,
+  screenAppearanceOf,
   supportedScreenAppearance,
   useOuterStackOptions,
 } from './screenAppearance';
@@ -244,7 +247,8 @@ export function StackHostView({
   // The theme's icon set and stroke weight: Android's bar items draw a built-in glyph's scene at the theme's weight
   // (chrome/symbols.ts); an app-registered image rides as the theme's own mask.
   const icons = useAstryx().icons;
-  const iconWeight = useAstryxContextValue().inputs.theme.native?.iconWeight;
+  const themeNative = useAstryxContextValue().inputs.theme.native;
+  const iconWeight = themeNative?.iconWeight;
   // This binary's StackScreen revision: whether it builds the native search field (`usesNativeSearch`).
   const stackScreenRevision = useComponentRevision(STACK_SCREEN_NAME, {
     isEnabled: render === 'system',
@@ -532,9 +536,15 @@ export function StackHostView({
                   }
                   outer={outerStackOptions}
                   routeName={route.name}>
-                  {shown => {
+                  {(shown, screenTheme) => {
                     // What the native screen and the content are given: the options resolved in the screen's appearance (as
                     // the navigator resolved them, and no `appearance` prop, where there is none or the binary lacks the feature).
+                    // The native screen's style is the screen theme's chrome appearance (nativeScreenAppearance), and its
+                    // native search field takes that theme's colours (searchFieldColors).
+                    const nativeAppearance = nativeScreenAppearance(
+                      screenAppearanceOf(shown),
+                      screenTheme,
+                    );
                     return (
                       <Screen
                         style={StyleSheet.absoluteFill}
@@ -551,7 +561,13 @@ export function StackHostView({
                           iconWeight,
                           locale,
                           nativeSearch,
+                          nativeSearch
+                            ? searchFieldColors(screenTheme, themeNative)
+                            : undefined,
                         )}
+                        {...(nativeAppearance !== undefined
+                          ? {appearance: nativeAppearance}
+                          : null)}
                         {...(nativeSearch
                           ? {
                               onSearchChange: (

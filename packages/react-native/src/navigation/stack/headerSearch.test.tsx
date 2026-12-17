@@ -6,7 +6,8 @@
  * content is told to clear, and the option events — not what a device draws.
  */
 import React from 'react';
-import {Platform, StyleSheet, Text, View} from 'react-native';
+import {Platform, processColor, StyleSheet, Text, View} from 'react-native';
+import {neutralTheme} from '../../theme/generated/themes';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {mockNavigationHosts, mockPlatform} from '../../../platform/src/testing';

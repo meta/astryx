@@ -51,6 +51,15 @@ NS_ASSUME_NONNULL_BEGIN
         titleColor:(nullable UIColor *)titleColor
    largeTitleColor:(nullable UIColor *)largeTitleColor;
 
+/**
+ * The native search field's colours (`headerSearchBarOptions` textColor, placeholderColor, tintColor, fieldColor) as
+ * UIKit colours; nil = UIKit's own. Set before applyProps, which writes them to the field.
+ */
+- (void)setSearchTextColor:(nullable UIColor *)text
+          placeholderColor:(nullable UIColor *)placeholder
+                 tintColor:(nullable UIColor *)tint
+                fieldColor:(nullable UIColor *)field;
+
 /** A header slot joined or left the screen (its engine mounted or unmounted it). */
 - (void)addSlot:(AstryxHeaderSlotSurfaceView *)slot;
 - (void)removeSlot:(AstryxHeaderSlotSurfaceView *)slot;
