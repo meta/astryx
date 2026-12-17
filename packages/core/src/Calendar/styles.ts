@@ -296,6 +296,14 @@ export const dayCellTheme = stylex.create({
   day: {
     color: colorVars['--color-text-primary'],
     backgroundColor: 'transparent',
+    '--_calendar-day-hover-color': {
+      default: 'initial',
+      '@media (hover: hover)': colorVars['--color-text-primary'],
+    },
+    '--_calendar-day-hover-weight': {
+      default: 'initial',
+      '@media (hover: hover)': fontWeightVars['--font-weight-semibold'],
+    },
   },
 
   // Outside days (adjacent months)

@@ -95,6 +95,7 @@ for (const mode of ['light', 'dark'] as const) {
     await disabled.hover();
     await expect(disabled).toHaveAttribute('aria-disabled', 'true');
     await expect(disabled).toHaveCSS('font-weight', '400');
+    await expect(disabled).toHaveCSS('color', primary);
     await page.mouse.move(0, 0);
     await page.addStyleTag({
       content:
@@ -117,14 +118,18 @@ for (const mode of ['light', 'dark'] as const) {
         exact: true,
       });
       const rest = group.getByRole('button', {
-        name: 'Last 14 days',
+        name: 'Last 14 days through the reporting date',
         exact: true,
       });
       const disabled = group.getByRole('button', {
         name: 'Last 30 days',
         exact: true,
       });
-      await expect(group.getByRole('button')).toHaveCount(3);
+      await expect(group.getByRole('button')).toHaveText([
+        'Last 7 days',
+        'Last 14 days through the reporting date',
+        'Last 30 days',
+      ]);
       await page.evaluate(async () => {
         await document.fonts.ready;
       });
@@ -140,6 +145,9 @@ for (const mode of ['light', 'dark'] as const) {
       await expect(rest).toHaveCSS('font-weight', '400');
       const primary = await tokenColor(rest, '--color-text-primary');
       const before = await boxes();
+      await initial.hover();
+      await expect(initial).toHaveCSS('color', primary);
+      expect(await boxes()).toEqual(before);
       await rest.hover();
       await expect(rest).toHaveCSS('font-weight', '600');
       await expect(rest).toHaveCSS('color', primary);

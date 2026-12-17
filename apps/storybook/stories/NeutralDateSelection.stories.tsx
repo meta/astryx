@@ -7,11 +7,14 @@
  * @position Browser fixture for Neutral date selection
  */
 
+import * as stylex from '@stylexjs/stylex';
 import type {Meta, StoryObj} from '@storybook/react';
 import {useState} from 'react';
 import {Calendar, type DateRange} from '@astryxdesign/core/Calendar';
 import type {DateRangePreset} from '@astryxdesign/core/DateRangeInput';
 import {DateRangePresetList} from '../../../packages/core/src/DateRangeInput/DateRangePresetList';
+
+const styles = stylex.create({sidebar: {display: 'inline-flex'}});
 
 const meta: Meta = {title: 'Core/NeutralDateSelection', tags: ['!autodocs']};
 export default meta;
@@ -22,7 +25,7 @@ const ranges: ReadonlyArray<DateRangePreset> = [
     getRange: () => ({start: '2026-01-14', end: '2026-01-20'}),
   },
   {
-    label: 'Last 14 days',
+    label: 'Last 14 days through the reporting date',
     getRange: () => ({start: '2026-01-07', end: '2026-01-20'}),
   },
   {
@@ -62,5 +65,10 @@ export const Range: StoryObj = {
 
 export const PresetRow: StoryObj = {render: () => <Presets layout="row" />};
 export const PresetSidebar: StoryObj = {
-  render: () => <Presets layout="sidebar" />,
+  render: () => (
+    <div {...stylex.props(styles.sidebar)}>
+      <Presets layout="sidebar" />
+      <Calendar mode="range" focusDate="2026-01-01" />
+    </div>
+  ),
 };

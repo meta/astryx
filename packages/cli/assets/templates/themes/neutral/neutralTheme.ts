@@ -161,29 +161,6 @@ export const neutralTheme = defineTheme({
         when: {pointer: 'coarse', width: {below: 'lg'}},
         value: {typography: {scale: {base: 16, ratio: 1.1736}}},
       },
-      {
-        when: {pointer: 'fine'},
-        value: {
-          components: {
-            'calendar-day': {
-              base: {
-                ':hover:where(:not([data-selected="selected"]))': {
-                  fontWeight: 'var(--font-weight-semibold)',
-                  color: 'var(--color-text-primary)',
-                },
-              },
-            },
-            'date-range-input-preset': {
-              base: {
-                ':hover': {
-                  fontWeight: 'var(--font-weight-semibold)',
-                  color: 'var(--color-text-primary)',
-                },
-              },
-            },
-          },
-        },
-      },
     ],
   },
 
@@ -564,12 +541,35 @@ export const neutralTheme = defineTheme({
       base: {
         ':where(:not([data-in-range="in-range"], [data-selected="selected"], [aria-disabled="true"]))':
           {color: 'var(--color-text-secondary)'},
+        ':hover:where(:not([data-in-range="in-range"], [data-selected="selected"]))':
+          {
+            color:
+              'var(--_calendar-day-hover-color, var(--color-text-secondary))',
+            fontWeight:
+              'var(--_calendar-day-hover-weight, var(--font-weight-normal))',
+          },
       },
       'in-range': {fontWeight: 'var(--font-weight-semibold)'},
       selected: {fontWeight: 'var(--font-weight-semibold)'},
     },
+    'date-range-input-presets': {
+      base: {fontWeight: 'var(--font-weight-semibold)'},
+    },
     'date-range-input-preset': {
-      selected: {fontWeight: 'var(--font-weight-semibold)'},
+      base: {
+        fontWeight: 'var(--font-weight-normal)',
+        ':hover:where(:not([data-selected="selected"]))': {
+          fontWeight:
+            'var(--_date-range-preset-hover-weight, var(--font-weight-normal))',
+        },
+      },
+      selected: {
+        fontWeight: 'var(--font-weight-semibold)',
+        ':hover': {
+          color:
+            'var(--_date-range-preset-hover-color, var(--color-text-accent))',
+        },
+      },
     },
 
     section: {
