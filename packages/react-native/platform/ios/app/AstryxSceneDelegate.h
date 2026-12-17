@@ -48,10 +48,10 @@ FOUNDATION_EXPORT const NSInteger AstryxSceneDelegateRevision;
  * Adds a step that runs on the app's JavaScript runtime once React Native has created it, before React Native loads the
  * app's bundle: for an app's own native code that must run first (a prelude its build produces, a runtime probe).
  * `runtime` is that host's `facebook::jsi::Runtime *`. Steps run in the order added, on every app runtime the scene
- * delegate starts, in Debug and Release alike; add them before the first scene connects (from `+load`). A step that
- * throws stops the ones after it and React Native's load reports the error.
+ * delegate starts, in Debug and Release alike; add them before the first scene connects (from `+load`). A nil step is
+ * ignored.
  */
-+ (void)addRuntimeInitializer:(void (^)(void *runtime))initializer;
++ (void)addRuntimeInitializer:(nullable void (^)(void *runtime))initializer;
 
 @end
 

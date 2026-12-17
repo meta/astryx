@@ -87,7 +87,7 @@ NSArray<void (^)(void *)> *AstryxRuntimeInitializers()
   RCTReactNativeFactory *_factory;
 }
 
-+ (void)addRuntimeInitializer:(void (^)(void *runtime))initializer
++ (void)addRuntimeInitializer:(nullable void (^)(void *runtime))initializer
 {
   if (initializer == nil) return;
   @synchronized(AstryxSceneDelegate.class) {
