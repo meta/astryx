@@ -35,7 +35,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: "Use a bar chart to compare values across categories. Bar charts should include zero in the y-axis range, so small differences don't look large.",
+          text: 'Use a bar chart to compare values across categories. Bar charts should include zero in the y-axis range, so small differences don\'t look large. The **zero baseline guidance** (see "Accuracy" under "Data content" in {@link generic:layout-and-interactions-about}) covers line charts and log scales.',
         },
         {
           type: 'prose',

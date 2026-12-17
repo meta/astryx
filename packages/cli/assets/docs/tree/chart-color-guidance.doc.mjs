@@ -219,7 +219,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Color:** Use the semantic colors, and label them as {@link generic:chart-semantic-colors} describes.',
+          text: '**Color:** Use the semantic colors: {@link generic:chart-semantic-colors}.',
         },
       ],
     },
