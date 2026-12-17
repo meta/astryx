@@ -382,7 +382,7 @@ export const docs = {
           headers: ['Part', 'Appearance'],
           rows: [
             [
-              'Hover card',
+              'Tooltip card',
               'Use an Astryx `HoverCard` for chart details. Open it above the chart on hover or keyboard focus, and make it available on tap.',
             ],
             [
