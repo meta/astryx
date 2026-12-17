@@ -25,6 +25,23 @@ export const PR_REPORT_GATE =
 /** The condition of a required job's first step, which fails with the reason. */
 export const PR_HELD = `github.event_name == 'pull_request' && !${TRUSTED}`;
 
+/**
+ * The gate on each step of a required context's job after its notice: the
+ * step runs only in a run that reports the required check under its own
+ * name (the job's `WITHHELD` env is empty).
+ */
+export const REPORTED = "env.WITHHELD == ''";
+
+/** A step condition without the REPORTED gate in front. */
+export function withoutReportGate(condition) {
+  const expression = String(condition ?? '');
+  if (expression === REPORTED) return '';
+  const prefix = `${REPORTED} && (`;
+  return expression.startsWith(prefix) && expression.endsWith(')')
+    ? expression.slice(prefix.length, -1)
+    : expression;
+}
+
 /** A job condition with a gate in front: `${{ GATE && (condition) }}`. */
 export function gated(condition, gate = PR_CI_GATE) {
   if (condition == null || condition === '') return gate;

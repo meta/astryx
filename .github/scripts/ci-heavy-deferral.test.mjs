@@ -107,6 +107,7 @@ function evaluate(condition, {github, needs = {}, jobNeeds = []}) {
       'github',
       'needs',
       'inputs',
+      'env',
       'always',
       'cancelled',
       'success',
@@ -119,6 +120,7 @@ function evaluate(condition, {github, needs = {}, jobNeeds = []}) {
       github,
       all,
       {},
+      {WITHHELD: ''},
       () => true,
       () => false,
       () => succeeded,
@@ -669,28 +671,33 @@ describe('a deferred push', () => {
     expect(JSON.stringify(lint)).not.toContain('heavy-ci');
   });
 
-  it('fails every required context with the reason, never passing as skipped', () => {
+  it('reports every required context under its waiting name, never failing and never passing', () => {
     for (const id of REQUIRED) {
       // The job starts even though the jobs it joins skipped...
       expect(starts(id, github, {others: 'skipped'}), id).toBe(true);
-      // ...and its deferral step, which exits 1, runs right after the fork
-      // gate and the stops for a full CI and a superseded head, with the
-      // head check that stop reads (and, in
-      // `test`, the PR report's record), so the context fails before any
-      // join could pass.
-      const steps = withoutCheckoutRetries(ci.jobs[id].steps);
+      // ...and reports under its waiting name, so the required check stays
+      // expected and nothing merges on this run. The deferral step, after
+      // the notice and the head check (and, in `test`, the PR report's
+      // record), only says why.
+      const job = ci.jobs[id];
+      expect(String(job.name), id).toContain(
+        `${HEAVY_DEFERRED} && '${id} (waiting for review)'`,
+      );
+      expect(String(job.env.WITHHELD), id).toContain(
+        `${HEAVY_DEFERRED} && '${HEAVY_DEFERRED_MESSAGE}`,
+      );
+      const steps = withoutCheckoutRetries(job.steps);
       const step = deferralStep(id);
       const before = steps.slice(0, steps.indexOf(step)).map(item => item.name);
-      expect(before.slice(0, 5), id).toEqual([
-        'Require a branch in this repository or the ci:run label',
-        'Stop when CI is full',
+      expect(before.slice(0, 4), id).toEqual([
+        'Say why this run does not report the check',
         'Check out the superseded-runs action',
         "Check the pull request's head",
         'Stop for a superseded head',
       ]);
       // A docs-only change's notice comes first where the join reads it
       // from another job; it never fails.
-      expect(before.slice(5), id).toEqual(
+      expect(before.slice(4), id).toEqual(
         id === 'test'
           ? [
               'Record the deferral for the PR report',
@@ -703,8 +710,10 @@ describe('a deferred push', () => {
         evaluate(step.if, {github, needs: {'heavy-ci': heavyCi(github)}}),
         id,
       ).toBe(true);
-      expect(step.run, id).toContain(`::error::${HEAVY_DEFERRED_MESSAGE}`);
-      expect(step.run, id).toMatch(/\bexit 1\s*$/);
+      expect(step.run, id).toContain(
+        `::notice title=Heavy CI deferred::${HEAVY_DEFERRED_MESSAGE}`,
+      );
+      expect(step.run, id).not.toMatch(/\bexit 1\b/);
     }
   });
 

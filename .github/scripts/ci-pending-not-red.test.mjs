@@ -109,7 +109,9 @@ function value(expression, {github, needs = {}, env = {}, steps = {}}) {
 /** A value that may be a plain string or one `${{ }}` expression. */
 function resolve(text, context) {
   const raw = String(text ?? '');
-  return /^\$\{\{[\s\S]*\}\}$/.test(raw.trim()) ? value(raw.trim(), context) : raw;
+  return /^\$\{\{[\s\S]*\}\}$/.test(raw.trim())
+    ? value(raw.trim(), context)
+    : raw;
 }
 
 /** The job's own env, resolved. */
@@ -128,7 +130,9 @@ function runningSteps(job, context) {
   return job.steps.filter(step => {
     if (step.if == null) return true;
     const condition = String(step.if);
-    const hasStatus = /\b(always|cancelled|failure|success)\(\)/.test(condition);
+    const hasStatus = /\b(always|cancelled|failure|success)\(\)/.test(
+      condition,
+    );
     return Boolean(value(condition, {...context, env})) || (hasStatus && false);
   });
 }
@@ -187,7 +191,9 @@ describe('required contexts for a run that did not run its suites (Cindy, 2026-1
         const names = runningSteps(job, input).map(step => step.name);
         expect(names).not.toContain('Assert parallel builds succeeded');
         expect(names).not.toContain('Require expected test-owner outcomes');
-        expect(names).not.toContain('Require the docsite build and its browser contracts');
+        expect(names).not.toContain(
+          'Require the docsite build and its browser contracts',
+        );
       });
     }
 
@@ -205,41 +211,57 @@ describe('required contexts for a run that did not run its suites (Cindy, 2026-1
   it.each([
     ['build', 'build-storybook', 'Assert parallel builds succeeded'],
     ['test', 'test-ui', 'Require expected test-owner outcomes'],
-    ['docsite-test', 'docsite-build', 'Require the docsite build and its browser contracts'],
-  ])('%s: a suite that failed still fails the required context', (context, suite, join) => {
-    const job = ci.jobs[context];
-    const input = {
-      github: github(),
-      needs: needsFor(job, {
-        'heavy-ci': {result: 'success', outputs: {deferred: 'false'}},
-        [suite]: {result: 'failure', outputs: {}},
-      }),
-    };
-    expect(resolve(job.name ?? context, input)).toBe(context);
-    // The join reads each suite's result and fails on a failed one.
-    expect(runningSteps(job, input).map(step => step.name)).toContain(join);
-  });
+    [
+      'docsite-test',
+      'docsite-build',
+      'Require the docsite build and its browser contracts',
+    ],
+  ])(
+    '%s: a suite that failed still fails the required context',
+    (context, suite, join) => {
+      const job = ci.jobs[context];
+      const input = {
+        github: github(),
+        needs: needsFor(job, {
+          'heavy-ci': {result: 'success', outputs: {deferred: 'false'}},
+          [suite]: {result: 'failure', outputs: {}},
+        }),
+      };
+      expect(resolve(job.name ?? context, input)).toBe(context);
+      // The join reads each suite's result and fails on a failed one.
+      expect(runningSteps(job, input).map(step => step.name)).toContain(join);
+    },
+  );
 
   it('cancels, never fails, a run whose head a later push superseded while it ran', () => {
     for (const [context, job] of REQUIRED.slice(0, 3)) {
-      const step = job.steps.find(item => item.name === 'Stop for a superseded head');
+      const step = job.steps.find(
+        item => item.name === 'Stop for a superseded head',
+      );
       expect(step, context).toBeDefined();
-      expect(String(step.if), context).toContain("steps.head.outputs.superseded == 'true'");
+      expect(String(step.if), context).toContain(
+        "steps.head.outputs.superseded == 'true'",
+      );
       expect(step.run, context).toContain('gh run cancel');
       expect(job.permissions?.actions, context).toBe('write');
     }
   });
 
-  it("reads a deferred run from its notice step, which succeeds", () => {
+  it('reads a deferred run from its notice step, which succeeds', () => {
     const jobs = [
       {
         steps: [
-          {name: 'Require a branch in this repository or the ci:run label', conclusion: 'skipped'},
+          {
+            name: 'Require a branch in this repository or the ci:run label',
+            conclusion: 'skipped',
+          },
           {name: 'Heavy CI deferred', conclusion: 'success'},
         ],
       },
     ];
     expect(deferred(jobs)).toBe(true);
-    expect(deferred([{steps: [{name: 'Heavy CI deferred', conclusion: 'skipped'}]}])).toBe(false);
+    expect(
+      deferred([{steps: [{name: 'Heavy CI deferred', conclusion: 'skipped'}]}]),
+    ).toBe(false);
   });
 });

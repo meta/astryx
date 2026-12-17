@@ -523,13 +523,15 @@ describe('Node-tooling CI routing', () => {
     const testJoin = step(ci.jobs.test, 'Require expected test-owner outcomes');
     expect(testJoin.run).toBe('node .github/scripts/ci-test-join.mjs');
     expect(ci.jobs.test.permissions).toEqual({
+      // A superseded run cancels itself.
+      actions: 'write',
       contents: 'read',
       'pull-requests': 'read',
     });
     // A release-branch pull request is spec-only, but its join still runs to
     // require the release bump's own validation; so does a change only to the
     // recorded Node test times, which the Node leg plan's check gates.
-    expect(testJoin.if).toBe(
+    expect(withoutReportGate(testJoin.if)).toBe(
       "steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'",
     );
     expect(testJoin.env).toMatchObject({

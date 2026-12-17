@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
+import {withoutReportGate} from './ci-pr-gate.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const ci = yaml.parse(
@@ -56,9 +57,11 @@ const retryBound = (/** @type {string} */ job) => {
 const unwrap = (/** @type {unknown} */ condition) =>
   condition == null
     ? ''
-    : String(condition)
-        .replace(/^\$\{\{\s*/, '')
-        .replace(/\s*\}\}$/, '');
+    : withoutReportGate(
+        String(condition)
+          .replace(/^\$\{\{\s*/, '')
+          .replace(/\s*\}\}$/, ''),
+      );
 
 /** A checkout tried twice: neither a short job's nor a full-history one. */
 const retried = (/** @type {string} */ job) =>
@@ -115,12 +118,12 @@ describe('ci.yml checkout steps', () => {
           JSON.stringify(again.with) === JSON.stringify(step.with) &&
           again['continue-on-error'] === true &&
           again['timeout-minutes'] === step['timeout-minutes'] &&
-          String(again.if).endsWith(
+          unwrap(again.if).endsWith(
             `steps.${id}.outcome != 'success' && steps.${id}.outcome != 'skipped'`,
           ) &&
           String(again.if).includes(unwrap(step.if)) &&
           stop?.name === 'Stop when the checkout failed twice' &&
-          String(stop.if).endsWith(
+          unwrap(stop.if).endsWith(
             `steps.${id}.outcome != 'success' && steps.${id}.outcome != 'skipped' && steps.${id}_again.outcome != 'success'`,
           ) &&
           String(stop.if).includes(unwrap(step.if)) &&

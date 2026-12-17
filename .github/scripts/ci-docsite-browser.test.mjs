@@ -316,11 +316,10 @@ describe('docsite-test, the required join', () => {
     );
     expect(
       withoutCheckoutRetries(join.steps)
-        .slice(0, 7)
+        .slice(0, 6)
         .map(s => s.name),
     ).toEqual([
-      'Require a branch in this repository or the ci:run label',
-      'Stop when CI is full',
+      'Say why this run does not report the check',
       'Check out the superseded-runs action',
       "Check the pull request's head",
       'Stop for a superseded head',

@@ -16,6 +16,7 @@ import path from 'node:path';
 
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
+import {withoutReportGate} from './ci-pr-gate.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const load = file => yaml.parse(fs.readFileSync(path.join(root, file), 'utf8'));
@@ -63,7 +64,7 @@ describe('the docs-only lane', () => {
     const job = ci.jobs[name];
     const notice = step(job, NOT_AFFECTED);
     expect(notice, name).toBeDefined();
-    expect(notice.if).toBe(condition);
+    expect(withoutReportGate(notice.if)).toBe(condition);
     expect(notice.run).toContain(
       `::notice title=Not affected::${NOT_AFFECTED}: this change touches only documentation, records or release notes, so there is nothing to build or test.`,
     );
@@ -118,10 +119,12 @@ describe('the docs-only lane', () => {
       "steps.scope.outputs.docsite_only != 'true' && (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.docs_only == 'true')";
     const steps = lint.jobs.lint.steps;
     // Setup also runs for the docsite lane, which lints its changed files.
-    expect(steps.find(each => each.id === 'setup').if).toBe(
+    expect(withoutReportGate(steps.find(each => each.id === 'setup').if)).toBe(
       "steps.scope.outputs.spec_only != 'true' || (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.docs_only == 'true')",
     );
-    expect(step(lint.jobs.lint, 'Check repository guardrails').if).toBe(lane);
+    expect(
+      withoutReportGate(step(lint.jobs.lint, 'Check repository guardrails').if),
+    ).toBe(lane);
     // ESLint itself still skips: no code changed.
     expect(step(lint.jobs.lint, 'Run ESLint').if).toBe(
       "steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'",
