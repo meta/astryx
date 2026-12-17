@@ -47,11 +47,9 @@ import {
   truncationTooltipStyles,
 } from './text.stylex';
 import {useTruncationMeasure} from './useTruncation';
-import {
-  focusOwnerOf,
-  holdsFocusTaker,
-  parentElementAcrossShadow,
-} from '../hooks/useClickableContainer';
+import {focusOwnerOf, holdsFocusTaker} from '../hooks/useClickableContainer';
+import {parentAcrossShadow} from '../utils/flatTree';
+import {isElement} from '../utils/nodeType';
 import {
   TruncationTooltip,
   useTruncationTooltipInterest,
@@ -220,10 +218,10 @@ export function resolveStyleColor(color: TextColor): BuiltinTextColor {
 // Text inside (or itself) hidden from assistive technology takes no stop.
 const HIDDEN_SELECTOR = '[aria-hidden="true"], [inert]';
 
-/** The nearest hiding ancestor at or above `node`, across shadow roots. */
-function closestHidden(node: Element | null): Element | null {
-  for (let at = node; at != null; at = parentElementAcrossShadow(at)) {
-    if (at.matches(HIDDEN_SELECTOR)) {
+/** The nearest hiding ancestor at or above `node`, along the flat tree. */
+function closestHidden(node: Node | null): Element | null {
+  for (let at = node; at != null; at = parentAcrossShadow(at)) {
+    if (isElement(at) && at.matches(HIDDEN_SELECTOR)) {
       return at;
     }
   }
@@ -310,7 +308,7 @@ export function Text({
     for (
       let node = closestHidden(element);
       node != null;
-      node = closestHidden(parentElementAcrossShadow(node))
+      node = closestHidden(parentAcrossShadow(node))
     ) {
       if (!watches.has(node)) {
         watches.set(
