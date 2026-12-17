@@ -85,6 +85,7 @@ import {useInternalListFocus} from '../hooks/useListFocus';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {useLongPressDetector} from '../hooks/useLongPress';
+import {isContextRequestKey, MENU_ECHO_MS} from '../gestures/contextRequestKey';
 import {isAndroidPlatform} from '../utils/isApplePlatform';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {surfaceEdgeStyles} from '../Popover/surfaceEdge.stylex';
@@ -359,6 +360,7 @@ export function ContextMenu({
   xstyle,
   triggerXstyle,
   onContextMenu: onContextMenuProp,
+  onKeyDown: onKeyDownProp,
   onTouchStart: onTouchStartProp,
   onTouchMove: onTouchMoveProp,
   onTouchEnd: onTouchEndProp,
@@ -411,6 +413,9 @@ export function ContextMenu({
   // browser's compatibility mouse events for that same press are not presses
   // outside.
   const openingGestureRef = useRef<number | null>(null);
+  // When Shift+F10 or the context-menu key last went down in the trigger, on
+  // the event clock. The `contextmenu` event that follows is its echo.
+  const lastRequestKeyAtRef = useRef(Number.NEGATIVE_INFINITY);
 
   const [isOpen, setIsOpen] = useState(false);
   // The sheet did not load. The next right-click or long press is the
@@ -731,14 +736,12 @@ export function ContextMenu({
       }
       e.preventDefault();
       const rect = getAnchorBaseRect();
-      // Shift+F10 and the Menu key fire a `contextmenu` event with no
-      // pointer position. Chromium reports no button (-1) at the focused
-      // element's centre. Other browsers report (0, 0). Either way the menu
-      // anchors to the trigger's bottom-left. A finger's long press keeps
-      // its own point.
+      // Shift+F10 and the Menu key send `contextmenu` after their keydown.
+      // Chromium places it at the focused element's centre; some engines
+      // use (0, 0). A keyboard open anchors at the trigger's bottom start
+      // corner, and a finger's or a pen's hold keeps its point.
       const isKeyboardInvoked =
-        (e.button === -1 &&
-          (e.nativeEvent as Partial<PointerEvent>).pointerType !== 'touch') ||
+        e.timeStamp - lastRequestKeyAtRef.current < MENU_ECHO_MS ||
         (e.clientX === 0 && e.clientY === 0 && e.detail === 0);
       // Convert the viewport cursor point into the trigger's local space so
       // the anchor lives inside the (scrollable) trigger context.
@@ -746,7 +749,10 @@ export function ContextMenu({
       let localX = 0;
       let localY = rect?.height ?? 0;
       if (rect && isKeyboardInvoked && trigger) {
-        localX = trigger.left - rect.left;
+        const isRtl =
+          triggerRef.current != null &&
+          getComputedStyle(triggerRef.current).direction === 'rtl';
+        localX = (isRtl ? trigger.right : trigger.left) - rect.left;
         localY = trigger.bottom - rect.top;
       } else if (rect && !isKeyboardInvoked) {
         localX = e.clientX - rect.left;
@@ -774,6 +780,15 @@ export function ContextMenu({
   // ContextMenu owns invocation and long-press cleanup. Consumer handlers are
   // notified too, but preventing their default does not cancel component-owned
   // behavior that the public API does not promise as cancelable.
+  const handleTriggerKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLElement>) => {
+      if (isContextRequestKey(event)) {
+        lastRequestKeyAtRef.current = event.timeStamp;
+      }
+      onKeyDownProp?.(event);
+    },
+    [onKeyDownProp],
+  );
   const handleTriggerContextMenu = useCallback(
     (event: React.MouseEvent<HTMLElement>) => {
       handleContextMenu(event);
@@ -971,6 +986,7 @@ export function ContextMenu({
         ref={useMergedRefs(ref, triggerRef)}
         {...triggerProps}
         onContextMenu={handleTriggerContextMenu}
+        onKeyDown={handleTriggerKeyDown}
         onTouchStart={handleTriggerTouchStart}
         onTouchMove={handleTriggerTouchMove}
         onTouchEnd={handleTriggerTouchEnd}
