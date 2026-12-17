@@ -62,8 +62,8 @@ describe('MediaTheme', () => {
     expect(a.tokens.color.backgroundSurface).toBe(
       neutralTheme.dark.color.backgroundSurface,
     );
-    // Type is the phone's (iOS Body 17 under Jest's default platform), whatever the side.
-    expect(a.tokens.font.body.size).toBe(17);
+    // Type is the phone's (the theme's touch body, 16), whatever the side.
+    expect(a.tokens.font.body.size).toBe(16);
   });
 
   it('light: the light tokens with onLight, even inside a dark app', () => {

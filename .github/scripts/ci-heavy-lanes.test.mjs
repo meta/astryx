@@ -372,7 +372,9 @@ describe('visual, accessibility and RTL owners', () => {
 
   it('decides the suites in one gate job from the trusted decision script', () => {
     const gate = ci.jobs['run-labels'];
-    expect(gate['runs-on']).toBe('ubuntu-slim');
+    expect(gate['runs-on']).toBe(
+      "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
+    );
     expect(gate.permissions).toEqual({
       contents: 'read',
       'pull-requests': 'read',

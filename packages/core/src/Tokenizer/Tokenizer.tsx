@@ -1679,7 +1679,7 @@ export function Tokenizer<T extends SearchableItem>({
   const createEntries = useCallback(
     (query: string, results: T[]): T[] => {
       const trimmed = query.trim();
-      if (!hasCreate || trimmed === '') {
+      if (!hasCreate || isAtMax || trimmed === '') {
         return [];
       }
       const alreadyExists =
@@ -1699,7 +1699,7 @@ export function Tokenizer<T extends SearchableItem>({
         } as unknown as T,
       ];
     },
-    [hasCreate, selectedIds, selectedLabels, t],
+    [hasCreate, isAtMax, selectedIds, selectedLabels, t],
   );
 
   const emptySource: SearchSource<T> = useMemo(
@@ -2099,7 +2099,10 @@ export function Tokenizer<T extends SearchableItem>({
                     hasEntriesOnFocus={isAtMax ? false : hasEntriesOnFocus}
                     maxMenuItems={maxMenuItems}
                     menuWidth={menuWidth}
-                    minQueryLength={minQueryLength}
+                    // At maxEntries no choice is eligible: no text is long
+                    // enough to search, so no popup opens to say that nothing
+                    // matches.
+                    minQueryLength={isAtMax ? Infinity : minQueryLength}
                     emptySearchText={emptySearchText}
                     isDisabled={isDisabled}
                     // A disabled field keeps its tab stop (spec:AST-085 FR1). In

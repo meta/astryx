@@ -710,16 +710,16 @@ describe('ChatComposerCapsule', () => {
       expect(big.rowFor(2) - big.rowFor(1)).toBeCloseTo(a!.scaled(20), 5);
     });
 
-    it('the stacked ChatComposer and the Android capsule keep the body line (iOS Body 22 pt; 24 pt, Material on Android)', () => {
+    it("the stacked ChatComposer and the Android capsule keep the body line (the theme's touch body, 24)", () => {
       Object.defineProperty(Platform, 'OS', {value: 'ios', configurable: true});
       const stacked = flattenedStyle(
         field(
           renderWithTheme(<ChatComposer onSubmit={() => undefined} />).root,
         ),
       );
-      expect(stacked.lineHeight).toBe(22);
+      expect(stacked.lineHeight).toBe(24);
       expect(stacked.paddingVertical).toBe(0);
-      expect(stacked.maxHeight).toBe(8 * 22);
+      expect(stacked.maxHeight).toBe(8 * 24);
       Object.defineProperty(Platform, 'OS', {
         value: 'android',
         configurable: true,

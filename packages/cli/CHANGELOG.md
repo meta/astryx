@@ -1,5 +1,26 @@
 # @astryxdesign/cli
 
+# 0.7.27
+
+#### New Features
+
+- Neutral uses its own palette for chart colors, inverted backgrounds, and tracks instead of inheriting Core's values. The existing token names stay the same. `neutralPalettes` includes brown and indigo, and palette generation uses Neutral's seeds for both. To keep Core's earlier colors in a Neutral-based theme, extend `neutralTheme` and set the affected tokens to Core's values.
+
+#### Fixes
+
+- Butter's field targets no longer override the border, so its fields show the same focus and status edges as Core. Before, a Butter text field kept the plain control edge when it had keyboard focus and when it had an error, warning or success status, so only a faint inner ring marked most focused fields. Fields with no status look the same at rest.
+- `astryx experimental export` names a native esbuild once when pnpm links the same copy into your project and into its hidden hoist: the `build:` reason and the missing-esbuild error no longer repeat it.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @rubyycheung
+- @vjeux
+
+---
+
 # 0.7.26
 
 #### Fixes

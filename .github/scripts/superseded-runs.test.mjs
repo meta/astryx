@@ -560,7 +560,9 @@ describe('a superseded run in ci.yml', () => {
       'pull-requests': 'read',
     });
     expect(job.steps.at(-1).with).toEqual({cancel: true});
-    expect(job['runs-on']).toBe('ubuntu-slim');
+    expect(job['runs-on']).toBe(
+      "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
+    );
     expect(job['timeout-minutes']).toBeLessThanOrEqual(5);
     // Its own failure fails no other job: it is not required, no job needs
     // it, and a skip (a fork's run) blocks nothing.

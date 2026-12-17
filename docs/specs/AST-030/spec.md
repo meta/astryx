@@ -449,7 +449,7 @@ they are separately named.
   up to two hours for `main`, whose wait runs on a standard runner (DEC-16); a pull-request run that would fit but waits for a
   `main` check looks again every two minutes while it does, and a run within ten
   jobs of room every four minutes, inside its longest wait. A pull-request run
-  that finds no room waits like the others, on its slim runner, until its
+  that finds no room waits like the others until its
   longest wait (12 minutes); waiting runs count only what they run: their
   waiting job, a Storybook build that found room, and the `superseded-runs`
   sweep while it runs. A pull-request run still without room at its
@@ -1275,7 +1275,7 @@ tie going to the lower run id: to a `main` run, another that began waiting after
 it counts only its waiting job, so of two waiting `main` runs exactly one counts
 the other's peak. Nothing is
 reserved for `main` outside its wait. A pull-request run that finds no room
-waits like the others, on its slim runner, until its longest wait: a waiting slim
+waits like the others until its longest wait: a waiting
 job costs less than a stopped run that someone has to start again. A
 pull-request run still without room at its longest wait looks once more, at a
 cost of one more look plus one call for its own jobs, and starts only if no

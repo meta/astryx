@@ -405,6 +405,16 @@ const GROUP_DOCS = {
   focus: 'Hardware-keyboard focus ring.',
 };
 
+/**
+ * Tokens no theme root carries: only an adaptation layer sets them, and the library reads each with its documented
+ * fallback. Emitted as optional members of their group's type; a layer that sets any other name absent from the root fails.
+ */
+export const OPTIONAL_TOKENS = {
+  size: {
+    buttonMd: "Button's own md height (`--size-button-md`), set by a platform rule (Neutral on iOS); unset, Button md is `elementMd` (40 on Android).",
+  },
+};
+
 function emitTokensTypes(inputs, sample) {
   const lines = [
     header(inputs),
@@ -429,6 +439,7 @@ function emitTokensTypes(inputs, sample) {
   for (const [group, name] of Object.entries(names)) {
     lines.push('', `/** ${GROUP_DOCS[group]} */`, `export interface ${name} {`);
     for (const key of Object.keys(sample[group]).sort()) lines.push(`  readonly ${key}: ${typeOf(group, key)};`);
+    for (const [key, doc] of Object.entries(OPTIONAL_TOKENS[group] ?? {})) lines.push(`  /** ${doc} */`, `  readonly ${key}?: ${typeOf(group, key)};`);
     lines.push('}');
   }
   const font = sample.font;
@@ -721,6 +732,13 @@ export async function computeOutputs(root = PACKAGE_ROOT) {
         throw new Error(`${entry.name} ${mode}: token set differs from ${values[0].entry.name} (missing ${missing.join(', ') || 'none'}; extra ${extra.join(', ') || 'none'})`);
       }
     }
+    const optional = Object.entries(OPTIONAL_TOKENS).flatMap(([group, keys]) => Object.keys(keys).map(key => `${group}.${key}`));
+    value.adaptations.forEach((layer, index) => {
+      for (const mode of MODES) {
+        const extra = shapeOf(layer[mode] ?? {}).filter(item => !reference.includes(item) && !optional.includes(item));
+        if (extra.length) throw new Error(`${entry.name} adaptations[${index}] ${mode}: sets ${extra.join(', ')}, which no theme root carries (add it to OPTIONAL_TOKENS with its fallback)`);
+      }
+    });
     outputs.set(path.join(generated, `${entry.exportName}.ts`), emitTheme(inputs, entry, value));
   }
   checkPublicExports(root, inputs);
