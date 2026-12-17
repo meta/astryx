@@ -4,7 +4,7 @@
  * AppHeader — the screen header an app draws with any router (or none), on the chrome glass. `variant="floating"` draws
  * it with nothing behind it: the app's mark in `startContent`, the top row's buttons in `endContent`, a row of
  * `controls`.
- * @input title, variant ("large", "inline", "floating"), subtitle, titleMenu, titleMenuTitle, titleAccessibilityLabel,
+ * @input title, variant ("standard", "floating"), titleDisplayMode ("large", "inline"), subtitle, titleMenu, titleMenuTitle, titleAccessibilityLabel,
  *   titleContent (large/inline: custom content in the bar's title position, e.g. a capsule title),
  *   startContent / endContent (the app's IconButton, Button, ButtonGroup and DropdownMenu, drawn in the bar's glass look),
  *   controls (floating), search (placeholder; onPress or

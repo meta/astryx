@@ -22,5 +22,6 @@
   reports 34.333 pt at 3x.
 - The default drawn header gives AppHeader a stack screen's `headerLargeTitleEnabled` as `titleDisplayMode` (false:
   inline, true: large; unset keeps the large default), and `AppHeader.ForNavigation` gives it the chrome's header
-  `large` / `inline` as `titleDisplayMode` (`floating` stays the variant). A drawn stack screen with
-  `headerLargeTitleEnabled: false`, and a header under an `inline` chrome, draw the inline title.
+  `large` / `inline` as `titleDisplayMode` (`floating` stays the variant). A drawn stack screen under the default
+  header with `headerLargeTitleEnabled: false`, and `AppHeader.ForNavigation` under an `inline` chrome, draw the inline
+  title.
