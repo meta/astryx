@@ -30,11 +30,15 @@
  *   surfaces derived from that same seed.
  * - --color-border-emphasized is tone-bumped until it reaches >= 3:1
  *   against the generated surface (WCAG 1.4.11).
- * - --color-border-control (form-control edges) is tone-bumped until it
- *   reaches >= 3:1 against both the generated surface and page body.
  * - --color-border, --color-skeleton, and --color-track are intentionally
  *   decorative/redundant cues and are NOT held to 3:1 — see the test file
  *   for the rationale.
+ *
+ * Not a guarantee: --color-border-control, the fallback resting edge of a
+ * field or a checkbox or radio box, is tone-bumped toward 3:1 against the
+ * generated surface and page body. Whether a rendered control needs a 3:1
+ * edge is decided per control, in context (design:non-text-contrast DR3,
+ * DR6).
  *
  * SYNC: When modified, update:
  * - /packages/core/src/theme/defineTheme.ts
