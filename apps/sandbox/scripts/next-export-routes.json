@@ -837,6 +837,7 @@
     "/templates/useCollatorHookUsage/",
     "/templates/useComboboxHookUsage/",
     "/templates/useContainerRevealHookUsage/",
+    "/templates/useContextMenuHookUsage/",
     "/templates/useDirectionHookUsage/",
     "/templates/useFocusTrapHookUsage/",
     "/templates/useGridFocusHookUsage/",

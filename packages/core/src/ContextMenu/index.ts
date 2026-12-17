@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 /**
  * @file index.ts
- * @output Exports ContextMenu, ContextMenuItem and related types
+ * @output Exports ContextMenu, ContextMenuItem and related types, and
+ *   useContextMenu, ContextMenu's engine
  * @position Public API entry point
  */
 
@@ -13,6 +14,11 @@ export {
   type ContextMenuSection,
   type ContextMenuOption,
 } from './ContextMenu';
+export {
+  useContextMenu,
+  type UseContextMenuOptions,
+  type UseContextMenuResult,
+} from './useContextMenu';
 export type {AdaptivePresentation as MenuPresentation} from '../hooks/useAdaptivePresentation';
 
 export {

@@ -1,0 +1,106 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file ListItemContextMenu.test.tsx
+ * @input vitest (jsdom), a List whose rows take useContextMenu's trigger
+ *   props
+ * @output Checks a row menu on a ListItem: it opens from the row's own `li`,
+ *   so the list keeps `ul > li` with no wrapper, and a right click opens the
+ *   row's menu.
+ * @position Testing for List.tsx and ListItem.tsx with useContextMenu
+ */
+
+import {act, render} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {useContextMenu} from '../../ContextMenu/useContextMenu';
+import {List} from '../List';
+import {ListItem} from '../ListItem';
+
+const LABELS = ['Inbox', 'Sent', 'Drafts', 'Archive'];
+
+beforeEach(() => {
+  HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
+    this.setAttribute('popover-open', '');
+  });
+  HTMLElement.prototype.hidePopover = vi.fn(function (this: HTMLElement) {
+    this.removeAttribute('popover-open');
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+function RowWithMenu({label}: {label: string}) {
+  const menu = useContextMenu({
+    label: `Actions for ${label}`,
+    items: [{label: 'Archive'}, {label: 'Delete'}],
+  });
+  return (
+    <ListItem
+      {...menu.triggerProps}
+      label={label}
+      endContent={
+        <>
+          {menu.anchor}
+          {menu.menu}
+        </>
+      }
+    />
+  );
+}
+
+function listOf(container: HTMLElement): HTMLUListElement {
+  const list = container.querySelector('ul');
+  if (list == null) {
+    throw new Error('no list');
+  }
+  return list;
+}
+
+describe('a row menu on a ListItem (useContextMenu)', () => {
+  it('opens from the row\u2019s own li: the list keeps ul > li with no wrapper', () => {
+    const {container} = render(
+      <List hasDividers>
+        {LABELS.map(label => (
+          <RowWithMenu key={label} label={label} />
+        ))}
+      </List>,
+    );
+    const list = listOf(container);
+    expect(Array.from(list.children, child => child.tagName)).toEqual(
+      LABELS.map(() => 'LI'),
+    );
+    expect(Array.from(list.children, child => child.textContent)).toEqual(
+      LABELS,
+    );
+    // A closed menu renders no menu, only the layer's marker inside the row.
+    expect(list.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it('a right click on a row opens its menu, named for that row', () => {
+    const {container} = render(
+      <List hasDividers>
+        {LABELS.map(label => (
+          <RowWithMenu key={label} label={label} />
+        ))}
+      </List>,
+    );
+    const sent = listOf(container).children[1];
+    act(() => {
+      sent.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: 40,
+          clientY: 50,
+          button: 2,
+        }),
+      );
+    });
+    const menu = document.querySelector<HTMLElement>(
+      '[role="menu"][aria-label="Actions for Sent"]',
+    );
+    expect(menu?.closest('[popover]')?.hasAttribute('popover-open')).toBe(true);
+  });
+});

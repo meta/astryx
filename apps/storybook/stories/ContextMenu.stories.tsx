@@ -1,14 +1,18 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 import type {Meta, StoryObj} from '@storybook/react';
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import {
   ContextMenu,
   ContextMenuItem,
   ContextMenuCheckboxItem,
   ContextMenuRadioGroup,
   ContextMenuRadioItem,
+  useContextMenu,
 } from '@astryxdesign/core/ContextMenu';
+import {Button} from '@astryxdesign/core/Button';
 import {Divider} from '@astryxdesign/core/Divider';
+import {List, ListItem} from '@astryxdesign/core/List';
+import {useMergedRefs} from '@astryxdesign/core/hooks';
 import {
   PencilIcon,
   TrashIcon,
@@ -646,4 +650,136 @@ export const BottomSheetSubmenu: Story = {
       await new Promise(resolve => setTimeout(resolve, 50));
     }
   },
+};
+
+const headlessStyles = stylex.create({
+  listItems: {
+    maxWidth: '320px',
+  },
+  region: {
+    padding: '32px',
+    maxWidth: '320px',
+  },
+});
+
+/** A ListItem that opens its row menu from its own `li`. */
+function RowWithMenu({label}: {label: string}) {
+  const menu = useContextMenu({
+    label: `Actions for ${label}`,
+    items: [
+      {label: 'Archive', onClick: () => {}},
+      {label: 'Delete', variant: 'destructive', onClick: () => {}},
+    ],
+  });
+  return (
+    <ListItem
+      {...menu.triggerProps}
+      label={label}
+      endContent={
+        <>
+          {menu.anchor}
+          {menu.menu}
+        </>
+      }
+    />
+  );
+}
+
+export const HeadlessOnListItems: Story = {
+  name: 'Headless / useContextMenu on ListItem rows',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Each ListItem takes the trigger props useContextMenu returns, so the row itself opens the menu: the list keeps `ul > li`, with no wrapper element, and its dividers. A ContextMenu around a ListItem would put a wrapper between the list and its row.',
+      },
+    },
+  },
+  render: () => (
+    <List hasDividers xstyle={headlessStyles.listItems} data-testid="menu-list">
+      <RowWithMenu label="Inbox" />
+      <RowWithMenu label="Sent" />
+      <RowWithMenu label="Drafts" />
+      <RowWithMenu label="Archive" />
+    </List>
+  ),
+};
+
+/** A modal dialog that owns its own menu, which lives inside the dialog. */
+function DialogWithMenu() {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [log, setLog] = useState<string[]>([]);
+  const note = (entry: string) => setLog(current => [...current, entry]);
+  const menu = useContextMenu({
+    label: 'Message actions',
+    items: [
+      {label: 'Archive', onClick: () => note('archive')},
+      {label: 'Delete', variant: 'destructive', onClick: () => note('delete')},
+    ],
+    onOpenChange: isOpen => note(isOpen ? 'open' : 'close'),
+  });
+  return (
+    <>
+      <Button
+        label="Open message"
+        onClick={() => dialogRef.current?.showModal()}
+      />
+      <dialog
+        {...menu.triggerProps}
+        ref={useMergedRefs(dialogRef, menu.triggerProps.ref)}
+        aria-label="Message"
+        data-testid="menu-dialog">
+        <p>Right click here, or hold a finger, for the message&apos;s menu.</p>
+        <Button label="Close" onClick={() => dialogRef.current?.close()} />
+        {menu.anchor}
+        {menu.menu}
+      </dialog>
+      <output data-testid="dialog-log">{log.join(',')}</output>
+    </>
+  );
+}
+
+export const HeadlessOnAModalDialog: Story = {
+  name: 'Headless / useContextMenu on a modal dialog',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A modal dialog takes the trigger props useContextMenu returns. A modal dialog leaves everything outside it inert, so the menu renders inside the dialog, and it takes focus and keys there.',
+      },
+    },
+  },
+  render: () => <DialogWithMenu />,
+};
+
+/** A row with its own menu inside a ContextMenu region. */
+function RowInsideContextMenu() {
+  const rowMenu = useContextMenu({
+    label: 'Row menu',
+    items: [{label: 'Archive'}, {label: 'Delete'}],
+  });
+  return (
+    <ContextMenu items={[{label: 'Region action'}]} label="Region menu">
+      <div {...stylex.props(headlessStyles.region)}>
+        <div {...rowMenu.triggerProps} tabIndex={0} data-testid="nested-row">
+          A row with its own menu
+          {rowMenu.anchor}
+          {rowMenu.menu}
+        </div>
+      </div>
+    </ContextMenu>
+  );
+}
+
+export const HeadlessRowInsideAContextMenu: Story = {
+  name: 'Headless / useContextMenu on a row inside a ContextMenu',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A row with its own menu sits inside a ContextMenu region. A right click, Shift+F10 or a long press on the row opens both the row menu and the region menu, as two nested ContextMenus do; elsewhere in the region, only the region menu opens.',
+      },
+    },
+  },
+  render: () => <RowInsideContextMenu />,
 };

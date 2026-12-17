@@ -251,8 +251,9 @@ guidance owns the process used to propose and test APIs.
   prop to one concept and INV16 keeps one `presentation` prop for a surface
   choice; INV21 applies the same rule across props, components, hooks, and
   factories. A hook that delegates entirely to a public factory, with no
-  behavior of its own, and a component built entirely on a public factory are
-  one API with that factory, not a second one (`spec:AST-107` FR6, FR8). A
+  behavior of its own, and a component built entirely on a public factory or
+  hook, with no behavior of its own beside it, are one API with that factory
+  or hook, not a second one (`spec:AST-107` FR6, FR8). A
   deprecation follows INV9. A hook whose value a component takes through one
   slot prop is one API with that component, not a second one, as in `const value
 = useX(…); <Component x={value} />` (owner decision, 2026-11-04).
@@ -270,7 +271,9 @@ guidance owns the process used to propose and test APIs.
   `useTableRowExpansion`, `useTableColumnResize`) has none by default; the owner
   may add one (owner decision, 2026-11-04). `useMenuPress` has no non-React
   equivalent by owner decision (2026-11-04); one may be added when a caller
-  needs it.
+  needs it. `useContextMenu` has none either: a menu's content is React, and
+  a factory renders it in a second React root, out of the caller's contexts
+  (`spec:AST-107` DEC-3).
 - **INV23 — Each private data attribute has one owner module.** A
   `data-astryx-*` attribute is private unless this invariant names it public.
   Each private attribute has one internal owner module in the package that
