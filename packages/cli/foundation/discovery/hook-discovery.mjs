@@ -313,7 +313,9 @@ export function findHookDoc(coreDir, name, {fuzzy = true} = {}) {
 }
 
 /**
- * Recursively search a directory for a hook doc matching any of the candidate names.
+ * Recursively search a directory for a hook doc matching any of the candidate
+ * names. Only a hook's doc counts ({@link HOOK_DOC_FILE_RE}), so a component's
+ * doc of the same name (Card) is never read as a hook.
  * @param {string} dirPath
  * @param {string[]} candidates
  * @returns {string | null}
@@ -325,7 +327,7 @@ function searchDirForHookDoc(dirPath, candidates) {
     if (entry.isDirectory() && !HOOK_SKIP_DIRS.has(entry.name)) {
       const found = searchDirForHookDoc(path.join(dirPath, entry.name), candidates);
       if (found) return found;
-    } else if (entry.isFile() && entry.name.endsWith('.doc.mjs')) {
+    } else if (entry.isFile() && HOOK_DOC_FILE_RE.test(entry.name)) {
       const hookName = hookNameFromFile(entry.name);
       for (const candidate of candidates) {
         if (hookName === candidate || hookName.toLowerCase() === candidate.toLowerCase()) {

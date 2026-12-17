@@ -70,6 +70,21 @@ beforeAll(() => {
       '',
     ].join('\n'),
   );
+  // Named like Core's Card component, which is not a hook.
+  fs.writeFileSync(
+    path.join(hookDir, 'useCard.doc.mjs'),
+    [
+      'export default {',
+      "  type: 'function',",
+      "  name: 'useCard',",
+      "  importPath: '@test/widgets',",
+      "  usage: {description: 'Reads the nearest card.'},",
+      '  params: [],',
+      '  returns: [],',
+      '};',
+      '',
+    ].join('\n'),
+  );
   // A doc that fails to load.
   fs.writeFileSync(
     path.join(hookDir, 'Gadget.doc.mjs'),
@@ -124,6 +139,15 @@ describe('hook <name> reads an integration hook doc', () => {
     const result = JSON.parse(run.stdout);
     expect(result.package).toBe('@test/widgets');
     expect(result.data.name).toBe('useFocusTraps');
+  });
+
+  it('reads an integration hook whose name matches a Core component, not the component', async () => {
+    const run = await runCli(['hook', 'Card', '--json'], fixtureDir);
+    expect(run.code, run.stderr).toBe(0);
+    const result = JSON.parse(run.stdout);
+    expect(result.type).toBe('hook.detail');
+    expect(result.package).toBe('@test/widgets');
+    expect(result.data.name).toBe('useCard');
   });
 
   it('imports a hook without importPath from its package', async () => {
