@@ -196,7 +196,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use status colors when a color stands for a status, such as on track, at risk, or failing, or for a direction, such as a share price that rose or fell. Don’t use them to tell series apart or to show an amount.',
+          text: 'Use status colors when a color stands for a status, such as on track, at risk, or failing, not for a series or a value.',
         },
         {
           type: 'prose',
