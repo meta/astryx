@@ -188,7 +188,7 @@ it.each([
     'foundations-examples/OrderChangeHeatmap',
   ],
   ['Chart styling in practice', 'foundations-examples/ChartStyling'],
-  ['Compare revenue and costs', 'FoundationsRevenueExample'],
+  ['Compare revenue and costs', 'QuarterlyRevenueAndCosts'],
   [
     'Median response time by hour and weekday',
     'foundations-examples/ResponseTimeHeatmap',

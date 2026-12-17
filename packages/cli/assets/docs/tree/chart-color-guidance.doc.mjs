@@ -75,7 +75,7 @@ export const docs = {
           type: 'code',
           lang: 'tsx',
           label: 'Compare revenue and costs',
-          code: "'use client';\n\nimport {bar, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';\n\nconst data = [\n  {quarter: 'Q1', revenue: 128, costs: 82},\n  {quarter: 'Q2', revenue: 156, costs: 94},\n  {quarter: 'Q3', revenue: 143, costs: 88},\n  {quarter: 'Q4', revenue: 184, costs: 102},\n];\n\nexport default function FoundationsRevenueExample() {\n  return (\n    <Chart\n      data={data}\n      xKey=\"quarter\"\n      title=\"Quarterly revenue and costs\"\n      height={240}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"bottom\" />\n          <ChartAxis position=\"left\" />\n        </>\n      }\n      legend\n      tooltip\n      // Slots 1 and 2: --color-data-categorical-blue, --color-data-categorical-orange.\n      series={[\n        bar('revenue', {group: 'finances', label: 'Revenue'}),\n        bar('costs', {group: 'finances', label: 'Costs'}),\n      ]}\n    />\n  );\n}",
+          code: "'use client';\n\nimport {bar, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';\n\nconst data = [\n  {quarter: 'Q1', revenue: 128, costs: 82},\n  {quarter: 'Q2', revenue: 156, costs: 94},\n  {quarter: 'Q3', revenue: 143, costs: 88},\n  {quarter: 'Q4', revenue: 184, costs: 102},\n];\n\nexport default function QuarterlyRevenueAndCosts() {\n  return (\n    <Chart\n      data={data}\n      xKey=\"quarter\"\n      title=\"Quarterly revenue and costs\"\n      height={240}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"bottom\" />\n          <ChartAxis position=\"left\" />\n        </>\n      }\n      legend\n      tooltip\n      // Slots 1 and 2: --color-data-categorical-blue, --color-data-categorical-orange.\n      series={[\n        bar('revenue', {group: 'finances', label: 'Revenue'}),\n        bar('costs', {group: 'finances', label: 'Costs'}),\n      ]}\n    />\n  );\n}",
         },
         {
           type: 'prose',
@@ -410,8 +410,8 @@ export const docs = {
           headers: ['Part', 'Appearance'],
           rows: [
             [
-              'Tooltip card',
-              '`--color-background-popover` fill, a 1px `--color-border` border, `--radius-container` corners, `--shadow-med`, and `--spacing-2` by `--spacing-3` padding. In React, the chart’s `tooltip` prop draws this card. It opens on hover and touch, not on keyboard focus, so also keep exact values in visible text or a table.',
+              'Hover card',
+              'Use an Astryx `HoverCard` for chart details. Open it above the chart on hover or keyboard focus, and make it available on tap.',
             ],
             [
               'Text',

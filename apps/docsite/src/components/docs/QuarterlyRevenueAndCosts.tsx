@@ -11,7 +11,7 @@ const data = [
   {quarter: 'Q4', revenue: 184, costs: 102},
 ];
 
-export default function FoundationsRevenueExample() {
+export default function QuarterlyRevenueAndCosts() {
   return (
     <Chart
       data={data}
