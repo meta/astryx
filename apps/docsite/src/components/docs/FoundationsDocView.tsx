@@ -77,9 +77,9 @@ function FoundationsTabs({
     'color-sets-reference-color',
     'color-sets-compare-revenue-with-a-target',
   ].includes(savedHash)
-    ? 'chart-styling-chart-marks'
+    ? 'chart-styling-annotations'
     : savedHash === 'color-sets-spectrum'
-      ? 'color-sets-multi-hue-ramps'
+      ? 'color-sets-multi-hue-ramp'
       : savedHash === 'color-sets-heatmap'
         ? 'color-sets-online-orders-by-day-and-time-of-day'
         : savedHash === 'chart-styling-daily-share-prices' ||

@@ -43,6 +43,10 @@ export const docs = {
             ['Compare categories or named series', 'Categorical'],
             ['Show one measure from low to high', 'Sequential'],
             ['Compare values above and below a midpoint', 'Diverging'],
+            [
+              'Show a status, such as positive, warning, or negative',
+              'Semantic',
+            ],
           ],
         },
         {
@@ -120,7 +124,7 @@ export const docs = {
         {
           type: 'heading',
           level: 4,
-          text: 'Multi-hue ramps',
+          text: 'Multi-hue ramp',
         },
         {
           type: 'prose',
@@ -184,6 +188,23 @@ export const docs = {
         {
           type: 'prose',
           text: 'Each candle shows the opening, closing, high, and low share price on one trading day. Astryx uses the theme’s success color when the price closes at or above its open, and its error color when it closes below.',
+        },
+        {
+          type: 'heading',
+          level: 3,
+          text: 'Semantic',
+        },
+        {
+          type: 'prose',
+          text: 'Use status colors when a color stands for a status, such as on track, at risk, or failing, not for a series or a value.',
+        },
+        {
+          type: 'prose',
+          text: '**Legend:** Name each status in words, and pair each color with a visible label or icon, so color is not the only cue.',
+        },
+        {
+          type: 'prose',
+          text: '**Color:** Use the semantic colors: {@link generic:chart-semantic-colors}.',
         },
       ],
     },
@@ -328,10 +349,6 @@ export const docs = {
               'Fill with the series color at 30% opacity, or fade from 30% at the top to transparent at the baseline. Outline the top edge only in the series color.',
             ],
             [
-              'Reference line',
-              'Use a dashed line for a target, threshold, or comparison value. Default to `--color-data-neutral`, or choose another color from the active theme’s data palette. Make sure the line stands out against the chart background in light and dark mode and is distinct from the plotted series. Label it with its name and value. If it appears in a legend, match the line style. Default in light mode: {@swatch --color-data-neutral light}. Default in dark mode: {@swatch --color-data-neutral dark}.',
-            ],
-            [
               'Hover region on bar charts',
               'Use `--color-overlay-hover` and `--radius-none` to highlight the band without changing the series color.',
             ],
@@ -340,10 +357,6 @@ export const docs = {
               'Draw a vertical line using `--color-text-primary` and `--border-width` at the hovered x value.',
             ],
           ],
-        },
-        {
-          type: 'prose',
-          text: 'Layer order, bottom to top: bars, reference ranges, confidence bands, reference and target lines, lines, then error bars.',
         },
         {
           type: 'heading',
@@ -382,7 +395,7 @@ export const docs = {
           headers: ['Part', 'Appearance'],
           rows: [
             [
-              'Hover card',
+              'Tooltip card',
               'Use an Astryx `HoverCard` for chart details. Open it above the chart on hover or keyboard focus, and make it available on tap.',
             ],
             [
@@ -412,9 +425,17 @@ export const docs = {
               'Annotation labels',
               'Use `--color-text-secondary`. Put reference line labels inside the plot at the end of the line. See Typography, under Chart styling.',
             ],
+            [
+              'Reference line',
+              'Use a dashed line for a target, threshold, or comparison value. Default to `--color-data-neutral`, or choose another color from the active theme’s data palette. Make sure the line stands out against the chart background in light and dark mode and is distinct from the plotted series. Label it with its name and value. If it appears in a legend, match the line style. Default in light mode: {@swatch --color-data-neutral light}. Default in dark mode: {@swatch --color-data-neutral dark}.',
+            ],
             ['Error bars', 'Use `--color-text-primary`.'],
             ['Confidence band', 'Use the series color at 15% opacity.'],
           ],
+        },
+        {
+          type: 'prose',
+          text: 'Layer order, bottom to top: bars, reference ranges, confidence bands, reference and target lines, lines, then error bars.',
         },
         {
           type: 'heading',
@@ -627,7 +648,7 @@ export const docs = {
             ],
             [
               'ReferenceLine layer',
-              'By default, Recharts 3 draws reference lines above bars, whatever their order in the JSX, which matches the layer order in chart chrome. A `zIndex` prop changes this.',
+              'By default, Recharts 3 draws reference lines above bars, whatever their order in the JSX, which matches the layer order in Annotations, under Chart styling. A `zIndex` prop changes this.',
             ],
           ],
         },
