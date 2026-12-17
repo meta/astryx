@@ -214,7 +214,7 @@ export const docs = {
           type: 'list',
           style: 'do',
           items: [
-            'Show series in order when displaying non-categorical data.',
+            'Order legend entries by the rules in **Data series** (see {@link generic:layout-and-interactions-about}).',
             'Show annotations after series.',
           ],
         },
