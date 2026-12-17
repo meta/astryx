@@ -1,5 +1,33 @@
 # @astryxdesign/core
 
+# 0.7.28
+
+#### Fixes
+
+- DateInput and DateTimeInput: a `value` whose date does not exist, such as `2026-02-30T14:30` or `2026-13-01`, no longer throws and blanks the page in the popover and native presentations, and in DateInput's bottom sheet. The field shows it as no value, the same as `undefined`, in every presentation, so DateTimeInput's bottom sheet, which showed only the time of such a value, now shows no time either. A date-time whose date exists and whose time does not parse still shows its date and no time.
+- DateRangeInput, DateInput and DateTimeInput: a range `start` or `end`, `min` or `max` that is a date string naming no real day, such as `2026-02-30`, no longer throws during render or when a picker opens. DateRangeInput shows such a range as no range, the same as `null`, and every field reads such a bound as no bound, in every presentation and calendar. A missing or non-string end or bound keeps today's behavior.
+- Tokenizer: once `maxEntries` is reached, text typed into the field no longer opens a popup that reads "No results found" while more choices match, and no "Create" entry is offered. The popup stays closed until an entry is removed.
+
+#### Documentation
+
+- The Tailwind recipe for an existing app shows the two `color-scheme` lines it needs, because `reset.css` makes the page follow the OS light or dark setting. The `AGENTS.md` block and the Core README point to them.
+- TableRow's docs list its `xstyle` prop beside `children` and `isHeaderRow`: a list of StyleX styles applied after the Table's row styles, in English and Chinese, so `astryx component TableRow` and the docsite name it.
+- TableSelectionToolbar's docs say that the default count text, "{count} selected", comes from the localized catalog and formats the count for the locale, so `renderSelectionLabel` is for domain-specific copy, not for localization.
+
+#### Other Changes
+
+- Internal: Core adds an internal entry through which Charts reaches the direction helper for a label's own text. Lint allows the entry in Core, Lab and Charts. Apps import nothing new.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @marie-lucas
+- @nynexman4464
+
+---
+
 # 0.7.27
 
 #### New Features
