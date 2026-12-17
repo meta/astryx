@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 /**
  * Names the package does not take are refused loudly: in development, a value of a public type that carries one of them
- * (platform/src/unsupportedNames.generated.ts) reports it once with `console.error`, naming what to use instead. A source
- * that still takes the names reports none. scripts/unsupported-names.test.mjs
- * type-checks the same names and checks that each type is read where the package takes it.
+ * (platform/src/unsupportedNames.generated.ts) reports it once with `console.error`, naming what to use instead.
+ * scripts/unsupported-names.test.mjs type-checks the same names and checks that each type is read where the package
+ * takes it.
  */
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
@@ -12,17 +12,19 @@ import {
   reportUnsupportedCall,
   reportUnsupportedNames,
   reportUnsupportedValues,
-  reportsUnsupportedNames,
   resetUnsupportedNamesForTesting,
 } from '../../platform/src/unsupportedNames';
 import {
   UNSUPPORTED_MEMBERS,
   UNSUPPORTED_VALUES,
 } from '../../platform/src/unsupportedNames.generated';
+import {toNativeMenu} from '../../platform/src/menu/toNative';
+import type {SystemMenuAction} from '../../platform/src/menu/types';
+import {mockPlatform} from '../../platform/src/testing';
+import type {PlatformMocks} from '../../platform/src/testing';
 import {AstryxAppRoot} from '../platform/AppRoot';
-
-/** Whether this source still takes the names. */
-let takesNames = false;
+import {useDragOwner} from '../platform/dragOwner';
+import type {DragOwnerOptions} from '../platform/dragOwner';
 
 let error: jest.SpyInstance;
 beforeEach(() => {
@@ -42,36 +44,29 @@ const values = Object.entries(UNSUPPORTED_VALUES).flatMap(([type, byMember]) =>
   ),
 );
 
-test('the flavour reports exactly when it no longer takes the names', () => {
-  expect(reportsUnsupportedNames()).toBe(!takesNames);
+test('the tables list names', () => {
   expect(members.length).toBeGreaterThan(0);
+  expect(values.length).toBeGreaterThan(0);
 });
 
 describe.each(members)('$type.$name', ({type, name, instead}) => {
-  test(
-    takesNames ? 'is taken: no report' : 'reports once, naming what to use',
-    () => {
-      reportUnsupportedNames(type, {[name]: true});
-      reportUnsupportedNames(type, {[name]: true});
-      if (takesNames) {
-        expect(error).not.toHaveBeenCalled();
-        return;
-      }
-      expect(error).toHaveBeenCalledTimes(1);
-      const message = String(error.mock.calls[0]?.[0]);
-      expect(message).toContain(`${type} has no \`${name}\``);
-      if (instead) {
-        expect(message).toContain(instead);
-      }
-    },
-  );
+  test('reports once, naming what to use', () => {
+    reportUnsupportedNames(type, {[name]: true});
+    reportUnsupportedNames(type, {[name]: true});
+    expect(error).toHaveBeenCalledTimes(1);
+    const message = String(error.mock.calls[0]?.[0]);
+    expect(message).toContain(`${type} has no \`${name}\``);
+    if (instead) {
+      expect(message).toContain(instead);
+    }
+  });
 });
 
 describe.each(values)('$type.$member = $value', ({type, member, value}) => {
-  test(takesNames ? 'is taken: no report' : 'reports once', () => {
+  test('reports once', () => {
     reportUnsupportedValues(type, {[member]: value});
     reportUnsupportedValues(type, {[member]: value});
-    expect(error).toHaveBeenCalledTimes(takesNames ? 0 : 1);
+    expect(error).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -84,7 +79,7 @@ test('an undefined value passes nothing', () => {
 test('a call form reports once', () => {
   reportUnsupportedCall('Example.call', 'Pass one options object.');
   reportUnsupportedCall('Example.call', 'Pass one options object.');
-  expect(error).toHaveBeenCalledTimes(takesNames ? 0 : 1);
+  expect(error).toHaveBeenCalledTimes(1);
 });
 
 test('the app root reports a slot it does not take, and still renders its children', () => {
@@ -104,6 +99,45 @@ test('the app root reports a slot it does not take, and still renders its childr
   const reported = error.mock.calls.some(call =>
     String(call[0]).includes('AstryxAppRootProps has no `native`'),
   );
-  expect(reported).toBe(!takesNames);
+  expect(reported).toBe(true);
   act(() => tree!.unmount());
+});
+
+test('a menu node is checked against the type its `type` names, once', () => {
+  const action = {type: 'action', id: 'a', title: 'A', disabled: true};
+  toNativeMenu({title: 'Menu', children: [action as SystemMenuAction]});
+  const messages = error.mock.calls.map(call => String(call[0]));
+  expect(messages).toEqual([
+    expect.stringContaining('SystemMenuAction has no `disabled`'),
+  ]);
+});
+
+test('useDragOwner reports a dropped option', () => {
+  function Probe(): null {
+    useDragOwner({
+      owns: {},
+      isBackSwipeAllowed: true,
+    } as unknown as DragOwnerOptions);
+    return null;
+  }
+  let tree: renderer.ReactTestRenderer | undefined;
+  act(() => {
+    tree = renderer.create(<Probe />);
+  });
+  act(() => tree!.unmount());
+  const reported = error.mock.calls.some(call =>
+    String(call[0]).includes('DragOwnerOptions has no `isBackSwipeAllowed`'),
+  );
+  expect(reported).toBe(true);
+});
+
+test('mockPlatform reports a dropped key', () => {
+  // The double knows no such key either, and stops on it after the report.
+  expect(() =>
+    mockPlatform({native: {}} as unknown as PlatformMocks),
+  ).toThrow();
+  const reported = error.mock.calls.some(call =>
+    String(call[0]).includes('PlatformMocks has no `native`'),
+  );
+  expect(reported).toBe(true);
 });

@@ -2,12 +2,13 @@
 
 ## Unreleased
 
-- **A name the package does not take is refused loudly.** A prop, option, call form or value that the package's
-  public types do not carry is a TypeScript error. In a development build, the package also reports each such prop or
-  option that an app passes at runtime (an untyped object, a cast or a spread), once per name, with `console.error`
-  naming what to use instead (`platform/src/unsupportedNames.ts`). `scripts/unsupported-names.json` lists the names, and
-  `scripts/unsupported-names.test.mjs` (in `check:generated`) checks that each one is a type error. `FileInput` gives
-  the file picker its `accept` rules, and `Popover`'s sheet form asks for `closeButton: 'hidden'`.
+- **A prop or option the package does not take is refused loudly.** A listed prop, option, call form or value is a
+  TypeScript error. In a development build, the package also reports each listed prop or option that an app passes
+  at runtime (an untyped object, a cast or a spread), once per name, with `console.error` naming what to use instead
+  (`platform/src/unsupportedNames.ts`). `scripts/unsupported-names.json` lists the names and which of them are
+  reported; `scripts/unsupported-names.test.mjs` (in `check:generated`) checks that each one is a type error and that
+  the runtime table agrees with the list. `FileInput` gives the file picker its `accept` rules. `Popover`'s sheet
+  form asks for `closeButton: 'hidden'` (it draws the same sheet).
 - **Breaking: linking capabilities changes no build setting.** `astryx_capabilities` in the Podfile (which the config
   plugin and the shell write) adds the listed capabilities' native code and nothing else:
   - The package no longer compiles JavaScript ahead of time with Static Hermes or replaces React Native's Release

@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The props and options this package does not take, by the public type an app passes them in, with what to use
-// instead (null: nothing to pass instead), and the values a member does not take. Read by unsupportedNames.ts;
-// scripts/unsupported-names.json lists every name. Do not edit by hand.
+// instead (null: nothing to pass instead), and the values a member does not take. Read by unsupportedNames.ts.
+// scripts/unsupported-names.json lists every name; scripts/unsupported-names.test.mjs checks that these tables
+// carry exactly the names it marks as reported.
 
 export const UNSUPPORTED_MEMBERS: Readonly<
   Record<string, Readonly<Record<string, string | null>>>
@@ -28,6 +29,9 @@ export const UNSUPPORTED_MEMBERS: Readonly<
   CarouselCoreProps: {
     isBackSwipeAllowed:
       "Use `backGesture` (`'always'` gives its horizontal drags to the back gestures).",
+  },
+  DragOwnerOptions: {
+    isBackSwipeAllowed: "Use `backGesture: 'always'`.",
   },
   FilePickerRequest: {
     extensions: "Use `accept` (`['.heic']`).",
@@ -86,6 +90,10 @@ export const UNSUPPORTED_MEMBERS: Readonly<
   },
   PdfViewProps: {
     initialPage: 'Use `initialPageIndex` (0-based).',
+  },
+  PlatformMocks: {
+    native:
+      'Use the module keys (`haptics`, `clipboard`, `datePicker`, `webViewInfo`) and `views`.',
   },
   ResizeHandleCoreProps: {
     isBackSwipeAllowed:

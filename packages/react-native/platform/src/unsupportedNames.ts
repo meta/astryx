@@ -17,8 +17,6 @@ import {
   UNSUPPORTED_VALUES,
 } from './unsupportedNames.generated';
 
-let isActive = true;
-
 const reported = new Set<string>();
 
 function report(key: string, message: string): void {
@@ -29,13 +27,8 @@ function report(key: string, message: string): void {
   console.error(message);
 }
 
-function isDevelopment(): boolean {
+function reportsNow(): boolean {
   return typeof __DEV__ !== 'undefined' && __DEV__;
-}
-
-/** Whether this flavour reports the names (false where they are still taken). */
-export function reportsUnsupportedNames(): boolean {
-  return isActive;
 }
 
 /**
@@ -43,12 +36,7 @@ export function reportsUnsupportedNames(): boolean {
  * type and name, in development.
  */
 export function reportUnsupportedNames(type: string, value: unknown): void {
-  if (
-    !isActive ||
-    !isDevelopment() ||
-    value === null ||
-    typeof value !== 'object'
-  ) {
+  if (!reportsNow() || value === null || typeof value !== 'object') {
     return;
   }
   const names = UNSUPPORTED_MEMBERS[type];
@@ -69,12 +57,7 @@ export function reportUnsupportedNames(type: string, value: unknown): void {
 
 /** Reports each member of `value` whose value `type` does not take, once per type, member and value, in development. */
 export function reportUnsupportedValues(type: string, value: unknown): void {
-  if (
-    !isActive ||
-    !isDevelopment() ||
-    value === null ||
-    typeof value !== 'object'
-  ) {
+  if (!reportsNow() || value === null || typeof value !== 'object') {
     return;
   }
   const members = UNSUPPORTED_VALUES[type];
@@ -98,7 +81,7 @@ export function reportUnsupportedValues(type: string, value: unknown): void {
 
 /** Reports a call form `method` does not take (`Type.method`), once, in development; `instead` says the form it takes. */
 export function reportUnsupportedCall(method: string, instead: string): void {
-  if (!isActive || !isDevelopment()) {
+  if (!reportsNow()) {
     return;
   }
   report(

@@ -816,11 +816,6 @@
     },
     {
       "kind": "export",
-      "name": "WebView",
-      "file": "platform/src/web/index.ts"
-    },
-    {
-      "kind": "export",
       "name": "WriteCacheResult",
       "file": "platform/src/index.ts"
     },
@@ -1038,11 +1033,6 @@
       "kind": "export",
       "name": "isVideoViewAvailable",
       "file": "platform/src/media/index.ts"
-    },
-    {
-      "kind": "export",
-      "name": "isWebViewAvailable",
-      "file": "platform/src/web/index.ts"
     },
     {
       "kind": "export",
@@ -1447,17 +1437,11 @@
     },
     {
       "kind": "member",
-      "owner": "DownloadOptions",
-      "name": "trimTo",
-      "file": "platform/src/storage/files.ts",
-      "instead": "Call `trim({maxBytes})` after the download."
-    },
-    {
-      "kind": "member",
       "owner": "DragOwnerOptions",
       "name": "isBackSwipeAllowed",
       "file": "src/platform/dragOwner.tsx",
-      "instead": "Use `backGesture: 'always'`."
+      "instead": "Use `backGesture: 'always'`.",
+      "runtime": "reported"
     },
     {
       "kind": "member",
@@ -1683,7 +1667,8 @@
       "owner": "PlatformMocks",
       "name": "native",
       "file": "platform/src/testing/index.ts",
-      "instead": "Use the module keys (`haptics`, `clipboard`, `datePicker`, `webViewInfo`) and `views`."
+      "instead": "Use the module keys (`haptics`, `clipboard`, `datePicker`, `webViewInfo`) and `views`.",
+      "runtime": "reported"
     },
     {
       "kind": "member",
@@ -1991,26 +1976,6 @@
     },
     {
       "kind": "method",
-      "owner": "AstryxSecureStorageApi",
-      "name": "clear",
-      "file": "platform/src/storage/storage.ts",
-      "sample": [
-        "string"
-      ],
-      "instead": "Pass one options object: `clear({prefix})`."
-    },
-    {
-      "kind": "method",
-      "owner": "AstryxSecureStorageApi",
-      "name": "keys",
-      "file": "platform/src/storage/storage.ts",
-      "sample": [
-        "string"
-      ],
-      "instead": "Pass one options object: `keys({prefix})`."
-    },
-    {
-      "kind": "method",
       "owner": "AstryxStorageApi",
       "name": "clear",
       "file": "platform/src/storage/storage.ts",
@@ -2177,14 +2142,16 @@
       "owner": "AppHeaderCoreProps",
       "name": "variant",
       "value": "inline",
-      "file": "src/AppHeader/AppHeader.contract.ts"
+      "file": "src/AppHeader/AppHeader.contract.ts",
+      "runtime": "reported"
     },
     {
       "kind": "value",
       "owner": "AppHeaderCoreProps",
       "name": "variant",
       "value": "large",
-      "file": "src/AppHeader/AppHeader.contract.ts"
+      "file": "src/AppHeader/AppHeader.contract.ts",
+      "runtime": "reported"
     },
     {
       "kind": "value",

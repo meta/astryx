@@ -109,8 +109,10 @@ export function toNativeMenu(
 function isDisabledOf(
   node: SystemMenuAction | SystemMenuGroup,
 ): boolean | undefined {
-  reportUnsupportedNames('SystemMenuAction', node);
-  reportUnsupportedNames('SystemMenuGroup', node);
+  reportUnsupportedNames(
+    node.type === 'menu' ? 'SystemMenuGroup' : 'SystemMenuAction',
+    node,
+  );
   let value = node.isDisabled;
   return value;
 }
