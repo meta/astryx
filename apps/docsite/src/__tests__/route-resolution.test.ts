@@ -274,6 +274,14 @@ describe('route resolution', () => {
     }
   });
 
+  it('introduces the Styling Tokens tab with the Token reference summary', async () => {
+    const {docs: references} =
+      await import('../../../../packages/cli/assets/docs/tree/references.doc.mjs');
+    expect(pageBySlug.get('visualization-chart-styling')?.tabIntros).toEqual({
+      tokens: references.summary,
+    });
+  });
+
   it('puts the palettes and semantic examples in the Styling Tokens tab', () => {
     expect(pageBySlug.has('visualization-references')).toBe(false);
     const sections =

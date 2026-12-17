@@ -31,6 +31,8 @@ type FoundationsDocViewProps = {
   title: string;
   description: string;
   sections: DocSection[];
+  /** The Token reference summary, shown above the Tokens tab. */
+  tokensIntro?: string;
 };
 
 function sectionsByTab(sections: DocSection[]): Record<TabId, DocSection[]> {
@@ -63,6 +65,7 @@ function FoundationsTabs({
   title,
   description,
   sections,
+  tokensIntro,
 }: FoundationsDocViewProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -154,10 +157,8 @@ function FoundationsTabs({
         </>
       }
       panelIntro={
-        tab === 'tokens' ? (
-          <Text color="secondary">
-            Colors are shown in the Astryx Neutral theme.
-          </Text>
+        tab === 'tokens' && tokensIntro ? (
+          <Text color="secondary">{tokensIntro}</Text>
         ) : null
       }
       panel={{

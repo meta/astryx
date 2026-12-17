@@ -845,7 +845,11 @@ export function mergeVisualizationTokenReference(pages, redirects) {
       .filter(page => page !== reference)
       .map(page =>
         page === host
-          ? {...page, sections: [...host.sections, ...sections]}
+          ? {
+              ...page,
+              sections: [...host.sections, ...sections],
+              tabIntros: {tokens: reference.description},
+            }
           : page,
       ),
     redirects: moved,

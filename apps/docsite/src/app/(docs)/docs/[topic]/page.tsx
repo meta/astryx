@@ -110,6 +110,7 @@ export default async function DocPage({
           title={topic.title}
           description={topic.description}
           sections={topic.sections}
+          tokensIntro={topic.tabIntros?.tokens}
         />
       );
     }
