@@ -350,6 +350,10 @@ const VISUALIZATION_GUIDE_HREFS = new Map(
       '/docs/visualization-chart-styling?tab=guidelines#chart-styling-chart-marks',
     'align two charts on the same x-axis':
       '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
+    'How many series': '/docs/visualization#how-many-series',
+    'Name and describe the chart':
+      '/docs/visualization#name-and-describe-the-chart',
+    'annotation types': '/docs/visualization#annotations',
   }),
 );
 
