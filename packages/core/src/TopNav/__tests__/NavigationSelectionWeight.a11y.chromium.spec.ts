@@ -38,6 +38,11 @@ const examples = [
   },
 ] as const;
 
+// A segment's weights and checked state do not depend on the color mode, so
+// its example runs in one mode. The nav examples also check the fill.
+const modesFor = (role: string) =>
+  role === 'radio' ? (['light'] as const) : (['light', 'dark'] as const);
+
 let storybook: StaticServer;
 test.beforeAll(async () => {
   storybook = await serveStorybook(
@@ -48,8 +53,8 @@ test.afterAll(async () => storybook?.close());
 
 test.use({viewport: {width: 1280, height: 800}});
 
-for (const mode of ['light', 'dark'] as const) {
-  for (const {story, role, selected, unselected} of examples) {
+for (const {story, role, selected, unselected} of examples) {
+  for (const mode of modesFor(role)) {
     test(`${story} uses regular and semibold selection weights in ${mode}`, async ({
       page,
     }) => {
