@@ -48,8 +48,10 @@ import {
   rootNamespacePages,
   routeSlug,
   sectionAnchors,
+  visualizationGuidePlaces,
   visualizationPageLinks,
   visualizationStylingLinks,
+  withGuideCommands,
   linkVisualizationSectionTables,
   withCliCommands,
   withoutResolvedTokens,
@@ -2179,18 +2181,31 @@ async function generateDocsRegistry() {
     getCliInvocation(DOCSITE_ROOT),
   );
   const pageSlugs = new Set(docTopics.map(topic => topic.topic));
+  const guidePlaces = visualizationGuidePlaces(
+    docsTreeRoutes,
+    docRedirects,
+    docTopics,
+  );
   for (const topic of docTopics) {
     const isVisualization =
       topic.topic === 'visualization' ||
       topic.topic.startsWith('visualization-');
     const stem = topic.topic === GLOBAL_PAGE ? globalStem : cliStem;
+    const sections = isVisualization
+      ? withGuideCommands(topic.sections, topic.topic, guidePlaces)
+      : topic.sections;
     topic.sections = withCliCommands(
       topic.topic === 'visualization-chart-styling'
-        ? linkVisualizationSectionTables(topic.sections)
-        : topic.sections,
+        ? linkVisualizationSectionTables(sections)
+        : sections,
       (text, lang = null) => {
         if (isVisualization && lang == null) {
-          text = visualizationPageLinks(text, docRedirects, pageSlugs);
+          text = visualizationPageLinks(
+            text,
+            docRedirects,
+            pageSlugs,
+            guidePlaces,
+          );
           if (topic.topic === 'visualization-chart-styling') {
             text = visualizationStylingLinks(text);
           }

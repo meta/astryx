@@ -43,7 +43,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Follow the **bar styling guidance** (see {@link generic:chart-color-guidance}) for bar color and corners. Choose shades with enough contrast against the chart surface in both modes. When touching segments are hard to distinguish, add a clear boundary or show their values in text.',
+          text: 'Follow the **bar styling guidance** (see "Chart marks" under "Chart styling" in {@link generic:chart-color-guidance}) for bar color and corners. Choose shades with enough contrast against the chart surface in both modes. When touching segments are hard to distinguish, add a clear boundary or show their values in text.',
         },
         {
           type: 'prose',
@@ -129,11 +129,11 @@ export const docs = {
           type: 'list',
           style: 'dont',
           items: [
-            "Use a stacked bar chart to compare several parts across categories. Only the bottom segment starts at a shared baseline, and segments that don't share a baseline are hard to compare. Try a [grouped bar chart](#bar-charts-grouped-bar-chart), split bars, or several small charts instead.",
+            'Use a stacked bar chart to compare several parts across categories. Only the bottom segment starts at a shared baseline, and segments that don\'t share a baseline are hard to compare. Try a **grouped bar chart** (see "Grouped bar chart" under "Bar charts" in this guide), split bars, or several small charts instead.',
             'Put many bars in each category. The groups get crowded and hard to compare. Filter the series or split the chart instead.',
             'Combine grouping and stacking when a stacked or a grouped chart alone answers the question. Combining both makes a dense chart. Use the simpler chart instead.',
-            'Use bars to show a trend over many ordered points, such as daily values for a year. Bars break a continuous trend into separate lengths. Use a [line chart](#line-charts) instead.',
-            "Use bars to show the relationship between two measures. A bar shows one measure per category, so it can't place a record by two values. Use a [scatter chart](#scatter-charts) instead.",
+            'Use bars to show a trend over many ordered points, such as daily values for a year. Bars break a continuous trend into separate lengths. Use a **line chart** (see "Line charts" in this guide) instead.',
+            'Use bars to show the relationship between two measures. A bar shows one measure per category, so it can\'t place a record by two values. Use a **scatter chart** (see "Scatter charts" in this guide) instead.',
             'Use a bar chart when readers need exact values. A table makes each value easy to find. Use `Table` instead.',
           ],
         },
@@ -181,8 +181,8 @@ export const docs = {
           type: 'list',
           style: 'dont',
           items: [
-            "Draw a line across unordered categories. A line implies an order between categories that don't have one. Use a [bar chart](#bar-charts) instead.",
-            "Use a line to show the relationship between two measures. A line joins points in x order, which implies a sequence the records don't have. Use a [scatter chart](#scatter-charts) instead.",
+            'Draw a line across unordered categories. A line implies an order between categories that don\'t have one. Use a **bar chart** (see "Bar charts" in this guide) instead.',
+            'Use a line to show the relationship between two measures. A line joins points in x order, which implies a sequence the records don\'t have. Use a **scatter chart** (see "Scatter charts" in this guide) instead.',
           ],
         },
       ],
@@ -201,7 +201,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use the **area styling guidance** (see {@link generic:chart-color-guidance}) to choose the fill opacity and top-edge outline.',
+          text: 'Use the **area styling guidance** (see "Chart marks" under "Chart styling" in {@link generic:chart-color-guidance}) to choose the fill opacity and top-edge outline.',
         },
         {
           type: 'prose',
@@ -233,7 +233,7 @@ export const docs = {
           type: 'list',
           style: 'dont',
           items: [
-            "Show several series as overlapping areas that aren't stacked. Overlapping filled areas hide each other. Use a [line chart](#line-charts) instead.",
+            'Show several series as overlapping areas that aren\'t stacked. Overlapping filled areas hide each other. Use a **line chart** (see "Line charts" in this guide) instead.',
             'Use stacked areas to compare many series. In a stack, only the bottom layer sits on a shared baseline, the same problem as in a stacked bar chart. Use lines instead.',
           ],
         },
@@ -280,7 +280,7 @@ export const docs = {
           type: 'list',
           style: 'dont',
           items: [
-            'Put two measures with different units on one y-axis, or add a second y-axis for them. A second y-axis invites readers to compare heights that have no common scale. Instead, **align two charts on the same x-axis** (see {@link generic:layout-and-interactions-about}).',
+            'Put two measures with different units on one y-axis, or add a second y-axis for them. A second y-axis invites readers to compare heights that have no common scale. Instead, **align two charts on the same x-axis** (see "Related charts" under "Layout & responsiveness" in {@link generic:layout-and-interactions-about}).',
           ],
         },
         {
@@ -373,8 +373,8 @@ export const docs = {
           type: 'list',
           style: 'dont',
           items: [
-            'Use a scatter chart for a trend over time. Separate points make readers trace the change themselves, which a line shows directly. Use a [line chart](#line-charts) instead.',
-            "Use a scatter chart to compare totals across categories. A point doesn't show a total as a length readers can compare. Use a [bar chart](#bar-charts) instead.",
+            'Use a scatter chart for a trend over time. Separate points make readers trace the change themselves, which a line shows directly. Use a **line chart** (see "Line charts" in this guide) instead.',
+            'Use a scatter chart to compare totals across categories. A point doesn\'t show a total as a length readers can compare. Use a **bar chart** (see "Bar charts" in this guide) instead.',
             "Connect unordered points with lines. That implies an order the data doesn't have. Connecting points that do have an order, such as a path through time, is fine.",
             'Spread points sideways in a two-measure chart. That moves them off their true values and distorts the relationship.',
           ],

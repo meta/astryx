@@ -43,7 +43,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Astryx has three groups of data colors: 10 categorical colors, 1 neutral, and 9 sequential ramps with 5 steps each. `tokens-data` lists every name and its current value.',
+          text: 'Astryx has three groups of data colors: 10 categorical colors, 1 neutral, and 9 sequential ramps with 5 steps each. {@link generic:tokens-data} lists every name and its current value.',
         },
         {
           type: 'table',
@@ -78,7 +78,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'These examples show how colors reach the renderer, with its default axes and labels. See Color sets and Chart styling in {@link generic:chart-color-guidance} for palette choice and styling.',
+          text: 'These examples show how colors reach the renderer, with its default axes and labels. See "Color sets" in {@link generic:chart-color-guidance} for palette choice and "Chart styling" in {@link generic:chart-color-guidance} for styling.',
         },
         {
           type: 'list',
@@ -120,7 +120,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'For a source build, use the supported setup in `styling-overview` and the [`@astryxdesign/build` README](https://github.com/meta/astryx/tree/main/packages/build#readme).',
+          text: 'For a source build, use the supported setup in {@link generic:styling-overview} and the [`@astryxdesign/build` README](https://github.com/meta/astryx/tree/main/packages/build#readme).',
         },
         {
           type: 'prose',
@@ -157,7 +157,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Replace the placeholder with a color of your own, or with the current default from `tokens-data`.',
+          text: 'Replace the placeholder with a color of your own, or with the current default from {@link generic:tokens-data}.',
         },
         {
           type: 'code',
@@ -195,7 +195,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Resolved values are the theme's root values: the theme's `adaptations` (rules for viewport width, pointer, contrast, or motion) do not change them. Outside React, call `resolveThemeTokens()` with the theme and the mode, and call it again when the mode changes. `non-css-processing` shows both resolvers.",
+          text: "Resolved values are the theme's root values: the theme's `adaptations` (rules for viewport width, pointer, contrast, or motion) do not change them. Outside React, call `resolveThemeTokens()` with the theme and the mode, and call it again when the mode changes. {@link generic:non-css-processing} shows both resolvers.",
         },
       ],
     },
