@@ -99,12 +99,12 @@ it('shows the Anatomy example with the chart legend and labeled target', () => {
     'svg[aria-hidden="true"][pointer-events="none"]',
   );
   expect(annotations).toBeInTheDocument();
-  expect(annotations?.querySelectorAll('circle')).toHaveLength(7);
+  expect(annotations?.querySelectorAll('circle')).toHaveLength(8);
   expect(
     [...(annotations?.querySelectorAll('text') ?? [])].map(
       item => item.textContent,
     ),
-  ).toEqual(['1', '2', '5', '3', '4', '7', '8']);
+  ).toEqual(['1', '2', '5', '3', '4', '7', '8', '6']);
   const markerX = (number: string) =>
     Array.from(annotations?.querySelectorAll('text') ?? [])
       .find(label => label.textContent === number)
@@ -127,18 +127,21 @@ it('shows the Anatomy example with the chart legend and labeled target', () => {
   ).toBeInTheDocument();
 });
 
-it('keeps zero and no report distinct in the chart and its built-in data table', () => {
+it('labels the missing day “No data”, distinct from zero, in the chart and both tables', () => {
   render(<OrderValues />);
   act(() => observedSizes.forEach(notify => notify()));
   expect(
     screen.getByRole('img', {name: 'Daily orders'}),
-  ).toHaveAccessibleDescription('Tuesday: 0 orders · Wednesday: no report');
-  const table = screen.getByRole('table', {name: /Daily orders/});
-  expect(screen.getAllByRole('table')).toEqual([table]);
-  expect(within(table).getByRole('row', {name: 'Tue 0'})).toBeInTheDocument();
-  expect(
-    within(table).getByRole('row', {name: 'Wed No report'}),
-  ).toBeInTheDocument();
+  ).toHaveAccessibleDescription('Tuesday: 0 orders · Wednesday: no data');
+  // Layout & interactions: label missing values “No data”.
+  const tables = screen.getAllByRole('table', {name: /Daily orders/});
+  expect(tables).toHaveLength(2);
+  for (const table of tables) {
+    expect(within(table).getByRole('row', {name: 'Tue 0'})).toBeInTheDocument();
+    expect(
+      within(table).getByRole('row', {name: 'Wed No data'}),
+    ).toBeInTheDocument();
+  }
 });
 
 it('announces clearing the filter in a region already present before the action', () => {

@@ -639,7 +639,7 @@ const RENDERER_SECTION_LINKS = new Map([
 export function visualizationStylingLinks(text) {
   return text
     .replace(
-      /\b(categorical|sequential|diverging) colors: \[\w+ colors\]\((\/docs\/visualization-chart-styling\?tab=tokens#\1)\)/g,
+      /\b(categorical|sequential|semantic|diverging) colors: \[\w+ colors\]\((\/docs\/visualization-chart-styling\?tab=tokens#\1)\)/g,
       '[$1 colors]($2)',
     )
     .replace(

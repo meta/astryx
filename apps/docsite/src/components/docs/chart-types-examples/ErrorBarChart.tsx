@@ -17,8 +17,8 @@ export default function ErrorBarChart() {
   ];
   return (
     <Chart
-      title="Average orders with error bars"
-      subtitle="95% confidence intervals"
+      title="Average orders by product"
+      subtitle="Orders per week · 95% confidence intervals"
       data={data}
       xKey="product"
       height={220}

@@ -35,7 +35,6 @@ export default function ChartStyling() {
           <ChartAxis position="left" formatTick={percent} />
         </>
       }
-      legend
       tooltip
       series={[
         line('share', {

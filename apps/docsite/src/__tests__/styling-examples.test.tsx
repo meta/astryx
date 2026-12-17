@@ -57,7 +57,7 @@ function measureChart(width: number) {
   return () => act(() => measure.splice(0).forEach(notify => notify()));
 }
 
-it('draws the 30 trading days from the standard Astryx candlestick story', () => {
+it('draws the 25 trading days of the candlestick example', () => {
   const measure = measureChart(480);
   render(<SharePriceCandlestick />);
   measure();
@@ -65,15 +65,15 @@ it('draws the 30 trading days from the standard Astryx candlestick story', () =>
   const bodies = chart.querySelectorAll(
     'rect[fill="var(--color-success)"], rect[fill="var(--color-error)"]',
   );
-  expect(bodies).toHaveLength(30);
+  expect(bodies).toHaveLength(25);
   expect(
     chart.querySelectorAll(
       'line[stroke="var(--color-success)"], line[stroke="var(--color-error)"]',
     ),
-  ).toHaveLength(30);
+  ).toHaveLength(25);
 });
 
-it('uses default chart styling for the quarterly points and 12% target', () => {
+it('uses default chart styling and no legend for the one-series quarterly chart', () => {
   const measure = measureChart(480);
   render(
     <Theme theme={neutralTheme} mode="light">
@@ -94,6 +94,8 @@ it('uses default chart styling for the quarterly points and 12% target', () => {
   ).toBeInTheDocument();
   expect(screen.getAllByText('Example target: 12%').length).toBeGreaterThan(0);
   expect(screen.getByRole('row', {name: 'Q1 11.7%'})).toBeInTheDocument();
+  // Anatomy: skip the legend for a single series.
+  expect(screen.queryByRole('list', {name: /legend/i})).not.toBeInTheDocument();
 });
 
 it('uses a blue ramp for response time independently of request count', () => {

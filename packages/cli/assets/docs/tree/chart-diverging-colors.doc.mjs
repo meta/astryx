@@ -12,7 +12,7 @@ export const docs = {
   placement: {
     parent: 'namespace:references',
     slot: 'guides',
-    order: 50,
+    order: 30,
   },
   category: 'guide',
   description:

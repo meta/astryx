@@ -18,6 +18,7 @@ export default function GroupedBarChart() {
   return (
     <Chart
       title="Orders this year and last year"
+      subtitle="Average orders per week"
       data={data}
       xKey="product"
       height={220}
