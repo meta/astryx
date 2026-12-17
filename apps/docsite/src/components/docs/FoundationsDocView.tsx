@@ -79,7 +79,7 @@ function FoundationsTabs({
   ].includes(savedHash)
     ? 'chart-styling-annotations'
     : savedHash === 'color-sets-spectrum'
-      ? 'color-sets-multi-hue-ramps'
+      ? 'color-sets-multi-hue-ramp'
       : savedHash === 'color-sets-heatmap'
         ? 'color-sets-online-orders-by-day-and-time-of-day'
         : savedHash === 'chart-styling-daily-share-prices' ||

@@ -643,7 +643,7 @@ describe('visualization guide links', () => {
       blocks.findIndex(
         block => block.type === 'heading' && block.text === text,
       );
-    const ramp = heading('Multi-hue ramps');
+    const ramp = heading('Multi-hue ramp');
     const example = heading('Online orders by day and time of day');
     expect(ramp).toBeGreaterThan(heading('Sequential'));
     expect(example).toBeGreaterThan(ramp);
