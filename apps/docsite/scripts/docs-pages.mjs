@@ -306,17 +306,25 @@ const TABBED_VISUALIZATION_PAGES = new Set([
 
 /**
  * Labels whose link opens a part of the named section more precisely than
- * the section itself: a heading or a live example inside it. The authored
- * link names the section, so the CLI opens that section and the site opens
- * this anchor inside it.
+ * the section itself: a heading in it, or a live example that a code block
+ * in it shows (`example` is the block's label, `anchor` the example's id
+ * on the page). The authored link names the section, so the CLI opens that
+ * section; the build checks that the heading or code block is in it.
+ * @type {Map<string, {heading: string} | {example: string, anchor: string}>}
  */
-const VISUALIZATION_LABEL_ANCHORS = new Map(
+export const VISUALIZATION_LABEL_TARGETS = new Map(
   Object.entries({
-    'Stacked bar chart': 'bar-charts-stacked-bar-chart',
-    'Grouped bar chart': 'bar-charts-grouped-bar-chart',
-    'Diverging bar chart': 'bar-charts-diverging-bar-chart',
-    'Stacked area chart': 'example-stacked-area-chart',
-    'Scatter chart with points spread sideways': 'example-distribution-chart',
+    'Stacked bar chart': {heading: 'Stacked bar chart'},
+    'Grouped bar chart': {heading: 'Grouped bar chart'},
+    'Diverging bar chart': {heading: 'Diverging bar chart'},
+    'Stacked area chart': {
+      example: 'Total order volume by channel',
+      anchor: 'example-stacked-area-chart',
+    },
+    'Scatter chart with points spread sideways': {
+      example: 'Delivery times by shipping method',
+      anchor: 'example-distribution-chart',
+    },
   }),
 );
 
@@ -351,59 +359,184 @@ const VISUALIZATION_LINK_LABELS = new Map([
 ]);
 
 /**
+ * @typedef {{topic: string, sections: Array<{id?: string, title: string, content?: any[]}>}} GuidePage
+ * @typedef {{page: GuidePage, start: number, end: number}} GuidePlace
+ */
+
+/**
+ * Where each guide's sections sit on the site: the page that holds the guide
+ * and the range of its sections there, from its first section up to the next
+ * guide's first section on that page (or the page's end). A route whose slug
+ * is a page holds that whole page. A guide whose redirect names no section
+ * of its page has no place.
+ * @param {string[]} routes docs-tree routes
+ * @param {Record<string, string>} redirects
+ * @param {GuidePage[]} pages
+ * @returns {Map<string, GuidePlace>}
+ */
+export function visualizationGuidePlaces(routes, redirects, pages) {
+  const byPath = new Map(pages.map(page => [`/docs/${page.topic}`, page]));
+  /** @type {Map<GuidePage, Set<number>>} */
+  const starts = new Map();
+  /** @type {Map<string, {page: GuidePage, start: number}>} */
+  const firsts = new Map();
+  for (const [slug, href] of Object.entries(redirects)) {
+    const [where, anchor] = href.split('#');
+    const page = byPath.get(where.split('?')[0]);
+    if (!page || !anchor) continue;
+    const start = outlineAnchors(page.sections).find(
+      each => each.block === null && each.id === anchor,
+    )?.section;
+    if (start == null) continue;
+    firsts.set(slug, {page, start});
+    if (!starts.has(page)) starts.set(page, new Set());
+    starts.get(page)?.add(start);
+  }
+  /** @type {Map<string, GuidePlace>} */
+  const places = new Map();
+  for (const route of routes) {
+    const slug = routeSlug(route);
+    const page = byPath.get(`/docs/${slug}`);
+    if (page) {
+      places.set(route, {page, start: 0, end: page.sections.length});
+      continue;
+    }
+    const first = firsts.get(slug);
+    if (!first) continue;
+    const later = [...(starts.get(first.page) ?? [])].filter(
+      start => start > first.start,
+    );
+    places.set(route, {
+      page: first.page,
+      start: first.start,
+      end: later.length > 0 ? Math.min(...later) : first.page.sections.length,
+    });
+  }
+  return places;
+}
+
+/**
  * Where a section of a guide opens on the site: the page that holds the
  * guide, its tab, and the anchor of the named section, or of the named
- * heading inside it, as the page's outline builds them.
- * @param {string} route the guide's docs route
+ * heading inside it, as the outline of that page or tab builds them. Only the
+ * guide's own sections count.
+ * @param {GuidePlace | undefined} place the guide's place
+ *   (visualizationGuidePlaces)
+ * @param {string} route the guide's docs route, for the error message
  * @param {string} title the section's title, as the CLI opens it
  * @param {string | null} heading a heading inside that section
- * @param {Record<string, string>} redirects
- * @param {Array<{topic: string, sections: any[]}>} pages
+ * @param {{heading: string} | {example: string, anchor: string}} [precise] a
+ *   part of the section to open instead (VISUALIZATION_LABEL_TARGETS)
  * @returns {string}
- * @throws when the guide has no page, or no such section or heading: a
- *   renamed section fails the build instead of dropping its link
+ * @throws when the guide has no place, or no such section, heading, or
+ *   precise part: a renamed section fails the build instead of moving or
+ *   dropping its link
  */
 export function visualizationSectionHref(
+  place,
   route,
   title,
   heading,
-  redirects,
-  pages,
+  precise,
 ) {
-  const slug = routeSlug(route);
-  const [pathAndTab, firstAnchor] = (redirects[slug] ?? `/docs/${slug}`).split(
-    '#',
-  );
-  const pagePath = pathAndTab.split('?')[0];
-  const page = pages.find(each => `/docs/${each.topic}` === pagePath);
   const where = `"${title}"${heading ? ` > "${heading}"` : ''} in ${route}`;
-  if (!page) throw new Error(`docs: no page holds ${where}.`);
-  const anchors = outlineAnchors(page.sections);
-  const from = firstAnchor
-    ? (anchors.find(each => each.block === null && each.id === firstAnchor)
-        ?.section ?? 0)
-    : 0;
-  const index = page.sections.findIndex(
-    (section, at) => at >= from && section.title === title,
-  );
-  const block = heading
-    ? (page.sections[index]?.content ?? []).findIndex(
-        each => each?.type === 'heading' && each.text === heading,
-      )
-    : null;
-  const id = anchors.find(
-    each => each.section === index && each.block === block,
-  )?.id;
-  if (index < 0 || block === -1 || !id) {
-    throw new Error(`docs: /docs/${page.topic} has no section ${where}.`);
+  if (!place) throw new Error(`docs: no page section holds ${route}.`);
+  const {page, start, end} = place;
+  let index = -1;
+  for (let at = start; at < end && index < 0; at++) {
+    if (page.sections[at].title === title) index = at;
   }
-  const sectionId = page.sections[index].id ?? '';
-  const tab = TABBED_VISUALIZATION_PAGES.has(page.topic)
-    ? (['guidelines', 'tokens'].find(each =>
-        sectionId.startsWith(`${each}-`),
-      ) ?? 'implementation')
-    : null;
-  return `${pagePath}${tab ? `?tab=${tab}` : ''}#${id}`;
+  const content = page.sections[index]?.content ?? [];
+  const headingAt = text =>
+    content.findIndex(each => each?.type === 'heading' && each.text === text);
+  const block = heading ? headingAt(heading) : null;
+  // A tabbed page outlines each tab's sections on their own, as its view
+  // renders them.
+  const tabOf = section =>
+    TABBED_VISUALIZATION_PAGES.has(page.topic)
+      ? (['guidelines', 'tokens'].find(each =>
+          (section.id ?? '').startsWith(`${each}-`),
+        ) ?? 'implementation')
+      : null;
+  const tab = index < 0 ? null : tabOf(page.sections[index]);
+  const shown = page.sections.filter(section => tabOf(section) === tab);
+  const shownIndex = shown.indexOf(page.sections[index]);
+  const anchors = outlineAnchors(shown);
+  const anchorOf = at =>
+    anchors.find(each => each.section === shownIndex && each.block === at)?.id;
+  let id = index < 0 || block === -1 ? undefined : anchorOf(block);
+  if (id && precise) {
+    if ('heading' in precise) {
+      const at = headingAt(precise.heading);
+      id = at > (block ?? -1) ? anchorOf(at) : undefined;
+    } else {
+      const shows = content.some(
+        (each, at) =>
+          at > (block ?? -1) &&
+          each?.type === 'code' &&
+          each.label === precise.example,
+      );
+      id = shows ? precise.anchor : undefined;
+    }
+  }
+  if (!id) {
+    throw new Error(
+      `docs: /docs/${page.topic} has no section ${where}${precise ? ` holding ${JSON.stringify(precise)}` : ''}.`,
+    );
+  }
+  return `/docs/${page.topic}${tab ? `?tab=${tab}` : ''}#${id}`;
+}
+
+/**
+ * Sections whose same-guide links name the guide they sit in. A guide names
+ * one of its own sections as `"Section" in this guide` (or `"Heading" under
+ * "Section" in this guide`), which the CLI prints as written. The site links
+ * it like a link to another guide: `in this guide` becomes the command that
+ * opens the guide that holds the section.
+ * @param {any[]} sections a page's sections
+ * @param {string} topic the page's slug
+ * @param {Map<string, GuidePlace>} places
+ * @throws when text says `in this guide` where no guide holds the section
+ */
+export function withGuideCommands(sections, topic, places) {
+  const guides = [...places].filter(([, place]) => place.page.topic === topic);
+  return sections.map((section, index) => {
+    const holder = guides
+      .filter(([, place]) => place.start <= index && index < place.end)
+      .sort(([, a], [, b]) => a.end - a.start - (b.end - b.start))[0];
+    /** @param {string} text */
+    const name = text => {
+      if (typeof text !== 'string' || !text.includes('" in this guide')) {
+        return text;
+      }
+      if (!holder) {
+        throw new Error(
+          `docs: /docs/${topic} "${section.title}" says "in this guide" but no guide holds it.`,
+        );
+      }
+      return text.replaceAll(
+        '" in this guide',
+        `" in \`astryx docs ${holder[0]}\``,
+      );
+    };
+    return {
+      ...section,
+      content: (section.content ?? []).map(block => ({
+        ...block,
+        ...(block.text != null ? {text: name(block.text)} : {}),
+        ...(block.items
+          ? {
+              items: block.items.map(item =>
+                typeof item === 'string'
+                  ? name(item)
+                  : {...item, text: name(item.text)},
+              ),
+            }
+          : {}),
+        ...(block.rows ? {rows: block.rows.map(row => row.map(name))} : {}),
+      })),
+    };
+  });
 }
 
 /**
@@ -415,10 +548,15 @@ export function visualizationSectionHref(
  * @param {string} text
  * @param {Record<string, string>} redirects
  * @param {Set<string>} pageSlugs
- * @param {Array<{topic: string, sections: any[]}>} [pages] the pages that
- *   hold the guides, to find a named section on
+ * @param {Map<string, GuidePlace>} [places] where each guide's sections sit
+ *   (visualizationGuidePlaces)
  */
-export function visualizationPageLinks(text, redirects, pageSlugs, pages = []) {
+export function visualizationPageLinks(
+  text,
+  redirects,
+  pageSlugs,
+  places = new Map(),
+) {
   /** @param {string} route */
   const target = route => {
     const slug = routeSlug(route);
@@ -432,14 +570,19 @@ export function visualizationPageLinks(text, redirects, pageSlugs, pages = []) {
   };
   /**
    * @param {string} route
-   * @param {string | undefined} first the section, or the heading when
-   *   `under` names the section
+   * @param {string} first the section, or the heading when `under` names
+   *   the section
    * @param {string | undefined} under
+   * @param {string} [label]
    */
-  const sectionHref = (route, first, under) =>
-    under
-      ? visualizationSectionHref(route, under, first, redirects, pages)
-      : visualizationSectionHref(route, first, null, redirects, pages);
+  const sectionHref = (route, first, under, label) =>
+    visualizationSectionHref(
+      places.get(route),
+      route,
+      under ?? first,
+      under ? first : null,
+      label ? VISUALIZATION_LABEL_TARGETS.get(label) : undefined,
+    );
   const command = '(?:astryx|npx @astryxdesign/cli) docs ([\\w/-]+)';
   const named = '"([^"]+)"(?: under "([^"]+)")? in ';
   return text
@@ -453,9 +596,7 @@ export function visualizationPageLinks(text, redirects, pageSlugs, pages = []) {
           const href = target(route);
           return href ? `[${label}](${href})` : match;
         }
-        const href = sectionHref(route, first, under);
-        const anchor = VISUALIZATION_LABEL_ANCHORS.get(label);
-        return `[${label}](${anchor ? href.replace(/#.*$/, `#${anchor}`) : href})`;
+        return `[${label}](${sectionHref(route, first, under, label)})`;
       },
     )
     .replace(

@@ -22,7 +22,7 @@ import path from 'node:path';
 import {cleanup, render} from '@testing-library/react';
 import {createElement, type ReactElement} from 'react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {outlineAnchors, routeSlug} from '../../scripts/docs-pages.mjs';
+import {routeSlug} from '../../scripts/docs-pages.mjs';
 import DocPage from '../app/(docs)/docs/[topic]/page';
 import {buildOutline} from '../components/docs/docOutline';
 import {components} from '../generated/componentRegistry';
@@ -278,53 +278,73 @@ describe('a tabbed docs page', () => {
 /**
  * A cross-reference as the terminal docs print it: an optional bold label,
  * then the section (and heading) it names, then the command that opens the
- * guide.
+ * guide, or `this guide` for a section of the guide it sits in.
  */
 const CLI_REFERENCE =
-  /(?:\*\*([^*]+)\*\* \(see )?(?:"([^"]+)"(?: under "([^"]+)")? in )?`astryx docs ([\w/-]+)`/g;
+  /(?:\*\*([^*]+)\*\* \(see )?(?:"([^"]+)"(?: under "([^"]+)")? in )?(?:`astryx docs ([\w/-]+)`|this guide)/g;
 
-/**
- * A guide as the terminal docs read it, in JSON: the same CLI an agent runs,
- * in its own process, because this file renders pages under jsdom.
- */
 /** A block of a guide's section, as either surface carries it. */
 type TextBlock = {
+  type?: string;
   text?: string;
   items?: Array<string | {text?: string}>;
   rows?: string[][];
 };
 
-/** What `astryx docs <route> --json` answers for a guide. */
-type GuideRead = {
+/** A guide as `astryx docs <route> --json` answers it. */
+type Guide = {
   type: string;
-  data: {sections?: Array<{title: string; content?: TextBlock[]}>};
+  data: {sections?: Array<{id?: string; title: string; content?: TextBlock[]}>};
 };
 
-function readDocs(route: string): GuideRead {
-  const astryx = path.resolve(
-    import.meta.dirname,
-    '../../node_modules/.bin/astryx',
-  );
-  return JSON.parse(
-    execFileSync(astryx, ['docs', route, '--detail', 'full', '--json'], {
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-    }),
+const guides = new Map<string, Guide>();
+
+/**
+ * A guide as the terminal docs read it, in JSON: the same CLI an agent runs,
+ * in its own process, because this file renders pages under jsdom.
+ */
+function readGuide(route: string): Guide {
+  let guide = guides.get(route);
+  if (!guide) {
+    const astryx = path.resolve(
+      import.meta.dirname,
+      '../../node_modules/.bin/astryx',
+    );
+    guide = JSON.parse(
+      execFileSync(astryx, ['docs', route, '--detail', 'full', '--json'], {
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+      }),
+    ) as Guide;
+    guides.set(route, guide);
+  }
+  return guide;
+}
+
+/** The tab a section of a tabbed page shows on, by the pages' rule. */
+function sectionTab(topic: string, section: DocSection): string {
+  if (!TABBED_PAGES.some(page => page.topic === topic)) {
+    return '';
+  }
+  return (
+    TABBED_PAGES[0].tabs.find(each => section.id?.startsWith(`${each}-`)) ??
+    (section.id?.startsWith('tokens-') ? 'tokens' : 'implementation')
   );
 }
 
-/** The page that holds a guide, and the index of its first section there. */
-function guidePlace(route: string) {
+/**
+ * Where a guide starts on the site: the page that holds it and the index of
+ * its first section there, by the guide's redirect (or its own page).
+ */
+function guideStart(route: string) {
   const slug = routeSlug(route);
   const [where, anchor] = (docRedirects[slug] ?? `/docs/${slug}`).split('#');
   const topic = where.split('?')[0].slice('/docs/'.length);
   const page = docTopics.find(each => each.topic === topic);
   const start = anchor
-    ? outlineAnchors(page?.sections ?? []).find(
-        each => each.block === null && each.id === anchor,
-      )?.section
+    ? buildOutline(page?.sections ?? []).sectionIds.indexOf(anchor)
     : 0;
-  return {page, start: start ?? -1};
+  return {page, start};
 }
 
 /** The text of every block of a section, in order. */
@@ -368,38 +388,43 @@ describe('Data visualization cross-references', () => {
     navigation.tab = '';
   });
 
-  it('opens the page, section and heading the terminal docs name', async () => {
+  // The terminal docs decide what each link names: the guide, its section,
+  // and the heading in it. Each docsite link must open that section of that
+  // guide, as the page renders it.
+  it('opens the guide, section and heading the terminal docs name', async () => {
     const routes = docsTreeRoutes.filter(route =>
       route.startsWith('visualization/'),
     );
     const checked: string[] = [];
     for (const route of routes) {
-      const read = readDocs(route);
+      const read = readGuide(route);
       if (read.type !== 'docs.detail' || !read.data.sections) {
         continue;
       }
-      const from = guidePlace(route);
+      const from = guideStart(route);
       expect(from.page, route).toBeDefined();
-      for (const [index, section] of (read.data.sections ?? []).entries()) {
+      for (const [index, section] of read.data.sections.entries()) {
         const shown = from.page?.sections[from.start + index];
-        expect(shown?.title, `${route} section ${index}`).toBe(section.title);
+        // The docsite shows this guide's section here.
+        expect(shown?.id, `${route} section ${index}`).toBe(section.id);
         const links = sectionTexts(shown ?? {}).flatMap(text =>
           Array.from(text.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)),
         );
         for (const text of sectionTexts(section)) {
-          for (const [, label, first, under, target] of text.matchAll(
+          for (const [, label, first, under, named] of text.matchAll(
             CLI_REFERENCE,
           )) {
             if (!label && !first) {
               continue;
             }
+            const target = named ?? route;
             const name = label ?? first;
             const context = `${route} › ${section.title}: "${name}" → ${target}`;
             const link = links.find(([, linkText]) => linkText === name);
             expect(link, context).toBeDefined();
             links.splice(links.indexOf(link!), 1);
             const url = new URL(link![2], 'https://example.com/docs/page');
-            const to = guidePlace(target);
+            const to = guideStart(target);
             expect(url.pathname, context).toBe(`/docs/${to.page?.topic}`);
             if (!first) {
               // No section named: the link opens where the guide starts.
@@ -410,44 +435,72 @@ describe('Data visualization cross-references', () => {
               checked.push(context);
               continue;
             }
-            // The rendered page puts the anchor inside the named section, or
-            // inside the named heading's part of it.
-            const sectionTitle = under ?? first;
-            const heading = under ? first : null;
-            const sections = to.page?.sections ?? [];
-            const at = sections.findIndex(
-              (each, i) => i >= to.start && each.title === sectionTitle,
+            // The terminal docs: the target guide has the named section, and
+            // the named heading in it.
+            const titleNamed = under ?? first;
+            const headingNamed = under ? first : null;
+            const targetSections = readGuide(target).data.sections ?? [];
+            const at = targetSections.findIndex(
+              each => each.title === titleNamed,
             );
-            expect(at, context).toBeGreaterThanOrEqual(0);
-            const anchors = outlineAnchors(sections);
-            const block = heading
-              ? sections[at].content.findIndex(
-                  each => each.type === 'heading' && each.text === heading,
+            expect(at, `${context}: no such section in the guide`).not.toBe(-1);
+            const cliSection = targetSections[at];
+            if (headingNamed) {
+              expect(
+                (cliSection.content ?? []).some(
+                  block =>
+                    block.type === 'heading' && block.text === headingNamed,
+                ),
+                `${context}: no such heading in the section`,
+              ).toBe(true);
+            }
+            // The docsite: that section of that guide, on its tab.
+            const pageSections = to.page?.sections ?? [];
+            const onPage = pageSections[to.start + at];
+            expect(onPage?.id, context).toBe(cliSection.id);
+            const tab = sectionTab(to.page!.topic, onPage);
+            expect(url.searchParams.get('tab') ?? '', context).toBe(tab);
+            const tabSections_ = pageSections.filter(
+              each => sectionTab(to.page!.topic, each) === tab,
+            );
+            const inTab = tabSections_.indexOf(onPage);
+            const {sectionIds, blockIds} = buildOutline(tabSections_);
+            // The anchor renders after the section's own anchor (or the
+            // named heading's), and before the next section's (or the next
+            // heading's).
+            const startId = headingNamed
+              ? blockIds.get(
+                  `${inTab}:${(onPage.content ?? []).findIndex(
+                    block =>
+                      block.type === 'heading' && block.text === headingNamed,
+                  )}`,
                 )
-              : null;
-            const startIndex = anchors.findIndex(
-              each => each.section === at && each.block === block,
-            );
-            expect(startIndex, context).toBeGreaterThanOrEqual(0);
-            const end = anchors
-              .slice(startIndex + 1)
-              .find(each =>
-                heading
-                  ? each.section !== at || each.block != null
-                  : each.section !== at,
-              );
-            const order = await idOrder(
-              to.page!.topic,
-              url.searchParams.get('tab') ?? '',
-            );
-            const at_ = order.get(decodeURIComponent(url.hash.slice(1)));
-            const begin = order.get(anchors[startIndex].id);
-            const next = end ? order.get(end.id) : undefined;
-            expect(at_, `${context}: no such anchor`).toBeDefined();
-            expect(begin, `${context}: no section anchor`).toBeDefined();
-            expect(at_! >= begin!, `${context}: before its section`).toBe(true);
-            if (next != null) {
-              expect(at_! < next, `${context}: after its section`).toBe(true);
+              : sectionIds[inTab];
+            const order = await idOrder(to.page!.topic, tab);
+            const anchorAt = order.get(decodeURIComponent(url.hash.slice(1)));
+            const startAt = startId ? order.get(startId) : undefined;
+            const ends = [
+              sectionIds[inTab + 1],
+              ...(headingNamed
+                ? [...blockIds]
+                    .filter(([key]) => key.startsWith(`${inTab}:`))
+                    .map(([, id]) => id)
+                : []),
+            ]
+              .map(id => (id ? order.get(id) : undefined))
+              .filter((value): value is number => value != null)
+              .filter(value => startAt != null && value > startAt);
+            expect(anchorAt, `${context}: no such anchor`).toBeDefined();
+            expect(startAt, `${context}: no section anchor`).toBeDefined();
+            expect(
+              anchorAt! >= startAt!,
+              `${context}: before its section`,
+            ).toBe(true);
+            if (ends.length > 0) {
+              expect(
+                anchorAt! < Math.min(...ends),
+                `${context}: after its section`,
+              ).toBe(true);
             }
             checked.push(context);
           }
@@ -455,5 +508,5 @@ describe('Data visualization cross-references', () => {
       }
     }
     expect(checked.length).toBeGreaterThan(40);
-  }, 120_000);
+  }, 180_000);
 });
