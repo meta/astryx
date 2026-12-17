@@ -181,7 +181,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Each legend item repeats its series\' non-color cue. Never use **color alone** (see "Color and contrast" in {@link generic:chart-color-and-contrast}) to tell series, statuses, or directions apart.',
+          text: 'Repeat each series\' **non-color cue** (see "Color and contrast" in {@link generic:chart-color-and-contrast}) in its legend item.',
         },
         {
           type: 'prose',
@@ -257,6 +257,7 @@ export const docs = {
             'Snap to the nearest x so the hover area is the whole column.',
             'Format values with their units, in the same format as the axis and the table.',
             'Show the series name next to a swatch that repeats the series color and cue.',
+            'Put interactive content in an appropriately named popover, dialog, bottom sheet, or detail panel.',
           ],
         },
         {
@@ -265,7 +266,7 @@ export const docs = {
           items: [
             'Show one point at a time when several series share the x value.',
             "Use tooltips to carry the chart's main message; it belongs in the title, subtitle, or visible labels.",
-            'Put actions or links in a tooltip. Use an appropriately named popover, dialog, bottom sheet, or detail panel for interactive content.',
+            'Put actions or links in a tooltip.',
             'Let a container clip the tooltip.',
           ],
         },

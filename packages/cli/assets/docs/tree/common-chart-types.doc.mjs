@@ -366,7 +366,7 @@ export const docs = {
           style: 'do',
           items: [
             'Label both axes with their measures and units, so readers know what each position means.',
-            'Give groups shown by color another cue too. Never rely on **color alone** (see "Color and contrast" in {@link generic:chart-color-and-contrast}).',
+            'Distinguish groups with **more than color** (see "Color and contrast" in {@link generic:chart-color-and-contrast}).',
           ],
         },
         {

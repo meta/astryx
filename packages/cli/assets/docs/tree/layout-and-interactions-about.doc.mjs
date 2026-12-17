@@ -456,7 +456,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Mark the position being read with a crosshair on lines and areas and a band on bars, as **the hover indicator** (see "Tooltips" in {@link generic:chart-anatomy}) describes.',
+          text: 'Mark the position being read with a crosshair on lines and areas and a band on bars, as **the hover indicator guidance** (see "Tooltips" in {@link generic:chart-anatomy}) describes.',
         },
         {
           type: 'prose',
