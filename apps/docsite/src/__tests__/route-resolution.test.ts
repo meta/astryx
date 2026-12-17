@@ -377,10 +377,10 @@ describe('route resolution', () => {
     const referenceLine = styling[swatch]?.rows?.find(
       row => row[0] === 'Reference line',
     );
-    expect(referenceLine?.[1]).toContain(
+    expect(referenceLine?.slice(3)).toEqual([
       '{@swatch --color-data-neutral light}',
-    );
-    expect(referenceLine?.[1]).toContain('{@swatch --color-data-neutral dark}');
+      '{@swatch --color-data-neutral dark}',
+    ]);
     expect(
       sections
         .flatMap(section => section.content)
