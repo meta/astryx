@@ -11,6 +11,7 @@ import {describe, it, expect, vi, afterEach, beforeEach} from 'vitest';
 import {
   characterCount,
   firstCharacter,
+  hasGraphemeSegmenter,
   splitCharacters,
   truncateCharacters,
 } from './characters';
@@ -162,6 +163,7 @@ describe('code-point fallback (no Intl.Segmenter)', () => {
   it('returns the whole text as one unit when asked', async () => {
     const fallback = await import('./characters');
 
+    expect(fallback.hasGraphemeSegmenter).toBe(false);
     expect(fallback.splitCharacters(FLAG, 'whole')).toEqual([FLAG]);
     expect(fallback.splitCharacters(FAMILY, 'whole')).toEqual([FAMILY]);
     expect(fallback.splitCharacters(`${FLAG}a${FAMILY}`, 'whole')).toEqual([
@@ -175,11 +177,13 @@ describe('code-point fallback (no Intl.Segmenter)', () => {
     const entry = await import('../internal/characters');
 
     expect(entry.splitCharacters).toBe(fallback.splitCharacters);
+    expect(entry.hasGraphemeSegmenter).toBe(false);
   });
 });
 
 describe('splitCharacters with Intl.Segmenter', () => {
   it('splits into grapheme clusters whatever the fallback', () => {
+    expect(hasGraphemeSegmenter).toBe(true);
     for (const fallback of ['code-points', 'whole'] as const) {
       expect(splitCharacters(`a${FLAG}${FAMILY}${E_ACUTE}`, fallback)).toEqual([
         'a',

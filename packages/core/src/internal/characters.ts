@@ -2,8 +2,9 @@
 /**
  * @file characters.ts
  * @input Core's character splitter
- * @output `@astryxdesign/core/internal/characters`: splitCharacters and its
- *   CharacterFallback type, re-exported by name for Charts
+ * @output `@astryxdesign/core/internal/characters`: splitCharacters, its
+ *   CharacterFallback type and hasGraphemeSegmenter, re-exported by name for
+ *   Charts
  * @position An internal entry reserved for Astryx's own packages:
  *   undocumented, outside the public API and its compatibility promise,
  *   versioned in lockstep with Core, and allowed only in Core and Lab by
@@ -12,4 +13,8 @@
  *
  * SYNC: When modified, update scripts/sync-exports.js.
  */
-export {splitCharacters, type CharacterFallback} from '../utils/characters';
+export {
+  hasGraphemeSegmenter,
+  splitCharacters,
+  type CharacterFallback,
+} from '../utils/characters';
