@@ -434,9 +434,10 @@ they are separately named.
   a day. Engineering owners listed in `.github/ENGOWNERS`, as the pull request's
   base commit lists them, are exempt from all of these limits, the shared
   login's included, and so are bot accounts. So is a head that an engineering
-  owner or a design owner (`.github/DESIGNOWNERS`, on the same base commit)
-  approved, by that reviewer's latest verdict submitted after the head was
-  pushed: every owner review can run full CI. A run the limits hold skips its
+  owner or a design owner approved, by that reviewer's latest verdict submitted
+  after the head was pushed: every owner review can run full CI. Those owners
+  are FR20's: the repository variables, or for a fork's run the checked-in
+  rosters (`.github/ENGOWNERS`, `.github/DESIGNOWNERS`) on the base branch. A run the limits hold skips its
   heavy browser suites, and `test` reports under its waiting name,
   `test (held by the heavy-suite cap)` (FR7), with "Queued behind your 15
   oldest PRs: runs at a review-pass run once it is among them, or at the

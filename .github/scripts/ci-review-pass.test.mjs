@@ -84,6 +84,8 @@ function stubGithub({
   pushReadFails = false,
   // Each pull request's changed files; an Error makes the list read fail.
   files = [{filename: 'README.md', status: 'modified'}],
+  // The checked-in rosters a fork's run reads on the base branch.
+  rosters = {},
 }) {
   const calls = {reRunWorkflow: [], listWorkflowRuns: []};
   const github = {
@@ -125,6 +127,13 @@ function stubGithub({
         getCommit: async () => ({
           data: {commit: {committer: {date: '2026-11-19T08:00:00Z'}}},
         }),
+        getContent: async ({path: file, ref}) => {
+          if (ref !== 'main' || rosters[file] == null)
+            throw new Error(`no ${file} at ${ref}`);
+          return {
+            data: {content: Buffer.from(rosters[file]).toString('base64')},
+          };
+        },
         // One permission for everyone, or one per login.
         getCollaboratorPermissionLevel: async ({username}) => ({
           data: {
@@ -1243,6 +1252,46 @@ describe('the workflow', () => {
     );
     vi.useRealTimers();
     expect(calls.reRunWorkflow).toEqual([11, 13, 14]);
+  });
+
+  it("counts a fork's owners from the base branch's rosters, as the fork's own run does", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    // ENG_OWNERS names owner1 and owner2; the base branch's roster names only
+    // base-owner.
+    const approvedBy = login => [
+      {
+        user: {login, type: 'User'},
+        commit_id: 'h6',
+        state: 'APPROVED',
+        submitted_at: AFTER,
+      },
+    ];
+    const startFor = async login => {
+      const run = forkRun(16, 'h6');
+      const {calls} = await pass(
+        'workflow_run',
+        {workflow_run: run},
+        {
+          pulls: [forkPull(6, 'h6')],
+          runs: [run],
+          jobs: {16: deferredJobs},
+          statuses: {h6: pending},
+          reviews: {6: approvedBy(login)},
+          rosters: {
+            '.github/ENGOWNERS': '@base-owner\n',
+            '.github/DESIGNOWNERS': '',
+          },
+        },
+      );
+      return calls.reRunWorkflow;
+    };
+    // An approver only the repository variable names starts nothing: the
+    // fork's caps would not count it, and would hold the run again.
+    expect(await startFor('owner1')).toEqual([]);
+    // The base branch's owner starts every suite, whatever the spec gate.
+    expect(await startFor('base-owner')).toEqual([16]);
+    vi.useRealTimers();
   });
 
   it('starts a fork head admitted after its gates passed, once its deferred run ends', async () => {

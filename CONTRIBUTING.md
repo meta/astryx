@@ -986,7 +986,9 @@ Storybook story for anything you added or altered.
   the pull request opened, reopened or marked ready) runs lint and, in the CI
   workflow, only typecheck (path-filtered workflows run as usual); `test`,
   `build` and `docsite-test` wait, reported as `<name> (waiting for review)`
-  with "Heavy CI deferred", and merging stays blocked. A spec-only or
+  with "Heavy CI deferred", and merging stays blocked. An opened, reopened or
+  ready head whose gates already pass, or that an engineering or design owner
+  already approved, runs every suite at once instead. A spec-only or
   Lab-only change is never deferred, nor a pull request labelled
   `release-critical` when someone with write access applied the label last.
   Once the review app (for an author with write access; in React Native lab,

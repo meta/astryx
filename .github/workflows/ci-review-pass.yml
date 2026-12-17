@@ -95,13 +95,20 @@ jobs:
             const intoMain = pull => pull.base?.ref === 'main';
             const start = async pull => {
               try {
+                // A fork's run reads the checked-in rosters on the base branch,
+                // as heavy-ci and the per-author caps do in that run, so all
+                // three count the same owners.
+                const fork = turn.isForkPull(pull, context.repo.owner, context.repo.repo);
+                const roster = path => turn.baseRoster({github, ...context.repo, ref: pull.base.ref, path});
+                const engOwners = fork ? await roster('.github/ENGOWNERS') : process.env.ENG_OWNERS;
+                const designOwners = fork ? await roster('.github/DESIGNOWNERS') : process.env.DESIGN_OWNERS;
                 core.info(
                   await turn.startHeavy({
                     github,
                     ...context.repo,
                     pull,
-                    engOwners: turn.ownerHandles(process.env.ENG_OWNERS),
-                    designOwners: turn.ownerHandles(process.env.DESIGN_OWNERS),
+                    engOwners: turn.ownerHandles(engOwners),
+                    designOwners: turn.ownerHandles(designOwners),
                     reviewApp: process.env.REVIEW_APP,
                   }),
                 );
