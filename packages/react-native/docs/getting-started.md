@@ -24,22 +24,14 @@ yarn add @astryxdesign/react-native@canary   # … with yarn
 - **Inside an organisation** the package may come from an internal registry under an alias; the exact line, the
   `.npmrc` and any login step are in your organisation's companion documentation
   ([below](#inside-an-organisation)). Your code imports `@astryxdesign/react-native` either way.
-- **Tuned iOS Hermes (optional, Release only).** `@astryxdesign/hermes-engine-ios` is React Native's own Hermes
-  built at `-O3` + ThinLTO. `create` lists it as an optional dependency at the version it pins, so a registry install
-  gets it with nothing to add. `pod install` uses it only when its Hermes version is React Native's and its
-  sha256 checks; otherwise Release keeps the stock engine. Opt out with `"astryx": {"ios": {"hermes": "stock"}}` in
-  `package.json`, or `ASTRYX_HERMES=stock pod install` for one install.
-- **Static Hermes compiler (optional, iOS Release only, macOS).** `@astryxdesign/shermes-macos` is a prebuilt `shermes`
-  for React Native's Hermes version. With it installed (add
-  `"optionalDependencies": {"@astryxdesign/shermes-macos": "260318099.0.4"}`, or under your registry's name for it),
-  `pod install` turns Static Hermes on for Release builds without building the compiler; it checks the Hermes version
-  and sha256 first. `ASTRYX_SHERMES_DIR` still wins; opt out with `ASTRYX_STATIC_HERMES=0 pod install`.
+- **Hermes.** Release builds use React Native's own Hermes engine. The tuned engine and Static Hermes compiler
+  packages the Podfile helper can use are not on the public registry, and `create` lists neither for a registry install.
 - **Peers.** `react >= 19` and `react-native >= 0.88.0 < 0.89.0` with the **New Architecture** on (there is no
   old-architecture path). `@react-native/virtualized-lists` is an optional peer at React Native's own version — React
   Native installs it, nothing to add; the chat transcript uses its list-context reset to be its own scroller inside
   another list. Nothing else: no navigation peer.
-- **Built JavaScript with type declarations.** The package ships `lib/` (its `exports` point there, with `.d.ts`
-  beside each module); the TypeScript sources ride along for an `@astryxdesign/source` export condition. Native code
+- **TypeScript source.** The package ships its TypeScript sources, not built JavaScript: there is no `main` or `types`
+  field, and `exports` points each app entry at a `.ts` file, which Metro and Babel compile with your app. Native code
   (the platform layer) is autolinked: `AstryxPlatform.podspec` on iOS, a Gradle module on Android. A capability's
   native code links only where your app opts in (section 2).
 - **Node** 22.13 or later.
@@ -124,7 +116,7 @@ simulator or emulator; `--simulator`, `--device`, `--emulator`, `--configuration
 `--dry-run` prints the plan; exit 1 with a hint when a check stops it, 2 when a tool fails, with its last lines).
 `npx astryx-react-native apply` brings the config plugin's declarations into an app that keeps its own `ios/` and
 `android/` projects (`--check` reports instead of writing). One more verb:
-`npx astryx-react-native doctor` (Node, Xcode or JDK, the Android SDK, the registry). Inside a project
+`npx astryx-react-native doctor` (Node, the app's setup and capabilities, Xcode or the JDK and the Android SDK, the Metro port). Inside a project
 the bin is on the path: `npx astryx-react-native <verb>`; `npx astryx-react-native --help` lists the verbs your
 installed version has.
 
@@ -376,13 +368,16 @@ draws its fallbacks; `./testing` scripts the native side):
 // jest.config.js
 module.exports = {
   preset: '@react-native/jest-preset',
+  transformIgnorePatterns: [
+    'node_modules/(?!(?:\\.pnpm/)?(@astryxdesign|(jest-)?react-native|@react-native(-community)?)[/+@])',
+  ],
   setupFiles: ['@astryxdesign/react-native/testing/jest-setup'],
 };
 ```
 
-The package ships built JavaScript, so no `transformIgnorePatterns` entry is needed for it; a test that draws a themed
-icon, or code that spreads or enumerates an icon table, still needs `@astryxdesign` in the transform allow list (the
-PNG masks): `transformIgnorePatterns: ['node_modules/(?!(@astryxdesign|(jest-)?react-native|@react-native(-community)?)/)']`.
+The package ships TypeScript source, so Jest transforms it like React Native's own packages: `@astryxdesign` goes in
+`transformIgnorePatterns`' allowed list (the `.pnpm` part covers pnpm's layout), which also gives a theme's PNG icon
+masks the preset's asset transform. This is the config `create` writes.
 
 ## 4. The API surface
 
@@ -440,9 +435,7 @@ location's paths. A workspace whose bundler resolves the package to another copy
 `packageDir` option (the one your bundler resolves `@astryxdesign/react-native` to), so the library loads once; when the
 package is reached only through the plugin's own folder (no `node_modules/@astryxdesign/react-native` above the file), a
 Metro config with its own `watchFolders` must include that folder. The targets are the files the package's own `exports` resolve
-to: an installed package carries compiled JavaScript under `lib/` and its `exports` point there, so the rewrite targets
-`lib/` (the same files the root and the subpaths load — one copy of everything); a bundler configured with the
-`@astryxdesign/source` condition, which loads the TypeScript sources instead, passes `target: 'source'` to the plugin. Measured on a one-button app (iOS, release, minified): 3,146,811 bytes without the line,
+to (`target: 'auto'`, the default): the `.ts` sources the root and the subpaths load, so there is one copy of everything. Measured on a one-button app (iOS, release, minified): 3,146,811 bytes without the line,
 1,330,352 with it; the package holds both numbers in `bundle-budgets.json`, checked by its own gate.
 
 ### Host services

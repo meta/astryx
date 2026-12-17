@@ -24,7 +24,7 @@ from the same release:
 npm install @astryxdesign/react-native@canary @astryxdesign/react-native-expo@canary
 ```
 
-Peers: `react >= 19`, `react-native >= 0.88.0 < 0.89.0` with the New Architecture; nothing else. No navigation peer. Node 22.13 or later. The package ships TypeScript source, not built JavaScript: it has no `main` or `types` field, and its app entries in `exports` point the `types`, `react-native` and `default` conditions at `.ts` files under `src/` and `platform/src/`, which Metro and Babel (`@react-native/babel-preset`) compile with the app; tooling entries such as `./babel` and `./cli` are plain JavaScript. npm (the default), pnpm and yarn are supported and tested; `create --package-manager pnpm` is one command, as with npm ([guide](docs/getting-started.md#1-install)).
+Peers: `react >= 19`, `react-native >= 0.88.0 < 0.89.0` with the New Architecture; nothing else. No navigation peer. Node 22.13 or later. The package ships TypeScript source, not built JavaScript: it has no `main` or `types` field; `./babel`, `./babel/config`, `./cli` and `./internal/config-plugin` are plain JavaScript, `./declarations`, `./declarations/*` and `./package.json` are JSON, and every other `exports` entry points at a `.ts` file under `src/` or `platform/src/`, which Metro and Babel (`@react-native/babel-preset`) compile with the app. npm (the default), pnpm and yarn are supported and tested; `create --package-manager pnpm` is one command, as with npm ([guide](docs/getting-started.md#1-install)).
 
 ## Start an app
 

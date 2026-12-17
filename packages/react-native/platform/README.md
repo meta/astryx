@@ -259,7 +259,8 @@ app leaves the foreground and `supports('background')` is false. The app's own r
   Release; Debug builds keep the stock debug engine, which carries the debugger. Opt out with
   `astryx_capabilities(%w[…], hermes: :stock)` or `ASTRYX_HERMES=stock pod install` (the variable wins either way); a
   developer's own `HERMES_ENGINE_TARBALL_PATH` wins over both; `ASTRYX_HERMES_ENGINE_TARBALL=<path>` names a tuned
-  tarball elsewhere. **Apps installed from a registry get it from the engine package `@astryxdesign/hermes-engine-ios`**
+  tarball elsewhere. **Apps installed from a registry that carries it get it from the engine package `@astryxdesign/hermes-engine-ios`**
+  (the public npm registry does not)
   (the tarball and its recipe record, versioned `<Hermes version>-o3-thinlto.<n>`; the platform package does not carry
   the 27.5 MB tarball): `astryx-react-native create` lists it as an optional dependency in the same form as this package
   (a registry alias's scope, or its tarball beside this package's), and any other app adds it beside this package. The
@@ -308,7 +309,8 @@ app leaves the foreground and `supports('background')` is false. The app's own r
   `astryxShermes.hermesVersion` is React Native's and the tarball matches its `sha256`; unpacked into the cache
   offline), then a per-user cache entry an earlier install unpacked or built. Without one it says "off: no prebuilt
   shermes for Hermes <version>" and Release keeps plain bytecode (so an app on the npm package alone gets plain bytecode;
-  add `"optionalDependencies": {"@astryxdesign/shermes-macos": "<Hermes version>"}` beside this package for native code).
+  add `"optionalDependencies": {"@astryxdesign/shermes-macos": "<Hermes version>"}` beside this package for native code, from a
+  registry that carries it: the public npm registry does not).
   The source repository packs the shermes package with `node scripts/release/pack-shermes.mjs [--registry-name]
 [--previous <dir>]`; `static_hermes: :build` or `ASTRYX_STATIC_HERMES=build pod install` builds it from
   the Hermes source tag into the cache once (git, cmake, ninja; ~3-6 min). When on, it copies the compiler with the
