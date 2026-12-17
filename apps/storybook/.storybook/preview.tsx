@@ -18,7 +18,6 @@ import {stoneTheme} from '@astryxdesign/theme-stone';
 import {y2kTheme} from '@astryxdesign/theme-y2k';
 // Import the base reset stylesheet
 import '@astryxdesign/core/reset.css';
-import '../stories/charts/chart-chrome-preview.css';
 
 import {storyPadding} from './storyFrame';
 

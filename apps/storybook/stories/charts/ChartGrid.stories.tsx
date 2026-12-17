@@ -2,6 +2,13 @@
 
 import type {Meta, StoryObj} from '@storybook/react';
 import {Chart, ChartAxis, ChartGrid, bar, line} from '@astryxdesign/charts';
+import './chart-chrome-preview.css';
+
+// Reserve room for tick labels, without adding a gutter around the plot.
+const GRID_PLOT_MARGIN = {top: 0, right: 0, bottom: 28, left: 32};
+// Two-digit ticks need less room than the three-digit scale examples below.
+const MONTHLY_PLOT_MARGIN = {...GRID_PLOT_MARGIN, left: 22};
+const GRID_CHART_HEIGHT = 272;
 
 const CATEGORICAL_DATA = [
   {month: 'January', value: 18},
@@ -27,8 +34,10 @@ const REQUESTS_BY_HOUR = [
  * Put `ChartGrid` in the `grid` slot of `Chart`, with `ChartAxis` beside it.
  */
 const meta = {
-  title: 'Charts/Chrome/ChartGrid',
+  id: 'charts-chrome-chartgrid',
+  title: 'Charts/Axes/Grid and layout',
   component: ChartGrid,
+  globals: {astryxTheme: 'neutral'},
   tags: ['autodocs'],
   args: {
     horizontal: true,
@@ -42,8 +51,11 @@ const meta = {
     <Chart
       data={CATEGORICAL_DATA}
       xKey="month"
-      series={[bar('value')]}
-      title="Monthly value"
+      series={[bar('value', {label: 'Requests resolved'})]}
+      title="Customer support"
+      subtitle="April was the busiest month."
+      className="chart-grid-spacing-preview"
+      legend={{position: 'top'}}
       grid={<ChartGrid {...args} />}
       axes={
         <>
@@ -51,7 +63,8 @@ const meta = {
           <ChartAxis position="left" />
         </>
       }
-      height={300}
+      height={GRID_CHART_HEIGHT}
+      margin={MONTHLY_PLOT_MARGIN}
     />
   ),
 } satisfies Meta<typeof ChartGrid>;
@@ -60,7 +73,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** Change either direction and try any density from zero to ten. */
-export const Playground: Story = {};
+export const Playground: Story = {name: 'Grid playground'};
 
 /** Horizontal guides are on by default when ChartGrid is present. */
 export const HorizontalOnly: Story = {
@@ -121,7 +134,8 @@ export const CategoricalX: Story = {
           <ChartAxis position="left" />
         </>
       }
-      height={300}
+      height={GRID_CHART_HEIGHT}
+      margin={GRID_PLOT_MARGIN}
     />
   ),
 };
@@ -150,7 +164,8 @@ export const ContinuousX: Story = {
           <ChartAxis position="left" />
         </>
       }
-      height={300}
+      height={GRID_CHART_HEIGHT}
+      margin={GRID_PLOT_MARGIN}
     />
   ),
 };

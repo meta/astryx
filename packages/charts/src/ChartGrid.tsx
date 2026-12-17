@@ -11,7 +11,7 @@ import {useMemo} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {useChart} from './ChartContext';
-import {isBandScale} from './utils';
+import {DEFAULT_TICK_COUNT, isBandScale} from './utils';
 import type {ScaleLinear, ScaleTime} from 'd3-scale';
 
 export interface ChartGridProps {
@@ -49,7 +49,7 @@ const styles = stylex.create({
 export function ChartGrid({
   horizontal = true,
   vertical = false,
-  tickCount = 5,
+  tickCount = DEFAULT_TICK_COUNT,
 }: ChartGridProps) {
   const {width, height, xScale, yScale} = useChart();
 

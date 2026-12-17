@@ -39,6 +39,8 @@ const styles = stylex.create({
     width: 8,
     height: 8,
     borderRadius: 2,
+  },
+  paddedSquare: {
     marginInline: 1,
   },
   line: {
@@ -60,13 +62,30 @@ const styles = stylex.create({
  * can build their own custom legend/tooltip layouts while keeping visuals
  * consistent.
  */
-function ChartSwatchImpl({color, variant = 'square'}: ChartSwatchProps) {
+function renderSwatch(
+  {color, variant = 'square'}: ChartSwatchProps,
+  alignSquareToLine: boolean,
+) {
   return (
     <div
       aria-hidden
-      {...stylex.props(styles.base, styles[variant], styles.fill(color))}
+      {...stylex.props(
+        styles.base,
+        styles[variant],
+        alignSquareToLine && variant === 'square' && styles.paddedSquare,
+        styles.fill(color),
+      )}
     />
   );
+}
+
+function ChartSwatchImpl(props: ChartSwatchProps) {
+  return renderSwatch(props, true);
+}
+
+/** The legend measures its item gaps from each painted swatch edge. */
+export function LegendSwatch(props: ChartSwatchProps) {
+  return renderSwatch(props, false);
 }
 
 /**

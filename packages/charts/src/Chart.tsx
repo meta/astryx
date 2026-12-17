@@ -39,6 +39,7 @@ import {
   type ChartPointerInput,
 } from './ChartContext';
 import {
+  Heading,
   Text,
   VStack,
   HStack,
@@ -124,6 +125,14 @@ const styles = stylex.create({
   },
   title: {
     marginBlockEnd: spacingVars['--spacing-4'],
+  },
+  titleAboveLegend: {
+    marginBlockEnd: spacingVars['--spacing-2'],
+  },
+  plot: {
+    // A label centered on a plot-edge tick can extend past the SVG frame.
+    // The marks stay clipped independently to the plotting rectangle.
+    overflow: 'visible',
   },
   chartArea: {
     flex: 1,
@@ -504,9 +513,13 @@ export function Chart({
     data.length * tableKeys.length <= MAX_TABLE_POINTS;
 
   // ─── Legend ────────────────────────────────────────────────────────────
+  const legendItems = legendConfig
+    ? (legendConfig.items ?? deriveLegendItems(series))
+    : [];
+  const hasTopLegend = legendPosition === 'top' && legendItems.length > 0;
   const legendElement = legendConfig ? (
     <ChartLegend
-      items={legendConfig.items ?? deriveLegendItems(series)}
+      items={legendItems}
       position={legendConfig.position}
       alignment={legendConfig.alignment}
     />
@@ -534,12 +547,12 @@ export function Chart({
       {...mergeProps(stylex.props(styles.container, xstyle), className, style)}
       {...rest}>
       {(title || subtitle) && (
-        <div {...stylex.props(styles.title)}>
-          {title && (
-            <Text type="body" weight="semibold" display="block">
-              {title}
-            </Text>
-          )}
+        <div
+          {...stylex.props(
+            styles.title,
+            hasTopLegend && styles.titleAboveLegend,
+          )}>
+          {title && <Heading level={4}>{title}</Heading>}
           {subtitle && (
             <Text type="supporting" display="block">
               {subtitle}
@@ -565,7 +578,7 @@ export function Chart({
                 {legendPosition === 'end' && legendElement}
               </HStack>
             ) : (
-              <VStack gap={4}>
+              <VStack gap={hasTopLegend ? 8 : 4}>
                 {legendPosition === 'top' && legendElement}
                 {renderSvg()}
                 {legendPosition === 'bottom' && legendElement}
@@ -586,7 +599,8 @@ export function Chart({
         width="100%"
         height={safeHeight}
         aria-label={accessibleLabel}
-        aria-describedby={subtitle ? descId : undefined}>
+        aria-describedby={subtitle ? descId : undefined}
+        {...stylex.props(styles.plot)}>
         {title && <title>{title}</title>}
         {subtitle && <desc id={descId}>{subtitle}</desc>}
         <defs>

@@ -20,7 +20,7 @@
 'use client';
 
 import {HStack, Text, useTranslator, VStack} from '@astryxdesign/core';
-import {ChartSwatch, swatchVariantForType} from './ChartSwatch';
+import {LegendSwatch, swatchVariantForType} from './ChartSwatch';
 import type {LegendItem} from './legend';
 
 export type {LegendItem};
@@ -53,8 +53,8 @@ export function ChartLegend({
   // Rows are stateless, but labels aren't guaranteed unique (two series can
   // share a label), so disambiguate with the index to keep keys collision-free.
   const legendItems = items.map((item, i) => (
-    <HStack key={`${item.label}-${i}`} gap={2} vAlign="center" role="listitem">
-      <ChartSwatch
+    <HStack key={`${item.label}-${i}`} gap={1} vAlign="center" role="listitem">
+      <LegendSwatch
         color={item.color}
         variant={swatchVariantForType(item.type)}
       />
@@ -76,7 +76,7 @@ export function ChartLegend({
 
   return (
     <HStack
-      gap={4}
+      gap={2}
       justify={alignment}
       vAlign="center"
       wrap="wrap"

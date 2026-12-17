@@ -312,6 +312,53 @@ describe('Chart accessible name', () => {
   });
 });
 
+describe('Chart default plot layout', () => {
+  const monthly = [
+    {month: 'Jan', value: 18},
+    {month: 'Feb', value: 31},
+    {month: 'Mar', value: 24},
+    {month: 'Apr', value: 42},
+  ];
+  const input = {
+    data: monthly,
+    xKey: 'month',
+    series: [bar('value')],
+    height: 244,
+  };
+
+  it('fits the automatic Y domain to the default guides, but honors an explicit domain', () => {
+    const automatic = computeLayout({...input, width: 600}).yScale;
+    expect(automatic.domain()).toEqual([0, 50]);
+    expect(automatic.ticks(5).at(-1)).toBe(50);
+    expect(automatic(50)).toBe(0);
+
+    const explicit = computeLayout({
+      ...input,
+      width: 600,
+      yDomain: [0, 43],
+    }).yScale;
+    expect(explicit.domain()).toEqual([0, 43]);
+    expect(explicit(43)).toBe(0);
+  });
+
+  it('keeps the categorical bar end gaps while the space between bars responds to width', () => {
+    const gaps = [336, 946].map(width => {
+      const {xScale} = computeLayout({...input, width});
+      if (!('bandwidth' in xScale)) {
+        throw new Error('Expected a band scale');
+      }
+      const first = xScale('Jan')!;
+      const last = xScale('Apr')!;
+      const barWidth = xScale.bandwidth();
+      expect(first).toBeCloseTo(16);
+      expect(width - last - barWidth).toBeCloseTo(16);
+      return xScale('Feb')! - first - barWidth;
+    });
+    expect(gaps[0]).toBeCloseTo(16);
+    expect(gaps[1]).toBeGreaterThan(gaps[0]!);
+  });
+});
+
 describe('Chart data table fallback', () => {
   it('renders a visually hidden table mirroring the data', () => {
     render(

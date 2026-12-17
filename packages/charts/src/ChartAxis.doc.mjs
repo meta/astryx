@@ -146,7 +146,7 @@ export const docs = {
       name: 'emphasizeZeroBaseline',
       type: 'boolean',
       description:
-        "Use the theme's emphasized gridline color, when available, instead of the regular gridline color when the bottom axis crosses zero. Use with axisLineWidth: 2 when the zero line needs more emphasis. This option does not change the line width or affect other axes.",
+        'Use the emphasized color instead of the regular gridline color when the bottom axis represents zero, at the plot edge or within the plot. Use with axisLineWidth: 2 if the line also needs to be thicker. This option does not change the line width or affect other axes.',
       default: 'false',
     },
     {

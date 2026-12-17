@@ -124,6 +124,36 @@ describe('ChartAxis bottom (band scale)', () => {
     ).toBeNull();
   });
 
+  it('uses the regular grid stroke at the bottom zero baseline without changing its width', () => {
+    const example = (emphasizeZeroBaseline: boolean) => (
+      <Chart
+        data={DATA}
+        xKey="month"
+        yDomain={[0, 10]}
+        series={[bar('sales')]}
+        axes={
+          <ChartAxis
+            position="bottom"
+            emphasizeZeroBaseline={emphasizeZeroBaseline}
+          />
+        }
+      />
+    );
+    const {rerender} = render(example(false));
+    reportWidth(600);
+    const baseline = () =>
+      screen.getByRole('group', {name: 'bottom axis'}).querySelector('line');
+    const regularColorClass = baseline()?.getAttribute('class');
+    expect(regularColorClass).toBeTruthy();
+    expect(baseline()).toHaveAttribute('y1', '0');
+    expect(baseline()).toHaveAttribute('stroke-width', '1');
+
+    rerender(example(true));
+    expect(baseline()?.getAttribute('class')).not.toBe(regularColorClass);
+    expect(baseline()).toHaveAttribute('y1', '0');
+    expect(baseline()).toHaveAttribute('stroke-width', '1');
+  });
+
   it('sets zero baseline width and color independently without moving the line or changing ticks', () => {
     const mixedData = [
       {month: 'Jan', sales: -10},
@@ -354,11 +384,13 @@ describe('ChartAxis top and right positions', () => {
 
     const top = screen.getByRole('group', {name: 'top axis'});
     expect(top).not.toHaveAttribute('transform');
-    expect(within(top).getByText('Jan')).toHaveAttribute('y', '-10');
+    const topLabel = within(top).getByText('Jan');
+    expect(topLabel).toHaveAttribute('y', '-8');
+    expect(topLabel).toHaveAttribute('dominant-baseline', 'text-after-edge');
 
     const right = screen.getByRole('group', {name: 'right axis'});
     expect(right).toHaveAttribute('transform', 'translate(528,0)');
-    expect(within(right).getByText('0')).toHaveAttribute('x', '10');
+    expect(within(right).getByText('0')).toHaveAttribute('x', '8');
     expect(sideOfTick(within(right).getByText('0'))).toBe('right');
   });
 });

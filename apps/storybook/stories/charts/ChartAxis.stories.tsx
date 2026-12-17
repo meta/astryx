@@ -2,6 +2,7 @@
 
 import type {Meta, StoryObj} from '@storybook/react';
 import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
+import './chart-chrome-preview.css';
 
 const DATA = [
   {month: 'January', value: 18},
@@ -31,7 +32,8 @@ const GRAPHEME_DATA = [
  * pair it with `ChartGrid` for guide lines.
  */
 const meta = {
-  title: 'Charts/Chrome/ChartAxis',
+  id: 'charts-chrome-chartaxis',
+  title: 'Charts/Axes/Visibility and baseline',
   component: ChartAxis,
   tags: ['autodocs'],
   args: {
@@ -160,6 +162,14 @@ export const AxisHidden: StoryObj<{
   ),
 };
 
+/** Keep the month labels and hide the X-axis line. */
+export const XAxisLabelsOnly: typeof AxisHidden = {
+  ...AxisHidden,
+  name: 'X-axis labels only',
+  args: {xAxis: 'Labels only', yAxis: 'Labels only'},
+  parameters: {controls: {disable: true}},
+};
+
 type BaselineComparison = {
   label: string;
   width: number;
@@ -169,6 +179,7 @@ type BaselineComparison = {
 function CompareBaselines({variants}: {variants: BaselineComparison[]}) {
   return (
     <div
+      className="chart-zero-baseline-proposal"
       style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
@@ -200,15 +211,20 @@ function CompareBaselines({variants}: {variants: BaselineComparison[]}) {
   );
 }
 
-/** Use the default zero line unless zero marks an important split, such as profit versus loss. */
+/**
+ * Neutral proposal: compare a 1 px zero line that matches the guides with a
+ * stronger 2 px line for charts where zero marks an important split. The
+ * current component uses a 1 px zero line in the theme's primary text color.
+ */
 export const ZeroBaseline: Story = {
+  globals: {astryxTheme: 'neutral'},
   parameters: {controls: {disable: true}},
   render: () => (
     <CompareBaselines
       variants={[
-        {label: 'Default zero line · 1 px', width: 1},
+        {label: 'Proposed grid-color zero line · 1 px', width: 1},
         {
-          label: 'Emphasized zero line · 2 px',
+          label: 'Proposed emphasized zero line · 2 px',
           width: 2,
           emphasizeZeroBaseline: true,
         },
