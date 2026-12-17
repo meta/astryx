@@ -48,7 +48,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: "Set the title as the chart's accessible name and the subtitle as its description through your library's name and description mechanism, not only as visible text. Without a title, `@astryxdesign/charts` generates a name from the series labels and the x key.",
+          text: "The title and subtitle also give the chart its accessible name and description. **What every chart needs** (see {@link generic:what-every-chart-needs}) says how to set them. Without a title, `@astryxdesign/charts` generates a name from the series labels and the x key.",
         },
         {
           type: 'heading',
@@ -60,7 +60,8 @@ export const docs = {
           style: 'do',
           items: [
             'Say what the chart is about ("Quarterly revenue"), not its type ("Bar chart") as it tells nothing about the data.',
-            'Put units, the period, and how to read the chart in the subtitle.',
+            'State a finding in the title only when the data shown supports it.',
+            'Put units, the period, and how to read the chart in the subtitle. Add the population or comparison when it matters.',
           ],
         },
         {

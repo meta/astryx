@@ -125,7 +125,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use the title to state the chart’s purpose or a supported finding. Use the subtitle for context such as the period, unit, population, or comparison. Do not assert a trend that the displayed data does not support.',
+          text: 'Write the title and subtitle as **Name and describe the chart** (see {@link generic:chart-anatomy}) says.',
         },
         {
           type: 'prose',
@@ -622,7 +622,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'In other renderers, associate a visible title and a concise description through the supported semantic API. Describe the measure, period, relevant filters, and important finding or limitation, not merely the colors. Avoid making screen readers repeat the full data table as the chart’s description.',
+          text: "In other renderers, set the name and description through the renderer's supported semantic API. **What every chart needs** (see {@link generic:what-every-chart-needs}) says what each one holds.",
         },
       ],
     },
