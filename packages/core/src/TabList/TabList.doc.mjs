@@ -124,7 +124,7 @@ export const docs = {
       name: 'role',
       type: 'AriaRole',
       description:
-        'ARIA role for the strip. \'tablist\' asks for the WAI-ARIA tabs pattern: role="tablist" / role="tab" and aria-selected, with each tab pointing at the panel it controls via its panelId; only tabs may live in a tablist strip, and an href on a tab is ignored there. There, every aria-* attribute except aria-hidden goes to the tablist element. Left unset, the strip is a nav landmark marking the current tab with aria-current. Any other value is passed through to the element unchanged.',
+        'ARIA role for the strip. \'tablist\' asks for the WAI-ARIA tabs pattern: role="tablist" / role="tab" and aria-selected, with each tab pointing at the panel it controls via its panelId; only tabs may live in a tablist strip, and an href on a tab is ignored there. There, every aria-* attribute goes to the tablist element, except aria-hidden, which stays on the root, and aria-orientation, which TabList drops because the tablist is horizontal. Left unset, the strip is a nav landmark marking the current tab with aria-current. Any other value is passed through to the element unchanged.',
     },
     {
       name: 'overflow',

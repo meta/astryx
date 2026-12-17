@@ -85,7 +85,8 @@ const TAB_STOP_SELECTOR = '[data-tab-value],[data-tab-menu]';
 /**
  * Under `role="tablist"` the strip carries the widget role, so the caller's
  * ARIA attributes go to it. `aria-hidden` stays on the root, so it still
- * hides the whole TabList.
+ * hides the whole TabList. The caller's `aria-orientation` never arrives here:
+ * the tablist is horizontal.
  */
 function splitWidgetAria<P extends object>(
   props: P,
@@ -229,7 +230,9 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    * `role="tab"` and `aria-selected`, with each tab pointing at the panel it
    * controls via its `panelId`. Only tabs may live in a tablist strip, and a
    * tab does not navigate — an `href` is ignored there. Every `aria-*`
-   * attribute except `aria-hidden` goes to the tablist element.
+   * attribute goes to the tablist element, except `aria-hidden`, which stays
+   * on the root, and `aria-orientation`, which TabList drops because the
+   * tablist is horizontal.
    *
    * Left unset, the strip is a `<nav>` landmark marking the current tab with
    * `aria-current`. Any other value is passed through to the element
