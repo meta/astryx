@@ -671,7 +671,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Recharts 3 turns on `accessibilityLayer` by default. The chart is one Tab stop, Left and Right open the tooltip and move it between positions, and the first focus opens it at the first position. The default tooltip content is a live region, so screen readers announce each move. Pass the visible title and subtitle as `title` and `desc`: they become the SVG’s `<title>` and `<desc>`, its accessible name and description. Set `role="group"`, because the default `application` role turns off a screen reader’s reading commands. Home, End, Up, and Down are not built in, and a custom tooltip `content` needs its own `role="status"`.',
+          text: 'Recharts 3 turns on `accessibilityLayer` by default. The chart is one Tab stop, Left and Right open the tooltip and move it between positions, and the first focus opens it at the first position. The default tooltip content is a live region, so screen readers announce each move. Pass the visible title and subtitle as `title` and `desc`: they become the SVG’s `<title>` and `<desc>`, its accessible name and description. Set `role="group"`, because the default `application` role turns off a screen reader’s reading commands. Home, End, Up, Down, and Escape are not built in, so the tooltip stays open until focus leaves the chart, and a custom tooltip `content` needs its own `role="status"`.',
         },
         {
           type: 'code',
@@ -690,13 +690,13 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'D3 leaves all three to your code. Name the SVG from the visible title and subtitle. Give each mark the `img` role and a name that says its value, and keep one mark in the Tab order with a roving `tabindex`. Open the same tooltip on focus as on pointer hover, and give it `aria-hidden="true"`: the focused mark’s name already says the value.',
+          text: 'D3 leaves all three to your code. Name the SVG from the visible title and subtitle. Give each mark the `img` role and a name that says its value, and keep one mark in the Tab order with a roving `tabindex`. Open the same tooltip on focus as on pointer hover, and give it `aria-hidden="true"`: the focused mark’s name already says the value. Esc hides the tooltip and leaves focus on the mark.',
         },
         {
           type: 'code',
           lang: 'js',
           label: 'D3: name, keyboard, and tooltip',
-          code: "const svg = d3.select('#orders-chart').append('svg')\n  .attr('role', 'group')\n  .attr('aria-labelledby', 'orders-title')\n  .attr('aria-describedby', 'orders-subtitle');\n\nconst bars = svg.selectAll('rect').data(data).join('rect')\n  // Set x, y, width, height, and fill as usual.\n  .attr('role', 'img')\n  .attr('aria-label', d => `${d.product}, ${d.orders} orders`)\n  .attr('tabindex', (d, i) => (i === 0 ? 0 : -1))\n  .on('pointerenter focus', (event, d) => showTooltip(event.currentTarget, d))\n  .on('pointerleave blur', hideTooltip)\n  .on('keydown', (event, d) => {\n    const i = data.indexOf(d);\n    const next = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: data.length - 1}[event.key];\n    if (!(next >= 0 && next < data.length)) return;\n    event.preventDefault();\n    bars.attr('tabindex', (_, j) => (j === next ? 0 : -1));\n    bars.nodes()[next].focus();\n  });",
+          code: "const svg = d3.select('#orders-chart').append('svg')\n  .attr('role', 'group')\n  .attr('aria-labelledby', 'orders-title')\n  .attr('aria-describedby', 'orders-subtitle');\n\nconst bars = svg.selectAll('rect').data(data).join('rect')\n  // Set x, y, width, height, and fill as usual.\n  .attr('role', 'img')\n  .attr('aria-label', d => `${d.product}, ${d.orders} orders`)\n  .attr('tabindex', (d, i) => (i === 0 ? 0 : -1))\n  .on('pointerenter focus', (event, d) => showTooltip(event.currentTarget, d))\n  .on('pointerleave blur', hideTooltip)\n  .on('keydown', (event, d) => {\n    if (event.key === 'Escape') return hideTooltip();\n    const i = data.indexOf(d);\n    const next = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: data.length - 1}[event.key];\n    if (!(next >= 0 && next < data.length)) return;\n    event.preventDefault();\n    bars.attr('tabindex', (_, j) => (j === next ? 0 : -1));\n    bars.nodes()[next].focus();\n  });",
         },
         {
           type: 'prose',
