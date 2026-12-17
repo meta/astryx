@@ -20,10 +20,10 @@ const examples = {
     load: () => import('./FoundationsRevenueExample'),
     Preview: dynamic(() => import('./FoundationsRevenueExample')),
   },
-  'Sequential colors by response time': {
-    load: () => import('./foundations-examples/ResponseTimeDistribution'),
+  'Median response time by hour and weekday': {
+    load: () => import('./foundations-examples/ResponseTimeHeatmap'),
     Preview: dynamic(
-      () => import('./foundations-examples/ResponseTimeDistribution'),
+      () => import('./foundations-examples/ResponseTimeHeatmap'),
     ),
   },
   'Daily share prices': {
@@ -49,7 +49,7 @@ const examples = {
 const previewWidths: Record<string, string> = {
   'Chart styling in practice': 'min(560px, calc(100vw - 72px))',
   'Compare revenue and costs': 'min(400px, calc(100vw - 64px))',
-  'Sequential colors by response time': 'min(640px, calc(100vw - 72px))',
+  'Median response time by hour and weekday': 'min(560px, calc(100vw - 72px))',
   'Daily share prices': 'min(640px, calc(100vw - 72px))',
   'Online orders by day and time of day': 'min(560px, calc(100vw - 72px))',
   'Change in online orders from last week': 'min(560px, calc(100vw - 72px))',

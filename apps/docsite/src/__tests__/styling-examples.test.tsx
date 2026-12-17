@@ -15,7 +15,7 @@ import {act, cleanup, render, screen, within} from '@testing-library/react';
 import {afterEach, expect, it, onTestFinished, vi} from 'vitest';
 import SharePriceCandlestick from '../components/docs/foundations-examples/SharePriceCandlestick';
 import ChartStyling from '../components/docs/foundations-examples/ChartStyling';
-import ResponseTimeDistribution from '../components/docs/foundations-examples/ResponseTimeDistribution';
+import ResponseTimeHeatmap from '../components/docs/foundations-examples/ResponseTimeHeatmap';
 import DivergingBarChart from '../components/docs/chart-types-examples/DivergingBarChart';
 import OrderChangeHeatmap from '../components/docs/foundations-examples/OrderChangeHeatmap';
 import {getChartColors} from '@astryxdesign/charts';
@@ -113,25 +113,71 @@ it('uses default chart styling and no legend for the one-series quarterly chart'
   expect(screen.queryByRole('list', {name: /legend/i})).not.toBeInTheDocument();
 });
 
-it('uses a blue ramp for response time independently of request count', () => {
+it('colors response times with the single-hue blue ramp from light to dark', () => {
+  const blocks = sequential.sections.flatMap(section => section.content);
+  const index = blocks.findIndex(
+    block =>
+      block.type === 'heading' && 'text' in block && block.text === 'Blue',
+  );
+  const table = blocks[index + 1];
+  // The Token reference lists the ramp from darkest to lightest.
+  const stops = (table && 'rows' in table ? table.rows : [])
+    .map(([cell]) => String(cell).replaceAll('`', ''))
+    .reverse();
+  expect(stops).toEqual(
+    [1, 2, 3, 4, 5].map(step => `--color-data-blue-${step}`),
+  );
+  const source = readFileSync(
+    resolve(
+      __dirname,
+      '../components/docs/foundations-examples/ResponseTimeHeatmap.tsx',
+    ),
+    'utf8',
+  );
+  expect(
+    [...source.matchAll(/token\('(--color-data-[a-z0-9-]+)'\)/g)].map(
+      ([, token]) => token,
+    ),
+  ).toEqual(stops);
+});
+
+it('labels the response-time scale in milliseconds and lists every time in a table', () => {
+  // jsdom has no SVG geometry. The heatmap reads its plot's screen matrix,
+  // and Astryx Charts falls back to the plot origin when it is null.
+  const svgProto = SVGElement.prototype as unknown as {
+    getScreenCTM?: () => null;
+  };
+  const hadGetScreenCTM = 'getScreenCTM' in svgProto;
+  if (!hadGetScreenCTM) {
+    svgProto.getScreenCTM = () => null;
+  }
+  onTestFinished(() => {
+    if (!hadGetScreenCTM) {
+      delete svgProto.getScreenCTM;
+    }
+  });
   const measure = measureChart(520);
   render(
     <Theme theme={neutralTheme} mode="light">
-      <ResponseTimeDistribution />
+      <ResponseTimeHeatmap />
     </Theme>,
   );
   measure();
-  const chart = screen.getByRole('img', {name: 'Requests by response time'});
-  const palette = getChartColors(neutralTheme).sequential.blue(5).reverse();
-  const bars = [...chart.querySelectorAll('g[clip-path] path')];
-  expect(bars.map(mark => mark.getAttribute('fill'))).toEqual(palette);
+  for (const label of ['100 ms', '250 ms', '400 ms']) {
+    expect(screen.getByText(label, {exact: true})).toBeInTheDocument();
+  }
+  expect(screen.getByText('View exact times')).toBeInTheDocument();
+  const table = screen.getByRole('table', {
+    name: 'Median response time by hour and weekday, in milliseconds',
+    hidden: true,
+  });
   expect(
-    screen.getByRole('row', {name: '100–199 ms 96 requests'}),
+    within(table).getByRole('row', {
+      name: '18:00 176 182 190 198 371',
+      hidden: true,
+    }),
   ).toBeInTheDocument();
-  expect(
-    screen.getByRole('row', {name: '400–499 ms 8 requests'}),
-  ).toBeInTheDocument();
-  expect(screen.queryByRole('list', {name: /legend/i})).not.toBeInTheDocument();
+  expect(within(table).getAllByRole('row', {hidden: true})).toHaveLength(6);
 });
 
 it.each([
@@ -144,8 +190,8 @@ it.each([
   ['Chart styling in practice', 'foundations-examples/ChartStyling'],
   ['Compare revenue and costs', 'FoundationsRevenueExample'],
   [
-    'Sequential colors by response time',
-    'foundations-examples/ResponseTimeDistribution',
+    'Median response time by hour and weekday',
+    'foundations-examples/ResponseTimeHeatmap',
   ],
 ] as const)('shows the live source in the Code tab for %s', (label, file) => {
   const code = guidance.sections
