@@ -644,7 +644,7 @@ they are separately named.
   pull request runs them (FR13), the Storybook build, a typecheck of the Lab package and the
   Storybook stories against the packages that build made, and the
   repository-wide guards: full lint and the UI lane's copyright,
-  package-exports, CLI API type, Lab readiness and knowledge-schema
+  package-exports, CLI API type, token-docs, Lab readiness and knowledge-schema
   checks. It runs no docsite build or tests (beyond the route-lock check
   below), no full typecheck, no
   Build-package tests, no interaction proofs, no touched-components check,
@@ -652,15 +652,12 @@ they are separately named.
   one (FR12), and a push defers
   nothing (FR20). The required `build`, `test` and `docsite-test` contexts
   report success with the notice "Lab-only: Lab tests + Storybook build",
-  never a skip. A Lab component's entry file is a new
+  never a skip. A Lab component's entry files are its routes in
+  `internal/shadcn-registry/routes.lock.json` and a new
   story `apps/storybook/stories/<Name>.stories.tsx` that imports from
   `@astryxdesign/lab`, for a Lab component named for its own folder, which
-  the change touches; the public registry route lock lists no Lab component
-  (`spec:AST-149` FR9). FR26 gap: the change classifier still reads a Lab
-  component's routes in the route lock as its entry files, the lock lists Lab
-  routes, and the UI lane still runs the token-docs check. A component in a
-  family folder keeps the full suite.
-  The classifier reads that file's diff as data and never runs it; a diff
+  the change touches. A component in a family folder keeps the full suite.
+  The classifier reads those files' diffs as data and never runs them; a diff
   it cannot read, or a line naming anything else, makes the change mixed. A
   Lab-only change also runs, on the first Node leg, the check that the CLI's
   official package list (spec:AST-051 FR11) still builds from the repository,
@@ -770,10 +767,9 @@ they are separately named.
   pull request into `main` that changes the React Native packages
   (`packages/react-native/` and `packages/react-native-expo/`) and no other
   path except Changesets runs the React Native jobs, the two packages' one
-  test lane (FR11): the JavaScript checks (the package's generation, typecheck,
-  source rules and Jest tests, and the Expo plugin's tests), an iOS
-  compile and an Android compile. FR33 gap: the JavaScript checks still run
-  the package's generated-file checks. Each compile builds an app shell that the
+  test lane (FR11): the JavaScript checks (the package's typecheck, generated-file
+  checks, source rules and Jest tests, and the Expo plugin's tests), an iOS
+  compile and an Android compile. Each compile builds an app shell that the
   package's own `create` command writes: Xcode builds it for the iOS Simulator
   SDK with its XCTest targets, and Gradle builds it and runs its JVM unit
   tests. No job starts a simulator, an emulator or a device. The JavaScript

@@ -465,8 +465,10 @@ shared icon names under FR17.
     conformance tests.
   - Each package's documentation is generated from the same data as the code
     (its contracts, props, and features), split by capability, and is built
-    with the package (`spec:AST-149` FR3, FR4). A prop shared with the web library carries
-    per-platform wording where the platforms differ.
+    with the package (`spec:AST-149` FR3, FR4). A prop shared with the web
+    library carries per-platform wording where the platforms differ. FR15 gap:
+    the platform README carries generated regions that
+    `platform:check:readme-api` compares with the code.
 
 - **FR19 — Accessibility follows the core contract on every native surface.**
   - Every native host and control exposes its core contract's semantics under
