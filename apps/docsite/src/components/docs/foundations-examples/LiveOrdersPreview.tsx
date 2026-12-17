@@ -4,12 +4,10 @@
 
 /**
  * @input The step selected by the demo’s update button.
- * @output The same chart with fresh sample data and a status announcement.
+ * @output The same chart with fresh sample data and its status message.
  * @position Docs-only preview, outside the copyable chart example.
  */
 
-import {VStack} from '@astryxdesign/core/Layout';
-import {Text} from '@astryxdesign/core/Text';
 import LiveOrders, {initialOrders} from './LiveOrders';
 
 const updatedOrders = initialOrders.map(row =>
@@ -32,12 +30,5 @@ export type LiveOrdersStep = 0 | 1 | 2;
 
 export default function LiveOrdersPreview({step}: {step: LiveOrdersStep}) {
   const {data, status} = snapshots[step];
-  return (
-    <VStack gap={status ? 3 : 0}>
-      <LiveOrders data={data} />
-      <Text as="div" role="status" type="supporting">
-        {status}
-      </Text>
-    </VStack>
-  );
+  return <LiveOrders data={data} status={status} />;
 }

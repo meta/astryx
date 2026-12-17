@@ -15,6 +15,7 @@ import {
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import ChartAnatomy from '../components/docs/foundations-examples/ChartAnatomy';
 import ExploreOrders from '../components/docs/foundations-examples/ExploreOrders';
+import LiveOrders from '../components/docs/foundations-examples/LiveOrders';
 import OrderStates from '../components/docs/foundations-examples/OrderStates';
 import OrderValues from '../components/docs/foundations-examples/OrderValues';
 import ProductSeries from '../components/docs/foundations-examples/ProductSeries';
@@ -98,12 +99,12 @@ it('shows the Anatomy example with the chart legend and labeled target', () => {
     'svg[aria-hidden="true"][pointer-events="none"]',
   );
   expect(annotations).toBeInTheDocument();
-  expect(annotations?.querySelectorAll('circle')).toHaveLength(7);
+  expect(annotations?.querySelectorAll('circle')).toHaveLength(8);
   expect(
     [...(annotations?.querySelectorAll('text') ?? [])].map(
       item => item.textContent,
     ),
-  ).toEqual(['1', '2', '5', '3', '4', '7', '8']);
+  ).toEqual(['1', '2', '5', '3', '4', '7', '8', '6']);
   const markerX = (number: string) =>
     Array.from(annotations?.querySelectorAll('text') ?? [])
       .find(label => label.textContent === number)
@@ -132,12 +133,14 @@ it('keeps zero and no report distinct in the chart and its built-in data table',
   expect(
     screen.getByRole('img', {name: 'Daily orders'}),
   ).toHaveAccessibleDescription('Tuesday: 0 orders · Wednesday: no report');
-  const table = screen.getByRole('table', {name: /Daily orders/});
-  expect(screen.getAllByRole('table')).toEqual([table]);
-  expect(within(table).getByRole('row', {name: 'Tue 0'})).toBeInTheDocument();
-  expect(
-    within(table).getByRole('row', {name: 'Wed No report'}),
-  ).toBeInTheDocument();
+  const tables = screen.getAllByRole('table', {name: /Daily orders/});
+  expect(tables).toHaveLength(2);
+  for (const table of tables) {
+    expect(within(table).getByRole('row', {name: 'Tue 0'})).toBeInTheDocument();
+    expect(
+      within(table).getByRole('row', {name: 'Wed No report'}),
+    ).toBeInTheDocument();
+  }
 });
 
 it('announces clearing the filter in a region already present before the action', () => {
@@ -267,4 +270,39 @@ it('keeps hidden channels operable and updates the built-in data table', () => {
   expect(
     within(table).getByRole('row', {name: 'Jun 1–7 148 98'}),
   ).toBeInTheDocument();
+});
+
+it('mounts the live chart status region empty and announces an update in it', () => {
+  const {container, rerender} = render(<LiveOrders />);
+  const statuses = () =>
+    Array.from(container.querySelectorAll('[role="status"]'));
+  const [mounted] = statuses();
+  expect(statuses()).toHaveLength(1);
+  expect(mounted).toBeEmptyDOMElement();
+
+  rerender(<LiveOrders status="The 9:20 count rose from 51 to 57 orders." />);
+
+  expect(statuses()).toEqual([mounted]);
+  expect(mounted).toHaveTextContent(
+    'The 9:20 count rose from 51 to 57 orders.',
+  );
+});
+
+it('mounts the live chart status region empty even when it starts with a status', () => {
+  const {container, rerender} = render(
+    <LiveOrders status="The 9:20 count rose from 51 to 57 orders." />,
+  );
+  const statuses = () =>
+    Array.from(container.querySelectorAll('[role="status"]'));
+  const [mounted] = statuses();
+  expect(statuses()).toHaveLength(1);
+  expect(mounted).toBeEmptyDOMElement();
+  expect(
+    screen.getByText('The 9:20 count rose from 51 to 57 orders.'),
+  ).toBeInTheDocument();
+
+  rerender(<LiveOrders status="A 9:25 reading arrived." />);
+
+  expect(statuses()).toEqual([mounted]);
+  expect(mounted).toHaveTextContent('A 9:25 reading arrived.');
 });

@@ -2,6 +2,7 @@
 
 'use client';
 
+import {useState} from 'react';
 import {
   Chart,
   ChartAxis,
@@ -10,6 +11,9 @@ import {
   referenceLine,
   useChartColors,
 } from '@astryxdesign/charts';
+import {VStack} from '@astryxdesign/core/Layout';
+import {Text} from '@astryxdesign/core/Text';
+import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 
 export const initialOrders = [
   {time: '9:00', orders: 33},
@@ -22,7 +26,21 @@ export const initialOrders = [
 export default function LiveOrders({
   data = initialOrders,
   selectedTime = '9:00',
-}: {data?: typeof initialOrders; selectedTime?: string} = {}) {
+  status = '',
+}: {
+  data?: typeof initialOrders;
+  selectedTime?: string;
+  status?: string;
+} = {}) {
+  // The status region mounts empty and announces only a status that changes
+  // after mount, so a screen reader hears each update once.
+  const [shownStatus, setShownStatus] = useState(status);
+  const [announcement, setAnnouncement] = useState('');
+  if (status !== shownStatus) {
+    setShownStatus(status);
+    setAnnouncement(status);
+  }
+
   const {neutral} = useChartColors().semantic;
   const series = [line('orders', {label: 'Orders', dots: true})];
   if (data.some(row => row.time === selectedTime)) {
@@ -37,21 +55,27 @@ export default function LiveOrders({
       : 'West · Simulated order counts';
 
   return (
-    <Chart
-      title="Recent orders"
-      subtitle={subtitle}
-      data={data}
-      xKey="time"
-      yDomain={[0, 60]}
-      height={185}
-      grid={<ChartGrid horizontal />}
-      axes={
-        <>
-          <ChartAxis position="left" />
-          <ChartAxis position="bottom" />
-        </>
-      }
-      series={series}
-    />
+    <VStack gap={status ? 3 : 0}>
+      <Chart
+        title="Recent orders"
+        subtitle={subtitle}
+        data={data}
+        xKey="time"
+        yDomain={[0, 60]}
+        height={185}
+        grid={<ChartGrid horizontal />}
+        axes={
+          <>
+            <ChartAxis position="left" />
+            <ChartAxis position="bottom" />
+          </>
+        }
+        series={series}
+      />
+      <Text as="div" type="supporting">
+        {status}
+      </Text>
+      <VisuallyHidden role="status">{announcement}</VisuallyHidden>
+    </VStack>
   );
 }
