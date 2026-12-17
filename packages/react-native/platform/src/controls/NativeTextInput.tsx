@@ -252,6 +252,9 @@ export function NativeTextField(
         ? null
         : createNativeTextInput(Host, commands);
   }
+  // Before the absent check, so a dropped prop reports where the field draws its fallback too (once per name: the host
+  // reports again for callers of createNativeTextInput).
+  reportUnsupportedNames('NativeTextFieldProps', props);
   const Component = ready;
   const isAbsent = Component === null || !isNativeTextFieldAvailable();
   useReportNoNativeView(

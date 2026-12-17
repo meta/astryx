@@ -24,6 +24,7 @@ import {usePlatformEnabled} from '../capabilities/context';
 import {nativeAudio} from './native';
 import {MEDIA_IDLE, MEDIA_UNAVAILABLE} from './types';
 import type {MediaPlayerControls} from './types';
+import {reportUnsupportedNames} from '../../../platform/src/unsupportedNames';
 
 /** The platform's audio object in this subtree, or null (platform off, no media package, or its module is not linked). */
 export function useNativeAudio(): AstryxAudioApi | null {
@@ -75,6 +76,8 @@ export function useMediaPlayer(
   source: MediaSource | null,
   options: MediaPlayerOptions,
 ): MediaPlayerControls & {readonly playerId: string | null} {
+  // The options are rebuilt below from the known keys, so a dropped one reports here (useAudioPlayer, useVideoPlayer).
+  reportUnsupportedNames('MediaPlayerOptions', options);
   const [opened, setOpened] = React.useState<OpenedPlayer>(() =>
     NO_SOURCE(audio),
   );

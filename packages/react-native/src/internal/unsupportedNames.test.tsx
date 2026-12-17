@@ -24,6 +24,10 @@ import {mockPlatform} from '../../platform/src/testing';
 import type {PlatformMocks} from '../../platform/src/testing';
 import {AstryxAppRoot} from '../platform/AppRoot';
 import {useDragOwner} from '../platform/dragOwner';
+import {useMediaPlayer} from '../platform/media/useAudioPlayer';
+import type {MediaPlayerOptions} from '../../platform/src/media/types';
+import {NativeWebView} from '../../platform/src/web/NativeWebView';
+import {NativeTextField} from '../../platform/src/controls/NativeTextInput';
 import type {DragOwnerOptions} from '../platform/dragOwner';
 
 let error: jest.SpyInstance;
@@ -141,4 +145,58 @@ test('mockPlatform reports a dropped key', () => {
     String(call[0]).includes('PlatformMocks has no `native`'),
   );
   expect(reported).toBe(true);
+});
+
+test('the media hooks report a dropped option before they rebuild the options', () => {
+  function Probe(): null {
+    useMediaPlayer(null, null, {
+      background: true,
+    } as unknown as MediaPlayerOptions);
+    return null;
+  }
+  let tree: renderer.ReactTestRenderer | undefined;
+  act(() => {
+    tree = renderer.create(<Probe />);
+  });
+  act(() => tree!.unmount());
+  const reported = error.mock.calls.some(call =>
+    String(call[0]).includes('MediaPlayerOptions has no `background`'),
+  );
+  expect(reported).toBe(true);
+});
+
+test('an absent web view and text field still report a dropped prop', () => {
+  const handleRef = React.createRef<never>();
+  let tree: renderer.ReactTestRenderer | undefined;
+  act(() => {
+    tree = renderer.create(
+      <>
+        <NativeWebView
+          {...({
+            source: {uri: 'https://example.com/'},
+            handleRef,
+          } as unknown as React.ComponentProps<typeof NativeWebView>)}
+        />
+        <NativeTextField
+          {...({
+            value: '',
+            onChangeText: () => {},
+            handleRef,
+          } as unknown as React.ComponentProps<typeof NativeTextField>)}
+        />
+      </>,
+    );
+  });
+  act(() => tree!.unmount());
+  const messages = error.mock.calls.map(call => String(call[0]));
+  expect(
+    messages.some(message =>
+      message.includes('NativeWebViewProps has no `handleRef`'),
+    ),
+  ).toBe(true);
+  expect(
+    messages.some(message =>
+      message.includes('NativeTextFieldProps has no `handleRef`'),
+    ),
+  ).toBe(true);
 });
