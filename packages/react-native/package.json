@@ -330,6 +330,17 @@
     "url": "https://github.com/meta/astryx/issues"
   },
   "astryx": {
+    "executables": [
+      "platform/cli/index.js",
+      "platform/scripts/hermes/build-shermes.sh",
+      "platform/scripts/hermes/static-hermes/check-app.mjs",
+      "platform/scripts/hermes/static-hermes/unit.mjs",
+      "platform/scripts/hermes/static-hermes/xcode.sh",
+      "platform/shell/cli.js",
+      "platform/shell/hermetic-android.sh",
+      "platform/shell/hermetic-ios.sh",
+      "platform/shell/templates/android/gradlew"
+    ],
     "canaryOnly": true
   }
 }

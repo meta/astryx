@@ -182,7 +182,7 @@ gradle.projectsEvaluated {
   }
 }
 EOF
-(cd "$A" && ./gradlew --offline --no-daemon --console=plain --no-configuration-cache --max-workers="$WORKERS" \
+(cd "$A" && sh ./gradlew --offline --no-daemon --console=plain --no-configuration-cache --max-workers="$WORKERS" \
   -I "$WORK/export-info.init.gradle" -PreactNativeArchitectures=arm64-v8a :app:astryxExportInfo \
   > "$WORK/export-info.log" 2>&1) || die "gradle failed ($WORK/export-info.log)"
 grep '^ASTRYXDEP ' "$WORK/export-info.log" | sed 's/^ASTRYXDEP //' | LC_ALL=C sort -u > "$WORK/deps.txt"
@@ -202,6 +202,8 @@ JNI="$OUT/app/src/main/jniLibs/arm64-v8a"
 mkdir -p "$OUT/gradle/wrapper" "$OUT/app/libs" "$JNI" "$OUT/app/src/main/assets" "$OUT/app/src/main/res/values"
 cp "$A/gradle/wrapper/gradle-wrapper.jar" "$A/gradle/wrapper/gradle-wrapper.properties" "$OUT/gradle/wrapper/"
 cp "$A/gradlew" "$A/gradlew.bat" "$OUT/"
+# The remote builder runs ./gradlew, so the exported wrapper is executable even when the app's copy lost its bit.
+chmod 0755 "$OUT/gradlew"
 
 # 4. Autolinked modules' AARs; then the native libraries none of the AARs or Maven dependencies carries (the app's own).
 MODULES=()

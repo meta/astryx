@@ -145,7 +145,7 @@ function androidArgs(resolved, options = {}) {
 }
 
 /**
- * Runs the Android export: shell check, `gradlew … :app:assembleRelease` in android/ (unless skipBuild), then
+ * Runs the Android export: shell check, `sh gradlew … :app:assembleRelease` in android/ (unless skipBuild), then
  * hermetic-android.sh. Needs JAVA_HOME (JDK 17) and ANDROID_HOME. Options as exportIos, plus applicationId,
  * versionCode, workers. Resolves to {status, resolved, args, shell}.
  */
@@ -158,7 +158,8 @@ async function exportAndroid(options) {
   let shellState = 'skipped';
   if (!options.skipBuild) {
     shellState = await ensureShell(resolved.appRoot, 'android', {profiles: options.profiles ?? []});
-    const gradle = spawn(path.join(resolved.appRoot, 'android', 'gradlew'), androidGradleArgs(resolved, options), {cwd: path.join(resolved.appRoot, 'android'), stdio, env});
+    // Through sh, as the package's other local Gradle calls run it. ensureShell has already refused a wrapper that is not 0755.
+    const gradle = spawn('sh', [path.join(resolved.appRoot, 'android', 'gradlew'), ...androidGradleArgs(resolved, options)], {cwd: path.join(resolved.appRoot, 'android'), stdio, env});
     if (gradle.error) fail(`could not run gradlew: ${gradle.error.message}`);
     if (gradle.status !== 0) return {status: gradle.status ?? 1, resolved, args: [], shell: shellState, failed: 'gradle'};
   }

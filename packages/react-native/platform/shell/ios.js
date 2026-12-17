@@ -252,7 +252,9 @@ function packageFromIos(manifest) {
  * Static Hermes for Release builds (platform README, "Static Hermes"; the Podfile helper's `static_hermes:` turns it on
  * or off per install). Three edits:
  * - the bundle phase runs the package's static-hermes/xcode.sh in place of react-native-xcode.sh (which that script runs
- *   unchanged), when the script is there, and first empties every architecture's link list;
+ *   unchanged), when the script is there, and first empties every architecture's link list. It runs the script through
+ *   bash after sourcing React Native's with-environment.sh (which would exec its argument and so needs an executable
+ *   file): a package manager that packs the script without its executable bit still gets Static Hermes;
  * - the phase moves before Sources, so the framework part's objects exist when the app links;
  * - Release links whatever that architecture's list names (nothing when the build compiles no unit: an empty list adds
  *   no object, so the binary is the one React Native's build makes). Debug is untouched.
@@ -265,8 +267,20 @@ function staticHermes(text, manifest, where) {
     'REACT_NATIVE_XCODE=\\"$REACT_NATIVE_PATH/scripts/react-native-xcode.sh\\"\\n' +
       `STATIC_HERMES_XCODE=\\"${script}\\"\\n` +
       'mkdir -p \\"$DERIVED_FILE_DIR\\"\\n' +
-      'for arch in $ARCHS; do : > \\"$DERIVED_FILE_DIR/AstryxStaticHermes-$arch.LinkFileList\\"; done\\n' +
-      'if [ -x \\"$STATIC_HERMES_XCODE\\" ]; then REACT_NATIVE_XCODE=\\"$STATIC_HERMES_XCODE\\"; fi\\n',
+      'for arch in $ARCHS; do : > \\"$DERIVED_FILE_DIR/AstryxStaticHermes-$arch.LinkFileList\\"; done\\n',
+    where,
+  );
+  // React Native's line execs with-environment.sh, which execs its argument. With the script there, the phase sources
+  // with-environment.sh (the node binary it sets up) and runs the script with bash, so no executable bit is needed.
+  const run = '/bin/sh -c \\"\\\\\\"$WITH_ENVIRONMENT\\\\\\" \\\\\\"$REACT_NATIVE_XCODE\\\\\\"\\"\\n';
+  text = replaceOnce(
+    text,
+    run,
+    'if [ -f \\"$STATIC_HERMES_XCODE\\" ]; then\\n' +
+      '  /bin/bash -c \'. \\"$1\\" \\"\\" && exec /bin/bash \\"$2\\"\' with-environment \\"$WITH_ENVIRONMENT\\" \\"$STATIC_HERMES_XCODE\\"\\n' +
+      'else\\n' +
+      `  ${run}` +
+      'fi\\n',
     where,
   );
   const bundlePhase = '\t\t\t\t00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,\n';

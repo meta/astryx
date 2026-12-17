@@ -140,7 +140,7 @@ test('Android: the Gradle Release build and the export script get the applicatio
   assert.deepEqual(hermetic.androidArgs(resolved, {verify: true}), ['--app-dir', resolved.appRoot, '--name', 'proto_android_1', '--application-id', 'org.example.starter', '--out', '/tmp/x/proto_android_1', '--version-code', '5', '--verify']);
 });
 
-test('Android: without the platform\'s export script the export says so; with it, gradle then the script run (stubbed)', async () => {
+test('Android: without the platform\'s export script the export says so; with it, gradle (through sh) then the script (through bash) run (stubbed)', async () => {
   const app = fixture();
   if (!fs.existsSync(hermetic.ANDROID_SCRIPT)) {
     await assert.rejects(hermetic.exportAndroid({appRoot: app, name: 'p_1', out: path.join(app, 'p_1'), spawn: () => ({status: 0})}), /no hermetic Android export/);
@@ -150,9 +150,48 @@ test('Android: without the platform\'s export script the export says so; with it
   const result = await hermetic.exportAndroid({appRoot: app, name: 'p_1', out: path.join(app, 'p_1'), spawn: (command, args) => (calls.push([command, args]), {status: 0})});
   assert.equal(result.status, 0);
   assert.equal(result.shell, 'written');
-  assert.ok(calls[0][0].endsWith(path.join('android', 'gradlew')));
+  // The Gradle wrapper runs through sh; the shell check before it has already refused a wrapper that is not 0755.
+  assert.equal(calls[0][0], 'sh');
+  assert.ok(calls[0][1][0].endsWith(path.join('android', 'gradlew')));
   assert.deepEqual(calls[1].slice(0, 1), ['bash']);
   assert.equal(calls[1][1][0], hermetic.ANDROID_SCRIPT);
+});
+
+/** The lines of hermetic-android.sh from the first line that starts with `from` to the first later line that contains `to`. */
+function scriptSection(from, to) {
+  const lines = fs.readFileSync(hermetic.ANDROID_SCRIPT, 'utf8').split('\n');
+  const start = lines.findIndex(line => line.startsWith(from));
+  const end = lines.findIndex((line, index) => index > start && line.includes(to));
+  assert.ok(start >= 0 && end > start, `no section ${from} … ${to} in ${hermetic.ANDROID_SCRIPT}`);
+  return lines.slice(start, end + 1).join('\n');
+}
+
+test('Android export: a wrapper copied without its executable bit is exported 0755, and --verify runs ./gradlew as the remote builder does', () => {
+  if (!fs.existsSync(hermetic.ANDROID_SCRIPT)) return;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-hermetic-wrapper-'));
+  const A = path.join(root, 'app', 'android');
+  fs.mkdirSync(path.join(A, 'gradle', 'wrapper'), {recursive: true});
+  for (const name of ['gradle-wrapper.jar', 'gradle-wrapper.properties']) fs.writeFileSync(path.join(A, 'gradle', 'wrapper', name), '');
+  // A wrapper in JavaScript behind its #! line: it runs only when executed directly (`sh ./gradlew` fails on it), and it
+  // records the task it was given.
+  fs.writeFileSync(path.join(A, 'gradlew'), "#!/usr/bin/env node\nrequire('node:fs').writeFileSync('ran.txt', process.argv[2] + '\\n');\n");
+  fs.writeFileSync(path.join(A, 'gradlew.bat'), '');
+  fs.chmodSync(path.join(A, 'gradlew'), 0o644);
+  const OUT = path.join(root, 'out', 'proto_android_1');
+  const WORK = path.join(root, 'work');
+  fs.mkdirSync(WORK);
+  const copy = scriptSection('# 3. Fresh export directory.', 'chmod 0755 "$OUT/gradlew"');
+  const verify = scriptSection('  V="$WORK/verify/$NAME"', 'die "the export does not build');
+  const script = ['set -euo pipefail', 'die() { printf \'%s\\n\' "$*" >&2; exit 1; }', copy, verify].join('\n');
+  try {
+    const result = spawnSync('bash', ['-c', script], {encoding: 'utf8', env: {...process.env, A, OUT, WORK, NAME: 'proto_android_1', WORKERS: '1'}});
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(fs.statSync(path.join(OUT, 'gradlew')).mode & 0o777, 0o755);
+    assert.equal(fs.statSync(path.join(A, 'gradlew')).mode & 0o777, 0o644, 'the app\'s own wrapper keeps its mode');
+    assert.equal(fs.readFileSync(path.join(WORK, 'verify', 'proto_android_1', 'ran.txt'), 'utf8'), 'assembleRelease\n');
+  } finally {
+    fs.rmSync(root, {recursive: true, force: true});
+  }
 });
 
 test('Android export: Metro\'s workers are ASTRYX_SLOT_MAX_WORKERS, else 8, unless METRO_MAX_WORKERS is set; a bad value is refused', () => {
