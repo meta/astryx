@@ -1819,21 +1819,13 @@ const offTrackFills = stylex.create({
     backgroundColor: `var(--_switch-off-fill, ${colorVars['--color-border-control']})`,
   },
 });
-// A declaration of the theme's gray on the track itself, which would hide a
-// theme's own --color-background-gray.
-const trackOwnGray = stylex.create({
-  gray: {'--color-background-gray': colorVars['--color-border-control']},
-});
-
 // The off track is the switch's only shape, and the thumb sits on it, so both
 // edges reach 3:1 in Core's defaults (WCAG 1.4.11).
 describe('off track contrast (WCAG 1.4.11)', () => {
-  // A custom-property style is not a typed StyleXStyles, so it comes in as
-  // unknown.
-  function hasClasses(el: Element, style: unknown): boolean {
+  function hasClasses(el: Element, style: stylex.StyleXStyles): boolean {
     const classes = el.className.split(' ');
     return stylex
-      .props(style as stylex.StyleXStyles)
+      .props(style)
       .className!.split(' ')
       .filter(name => !name.includes('__'))
       .every(name => classes.includes(name));
@@ -1844,14 +1836,6 @@ describe('off track contrast (WCAG 1.4.11)', () => {
       hasClasses(el, style),
     )?.[0];
   }
-
-  it("keeps a theme's own --color-background-gray on the off track", () => {
-    const {container} = render(
-      <Switch label="Notifications" value={false} onChange={() => {}} />,
-    );
-    const track = container.querySelector('.astryx-switch')!;
-    expect(hasClasses(track, trackOwnGray.gray)).toBe(false);
-  });
 
   it.each(['light', 'dark'] as const)(
     'meets 3:1 against the page and the thumb in %s mode',

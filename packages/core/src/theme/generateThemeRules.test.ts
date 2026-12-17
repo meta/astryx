@@ -134,6 +134,33 @@ describe("a theme's own Switch off track and current Pagination page", () => {
     );
   });
 
+  // A colored Card sets its own --color-text-primary for its fill. The copies
+  // sit on the component's own element, so a current page inside the Card
+  // reads the Card's text color, not the page's.
+  it('writes the copies on the components, not on the theme root', () => {
+    const {component} = generateThemeCSS(
+      defineTheme({
+        name: 'card-colors',
+        tokens: {
+          '--color-neutral': '#2D241B10',
+          '--color-background-gray': '#F1E6DB',
+        },
+      }),
+    );
+    const root = component.slice(
+      component.indexOf(':scope {'),
+      component.indexOf('}', component.indexOf(':scope {')),
+    );
+    expect(root).not.toContain('--_pagination-current');
+    expect(root).not.toContain('--_switch-off-fill');
+    expect(component).toMatch(
+      /\.astryx-pagination-item \{\s*--_pagination-current-fill: var\(--color-neutral\);\s*--_pagination-current-text: var\(--color-text-primary\);/,
+    );
+    expect(component).toMatch(
+      /\.astryx-switch \{\s*--_switch-off-fill: var\(--color-background-gray\);/,
+    );
+  });
+
   it('leaves the off fill to Core when the theme writes no gray', () => {
     const {component} = generateThemeCSS(
       defineTheme({name: 'bare', tokens: {'--color-accent': '#0064E0'}}),
