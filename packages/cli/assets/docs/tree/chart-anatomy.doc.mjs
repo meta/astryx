@@ -76,7 +76,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'For a small chart, use a data table: one row per x value, one column per series, and a caption. A tooltip is not a text alternative. `@astryxdesign/charts` renders a visually hidden data table when data rows × distinct data keys (annotations excluded) is 100 or less. For larger charts, see **how to provide a text alternative** (see {@link generic:layout-and-interactions-about}).',
+          text: 'For a small chart, use a data table: one row per x value, one column per series, and a caption. A tooltip is not a text alternative. `@astryxdesign/charts` renders a visually hidden data table when data rows × distinct data keys (annotations excluded) is 100 or less. For larger charts, see **how to provide a text alternative** (see {@link generic:chart-data-table-and-text-alternative}).',
         },
         {
           type: 'table',
@@ -126,11 +126,11 @@ export const docs = {
             ],
             [
               'Zero line',
-              'When the y-axis range spans zero, show a zero line so marks grow up and down from it. Its position follows the data. Follow the **axis and gridline styling guidance** (see {@link generic:chart-color-guidance}).',
+              'When the y-axis range spans zero, show a zero line so marks grow up and down from it. Its position follows the data. Follow the **axis and gridline styling guidance** (see "Axes and gridlines" under "Chart styling" in {@link generic:chart-color-guidance}).',
             ],
             [
               'Tick labels',
-              "Labels need room to stay readable. When they don't fit, **make room for labels** (see {@link generic:layout-and-interactions-about}) before rotating them.",
+              'Labels need room to stay readable. When they don\'t fit, **make room for labels** (see "Labels and available space" under "Layout & responsiveness" in {@link generic:layout-and-interactions-about}) before rotating them.',
             ],
             [
               'Units and formats',
@@ -180,6 +180,10 @@ export const docs = {
           text: "Never use color alone to tell series, statuses, or directions apart: each legend item repeats its series' non-color cue.",
         },
         {
+          type: 'prose',
+          text: 'Use the **legend layout guidance** (see "Legend layout" under "Layout & responsiveness" in {@link generic:layout-and-interactions-about}) for placement and the **legend styling guidance** (see "Legends" under "Chart styling" in {@link generic:chart-color-guidance}) for swatches.',
+        },
+        {
           type: 'table',
           headers: ['Element', 'Guidance'],
           rows: [
@@ -193,17 +197,13 @@ export const docs = {
             ],
             [
               'Annotations',
-              'Annotations do not need to be shown in the legend as they carry their own labels. When a key helps, add a reference key with the same line treatment. See **how to style reference marks** (see {@link generic:chart-color-guidance}).',
+              'Annotations do not need to be shown in the legend as they carry their own labels. When a key helps, add a reference key with the same line treatment. See **how to style reference marks** (see "Chart marks" under "Chart styling" in {@link generic:chart-color-guidance}).',
             ],
             [
               'Color ramps',
-              'Show a legend when using sequential ramps on a single series. See **how to use sequential colors** (see {@link generic:chart-color-guidance}).',
+              'Show a legend when using sequential or diverging ramps on a single series. See **how to use sequential colors** (see "Sequential" under "Color sets" in {@link generic:chart-color-guidance}) and **how to use diverging colors** (see "Diverging" under "Color sets" in {@link generic:chart-color-guidance}).',
             ],
           ],
-        },
-        {
-          type: 'prose',
-          text: 'Use the **legend styling guidance** (see {@link generic:chart-color-guidance}) for placement and swatches.',
         },
         {
           type: 'heading',
@@ -235,7 +235,7 @@ export const docs = {
             '**Grouped:** Show one tooltip for every visible series at the hovered x value: the x value as its heading, then one row per series. With a single series, it shows the value alone.',
             '**Nearest by x:** Snap the tooltip to the x value nearest the pointer. The whole column above an x value is its hover area, so readers need not hit a thin line or a small dot.',
             '**Hover indicator:** On bars along a category axis, show a translucent band to highlight the hovered column. On lines and areas, use a vertical crosshair to mark the hovered x.',
-            "**Hover dots:** On lines and areas, a dot marks each series' value at the hovered x. Bars get no dots. See the **hover styling guidance** (see {@link generic:chart-color-guidance}).",
+            '**Hover dots:** On lines and areas, a dot marks each series\' value at the hovered x. Bars get no dots. See the **hover styling guidance** (see "Chart marks" under "Chart styling" in {@link generic:chart-color-guidance}).',
             "**Placement:** Snap and fix the tooltip to avoid unnecessary motion from following the pointer. Vertically align it to a point, crosshair or center of a bar and anchor it horizontally. Flip it near the chart's edge.",
             '**Focus:** The tooltip never takes focus. It is a description of the current position, not a control.',
           ],
@@ -303,7 +303,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "In general, keep annotations out of the legend, the tooltip's series rows, and the series color order. Show a text label with its meaning and value inside the plot. See **how to style and label reference marks** (see {@link generic:chart-color-guidance}).",
+          text: 'In general, keep annotations out of the legend, the tooltip\'s series rows, and the series color order. Show a text label with its meaning and value inside the plot. See **how to style and label reference marks** (see "Chart marks" under "Chart styling" in {@link generic:chart-color-guidance}).',
         },
         {
           type: 'heading',

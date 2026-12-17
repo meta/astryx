@@ -28,7 +28,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'To use colors from your theme’s palette in charts, assign them to data tokens. The palette does not make those assignments for you. See Use your own colors, in this guide, for setup. {@link namespace:references} shows Astryx Neutral values for light and dark mode. Your chart’s values can differ if the active theme overrides those data tokens.',
+          text: 'To use colors from your theme’s palette in charts, assign them to data tokens. The palette does not make those assignments for you. See "Use your own colors" in this guide for setup. {@link namespace:references} shows Astryx Neutral values for light and dark mode. Your chart’s values can differ if the active theme overrides those data tokens.',
         },
       ],
     },
@@ -99,7 +99,7 @@ export const docs = {
           style: 'unordered',
           items: [
             '**Use the existing stops** when the five supplied colors give you enough levels.',
-            '**Need more than five stops?** Use a ramp from the active theme’s palette if it has enough stops. Otherwise, use the Astryx palette generator (see Assign colors to numeric ranges, in this guide) to add stops. If you’re extending an existing ramp, preserve its recipe and existing colors, not just the endpoints.',
+            '**Need more than five stops?** Use a ramp from the active theme’s palette if it has enough stops. Otherwise, use the Astryx palette generator (see "Assign colors to numeric ranges" in this guide) to add stops. If you’re extending an existing ramp, preserve its recipe and existing colors, not just the endpoints.',
           ],
         },
         {
@@ -236,7 +236,7 @@ export const docs = {
             ],
             [
               'Title and description',
-              'See Typography, under Chart styling for text styles.',
+              'See "Typography" under "Chart styling" in this guide for text styles.',
               'Keep the title and description together. Use `--spacing-1` between them and `--spacing-4` before the plot.',
             ],
           ],
@@ -288,7 +288,7 @@ export const docs = {
             ],
             [
               'Tick labels and axis titles',
-              'Use `--color-text-secondary`. See Typography, under Chart styling.',
+              'Use `--color-text-secondary`. See "Typography" under "Chart styling" in this guide.',
               '`--spacing-2` between the label and axis.',
             ],
             [
@@ -321,7 +321,7 @@ export const docs = {
             ],
             [
               'Bar',
-              'Fill with the series color. Use `--radius-element` on the end away from the baseline and apply the shared corner limit (Corner radius limits, under Chart styling). Keep the baseline square and the bar length unchanged.',
+              'Fill with the series color. Use `--radius-element` on the end away from the baseline and apply the shared corner limit ("Corner radius limits" under "Chart styling" in this guide). Keep the baseline square and the bar length unchanged.',
             ],
             [
               'Area',
@@ -356,11 +356,11 @@ export const docs = {
           rows: [
             [
               'Legend labels',
-              'Use `--color-text-secondary`. See Typography, under Chart styling.',
+              'Use `--color-text-secondary`. See "Typography" under "Chart styling" in this guide.',
             ],
             [
               'Filled keys',
-              'Match the series color and any non-color cue. Use `--radius-element` within the shared corner limit (Corner radius limits, under Chart styling). An 8 × 8 px key with 4 px corners becomes a circle. To keep it a rounded square, use a radius below half its width.',
+              'Match the series color and any non-color cue. Use `--radius-element` within the shared corner limit ("Corner radius limits" under "Chart styling" in this guide). An 8 × 8 px key with 4 px corners becomes a circle. To keep it a rounded square, use a radius below half its width.',
             ],
             [
               'Line and point keys',
@@ -387,7 +387,7 @@ export const docs = {
             ],
             [
               'Text',
-              'Show exact values and units. Use `--color-text-primary` for the title and values and `--color-text-secondary` for series labels. See Typography, under Chart styling.',
+              'Show exact values and units. Use `--color-text-primary` for the title and values and `--color-text-secondary` for series labels. See "Typography" under "Chart styling" in this guide.',
             ],
             [
               'Keys',
@@ -410,7 +410,7 @@ export const docs = {
           rows: [
             [
               'Annotation labels',
-              'Use `--color-text-secondary`. Put reference line labels inside the plot at the end of the line. See Typography, under Chart styling.',
+              'Use `--color-text-secondary`. Put reference line labels inside the plot at the end of the line. See "Typography" under "Chart styling" in this guide.',
             ],
             ['Error bars', 'Use `--color-text-primary`.'],
             ['Confidence band', 'Use the series color at 15% opacity.'],
@@ -433,7 +433,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Give each series a categorical token in the order `tokens-data` lists them: blue, orange, purple, green, and so on. Apply these rules in your chart code; the renderer does not apply them for you. A series you color yourself still takes its slot, so the next series skips that token. From the eleventh series, the colors repeat from the first; report a warning when that happens.',
+          text: 'Give each series a categorical token in the order {@link generic:tokens-data} lists them: blue, orange, purple, green, and so on. Apply these rules in your chart code; the renderer does not apply them for you. A series you color yourself still takes its slot, so the next series skips that token. From the eleventh series, the colors repeat from the first; report a warning when that happens.',
         },
       ],
     },
@@ -443,7 +443,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'To use a theme’s palette or brand colors in charts, assign them to the data tokens with `defineTheme()`, with separate light and dark values. Reading a data token uses that assignment, not the theme’s tonal palette automatically. Tokens the theme does not set keep Core’s defaults. `author-a-theme` shows how to define a theme.',
+          text: 'To use a theme’s palette or brand colors in charts, assign them to the data tokens with `defineTheme()`, with separate light and dark values. Reading a data token uses that assignment, not the theme’s tonal palette automatically. Tokens the theme does not set keep Core’s defaults. {@link generic:author-a-theme} shows how to define a theme.',
         },
         {
           type: 'prose',
@@ -505,7 +505,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Use the same tokens in every renderer: CSS references for SVG and DOM, and resolved values for Canvas and Vega-Lite config. Style a Recharts chart with theme tokens, in this guide, applies them to a complete Recharts chart and tooltip.',
+          text: 'Use the same tokens in every renderer: CSS references for SVG and DOM, and resolved values for Canvas and Vega-Lite config. "Style a Recharts chart with theme tokens" in this guide applies them to a complete Recharts chart and tooltip.',
         },
         {
           type: 'table',
@@ -524,7 +524,7 @@ export const docs = {
             [
               'Vega-Lite',
               'Resolve axis `labelColor`, `titleColor`, `domainColor`, and `gridColor`, legend `labelColor` and `titleColor`, and `background` in the config.',
-              'Use the compile and view lifecycle in the renderer guide.',
+              'Use the compile and view lifecycle in "Give configuration-driven renderers resolved colors" in {@link generic:data-colors-in-renderers}.',
             ],
           ],
         },
@@ -553,11 +553,11 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'This bar chart applies the tokens from Chart styling, in this guide: secondary labels, a quiet grid under a strong axis, a dashed neutral target above rounded bars, a hover band, and a themed tooltip. Render it inside the active `Theme` after your Astryx and Recharts setup. It keeps its series assignment when the theme changes, and the resolved colors follow the theme.',
+          text: 'This bar chart applies the tokens from "Chart styling" in this guide: secondary labels, a quiet grid under a strong axis, a dashed neutral target above rounded bars, a hover band, and a themed tooltip. Render it inside the active `Theme` after your Astryx and Recharts setup. It keeps its series assignment when the theme changes, and the resolved colors follow the theme.',
         },
         {
           type: 'prose',
-          text: 'Some renderer props, such as a Recharts bar `radius`, take a number of pixels, while a token length such as `--radius-element` can be in rem or another CSS unit. Let the browser lay out the length in the chart, as the Style a Recharts chart with theme tokens example shows, instead of converting it by hand.',
+          text: 'Some renderer props, such as a Recharts bar `radius`, take a number of pixels, while a token length such as `--radius-element` can be in rem or another CSS unit. Let the browser lay out the length in the chart instead of converting it by hand, as "Build a themed Recharts bar chart" under "Style a Recharts chart with theme tokens" in this guide shows.',
         },
         {
           type: 'prose',
@@ -571,7 +571,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'The figure below applies the title and value text roles. See Data content in {@link generic:layout-and-interactions-about} for summaries and exact-value alternatives.',
+          text: 'The figure below applies the title and value text roles. See "Data content" in {@link generic:layout-and-interactions-about} for summaries and exact-value alternatives.',
         },
         {
           type: 'code',
@@ -633,7 +633,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'The [Recharts XAxis](https://recharts.github.io/en-US/api/XAxis/), [CartesianGrid](https://recharts.github.io/en-US/api/CartesianGrid/), [ReferenceLine](https://recharts.github.io/en-US/api/ReferenceLine/), and [Bar](https://recharts.github.io/en-US/api/Bar/) APIs own these props. `data-colors-in-renderers` covers how data colors reach Recharts.',
+          text: 'The [Recharts XAxis](https://recharts.github.io/en-US/api/XAxis/), [CartesianGrid](https://recharts.github.io/en-US/api/CartesianGrid/), [ReferenceLine](https://recharts.github.io/en-US/api/ReferenceLine/), and [Bar](https://recharts.github.io/en-US/api/Bar/) APIs own these props. {@link generic:data-colors-in-renderers} covers how data colors reach Recharts.',
         },
       ],
     },

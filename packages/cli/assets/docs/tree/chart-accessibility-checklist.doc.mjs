@@ -101,7 +101,7 @@ export const docs = {
             [
               'Reflow and text',
               'Required',
-              "At 320 CSS pixels wide for vertically scrolling content, or 256 CSS pixels tall for horizontally scrolling content, no information or function is lost, and only parts that need a two-dimensional layout scroll both ways. No content or function is lost when text is resized to 200% or when the text spacing values in {@link generic:chart-motion-and-display-modes} are applied. The chart isn't locked to one orientation unless that's essential.",
+              'At 320 CSS pixels wide for vertically scrolling content, or 256 CSS pixels tall for horizontally scrolling content, no information or function is lost, and only parts that need a two-dimensional layout scroll both ways. No content or function is lost when text is resized to 200% or when the text spacing values in "Zoom, reflow, and text settings" in {@link generic:chart-motion-and-display-modes} are applied. The chart isn\'t locked to one orientation unless that\'s essential.',
             ],
             [
               'Screen-reader pass',
