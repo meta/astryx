@@ -110,8 +110,9 @@ label identify semantic states independently of color.
 `architecture:theme-application` INV8 gap: Butter's coloured Cards set primary,
 secondary and accent text for their pastel fill but no icon role, so their
 secondary and accent icons take colours chosen for another surface. On the blue
-Card's `#dbe1ff` in dark mode they read at 1.77:1 and 1.10:1, and inside a dark
-media surface they take the surface's white, at 1.29:1.
+Card's `#dbe1ff` in dark mode they read at 1.77:1 and 1.10:1 today, on the page
+and inside a dark media surface; under INV8 a dark media surface gives them its
+white, at 1.29:1.
 
 ## Build and artifact contract
 
