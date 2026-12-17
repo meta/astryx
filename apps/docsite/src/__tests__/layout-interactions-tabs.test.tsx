@@ -16,7 +16,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import type {DocSection} from '../generated/docsRegistry';
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/docs/data-visualization-layout-and-interactions',
+  usePathname: () => '/docs/visualization-layout-and-interactions',
   useRouter: () => ({replace: () => {}}),
   useSearchParams: () => new URLSearchParams(),
 }));
