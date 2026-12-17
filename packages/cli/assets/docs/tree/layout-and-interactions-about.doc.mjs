@@ -671,7 +671,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Recharts 3 turns on `accessibilityLayer` by default. The chart is one Tab stop, Left and Right open the tooltip and move it between positions, and the first focus opens it at the first position. The default tooltip content is a live region, so screen readers announce each move. Pass the visible title and subtitle as `title` and `desc`: they become the SVG’s `<title>` and `<desc>`, its accessible name and description. Set `role="group"`, because the default `application` role turns off a screen reader’s reading commands. Home, End, Up, Down, and Escape are not built in, so the tooltip stays open until focus leaves the chart, and a custom tooltip `content` needs its own `role="status"`.',
+          text: 'Recharts 3 turns on `accessibilityLayer` by default. The chart is one Tab stop, Left and Right open the tooltip and move it between positions, and the first focus opens it at the first position. The default tooltip content is a live region, so screen readers announce each move. Pass the visible title and subtitle as `title` and `desc`: they become the SVG’s `<title>` and `<desc>`, its accessible name and description. Set `role="group"`, because the default `application` role turns off a screen reader’s reading commands. Escape hides the tooltip until the next move, and Enter shows or hides it. Home, End, Up, and Down are not built in, and a custom tooltip `content` needs its own `role="status"`.',
         },
         {
           type: 'code',
