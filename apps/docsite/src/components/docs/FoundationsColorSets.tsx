@@ -17,8 +17,8 @@ const examples = {
     Preview: dynamic(() => import('./foundations-examples/ChartStyling')),
   },
   'Compare revenue and costs': {
-    load: () => import('./FoundationsRevenueExample'),
-    Preview: dynamic(() => import('./FoundationsRevenueExample')),
+    load: () => import('./QuarterlyRevenueAndCosts'),
+    Preview: dynamic(() => import('./QuarterlyRevenueAndCosts')),
   },
   'Sequential colors by response time': {
     load: () => import('./foundations-examples/ResponseTimeDistribution'),

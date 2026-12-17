@@ -121,7 +121,7 @@ it.each([
   ['Daily share prices', 'foundations-examples/SharePriceCandlestick'],
   ['Online orders by day and time of day', 'foundations-examples/Heatmap'],
   ['Chart styling in practice', 'foundations-examples/ChartStyling'],
-  ['Compare revenue and costs', 'FoundationsRevenueExample'],
+  ['Compare revenue and costs', 'QuarterlyRevenueAndCosts'],
   [
     'Sequential colors by response time',
     'foundations-examples/ResponseTimeDistribution',
