@@ -90,9 +90,9 @@ export const docs = {
           items: [
             'Run click actions on release, so people can cancel by moving away.',
             'Use Esc to dismiss hover and focus details.',
-            'Enlarge hit areas invisibly, without changing the size or position of the marks. Where marks are dense, offer a shared column target or a list of the points at that position.',
+            'Enlarge hit areas invisibly, without changing the size, position, or values of the marks. Where marks are dense or overlap, offer a shared column target, a list of the points at that position, or a data-view control, instead of making people hit one tiny point.',
             'Make touch targets 44 by 44 CSS pixels where the layout allows; larger targets help everyone with less precise pointing.',
-            "Don't block page scrolling or browser zoom on the chart, and give people on touch screens a tap path to the same details.",
+            "Don't block page scrolling or browser zoom on the chart, and give people on touch screens a tap path to the same details. Scrubbing is optional: offer a tap or a control that reaches the same information, and don't require a precise drag.",
           ],
         },
       ],

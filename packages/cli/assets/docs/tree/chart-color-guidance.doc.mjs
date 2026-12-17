@@ -360,7 +360,7 @@ export const docs = {
           rows: [
             [
               'Line',
-              'Draw the stroke in the series color. Show dots only when individual points matter.',
+              'Draw the stroke in the series color. Show dots only when individual points matter, for example when data is sparse or readers compare specific measurements. Otherwise, leave them off and let the line carry the trend.',
               '2px stroke',
               'Series color',
             ],

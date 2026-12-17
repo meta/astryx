@@ -134,7 +134,7 @@ export const docs = {
             'Combine grouping and stacking when a stacked or a grouped chart alone answers the question. Combining both makes a dense chart. Use the simpler chart instead.',
             'Use bars to show a trend over many ordered points, such as daily values for a year. Bars break a continuous trend into separate lengths. Use a **line chart** (see "Line charts" in this guide) instead.',
             'Use bars to show the relationship between two measures. A bar shows one measure per category, so it can\'t place a record by two values. Use a **scatter chart** (see "Scatter charts" in this guide) instead.',
-            'Use a bar chart when readers need exact values. A table makes each value easy to find. Use `Table` instead.',
+            'Use a bar chart when readers need exact values. Use `Table` instead, as **Choose a chart** (see "Choose a chart" in {@link generic:choose-a-chart}) says.',
           ],
         },
       ],
@@ -149,7 +149,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Show missing values as gaps rather than as zero. Show dots on a line only when single points matter, for example when data is sparse or readers compare specific measurements. Otherwise, leave them off and let the line carry the trend.',
+          text: 'Show **missing values as gaps** (see "Missing, zero, and estimated values" under "Data content" in {@link generic:layout-and-interactions-about}), not as zero. Show dots only when single points matter, as **the line styling guidance** (see "Chart marks" under "Chart styling" in {@link generic:chart-color-guidance}) says.',
         },
         {
           type: 'prose',
@@ -174,7 +174,7 @@ export const docs = {
           type: 'list',
           style: 'do',
           items: [
-            'Keep the x intervals consistent, so equal distances mean equal time.',
+            'Keep the x intervals consistent, so **equal distances mean equal time** (see "Accuracy" under "Data content" in {@link generic:layout-and-interactions-about}).',
           ],
         },
         {
@@ -366,7 +366,7 @@ export const docs = {
           style: 'do',
           items: [
             'Label both axes with their measures and units, so readers know what each position means.',
-            'Give groups shown by color another cue too. Never rely on color alone.',
+            'Give groups shown by color another cue too. Never rely on **color alone** (see "Color and contrast" in {@link generic:chart-color-and-contrast}).',
           ],
         },
         {

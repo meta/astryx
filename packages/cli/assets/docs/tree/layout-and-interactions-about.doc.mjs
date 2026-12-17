@@ -158,7 +158,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Give each series one name, or a clearly matching short form, everywhere it appears. No two series may share a name. Use names readers know, not field names: "Revenue", not `rev_usd`.',
+          text: 'Give each series **one name everywhere it appears** (see "Recommended" under "What every chart needs" in {@link generic:what-every-chart-needs}).',
         },
         {
           type: 'prose',
@@ -262,7 +262,7 @@ export const docs = {
             ],
             [
               'Units',
-              'State the unit once where readers look first: axis title, subtitle, or series name. Repeat it in tooltip rows and table headers.',
+              'State the unit once and repeat it in tooltip rows and table headers, as **the unit guidance** (see "Axes and grid" in {@link generic:chart-anatomy}) says.',
               '"Latency (ms)" on the axis; "142 ms" in the tooltip.',
             ],
             [
@@ -315,7 +315,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use steps for values that hold until they change, such as a price. Choose smoothing on purpose, because some smoothed curves overshoot the real peaks and dips. Place unevenly spaced timestamps on a time scale, so equal distances mean equal time.',
+          text: 'Use steps for values that hold until they change, such as a price. Choose smoothing on purpose, because some smoothed curves overshoot the real peaks and dips. Keep the x intervals consistent, so equal distances mean equal time: place unevenly spaced timestamps on a time scale.',
         },
         {
           type: 'prose',
@@ -430,7 +430,7 @@ export const docs = {
             'Keep selected filters, the visible time window, and valid selections through refreshes. If a selected item disappears, explain that and clear or update its details.',
             'Avoid unexpected scale jumps. If the domain must change, keep the new scale clear rather than freezing a range that hides new values.',
             'Provide a pause or manual-refresh path when frequent changes make reading difficult. Distinguish pausing presentation from stopping collection.',
-            'Summarize meaningful update results without announcing every sample. Do not steal focus or move the person’s reading position.',
+            'Summarize meaningful updates without moving focus, as **the live update guidance** (see "Announcements" in {@link generic:chart-announcements}) says.',
           ],
         },
         {
@@ -456,11 +456,11 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use a crosshair for line and area charts to identify the position being read. Use a band overlay for bars; the indicator does not replace the series color.',
+          text: 'Mark the position being read with a crosshair on lines and areas and a band on bars, as **the hover indicator** (see "Tooltips" in {@link generic:chart-anatomy}) describes.',
         },
         {
           type: 'prose',
-          text: 'For multiple series at the same x position, show a grouped detail view with consistent series names, units, and order. Mark unavailable values explicitly. Keep critical findings available without opening this view.',
+          text: 'For multiple series at the same x position, show one **grouped detail view** (see "Tooltips" in {@link generic:chart-anatomy}). Keep critical findings available without opening it.',
         },
         {
           type: 'prose',
@@ -487,11 +487,11 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Provide enough hit area to inspect small marks without changing their visible dimensions or values. For dense or overlapping points, use a shared position target, a grouped list, or a data-view control instead of making the person hit one tiny point.',
+          text: 'Give small and dense marks **a large enough target** (see "Recommended" under "Pointer, touch, and gestures" in {@link generic:chart-pointer-touch-and-gestures}) without changing the marks.',
         },
         {
           type: 'prose',
-          text: 'Do not intercept ordinary page scrolling or browser zoom. Scrubbing is optional: provide a tap or control-based path to the same information, and do not require a precision drag.',
+          text: 'Leave **page scrolling and browser zoom** (see "Recommended" under "Pointer, touch, and gestures" in {@link generic:chart-pointer-touch-and-gestures}) to the browser, and offer a tap path to the same details.',
         },
         {
           type: 'prose',
@@ -649,7 +649,7 @@ export const docs = {
           items: [
             'Keep one inspected position and an explicit selected item or range; do not use one state variable for both hover and selection.',
             'Route pointer, focus, and touch inspection to the same formatted content. Use a grouped list at shared x positions; use a supported picking method appropriate to the chart type.',
-            'Do not place links or buttons inside a non-interactive tooltip. Use an appropriately named popover, dialog, bottom sheet, or detail panel for interactive content.',
+            'Keep **links and buttons out of the tooltip** (see "Tooltips" in {@link generic:chart-anatomy}).',
             'When a modal sheet opens, manage focus within it and return focus to a usable trigger when it closes. A nonmodal detail panel should not trap focus.',
             'Use native controls where practical and expose the control’s name, state, and action. Do not add unsupported ARIA or keyboard handlers as cosmetic fixes.',
           ],
@@ -739,7 +739,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Disable nonessential motion for reduced-motion preferences and avoid animating every live update. Keep status changes understandable through text, not motion alone. Verify each renderer’s actual configuration rather than assuming one prop controls all transitions.',
+          text: 'Disable nonessential motion for reduced-motion preferences and avoid animating every live update. Say what changed in text, **not in motion alone** (see "Motion" in {@link generic:chart-motion-and-display-modes}). Verify each renderer’s actual configuration rather than assuming one prop controls all transitions.',
         },
       ],
     },
