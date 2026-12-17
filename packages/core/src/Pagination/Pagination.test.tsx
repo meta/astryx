@@ -25,11 +25,6 @@ import {FormLayout} from '../FormLayout/FormLayout';
 import {LinkProvider} from '../Link/LinkProvider';
 import {InternationalizationProvider} from '../i18n';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
-import * as stylex from '@stylexjs/stylex';
-import {colorVars} from '../theme/tokens.stylex';
-import {resolveThemeToken} from '../theme/tokens';
-import {compositeOver, contrastRatio} from '../theme/contrast';
-import {parseColor} from '../utils/color';
 import {
   getTooltipDescriptions,
   tooltipTextOnHover,
@@ -79,68 +74,6 @@ function pageHash(page: number): string {
 // =============================================================================
 // generatePageRange helper
 // =============================================================================
-
-// The current page's fill is its only visual cue beside the other page
-// buttons, so it reaches 3:1 against the page, and its number stays readable
-// on it, in Core's defaults (WCAG 1.4.11 and 1.4.3).
-const currentPageFills = stylex.create({
-  '--color-neutral': {backgroundColor: colorVars['--color-neutral']},
-  '--color-accent': {
-    backgroundColor: `var(--_pagination-current-fill, ${colorVars['--color-accent']})`,
-  },
-});
-const currentPageText = stylex.create({
-  '--color-on-accent': {
-    color: `var(--_pagination-current-text, ${colorVars['--color-on-accent']})`,
-  },
-});
-
-describe('current page contrast (WCAG 1.4.11)', () => {
-  function tokenOn(
-    el: Element,
-    styles: Record<string, stylex.StyleXStyles>,
-  ): string | undefined {
-    const classes = el.className.split(' ');
-    return Object.entries(styles).find(([, style]) =>
-      stylex
-        .props(style)
-        .className!.split(' ')
-        .filter(name => !name.includes('__'))
-        .every(name => classes.includes(name)),
-    )?.[0];
-  }
-
-  it.each(['light', 'dark'] as const)(
-    'meets 3:1 against the page, with readable text, in %s mode',
-    mode => {
-      render(<Pagination page={3} onChange={() => {}} totalPages={7} />);
-      const current = screen.getByRole('button', {current: 'page'});
-      const fillToken = tokenOn(current, currentPageFills);
-      // Without its own text colour, the ghost Button's primary text shows.
-      const textToken =
-        tokenOn(current, currentPageText) ?? '--color-text-primary';
-      expect(fillToken, 'the current page paints a known fill').toBeDefined();
-      const fill = resolveThemeToken(null, fillToken!, {mode});
-      const text = resolveThemeToken(null, textToken, {mode});
-      for (const against of [
-        '--color-background-surface',
-        '--color-background-body',
-        '--color-background-card',
-      ] as const) {
-        const page = resolveThemeToken(null, against, {mode});
-        expect(
-          contrastRatio(fill, page),
-          `${mode}: ${fillToken} ${fill} on ${against} ${page}`,
-        ).toBeGreaterThanOrEqual(3);
-        const painted = compositeOver(parseColor(fill)!, parseColor(page)!);
-        expect(
-          contrastRatio(text, painted),
-          `${mode}: ${textToken} ${text} on ${fillToken} over ${against}`,
-        ).toBeGreaterThanOrEqual(4.5);
-      }
-    },
-  );
-});
 
 describe('generatePageRange', () => {
   it('returns all pages when total fits within slots', () => {

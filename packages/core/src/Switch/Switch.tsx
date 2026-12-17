@@ -290,8 +290,9 @@ const labelWrapperSizeStyles = stylex.create({
   },
 });
 
-// The off track's fill: a theme's own --color-background-gray, else the
-// control-edge role.
+// The off track's fill. A theme that writes --color-background-gray sets
+// --_switch-off-fill to it (generateThemeRules); otherwise the control-edge
+// role.
 const OFF_FILL = `var(--_switch-off-fill, ${colorVars['--color-border-control']})`;
 
 const styles = stylex.create({

@@ -75,6 +75,7 @@ import {withoutUnsetComponents} from './mergeComponents';
 import {PRESS_BELIEVED_SELECTOR} from '../privateAttributes/press';
 import {ROOT_SCHEME_UNNAMED, rootSchemeIs} from '../privateAttributes/scheme';
 import {mediaDarkPageIs} from '../privateAttributes/mediaDarkPage';
+import {themeColorsSelector} from '../privateAttributes/themeColors';
 import {darkPageSides} from './invertedSurfaceSide';
 
 /**
@@ -978,13 +979,10 @@ function tokenBlock(
 
 /**
  * Private component variables a theme sets when it writes a public token.
- * Core's defaults give an off Switch track the control-edge role and the
- * current Pagination page the accent pair. A theme that writes the token the
- * component painted with before keeps that paint. Each copy sits on the
- * component's own target, so it reads the token where the component renders:
- * a container that sets its own text color (a colored Card) still reaches it.
- * The root theme's copies are not bounded at a nested Theme, which keeps the
- * outer theme's tokens when it sets none of its own.
+ * Core's defaults give an off Switch track the control-edge role. A theme that
+ * writes --color-background-gray keeps painting its off track with it. Each
+ * copy sits on the component's own target, so it reads the token where the
+ * component renders.
  */
 const TARGET_TOKEN_COPIES: ReadonlyArray<
   readonly [token: string, target: string, copy: string, value: string]
@@ -994,18 +992,6 @@ const TARGET_TOKEN_COPIES: ReadonlyArray<
     'astryx-switch',
     '--_switch-off-fill',
     'var(--color-background-gray)',
-  ],
-  [
-    '--color-neutral',
-    'astryx-pagination-item',
-    '--_pagination-current-fill',
-    'var(--color-neutral)',
-  ],
-  [
-    '--color-neutral',
-    'astryx-pagination-item',
-    '--_pagination-current-text',
-    'var(--color-text-primary)',
   ],
 ];
 
@@ -1023,8 +1009,7 @@ function blockWrites(block: unknown, name: string): boolean {
  * The copy rules for the tokens a rule source writes: in its tokens, or on
  * the copy's own target. The root theme and each adaptation rule add their
  * own, so a token written only under a condition is copied under that
- * condition. They come before the source's component rules, so a theme's own
- * rule on the same target wins.
+ * condition.
  */
 function targetTokenCopyRules(source: ThemeRuleSource): string[] {
   const byTarget = new Map<string, string[]>();
@@ -2650,16 +2635,6 @@ function overlappingRuleBlocks(
 }
 
 /**
- * A media surface collapses the accent to its on-color, which the current
- * Pagination page's default on-accent text would then sit on. Each surface
- * gives the current page the neutral pair instead.
- */
-const MEDIA_SURFACE_COPIES: ReadonlyArray<[string, string]> = [
-  ['--_pagination-current-fill', 'var(--color-neutral)'],
-  ['--_pagination-current-text', 'var(--color-text-primary)'],
-];
-
-/**
  * Generate CSS for on-media token and component overrides.
  *
  * Emitted in an unbounded @scope (no `to` limit) so the rules can reach
@@ -2733,7 +2708,6 @@ export function generateOnMediaCSS(
     const own: [string, string][] = [
       ...Object.entries(onMedia.tokens),
       ...statusRoleDefaults,
-      ...MEDIA_SURFACE_COPIES,
     ];
     const replayed = withRootAliases(
       withoutDeclarationCycles(
@@ -3155,9 +3129,11 @@ export function generateOnMediaCSS(
 
   const blocks: string[] = [];
   if (rootCopies.length > 0) {
-    // Not bounded at a nested Theme: a nested Theme that sets none of these
-    // tokens keeps reading this theme's.
-    blocks.push(`@scope (${scopeSelector}) {\n${rootCopies.join('\n\n')}\n}`);
+    // Bounded at a Theme that sets colors, which reads its own. A nested Theme
+    // that sets none reads this theme's colors, so the copies reach into it.
+    blocks.push(
+      `@scope (${scopeSelector}) to (${themeColorsSelector()}) {\n${rootCopies.join('\n\n')}\n}`,
+    );
   }
   if (parts.length > 0) {
     const inner = parts.join('\n\n');

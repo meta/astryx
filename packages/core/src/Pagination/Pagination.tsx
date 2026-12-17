@@ -288,13 +288,8 @@ const styles = stylex.create({
     cursor: 'default',
     opacity: 0.5,
   },
-  // The fill is the current page's cue, so by default it takes the accent
-  // pair, which reaches 3:1 against the page and keeps its number readable
-  // (WCAG 1.4.11). A theme that writes --color-neutral keeps its neutral fill
-  // and primary text: the theme pipeline sets both variables.
   activePage: {
-    backgroundColor: `var(--_pagination-current-fill, ${colorVars['--color-accent']})`,
-    color: `var(--_pagination-current-text, ${colorVars['--color-on-accent']})`,
+    backgroundColor: colorVars['--color-neutral'],
     fontWeight: fontWeightVars['--font-weight-medium'],
   },
   inputGroup: {

@@ -221,22 +221,6 @@ export const docs = {
       {className: 'astryx-pagination-input-label', visualProps: ['size']},
       {className: 'astryx-pagination-input-total', visualProps: ['size']},
     ],
-    vars: [
-      {
-        name: '--_pagination-current-fill',
-        description:
-          "The current page's fill; set to --color-neutral where a theme writes that token, in its tokens or on the pagination-item target",
-        default: 'var(--color-accent)',
-        private: true,
-      },
-      {
-        name: '--_pagination-current-text',
-        description:
-          "The current page's text color; set to --color-text-primary where a theme writes --color-neutral, in its tokens or on the pagination-item target",
-        default: 'var(--color-on-accent)',
-        private: true,
-      },
-    ],
   },
   playground: {
     defaults: {
@@ -406,22 +390,6 @@ export const docsZh = {
       {className: 'astryx-pagination-dot', visualProps: ['size'], states: ['active']},
       {className: 'astryx-pagination-input-label', visualProps: ['size']},
       {className: 'astryx-pagination-input-total', visualProps: ['size']},
-    ],
-    vars: [
-      {
-        name: '--_pagination-current-fill',
-        description:
-          '当前页的填充色；主题在 tokens 中或 pagination-item 目标上写入 --color-neutral 时设为该 token',
-        default: 'var(--color-accent)',
-        private: true,
-      },
-      {
-        name: '--_pagination-current-text',
-        description:
-          '当前页的文字颜色；主题在 tokens 中或 pagination-item 目标上写入 --color-neutral 时设为 --color-text-primary',
-        default: 'var(--color-on-accent)',
-        private: true,
-      },
     ],
   },
   usage: {
