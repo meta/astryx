@@ -288,8 +288,11 @@ const styles = stylex.create({
     cursor: 'default',
     opacity: 0.5,
   },
+  // The fill is the current page's cue, so it takes the accent pair, which
+  // reaches 3:1 against the page and keeps its number readable (WCAG 1.4.11).
   activePage: {
-    backgroundColor: colorVars['--color-neutral'],
+    backgroundColor: colorVars['--color-accent'],
+    color: colorVars['--color-on-accent'],
     fontWeight: fontWeightVars['--font-weight-medium'],
   },
   inputGroup: {

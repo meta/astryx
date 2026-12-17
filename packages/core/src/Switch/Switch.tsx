@@ -536,8 +536,13 @@ const styles = stylex.create({
         focusVars['--focus-outline-offset'],
     },
   },
-  // State-dependent colors with ancestor hover behavior
+  // State-dependent colors with ancestor hover behavior. The off track is the
+  // control's only shape, so by default it takes the control-edge role, which
+  // reaches 3:1 against the page and the thumb in Core's defaults (WCAG
+  // 1.4.11). A theme still sets the off fill through --color-background-gray
+  // on the switch target, because its layer wins over this one.
   trackOff: {
+    '--color-background-gray': colorVars['--color-border-control'],
     backgroundColor: {
       default: colorVars['--color-background-gray'],
       // Off = empty (Canvas) track; on = Highlight track, so the two states
