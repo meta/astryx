@@ -2703,7 +2703,7 @@
         "narrow"
       ],
       "gaps": [
-        "The default draws the Astryx field and calendar (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`). The OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks; it comes from the native platform (the controls capability: iOS UIDatePicker’s compact pill, Android’s Material date picker), and without it (Jest, the web, an app without the native code) `native` and `adaptive-native` open the Astryx bottom-sheet calendar, the popover on a fine pointer.",
+        "The default draws the Astryx field and calendar (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`). The OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks; it comes from the native platform (iOS UIDatePicker’s compact pill, Android’s Material date picker), and without it (Jest, the web, an app without the native code) `native` and `adaptive-native` open the Astryx bottom-sheet calendar, the popover on a fine pointer.",
         "iOS native: the system pill shows the system’s date style, not `format`; an empty field shows a pill drawn like it that opens the full picker in the native sheet (UIDatePicker cannot be empty); `pickerStyle` (a library prop) picks compact, inline or wheels. Android native: Material 3 colours, not the Astryx accent.",
         "`calendar` (core main) decides the presentation only: a non-Gregorian calendar never uses the native picker, but the Astryx calendar still draws Gregorian months. Inside an InputGroup the field is always the Astryx field.",
         "dateConstraints and changeAction are web-only (a predicate and a promise-returning action are not portable callbacks); format keeps its named values (the formatter function arm is not offered).",
@@ -4616,7 +4616,7 @@
         "Video items are not played: React Native ships no video view, so a video shows a play mark and its alt text in a frame and hasAutoPlay has nothing to start.",
         "The backdrop is opaque black: core blurs the page under a translucent overlay, which React Native cannot draw.",
         "On iOS in light mode the status bar keeps its dark content over the black backdrop (React Native’s Modal does not take a status-bar style), so the time and battery are hard to read while the viewer is open.",
-        "hasZoom differs by platform. iOS: ScrollView pinch zoom, with no double-tap zoom. Android: the native zoom pager (pinch, double tap, pan while zoomed, swipe between items), from the controls capability; without it Android does not zoom.",
+        "hasZoom differs by platform. iOS: ScrollView pinch zoom, with no double-tap zoom. Android: the native platform’s zoom pager (pinch, double tap, pan while zoomed, swipe between items); without the native platform (Jest, the web) Android does not zoom.",
         "media takes an array only: core also takes a single object, which the generated contract cannot express (typeOverrides).",
         "iOS has no swipe between gallery items (Android swipes with hasZoom); Previous and Next are the navigation on both."
       ],

@@ -62,8 +62,9 @@ const ACCESSIBILITY_INFO_ALLOWED = ['internal/a11y.ts'];
 // …and the safe-area compatibility entry, which re-exports the platform's SafeAreaView under react-native-safe-area-context's name.
 const SAFE_AREA_VIEW_ALLOWED = ['index.ts', 'safe-area-context/index.tsx'];
 // The app's own maxFontSizeMultiplier (never one of the library's): Text takes it as a prop or from SurroundingText, passes it
-// on and keeps the Android line height to it (theme/typography.ts lineHeightForMaxFontScale). Only these files name it.
-const MAX_FONT_SIZE_MULTIPLIER_ALLOWED = ['Text/Text.tsx', 'Text/Text.additions.ts', 'Text/Text.contract.ts', 'internal/surroundingText.tsx'];
+// on and keeps the Android line height to it (theme/typography.ts lineHeightForMaxFontScale). Only these files name it
+// (Text's doc lists the prop).
+const MAX_FONT_SIZE_MULTIPLIER_ALLOWED = ['Text/Text.tsx', 'Text/Text.additions.ts', 'Text/Text.contract.ts', 'Text/Text.doc.mjs', 'internal/surroundingText.tsx'];
 
 const TEXT_RULES = [
   ['literal colour', /#[0-9a-fA-F]{3,4}\b|#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{8}\b|\b(?:rgba?|hsla?)\s*\(/],

@@ -106,7 +106,7 @@ export const examples = defineExamples<LightboxProps>({
     },
     {
       kind: 'missing',
-      text: 'hasZoom differs by platform. iOS: ScrollView pinch zoom, with no double-tap zoom. Android: the native zoom pager (pinch, double tap, pan while zoomed, swipe between items), from the controls capability; without it Android does not zoom.',
+      text: 'hasZoom differs by platform. iOS: ScrollView pinch zoom, with no double-tap zoom. Android: the native platform’s zoom pager (pinch, double tap, pan while zoomed, swipe between items); without the native platform (Jest, the web) Android does not zoom.',
     },
     {
       kind: 'missing',

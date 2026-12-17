@@ -359,7 +359,7 @@ export const examples = defineExamples<AppHeaderProps>({
         '<ChromeScrollProvider source={scroll}>',
         '  <Animated.FlatList {...scroll.scrollProps} contentContainerStyle={{paddingTop: clear}} … />',
         '  <AppHeader title="Library" titleDisplayMode="large" endContent={buttons} collapseWith={scroll} onHeightChange={setClear} />',
-        '  <TabBar label="Tabs" items={tabs} selectedKey={tab} onSelect={setTab} minimize="onScrollDown" />',
+        '  <TabBar label="Tabs" value={tab} onChange={setTab} minimize="onScrollDown">{tabs}</TabBar>',
         '</ChromeScrollProvider>',
       ].join('\n'),
       render: props => <Screen {...props} withTabBar />,
