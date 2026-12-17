@@ -65,7 +65,7 @@ import {loadComponentDoc} from './component-loader.mjs';
 import {readPackageTsconfig} from './package-tsconfig.mjs';
 import {
   resolveProjectTypeScript,
-  TYPESCRIPT_FIX,
+  typescriptFix,
   unusableTypeScriptReason,
 } from './project-typescript.mjs';
 import {keepSourceFiles} from './source-file-cache.mjs';
@@ -213,8 +213,15 @@ const outside = (name, code) =>
       : 'declared outside the package, not compared';
 const HOOK_NAME = /^use[A-Z0-9]/;
 
-/** The line both surfaces print when the compiler is missing. */
-export const TYPESCRIPT_MISSING_REASON = `TypeScript is not installed in this project, so documented props were not compared with the code. ${TYPESCRIPT_FIX}`;
+/**
+ * The line both surfaces print when the compiler is missing, naming the
+ * install step with the project's package manager.
+ * @param {string} [dir]
+ * @returns {string}
+ */
+export function typescriptMissingReason(dir) {
+  return `TypeScript is not installed in this project, so documented props were not compared with the code. ${typescriptFix(dir)}`;
+}
 
 /**
  * @template T
@@ -1922,6 +1929,7 @@ function hasUnresolvedPart(ts, checker, type, depth, seen) {
  */
 export function comparePropTables(tables, options) {
   const {packageDir, resolveFrom, callbacks = false} = options;
+  const projectDir = resolveFrom.find(Boolean) || packageDir;
   const compiler = resolveProjectTypeScript(resolveFrom);
   if (!compiler?.ts) {
     return {
@@ -1930,8 +1938,9 @@ export function comparePropTables(tables, options) {
         ? unusableTypeScriptReason(
             compiler.version,
             'documented props were not compared with the code',
+            {dir: projectDir},
           )
-        : TYPESCRIPT_MISSING_REASON,
+        : typescriptMissingReason(projectDir),
       components: 0,
       typesCompared: 0,
       findings: [],
@@ -2038,7 +2047,7 @@ export function comparePropTables(tables, options) {
   const callbackFindings = [];
   /** @type {PropDriftTypesNotCompared[]} */
   const typesNotCompared = [];
-  const typesSkipped = typeTextTooOld(ts);
+  const typesSkipped = typeTextTooOld(ts, projectDir);
   for (const table of tables) {
     /** @type {ReturnType<typeof readCodeProps> | null} */
     let read = null;
