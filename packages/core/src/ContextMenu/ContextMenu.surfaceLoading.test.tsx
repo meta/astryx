@@ -224,6 +224,52 @@ describe('ContextMenu surface loading', () => {
     }
   });
 
+  it('hands the next right-click to the browser, on this trigger and on another, after a load that a mouse entry started fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      failNext = true;
+      const {ContextMenu} = await import('./ContextMenu');
+      render(
+        <>
+          <ContextMenu items={[{label: 'Edit'}]}>
+            <div>First trigger</div>
+          </ContextMenu>
+          <ContextMenu items={[{label: 'Edit'}]}>
+            <div>Second trigger</div>
+          </ContextMenu>
+        </>,
+      );
+      const first = screen.getByText('First trigger');
+      const second = screen.getByText('Second trigger');
+
+      fireEvent.pointerEnter(first, {pointerType: 'mouse'});
+      await loadsReach(1);
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+
+      // The browser keeps its menu on the trigger that started the load...
+      failNext = true;
+      expect(fireEvent.contextMenu(first, {clientX: 40, clientY: 20})).toBe(
+        true,
+      );
+      await loadsReach(2);
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+      // ...and on every other trigger on the page.
+      failNext = true;
+      expect(fireEvent.contextMenu(second, {clientX: 40, clientY: 20})).toBe(
+        true,
+      );
+      await loadsReach(3);
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+      expect(screen.queryByRole('menu', {hidden: true})).toBeNull();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('hands every right-click to the browser after a failed load, each asking for the menu again, until a load succeeds', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {

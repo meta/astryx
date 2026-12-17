@@ -71,7 +71,11 @@ import type {
   DropdownMenuSection,
 } from '../DropdownMenu/DropdownMenu';
 import {mergeProps} from '../utils/mergeProps';
-import {contextMenuSurface} from './lazyContextMenuSurface';
+import {
+  contextMenuSurface,
+  loadContextMenuSurface,
+  useContextMenuSurfaceFailed,
+} from './lazyContextMenuSurface';
 import type {ContextMenuSurfaceHandle} from './ContextMenuSurface';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -311,8 +315,11 @@ export function ContextMenu({
   // browser's own (its menu, or the iOS callout) and asks for the menu again;
   // a load that succeeds hands the next one back to the menu. A browser's
   // native `import()` keeps a failed module, so recovery takes a loader that
-  // fetches again.
-  const [isMenuUnavailable, setIsMenuUnavailable] = useState(false);
+  // fetches again. A failed menu load holds for every trigger on the page,
+  // whichever trigger's intent started it.
+  const hasSurfaceLoadFailed = useContextMenuSurfaceFailed();
+  const [isSheetUnavailable, setIsSheetUnavailable] = useState(false);
+  const isMenuUnavailable = hasSurfaceLoadFailed || isSheetUnavailable;
   // A long press the browser took. Its lift ends the hand-off.
   const isHandedPressHeldRef = useRef(false);
   // An open from the trigger moves focus into the menu once it shows: a frame
@@ -405,13 +412,12 @@ export function ContextMenu({
       return;
     }
     isShowHeldRef.current = true;
-    void contextMenuSurface.tryLoad().then(isLoaded => {
+    void loadContextMenuSurface().then(isLoaded => {
       if (!isShowHeldRef.current) {
         return;
       }
       isShowHeldRef.current = false;
       if (!isLoaded) {
-        setIsMenuUnavailable(true);
         return;
       }
       if (triggerRef.current?.isConnected) {
@@ -460,13 +466,13 @@ export function ContextMenu({
   }, [isOpen, closeMenu, usesBottomSheet]);
 
   // Asks for the menu after a failed load. Only a load that succeeds hands
-  // the next press back to the menu.
+  // the next press back to the menu. The sheet asks for itself at its next
+  // open.
   const retryMenu = useCallback(() => {
-    void contextMenuSurface.tryLoad().then(isLoaded => {
-      if (isLoaded) {
-        setIsMenuUnavailable(false);
-      }
-    });
+    setIsSheetUnavailable(false);
+    if (!contextMenuSurface.loaded()) {
+      void loadContextMenuSurface();
+    }
   }, []);
 
   // The trigger's first intent starts the menu's load, so a later open
@@ -474,7 +480,7 @@ export function ContextMenu({
   // asks again (retryMenu), once per press.
   const preloadSurface = () => {
     if (!isDisabled && !isMenuUnavailable && !contextMenuSurface.loaded()) {
-      void contextMenuSurface.tryLoad();
+      void loadContextMenuSurface();
     }
   };
 
@@ -744,7 +750,7 @@ export function ContextMenu({
         <SheetForContent
           isOpen={isOpen}
           onOpenChange={updateOpenState}
-          onLoadFailure={() => setIsMenuUnavailable(true)}
+          onLoadFailure={() => setIsSheetUnavailable(true)}
           label={sheetLabel}>
           {surface}
         </SheetForContent>
