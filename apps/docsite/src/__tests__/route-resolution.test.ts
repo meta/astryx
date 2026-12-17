@@ -205,7 +205,7 @@ describe('route resolution', () => {
         block =>
           block.type === 'prose' &&
           block.text?.includes(
-            '[Keep product series consistent](/docs/visualization-layout-and-interactions?tab=guidelines#keep-product-series-consistent)',
+            '[Keep product series consistent](/docs/visualization-layout-and-interactions?tab=guidelines#data-content-data-series)',
           ),
       ),
     ).toBe(true);

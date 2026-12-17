@@ -329,7 +329,7 @@ const VISUALIZATION_GUIDE_HREFS = new Map(
     'Recharts, D3, and Vega-Lite':
       '/docs/visualization-layout-and-interactions?tab=implementation#recharts-d3-and-vega-lite',
     'Keep product series consistent':
-      '/docs/visualization-layout-and-interactions?tab=guidelines#keep-product-series-consistent',
+      '/docs/visualization-layout-and-interactions?tab=guidelines#data-content-data-series',
     'Streaming line chart':
       '/docs/visualization-layout-and-interactions?tab=guidelines#states-live-and-updating-data',
     'assign colors that stay consistent':
