@@ -318,7 +318,7 @@ export const docsZh = {
       {
         name: 'Scroll buttons',
         required: false,
-        description: '标签条溢出时显示的起始和末尾箭头，仅适用于支持悬停的指针。',
+        description: '标签条溢出时显示的起始和末尾箭头，适用于所有设备。',
       },
       {
         name: 'TabMenu',
