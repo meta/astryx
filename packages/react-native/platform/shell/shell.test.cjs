@@ -342,6 +342,54 @@ test('iOS: the template project with the manifest, the launch keys, the fonts, t
   assert.doesNotMatch(launch, /<label\b|<imageView\b|<button\b|\btext="|Powered by|Sample RN Astryx|HelloWorld/);
 });
 
+/** The decoded shell script of the generated app target's "Bundle React Native code and images" phase. */
+function bundlePhaseScript(ios) {
+  const parsed = parsePbxproj(text(ios, 'ArtifactRnAstryx.xcodeproj/project.pbxproj'));
+  const phases = Object.values(parsed.objects).filter(object => object.isa === 'PBXShellScriptBuildPhase' && object.name === 'Bundle React Native code and images');
+  assert.equal(phases.length, 1);
+  assert.equal(phases[0].shellPath, '/bin/sh');
+  return phases[0].shellScript;
+}
+
+test('iOS Static Hermes: the bundle phase runs the package\'s xcode.sh through bash when the file is there, with no executable-bit test', async () => {
+  const {ios} = await shell.generate(fixture());
+  const script = bundlePhaseScript(ios);
+  assert.ok(script.includes('STATIC_HERMES_XCODE="$PROJECT_DIR/../node_modules/@astryxdesign/react-native/platform/scripts/hermes/static-hermes/xcode.sh"\n'), script);
+  assert.ok(script.includes('if [ -f "$STATIC_HERMES_XCODE" ]; then\n'), script);
+  assert.ok(script.includes(`  /bin/bash -c '. "$1" "" && exec /bin/bash "$2"' with-environment "$WITH_ENVIRONMENT" "$STATIC_HERMES_XCODE"\n`), script);
+  // Without the script, React Native's own line, unchanged.
+  assert.ok(script.includes('else\n  /bin/sh -c "\\"$WITH_ENVIRONMENT\\" \\"$REACT_NATIVE_XCODE\\""\nfi\n'), script);
+  assert.doesNotMatch(script, /\[ -x /, 'no test of the executable bit');
+});
+
+test('iOS Static Hermes: the generated bundle phase runs a non-executable xcode.sh (with the environment React Native\'s with-environment.sh sets up), and React Native\'s script without it', {skip: process.platform === 'win32' && 'POSIX shells'}, async () => {
+  const root = fixture();
+  const {ios} = await shell.generate(root);
+  const script = bundlePhaseScript(ios);
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-bundle-phase-'));
+  const reactNative = path.join(work, 'react-native');
+  const log = path.join(work, 'log');
+  fs.mkdirSync(path.join(reactNative, 'scripts/xcode'), {recursive: true});
+  // React Native 0.88's with-environment.sh: sets up the node binary, then execs its argument when given one.
+  fs.writeFileSync(path.join(reactNative, 'scripts/xcode/with-environment.sh'), '#!/bin/bash\nexport NODE_BINARY=/fake/node\nif [ -n "$1" ]; then\n  "$1"\nfi\n', {mode: 0o755});
+  fs.writeFileSync(path.join(reactNative, 'scripts/react-native-xcode.sh'), `#!/bin/bash\necho "react-native-xcode NODE_BINARY=$NODE_BINARY" >> "${log}"\n`, {mode: 0o755});
+  const xcode = path.join(root, 'node_modules/@astryxdesign/react-native/platform/scripts/hermes/static-hermes/xcode.sh');
+  fs.mkdirSync(path.dirname(xcode), {recursive: true});
+  // As a package manager that drops the executable bit packs it: 0644.
+  fs.writeFileSync(xcode, `#!/bin/bash\necho "static-hermes NODE_BINARY=$NODE_BINARY ENTRY_FILE=$ENTRY_FILE" >> "${log}"\n`, {mode: 0o644});
+  fs.chmodSync(xcode, 0o644);
+  // The phase runs in the app's ios/ project folder (PROJECT_DIR), which names the package through ../node_modules.
+  fs.mkdirSync(path.join(root, 'ios'), {recursive: true});
+  const env = {PATH: process.env.PATH, HOME: process.env.HOME, REACT_NATIVE_PATH: reactNative, PROJECT_DIR: path.join(root, 'ios'), DERIVED_FILE_DIR: path.join(work, 'derived'), ARCHS: 'arm64'};
+  execFileSync('/bin/sh', ['-c', script], {env, stdio: 'pipe'});
+  assert.equal(fs.readFileSync(log, 'utf8'), 'static-hermes NODE_BINARY=/fake/node ENTRY_FILE=.astryx/entry.js\n');
+  assert.equal(fs.readFileSync(path.join(work, 'derived/AstryxStaticHermes-arm64.LinkFileList'), 'utf8'), '', 'the link list is emptied first');
+  fs.rmSync(xcode);
+  fs.rmSync(log);
+  execFileSync('/bin/sh', ['-c', script], {env, stdio: 'pipe'});
+  assert.equal(fs.readFileSync(log, 'utf8'), 'react-native-xcode NODE_BINARY=/fake/node\n');
+});
+
 test('iOS launch screen: the default is the storyboard (UILaunchStoryboardName, no UILaunchScreen); ios.launchScreen writes the UILaunchScreen dictionary instead — the colour set, the optional image set — and both sets must be among the app\'s own', async () => {
   // Default: the storyboard, and never both keys (UILaunchStoryboardName would win and a colour set would be ignored).
   const {ios: byDefault} = await shell.generate(fixture());

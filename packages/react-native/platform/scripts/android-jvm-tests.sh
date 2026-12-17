@@ -18,7 +18,7 @@ cd "$(dirname "$0")/../.." || exit 2
 # The repository's example app (the folder the root `.doc-app` file names) hosts the tests.
 app=../../$(head -n1 ../../.doc-app 2>/dev/null)
 [ -f ../../.doc-app ] || { echo "android-jvm-tests: no example app in this checkout (.doc-app)"; exit 2; }
-if [ ! -x "$app/android/gradlew" ]; then
+if [ ! -f "$app/android/gradlew" ]; then
   node platform/shell/cli.js --platform android --app "$app" || { echo "android-jvm-tests: FAIL (generating the Android shell failed)"; exit 1; }
 fi
 # The module's Gradle project name is React Native autolinking's: the package name without its @, / as _. The results
@@ -31,7 +31,7 @@ results=$app/node_modules/$pkg/platform/android/build/test-results/testDebugUnit
 rm -rf "$results"
 rc=0
 # shellcheck disable=SC2086  # ASTRYX_GRADLE_ARGS is a list of Gradle arguments
-(cd "$app/android" && ./gradlew --no-daemon --no-build-cache --console=plain -Pkotlin.compiler.execution.strategy=in-process ${ASTRYX_GRADLE_ARGS:-} ":$mod:testDebugUnitTest") || rc=$?
+(cd "$app/android" && sh ./gradlew --no-daemon --no-build-cache --console=plain -Pkotlin.compiler.execution.strategy=in-process ${ASTRYX_GRADLE_ARGS:-} ":$mod:testDebugUnitTest") || rc=$?
 python3 - "$results" <<'PY' || exit $?
 import os, sys, xml.etree.ElementTree as ET
 root = sys.argv[1]

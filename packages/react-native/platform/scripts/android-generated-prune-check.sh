@@ -13,7 +13,7 @@ cd "$(dirname "$0")/../.." || exit 2
 # The repository's example app (the folder the root `.doc-app` file names) is the app checked.
 app=../../$(head -n1 ../../.doc-app 2>/dev/null)
 [ -f ../../.doc-app ] || { echo "android-generated-prune-check: no example app in this checkout (.doc-app)"; exit 2; }
-if [ ! -x "$app/android/gradlew" ]; then
+if [ ! -f "$app/android/gradlew" ]; then
   node platform/shell/cli.js --platform android --app "$app" || { echo "android-generated-prune-check: FAIL (generating the Android shell failed)"; exit 1; }
 fi
 pkg=$(node -p 'require("./package.json").name')
@@ -22,7 +22,7 @@ generated=$app/node_modules/$pkg/platform/android/build/generated/astryx
 stale=$generated/java/org/astryx/stale/AstryxCapabilityRegistrations.java
 gradle() {
   # shellcheck disable=SC2086  # ASTRYX_GRADLE_ARGS is a list of Gradle arguments
-  (cd "$app/android" && ./gradlew --no-daemon --console=plain -Pkotlin.compiler.execution.strategy=in-process ${ASTRYX_GRADLE_ARGS:-} ":$mod:generateAstryxCapabilities" "$@")
+  (cd "$app/android" && sh ./gradlew --no-daemon --console=plain -Pkotlin.compiler.execution.strategy=in-process ${ASTRYX_GRADLE_ARGS:-} ":$mod:generateAstryxCapabilities" "$@")
 }
 fail=0
 # Warm: the task has run and is up to date, as in a reused build directory.

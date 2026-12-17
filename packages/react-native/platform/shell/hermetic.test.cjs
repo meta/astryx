@@ -140,7 +140,7 @@ test('Android: the Gradle Release build and the export script get the applicatio
   assert.deepEqual(hermetic.androidArgs(resolved, {verify: true}), ['--app-dir', resolved.appRoot, '--name', 'proto_android_1', '--application-id', 'org.example.starter', '--out', '/tmp/x/proto_android_1', '--version-code', '5', '--verify']);
 });
 
-test('Android: without the platform\'s export script the export says so; with it, gradle then the script run (stubbed)', async () => {
+test('Android: without the platform\'s export script the export says so; with it, gradle (through sh) then the script (through bash) run (stubbed)', async () => {
   const app = fixture();
   if (!fs.existsSync(hermetic.ANDROID_SCRIPT)) {
     await assert.rejects(hermetic.exportAndroid({appRoot: app, name: 'p_1', out: path.join(app, 'p_1'), spawn: () => ({status: 0})}), /no hermetic Android export/);
@@ -150,7 +150,9 @@ test('Android: without the platform\'s export script the export says so; with it
   const result = await hermetic.exportAndroid({appRoot: app, name: 'p_1', out: path.join(app, 'p_1'), spawn: (command, args) => (calls.push([command, args]), {status: 0})});
   assert.equal(result.status, 0);
   assert.equal(result.shell, 'written');
-  assert.ok(calls[0][0].endsWith(path.join('android', 'gradlew')));
+  // The Gradle wrapper runs through sh, so a wrapper without its executable bit still builds.
+  assert.equal(calls[0][0], 'sh');
+  assert.ok(calls[0][1][0].endsWith(path.join('android', 'gradlew')));
   assert.deepEqual(calls[1].slice(0, 1), ['bash']);
   assert.equal(calls[1][1][0], hermetic.ANDROID_SCRIPT);
 });

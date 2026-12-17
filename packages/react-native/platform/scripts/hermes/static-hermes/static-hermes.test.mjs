@@ -321,6 +321,27 @@ test('build: an unsplittable bundle (no source map sections) falls back the same
   assert.ok(!fs.existsSync(path.join(app, RECORD)));
 });
 
+test('xcode.sh: runs from copies that lost their executable bits (itself and React Native\'s script through bash, unit.mjs through node)', {skip: process.platform === 'win32' && 'POSIX shells'}, t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-xcode-sh-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const log = path.join(dir, 'log');
+  const scripts = path.join(dir, 'static-hermes');
+  fs.mkdirSync(scripts);
+  fs.copyFileSync(path.join(HERE, 'xcode.sh'), path.join(scripts, 'xcode.sh'));
+  // unit.mjs as a stand-in the node binary reads: "prepare" decides off, so nothing else runs.
+  fs.writeFileSync(path.join(scripts, 'unit.mjs'), '');
+  const node = path.join(dir, 'node');
+  fs.writeFileSync(node, `#!/bin/sh\necho "node $(basename "$1") $2" >> "${log}"\necho "off test"\n`, {mode: 0o755});
+  const reactNative = path.join(dir, 'rn');
+  fs.mkdirSync(path.join(reactNative, 'scripts'), {recursive: true});
+  fs.writeFileSync(path.join(reactNative, 'scripts/react-native-xcode.sh'), `echo "react-native-xcode $*" >> "${log}"\n`);
+  for (const file of [path.join(scripts, 'xcode.sh'), path.join(scripts, 'unit.mjs'), path.join(reactNative, 'scripts/react-native-xcode.sh')]) fs.chmodSync(file, 0o644);
+  const run = spawnSync('bash', [path.join(scripts, 'xcode.sh'), 'one'], {env: {PATH: process.env.PATH, NODE_BINARY: node, REACT_NATIVE_PATH: reactNative}, encoding: 'utf8'});
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /^Static Hermes: off test$/m);
+  assert.equal(fs.readFileSync(log, 'utf8'), 'node unit.mjs prepare\nreact-native-xcode one\n');
+});
+
 test('build and prepare do nothing to an opted-out or Debug build beyond clearing stale outputs', async t => {
   const {env, whole, app} = fakeBuild(t, {env: {ASTRYX_STATIC_HERMES: '0'}});
   fs.writeFileSync(path.join(app, RECORD), '{}');

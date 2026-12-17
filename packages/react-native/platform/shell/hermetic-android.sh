@@ -182,7 +182,7 @@ gradle.projectsEvaluated {
   }
 }
 EOF
-(cd "$A" && ./gradlew --offline --no-daemon --console=plain --no-configuration-cache --max-workers="$WORKERS" \
+(cd "$A" && sh ./gradlew --offline --no-daemon --console=plain --no-configuration-cache --max-workers="$WORKERS" \
   -I "$WORK/export-info.init.gradle" -PreactNativeArchitectures=arm64-v8a :app:astryxExportInfo \
   > "$WORK/export-info.log" 2>&1) || die "gradle failed ($WORK/export-info.log)"
 grep '^ASTRYXDEP ' "$WORK/export-info.log" | sed 's/^ASTRYXDEP //' | LC_ALL=C sort -u > "$WORK/deps.txt"
@@ -380,7 +380,7 @@ if [[ "$VERIFY" == 1 ]]; then
   V="$WORK/verify/$NAME"
   rm -rf "$WORK/verify"; mkdir -p "$WORK/verify"
   cp -R "$OUT" "$V"
-  (cd "$V" && ./gradlew assembleRelease --no-daemon --console=plain --max-workers="$WORKERS" > "$WORK/verify.log" 2>&1) ||
+  (cd "$V" && sh ./gradlew assembleRelease --no-daemon --console=plain --max-workers="$WORKERS" > "$WORK/verify.log" 2>&1) ||
     die "the export does not build ($WORK/verify.log)"
   APK="$(ls "$V"/app/build/outputs/apk/release/*.apk 2>/dev/null | sed -n 1p || true)"
   [[ -s "$APK" ]] || die "the export built no APK ($WORK/verify.log)"
