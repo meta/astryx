@@ -1,5 +1,5 @@
 {
-  "$comment": "Hand reviews of the sentences the React Native component docs carry word for word from the web component's doc, keyed by component, then the exact sentence. digest: the generator's webTextDigest of the sentence and only the code its where cites (component-docs-contract.mjs citedCode: each statement, prop type or default, object field, JSX attribute or child, array element or export name a token on those lines belongs to, whole; a declaration with a body (a function, a class, an interface, an enum, or a const bound to a function) that runs past the cited lines gives its signature; a comment line gives itself; spacing and trailing commas do not count; cited code that appears more than once in its file also digests its number of copies); a review with no where digests the sentence alone. An edit to other code leaves the review current; cited code that moves keeps it; cited code that changes makes it stale, and so does an edit to one copy of repeated code or a new copy. verdict: 'native' (React Native does it; where names the code line), 'removed' (left out, with the reason) or 'rewritten' (a copy override rewrites it). After you change cited code, read the review again and run node scripts/component-docs.mjs --update-reviewed-digests. Unreviewed web sentences are left out and listed in component-docs-web-text-backlog.json.",
+  "$comment": "Hand reviews of the sentences the React Native component docs carry word for word from the web component's doc, keyed by component, then the exact sentence. digest: the generator's webTextDigest of the sentence and only the code its where cites (component-docs-contract.mjs citedCode: each statement, prop type or default, object field, JSX attribute or child, array element or export name a token on those lines belongs to, whole; a declaration with a body (a function, a class, an interface, an enum, or a const bound to a function, also through forwardRef or memo) that runs past the cited lines gives its signature; any other call, such as a hook's, counts whole; a comment line gives itself; spacing and trailing commas do not count; cited code that appears more than once in its file also digests its number of copies); a review with no where digests the sentence alone. A review stays current while its sentence, the code it cites and the number of copies of that code in its file are unchanged, also when that code moves; an edit to the cited code, or to another copy of it, and an added or removed copy make it stale. verdict: 'native' (React Native does it; where names the code line), 'removed' (left out, with the reason) or 'rewritten' (a copy override rewrites it). After you change cited code, read the review again and run node scripts/component-docs.mjs --update-reviewed-digests. Unreviewed web sentences are left out and listed in component-docs-web-text-backlog.json.",
   "components": {
     "Avatar": {
       "AvatarStatusDot reports its `label` to the avatar, which composes it into the accessible name (e.g. \"Jane Doe, Online\") so screen readers announce the status.": {
@@ -9,7 +9,7 @@
         "where": "src/Avatar/Avatar.tsx:122"
       },
       "Corner content for status indicators.": {
-        "digest": "592fb556",
+        "digest": "ddb465a3",
         "verdict": "native",
         "reason": "status is drawn in the corner slot, sized and placed by the slot context.",
         "where": "src/Avatar/Avatar.tsx:104"
@@ -471,7 +471,7 @@
     },
     "DialogHeader": {
       "Accepts inline content such as a Link; avoid block elements.": {
-        "digest": "d01203f7",
+        "digest": "dbc0feb2",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Dialog/internal/HeaderFrame.tsx:64"
@@ -519,7 +519,7 @@
         "where": "src/Dialog/internal/HeaderFrame.tsx:56"
       },
       "Subtitle below the title.": {
-        "digest": "152e558a",
+        "digest": "00a05db5",
         "verdict": "native",
         "reason": "subtitle.",
         "where": "src/Dialog/internal/HeaderFrame.tsx:64"
@@ -1635,7 +1635,7 @@
         "where": "src/TextInput/TextInput.shared.tsx:202"
       },
       "Automatically focuses the input on mount.": {
-        "digest": "a434895a",
+        "digest": "f68ef4ac",
         "verdict": "native",
         "reason": "hasAutoFocus.",
         "where": "src/TextInput/TextInput.shared.tsx:161"

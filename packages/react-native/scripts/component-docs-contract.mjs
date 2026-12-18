@@ -1211,10 +1211,16 @@ const isCitedUnit = node =>
   ts.isTypeElement(node) ||
   (ts.isArrayLiteralExpression(node.parent) && node.parent.elements.includes(node));
 
+/** `forwardRef` or `memo`, bare or as a member (`React.memo`): a wrapper whose first argument is the component. */
+const isComponentWrapper = callee => {
+  const name = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text : '';
+  return name === 'forwardRef' || name === 'memo';
+};
+
 /**
  * The body of a declaration that has one: a function, a class, an interface, an enum, or a `const` bound to a function
- * (also through a wrapper call such as `forwardRef(…)` or `memo(…)`). For a class, an interface or an enum, its opening
- * brace.
+ * (also through `forwardRef(…)` or `memo(…)`; any other call, such as a hook's, is a value and has no body here). For a
+ * class, an interface or an enum, its opening brace.
  */
 function declarationBody(node) {
   if (ts.isFunctionLike(node) && node.body) return node.body;
@@ -1225,7 +1231,7 @@ function declarationBody(node) {
     let init = node.declarationList.declarations[0].initializer;
     while (init && !ts.isArrowFunction(init) && !ts.isFunctionExpression(init)) {
       if (ts.isParenthesizedExpression(init) || ts.isAsExpression(init) || ts.isSatisfiesExpression(init)) init = init.expression;
-      else if (ts.isCallExpression(init)) init = init.arguments.find(arg => ts.isArrowFunction(arg) || ts.isFunctionExpression(arg) || ts.isCallExpression(arg));
+      else if (ts.isCallExpression(init) && isComponentWrapper(init.expression)) init = init.arguments[0];
       else init = undefined;
     }
     if (init) return init.body;

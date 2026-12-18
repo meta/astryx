@@ -642,6 +642,9 @@ test('the code a review cites: the units on its lines, whole, and no more', () =
   assert.equal(signature('enum E {\n  A,\n}\n'), 'enumE');
   assert.equal(signature('export const F = forwardRef(function F(p: P, ref) {\n  return p;\n});\n'), 'exportconstF=forwardRef(functionF(p:P,ref)');
   assert.equal(signature('const G = memo((p: P) =>\n  p.a,\n);\n'), 'constG=memo((p:P)=>');
+  // Any other call is a value, cited whole: a hook's function argument is not a body.
+  assert.equal(signature('const style = React.useMemo(() => ({\n  color: c,\n}), [c]);\n'), 'conststyle=React.useMemo(()=>({color:c,}),[c]);');
+  assert.equal(signature('const Wrapped = React.memo(\n  function W() {\n    return null;\n  },\n);\n'), 'constWrapped=React.memo(functionW()');
   // A declaration that ends on its cited lines is cited whole.
   assert.equal(signature('function H() { return 1; }\n'), 'functionH(){return1;}');
   // A prop's type, a JSX attribute, an array element (one entry of a style list).
