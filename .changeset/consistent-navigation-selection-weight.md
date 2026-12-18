@@ -2,5 +2,5 @@
 '@astryxdesign/core': patch
 ---
 
-[feat] SideNav, TopNav, and Segmented Control use regular text when unselected and semibold text when selected. Selected SideNav and TopNav drawer labels change from medium to semibold; unselected TopNav bar and Segmented Control labels change from medium to regular. Selected SideNav and TopNav also use the same muted accent fill as selected list rows, replacing the neutral tint. The exported `navItemStyles.selected` style changes with them: font weight from medium to semibold, and the fill to the muted accent, so custom nav items that compose it change too. To keep the old appearance, set the previous weights and `backgroundColor: 'var(--color-neutral)'` on the relevant item states in your theme.
+[feat] Selected SideNav and TopNav drawer links use semibold text (600) instead of medium (500). Unselected TopNav bar links, TopNav bar menu triggers, and unselected Segmented Control labels use regular text (400) instead of medium. Selected TopNav bar links and segments keep their semibold weight. Custom navigation items that compose `navItemStyles.selected` also change from medium to semibold. To keep the previous weights, set `fontWeight: 'var(--font-weight-medium)'` on the affected states in your theme.
 @rubyycheung
