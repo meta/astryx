@@ -167,6 +167,41 @@ test('internalUses flags an @internal import, namespace read, JSX prop or option
   assert.match(tsxProblems[3], /^src\/c\.tsx:7: '@astryxdesign\/react-native' export resetForTesting is @internal \(lib\)/);
   assert.match(tsxProblems[4], /^src\/c\.tsx:8: '@astryxdesign\/react-native' export resetForTesting is @internal \(lib\)/);
   assert.match(tsxProblems[5], /^src\/c\.tsx:9: '@astryxdesign\/react-native\/navigation' export resetForTesting is @internal \(lib\)/);
+  // The remaining namespace forms: destructuring in an assignment, a parameter default and an outer pattern's default;
+  // a namespace in parentheses or behind `as`, `satisfies` or `!`; an indexed access type on `typeof entry`.
+  const namespaceForms = [
+    "import * as rootEntry from '@astryxdesign/react-native';",
+    'let reset3; ({resetForTesting: reset3} = rootEntry);',
+    'const f = ({resetForTesting} = rootEntry) => resetForTesting;',
+    'const {resetForTesting: reset4} = rootEntry as typeof rootEntry;',
+    'const {resetForTesting: reset5} = (rootEntry satisfies object);',
+    'const reset6 = rootEntry!.resetForTesting;',
+    "const reset7 = (rootEntry as typeof rootEntry)['resetForTesting'];",
+    "type Reset2 = (typeof rootEntry)['resetForTesting'];",
+    "const g = ({inner: {x} = {x: 1}} = {inner: undefined}, {['resetForTesting']: reset8} = rootEntry) => reset8;",
+    "const fine2 = ({Button} = rootEntry, {['Button']: b} = rootEntry);",
+    '',
+  ].join('\n');
+  const namespaceProblems = internalUses('src/e.ts', namespaceForms, api);
+  assert.deepEqual(namespaceProblems.map(problem => Number(problem.match(/^src\/e\.ts:(\d+):/)[1])), [2, 3, 4, 5, 6, 7, 8, 9], namespaceProblems.join('\n'));
+  assert.ok(namespaceProblems.every(problem => /'@astryxdesign\/react-native' export resetForTesting is @internal/.test(problem)), namespaceProblems.join('\n'));
+  // The remaining member forms: a computed key, a getter, a setter, a method, a class member, an element access with a
+  // template literal, a computed destructured key and an indexed access type.
+  const memberForms = [
+    "const a = {['bigTitle']: true};",
+    'const b = {get bigTitle() { return true; }};',
+    'const c = {set bigTitle(value: boolean) {}};',
+    'const d = {bigTitle() { return true; }};',
+    'class E { bigTitle = true; }',
+    'const f2 = options[`bigTitle`];',
+    "const {['bigTitle']: g2} = options;",
+    "type H = Options['bigTitle'];",
+    "const fine3 = {[`title`]: 1, get title() { return 'x'; }};",
+    '',
+  ].join('\n');
+  const memberProblems = internalUses('src/f.ts', memberForms, api);
+  assert.deepEqual(memberProblems.map(problem => Number(problem.match(/^src\/f\.ts:(\d+):/)[1])), [1, 2, 3, 4, 5, 6, 7, 8], memberProblems.join('\n'));
+  assert.ok(memberProblems.every(problem => /option bigTitle is @internal \(lib \(HeaderOwn\)\)/.test(problem)), memberProblems.join('\n'));
   // A namespace of a local module is not the package's.
   assert.deepEqual(internalUses('src/d.ts', "import * as local from './local';\nlocal.resetForTesting();\n", api), []);
   const good = "import {Button} from '@astryxdesign/react-native';\nimport {resetForTesting} from './local';\nconst title = 'bigTitle';\nconst options = {title: 'x'};\n";

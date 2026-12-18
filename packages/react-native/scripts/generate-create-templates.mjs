@@ -478,10 +478,17 @@ export function internalApi(roots = internalApiRoots()) {
 }
 
 /**
- * Where a template file uses the library's @internal API (`api`: internalApi()): an import of an @internal name from the
- * package (any entry), a read of one through a namespace import of the package (`entry.name`, `entry['name']`,
- * `const {name} = entry`, `entry.Name` or `typeof entry.name` in a type), or an @internal member named as a property
- * (an object literal's key, a JSX prop, a type member, a property read, a destructured key or a string index).
+ * Where a template file uses the library's @internal API (`api`: internalApi()). The scan is syntactic. It reads these
+ * forms, and no others:
+ * - an @internal export named in an import or an export from the package (any entry);
+ * - an @internal export read through a namespace import of the package: a property read (`entry.name`), an element
+ *   access (`entry['name']`), a key destructured in a declaration, a parameter default or an assignment
+ *   (`{name} = entry`), a qualified type name (`entry.Name`, `typeof entry.name`) or an indexed access type
+ *   (`(typeof entry)['name']`). The namespace may sit in parentheses or behind `as`, `satisfies` or `!`;
+ * - an @internal member named as a key: an object literal's property, shorthand, method or accessor, a class member,
+ *   a type member, a JSX prop, a property read, an element access, a destructured key or an indexed access type.
+ * A name is an identifier, a string literal, or a computed key or index that is a string literal. A name built at
+ * run time is not read.
  */
 export function internalUses(relative, text, api) {
   if (!/\.tsx?$/.test(relative)) return [];
@@ -489,21 +496,45 @@ export function internalUses(relative, text, api) {
   const source = t.createSourceFile(relative, text, t.ScriptTarget.Latest, true, relative.endsWith('.tsx') ? t.ScriptKind.TSX : t.ScriptKind.TS);
   const problems = [];
   const report = (node, what, name, where) => problems.push(`${relative}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${what} ${name} is @internal (${where}); a created app uses the public API only`);
-  const member = node => {
-    if (node && (t.isIdentifier(node) || t.isStringLiteral(node) || t.isNoSubstitutionTemplateLiteral(node)) && api.members.has(node.text)) report(node, 'option', node.text, api.members.get(node.text));
+  // The literal name a key, an index or a literal type spells, or undefined when the name is built at run time.
+  const nameOf = node => {
+    if (!node) return undefined;
+    if (t.isComputedPropertyName(node)) return nameOf(node.expression);
+    if (t.isLiteralTypeNode(node)) return nameOf(node.literal);
+    if (t.isParenthesizedExpression(node)) return nameOf(node.expression);
+    return t.isIdentifier(node) || t.isStringLiteral(node) || t.isNoSubstitutionTemplateLiteral(node) ? node.text : undefined;
   };
-  // The package's entries imported as a namespace (`import * as entry from '@astryxdesign/react-native'`): a property
-  // read on one names an export, so it is checked against the @internal exports as a named import is.
+  const member = node => {
+    const name = nameOf(node);
+    if (name !== undefined && api.members.has(name)) report(node, 'option', name, api.members.get(name));
+  };
+  // The package's entries imported as a namespace (`import * as entry from '@astryxdesign/react-native'`): a name read
+  // on one names an export, so it is checked against the @internal exports as a named import is.
   const namespaces = new Map();
   const isPackage = spec => spec === PACKAGE || spec.startsWith(`${PACKAGE}/`);
   for (const statement of source.statements) {
     const bindings = t.isImportDeclaration(statement) && t.isStringLiteral(statement.moduleSpecifier) && isPackage(statement.moduleSpecifier.text) ? statement.importClause?.namedBindings : undefined;
     if (bindings && t.isNamespaceImport(bindings)) namespaces.set(bindings.name.text, statement.moduleSpecifier.text);
   }
-  const namespaceExport = (target, nameNode) => {
-    if (!t.isIdentifier(target) || !namespaces.has(target.text) || !nameNode || !(t.isIdentifier(nameNode) || t.isStringLiteral(nameNode) || t.isNoSubstitutionTemplateLiteral(nameNode))) return false;
-    if (api.names.has(nameNode.text)) report(nameNode, `'${namespaces.get(target.text)}' export`, nameNode.text, api.names.get(nameNode.text));
-    return true;
+  // The entry a value expression or a type names when it is a namespace import, seen through parentheses, casts and `!`.
+  const namespaceOf = node => {
+    while (node && (t.isParenthesizedExpression(node) || t.isAsExpression(node) || t.isSatisfiesExpression(node) || t.isNonNullExpression(node) || t.isTypeAssertionExpression(node))) node = node.expression;
+    return node && t.isIdentifier(node) ? namespaces.get(node.text) : undefined;
+  };
+  const typeNamespaceOf = node => {
+    while (node && t.isParenthesizedTypeNode(node)) node = node.type;
+    return node && t.isTypeQueryNode(node) && t.isIdentifier(node.exprName) ? namespaces.get(node.exprName.text) : undefined;
+  };
+  // A name read on `entry` (a namespace import) is an export; on anything else it is a member.
+  const read = (entry, nameNode) => {
+    if (entry === undefined) return member(nameNode);
+    const name = nameOf(nameNode);
+    if (name !== undefined && api.names.has(name)) report(nameNode, `'${entry}' export`, name, api.names.get(name));
+  };
+  // The namespace an object literal destructures from, when it is the target of `({name} = entry)`.
+  const assignedFrom = literal => {
+    const parent = literal?.parent;
+    return parent && t.isBinaryExpression(parent) && parent.left === literal && parent.operatorToken.kind === t.SyntaxKind.EqualsToken ? namespaceOf(parent.right) : undefined;
   };
   const visit = node => {
     if ((t.isImportDeclaration(node) || t.isExportDeclaration(node)) && node.moduleSpecifier && t.isStringLiteral(node.moduleSpecifier)) {
@@ -515,23 +546,27 @@ export function internalUses(relative, text, api) {
           if (api.names.has(name)) report(element, `'${spec}' export`, name, api.names.get(name));
         }
       }
-    } else if (t.isPropertyAssignment(node) || t.isShorthandPropertyAssignment(node) || t.isPropertySignature(node) || t.isMethodSignature(node) || t.isMethodDeclaration(node) || t.isPropertyDeclaration(node)) {
+    } else if (t.isPropertyAssignment(node) || t.isShorthandPropertyAssignment(node) || t.isMethodDeclaration(node) || t.isGetAccessorDeclaration(node) || t.isSetAccessorDeclaration(node)) {
+      read(t.isObjectLiteralExpression(node.parent) ? assignedFrom(node.parent) : undefined, node.name);
+    } else if (t.isPropertySignature(node) || t.isMethodSignature(node) || t.isPropertyDeclaration(node)) {
       member(node.name);
     } else if (t.isJsxAttribute(node)) {
       // A JSX prop is an option the element's props type declares, as an object literal's key is.
       if (t.isIdentifier(node.name)) member(node.name);
     } else if (t.isPropertyAccessExpression(node)) {
-      if (!namespaceExport(node.expression, node.name)) member(node.name);
+      read(namespaceOf(node.expression), node.name);
     } else if (t.isElementAccessExpression(node)) {
-      if (!namespaceExport(node.expression, node.argumentExpression)) member(node.argumentExpression);
+      read(namespaceOf(node.expression), node.argumentExpression);
     } else if (t.isBindingElement(node) && t.isObjectBindingPattern(node.parent)) {
-      // A key destructured from a namespace import (`const {name} = entry`) names an export; any other names a member.
-      const declaration = node.parent.parent;
-      const fromNamespace = t.isVariableDeclaration(declaration) && declaration.initializer !== undefined && namespaceExport(declaration.initializer, node.propertyName ?? node.name);
-      if (!fromNamespace) member(node.propertyName ?? node.name);
+      // The pattern's owner: a variable, a parameter or an outer binding element, destructuring its initializer.
+      const owner = node.parent.parent;
+      const entry = (t.isVariableDeclaration(owner) || t.isParameter(owner) || t.isBindingElement(owner)) && owner.initializer ? namespaceOf(owner.initializer) : undefined;
+      read(entry, node.propertyName ?? node.name);
     } else if (t.isQualifiedName(node)) {
       // A type read through a namespace import (`entry.Name`, `typeof entry.name`).
-      namespaceExport(node.left, node.right);
+      if (t.isIdentifier(node.left) && namespaces.has(node.left.text)) read(namespaces.get(node.left.text), node.right);
+    } else if (t.isIndexedAccessTypeNode(node)) {
+      read(typeNamespaceOf(node.objectType), node.indexType);
     }
     t.forEachChild(node, visit);
   };
