@@ -20,7 +20,7 @@ BOOL AstryxReportStaleScrollOffset(UIView *view, CGPoint shadowOffset)
   CGPoint drawn = scrollView.contentOffset;
   if (std::fabs(drawn.x - shadowOffset.x) <= 0.5 && std::fabs(drawn.y - shadowOffset.y) <= 0.5) return NO;
   // The scroll view's own delegate entry: React Native writes the offset to its state there (only when it differs) and
-  // sends onScroll. Other delegates of the scroll view are not called.
+  // sends onScroll when its scrollEventThrottle allows. Other delegates of the scroll view are not called.
   if (![component respondsToSelector:@selector(scrollViewDidScroll:)]) return NO;
   [(id<UIScrollViewDelegate>)component scrollViewDidScroll:scrollView];
   return YES;
@@ -33,15 +33,27 @@ struct AstryxTransactionIdentity {
   MountingTransaction::Number number;
 };
 
-/** The scroll view component with `tag` in `window`, else in another window of its scene (a sheet's own window). */
-static UIView *AstryxScrollComponentWithTag(UIWindow *window, NSInteger tag)
+/**
+ * The scroll view component the transaction inserted: the tag and the very props object the mounting manager gave it,
+ * so a scroll view of another runtime (tags repeat across runtimes) never matches. Searched in `window`, then in the
+ * other windows of its scene (a sheet's or a project's own window), past any view that has the tag but not the props.
+ */
+static UIView *AstryxInsertedScrollComponent(UIWindow *window, NSInteger tag, const Props *props)
 {
-  UIView *view = [window viewWithTag:tag];
-  if ([view isKindOfClass:RCTScrollViewComponentView.class]) return view;
+  auto matches = [&](UIView *view) {
+    return view.tag == tag && [view isKindOfClass:RCTScrollViewComponentView.class] &&
+        ((RCTScrollViewComponentView *)view).props.get() == props;
+  };
+  UIView *quick = [window viewWithTag:tag];
+  if (quick != nil && matches(quick)) return quick;
+  NSMutableArray<UIView *> *queue = [NSMutableArray arrayWithObject:window];
   for (UIWindow *other in window.windowScene.windows) {
-    if (other == window) continue;
-    view = [other viewWithTag:tag];
-    if ([view isKindOfClass:RCTScrollViewComponentView.class]) return view;
+    if (other != window) [queue addObject:other];
+  }
+  for (NSUInteger index = 0; index < queue.count; index++) {
+    UIView *view = queue[index];
+    if (matches(view)) return view;
+    [queue addObjectsFromArray:view.subviews];
   }
   return nil;
 }
@@ -64,7 +76,8 @@ NSInteger AstryxReportStaleInsertedScrollOffsets(const MountingTransaction &tran
     if (child.componentName == nullptr || std::strcmp(child.componentName, "ScrollView") != 0 || !child.state) continue;
     auto state = std::dynamic_pointer_cast<const ScrollViewShadowNode::ConcreteState>(child.state);
     if (!state) continue;
-    UIView *view = AstryxScrollComponentWithTag(window, child.tag);
+    if (!child.props) continue;
+    UIView *view = AstryxInsertedScrollComponent(window, child.tag, child.props.get());
     if (view == nil) continue;
     const auto offset = state->getData().contentOffset;
     if (AstryxReportStaleScrollOffset(view, CGPointMake(offset.x, offset.y))) reported += 1;

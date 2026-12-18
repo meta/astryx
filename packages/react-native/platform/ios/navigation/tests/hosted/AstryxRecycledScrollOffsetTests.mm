@@ -65,11 +65,19 @@ struct AstryxScrollFamily {
   std::shared_ptr<ShadowNodeFamily> family;
   std::shared_ptr<const ScrollViewShadowNode::ConcreteState> committed;
   std::shared_ptr<ScrollViewEventEmitter> emitter;
+  std::shared_ptr<const ScrollViewProps> props;
   std::shared_ptr<const void> owner;
   Tag tag = 0;
   int stateUpdates = 0;
   int scrollEvents = 0;
 };
+
+std::shared_ptr<const ScrollViewProps> AstryxAutomaticInsetProps()
+{
+  auto props = std::make_shared<ScrollViewProps>();
+  props->contentInsetAdjustmentBehavior = ContentInsetAdjustmentBehavior::Automatic;
+  return props;
+}
 
 std::shared_ptr<AstryxScrollFamily> AstryxMakeScrollFamily(Tag tag)
 {
@@ -117,14 +125,8 @@ std::shared_ptr<AstryxScrollFamily> AstryxMakeScrollFamily(Tag tag)
           facebook::react::Rect{facebook::react::Point{0, 0}, facebook::react::Size{402, 3000}}, 0),
       ShadowNodeFamily::Weak{fabric->family});
   fabric->emitter = std::make_shared<ScrollViewEventEmitter>(nullptr, fabric->dispatcher);
+  fabric->props = AstryxAutomaticInsetProps();
   return fabric;
-}
-
-std::shared_ptr<const ScrollViewProps> AstryxAutomaticInsetProps()
-{
-  auto props = std::make_shared<ScrollViewProps>();
-  props->contentInsetAdjustmentBehavior = ContentInsetAdjustmentBehavior::Automatic;
-  return props;
 }
 
 LayoutMetrics AstryxLayoutMetrics(CGRect frame)
@@ -137,14 +139,14 @@ LayoutMetrics AstryxLayoutMetrics(CGRect frame)
   return metrics;
 }
 
-/** The transaction that inserted the scroll view: one Insert carrying the state Fabric committed for it. */
+/** The transaction that inserted the scroll view: one Insert carrying its props and the state Fabric committed for it. */
 MountingTransaction AstryxInsertTransaction(const std::shared_ptr<AstryxScrollFamily> &fabric, MountingTransaction::Number number)
 {
   ShadowView child{};
   child.componentName = "ScrollView";
   child.surfaceId = 1;
   child.tag = fabric->tag;
-  child.props = AstryxAutomaticInsetProps();
+  child.props = fabric->props;
   child.eventEmitter = fabric->emitter;
   child.state = fabric->committed;
   ShadowViewMutationList mutations{ShadowViewMutation::InsertMutation(1, child, 0)};
@@ -212,7 +214,7 @@ CGFloat AstryxShadowY(const std::shared_ptr<AstryxScrollFamily> &fabric)
 - (void)insert:(RCTScrollViewComponentView *)view into:(UIView *)parent family:(const std::shared_ptr<AstryxScrollFamily> &)fabric
 {
   view.tag = fabric->tag;
-  [view updateProps:AstryxAutomaticInsetProps() oldProps:nullptr];
+  [view updateProps:fabric->props oldProps:nullptr];
   [view updateEventEmitter:fabric->emitter];
   [view updateState:fabric->committed oldState:nullptr];
   [view updateLayoutMetrics:AstryxLayoutMetrics(parent.bounds) oldLayoutMetrics:EmptyLayoutMetrics];
@@ -256,7 +258,7 @@ CGFloat AstryxShadowY(const std::shared_ptr<AstryxScrollFamily> &fabric)
   XCTAssertEqual(reused->stateUpdates, 0);
 }
 
-/** The stack host's mount transaction end brings the shadow offset to the drawn one, with no scroll: one onScroll. */
+/** The stack host's mount transaction end brings the shadow offset to the drawn one, with no scroll: one onScroll (no throttle). */
 - (void)testStackHostReportsTheDrawnOffsetOfAReusedScrollView
 {
   UIViewController *screen = [self pushScreen:@"Social"];
@@ -264,6 +266,7 @@ CGFloat AstryxShadowY(const std::shared_ptr<AstryxScrollFamily> &fabric)
   RCTScrollViewComponentView *view = [self reusedScrollViewIn:screen family:reused];
   AstryxStackHostView *host = [[AstryxStackHostView alloc] initWithFrame:CGRectMake(0, 0, 1, 1)];
   [screen.view addSubview:host];
+  XCTAssertEqual(reused->scrollEvents, 0, @"no event before the transaction ends");
   [(id<RCTMountingTransactionObserving>)host mountingTransactionDidMount:AstryxInsertTransaction(reused, 101) withSurfaceTelemetry:SurfaceTelemetry{}];
   XCTAssertEqualWithAccuracy(AstryxShadowY(reused), view.scrollView.contentOffset.y, 0.5);
   XCTAssertEqual(reused->stateUpdates, 1);
@@ -302,6 +305,38 @@ CGFloat AstryxShadowY(const std::shared_ptr<AstryxScrollFamily> &fabric)
   [(id<RCTMountingTransactionObserving>)inner mountingTransactionDidMount:transaction withSurfaceTelemetry:SurfaceTelemetry{}];
   XCTAssertEqualWithAccuracy(AstryxShadowY(reused), view.scrollView.contentOffset.y, 0.5);
   XCTAssertEqual(reused->scrollEvents, 1);
+}
+
+/**
+ * Another runtime's scroll view with the same tag (tags repeat across runtimes), found first in the window, is passed
+ * over: only the view the transaction inserted (its props object) reports.
+ */
+- (void)testAnotherRuntimesScrollViewWithTheSameTagIsNotReported
+{
+  UIViewController *screen = [self pushScreen:@"Social"];
+  std::shared_ptr<AstryxScrollFamily> reused;
+  RCTScrollViewComponentView *view = [self reusedScrollViewIn:screen family:reused];
+  // Another runtime's scroll view with the same tag, earlier in the window's tree, drawing an offset other than the
+  // inserted state's 0 (a mistaken match would report it).
+  UIView *container = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  [_navigation.view insertSubview:container atIndex:0];
+  RCTScrollViewComponentView *other = [[RCTScrollViewComponentView alloc] initWithFrame:CGRectZero];
+  auto otherFamily = AstryxMakeScrollFamily(reused->tag);
+  [self insert:other into:container family:otherFamily];
+  other.scrollView.contentOffset = CGPointMake(0, 40);
+  const int otherUpdates = otherFamily->stateUpdates;
+  const int otherEvents = otherFamily->scrollEvents;
+  XCTAssertEqual([_window viewWithTag:view.tag], other);
+  XCTAssertGreaterThan(std::fabs(view.scrollView.contentOffset.y - AstryxShadowY(reused)), 1.0, @"the reused view is stale");
+
+  AstryxStackHostView *host = [[AstryxStackHostView alloc] initWithFrame:CGRectMake(0, 0, 1, 1)];
+  [screen.view addSubview:host];
+  [(id<RCTMountingTransactionObserving>)host mountingTransactionDidMount:AstryxInsertTransaction(reused, 106) withSurfaceTelemetry:SurfaceTelemetry{}];
+  XCTAssertEqual(otherFamily->stateUpdates, otherUpdates);
+  XCTAssertEqual(otherFamily->scrollEvents, otherEvents);
+  XCTAssertEqualWithAccuracy(AstryxShadowY(reused), view.scrollView.contentOffset.y, 0.5);
+  XCTAssertEqual(reused->scrollEvents, 1);
+  [container removeFromSuperview];
 }
 
 /** A scroll view whose drawn offset matches its state gets no report and no event, fresh or reused. */

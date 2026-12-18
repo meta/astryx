@@ -11,8 +11,9 @@
 //
 // The stack and tabs hosts call `AstryxReportStaleInsertedScrollOffsets` when a mount transaction ends: for each
 // ScrollView the transaction inserted whose drawn offset differs from the offset its inserted state holds, the scroll
-// view reports its offset again through its own `scrollViewDidScroll:` (one onScroll with the true offset). A scroll
-// view whose offset matches is left alone. Remove this file and its two calls once React Native's `updateState:oldState:`
+// view reports its offset again through its own `scrollViewDidScroll:`, which writes the offset to its state and sends
+// onScroll with the true offset when the scroll view's `scrollEventThrottle` allows it. A scroll view whose offset
+// matches is left alone. Remove this file and its two calls once React Native's `updateState:oldState:`
 // reports a native offset that differs from a fresh state's (the upstream fix this works around).
 #import <UIKit/UIKit.h>
 
@@ -29,10 +30,11 @@ NS_ASSUME_NONNULL_BEGIN
 BOOL AstryxReportStaleScrollOffset(UIView *view, CGPoint shadowOffset);
 
 /**
- * `AstryxReportStaleScrollOffset` for every ScrollView `transaction` inserted, found by its tag in `host`'s window (or
- * another window of its scene),
- * with the offset its inserted state holds. Every host on a surface observes the same transaction, so one transaction
- * (surface and number) is handled once, by the first host that asks. Returns how many scroll views reported again.
+ * `AstryxReportStaleScrollOffset` for every ScrollView `transaction` inserted, with the offset its inserted state
+ * holds. The scroll view is the one with the inserted tag and the inserted props object, in `host`'s window or another
+ * window of its scene, so another runtime's scroll view with the same tag is never reported. Every host on a surface
+ * observes the same transaction, so one transaction (address, surface and number) is handled once, by the first host
+ * that asks. Returns how many scroll views reported again.
  */
 NSInteger AstryxReportStaleInsertedScrollOffsets(const facebook::react::MountingTransaction &transaction, UIView *host);
 
