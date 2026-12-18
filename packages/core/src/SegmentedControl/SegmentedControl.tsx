@@ -365,7 +365,9 @@ export function SegmentedControl({
       // not disabled by its own isDisabled, else the first.
       tabStopOrder: orderTabStop,
       wrap: true,
-      orientation: 'horizontal',
+      // The radio role binds all four arrows. The vertical pair keeps DOM
+      // order in right-to-left layouts.
+      orientation: 'both',
     });
 
   const hint = useKeyboardHint({
@@ -383,6 +385,14 @@ export function SegmentedControl({
         return;
       }
       hint.onKeyDown(e);
+      // A vertical toolbar moves between its controls with ArrowDown and
+      // ArrowUp, so inside one those keys stay with the toolbar.
+      if (
+        (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
+        isInVerticalToolbar(e.currentTarget)
+      ) {
+        return;
+      }
       handleKeyDown(e);
     },
     [selection, isDisabled, onKeyDownProp, hint, handleKeyDown],
@@ -520,4 +530,16 @@ function orderTabStop(list: HTMLElement): ReadonlyArray<HTMLElement> {
   return stop == null
     ? []
     : [stop, ...segments.filter(segment => segment !== stop)];
+}
+
+/**
+ * Whether the nearest toolbar around the control is a vertical one. A popover
+ * ends the search, as it does for Toolbar's own navigation.
+ */
+function isInVerticalToolbar(group: HTMLElement): boolean {
+  const boundary = group.parentElement?.closest('[role="toolbar"], [popover]');
+  return (
+    boundary?.getAttribute('role') === 'toolbar' &&
+    boundary.getAttribute('aria-orientation') === 'vertical'
+  );
 }
