@@ -179,7 +179,7 @@ export function contractProps(name, file) {
       .filter(member => ts.isPropertySignature(member) && member.type)
       .filter(member => !hidden.has(source.getLineAndCharacterOfPosition(member.getStart()).line))
       .filter(member => !omit.words(jsDoc(member) ?? ''))
-      .map(member => ({name: member.name.getText(source), type: compactType(member.type.getText(source)), optional: Boolean(member.questionToken), description: jsDoc(member)}));
+      .map(member => ({name: ts.isStringLiteral(member.name) ? member.name.text : member.name.getText(source), type: compactType(member.type.getText(source)), optional: Boolean(member.questionToken), description: jsDoc(member)}));
   }
   const constant = [...scope.keys()].find(key => key.endsWith('_CONTRACT'));
   const data = constant ? clean(literal(scope.get(constant), scope)) : null;
@@ -606,7 +606,11 @@ export function unknownCode(text, context) {
         // Apple framework names (UIKit, UIDatePicker, UISearchBar) name the platform control a prop maps to.
         if (/^(?:UI|NS|WK|AV|CA|CG)[A-Z][a-z]/.test(name) || allowed.has(name) || types.includes(name) || vocabulary.has(name) || fields.has(name)) continue;
       } else if (kind === 'aria') {
-        // An ARIA attribute is web: it counts wherever a sentence names it outside a statement that it is absent.
+        // An ARIA attribute is web: it counts wherever a sentence names it outside a statement that it is absent, unless
+        // this component takes it as a prop, or the sentence names a component here that does (IconButton's
+        // `aria-expanded`).
+        const takers = [...propsOf].filter(([, list]) => list.has(name)).map(([component]) => component);
+        if (own.has(name) || takers.some(component => new RegExp(`\\b${component}\\b`).test(sentence))) continue;
       } else if (kind === 'dom') {
         // a browser type: never something an app of this package uses
       } else if (kind === 'cast') {

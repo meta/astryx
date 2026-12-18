@@ -113,6 +113,16 @@ export default {
       description: "When provided, renders the button as a link.",
     },
     {
+      name: "aria-expanded",
+      type: "boolean",
+      description: "The web's aria-expanded: whether the menu or popover this button opens is showing. Screen readers hear expanded or collapsed (on iOS the button also says collapsed while closed, which React Native's view does not say). DropdownMenu's renderTrigger hands it, so `renderTrigger={props => <IconButton icon=\"moreHorizontal\" label=\"More\" {...props} />}` says the menu's state; for a menu or popover the app opens itself, pass its open state. Leave it undefined for an ordinary button. Inside an AppHeader, the header decides how the button is drawn and what it says.",
+    },
+    {
+      name: "aria-haspopup",
+      type: "'menu' | 'dialog'",
+      description: "The web's aria-haspopup: what pressing opens. 'menu' gives the hint \"Menu\" (React Native has no popup attribute, so the hint says it) unless the button has its own hint (the menu word comes before a tooltip's words); 'dialog' gives none. DropdownMenu's renderTrigger hands it. Inside an AppHeader, the header decides how the button is drawn and what it says.",
+    },
+    {
       name: "onPress",
       type: "() => void",
       description: "Called on a press: React Native's name for `onClick`, which it equals (use either). When both are given, `onPress` runs and `onClick` does not.",

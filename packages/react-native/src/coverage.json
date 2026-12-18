@@ -3172,7 +3172,7 @@
         "bottom-sheet-many-open"
       ],
       "gaps": [
-        "renderTrigger returns React Native content and receives the trigger props (onClick and the menu’s open state) to pass to the control. Without it the trigger is the built-in button; MoreMenu is the icon-only form.",
+        "renderTrigger returns React Native content and receives the trigger props to spread onto the control: onClick, aria-haspopup and aria-expanded (as on the web), plus isDisabled. Without it the trigger is the built-in button; MoreMenu is the icon-only form.",
         "menuWidth is web-only (a number or CSS-length union): the anchored menu is at least as wide as its trigger and grows with its rows up to the safe area.",
         "Press-drag-release is not built in the drawn menu: a tap opens it and a second tap picks a row (core also lets a held finger or mouse drag into the menu and act on release; the iOS system menu does this itself).",
         "iOS system menu (an app that provides SystemMenuProvider with the platform package’s nativeSystemMenu): only a menu whose rows are data goes native. endContent, a React header or footer, a submenu inside a submenu, a DropdownMenuSubMenu with onOpenChange (UIKit reports no submenu opening) or a row that is not a menu part (a wrapper or custom component) keep the drawn menu, since React content cannot go inside UIMenu. A plain-text header becomes the menu title.",
