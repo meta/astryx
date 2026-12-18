@@ -18,11 +18,11 @@
   the placeholder and magnifier, the accent as tint and the muted background as its fill; a theme that asks for the
   system's own field fill keeps UIKit's colours. Android is unchanged. No app change is needed.
 
-- **MoreMenu's and DropdownMenu's own trigger give the menu word as their hint.** For an anchored or system menu the
-  built-in trigger's hint is "Menu" (the web's `aria-haspopup="menu"`) unless it has its own hint or a tooltip that says
-  more than its label; a menu that opens as a dialog (a bottom sheet, or a drawn menu whose header or footer renders
-  something) gives none. On iOS the trigger also says "collapsed" while closed, which React Native's view does not say.
-  Before, only the title look gave the menu word.
+- **MoreMenu's and DropdownMenu's own trigger give the hint "Menu".** The built-in trigger's hint is its own hint
+  when it has one; else, when it has a `tooltip` different from its label, the tooltip's words; else "Menu", or no hint
+  for a menu that opens as a dialog (a bottom sheet, or a drawn menu whose header or footer renders something). With
+  the menu closed, the trigger also says "collapsed" on iOS.
+
 - **Breaking: linking capabilities changes no build setting.** `astryx_capabilities` in the Podfile (which the config
   plugin and the shell write) adds the listed capabilities' native code and nothing else:
   - The package no longer compiles JavaScript ahead of time with Static Hermes or replaces React Native's Release
