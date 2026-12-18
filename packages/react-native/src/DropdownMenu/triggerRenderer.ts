@@ -13,8 +13,9 @@ export interface DropdownMenuTriggerProps {
   readonly onClick: () => void;
   /**
    * What pressing opens: 'menu' for an anchored or system menu; 'dialog' for a menu that opens as a dialog (a bottom
-   * sheet, or a drawn menu whose header or footer renders something). IconButton and Button say 'menu' as the hint
-   * "Menu" and give none for 'dialog'; React Native's own views have no popup attribute.
+   * sheet, or a drawn menu whose header or footer renders something). Outside an AppHeader, for 'menu', IconButton and
+   * Button give the hint "Menu" unless they have their own hint, and before a tooltip's words; for 'dialog' they give no
+   * menu word. React Native's own views have no popup attribute.
    */
   readonly 'aria-haspopup': 'menu' | 'dialog';
   /**

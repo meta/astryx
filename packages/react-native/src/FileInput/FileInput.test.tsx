@@ -366,8 +366,7 @@ describe('FileInput', () => {
           isMultiple: false,
           limit: 1,
           media: 'all',
-          mimeTypes: ['application/pdf'],
-          extensions: ['pdf'],
+          accept: '.pdf,application/pdf',
         },
       ]);
       expect(latest).toEqual([toFileInputFile(PICKED_PDF)]);
@@ -405,8 +404,7 @@ describe('FileInput', () => {
           isMultiple: true,
           limit: 3,
           media: 'images',
-          mimeTypes: ['image/*'],
-          extensions: [],
+          accept: 'image/*',
         },
       ]);
       expect(latest.map(file => file.name)).toEqual(['IMG_0001.jpeg']);

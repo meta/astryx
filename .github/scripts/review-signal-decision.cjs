@@ -195,6 +195,66 @@ function resolveReviewApprovals({
 }
 
 /**
+ * The review app's requests for changes that an engineering owner's approval
+ * of the current head outranks, as review ids to dismiss. An approval counts
+ * when it names the head, was submitted at or after `headPushedAt`
+ * (readHeadPushedAt), and is not the author's. Nothing is named while an
+ * engineering owner's request for changes is newer than that approval, or
+ * without a review app or a push time. Only the app's own requests submitted
+ * up to the approval are named; a person's review is never named.
+ * @returns {number[]}
+ */
+function reviewAppRequestsToDismiss({
+  reviews,
+  headSha,
+  headPushedAt,
+  engOwners,
+  author,
+  reviewApp,
+}) {
+  const app = normalizeReviewApp(reviewApp);
+  const pushedAt = Date.parse(headPushedAt ?? '');
+  if (!app || !Number.isFinite(pushedAt)) return [];
+  const owners = new Set(engOwners.map(login => login.toLowerCase()));
+  const authorLogin = String(author ?? '').toLowerCase();
+  const submittedAt = review => Date.parse(review.submitted_at ?? '');
+  const byOwner = review => {
+    const login = review.user?.login?.toLowerCase();
+    return Boolean(login) && login !== authorLogin && owners.has(login);
+  };
+  const approvals = reviews
+    .filter(
+      review =>
+        byOwner(review) &&
+        review.state === 'APPROVED' &&
+        review.commit_id === headSha &&
+        submittedAt(review) >= pushedAt,
+    )
+    .map(submittedAt);
+  if (approvals.length === 0) return [];
+  const approvedAt = Math.max(...approvals);
+  if (
+    reviews.some(
+      review =>
+        byOwner(review) &&
+        review.state === 'CHANGES_REQUESTED' &&
+        submittedAt(review) > approvedAt,
+    )
+  ) {
+    return [];
+  }
+  return reviews
+    .filter(
+      review =>
+        review.user?.login?.toLowerCase() === app &&
+        review.user?.type === 'Bot' &&
+        review.state === 'CHANGES_REQUESTED' &&
+        submittedAt(review) <= approvedAt,
+    )
+    .map(review => review.id);
+}
+
+/**
  * Whether an owner removed an advisory label at the current head: since the
  * head reached the pull request, the last add or removal of `label` is a
  * removal by an engineering or design owner. A pushed commit carries its
@@ -526,6 +586,7 @@ module.exports = {
   ownerRemovedLabelAtHead,
   readHeadPushedAt,
   resolveReviewApprovals,
+  reviewAppRequestsToDismiss,
   touchesReactNativeLab,
   trainerPassed,
 };

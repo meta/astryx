@@ -27,6 +27,7 @@ import {NATIVE_DRAG_SNAP_NAME, registerTestingReset} from '../host';
 import {accessibilityOf} from '../accessibilityForward';
 import {controlsHandles} from './handles';
 import {useNativeFrameEvent} from './nativeFrameEvent';
+import {reportUnknownProps} from '../warnings';
 
 export interface NativeDragSnapCommands {
   snapTo(view: HostInstance, index: number, animated: boolean): void;
@@ -272,6 +273,7 @@ export function isDragSnapViewAvailable(): boolean {
  * core's result.ts); `isDragSnapViewAvailable()` says which, so the caller runs its drawn gesture instead.
  */
 export function DragSnapView(props: NativeDragSnapProps): React.JSX.Element {
+  reportUnknownProps('DragSnapView', props);
   if (ready === undefined) {
     const Host = controlsHandles().DragSnap ?? null;
     const commands = controlsHandles().DragSnapCommands ?? null;

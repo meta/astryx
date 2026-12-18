@@ -439,7 +439,7 @@ export function Popover({
                     }
                   />
                 ),
-                hasCloseButton: false,
+                closeButton: 'hidden',
               }
             : null)}
           {...(surfaceId !== undefined ? {id: surfaceId} : null)}>
