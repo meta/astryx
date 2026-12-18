@@ -7,7 +7,7 @@
  * navigation bar, the bar's own fill. The content fills the surface edge to edge, as it fills the system accessory's
  * frame (it lays out its own padding), and is told the placement the bar gives it (`useBottomAccessoryPlacement`).
  * `chromeHidden` (`bottomAccessoryChromeHidden`) draws the content alone, at the same size and place, with no surface.
- * On Android the surface is a row, and the router's docked bar (`useDockedBar`) fills its width.
+ * The surface is a row on both platforms, and the router's docked bar (`useDockedBar`) fills its width.
  */
 import React from 'react';
 import {CoreSizeScope} from '../../internal/mobileSizing';
@@ -39,14 +39,11 @@ export function DrawnTabAccessory({
   const glass = useGlassPaint();
   const ios = isIOS();
   // What the bar holds keeps the theme's sizes and type without the platform layers (internal/mobileSizing).
-  const rendered = <CoreSizeScope>{render({placement})}</CoreSizeScope>;
-  // Android's surface is a row that sizes each child from its content: the router's docked bar (`useDockedBar`) fills
-  // it instead, so its `flex: 1` content gets the slot's width. iOS keeps the system accessory's layout.
-  const content = ios ? (
-    rendered
-  ) : (
+  // The surface is a row. A row sizes a child from its content. The docked bar fills the surface, so its `flex: 1`
+  // content gets width.
+  const content = (
     <DockedBarFillsSlotContext.Provider value>
-      {rendered}
+      <CoreSizeScope>{render({placement})}</CoreSizeScope>
     </DockedBarFillsSlotContext.Provider>
   );
   const frame = ios ? (placement === 'inline' ? s.inline : s.expanded) : s.m3;

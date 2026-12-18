@@ -35,9 +35,9 @@ import {
 export type DockedBarProps = DockedBarCoreProps & RNBaseProps;
 
 /**
- * True inside a drawn accessory slot that lays its content out in a row (Android's drawn tabs): a `regular` or `inline`
- * bar there fills the slot's width. A row sizes a child that does not grow from its content, and content laid out with
- * `flex: 1` adds no width to it, so without this the bar, and anything `flex: 1` in it, laid out at zero width.
+ * True inside the drawn tabs' accessory slot. The slot is a row. A `regular` or `inline` bar there fills the slot's
+ * width. A row sizes a child that does not grow from its content. Content laid out with `flex: 1` adds no width to
+ * that content. The system tab accessory and the floating bar do not set it.
  */
 export const DockedBarFillsSlotContext = React.createContext(false);
 

@@ -1,16 +1,18 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 /**
- * Drawn tabs on Android: the docked bar (`useDockedBar`) fills the accessory slot's width, so content laid out with
- * `flex: 1` (a title and progress column beside the bar's other items) gets the room the slot gives it.
+ * Drawn tabs: the docked bar (`useDockedBar`) fills the accessory slot's width, so content laid out with `flex: 1` (a
+ * title and progress column beside the bar's other items) gets the room the slot gives it.
  *
- * The slot (`DrawnTabAccessory`, Material 3's surface card) is a row, and a row sizes each child from its content unless
- * the child grows. A bar that does not grow is as wide as its content, and a `flex: 1` child (basis 0) adds no width to
- * that content, so it laid out at zero width: the bar drew as an empty card and its text left the accessibility tree.
+ * The slot (`DrawnTabAccessory`: the glass capsule on iOS, Material 3's surface card on Android) is a row, and a row
+ * sizes each child from its content unless the child grows. A bar that does not grow is as wide as its content, and a
+ * `flex: 1` child (basis 0) adds no width to that content, so it laid out at zero width: the bar drew as an empty
+ * surface and its text left the accessibility tree.
  *
  * Jest has no layout engine, so `widthOf` below resolves widths from the rendered host tree with the flexbox rules the
  * slot exercises (widths only): a row child takes its content width, or the row's free room when it grows; a column
  * child stretches to the column's inner width unless aligned otherwise; a child with `flex > 0` has a zero basis, so it
- * adds nothing to its row's content width. iOS draws the accessory in the system tab accessory and keeps its layout.
+ * adds nothing to its row's content width; an absolutely positioned child (the glass backdrop) takes no room. The
+ * system tab accessory (`render="system"`) and the floating `DockedBarBand` keep their layout.
  */
 import React, {useCallback} from 'react';
 import {Platform, StyleSheet, Text, View} from 'react-native';
@@ -43,6 +45,12 @@ const isHostNode = (node: ReactTestInstance) => typeof node.type === 'string';
 
 /** The nearest host descendants: what the host view lays out as its children. */
 function hostChildren(node: ReactTestInstance): ReactTestInstance[] {
+  return hostDescendants(node).filter(
+    child => styleOf(child).position !== 'absolute',
+  );
+}
+/** Every nearest host descendant, absolutely positioned ones (which take no room in the flow) included. */
+function hostDescendants(node: ReactTestInstance): ReactTestInstance[] {
   const found: ReactTestInstance[] = [];
   for (const child of node.children) {
     if (typeof child === 'string') {
@@ -51,7 +59,7 @@ function hostChildren(node: ReactTestInstance): ReactTestInstance[] {
     if (isHostNode(child)) {
       found.push(child);
     } else {
-      found.push(...hostChildren(child));
+      found.push(...hostDescendants(child));
     }
   }
   return found;
@@ -199,6 +207,7 @@ function Body() {
 function App(props: {
   tabBar?: (props: TabBarProps) => React.ReactNode;
   options?: TabsOptions;
+  system?: boolean;
 }): React.JSX.Element {
   const render = useCallback(
     (_placement: DockedBarPlacement) => <PostingRow />,
@@ -212,6 +221,7 @@ function App(props: {
         {...(props.tabBar !== undefined
           ? {render: 'drawn' as const, tabBar: props.tabBar}
           : null)}
+        {...(props.system === true ? {render: 'system' as const} : null)}
         screenOptions={{...tabOptions, ...props.options}}>
         <T.Screen name="Home" component={Body} />
         <T.Screen name="Library" component={Body} />
@@ -255,38 +265,52 @@ function expectFills(tree: ReactTestRenderer, slotId: string): void {
   expect(widthOf(slot, SLOT_WIDTH, words)).toBeGreaterThan(0);
 }
 
-describe('Android drawn tabs: the docked bar fills the accessory slot', () => {
-  it('the default drawn bar: a flex:1 title and progress column gets the slot’s width', () => {
-    withOS('android', () => {
-      const tree = mount(<App />);
-      expectFills(tree, DRAWN_TAB_ACCESSORY_ID);
-      act(() => tree.unmount());
+describe('drawn tabs: the docked bar fills the accessory slot', () => {
+  for (const os of ['ios', 'android'] as const) {
+    it(`${os}: the default drawn bar: a flex:1 title and progress column gets the slot’s width`, () => {
+      withOS(os, () => {
+        const tree = mount(<App />);
+        expectFills(tree, DRAWN_TAB_ACCESSORY_ID);
+        act(() => tree.unmount());
+      });
     });
-  });
 
-  it('docked above a custom tab bar: the same', () => {
-    withOS('android', () => {
-      const tree = mount(
-        <App tabBar={() => <View testID="plain-bar" style={{height: 80}} />} />,
-      );
-      expectFills(tree, DRAWN_TAB_ACCESSORY_ID);
-      act(() => tree.unmount());
+    it(`${os}: docked above a custom tab bar: the same`, () => {
+      withOS(os, () => {
+        const tree = mount(
+          <App
+            tabBar={() => <View testID="plain-bar" style={{height: 80}} />}
+          />,
+        );
+        expectFills(tree, DRAWN_TAB_ACCESSORY_ID);
+        act(() => tree.unmount());
+      });
     });
-  });
 
-  it('with the accessory chrome hidden: the same', () => {
-    withOS('android', () => {
-      const tree = mount(<App options={{bottomAccessoryChromeHidden: true}} />);
-      expectFills(tree, `${DRAWN_TAB_ACCESSORY_ID}-bare`);
-      act(() => tree.unmount());
+    it(`${os}: with the accessory chrome hidden: the same`, () => {
+      withOS(os, () => {
+        const tree = mount(
+          <App options={{bottomAccessoryChromeHidden: true}} />,
+        );
+        expectFills(tree, `${DRAWN_TAB_ACCESSORY_ID}-bare`);
+        act(() => tree.unmount());
+      });
     });
-  });
+  }
 });
 
 describe('every other layout is unchanged', () => {
-  it('iOS drawn tabs: the bar keeps its own sizing (no grow)', () => {
+  it('iOS system tabs (the native tab accessory): the bar keeps its own sizing (no grow)', () => {
     withOS('ios', () => {
-      const tree = mount(<App />);
+      const tree = mount(<App system />);
+      expect(
+        tree.root.findAll(
+          node =>
+            isHostNode(node) &&
+            (node.props.testID === DRAWN_TAB_ACCESSORY_ID ||
+              node.props.testID === `${DRAWN_TAB_ACCESSORY_ID}-bare`),
+        ),
+      ).toHaveLength(0);
       const bar = styleOf(host(tree, `${BAR_ID}-regular`));
       expect(bar.flexGrow).toBeUndefined();
       expect(bar.flex).toBeUndefined();
