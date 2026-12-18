@@ -64,7 +64,8 @@ export function useFilePicker(): FilePicker {
         request: FilePickerRequest,
         events?: FilePickerEvents,
       ): Promise<PickFilesResult> => {
-        // Checked here, under the name the app called; the picker skips the request this hook hands it.
+        // The hook checks the request under the name the app called; the picker skips its check for this call. A request
+        // without a root tag gets the surface's, in a new object.
         reportUnknownProps('useFilePicker().pick', request);
         const sent =
           request.rootTag === undefined && rootTag !== undefined

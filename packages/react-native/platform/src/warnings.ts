@@ -14,6 +14,7 @@
  * (knownProps.generated.ts holds the names each entry's types take; scripts/known-props.json names the entries). The
  * table loads only in development: a release build folds the `__DEV__` branch away, and Metro bundles no table.
  */
+import React from 'react';
 
 export interface RecordedWarning {
   readonly key: string;
@@ -107,8 +108,8 @@ export function reportUnknownProps(entry: string, value: unknown): void {
 }
 
 /**
- * Runs `run` with `inner`'s check skipped for its synchronous part: a library entry that checked an app's value under
- * its own name hands the value, as it is, to the inner entry `inner` (the file picker hook to the picker).
+ * Runs `run` with `inner`'s check skipped for its synchronous part: a library entry checked the app's value under its
+ * own name and hands it to the inner entry `inner` (the file picker hook to the picker).
  *
  *   reportUnknownProps('useFilePicker().pick', request);
  *   return withoutCheck('AstryxFilePicker.pick', () => AstryxFilePicker.pick(request));
@@ -124,4 +125,27 @@ export function withoutCheck<R>(inner: string, run: () => R): R {
   } finally {
     skipping = previous;
   }
+}
+
+/** The value a library component checked and hands to the inner entry it renders; null outside such a hand-off. */
+export interface HandedOn {
+  readonly inner: string;
+  readonly value: unknown;
+}
+
+/**
+ * Names the value a library component checked under its own name and hands, unchanged, to an inner entry it renders
+ * (WebView's session to the platform web view). The inner entry skips its check for that value only.
+ */
+export const HandedOnContext = React.createContext<HandedOn | null>(null);
+
+/** Whether `value` reaching `inner` is the value a library component checked and handed on. */
+export function isHandedOn(
+  handedOn: HandedOn | null,
+  inner: string,
+  value: unknown,
+): boolean {
+  return (
+    handedOn !== null && handedOn.inner === inner && handedOn.value === value
+  );
 }
