@@ -244,16 +244,84 @@ export function slideRulesCss(): string {
 
 export const SLIDE_RULES_ID = 'astryx-layer-slide-rules';
 
+function installRules(doc: Document, id: string, css: () => string): void {
+  if (doc.getElementById(id)) {
+    return;
+  }
+  const style = doc.createElement('style');
+  style.id = id;
+  style.textContent = css();
+  doc.head.appendChild(style);
+}
+
 /**
  * Install the slide rules in a document once. Idempotent; a second layer, or
  * a layer in another document (an iframe), finds or adds its own sheet.
  */
 export function ensureSlideRules(doc: Document): void {
-  if (doc.getElementById(SLIDE_RULES_ID)) {
-    return;
-  }
-  const style = doc.createElement('style');
-  style.id = SLIDE_RULES_ID;
-  style.textContent = slideRulesCss();
-  doc.head.appendChild(style);
+  installRules(doc, SLIDE_RULES_ID, slideRulesCss);
+}
+
+type AlignedEdge = 'start' | 'end';
+
+/**
+ * The alignment axis of an above or below layer aligned to an edge of its
+ * anchor, as useLayer.tsx writes it: the aligned inset meets the anchor's
+ * edge, held off the viewport edge by the gutter, and the far inset meets the
+ * viewport edge with the gutter as its margin. The aligned edge has no
+ * margin.
+ */
+function alignedInlineGeometry(alignment: AlignedEdge): string {
+  const far = alignment === 'start' ? 'end' : 'start';
+  return `${pair(
+    `inset-inline-${alignment}`,
+    `max(${layerViewportInset.gutterInlineFallback}, anchor(inside))`,
+    `max(${layerViewportInset.gutterInline}, anchor(inside))`,
+  )}inset-inline-${far}:0;margin-inline-${alignment}:0;${inlineGutter(`margin-inline-${far}`)}justify-self:self-${alignment};`;
+}
+
+/**
+ * The flips of a layer below its anchor and aligned to its start, in the
+ * standard order: above and start-aligned, below and end-aligned, above and
+ * end-aligned.
+ */
+const NAMED_FLIPS = ['above-start', 'below-end', 'above-end'] as const;
+
+/**
+ * The flips of a layer below its anchor and aligned to its start (ContextMenu)
+ * written as named options. Each option carries the insets, margins and self
+ * alignment that its flip tactic gives, so the layer lands where the tactic
+ * puts it. Chrome 133 for Android freezes, and then crashes the tab, when it
+ * tries a flip tactic for a layer anchored to a point that does not fit its
+ * own position; Chrome 145 does not. Remove the named flips when Chrome 133
+ * is below the supported range. They need no form for an anchor out of view:
+ * the layer hides with its anchor (`position-visibility: anchors-visible`).
+ */
+export function namedFlipRulesCss(): string {
+  return NAMED_FLIPS.map(flip => {
+    const [placement, alignment] = flip.split('-') as [
+      LayerPlacement,
+      AlignedEdge,
+    ];
+    return `@position-try --astryx-layer-flip-${flip}{${placementGeometry(placement)}${alignedInlineGeometry(alignment)}}`;
+  }).join('');
+}
+
+/**
+ * The fallback list of a layer below its anchor and aligned to its start with
+ * named flips: the three flips, then the slide, and no flip tactic.
+ */
+export function getNamedFlipFallbacks(): string {
+  return `${NAMED_FLIPS.map(flip => `--astryx-layer-flip-${flip}`).join(', ')}, ${slideRuleName('below', 'same')}, ${slideRuleName('below', 'opposite')}`;
+}
+
+export const NAMED_FLIP_RULES_ID = 'astryx-layer-named-flips';
+
+/**
+ * Install the named flips in a document once, in its head, as the slide
+ * rules are. Call it before the layer that uses them first shows. A page
+ * whose layers do not use them never loads them.
+ */
+export function ensureNamedFlipRules(doc: Document): void {
+  installRules(doc, NAMED_FLIP_RULES_ID, namedFlipRulesCss);
 }

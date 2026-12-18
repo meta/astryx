@@ -394,6 +394,36 @@ describe('getPositionTryFallbacks (issue #3671, spec:AST-059 FR4)', () => {
     expect(layerEl.style.top).toBe('20px');
   });
 
+  it('takes the fallback list a layer passes, in place of the standard list', async () => {
+    function OverrideHarness({fallbacks}: {fallbacks?: string}) {
+      const layer = useLayerInternal({mode: 'context'});
+      return (
+        <>
+          <button type="button" ref={layer.ref} onClick={layer.show}>
+            Trigger
+          </button>
+          {layer.render(<span>Layer content</span>, {
+            placement: 'below',
+            alignment: 'start',
+            positionTryFallbacks: fallbacks,
+          })}
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    const {container, rerender} = render(
+      <OverrideHarness fallbacks="--named-a, --named-b" />,
+    );
+    await user.click(container.querySelector('button')!);
+    const layerEl = container.querySelector('[popover]') as HTMLElement;
+    expect(layerEl.style.positionTryFallbacks).toBe('--named-a, --named-b');
+
+    rerender(<OverrideHarness />);
+    expect(layerEl.style.positionTryFallbacks).toBe(
+      getPositionTryFallbacks('below'),
+    );
+  });
+
   it('applies the fallbacks to the rendered popover for the default (above/center) layer', async () => {
     const user = userEvent.setup();
     const {container} = render(<ContextLayerHarness />);
