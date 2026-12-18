@@ -1,5 +1,5 @@
 {
-  "$comment": "Every documented prop whose React Native type differs from the web's (component-docs-contract.mjs propsWithOtherTypes: the TS checker's reading of core or lab against the contract), reviewed by hand against its generated words. 'fits': the words promise nothing the React Native type rejects (the reason says why); 'rewritten': a copy override in the doc app's copy-overrides.mjs, a contract text or a reader fix rewrote them (the reason says how). The generator stops when a listed prop has no entry here, or the type or digest it was reviewed for changed.",
+  "$comment": "Every documented prop whose React Native type differs from the web's (component-docs-contract.mjs propsWithOtherTypes: the TS checker's reading of core or lab against the contract), reviewed by hand against its generated words. 'fits': the words promise nothing the React Native type rejects (the reason says why); 'rewritten': a copy override, a contract text or a reader fix rewrote them (the reason says how). The generator stops when a listed prop has no entry here, or the type or digest it was reviewed for changed.",
   "props": {
     "AlertDialog.onAction": {
       "type": "() => void",
