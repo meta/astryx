@@ -8,7 +8,9 @@
  * jobs use this run), the flags, and a section with no prices in it.
  */
 
+import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
+import yaml from 'yaml';
 import impactLib from './ci-impact.js';
 
 const {
@@ -82,6 +84,37 @@ describe('diffWorkflow', () => {
       ['old', 'removed'],
     ]);
     expect(diff.triggersChanged).toBe(false);
+  });
+
+  it('names a job whose name is an expression as the run reports it', () => {
+    const job = name => ({name, 'runs-on': 'ubuntu-latest', steps: [1]});
+    const diff = diffWorkflow(
+      {
+        on: {pull_request: {}},
+        jobs: {build: job(undefined), test: job('test')},
+      },
+      {
+        on: {pull_request: {}},
+        jobs: {
+          build: job(
+            "${{ needs.heavy-ci.outputs.deferred == 'true' && 'build (waiting for review)' || 'build' }}",
+          ),
+          test: job("${{ github.event_name == 'push' && 'test (ci)' }}"),
+        },
+      },
+    );
+    expect(diff.names.after).toEqual(['build', 'test']);
+  });
+
+  it("names the CI workflow's required jobs by the names their runs report", () => {
+    const ci = yaml.parse(
+      readFileSync(new URL('../../workflows/ci.yml', import.meta.url), 'utf8'),
+    );
+    const {names} = diffWorkflow(ci, ci);
+    expect(names.after).toEqual(
+      expect.arrayContaining(['build', 'test', 'docsite-test']),
+    );
+    expect(names.after.filter(name => name.includes('${{'))).toEqual([]);
   });
 });
 

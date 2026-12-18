@@ -78,9 +78,18 @@ function mergeClasses(a, b) {
   return merged;
 }
 
-/** A job's name as the run shows it, without its matrix suffix. */
+/**
+ * A job's name as the run shows it, without its matrix suffix. A name that is
+ * an expression reads as its final fallback (`… || 'build' }}`), the name the
+ * job reports when it runs its suites, else as the job id.
+ */
 function displayName(id, job) {
-  return baseJobName(job?.name ?? id);
+  const name = job?.name ?? id;
+  if (typeof name === 'string' && name.includes('${{')) {
+    const fallback = /\|\|\s*'([^']+)'\s*}}\s*$/.exec(name);
+    return baseJobName(fallback ? fallback[1] : id);
+  }
+  return baseJobName(name);
 }
 
 /** The non-standard labels a runner class can pick. */
