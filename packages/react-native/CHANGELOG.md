@@ -20,6 +20,7 @@
   they use them (41 strings in 576 places across the seven themes) and a module can carry such a string more than once.
   The themes hold the same values. Development's unknown-prop reports now run only inside `if (__DEV__)` at every call
   site, so a release build carries none of those calls (a further 2.4 KB). No app change is needed.
+
 - **A toast in a `LayerProvider`'s region stays within the screen's width at large text sizes.** In the region, a card's
   words keep a minimum width that grows with the text size. Above about 2.7 times the default size that minimum was
   wider than the card, so the words ran past the screen's edge (at iOS's largest size, about 55 pt past a 402 pt
