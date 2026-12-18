@@ -13,8 +13,8 @@ export const SEARCH_DOMAINS = ['component', 'hook', 'doc', 'template', 'theme'];
 
 /**
  * The command that lists each `--type` domain, bare (the caller adds its own
- * CLI invocation): where a search or build that matched nothing in that
- * domain points the reader to browse.
+ * CLI invocation): where search's no-match line points the reader to browse,
+ * and build's thin-kit hint for hook, doc and theme.
  * @type {Record<import('./search.type.mjs').SearchDomain, string>}
  */
 export const LISTING_COMMANDS = {
