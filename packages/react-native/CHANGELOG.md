@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **A docked bar on drawn tabs fills its accessory surface.** On drawn tabs (iOS's glass capsule and Android's card),
+  the bar a tab gets from `useDockedBar` now takes the accessory surface's full width. Before, the surface sized the
+  bar to its content, so anything in it laid out with `flex: 1` (a title over a progress line, say) got no width at
+  all: the surface drew empty and its text was missing for screen readers too. iOS's system tab accessory, the
+  floating `DockedBarBand` and other accessory content keep their layout. An app that set a width on its bar content
+  to work around this can drop it.
+
 - **iOS: the native bars, the native header search field and the native text fields follow the theme's chrome
   appearance.** A stack screen's own `appearance` reaches the native screen as the theme's chrome appearance (dark when
   the page fill is dark), as the stack and tabs hosts' `colorScheme` already does, so a dark-page theme in light
