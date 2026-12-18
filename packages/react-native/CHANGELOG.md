@@ -13,9 +13,10 @@
   is taller than that accessory and with `false` once it fits again, so an app can show the content another way. No
   app change is needed.
 
-- **Android: the tab bottom accessory's card sits 16 dp from the screen edges.** On drawn tabs the card above the tab
-  bar now keeps Material 3's 16 dp compact-window margin from each side of the screen, the same edge as the bar's
-  floating action button and iOS's accessory, instead of 12 dp. It is 8 dp narrower. No app change is needed.
+- **Android: the tab bottom accessory's card sits the theme's `s4` space from the screen edges.** On drawn tabs the
+  card above the tab bar now keeps the theme's `s4` space (16 dp in most themes; 24 dp in Matcha and Y2K) from each
+  side of the screen, the same edge as the bar's floating action button and iOS's accessory line, instead of the
+  theme's `s3` space (12 dp in most themes). The card is narrower by twice the difference. No app change is needed.
 
 - **A docked bar on drawn tabs fills its accessory surface.** On drawn tabs (iOS's glass capsule and Android's card),
   the bar a tab gets from `useDockedBar` now takes the accessory surface's full width. Before, the surface sized the

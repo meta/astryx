@@ -19,7 +19,7 @@
  *   for screen readers with its children inside.
  */
 import React from 'react';
-import {Platform, View} from 'react-native';
+import {Platform, StyleSheet, View} from 'react-native';
 import type {LayoutChangeEvent} from 'react-native';
 import type {RNBaseProps} from '../../contract/base';
 import {baseTargetProps} from '../../internal/base';
@@ -29,7 +29,6 @@ import {
 } from '../../platform/capabilities/MaterialSurface';
 import {useAstryx} from '../../theme/useAstryx';
 import type {DockedBarCoreProps} from '../../DockedBar/internal/props';
-import {SystemAccessorySlotContext} from './systemSlot';
 import {useDockedBarStyles} from '../../DockedBar/DockedBar.styles';
 import {
   COMPACT_LABEL,
@@ -46,6 +45,48 @@ export type DockedBarViewProps = DockedBarProps & {
    */
   onOverflowChange?: ((isOverflowing: boolean) => void) | undefined;
 };
+
+/**
+ * The system tab accessory's measured height (`render="system"`: iOS 26's UITabAccessory, the docked view below 26 and
+ * on Android): `null` outside a system accessory and before its first layout. The platform sizes that accessory, and
+ * content laid out taller is clipped there; the drawn surfaces grow to their content instead, so they provide nothing.
+ * The system tabs host wraps the accessory content in `SystemAccessorySlot`, whose probe is an empty, absolutely
+ * positioned view: it takes no room, paints nothing, takes no touches and is not in the accessibility tree.
+ */
+export const SystemAccessorySlotContext = React.createContext<number | null>(
+  null,
+);
+SystemAccessorySlotContext.displayName = 'AstryxSystemAccessorySlotContext';
+
+export function SystemAccessorySlot({
+  children,
+}: {
+  children: React.ReactNode;
+}): React.JSX.Element {
+  const [height, setHeight] = React.useState<number | null>(null);
+  const onLayout = React.useCallback((event: LayoutChangeEvent) => {
+    const next = event.nativeEvent.layout.height;
+    setHeight(previous => (previous === next ? previous : next));
+  }, []);
+  return (
+    <>
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={StyleSheet.absoluteFill}
+        onLayout={onLayout}
+        testID={SYSTEM_ACCESSORY_SLOT_PROBE_ID}
+      />
+      <SystemAccessorySlotContext.Provider value={height}>
+        {children}
+      </SystemAccessorySlotContext.Provider>
+    </>
+  );
+}
+
+/** The probe's test id. */
+export const SYSTEM_ACCESSORY_SLOT_PROBE_ID = 'system-accessory-slot-probe';
 
 /** Taller than the slot by more than this counts as overflowing (sub-point layout rounding does not). */
 const OVERFLOW_TOLERANCE = 0.5;

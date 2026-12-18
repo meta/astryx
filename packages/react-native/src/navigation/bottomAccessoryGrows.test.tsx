@@ -7,8 +7,8 @@
  *   44 pt inline, 56 dp card).
  * - The system tab accessory has the height the platform gives it: `useDockedBar`'s `onOverflowChange` reports when the
  *   bar's content is taller than that slot, and again when it fits; it stays silent while it fits.
- * - Android: the drawn card sits 16 dp from the screen edges (Material 3's compact-window margin), above the default
- *   drawn bar and docked above a custom bar alike.
+ * - Android: the drawn card sits the theme's `s4` space from the screen edges (16 dp in the default theme), above the
+ *   default drawn bar and docked above a custom bar alike.
  * Jest has no layout engine: the tests read the styles and drive layout through each view's `onLayout`.
  */
 import React, {useCallback} from 'react';
@@ -19,7 +19,7 @@ import {mockNavigationHosts} from '../../platform/src/testing';
 import type {NavigationHostsMock} from '../../platform/src/testing';
 import {themedElement} from '../../test/render';
 import {BottomAccessory} from '../BottomAccessory/BottomAccessory';
-import {SYSTEM_ACCESSORY_SLOT_PROBE_ID} from '../BottomAccessory/internal/systemSlot';
+import {SYSTEM_ACCESSORY_SLOT_PROBE_ID} from '../BottomAccessory/internal/dockedBar';
 import {GlassSurface} from '../platform/capabilities/GlassSurface';
 import {resetDrawnDefaultWarningsForTesting} from './chrome/drawnDefaults';
 import {NavigationRoot, createTabs, useDockedBar} from './index';
@@ -158,7 +158,7 @@ describe('the tab bottom accessory grows with its content', () => {
   });
 });
 
-describe('Android: the drawn accessory card sits 16 dp from the screen edges', () => {
+describe('Android: the drawn accessory card sits the theme s4 space (16 dp in the default theme) from the screen edges', () => {
   /** The horizontal inset the nearest host ancestor of the card that sets one gives it. */
   function edgeInset(tree: ReactTestRenderer): number | undefined {
     let node: ReactTestInstance | null = hostNode(

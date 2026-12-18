@@ -32,8 +32,8 @@ import {
   ACCESSORY_EXPANDED_HEIGHT,
   ACCESSORY_INLINE_HEIGHT,
   useBottomAccessoryStyles,
+  useGrowingAccessoryCorner,
 } from './BottomAccessory.styles';
-import {useGrowingAccessoryCorner} from './internal/grow';
 
 export type BottomAccessoryProps = BottomAccessoryCoreProps & RNBaseProps;
 

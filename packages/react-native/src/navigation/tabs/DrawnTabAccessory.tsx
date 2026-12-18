@@ -19,8 +19,8 @@ import {
   ACCESSORY_EXPANDED_HEIGHT,
   ACCESSORY_INLINE_HEIGHT,
   useBottomAccessoryStyles,
+  useGrowingAccessoryCorner,
 } from '../../BottomAccessory/BottomAccessory.styles';
-import {useGrowingAccessoryCorner} from '../../BottomAccessory/internal/grow';
 import {DockedBarFillsSlotContext} from '../../BottomAccessory/internal/dockedBar';
 import {
   GlassSurface,

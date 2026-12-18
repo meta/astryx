@@ -230,7 +230,7 @@ export function TabsView({
             style={[
               styles.bar,
               accessoryPosition,
-              // 16 pt / dp from the edges on both platforms (Android: Material 3's compact-window margin).
+              // The theme's `s4` space from the edges on both platforms (16 in most themes; 24 in Matcha and Y2K).
               {
                 paddingHorizontal: a.tokens.space.s4,
                 paddingBottom: a.tokens.space.s2,

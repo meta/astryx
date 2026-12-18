@@ -19,7 +19,7 @@
  */
 import React, {useLayoutEffect, useState} from 'react';
 import {CoreSizeScope} from '../../internal/mobileSizing';
-import {SystemAccessorySlot} from '../../BottomAccessory/internal/systemSlot';
+import {SystemAccessorySlot} from '../../BottomAccessory/internal/dockedBar';
 import {StyleSheet} from 'react-native';
 import {isIOS} from '../../platform/constants';
 import type {NativeSyntheticEvent} from 'react-native';
