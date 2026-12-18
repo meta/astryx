@@ -294,7 +294,16 @@ static AstryxStackScreenSeamStackTitleStyle *AstryxScreenSeamTitleStyle(const St
                autoFocus:options.autoFocus
              scopeTitles:scopes
       selectedScopeIndex:options.selectedScopeIndex
-            textRevision:options.textRevision];
+            textRevision:options.textRevision
+               textColor:AstryxSeamColorUnset()
+        placeholderColor:AstryxSeamColorUnset()
+               tintColor:AstryxSeamColorUnset()
+              fieldColor:AstryxSeamColorUnset()];
+  // The field's colours as UIKit colours (React Native's dynamic colours keep following light and dark).
+  surface.searchTextUIColor = RCTUIColorFromSharedColor(options.textColor);
+  surface.searchPlaceholderUIColor = RCTUIColorFromSharedColor(options.placeholderColor);
+  surface.searchTintUIColor = RCTUIColorFromSharedColor(options.tintColor);
+  surface.searchFieldUIColor = RCTUIColorFromSharedColor(options.fieldColor);
 #undef ASTRYX_SEAM_BOOL
 #undef ASTRYX_SEAM_STRING
 #undef ASTRYX_SEAM_DOUBLE

@@ -335,6 +335,20 @@ static char AstryxChromeTintedBarKey;
   __weak UIScrollView *_toolbarScrollView;
   NSString *_titleMenuJSON;
   UISearchController *_search;
+  /** The field's colours (`headerSearchBarOptions` textColor/placeholderColor/tintColor/fieldColor; nil: UIKit's own). */
+  UIColor *_searchTextColor;
+  UIColor *_searchPlaceholderColor;
+  UIColor *_searchTintColor;
+  UIColor *_searchFieldColor;
+  /** What applySearchColors last wrote (the colours and the placeholder), so an unchanged field is not written again. */
+  NSArray *_searchColorsApplied;
+  /** UIKit's own colours (text, placeholder, magnifier, fill), kept from before the first override so clearing the
+   *  colours restores them (the tint goes back to inheriting). */
+  UIColor *_searchDefaultTextColor;
+  UIColor *_searchDefaultPlaceholderColor;
+  UIColor *_searchDefaultGlyphTint;
+  UIColor *_searchDefaultFieldColor;
+  BOOL _searchDefaultsKept;
   /** The `text` prop last applied (the field is written only when the prop changes). */
   NSString *_searchTextProp;
   /** The textRevision last seen (nil: none yet; the first value never forces a write). */
@@ -712,6 +726,23 @@ static char AstryxChromeTintedBarKey;
   // Re-asserted on layout: the band's order (a refresh control re-added above it), size, and its scroll view still here.
   if (_bandColor != nil || _bandHost != nil) [self applyBand];
   for (AstryxHeaderSlotSurfaceView *slot in _slots) [slot setNeedsContentOffset];
+  [self reassertSearchColors];
+}
+
+/**
+ * UIKit restyles the search field when it joins a bar or a window (its text colour goes back to the system's): the
+ * theme's colours are written again where the field no longer has them. Reads only; writes nothing when they hold.
+ */
+- (void)reassertSearchColors
+{
+  if (_search == nil || _searchColorsApplied == nil) return;
+  UISearchTextField *field = _search.searchBar.searchTextField;
+  BOOL text = _searchTextColor != nil && ![field.textColor isEqual:_searchTextColor];
+  BOOL fill = _searchFieldColor != nil && ![field.backgroundColor isEqual:_searchFieldColor];
+  BOOL glyph = _searchPlaceholderColor != nil && ![field.leftView.tintColor isEqual:_searchPlaceholderColor];
+  if (!text && !fill && !glyph) return;
+  _searchColorsApplied = nil;
+  [self applySearchColors];
 }
 
 - (void)leadingBackItemDidChange
@@ -860,6 +891,9 @@ static char AstryxChromeTintedBarKey;
 - (void)traitsDidChange
 {
   if (_resolvesTitleColors) [self applyAppearance];
+  // UIKit restyles the search field for the new traits: the theme's colours are written again.
+  _searchColorsApplied = nil;
+  [self applySearchColors];
 }
 
 #pragma mark Subtitles, title menu, vertical bar
@@ -988,6 +1022,7 @@ static UINavigationItemSearchBarPlacement AstryxSearchPlacementIntegrated(void) 
   UISearchBar *bar = _search.searchBar;
   NSString *placeholder = AstryxChromeString(options.placeholder);
   if (![bar.placeholder ?: @"" isEqualToString:placeholder]) bar.placeholder = placeholder.length > 0 ? placeholder : nil;
+  [self applySearchColors];
   switch (options.autoCapitalize) {
     case AstryxStackScreenSeamHeaderSearchBarOptionsAutoCapitalizeNone:
       bar.autocapitalizationType = UITextAutocapitalizationTypeNone;
@@ -1092,9 +1127,63 @@ static UINavigationItemSearchBarPlacement AstryxSearchPlacementIntegrated(void) 
   }
 }
 
+- (void)setSearchTextColor:(UIColor *)text placeholderColor:(UIColor *)placeholder tintColor:(UIColor *)tint fieldColor:(UIColor *)field
+{
+  _searchTextColor = text;
+  _searchPlaceholderColor = placeholder;
+  _searchTintColor = tint;
+  _searchFieldColor = field;
+}
+
+/**
+ * The field's colours: the typed text, the placeholder (an attributed placeholder in that colour) and the magnifier
+ * glyph, the bar's tint (caret, selection, cancel) and the field's fill. Without them (nil) UIKit's own colours, which
+ * follow the field's interface style. Written when the colours or the placeholder change, and again on a trait change
+ * (traitsDidChange: UIKit rebuilds the placeholder's look then).
+ */
+- (void)applySearchColors
+{
+  if (_search == nil) return;
+  UISearchBar *bar = _search.searchBar;
+  UISearchTextField *field = bar.searchTextField;
+  NSString *placeholder = bar.placeholder ?: @"";
+  NSArray *inputs = @[ _searchTextColor ?: NSNull.null, _searchPlaceholderColor ?: NSNull.null, _searchTintColor ?: NSNull.null,
+                       _searchFieldColor ?: NSNull.null, placeholder ];
+  if ([inputs isEqualToArray:_searchColorsApplied ?: @[]]) return;
+  BOOL hadColors = _searchColorsApplied != nil;
+  BOOL hasColors = _searchTextColor != nil || _searchPlaceholderColor != nil || _searchTintColor != nil || _searchFieldColor != nil;
+  if (!hasColors && !hadColors) return;  // never set: UIKit's field untouched
+  if (!_searchDefaultsKept) {
+    _searchDefaultsKept = YES;
+    _searchDefaultTextColor = field.textColor;
+    _searchDefaultGlyphTint = field.leftView.tintColor;
+    _searchDefaultFieldColor = field.backgroundColor;
+    // UIKit's own placeholder colour (a dynamic system colour), read from its placeholder before the first override.
+    NSAttributedString *own = field.attributedPlaceholder;
+    UIColor *ownPlaceholder = own.length > 0 ? [own attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] : nil;
+    _searchDefaultPlaceholderColor = ownPlaceholder ?: UIColor.secondaryLabelColor;
+  }
+  _searchColorsApplied = hasColors ? inputs : nil;
+  field.textColor = _searchTextColor ?: (_searchDefaultTextColor ?: UIColor.labelColor);
+  if (placeholder.length > 0) {
+    // The theme's colour, or (cleared) UIKit's own again: setting the bar's placeholder alone keeps the last colour.
+    NSMutableDictionary *attributes = [NSMutableDictionary dictionary];
+    UIFont *font = field.font;
+    if (font != nil) attributes[NSFontAttributeName] = font;
+    attributes[NSForegroundColorAttributeName] = _searchPlaceholderColor ?: _searchDefaultPlaceholderColor;
+    field.attributedPlaceholder = [[NSAttributedString alloc] initWithString:placeholder attributes:attributes];
+  }
+  field.leftView.tintColor = _searchPlaceholderColor ?: _searchDefaultGlyphTint;
+  bar.tintColor = _searchTintColor;  // nil: the tint it inherits again
+  // UIKit's own fill is tertiarySystemFillColor; it may not be set yet when the first colours arrive (before the
+  // field's first layout), so that is the fallback.
+  field.backgroundColor = _searchFieldColor ?: (_searchDefaultFieldColor ?: UIColor.tertiarySystemFillColor);
+}
+
 - (void)screenDidAppear
 {
   _screenAppeared = YES;
+  [self reassertSearchColors];
   if (_search != nil && _searchHidesWhenScrolling && !_searchRevealed) [self finishSearchReveal];
 }
 

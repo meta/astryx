@@ -61,6 +61,7 @@ import {TEXT_INPUT_TYPES, useTextInputStyles} from './TextInput.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {carryInspect, withInspectRef} from '../platform/inspect/registry';
 import {useInputHandle} from './internal/inputHandle';
+import {nativeFieldColorScheme} from '../platform/hosts/appearance';
 
 export type TextInputBodyProps = TextInputCoreProps &
   TextInputIOSProps &
@@ -428,7 +429,7 @@ export const TextInputBody = React.forwardRef<InputHandle, TextInputBodyProps>(
             tint={a.tokens.color.accent}
             {...(statusTint !== undefined ? {statusTint} : null)}
             {...filled}
-            colorScheme={a.mode}
+            colorScheme={nativeFieldColorScheme(a)}
             onFocus={() => onFocusChange(true)}
             onBlur={() => onFocusChange(false)}
             onSubmit={() => onEnter?.()}

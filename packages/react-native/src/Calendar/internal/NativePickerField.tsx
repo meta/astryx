@@ -32,6 +32,7 @@ import {useNativeControl} from '../../platform/presentation/usePresentation';
 import '../../platform/hosts/datePicker/registerSheet';
 import {useTokenReachWarnings} from '../../platform/presentation/tokenReach';
 import {useAstryx} from '../../theme/useAstryx';
+import {nativeFieldColorScheme} from '../../platform/hosts/appearance';
 import {PickerTrigger} from './PickerTrigger';
 
 interface SharedFieldProps {
@@ -130,7 +131,8 @@ function useShared(
     hasClear: props.hasClear && hasValue && editable,
     onClear: clear,
     tint: a.tokens.color.accent,
-    colorScheme: a.mode,
+    // iOS: the theme's chrome appearance (a dark-page theme's picker draws dark in light appearance too).
+    colorScheme: nativeFieldColorScheme(a),
     onOpenChange: ({isOpen: next}: {isOpen: boolean}) => setOpen(next),
     words: {done: strings.done, cancel: strings.cancel, clear: clearLabel},
     renderField,
