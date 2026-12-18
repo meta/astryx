@@ -10,8 +10,8 @@
  */
 
 import {describe, it, expect, vi} from 'vitest';
-import {render, screen, fireEvent} from '@testing-library/react';
-import type {ReactNode} from 'react';
+import {act, render, screen, fireEvent} from '@testing-library/react';
+import React, {useState, type ReactNode} from 'react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {TreeList} from './TreeList';
@@ -476,7 +476,8 @@ describe('TreeList', () => {
 
     await user.tab();
     expect(item).toHaveFocus();
-    await user.tab();
+    // The control is not a Tab stop (AR1), so a pointer or code focuses it.
+    screen.getByRole('button', {name: 'Pin'}).focus();
     expect(screen.getByRole('button', {name: 'Pin'})).toHaveFocus();
 
     // The treeitem no longer publishes focus, and the row has no ring keyed
@@ -1935,6 +1936,934 @@ describe('TreeList empty slots', () => {
     );
     expect(screen.getAllByText('0')).toHaveLength(3);
     expect(screen.getByRole('tree')).toHaveAttribute('aria-labelledby');
+  });
+});
+
+describe('TreeList one Tab stop (AR1, AR3)', () => {
+  const rowControlItems = (onStart = vi.fn()): TreeListItemData[] => [
+    {
+      id: 'alpha',
+      label: 'Alpha',
+      startContent: (
+        <button type="button" onClick={onStart}>
+          Start control
+        </button>
+      ),
+    },
+    {
+      id: 'beta',
+      label: 'Beta',
+      isExpanded: true,
+      endContent: <button type="button">End control</button>,
+      children: [
+        {
+          id: 'beta-1',
+          label: 'Beta one',
+          endContent: <a href="/beta-one">Open beta one</a>,
+        },
+      ],
+    },
+  ];
+
+  it('takes controls in start and end content out of the Tab order', async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <button type="button">Before</button>
+        <TreeList aria-label="Files" items={rowControlItems()} />
+        <button type="button">After</button>
+      </div>,
+    );
+    screen.getByRole('button', {name: 'Before'}).focus();
+    await user.tab();
+    expect(screen.getByRole('treeitem', {name: 'Alpha'})).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'After'})).toHaveFocus();
+    await user.tab({shift: true});
+    expect(screen.getByRole('treeitem', {name: 'Alpha'})).toHaveFocus();
+    await user.tab({shift: true});
+    expect(screen.getByRole('button', {name: 'Before'})).toHaveFocus();
+    for (const name of ['Start control', 'End control']) {
+      expect(screen.getByRole('button', {name})).toHaveAttribute(
+        'tabindex',
+        '-1',
+      );
+    }
+    expect(screen.getByRole('link', {name: 'Open beta one'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+  });
+
+  it('still clicks a start content control with Enter on its row', async () => {
+    const user = userEvent.setup();
+    const onStart = vi.fn();
+    render(<TreeList aria-label="Files" items={rowControlItems(onStart)} />);
+    await user.tab();
+    expect(screen.getByRole('treeitem', {name: 'Alpha'})).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a control added on a later render out of the Tab order', async () => {
+    const items: TreeListItemData[] = [{id: 'alpha', label: 'Alpha'}];
+    const {rerender} = render(<TreeList aria-label="Files" items={items} />);
+    rerender(
+      <TreeList
+        aria-label="Files"
+        items={[
+          {
+            id: 'alpha',
+            label: 'Alpha',
+            endContent: <button type="button">Added control</button>,
+          },
+        ]}
+      />,
+    );
+    await act(async () => {});
+    expect(screen.getByRole('button', {name: 'Added control'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+    expect(screen.getByRole('treeitem', {name: 'Alpha'})).toHaveAttribute(
+      'tabindex',
+      '0',
+    );
+  });
+
+  it('sends Shift+Tab from after the tree to the row when a slot renders a control on its own', async () => {
+    const user = userEvent.setup();
+    let show: () => void = () => {};
+    function LateControl() {
+      const [isShown, setIsShown] = useState(false);
+      show = () => setIsShown(true);
+      return isShown ? <button type="button">Late control</button> : null;
+    }
+    render(
+      <div>
+        <TreeList
+          aria-label="Files"
+          items={[{id: 'alpha', label: 'Alpha', endContent: <LateControl />}]}
+        />
+        <button type="button">After</button>
+      </div>,
+    );
+    act(() => show());
+    screen.getByRole('button', {name: 'After'}).focus();
+    await user.tab({shift: true});
+    expect(screen.getByRole('treeitem', {name: 'Alpha'})).toHaveFocus();
+    expect(screen.getByRole('button', {name: 'Late control'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+  });
+
+  it('keeps a link in a row label in the Tab order', () => {
+    render(
+      <TreeList
+        aria-label="Files"
+        items={[
+          {
+            id: 'alpha',
+            label: (
+              <span>
+                Alpha <a href="/alpha-help">help</a>
+              </span>
+            ),
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('link', {name: 'help'})).not.toHaveAttribute(
+      'tabindex',
+    );
+  });
+
+  const twoControlItems = (onSecond = vi.fn()): TreeListItemData[] => [
+    {
+      id: 'alpha',
+      label: 'Alpha',
+      startContent: <button type="button">Pin alpha</button>,
+      endContent: (
+        <>
+          <button type="button">Rename alpha</button>
+          <button type="button" onClick={onSecond}>
+            Delete alpha
+          </button>
+        </>
+      ),
+    },
+    {id: 'beta', label: 'Beta', isSelected: true},
+  ];
+
+  it('reaches every row control with F2 and Tab, and Escape returns to the row', async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn();
+    render(
+      <div>
+        <TreeList aria-label="Files" items={twoControlItems(onDelete)} />
+        <button type="button">After</button>
+      </div>,
+    );
+    const alpha = screen.getByRole('treeitem', {name: 'Alpha'});
+    await user.tab();
+    await user.keyboard('{ArrowUp}');
+    expect(alpha).toHaveFocus();
+    await user.keyboard('{F2}');
+    expect(screen.getByRole('button', {name: 'Pin alpha'})).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'Rename alpha'})).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'Delete alpha'})).toHaveFocus();
+    // Enter on a focused control clicks that control, not the row's first.
+    await user.keyboard('{Enter}');
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    // Arrows belong to the control while it has focus.
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('button', {name: 'Delete alpha'})).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(alpha).toHaveFocus();
+    expect(alpha).toHaveAttribute('tabindex', '0');
+    await user.keyboard('{F2}');
+    await user.tab({shift: true});
+    expect(alpha).toHaveFocus();
+    await user.keyboard('{F2}');
+    await user.keyboard('{F2}');
+    expect(alpha).toHaveFocus();
+    // Tab on the last control leaves the tree.
+    await user.keyboard('{F2}');
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'After'})).toHaveFocus();
+  });
+
+  it('leaves the tree on Tab from a clicked control, past a later selected row', async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <TreeList aria-label="Files" items={twoControlItems()} />
+        <button type="button">After</button>
+      </div>,
+    );
+    expect(screen.getByRole('treeitem', {name: 'Beta'})).toHaveAttribute(
+      'tabindex',
+      '0',
+    );
+    await user.click(screen.getByRole('button', {name: 'Delete alpha'}));
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'After'})).toHaveFocus();
+  });
+
+  it('handles F2 and Escape on an SVG control in a row', async () => {
+    const user = userEvent.setup();
+    render(
+      <TreeList
+        aria-label="Files"
+        items={[
+          {
+            id: 'alpha',
+            label: 'Alpha',
+            endContent: (
+              <svg role="button" aria-label="Star alpha" tabIndex={0} />
+            ),
+          },
+        ]}
+      />,
+    );
+    const alpha = screen.getByRole('treeitem', {name: 'Alpha'});
+    await user.tab();
+    await user.keyboard('{F2}');
+    expect(screen.getByRole('button', {name: 'Star alpha'})).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(alpha).toHaveFocus();
+  });
+
+  it('keeps focus on a field a slot focuses when it replaces the focused control', async () => {
+    const user = userEvent.setup();
+    function RenameControl() {
+      const [isEditing, setIsEditing] = useState(false);
+      return isEditing ? (
+        <input aria-label="New name" autoFocus />
+      ) : (
+        <button type="button" onClick={() => setIsEditing(true)}>
+          Rename
+        </button>
+      );
+    }
+    render(
+      <TreeList
+        aria-label="Files"
+        items={[{id: 'alpha', label: 'Alpha', endContent: <RenameControl />}]}
+      />,
+    );
+    await user.tab();
+    await user.keyboard('{F2}');
+    expect(screen.getByRole('button', {name: 'Rename'})).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('textbox', {name: 'New name'})).toHaveFocus();
+  });
+
+  it('follows DOM order when start content mounts after end content', async () => {
+    const user = userEvent.setup();
+    const items = (hasStart: boolean): TreeListItemData[] => [
+      {
+        id: 'alpha',
+        label: 'Alpha',
+        startContent: hasStart ? (
+          <button type="button">Start later</button>
+        ) : undefined,
+        endContent: <button type="button">End first</button>,
+      },
+    ];
+    const {rerender} = render(
+      <TreeList aria-label="Files" items={items(false)} />,
+    );
+    rerender(<TreeList aria-label="Files" items={items(true)} />);
+    await user.tab();
+    await user.keyboard('{F2}');
+    expect(screen.getByRole('button', {name: 'Start later'})).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'End first'})).toHaveFocus();
+  });
+
+  it('takes a button out of the Tab order when it is enabled after the row mounts', async () => {
+    const items = (isDisabled: boolean): TreeListItemData[] => [
+      {
+        id: 'alpha',
+        label: 'Alpha',
+        endContent: (
+          <button type="button" disabled={isDisabled}>
+            Enabled later
+          </button>
+        ),
+      },
+    ];
+    const {rerender} = render(
+      <TreeList aria-label="Files" items={items(true)} />,
+    );
+    rerender(<TreeList aria-label="Files" items={items(false)} />);
+    await act(async () => {});
+    expect(screen.getByRole('button', {name: 'Enabled later'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+  });
+
+  it('takes a button that a web component renders later in its open shadow root out of the Tab order', async () => {
+    const tag = 'tree-late-shadow-control';
+    if (customElements.get(tag) == null) {
+      customElements.define(
+        tag,
+        class extends HTMLElement {
+          connectedCallback() {
+            if (this.shadowRoot == null) {
+              this.attachShadow({mode: 'open'});
+            }
+          }
+        },
+      );
+    }
+    render(
+      <TreeList
+        aria-label="Files"
+        items={[
+          {id: 'alpha', label: 'Alpha', endContent: React.createElement(tag)},
+        ]}
+      />,
+    );
+    const root = document.querySelector(tag)!.shadowRoot!;
+    const button = document.createElement('button');
+    button.textContent = 'Late shadow control';
+    await act(async () => {
+      root.append(button);
+    });
+    expect(button).toHaveAttribute('tabindex', '-1');
+  });
+
+  it("takes controls out of the Tab order in another window's document", async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const container = frame.contentDocument!.createElement('div');
+      frame.contentDocument!.body.append(container);
+      render(
+        <TreeList
+          aria-label="Files"
+          items={[
+            {
+              id: 'alpha',
+              label: 'Alpha',
+              endContent: <button type="button">Framed control</button>,
+            },
+            {id: 'beta', label: 'Beta'},
+          ]}
+        />,
+        {container},
+      );
+      await act(async () => {});
+      const button = container.querySelector('button')!;
+      expect(button.ownerDocument).toBe(frame.contentDocument);
+      expect(button).toHaveAttribute('tabindex', '-1');
+      // The tree's arrow keys keep their behavior there: nothing moves.
+      const beta =
+        container.querySelectorAll<HTMLElement>('[role="treeitem"]')[1];
+      beta.focus();
+      fireEvent.keyDown(beta, {key: 'ArrowDown'});
+      expect(frame.contentDocument!.activeElement).toBe(beta);
+    } finally {
+      frame.remove();
+    }
+  });
+
+  it('leaves the controls of a disabled row in the Tab order, and takes them out when it is enabled', async () => {
+    const items = (isDisabled: boolean): TreeListItemData[] => [
+      {id: 'alpha', label: 'Alpha'},
+      {
+        id: 'beta',
+        label: 'Beta',
+        isDisabled,
+        endContent: <button type="button">Beta control</button>,
+      },
+    ];
+    const user = userEvent.setup();
+    const {rerender} = render(
+      <div>
+        <TreeList aria-label="Files" items={items(true)} />
+        <button type="button">After</button>
+      </div>,
+    );
+    const control = screen.getByRole('button', {name: 'Beta control'});
+    expect(control).not.toHaveAttribute('tabindex');
+    await user.tab();
+    expect(screen.getByRole('treeitem', {name: 'Alpha'})).toHaveFocus();
+    await user.tab();
+    expect(control).toHaveFocus();
+    rerender(
+      <div>
+        <TreeList aria-label="Files" items={items(false)} />
+        <button type="button">After</button>
+      </div>,
+    );
+    expect(control).toHaveAttribute('tabindex', '-1');
+    rerender(
+      <div>
+        <TreeList aria-label="Files" items={items(true)} />
+        <button type="button">After</button>
+      </div>,
+    );
+    expect(control).not.toHaveAttribute('tabindex');
+  });
+
+  it('leaves a control under aria-hidden, a media player and a frame their own Tab stops', async () => {
+    render(
+      <TreeList
+        aria-label="Files"
+        items={[
+          {
+            id: 'alpha',
+            label: 'Alpha',
+            endContent: (
+              <>
+                <span aria-hidden="true">
+                  <button type="button">Hidden control</button>
+                </span>
+                <video controls aria-label="Clip" />
+                <iframe title="Preview" sandbox="" />
+                <button type="button">Plain control</button>
+              </>
+            ),
+          },
+        ]}
+      />,
+    );
+    await act(async () => {});
+    expect(
+      screen.getByRole('button', {name: 'Hidden control', hidden: true}),
+    ).not.toHaveAttribute('tabindex');
+    expect(document.querySelector('video')).not.toHaveAttribute('tabindex');
+    expect(document.querySelector('iframe')).not.toHaveAttribute('tabindex');
+    expect(screen.getByRole('button', {name: 'Plain control'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+  });
+
+  it("takes a late shadow root's control out of the Tab order when the slot's text changes", async () => {
+    const tag = 'tree-late-root-control';
+    if (customElements.get(tag) == null) {
+      customElements.define(tag, class extends HTMLElement {});
+    }
+    let setText: (text: string) => void = () => {};
+    function Slot() {
+      const [text, setValue] = useState('one');
+      setText = setValue;
+      return (
+        <>
+          {React.createElement(tag)}
+          <span>{text}</span>
+        </>
+      );
+    }
+    render(
+      <TreeList
+        aria-label="Files"
+        items={[{id: 'alpha', label: 'Alpha', endContent: <Slot />}]}
+      />,
+    );
+    const host = document.querySelector(tag)!;
+    const button = document.createElement('button');
+    button.textContent = 'Late root control';
+    host.attachShadow({mode: 'open'}).append(button);
+    await act(async () => {
+      setText('two');
+    });
+    expect(button).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('leaves the keys of a media player and a hidden control to them', async () => {
+    const user = userEvent.setup();
+    render(
+      <TreeList
+        aria-label="Files"
+        items={[
+          {
+            id: 'alpha',
+            label: 'Alpha',
+            endContent: (
+              <>
+                <span aria-hidden="true">
+                  <svg tabIndex={0} aria-label="Hidden star" />
+                  <button type="button">Hidden control</button>
+                </span>
+                <audio controls aria-label="Song" tabIndex={0} />
+                <button type="button">Plain control</button>
+              </>
+            ),
+          },
+        ]}
+      />,
+    );
+    await act(async () => {});
+    await user.tab();
+    // F2 skips the hidden SVG and button.
+    await user.keyboard('{F2}');
+    expect(screen.getByRole('button', {name: 'Plain control'})).toHaveFocus();
+    const audio = document.querySelector('audio')!;
+    act(() => audio.focus());
+    expect(audio).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(audio).toHaveFocus();
+    await user.keyboard('{F2}');
+    expect(audio).toHaveFocus();
+    const hidden = screen.getByRole('button', {
+      name: 'Hidden control',
+      hidden: true,
+    });
+    act(() => hidden.focus());
+    const event = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    hidden.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(hidden).toHaveFocus();
+  });
+
+  it('leaves a button in the open shadow root of an aria-hidden host its Tab stop', async () => {
+    const tag = 'tree-hidden-host';
+    if (customElements.get(tag) == null) {
+      customElements.define(
+        tag,
+        class extends HTMLElement {
+          connectedCallback() {
+            if (this.shadowRoot == null) {
+              const button = document.createElement('button');
+              button.textContent = 'Under hidden host';
+              this.attachShadow({mode: 'open'}).append(button);
+            }
+          }
+        },
+      );
+    }
+    render(
+      <TreeList
+        aria-label="Files"
+        items={[
+          {
+            id: 'alpha',
+            label: 'Alpha',
+            endContent: (
+              <span aria-hidden="true">{React.createElement(tag)}</span>
+            ),
+          },
+        ]}
+      />,
+    );
+    await act(async () => {});
+    const button = document
+      .querySelector(tag)!
+      .shadowRoot!.querySelector('button')!;
+    expect(button).not.toHaveAttribute('tabindex');
+  });
+
+  it('takes row controls out of the Tab order in a tree that mounts in an inert panel', async () => {
+    render(
+      <div inert aria-hidden="true">
+        <TreeList
+          aria-label="Files"
+          items={[
+            {
+              id: 'alpha',
+              label: 'Alpha',
+              endContent: <button type="button">Panel control</button>,
+            },
+          ]}
+        />
+      </div>,
+    );
+    await act(async () => {});
+    expect(
+      screen.getByRole('button', {name: 'Panel control', hidden: true}),
+    ).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('leaves an image-map link its Tab stop and reaches a video without controls with F2', async () => {
+    const user = userEvent.setup();
+    render(
+      <TreeList
+        aria-label="Files"
+        items={[
+          {
+            id: 'alpha',
+            label: 'Alpha',
+            endContent: (
+              <>
+                <map name="tree-map">
+                  <area
+                    href="/region"
+                    alt="Region"
+                    shape="rect"
+                    coords="0,0,1,1"
+                  />
+                </map>
+                <video aria-label="Silent clip" tabIndex={0} />
+              </>
+            ),
+          },
+        ]}
+      />,
+    );
+    await act(async () => {});
+    expect(document.querySelector('area')).not.toHaveAttribute('tabindex');
+    const video = document.querySelector('video')!;
+    expect(video).toHaveAttribute('tabindex', '-1');
+    await user.tab();
+    await user.keyboard('{F2}');
+    expect(video).toHaveFocus();
+  });
+
+  it('leaves Escape to a media player in a tree inside a closed shadow root', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = host.attachShadow({mode: 'closed'});
+    const container = document.createElement('div');
+    root.append(container);
+    try {
+      render(
+        <TreeList
+          aria-label="Files"
+          items={[
+            {
+              id: 'alpha',
+              label: 'Alpha',
+              endContent: <audio controls aria-label="Song" tabIndex={0} />,
+            },
+          ]}
+        />,
+        {container},
+      );
+      await act(async () => {});
+      const audio = container.querySelector('audio')!;
+      act(() => audio.focus());
+      expect(root.activeElement).toBe(audio);
+      // The key starts on the player inside the closed root, as a browser
+      // dispatches it.
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      audio.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      expect(root.activeElement).toBe(audio);
+    } finally {
+      host.remove();
+    }
+  });
+
+  it('reaches row controls with F2 and Tab in a tree under an aria-hidden container', async () => {
+    const user = userEvent.setup();
+    render(
+      <div aria-hidden="true">
+        <TreeList
+          aria-label="Files"
+          items={[
+            {
+              id: 'alpha',
+              label: 'Alpha',
+              endContent: (
+                <>
+                  <button type="button">First hidden-tree control</button>
+                  <button type="button">Second hidden-tree control</button>
+                </>
+              ),
+            },
+          ]}
+        />
+      </div>,
+    );
+    await act(async () => {});
+    const [first, second] = screen.getAllByRole('button', {hidden: true});
+    await user.tab();
+    await user.keyboard('{F2}');
+    expect(first).toHaveFocus();
+    await user.tab();
+    expect(second).toHaveFocus();
+  });
+
+  it('leaves Escape and Tab during IME composition in a row field to the field', () => {
+    render(
+      <TreeList
+        aria-label="Files"
+        items={[
+          {
+            id: 'alpha',
+            label: 'Alpha',
+            endContent: (
+              <>
+                <input aria-label="Rename alpha" />
+                <button type="button">Save alpha</button>
+              </>
+            ),
+          },
+        ]}
+      />,
+    );
+    const field = screen.getByRole('textbox', {name: 'Rename alpha'});
+    act(() => field.focus());
+    for (const key of ['Escape', 'Tab']) {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        isComposing: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      field.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      expect(field).toHaveFocus();
+    }
+  });
+
+  it('gives a control its Tab stop back when it becomes aria-hidden after mount', async () => {
+    const items = (isHidden: boolean): TreeListItemData[] => [
+      {
+        id: 'alpha',
+        label: 'Alpha',
+        endContent: (
+          <span aria-hidden={isHidden || undefined}>
+            <button type="button">Later hidden</button>
+          </span>
+        ),
+      },
+    ];
+    const {rerender} = render(
+      <TreeList aria-label="Files" items={items(false)} />,
+    );
+    await act(async () => {});
+    const button = screen.getByRole('button', {name: 'Later hidden'});
+    expect(button).toHaveAttribute('tabindex', '-1');
+    rerender(<TreeList aria-label="Files" items={items(true)} />);
+    await act(async () => {});
+    expect(button).not.toHaveAttribute('tabindex');
+  });
+
+  it('skips a disabled or hidden control on F2 and Tab', async () => {
+    const user = userEvent.setup();
+    render(
+      <TreeList
+        aria-label="Files"
+        items={[
+          {
+            id: 'alpha',
+            label: 'Alpha',
+            endContent: (
+              <>
+                <button type="button" disabled>
+                  Off
+                </button>
+                <button type="button" style={{display: 'none'}}>
+                  Hidden
+                </button>
+                <button type="button">First on</button>
+                <button type="button" disabled>
+                  Off again
+                </button>
+                <button type="button">Second on</button>
+              </>
+            ),
+          },
+        ]}
+      />,
+    );
+    await user.tab();
+    await user.keyboard('{F2}');
+    expect(screen.getByRole('button', {name: 'First on'})).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'Second on'})).toHaveFocus();
+  });
+
+  it('takes a control in a shadow root out of the Tab order and reaches it with F2', async () => {
+    const user = userEvent.setup();
+    const tag = 'tree-shadow-control';
+    if (customElements.get(tag) == null) {
+      customElements.define(
+        tag,
+        class extends HTMLElement {
+          connectedCallback() {
+            if (this.shadowRoot == null) {
+              const button = document.createElement('button');
+              button.textContent = 'Shadow control';
+              this.attachShadow({mode: 'open'}).append(button);
+            }
+          }
+        },
+      );
+    }
+    render(
+      <div>
+        <TreeList
+          aria-label="Files"
+          items={[
+            {
+              id: 'alpha',
+              label: 'Alpha',
+              endContent: React.createElement(tag),
+            },
+          ]}
+        />
+        <button type="button">After</button>
+      </div>,
+    );
+    const alpha = screen.getByRole('treeitem', {name: 'Alpha'});
+    const host = document.querySelector(tag)!;
+    const shadowButton = host.shadowRoot!.querySelector('button')!;
+    await user.tab();
+    expect(alpha).toHaveFocus();
+    expect(shadowButton).toHaveAttribute('tabindex', '-1');
+    await user.keyboard('{F2}');
+    expect(host.shadowRoot!.activeElement).toBe(shadowButton);
+    await user.keyboard('{Escape}');
+    expect(alpha).toHaveFocus();
+  });
+
+  it('keeps the tree keys off a field in a closed shadow root, and Escape returns to the row', async () => {
+    const user = userEvent.setup();
+    const tag = 'tree-closed-shadow-field';
+    const closedFields = new WeakMap<Element, HTMLInputElement>();
+    if (customElements.get(tag) == null) {
+      customElements.define(
+        tag,
+        class extends HTMLElement {
+          connectedCallback() {
+            if (
+              this.childElementCount === 0 &&
+              !this.hasAttribute('data-ready')
+            ) {
+              this.setAttribute('data-ready', '');
+              const input = document.createElement('input');
+              input.setAttribute('aria-label', 'Closed field');
+              this.attachShadow({mode: 'closed'}).append(input);
+              closedFields.set(this, input);
+            }
+          }
+        },
+      );
+    }
+    render(
+      <TreeList
+        aria-label="Files"
+        items={[
+          {id: 'alpha', label: 'Alpha', endContent: React.createElement(tag)},
+          {id: 'beta', label: 'Beta'},
+        ]}
+      />,
+    );
+    const alpha = screen.getByRole('treeitem', {name: 'Alpha'});
+    const host = document.querySelector<HTMLElement>(tag)!;
+    act(() => closedFields.get(host)!.focus());
+    expect(document.activeElement).toBe(host);
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(host);
+    await user.keyboard('{Escape}');
+    expect(alpha).toHaveFocus();
+  });
+
+  it('lets Tab and Shift+Tab move inside a closed shadow root', () => {
+    const tag = 'tree-closed-shadow-pair';
+    const fields = new WeakMap<Element, HTMLInputElement[]>();
+    if (customElements.get(tag) == null) {
+      customElements.define(
+        tag,
+        class extends HTMLElement {
+          connectedCallback() {
+            if (!fields.has(this)) {
+              const first = document.createElement('input');
+              first.setAttribute('aria-label', 'First closed');
+              const second = document.createElement('input');
+              second.setAttribute('aria-label', 'Second closed');
+              this.attachShadow({mode: 'closed'}).append(first, second);
+              fields.set(this, [first, second]);
+            }
+          }
+        },
+      );
+    }
+    render(
+      <TreeList
+        aria-label="Files"
+        items={[
+          {id: 'alpha', label: 'Alpha', endContent: React.createElement(tag)},
+        ]}
+      />,
+    );
+    const host = document.querySelector(tag)!;
+    const [, second] = fields.get(host)!;
+    act(() => second.focus());
+    const event = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    second.dispatchEvent(event);
+    // The tree leaves Shift+Tab to the browser, which moves to the first field.
+    expect(event.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(host);
+  });
+
+  it('does nothing on F2 for a row without start or end content controls', async () => {
+    const user = userEvent.setup();
+    render(<TreeList aria-label="Files" items={twoControlItems()} />);
+    const beta = screen.getByRole('treeitem', {name: 'Beta'});
+    await user.tab();
+    expect(beta).toHaveFocus();
+    await user.keyboard('{F2}');
+    expect(beta).toHaveFocus();
   });
 });
 
