@@ -184,14 +184,13 @@ function ToastRegion({
     0,
     frame.safe.width - 2 * gutter - config.inset.start - config.inset.end,
   );
-  // Core's widest toast caps the width, unless the card's narrowest content (the words' minimum width, grown with the
-  // text size, and the card's padding; the native drag view carries the same padding) is wider than that cap: then the
-  // region takes the provider's bounds, so the card is as wide as the screen allows.
+  // The scaled words' minimum and the card's padding can exceed core's widest toast. Then the region takes the
+  // provider's full width. The native drag view has the same padding.
   const padding = styles.card.box.padding;
   const isWide =
     styles.card.body.minWidth + 2 * padding > styles.region.widest.maxWidth;
-  // The width the region lays out at, in every placement. Centred ('top', 'bottom'): placed so the margins left and
-  // right of the region are equal within the safe area (less the gutters and the config's insets).
+  // Centred ('top', 'bottom'): the margins left and right of the region are equal within the safe area (less the
+  // gutters and the config's insets).
   const regionWidth = isWide
     ? width
     : Math.min(width, styles.region.widest.maxWidth);
