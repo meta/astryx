@@ -15,8 +15,8 @@
 //   target (HTML link target)
 //   rel (HTML link relationship)
 // diverges from upstream:
-//   aria-expanded (core's own attribute name: the web Button takes aria-expanded as a standard HTML attribute (DropdownMenu's renderTrigger hands it), and core's doc does not list attributes. React Native takes aria-expanded as a boolean and aria-haspopup as 'menu' or 'dialog' (the web also takes 'true'/'false' strings and listbox, tree and grid, which no React Native control here opens))
-//   aria-haspopup (core's own attribute name: the web Button takes aria-haspopup as a standard HTML attribute (DropdownMenu's renderTrigger hands it), and core's doc does not list attributes. React Native takes aria-expanded as a boolean and aria-haspopup as 'menu' or 'dialog' (the web also takes 'true'/'false' strings and listbox, tree and grid, which no React Native control here opens))
+//   aria-expanded (core's own attribute name: the web Button takes aria-expanded as a standard HTML attribute (DropdownMenu's renderTrigger hands it), and core's doc does not list attributes. React Native takes aria-expanded as a boolean and aria-haspopup as 'menu' or 'dialog' (the web also takes true and false, as booleans or strings, and listbox, tree and grid, which no React Native control here opens))
+//   aria-haspopup (core's own attribute name: the web Button takes aria-haspopup as a standard HTML attribute (DropdownMenu's renderTrigger hands it), and core's doc does not list attributes. React Native takes aria-expanded as a boolean and aria-haspopup as 'menu' or 'dialog' (the web also takes true and false, as booleans or strings, and listbox, tree and grid, which no React Native control here opens))
 //   onPress (React Native's name for core's onClick, a full equivalent; when both are given onPress runs)
 //   icon (icon slot declared ahead of upstream, DECISIONS A1)
 //   presentation (Core's Button has no presentation; the values are core's date-input presentation vocabulary (default, native, adaptive-native))
@@ -59,9 +59,9 @@ export interface ButtonCoreProps extends AstryxSharedBaseProps {
   onClick?: () => void;
   /** When provided, renders the button as a link element (<a> or custom link component). The destination follows the shared navigation rule described on the Link `href` prop. */
   href?: string;
-  /** The web's aria-expanded: whether the menu or popover this button opens is showing. Screen readers hear expanded or collapsed (on iOS the button also says collapsed while closed, which React Native's view does not say). DropdownMenu's renderTrigger hands it, so `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}` says the menu's state; for a menu or popover the app opens itself, pass its open state. Leave it undefined for an ordinary button. A trigger with aria-expanded or aria-haspopup always draws the Astryx button (presentation native carries no expanded state or popup hint). */
+  /** The web's aria-expanded: whether the menu or popover this button opens is showing. Screen readers hear expanded or collapsed (on iOS the button also says collapsed while closed, which React Native's view does not say). DropdownMenu's renderTrigger hands it, so `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}` says the menu's state; for a menu or popover the app opens itself, pass its open state. Leave it undefined for an ordinary button. Inside an AppHeader, where the button draws as a bar button, it is not said. A trigger with aria-expanded or aria-haspopup always draws the Astryx button (presentation native carries no expanded state or popup hint). */
   'aria-expanded'?: boolean;
-  /** The web's aria-haspopup: what pressing opens. 'menu' gives the hint "Menu" (React Native has no popup attribute, so the hint says it) unless the button has its own hint (the menu word comes before a tooltip's words); 'dialog' gives none. DropdownMenu's renderTrigger hands it. */
+  /** The web's aria-haspopup: what pressing opens. 'menu' gives the hint "Menu" (React Native has no popup attribute, so the hint says it) unless the button has its own hint (the menu word comes before a tooltip's words); 'dialog' gives none. DropdownMenu's renderTrigger hands it. Inside an AppHeader, where the button draws as a bar button, it is not said. */
   'aria-haspopup'?: 'menu' | 'dialog';
   /** Called on a press: React Native's name for `onClick`, which it equals (use either). When both are given, `onPress` runs and `onClick` does not. */
   onPress?: () => void;
