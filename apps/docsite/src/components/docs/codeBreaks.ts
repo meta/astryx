@@ -2,10 +2,9 @@
 
 /**
  * @file codeBreaks.ts
- * @input The text of a code span or a table cell.
+ * @input The text of a code span in a doc table cell.
  * @output The pieces between its line-break points.
- * @position codePieces.tsx renders table-cell code from these pieces;
- *   tableColumnFloors.ts sizes doc table columns from them.
+ * @position codePieces.tsx renders table-cell code from these pieces.
  *
  * Code in a doc table cell breaks only at a space and after a hyphen. A run
  * of hyphens, such as the "--" that starts a token, stays with the text
