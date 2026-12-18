@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **iOS: a reused scroll view that appears on a screen with an Astryx stack or tabs navigator measures where it is
+- **iOS: a reused scroll view that an update inserts on screen under an Astryx stack or tabs host measures where it is
   drawn.** When React Native reuses a scroll view that was removed while its screen was still on screen (under a
   navigation bar with automatic insets), the scroll position it draws could stay unknown to React Native until the
   person scrolled, so `measure` and `measureInWindow` placed everything in the list off by that distance (for example a
