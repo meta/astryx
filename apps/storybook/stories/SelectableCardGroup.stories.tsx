@@ -5,10 +5,10 @@ import {useState} from 'react';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/Layout';
 import {SelectableCard} from '@astryxdesign/core/SelectableCard';
-import {SelectableCardGroup} from '@astryxdesign/lab/SelectableCardGroup';
+import {SelectableCardGroup} from '@astryxdesign/core/SelectableCardGroup';
 
 const meta: Meta<typeof SelectableCardGroup> = {
-  title: 'Lab/SelectableCardGroup',
+  title: 'Core/SelectableCardGroup',
   component: SelectableCardGroup,
   tags: ['autodocs'],
   parameters: {
@@ -51,6 +51,27 @@ export const SingleChoice: Story = {
       <SelectableCardGroup
         label="Plan"
         description="Billed monthly"
+        value={plan}
+        onChange={setPlan}>
+        {PLANS.map(p => (
+          <SelectableCard key={p.id} value={p.id} label={p.name} width={160}>
+            <PlanContent name={p.name} price={p.price} />
+          </SelectableCard>
+        ))}
+      </SelectableCardGroup>
+    );
+  },
+};
+
+export const SingleClearable: Story = {
+  name: 'Single choice, clearable',
+  render: () => {
+    const [plan, setPlan] = useState<string | null>('basic');
+    return (
+      <SelectableCardGroup
+        label="Plan"
+        description="Press the chosen plan again to clear it"
+        type="singleClearable"
         value={plan}
         onChange={setPlan}>
         {PLANS.map(p => (

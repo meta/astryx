@@ -7,7 +7,7 @@ export const doc = {
   name: 'DateTimeInput',
   displayName: 'Date Time Input',
   description:
-    'A combined date and time picker. Desktop opens a calendar popover with a time input; touch devices open a Date/Time bottom sheet.',
+    'A combined date and time picker. Desktop opens a calendar popover with a time input; touch devices use the browser/OS date and time pickers.',
   isReady: true,
   isShowcase: true,
   aspectRatio: 1,

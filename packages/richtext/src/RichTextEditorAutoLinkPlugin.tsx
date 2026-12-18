@@ -7,7 +7,8 @@
  * @input Lexical's `AutoLinkPlugin` and the URL and email matchers in `linkUtils`
  * @output `RichTextEditorAutoLinkPlugin`, its props, and `DEFAULT_LINK_MATCHERS`
  * @position @astryxdesign/richtext: a plugin for RichTextEditor's `plugins`
- *   slot that links URLs and emails as they are typed, outside code blocks
+ *   slot that links URLs and emails as they are typed, outside code blocks.
+ *   Every matcher's target must use an allowed scheme
  *
  * SYNC: When modified, update:
  * - /packages/richtext/src/index.ts (exports / barrel)
@@ -25,7 +26,13 @@ import {
 } from '@lexical/react/LexicalAutoLinkPlugin';
 import {$isCodeNode} from '@lexical/code';
 import type {ElementNode} from 'lexical';
-import {URL_MATCHER, EMAIL_MATCHER, sanitizeUrl} from './linkUtils';
+import {useMemo} from 'react';
+import {
+  URL_MATCHER,
+  EMAIL_MATCHER,
+  isAllowedLinkTarget,
+  sanitizeUrl,
+} from './linkUtils';
 
 /**
  * Attributes written onto every auto-created link so it opens in a new tab.
@@ -63,6 +70,15 @@ export const DEFAULT_LINK_MATCHERS: LinkMatcher[] = [
 // when this array changes. Keep it a module constant.
 const EXCLUDE_PARENTS: ((parent: ElementNode) => boolean)[] = [$isCodeNode];
 
+// Only a relative target or one with a link-field scheme becomes a link.
+// Any other match stays text.
+function keepAllowedTarget(matcher: LinkMatcher): LinkMatcher {
+  return text => {
+    const match = matcher(text);
+    return match != null && isAllowedLinkTarget(match.url) ? match : null;
+  };
+}
+
 export interface RichTextEditorAutoLinkPluginProps {
   /**
    * Link matchers to use. Defaults to {@link DEFAULT_LINK_MATCHERS} (URLs +
@@ -72,6 +88,9 @@ export interface RichTextEditorAutoLinkPluginProps {
    * `createLinkMatcherWithRegExp` from `@lexical/react/LexicalAutoLinkPlugin`.
    * Its links open in the same tab unless the matcher returns its own
    * target, for example {@link NEW_TAB_LINK_ATTRIBUTES} as `attributes`.
+   * A matcher's URL must be relative or use the http, https, mailto or tel
+   * scheme, the schemes a link entered by hand may use. Text whose URL does
+   * not stays text.
    */
   matchers?: LinkMatcher[];
   /**
@@ -109,9 +128,15 @@ export function RichTextEditorAutoLinkPlugin({
   matchers = DEFAULT_LINK_MATCHERS,
   onChange,
 }: RichTextEditorAutoLinkPluginProps) {
+  // The upstream plugin registers again when its matchers change, so the
+  // checked list changes only with the caller's list.
+  const checkedMatchers = useMemo(
+    () => matchers.map(keepAllowedTarget),
+    [matchers],
+  );
   return (
     <AutoLinkPlugin
-      matchers={matchers}
+      matchers={checkedMatchers}
       onChange={onChange}
       excludeParents={EXCLUDE_PARENTS}
     />

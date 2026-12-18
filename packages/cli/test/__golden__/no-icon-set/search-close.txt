@@ -1,14 +1,29 @@
-Results for "close" (20 of 54)
-name:        AlertDialog
-domain:      component
+Results for "close" (20 of 61)
+name:        useDropdownMenuContext
+domain:      hook
 package:     @astryxdesign/core
-import:      @astryxdesign/core/AlertDialog
-command:     pnpm exec astryx component AlertDialog
+import:      @astryxdesign/core/DropdownMenu
+command:     pnpm exec astryx hook useDropdownMenuContext
+name:        useNavHeadingCloseContext
+domain:      hook
+package:     @astryxdesign/core
+import:      @astryxdesign/core/NavMenu
+command:     pnpm exec astryx hook useNavHeadingCloseContext
+name:        useNavHeadingMenuContext
+domain:      hook
+package:     @astryxdesign/core
+import:      @astryxdesign/core/NavMenu
+command:     pnpm exec astryx hook useNavHeadingMenuContext
 name:        DrawerHeader
 domain:      component
 package:     @astryxdesign/core
 import:      @astryxdesign/core/Drawer
 command:     pnpm exec astryx component DrawerHeader
+name:        AlertDialog
+domain:      component
+package:     @astryxdesign/core
+import:      @astryxdesign/core/AlertDialog
+command:     pnpm exec astryx component AlertDialog
 name:        BottomSheet
 domain:      component
 package:     @astryxdesign/core
@@ -47,12 +62,12 @@ command:     pnpm exec astryx hook createSwipe
 name:        useImperativeAlertDialog
 domain:      hook
 package:     @astryxdesign/core
-import:      @astryxdesign/core/hooks
+import:      @astryxdesign/core/AlertDialog
 command:     pnpm exec astryx hook useImperativeAlertDialog
 name:        useImperativeDialog
 domain:      hook
 package:     @astryxdesign/core
-import:      @astryxdesign/core/hooks
+import:      @astryxdesign/core/Dialog
 command:     pnpm exec astryx hook useImperativeDialog
 name:        useKeyboardHint
 domain:      hook
@@ -87,20 +102,3 @@ domain:      doc
 package:     @astryxdesign/cli
 command:     pnpm exec astryx docs browser-support how-these-tiers-move-over-time
 parent:      pnpm exec astryx docs browser-support --index
-name:        cli/api/functions/build
-domain:      doc
-package:     @astryxdesign/cli
-command:     pnpm exec astryx docs cli/api/functions/build
-parent:      pnpm exec astryx docs cli/api/functions
-name:        icons
-section:     available-names
-domain:      doc
-package:     @astryxdesign/cli
-command:     pnpm exec astryx docs icons available-names
-parent:      pnpm exec astryx docs icons --index
-name:        icons
-section:     theme-overrides
-domain:      doc
-package:     @astryxdesign/cli
-command:     pnpm exec astryx docs icons theme-overrides
-parent:      pnpm exec astryx docs icons --index

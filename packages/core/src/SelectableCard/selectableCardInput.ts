@@ -7,8 +7,8 @@
  * @input The selection, input and disabled state of a group of cards
  * @output SelectableCardInputContext: the input, selection and disabled
  *   default a group gives each SelectableCard that its `value` makes a member
- * @position Internal: Lab's SelectableCardGroup provides it through
- *   `@astryxdesign/core/internal/selectable-card`. It is not public API.
+ * @position Private: SelectableCardGroup provides it to its cards. It is not
+ *   public API.
  */
 
 import {createLayerScopedContext} from '../Layer/layerScopedContext';
@@ -23,6 +23,8 @@ export interface SelectableCardInput {
   readonly submitName: string;
   /** Disables every member. A member can also disable itself. */
   readonly isDisabled: boolean;
+  /** A radio member that is checked clears when it is activated again. */
+  readonly isClearable: boolean;
   readonly isSelected: (value: string) => boolean;
   readonly onMemberChange: (value: string, isSelected: boolean) => void;
 }

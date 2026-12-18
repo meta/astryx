@@ -9,8 +9,11 @@
  *   index a topic-only docs read returns.
  * @position Shared by docs discovery (which rejects colliding keys before a
  *   reader sees them), the docs leaves (index, section, detail), and Doctor
- *   (output budgets). Imports nothing from discovery, so both can use it.
+ *   (output budgets). Imports only ./doc-images.mjs, which imports nothing,
+ *   so both can use it.
  */
+
+import {itemText} from './doc-images.mjs';
 
 /** A stable key: lowercase letters and digits, joined by single hyphens. */
 export const SECTION_KEY_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -330,7 +333,11 @@ export function sectionSummary(section, max = SECTION_SUMMARY_MAX) {
       (block?.type === 'list' && Array.isArray(block.items)),
   );
   const raw =
-    first == null ? '' : first.type === 'prose' ? first.text : first.items[0];
+    first == null
+      ? ''
+      : first.type === 'prose'
+        ? first.text
+        : itemText(first.items[0]);
   const text = String(raw ?? '')
     .replace(/\s+/g, ' ')
     .trim();
