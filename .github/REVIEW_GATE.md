@@ -136,8 +136,8 @@ canary staging, so new components there are expected and never gate.
 **Design spaces** (advisory, not blocking): `themes`, `templates`, `docsite`.
 **React Native lab** (`packages/react-native/`, `packages/react-native-expo/`;
 canary-only, like `lab`, in lab status under `spec:AST-112` FR14): engineering owners self-serve, and a lab-only pull
-request of theirs needs no owner decision (`architecture:knowledge-contracts`
-DEC-25). Every other author's change there is high-risk, and only an
+request there needs no owner decision, as in `lab` (`architecture:knowledge-contracts`
+DEC-19, DEC-25). Every other author's change there is high-risk, and only an
 engineering owner's approval clears it; the review app's approval does not.
 
 ## Policy note — contributors

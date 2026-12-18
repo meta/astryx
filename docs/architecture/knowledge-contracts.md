@@ -1416,7 +1416,7 @@ approvers follow the normal gates.
 **Reference:** `architecture:knowledge-contracts/DEC-19`
 **Decider:** `cixzhang`, `2026-11-04`
 
-The owner said: "Anything lab only gets an ok". A Lab-only pull request, as `spec:AST-030` FR26 defines it, needs no owner decision (INV4) for its Lab behavior or Lab API. A Lab record it changes still takes an engineering owner's `/approve-spec` at the pull request's head (DEC-14). A pull request that is not Lab-only under FR26 follows the normal owner rules for every part it changes; splitting out the non-Lab part makes the rest Lab-only.
+The owner said: "Anything lab only gets an ok". A Lab-only pull request, as `spec:AST-030` FR26 defines it, needs no owner decision (INV4) for its Lab behavior or Lab API. A Lab record it changes still takes an engineering owner's `/approve-spec` at the pull request's head (DEC-14). A pull request outside a lab area (`packages/lab/` under FR26, and React Native lab under DEC-25) follows the normal owner rules for every part it changes; splitting out the non-Lab part makes the rest Lab-only.
 
 Rejected: treating a pull request that also changes Core or another package as Lab-only.
 
@@ -1491,16 +1491,15 @@ reads React Native lab from the two folders.
 
 React Native lab's code gate: a pull request that changes a path in React
 Native lab, a bot's included, is code-gated whatever it changes, unless its
-author is listed in `.github/ENGOWNERS` and its every changed path is in React
-Native lab, beside any Changesets and draft records. Only an engineering
-owner's approval of the exact head clears its code gate; the review app's
-approval does not, since DEC-11 applies outside React Native lab. For a
-write-access author, the review app's approval does not start its heavy suites
-either, since they follow the review gate (`spec:AST-030` FR20); a
-maintainer-admitted fork keeps FR20's route, which starts the suites only and
-clears no gate. A React Native-only pull request (`spec:AST-030` FR33) defers
-nothing, so its React Native jobs run on every push that may run CI, whoever
-the author is; only its merge waits for the review gate.
+author is listed in `.github/ENGOWNERS`. Only an engineering owner's approval
+of the exact head clears its code gate; the review app's approval does not,
+since DEC-11 applies outside React Native lab. For a write-access author, the
+review app's approval does not start its heavy suites either, since they follow
+the review gate (`spec:AST-030` FR20); a maintainer-admitted fork keeps FR20's
+route, which starts the suites only and clears no gate. A React Native-only
+pull request (`spec:AST-030` FR33) defers nothing, so its React Native jobs run
+on every push that may run CI, whoever the author is; only its merge waits for
+the review gate.
 
 A current record that any of these pull requests changes still takes an
 engineering owner's `/approve-spec` at the head (DEC-14). The pull request that
