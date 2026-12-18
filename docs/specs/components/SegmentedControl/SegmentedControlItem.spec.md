@@ -105,6 +105,63 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Label    | string; visible or hidden | Visible text, or the name of an icon-only segment. | Always.                                   | visible  | `component:SegmentedControlItem` | Stable    | TypeScript rejects a missing label. |
 | Disabled | off, item, group          | Blocks selection.                                  | Always.                                   | off      | `component:SegmentedControlItem` | Stable    | Not applicable.                     |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: SegmentedControlItem
+cites: [FR1, FR3, FR4, AR1, AV1, FR7, PR1]
+outcome:
+  role: radio
+  name: visible-label
+  reachable: when-enabled
+  sequential: confirm
+  states: [disabled]
+parts:
+  root:
+    reflects:
+      checked: {set: prop.is_selected}
+  icon: {filled_by: icon}
+  label text:
+    filled_by: label
+    marks: [labels]
+props:
+  value: {type: string, required: true, doc: This segment's value.}
+  label:
+    type: text
+    required: true
+    doc: Names the segment; visible unless hidden.
+  isLabelHidden:
+    type: boolean
+    default: false
+    doc: 'Icon only: the label only names (FR3).'
+  icon: {type: icon, doc: An icon before the label.}
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+reads:
+  choice:
+    selected: is_selected
+    tabStop: is_tab_stop
+    focused: is_focused
+    index: index
+    select: on_select
+    size: size
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Basis                                                                        |

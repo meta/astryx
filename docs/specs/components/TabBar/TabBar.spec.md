@@ -74,6 +74,54 @@ tabs meet the keyboard, and the More tab's label. Consumer usage lives in
 | `moreValue`      | any string              | The value the app's `value` takes while More's list shows | Past five tabs                            | `'more'` | `component:TabBar` | experimental | A tab with the same value is shadowed         |
 | `TabBarMoreList` | one row per tab         | More's screen: the tabs past the fourth, in order         | While `value` is `moreValue`              | none     | `component:TabBar` | experimental | No tabs past the fourth renders an empty list |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TabBar
+cites: []
+outcome:
+  role: tab-list
+  name: own
+  reachable: when-enabled
+  sequential: choices
+parts:
+  root: {target: tab-bar}
+  tabs: {filled_by: children}
+  more: {}
+props:
+  label: {type: text, doc: Names the bar; default the catalog's tabList.label.}
+  value:
+    type: string
+    required: true
+    doc: The selected tab's value (controlled).
+  onChange: {type: callback(string), doc: Runs with the value of the tab chosen.}
+  onReselect:
+    type: callback(string)
+    doc: Runs with the selected tab's value when it is chosen again.
+  moreValue:
+    type: string
+    doc: The value of a More tab that holds the tabs past the bar's room.
+  children: {type: content, doc: The TabBarItem entries.}
+reads:
+  scroll-edge: {scrollingDown: minimized}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  choice:
+    part: root
+    bind:
+      kind: const:text:tab-list
+      option: const:text:TabBarItem
+      value: prop.value
+      onChange: prop.onChange
+      pattern: const:text:tabs
+  roving-focus:
+    part: tabs
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 Draft requirements identify their basis so observed code is not mistaken for an

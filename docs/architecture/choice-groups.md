@@ -28,7 +28,7 @@ Status: in progress.
 | System behavior         | One shared `choice` module carries what the three groups have in common: one chosen value the caller controls, a change request, arrow keys between options, and a group's disabled reason. |
 | End-user impact         | None directly. The three groups move, choose and explain a disabled state the same way wherever their records agree.                                                                        |
 | Builder impact          | A group's contract block binds the module's ports instead of restating the shared behavior.                                                                                                 |
-| Compatibility/readiness | Records only. INV1 gap: only RadioList's contract block uses the module. INV2 gap: `selectOn` and the hover event carry pairing behavior no member record states.                           |
+| Compatibility/readiness | Records only. INV2 gap: `selectOn` and the hover event carry pairing behavior no member record states.                                                                                      |
 | Review checks           | Reject a member block that restates a port the module owns, and a port that broadens a member record's behavior.                                                                            |
 | Governing rules         | `spec:AST-082/FR3`; `architecture:component-contracts`.                                                                                                                                     |
 

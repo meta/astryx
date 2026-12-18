@@ -153,6 +153,73 @@ notes.
 | Edge treatment | omitted, `padded`, `outset`, `outsetStart`, `outsetEnd`, `bleed` | `bleed`: consume both inherited inline host insets and move edge-tab content toward the host lines while retaining local interaction and strip-owned geometry; `outset`: FR7's geometry, with the edge tabs' label and indicator moved out by each tab's own inset, capped at the host inset, and the box and divider on the content line; `outsetStart`, `outsetEnd`: `outset` on that logical edge only, with the other edge `padded`; `padded`: current default geometry, with no compensation | Navigation and tabs patterns across current layout/overflow states; `outset` equals `padded` under FR9 | omitted (`padded`) | `component:TabList` | accepted   | Other values are rejected by the public type |
 | Legacy alias   | omitted, `false`, `true`                                         | Compatibility spelling for `padded` or `bleed`                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Until the next minor release (DEP-0019)                                                                | omitted/`false`    | `component:TabList` | deprecated | `true` maps to `bleed`; explicit `edge` wins |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TabList
+cites: [FR2, AR1, AR2, FR1, FR5, ORD2, ORD3, PR1]
+outcome: {role: navigation, name: own, reachable: never, sequential: choices}
+parts:
+  root: {target: tab-list}
+  strip:
+    data: {fade: module.choice.fade}
+  tabs: {filled_by: children}
+  scroll start:
+    data: {shown: module.choice.arrow_start}
+  scroll end:
+    data: {shown: module.choice.arrow_end}
+  divider: {}
+props:
+  value:
+    type: string
+    required: true
+    doc: The selected tab's value (controlled).
+  onChange: {type: callback(string), doc: Runs with the value of the tab activated.}
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: Control size; inherits the nearest size, else md.
+  layout:
+    type: enum[hug,fill]
+    default: hug
+    doc: Tabs size to content, or share the width.
+  hasDivider: {type: boolean, default: false, doc: A rail under the strip.}
+  isFullBleed:
+    type: boolean
+    default: false
+    doc: 'Deprecated: the strip reaches the host''s edges (FR4).'
+  overflow:
+    type: enum[auto,scroll,visible]
+    default: auto
+    doc: What a strip wider than its box does.
+  children: {type: content, doc: The Tab entries.}
+  role:
+    type: runtime(AriaRole)
+    class: web
+    doc: '''tablist'' asks for the tabs pattern; unset, the strip is a navigation landmark (Tab FR1, FR2).'
+  aria-label:
+    type: runtime(string)
+    class: web
+    doc: Names the landmark or tablist; default the catalog's tabList.label.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  choice:
+    part: root
+    bind:
+      kind: const:text:tab-list
+      option: const:text:Tab
+      menuOption: const:text:TabMenu
+      value: prop.value
+      onChange: prop.onChange
+      overflow: prop.overflow
+  roving-focus:
+    part: tabs
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Basis                                                                                                | Status            |

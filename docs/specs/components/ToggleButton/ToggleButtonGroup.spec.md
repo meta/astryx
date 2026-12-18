@@ -105,6 +105,76 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Size        | `sm`, `md`, `lg`             | Default member size.             | Always; a member's own `size` wins.       | members' `md` | `family:buttons`              | Stable    | TypeScript rejects other values.                                         |
 | Disabled    | off, on                      | Every member is disabled.        | Always.                                   | off           | `component:ToggleButtonGroup` | Stable    | Not applicable.                                                          |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ToggleButtonGroup
+cites:
+  - FR1
+  - FR3
+  - FR4
+  - FR5
+  - FR6
+  - FR8
+  - AR1
+  - AR2
+  - AR3
+  - AV1
+  - FR2
+  - FR7
+  - ORD1
+  - ORD2
+  - ORD3
+  - PR1
+outcome:
+  role: group
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  children: {type: content, required: true, doc: ToggleButton children.}
+  label:
+    type: string
+    required: true
+    doc: Accessible label for the group (aria-label).
+  type: {type: 'enum[single,multiple]', default: single, doc: Selection mode.}
+  value:
+    type: runtime(string | null | string[])
+    class: web
+    required: true
+    doc: Currently selected value(s).
+  onChange:
+    type: 'runtime(((value: string | null) => void) | ((value: string[]) => void))'
+    class: web
+    required: true
+    doc: Called when selection changes.
+  orientation:
+    type: enum[horizontal,vertical]
+    default: horizontal
+    doc: Layout direction of the button group.
+  size:
+    type: runtime(ButtonSize)
+    class: web
+    default: md
+    doc: Default size for buttons in the group.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Whether all buttons in the group are disabled.
+provides:
+  toggle-button-group: {size: size, isDisabled: isDisabled}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  roving-focus:
+    part: root
+    bind: {orientation: prop.orientation}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                              | Basis                                                |

@@ -130,6 +130,90 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Disabled  | off, on, on with reason              | Blocks selection on every segment.                                                                | A reason applies only with `isDisabled`.  | off                       | `component:SegmentedControl` | Stable    | A reason without `isDisabled` renders nothing.                                                                           |
 | Clearable | off, on                              | Whether a click, a tap, or Space on the selected segment clears the control (`spec:AST-144` FR1). | Always.                                   | off                       | `spec:AST-144`               | Stable    | TypeScript types `value` and `onChange` by it.                                                                           |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: SegmentedControl
+cites:
+  - FR1
+  - FR2
+  - FR3
+  - FR5
+  - FR6
+  - FR7
+  - AR1
+  - AR2
+  - AR3
+  - AV1
+  - FR8
+  - FR9
+  - FR11
+  - ORD1
+  - ORD2
+  - PR1
+  - PR2
+outcome:
+  role: radio-group
+  name: label-prop
+  reachable: when-enabled
+  sequential: choices
+  states: [disabled]
+parts:
+  root: {target: segmented-control}
+  selected surface: {}
+  segments: {filled_by: children}
+  disabled reason: {filled_by: disabledMessage, describes_provider: choice}
+props:
+  value:
+    type: string
+    required: true
+    doc: The selected segment's value (controlled).
+  onChange:
+    type: callback(string)
+    doc: Runs with the value of the segment chosen.
+  label: {type: text, required: true, doc: Names the group (not shown).}
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: Control size; inherits the nearest size, else md.
+  layout:
+    type: enum[hug,fill]
+    default: hug
+    doc: Segments size to content, or share the width.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  disabledMessage: {type: text, doc: Why it is disabled; shown on hover and focus.}
+  children: {type: content, doc: The SegmentedControlItem segments.}
+provides:
+  choice: {size: size}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  choice:
+    part: root
+    bind:
+      kind: const:text:segmented-control
+      option: const:text:SegmentedControlItem
+      value: prop.value
+      onChange: prop.onChange
+      isDisabled: prop.isDisabled
+      hasDisabledMessage: prop.disabledMessage
+      pattern: const:text:navigation
+  roving-focus:
+    part: segments
+    bind: {}
+  arrow-hint:
+    part: root
+    bind: {}
+  reason-tip:
+    part: root
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Basis                                                                                                                                                                                                                                                                                                                                      |
