@@ -3,9 +3,20 @@
 // Type-level assertions for DropdownMenu (rn-library.md section 4). No runtime.
 import React from 'react';
 import type {DropdownMenuProps} from './DropdownMenu';
+import {IconButton} from '../IconButton/IconButton';
 
 export const accepted: DropdownMenuProps[] = [
   {items: []},
+  // The web's spread, as the docs show it.
+  {
+    items: [],
+    renderTrigger: props =>
+      React.createElement(IconButton, {
+        icon: 'moreHorizontal',
+        label: 'More',
+        ...props,
+      }),
+  },
   {
     button: {
       label: 'Actions',
@@ -57,7 +68,7 @@ export const rejected: DropdownMenuProps[] = [
   // @ts-expect-error items is required
   {button: {label: 'x'}},
   // prettier-ignore
-  // @ts-expect-error renderTrigger receives {onClick: () => void, isExpanded, …}
+  // @ts-expect-error renderTrigger receives {onClick: () => void, 'aria-expanded', …}
   {items: [], renderTrigger: (_props: {onClick: string}) => null},
   // prettier-ignore
   // @ts-expect-error menuWidth is web-only (a number/CSS-length union)

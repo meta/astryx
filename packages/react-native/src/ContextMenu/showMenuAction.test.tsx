@@ -62,6 +62,23 @@ const fire = (node: ReactTestInstance, actionName: string) =>
   act(() => node.props.onAccessibilityAction({nativeEvent: {actionName}}));
 
 describe('ContextMenu "Show menu" accessibility action', () => {
+  it('a Text child and an app component that passes its props on carry it on their native element', () => {
+    function Forwarder(props: React.ComponentProps<typeof Pressable>) {
+      return <Pressable {...props} />;
+    }
+    const tree = mount(
+      <>
+        <ContextMenu id="t" items={ITEMS}>
+          <RNText>Report</RNText>
+        </ContextMenu>
+        <ContextMenu id="f" items={ITEMS}>
+          <Forwarder accessibilityLabel="Report" />
+        </ContextMenu>
+      </>,
+    );
+    expect(withShowMenu(tree.root)).toHaveLength(2);
+  });
+
   it('a library row inside carries it on its own element (after activate), named "Show menu"; it opens the menu; double-tap still activates', () => {
     const onOpenChange = jest.fn();
     const onClick = jest.fn();

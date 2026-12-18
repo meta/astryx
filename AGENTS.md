@@ -24,6 +24,12 @@ nested `AGENTS.md`.
   `.github/PULL_REQUEST_TEMPLATE/`; read `docs/contributing/pull-requests.md`
   before opening or reviewing a mixed change. Before you request review, run
   `pnpm review:pre` and its checklist from a fresh session.
+- Reviewing: give each finding its cause against the base (introduced,
+  pre-existing, or depends on an open decision); only an introduced finding
+  blocks. Ask an open ruling first with its owner group, report growth since
+  the first submitted implementation, and escalate, keeping each open item's
+  remedy, after three generations at changed heads that still block
+  (`architecture:knowledge-contracts` INV15, DEC-29).
 - Before you mark a pull request ready: `pnpm preflight` runs `pnpm review:pre`
   and CI's checks scoped to the change (`--browser` adds the browser specs;
   `--quick` is a fast subset, not CI-equivalent).
