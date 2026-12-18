@@ -23,8 +23,14 @@ import {EN_US_STRINGS} from '../../i18n/strings';
 import {Platform, processColor} from 'react-native';
 import {isAndroid, isIOS} from '../../platform/constants';
 import type {ColorValue} from 'react-native';
-import {meetsRevision} from '../../../platform/src/revisionEpoch';
+import {
+  hasContractFeature,
+  meetsRevision,
+} from '../../../platform/src/revisionEpoch';
+import {platformInfoHandle} from '../../../platform/src/platformInfo/handle';
 import type {RouterStackOptions} from './options';
+import type {Astryx} from '../../theme/useAstryx';
+import type {ThemeNativeDefaults} from '../../theme/themeNative';
 
 export function itemId(item: BarItem, index: number, side: string): string {
   return item.id ?? `${side}${index}`;
@@ -226,6 +232,14 @@ export const ROUTER_NESTED_COLORS: Readonly<Record<string, string>> = {
     'toNativeScreenProps',
   'AstryxStackScreenNativeComponent.ts StackTitleStyle.color':
     'toNativeScreenProps (headerTitleStyle, headerLargeTitleStyle)',
+  'AstryxStackScreenNativeComponent.ts NativeProps.headerSearchBarOptions.textColor':
+    'toNativeSearchBarOptions',
+  'AstryxStackScreenNativeComponent.ts NativeProps.headerSearchBarOptions.placeholderColor':
+    'toNativeSearchBarOptions',
+  'AstryxStackScreenNativeComponent.ts NativeProps.headerSearchBarOptions.tintColor':
+    'toNativeSearchBarOptions',
+  'AstryxStackScreenNativeComponent.ts NativeProps.headerSearchBarOptions.fieldColor':
+    'toNativeSearchBarOptions',
 };
 
 /** A colour for a field inside an object prop: React Native's processed form (a number), or undefined when it isn't a colour. */
@@ -251,7 +265,10 @@ function nativeTitleStyle(style: TitleStyle): TitleStyle {
 }
 
 /** Native screen props for a route's options (everything but routeKey/active/events). */
-/** `nativeSearch`: the screen's header search is the native field (`usesNativeSearch`); its options then cross. */
+/**
+ * `nativeSearch`: the screen's header search is the native field (`usesNativeSearch`); its options then cross, with
+ * `searchColors` (the screen theme's field colours, `searchFieldColors`) when given.
+ */
 export function toNativeScreenProps(
   options: RouterStackOptions,
   render: 'system' | 'drawn',
@@ -259,6 +276,7 @@ export function toNativeScreenProps(
   weight?: IconWeight,
   locale: string = EN_US_STRINGS.locale,
   nativeSearch = false,
+  searchColors?: SearchFieldColors,
 ): Partial<Defined<StackScreenNativeProps>> {
   const props: Partial<Record<keyof StackScreenNativeProps, unknown>> = {};
   const copy = <
@@ -403,6 +421,7 @@ export function toNativeScreenProps(
   if (nativeSearch && options.headerSearchBarOptions) {
     props.headerSearchBarOptions = toNativeSearchBarOptions(
       options.headerSearchBarOptions,
+      searchColors,
     );
   }
   return props as Partial<Defined<StackScreenNativeProps>>;
@@ -472,9 +491,59 @@ export function usesNativeSearch(
   );
 }
 
-/** The router's search options as the native controller takes them (the library's defaults where the options leave a field out). */
+/** The native search field's colours: the typed text, the placeholder (and magnifier), the tint, the field's fill. */
+export type SearchFieldColors = Readonly<{
+  textColor: ColorValue;
+  placeholderColor: ColorValue;
+  tintColor: ColorValue;
+  fieldColor: ColorValue;
+}>;
+
+/**
+ * The native search field's colours in a theme (read in the theme the screen draws in): its primary text, its secondary
+ * text for the placeholder and magnifier, its accent, and its muted background as the field — the same pair the drawn
+ * field shows (SearchField: secondary text on the muted fill), so the field reads on the theme's page in every
+ * appearance, whatever UIKit's trait would draw. Undefined (UIKit's own colours) for a theme that asks for the system's
+ * own field fill (`native.textFieldFill: 'system'`, iOS Default), which mirrors the platform. Pure.
+ */
+export function searchFieldColors(
+  a: Astryx,
+  themeNative?: Pick<ThemeNativeDefaults, 'textFieldFill'>,
+): SearchFieldColors | undefined {
+  if (themeNative?.textFieldFill === 'system') {
+    return undefined;
+  }
+  const c = a.tokens.color;
+  return {
+    textColor: c.textPrimary,
+    placeholderColor: c.textSecondary,
+    tintColor: c.accent,
+    fieldColor: c.backgroundMuted,
+  };
+}
+
+/**
+ * Whether this binary's native search field takes the colours (the named contract feature `search-field-colors` of
+ * AstryxStackScreen, iOS). A binary without it is sent none and draws UIKit's own field, as before. Without a platform
+ * info module (a test without one) it is taken as carried.
+ */
+export function searchFieldColorsSupported(): boolean {
+  if (!isIOS()) {
+    return false;
+  }
+  if (platformInfoHandle() === null) {
+    return true;
+  }
+  return hasContractFeature('AstryxStackScreen', 'search-field-colors');
+}
+
+/**
+ * The router's search options as the native controller takes them (the library's defaults where the options leave a
+ * field out), with the field's colours (`searchFieldColors`) processed for the object prop when given.
+ */
 export function toNativeSearchBarOptions(
   search: SearchBarOptions,
+  colors?: SearchFieldColors,
 ): NativeSearchBarOptions {
   const out: {
     -readonly [K in keyof NativeSearchBarOptions]: NativeSearchBarOptions[K];
@@ -515,6 +584,25 @@ export function toNativeSearchBarOptions(
   }
   if (search.selectedScopeIndex !== undefined) {
     out.selectedScopeIndex = search.selectedScopeIndex;
+  }
+  if (colors !== undefined) {
+    // Colours inside an object prop cross only processed (ROUTER_NESTED_COLORS); one that isn't a colour is left out.
+    const textColor = nativeColor(colors.textColor);
+    const placeholderColor = nativeColor(colors.placeholderColor);
+    const tintColor = nativeColor(colors.tintColor);
+    const fieldColor = nativeColor(colors.fieldColor);
+    if (textColor !== undefined) {
+      out.textColor = textColor;
+    }
+    if (placeholderColor !== undefined) {
+      out.placeholderColor = placeholderColor;
+    }
+    if (tintColor !== undefined) {
+      out.tintColor = tintColor;
+    }
+    if (fieldColor !== undefined) {
+      out.fieldColor = fieldColor;
+    }
   }
   return out;
 }

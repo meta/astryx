@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **iOS: the native bars, the native header search field and the native text fields follow the theme's chrome
+  appearance.** A stack screen's own `appearance` reaches the native screen as the theme's chrome appearance (dark when
+  the page fill is dark), as the stack and tabs hosts' `colorScheme` already does, so a dark-page theme in light
+  appearance gets dark navigation and tab bars and search field instead of UIKit's light ones over its dark page. The
+  native text field (`TextInput`), the native search field of `SearchInput` and the native date pickers are told the
+  same chrome appearance. The native header search field takes the theme's colours: primary text, secondary text for
+  the placeholder and magnifier, the accent as tint and the muted background as its fill; a theme that asks for the
+  system's own field fill keeps UIKit's colours. Android is unchanged. No app change is needed.
+
 - **IconButton and Button menu triggers can say whether their menu is open.** IconButton and Button take a new
   `isExpanded`: whether the menu or popover the control opens is showing. With it, `accessibilityState.expanded`
   follows the state (TalkBack reads expanded or collapsed; on iOS VoiceOver also hears "collapsed" while closed, which
