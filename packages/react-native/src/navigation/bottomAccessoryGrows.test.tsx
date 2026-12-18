@@ -247,7 +247,24 @@ describe('the system tab accessory: useDockedBar reports when the bar does not f
       // The probe takes no room, no touches and no accessibility focus.
       expect(styleOf(probe).position).toBe('absolute');
       expect(probe.props.pointerEvents).toBe('none');
-      const bar = () => hostNode(tree, 'posting-regular');
+      // The bar's frame in the system slot: pinned to the slot's top and sides, free of its height.
+      const bar = () => {
+        let node = hostNode(tree, 'posting-regular').parent;
+        while (node !== null && typeof node.type !== 'string') {
+          node = node.parent;
+        }
+        return node!;
+      };
+      expect(styleOf(bar())).toMatchObject({
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+      });
+      // Before the platform sizes the slot it measures 0 (it wraps no in-flow content): no report from that frame.
+      layout(probe, 0);
+      layout(bar(), 26);
+      expect(onOverflowChange).not.toHaveBeenCalled();
       layout(probe, 48);
       layout(bar(), 40);
       expect(onOverflowChange).not.toHaveBeenCalled();

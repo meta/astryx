@@ -38,10 +38,13 @@ export type DockedBarOptions = {
 };
 
 /**
- * The system tab accessory's measured height (`render="system"`; iOS 26: 48 pt expanded at every text size, the Android
- * host 48 dp), `null` outside one and before its first layout. The drawn surfaces grow to their content and provide none.
+ * The system tab accessory's slot (`render="system"`; iOS 26: 48 pt expanded at every text size, the Android host
+ * 48 dp): `null` outside one; inside, its measured height, `null` until its first layout. The drawn surfaces grow to
+ * their content and provide none.
  */
-const SystemAccessorySlotContext = React.createContext<number | null>(null);
+const SystemAccessorySlotContext = React.createContext<{
+  height: number | null;
+} | null>(null);
 
 /** The system tabs host wraps its accessory content in this: an empty, absolutely positioned probe measures the slot. */
 export function SystemAccessorySlot({
@@ -51,9 +54,12 @@ export function SystemAccessorySlot({
 }): React.JSX.Element {
   const [height, setHeight] = useState<number | null>(null);
   const onLayout = useCallback((event: LayoutChangeEvent) => {
-    const next = event.nativeEvent.layout.height;
+    // Before the platform gives the slot its size, the slot wraps its in-flow content, which is none: 0 is not a size.
+    const measured = event.nativeEvent.layout.height;
+    const next = measured > 0 ? measured : null;
     setHeight(previous => (previous === next ? previous : next));
   }, []);
+  const slot = useMemo(() => ({height}), [height]);
   return (
     <>
       <View
@@ -64,7 +70,7 @@ export function SystemAccessorySlot({
         onLayout={onLayout}
         testID={SYSTEM_ACCESSORY_SLOT_PROBE_ID}
       />
-      <SystemAccessorySlotContext.Provider value={height}>
+      <SystemAccessorySlotContext.Provider value={slot}>
         {children}
       </SystemAccessorySlotContext.Provider>
     </>
@@ -78,8 +84,11 @@ export const SYSTEM_ACCESSORY_SLOT_PROBE_ID = 'system-accessory-slot-probe';
 const OVERFLOW_TOLERANCE = 0.5;
 
 /**
- * The docked bar in a tab accessory, reporting a change in whether its laid-out height fits the system slot; silent
- * until the first overflow. The callback is read when the report fires.
+ * The docked bar in a tab accessory, reporting a change in whether it fits the system slot; silent until the first
+ * overflow. In the system slot the bar sits in a frame pinned to the slot's top and sides, where it was in the flow, but
+ * free of the slot's height: laid out in the flow, the platform-sized slot constrains the content to its own height (a
+ * text measures to the room it gets), so the bar's natural height can only be read outside it. Under drawn tabs the
+ * surface grows to the bar, so the bar renders as it is and never reports.
  */
 function DockedBarInAccessory({
   onOverflowChange,
@@ -87,12 +96,17 @@ function DockedBarInAccessory({
 }: React.ComponentProps<typeof DockedBarView> & {
   onOverflowChange: {current: ((isOverflowing: boolean) => void) | undefined};
 }): React.JSX.Element {
-  const slotHeight = React.useContext(SystemAccessorySlotContext);
+  const slot = React.useContext(SystemAccessorySlotContext);
   const [barHeight, setBarHeight] = useState<number | null>(null);
+  const onLayout = useCallback((event: LayoutChangeEvent) => {
+    const next = event.nativeEvent.layout.height;
+    setBarHeight(previous => (previous === next ? previous : next));
+  }, []);
   const isOverflowing =
-    slotHeight !== null &&
+    slot !== null &&
+    slot.height !== null &&
     barHeight !== null &&
-    barHeight > slotHeight + OVERFLOW_TOLERANCE;
+    barHeight > slot.height + OVERFLOW_TOLERANCE;
   const reported = useRef(false);
   // The bar and the slot are laid out separately (either can change alone), so the report follows both.
   useEffect(() => {
@@ -101,7 +115,15 @@ function DockedBarInAccessory({
       onOverflowChange.current?.(isOverflowing);
     }
   }, [isOverflowing, onOverflowChange]);
-  return <DockedBarView {...props} onHeightChange={setBarHeight} />;
+  const bar = <DockedBarView {...props} />;
+  if (slot === null) {
+    return bar;
+  }
+  return (
+    <View pointerEvents="box-none" style={styles.measured} onLayout={onLayout}>
+      {bar}
+    </View>
+  );
 }
 
 /** The docked bar for a tab navigator, as tab options to spread into its `screenOptions`. */
@@ -192,4 +214,7 @@ export function DockedBarBand({
   );
 }
 
-const styles = StyleSheet.create({band: {position: 'absolute'}});
+const styles = StyleSheet.create({
+  band: {position: 'absolute'},
+  measured: {position: 'absolute', top: 0, left: 0, right: 0},
+});
