@@ -2,7 +2,14 @@
 
 import {useMemo, useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
-import {Button, Selector, Slider, Theme} from '@astryxdesign/core';
+import {
+  Button,
+  SegmentedControl,
+  SegmentedControlItem,
+  Selector,
+  Slider,
+  Theme,
+} from '@astryxdesign/core';
 import {
   generateTonalPalette,
   type TonalPaletteAnchor,
@@ -36,6 +43,11 @@ const orderCounts = [
   [0, 24, 43, 55, 88, 78, 70, 50, 58, 76, 91, 68],
 ];
 
+const orderTargets = [15, 22, 38, 50, 75, 70, 52, 45, 50, 70, 90, 75];
+const ordersVsTarget = orderCounts.map(row =>
+  row.map((count, column) => count - orderTargets[column]),
+);
+const targetRange = 30;
 const recipe = 'astryx-oklch-v2';
 const maxStops = 100;
 const anchorOptions = Object.entries(neutralPalettes).flatMap(
@@ -161,23 +173,63 @@ function tryRamp(count: number, low: Anchor, high: Anchor, middle?: Anchor) {
   }
 }
 
+function buildDiverging(
+  count: number,
+  low: Anchor,
+  middle: Anchor,
+  high: Anchor,
+) {
+  const half = (count - 1) / 2;
+  const left = tryRamp(half + 1, middle, low);
+  const right = tryRamp(half + 1, middle, high);
+  if (!left.ramp || !right.ramp) {
+    const arm = !left.ramp ? 'below-target' : 'above-target';
+    return {
+      ramp: null,
+      error: `Couldn’t generate the ${arm} ramp. Try a lighter midpoint, a darker endpoint, or fewer stops.`,
+    };
+  }
+  return {
+    ramp: {
+      light: [...left.ramp.light].reverse().concat(right.ramp.light.slice(1)),
+      dark: [...left.ramp.dark].reverse().concat(right.ramp.dark.slice(1)),
+      anchorIndices: [0, half, count - 1],
+    },
+    error: null,
+  };
+}
+
 function bandFor(count: number, stops: number) {
   return Math.min(stops - 1, Math.floor((count * stops) / 100));
 }
 
-function heatmap(colors: string[]): AnySpec {
+function bandFromTarget(difference: number, stops: number) {
+  const center = (stops - 1) / 2;
+  const magnitude = Math.min(
+    center,
+    Math.ceil((Math.abs(difference) * center) / targetRange),
+  );
+  return center + Math.sign(difference) * magnitude;
+}
+
+function heatmap(colors: string[], diverging = false): AnySpec {
+  const measurements = diverging ? ordersVsTarget : orderCounts;
   return {
     $schema: 'https://vega.github.io/schema/vega-lite/v5.json',
-    description:
-      'Online orders by day and hour. The color scale below runs from fewer to more orders. Exact values are in the table below the comparisons.',
+    description: diverging
+      ? 'Orders above or below their hourly target. Zero means the target was met exactly. Exact differences are in the table below.'
+      : 'Online orders by day and hour. The color scale below runs from fewer to more orders. Exact values are in the table below the comparisons.',
     width: 'container',
     height: 168,
     background: 'transparent',
     data: {
       values: days.flatMap((day, row) =>
         hours.map((hour, column) => {
-          const count = orderCounts[row][column];
-          return {day, hour, count, band: bandFor(count, colors.length)};
+          const count = measurements[row][column];
+          const band = diverging
+            ? bandFromTarget(count, colors.length)
+            : bandFor(count, colors.length);
+          return {day, hour, count, band};
         }),
       ),
     },
@@ -226,16 +278,27 @@ function PaletteCard({
   title,
   colors,
   anchorIndices,
+  diverging = false,
 }: {
   title: string;
   colors: string[];
   anchorIndices: number[];
+  diverging?: boolean;
 }) {
   const tones = colors.map(luminance);
   const distinct = new Set(colors).size;
-  const darkens = tones.every(
-    (tone, index) => index === 0 || tone < tones[index - 1],
-  );
+  const center = Math.floor(colors.length / 2);
+  const ordered = tones.every((tone, index) => {
+    if (index === 0) {
+      return true;
+    }
+    return diverging && index <= center
+      ? tone > tones[index - 1]
+      : tone < tones[index - 1];
+  });
+  const direction = diverging
+    ? 'Darkens away from zero'
+    : 'Darkens at every step';
   return (
     <article
       aria-label={title}
@@ -252,15 +315,15 @@ function PaletteCard({
           ? `${distinct} distinct colors`
           : `${colors.length - distinct} repeated ${colors.length - distinct === 1 ? 'color' : 'colors'}`}{' '}
         ·{' '}
-        {darkens
-          ? 'Darkens at every step'
-          : 'Warning: does not darken at every step'}
+        {ordered
+          ? direction
+          : `Warning: this ramp does not reliably darken ${diverging ? 'away from zero' : 'as values increase'}`}
       </p>
       <div style={{overflowX: 'auto'}}>
         <VegaChart
           style={{minWidth: 280}}
           viewOptions={{renderer: 'svg'}}
-          spec={heatmap(colors)}
+          spec={heatmap(colors, diverging)}
         />
       </div>
       <div
@@ -284,8 +347,9 @@ function PaletteCard({
           marginTop: 4,
           fontSize: 12,
         }}>
-        <span>0 orders</span>
-        <span>100 orders</span>
+        <span>{diverging ? `−${targetRange} orders` : '0 orders'}</span>
+        {diverging && <span>0 · On target</span>}
+        <span>{diverging ? `+${targetRange} orders` : '100 orders'}</span>
       </div>
       <p style={{margin: '10px 0 0', fontSize: 12}}>
         Pinned stops:{' '}
@@ -311,25 +375,44 @@ function PaletteCard({
 }
 
 function Preview() {
-  const [count, setCount] = useState(8);
+  const [scale, setScale] = useState('sequential');
+  const diverging = scale === 'diverging';
+  const [sequentialCount, setSequentialCount] = useState(8);
+  const [divergingCount, setDivergingCount] = useState(9);
   const [lowLabel, setLow] = useState('Yellow 85');
   const [highLabel, setHigh] = useState('Red 35');
   const [middleLabel, setMiddle] = useState('Orange 60');
-  const low = findAnchor(lowLabel);
-  const high = findAnchor(highLabel);
-  const middle = middleLabel === 'None' ? undefined : findAnchor(middleLabel);
-  const two = useMemo(() => tryRamp(count, low, high), [count, low, high]);
-  const three = useMemo(
-    () => (count >= 3 && middle ? tryRamp(count, low, high, middle) : null),
-    [count, low, high, middle],
+  const [belowLabel, setBelow] = useState('Red 45');
+  const [aboveLabel, setAbove] = useState('Green 45');
+  const [midpointLabel, setMidpoint] = useState('Gray 85');
+  const count = diverging ? divergingCount : sequentialCount;
+  const low = findAnchor(diverging ? belowLabel : lowLabel);
+  const high = findAnchor(diverging ? aboveLabel : highLabel);
+  const activeMiddle = diverging ? midpointLabel : middleLabel;
+  const middle = activeMiddle === 'None' ? undefined : findAnchor(activeMiddle);
+  const two = useMemo(
+    () => (diverging ? null : tryRamp(count, low, high)),
+    [diverging, count, low, high],
   );
+  const three = useMemo(() => {
+    if (!middle || count < 3) {
+      return null;
+    }
+    return diverging
+      ? buildDiverging(count, low, middle, high)
+      : tryRamp(count, low, high, middle);
+  }, [diverging, count, low, high, middle]);
   const [copyFeedback, setCopyFeedback] = useState('');
-  const selected = middle ? three?.ramp : two.ramp;
+  const selected = middle ? three?.ramp : two?.ramp;
   const exportText = selected
     ? JSON.stringify(
         {
           recipe,
+          scale,
           count,
+          ...(diverging
+            ? {midpoint: 0, domain: [-targetRange, targetRange]}
+            : {}),
           anchors: (middle ? [low, middle, high] : [low, high]).map(
             ({family, stop, light, dark}) => ({family, stop, light, dark}),
           ),
@@ -370,6 +453,19 @@ function Preview() {
             can change when you change the number of stops; they are not picked
             from a fixed set of Neutral colors or added as tokens.
           </p>
+          <div style={{marginBottom: 12}}>
+            <SegmentedControl
+              label="Color scale"
+              layout="hug"
+              value={scale}
+              onChange={value => {
+                setScale(value);
+                setCopyFeedback('');
+              }}>
+              <SegmentedControlItem value="sequential" label="Sequential" />
+              <SegmentedControlItem value="diverging" label="Diverging" />
+            </SegmentedControl>
+          </div>
           <div
             style={{
               display: 'grid',
@@ -378,43 +474,43 @@ function Preview() {
                 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
             }}>
             <Selector
-              label="Low color"
-              value={lowLabel}
+              label={diverging ? 'Below target color' : 'Low color'}
+              value={low.label}
               options={anchorLabels}
               hasSearch
               renderOption={renderAnchorOption}
               renderValue={renderAnchorOption}
               onChange={value => {
                 if (value) {
-                  setLow(value);
+                  (diverging ? setBelow : setLow)(value);
                   setCopyFeedback('');
                 }
               }}
             />
             <Selector
-              label="Middle color (optional)"
-              value={middleLabel}
-              options={optionalAnchorLabels}
+              label={diverging ? 'On target color' : 'Middle color (optional)'}
+              value={activeMiddle}
+              options={diverging ? anchorLabels : optionalAnchorLabels}
               hasSearch
               renderOption={renderAnchorOption}
               renderValue={renderAnchorOption}
               onChange={value => {
                 if (value) {
-                  setMiddle(value);
+                  (diverging ? setMidpoint : setMiddle)(value);
                   setCopyFeedback('');
                 }
               }}
             />
             <Selector
-              label="High color"
-              value={highLabel}
+              label={diverging ? 'Above target color' : 'High color'}
+              value={high.label}
               options={anchorLabels}
               hasSearch
               renderOption={renderAnchorOption}
               renderValue={renderAnchorOption}
               onChange={value => {
                 if (value) {
-                  setHigh(value);
+                  (diverging ? setAbove : setHigh)(value);
                   setCopyFeedback('');
                 }
               }}
@@ -424,19 +520,19 @@ function Preview() {
               value={count}
               valueDisplay="text"
               onChange={(value: number) => {
-                setCount(value);
+                (diverging ? setDivergingCount : setSequentialCount)(value);
                 setCopyFeedback('');
               }}
-              min={2}
-              max={maxStops}
-              step={1}
+              min={diverging ? 3 : 2}
+              max={diverging ? maxStops - 1 : maxStops}
+              step={diverging ? 2 : 1}
             />
           </div>
           <p style={{margin: '8px 0 0', fontSize: 13}}>
-            Swatches show light mode on the left and dark mode on the right.
-            Drag the slider or use the arrow keys to choose 2–{maxStops} stops.
-            Each stop is one band on the same 0–100 order scale. More stops give
-            finer bands, not necessarily shades you can tell apart at a glance.
+            Swatches show light mode on the left and dark mode on the right.{' '}
+            {diverging
+              ? 'Two generated ramps meet at zero, where the order count matches its hourly target. The slider adds the same number of stops to both sides and keeps one stop at zero.'
+              : `Drag the slider or use the arrow keys to choose 2–${maxStops} stops. Each stop is one band on the same 0–100 order scale. More stops give finer bands, not necessarily shades you can tell apart at a glance.`}
           </p>
           <div
             style={{
@@ -484,25 +580,30 @@ function Preview() {
                   gridTemplateColumns:
                     'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
                 }}>
-                {two.ramp ? (
-                  <PaletteCard
-                    title={`Two anchors · ${low.label} → ${high.label}`}
-                    colors={two.ramp[mode]}
-                    anchorIndices={two.ramp.anchorIndices}
-                  />
-                ) : (
-                  <p>Two anchors: {two.error}</p>
-                )}
+                {two &&
+                  (two.ramp ? (
+                    <PaletteCard
+                      title={`Two anchors · ${low.label} → ${high.label}`}
+                      colors={two.ramp[mode]}
+                      anchorIndices={two.ramp.anchorIndices}
+                    />
+                  ) : (
+                    <p>Two anchors: {two.error}</p>
+                  ))}
                 {middle &&
                   (three?.ramp ? (
                     <PaletteCard
-                      title={`Three anchors · ${low.label} → ${middle.label} → ${high.label}`}
+                      title={
+                        diverging
+                          ? 'Orders above and below target'
+                          : `Three anchors · ${low.label} → ${middle.label} → ${high.label}`
+                      }
                       colors={three.ramp[mode]}
                       anchorIndices={three.ramp.anchorIndices}
+                      diverging={diverging}
                     />
                   ) : (
                     <p>
-                      Three anchors:{' '}
                       {three?.error ??
                         'Choose at least three stops to include a middle color.'}
                     </p>
@@ -512,10 +613,18 @@ function Preview() {
           </Theme>
         ))}
         <details style={{marginTop: 16}}>
-          <summary>View exact order counts</summary>
+          <summary>
+            {diverging
+              ? 'View exact differences from target'
+              : 'View exact order counts'}
+          </summary>
           <div style={{overflowX: 'auto'}}>
             <table style={{width: '100%', textAlign: 'center'}}>
-              <caption>Illustrative online orders by day and hour</caption>
+              <caption>
+                {diverging
+                  ? 'Orders minus hourly target'
+                  : 'Illustrative online orders by day and hour'}
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">Day</th>
@@ -530,9 +639,13 @@ function Preview() {
                 {days.map((day, index) => (
                   <tr key={day}>
                     <th scope="row">{day}</th>
-                    {orderCounts[index].map((count, column) => (
-                      <td key={hours[column]}>{count}</td>
-                    ))}
+                    {(diverging ? ordersVsTarget : orderCounts)[index].map(
+                      (count, column) => (
+                        <td key={hours[column]}>
+                          {diverging && count > 0 ? `+${count}` : count}
+                        </td>
+                      ),
+                    )}
                   </tr>
                 ))}
               </tbody>
