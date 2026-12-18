@@ -235,7 +235,6 @@ function menuItem(
     isExpanded: false,
     isDisabled: props.isDisabled === true,
     accessibilityState: {expanded: false, disabled: props.isDisabled === true},
-    accessibilityHint: '',
   });
   const drawnTrigger = React.isValidElement(drawn) ? drawn : props.button;
   // A trigger with a badge around it (`renderTrigger` drawing `<Badge isDot><IconButton … /></Badge>`).
