@@ -101,7 +101,9 @@ export function Toast({
     ...(isHidden !== undefined ? {isHidden} : null),
   };
   useInspectable('Toast', inspectBase);
-  reportUnknownProps('Toast', unread);
+  if (__DEV__) {
+    reportUnknownProps('Toast', unread);
+  }
   const styles = useToastStyles();
   const a = useAstryx();
   const strings = useStrings();

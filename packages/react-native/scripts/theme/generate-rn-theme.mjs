@@ -370,19 +370,22 @@ export function buildTheme(inputs, entry) {
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const quote = text => `'${String(text).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 
-/** Deterministic TypeScript literal: object keys sorted, arrays in order, two-space indent. */
-export function serialize(value, indent = '') {
+/**
+ * Deterministic TypeScript literal: object keys sorted, arrays in order, two-space indent. `names` maps a string to the
+ * module constant that holds it (`repeatedStrings`); such a string is written as that name.
+ */
+export function serialize(value, indent = '', names = undefined) {
   const next = `${indent}  `;
   if (Array.isArray(value)) {
-    if (value.every(item => !isPlainObject(item) && !Array.isArray(item))) return `[${value.map(item => serialize(item)).join(', ')}]`;
-    return value.length ? `[\n${value.map(item => `${next}${serialize(item, next)},`).join('\n')}\n${indent}]` : '[]';
+    if (value.every(item => !isPlainObject(item) && !Array.isArray(item))) return `[${value.map(item => serialize(item, '', names)).join(', ')}]`;
+    return value.length ? `[\n${value.map(item => `${next}${serialize(item, next, names)},`).join('\n')}\n${indent}]` : '[]';
   }
   if (isPlainObject(value)) {
     const keys = Object.keys(value).sort();
     if (!keys.length) return '{}';
-    return `{\n${keys.map(key => `${next}${IDENTIFIER.test(key) ? key : quote(key)}: ${serialize(value[key], next)},`).join('\n')}\n${indent}}`;
+    return `{\n${keys.map(key => `${next}${IDENTIFIER.test(key) ? key : quote(key)}: ${serialize(value[key], next, names)},`).join('\n')}\n${indent}}`;
   }
-  if (typeof value === 'string') return quote(value);
+  if (typeof value === 'string') return names?.get(value) ?? quote(value);
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   throw new Error(`cannot serialize ${JSON.stringify(value)}`);
 }
@@ -517,14 +520,42 @@ function emitTokensTypes(inputs, sample) {
   return lines.join('\n');
 }
 
+/** The shortest string `repeatedStrings` hoists: below it a constant's declaration costs about what its repeats save. */
+export const REPEATED_STRING_MIN_LENGTH = 4;
+
+/**
+ * The strings `value` holds more than once that are at least REPEATED_STRING_MIN_LENGTH long, each named by the module
+ * constant that holds it (`S0`, `S1`, … in the order `serialize` meets them). A theme's component report restates long
+ * upstream selectors in many entries (the same selector in an entry's property and its reason, across rules); written
+ * once each, they cost a release bundle their bytes once, and the theme object holds the same strings. Only the report
+ * is read this way: the tokens and component rules stay written out, as a reader of the generated theme expects.
+ */
+export function repeatedStrings(value) {
+  const counts = new Map();
+  const walk = item => {
+    if (typeof item === 'string') counts.set(item, (counts.get(item) ?? 0) + 1);
+    else if (Array.isArray(item)) item.forEach(walk);
+    else if (isPlainObject(item)) Object.keys(item).sort().forEach(key => walk(item[key]));
+  };
+  walk(value);
+  const names = new Map();
+  for (const [text, count] of counts) {
+    if (count > 1 && text.length >= REPEATED_STRING_MIN_LENGTH) names.set(text, `S${names.size}`);
+  }
+  return names;
+}
+
 function emitTheme(inputs, entry, value) {
   const {textFloor = [], ...theme} = value;
   const floor = textFloor.map(line => `\n// Accessibility correction (scripts/theme/text-contrast.mjs): ${line}.`).join('');
+  const names = repeatedStrings(theme.componentReport ?? {});
+  const constants = [...names].map(([text, name]) => `const ${name} = ${quote(text)};`);
   return [
     header(inputs, `// Theme: ${entry.name} from ${entry.source}.${floor}`),
     "import type {ThemeDefinition} from './Tokens';",
     '',
-    `export const ${entry.exportName}: ThemeDefinition = ${serialize(theme)};`,
+    ...(constants.length ? ["// Strings the theme's component report repeats, each written once (repeatedStrings in the generator).", ...constants, ''] : []),
+    `export const ${entry.exportName}: ThemeDefinition = ${serialize(theme, '', names)};`,
     '',
   ].join('\n');
 }

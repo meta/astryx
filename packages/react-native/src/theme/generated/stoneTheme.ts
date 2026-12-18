@@ -5,6 +5,77 @@
 // Theme: stone from @astryxdesign/theme-stone.
 import type {ThemeDefinition} from './Tokens';
 
+// Strings the theme's component report repeats, each written once (repeatedStrings in the generator).
+const S0 = 'fontFamily';
+const S1 = 'level:1';
+const S2 = 'heading';
+const S3 = 'var(--font-family-heading)';
+const S4 = 'fontSize';
+const S5 = 'fontWeight';
+const S6 = 'lineHeight';
+const S7 = 'level:2';
+const S8 = 'level:3';
+const S9 = 'level:4';
+const S10 = 'level:5';
+const S11 = 'level:6';
+const S12 = 'type:display-1';
+const S13 = 'var(--text-display-1-size)';
+const S14 = 'var(--text-display-1-leading)';
+const S15 = 'type:display-2';
+const S16 = 'var(--text-display-2-size)';
+const S17 = 'var(--text-display-2-leading)';
+const S18 = 'type:display-3';
+const S19 = 'var(--text-display-3-size)';
+const S20 = 'var(--text-display-3-leading)';
+const S21 = 'type:body';
+const S22 = 'text';
+const S23 = 'var(--font-family-body)';
+const S24 = 'type:large';
+const S25 = 'type:label';
+const S26 = 'type:code';
+const S27 = 'type:supporting';
+const S28 = 'backgroundColor';
+const S29 = 'progress-bar-fill';
+const S30 = '--color-border-success';
+const S31 = 'status:success';
+const S32 = 'text-input';
+const S33 = '#90ba8aff';
+const S34 = '#609757ff';
+const S35 = '--color-icon-success';
+const S36 = '--color-border-warning';
+const S37 = 'status:warning';
+const S38 = '#c2af6eff';
+const S39 = '#a08c36ff';
+const S40 = '--color-icon-warning';
+const S41 = '--color-border-error';
+const S42 = 'status:error';
+const S43 = '#c6a29cff';
+const S44 = '#a98984ff';
+const S45 = '--color-icon-error';
+const S46 = 'text-area';
+const S47 = 'number-input';
+const S48 = 'date-input';
+const S49 = 'time-input';
+const S50 = 'selector';
+const S51 = 'multi-selector';
+const S52 = 'typeahead';
+const S53 = 'tokenizer';
+const S54 = '--color-text-secondary';
+const S55 = 'card';
+const S56 = '#525259ff';
+const S57 = '#f0f0f9ff';
+const S58 = '#e2e2e8ff';
+const S59 = 'hover';
+const S60 =
+  "hover-only: a touch screen has no pointer hover (the press feedback stays the library's)";
+const S61 = 'variant:secondary';
+const S62 = 'var(--color-neutral)';
+const S63 = 'computed';
+const S64 = 'a computed colour React Native cannot express';
+const S65 = 'light-dark(var(--color-text-secondary), #c6c6cf)';
+const S66 =
+  ':hover:not([data-disabled], [data-readonly], .astryx-input-group *) backgroundColor';
+
 export const stoneTheme: ThemeDefinition = {
   adaptations: [
     {
@@ -156,1007 +227,1001 @@ export const stoneTheme: ThemeDefinition = {
     approximations: [],
     equivalent: [
       {
-        property: 'fontFamily',
-        rule: 'level:1',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S1,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:1',
-        target: 'heading',
+        property: S4,
+        rule: S1,
+        target: S2,
         value: 'var(--text-heading-1-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:1',
-        target: 'heading',
+        property: S5,
+        rule: S1,
+        target: S2,
         value: 'var(--text-heading-1-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:1',
-        target: 'heading',
+        property: S6,
+        rule: S1,
+        target: S2,
         value: 'var(--text-heading-1-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'level:2',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S7,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:2',
-        target: 'heading',
+        property: S4,
+        rule: S7,
+        target: S2,
         value: 'var(--text-heading-2-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:2',
-        target: 'heading',
+        property: S5,
+        rule: S7,
+        target: S2,
         value: 'var(--text-heading-2-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:2',
-        target: 'heading',
+        property: S6,
+        rule: S7,
+        target: S2,
         value: 'var(--text-heading-2-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'level:3',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S8,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:3',
-        target: 'heading',
+        property: S4,
+        rule: S8,
+        target: S2,
         value: 'var(--text-heading-3-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:3',
-        target: 'heading',
+        property: S5,
+        rule: S8,
+        target: S2,
         value: 'var(--text-heading-3-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:3',
-        target: 'heading',
+        property: S6,
+        rule: S8,
+        target: S2,
         value: 'var(--text-heading-3-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'level:4',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S9,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:4',
-        target: 'heading',
+        property: S4,
+        rule: S9,
+        target: S2,
         value: 'var(--text-heading-4-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:4',
-        target: 'heading',
+        property: S5,
+        rule: S9,
+        target: S2,
         value: 'var(--text-heading-4-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:4',
-        target: 'heading',
+        property: S6,
+        rule: S9,
+        target: S2,
         value: 'var(--text-heading-4-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'level:5',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S10,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:5',
-        target: 'heading',
+        property: S4,
+        rule: S10,
+        target: S2,
         value: 'var(--text-heading-5-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:5',
-        target: 'heading',
+        property: S5,
+        rule: S10,
+        target: S2,
         value: 'var(--text-heading-5-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:5',
-        target: 'heading',
+        property: S6,
+        rule: S10,
+        target: S2,
         value: 'var(--text-heading-5-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'level:6',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S11,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:6',
-        target: 'heading',
+        property: S4,
+        rule: S11,
+        target: S2,
         value: 'var(--text-heading-6-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:6',
-        target: 'heading',
+        property: S5,
+        rule: S11,
+        target: S2,
         value: 'var(--text-heading-6-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:6',
-        target: 'heading',
+        property: S6,
+        rule: S11,
+        target: S2,
         value: 'var(--text-heading-6-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-1',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S12,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-1',
-        target: 'heading',
-        value: 'var(--text-display-1-size)',
+        property: S4,
+        rule: S12,
+        target: S2,
+        value: S13,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-1',
-        target: 'heading',
-        value: 'var(--text-display-1-leading)',
+        property: S6,
+        rule: S12,
+        target: S2,
+        value: S14,
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-2',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S15,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-2',
-        target: 'heading',
-        value: 'var(--text-display-2-size)',
+        property: S4,
+        rule: S15,
+        target: S2,
+        value: S16,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-2',
-        target: 'heading',
-        value: 'var(--text-display-2-leading)',
+        property: S6,
+        rule: S15,
+        target: S2,
+        value: S17,
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-3',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S18,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-3',
-        target: 'heading',
-        value: 'var(--text-display-3-size)',
+        property: S4,
+        rule: S18,
+        target: S2,
+        value: S19,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-3',
-        target: 'heading',
-        value: 'var(--text-display-3-leading)',
+        property: S6,
+        rule: S18,
+        target: S2,
+        value: S20,
       },
       {
-        property: 'fontFamily',
-        rule: 'type:body',
-        target: 'text',
-        value: 'var(--font-family-body)',
+        property: S0,
+        rule: S21,
+        target: S22,
+        value: S23,
       },
       {
-        property: 'fontSize',
-        rule: 'type:body',
-        target: 'text',
+        property: S4,
+        rule: S21,
+        target: S22,
         value: 'var(--text-body-size)',
       },
       {
-        property: 'lineHeight',
-        rule: 'type:body',
-        target: 'text',
+        property: S6,
+        rule: S21,
+        target: S22,
         value: 'var(--text-body-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:large',
-        target: 'text',
-        value: 'var(--font-family-body)',
+        property: S0,
+        rule: S24,
+        target: S22,
+        value: S23,
       },
       {
-        property: 'fontSize',
-        rule: 'type:large',
-        target: 'text',
+        property: S4,
+        rule: S24,
+        target: S22,
         value: 'var(--text-large-size)',
       },
       {
-        property: 'lineHeight',
-        rule: 'type:large',
-        target: 'text',
+        property: S6,
+        rule: S24,
+        target: S22,
         value: 'var(--text-large-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:label',
-        target: 'text',
-        value: 'var(--font-family-body)',
+        property: S0,
+        rule: S25,
+        target: S22,
+        value: S23,
       },
       {
-        property: 'fontSize',
-        rule: 'type:label',
-        target: 'text',
+        property: S4,
+        rule: S25,
+        target: S22,
         value: 'var(--text-label-size)',
       },
       {
-        property: 'lineHeight',
-        rule: 'type:label',
-        target: 'text',
+        property: S6,
+        rule: S25,
+        target: S22,
         value: 'var(--text-label-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:code',
-        target: 'text',
+        property: S0,
+        rule: S26,
+        target: S22,
         value: 'var(--font-family-code)',
       },
       {
-        property: 'fontSize',
-        rule: 'type:code',
-        target: 'text',
+        property: S4,
+        rule: S26,
+        target: S22,
         value: 'var(--text-code-size)',
       },
       {
-        property: 'lineHeight',
-        rule: 'type:code',
-        target: 'text',
+        property: S6,
+        rule: S26,
+        target: S22,
         value: 'var(--text-code-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:supporting',
-        target: 'text',
-        value: 'var(--font-family-body)',
+        property: S0,
+        rule: S27,
+        target: S22,
+        value: S23,
       },
       {
-        property: 'fontSize',
-        rule: 'type:supporting',
-        target: 'text',
+        property: S4,
+        rule: S27,
+        target: S22,
         value: 'var(--text-supporting-size)',
       },
       {
-        property: 'lineHeight',
-        rule: 'type:supporting',
-        target: 'text',
+        property: S6,
+        rule: S27,
+        target: S22,
         value: 'var(--text-supporting-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-1',
-        target: 'text',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S12,
+        target: S22,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-1',
-        target: 'text',
-        value: 'var(--text-display-1-size)',
+        property: S4,
+        rule: S12,
+        target: S22,
+        value: S13,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-1',
-        target: 'text',
-        value: 'var(--text-display-1-leading)',
+        property: S6,
+        rule: S12,
+        target: S22,
+        value: S14,
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-2',
-        target: 'text',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S15,
+        target: S22,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-2',
-        target: 'text',
-        value: 'var(--text-display-2-size)',
+        property: S4,
+        rule: S15,
+        target: S22,
+        value: S16,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-2',
-        target: 'text',
-        value: 'var(--text-display-2-leading)',
+        property: S6,
+        rule: S15,
+        target: S22,
+        value: S17,
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-3',
-        target: 'text',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S18,
+        target: S22,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-3',
-        target: 'text',
-        value: 'var(--text-display-3-size)',
+        property: S4,
+        rule: S18,
+        target: S22,
+        value: S19,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-3',
-        target: 'text',
-        value: 'var(--text-display-3-leading)',
+        property: S6,
+        rule: S18,
+        target: S22,
+        value: S20,
       },
     ],
     literals: [
       {
-        property: 'backgroundColor',
+        property: S28,
         rule: 'variant:accent',
-        target: 'progress-bar-fill',
+        target: S29,
         value: {
           dark: '#b6c8e1ff',
           light: '#516074ff',
         },
       },
       {
-        property: '--color-border-success',
-        rule: 'status:success',
-        target: 'text-input',
+        property: S30,
+        rule: S31,
+        target: S32,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-icon-success',
-        rule: 'status:success',
-        target: 'text-input',
+        property: S35,
+        rule: S31,
+        target: S32,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-border-warning',
-        rule: 'status:warning',
-        target: 'text-input',
+        property: S36,
+        rule: S37,
+        target: S32,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-icon-warning',
-        rule: 'status:warning',
-        target: 'text-input',
+        property: S40,
+        rule: S37,
+        target: S32,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-border-error',
-        rule: 'status:error',
-        target: 'text-input',
+        property: S41,
+        rule: S42,
+        target: S32,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-icon-error',
-        rule: 'status:error',
-        target: 'text-input',
+        property: S45,
+        rule: S42,
+        target: S32,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-border-success',
-        rule: 'status:success',
-        target: 'text-area',
+        property: S30,
+        rule: S31,
+        target: S46,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-icon-success',
-        rule: 'status:success',
-        target: 'text-area',
+        property: S35,
+        rule: S31,
+        target: S46,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-border-warning',
-        rule: 'status:warning',
-        target: 'text-area',
+        property: S36,
+        rule: S37,
+        target: S46,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-icon-warning',
-        rule: 'status:warning',
-        target: 'text-area',
+        property: S40,
+        rule: S37,
+        target: S46,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-border-error',
-        rule: 'status:error',
-        target: 'text-area',
+        property: S41,
+        rule: S42,
+        target: S46,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-icon-error',
-        rule: 'status:error',
-        target: 'text-area',
+        property: S45,
+        rule: S42,
+        target: S46,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-border-success',
-        rule: 'status:success',
-        target: 'number-input',
+        property: S30,
+        rule: S31,
+        target: S47,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-icon-success',
-        rule: 'status:success',
-        target: 'number-input',
+        property: S35,
+        rule: S31,
+        target: S47,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-border-warning',
-        rule: 'status:warning',
-        target: 'number-input',
+        property: S36,
+        rule: S37,
+        target: S47,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-icon-warning',
-        rule: 'status:warning',
-        target: 'number-input',
+        property: S40,
+        rule: S37,
+        target: S47,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-border-error',
-        rule: 'status:error',
-        target: 'number-input',
+        property: S41,
+        rule: S42,
+        target: S47,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-icon-error',
-        rule: 'status:error',
-        target: 'number-input',
+        property: S45,
+        rule: S42,
+        target: S47,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-border-success',
-        rule: 'status:success',
-        target: 'date-input',
+        property: S30,
+        rule: S31,
+        target: S48,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-icon-success',
-        rule: 'status:success',
-        target: 'date-input',
+        property: S35,
+        rule: S31,
+        target: S48,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-border-warning',
-        rule: 'status:warning',
-        target: 'date-input',
+        property: S36,
+        rule: S37,
+        target: S48,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-icon-warning',
-        rule: 'status:warning',
-        target: 'date-input',
+        property: S40,
+        rule: S37,
+        target: S48,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-border-error',
-        rule: 'status:error',
-        target: 'date-input',
+        property: S41,
+        rule: S42,
+        target: S48,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-icon-error',
-        rule: 'status:error',
-        target: 'date-input',
+        property: S45,
+        rule: S42,
+        target: S48,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-border-success',
-        rule: 'status:success',
-        target: 'time-input',
+        property: S30,
+        rule: S31,
+        target: S49,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-icon-success',
-        rule: 'status:success',
-        target: 'time-input',
+        property: S35,
+        rule: S31,
+        target: S49,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-border-warning',
-        rule: 'status:warning',
-        target: 'time-input',
+        property: S36,
+        rule: S37,
+        target: S49,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-icon-warning',
-        rule: 'status:warning',
-        target: 'time-input',
+        property: S40,
+        rule: S37,
+        target: S49,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-border-error',
-        rule: 'status:error',
-        target: 'time-input',
+        property: S41,
+        rule: S42,
+        target: S49,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-icon-error',
-        rule: 'status:error',
-        target: 'time-input',
+        property: S45,
+        rule: S42,
+        target: S49,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-border-success',
-        rule: 'status:success',
-        target: 'selector',
+        property: S30,
+        rule: S31,
+        target: S50,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-icon-success',
-        rule: 'status:success',
-        target: 'selector',
+        property: S35,
+        rule: S31,
+        target: S50,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-border-warning',
-        rule: 'status:warning',
-        target: 'selector',
+        property: S36,
+        rule: S37,
+        target: S50,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-icon-warning',
-        rule: 'status:warning',
-        target: 'selector',
+        property: S40,
+        rule: S37,
+        target: S50,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-border-error',
-        rule: 'status:error',
-        target: 'selector',
+        property: S41,
+        rule: S42,
+        target: S50,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-icon-error',
-        rule: 'status:error',
-        target: 'selector',
+        property: S45,
+        rule: S42,
+        target: S50,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-border-success',
-        rule: 'status:success',
-        target: 'multi-selector',
+        property: S30,
+        rule: S31,
+        target: S51,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-icon-success',
-        rule: 'status:success',
-        target: 'multi-selector',
+        property: S35,
+        rule: S31,
+        target: S51,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-border-warning',
-        rule: 'status:warning',
-        target: 'multi-selector',
+        property: S36,
+        rule: S37,
+        target: S51,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-icon-warning',
-        rule: 'status:warning',
-        target: 'multi-selector',
+        property: S40,
+        rule: S37,
+        target: S51,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-border-error',
-        rule: 'status:error',
-        target: 'multi-selector',
+        property: S41,
+        rule: S42,
+        target: S51,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-icon-error',
-        rule: 'status:error',
-        target: 'multi-selector',
+        property: S45,
+        rule: S42,
+        target: S51,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-border-success',
-        rule: 'status:success',
-        target: 'typeahead',
+        property: S30,
+        rule: S31,
+        target: S52,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-icon-success',
-        rule: 'status:success',
-        target: 'typeahead',
+        property: S35,
+        rule: S31,
+        target: S52,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-border-warning',
-        rule: 'status:warning',
-        target: 'typeahead',
+        property: S36,
+        rule: S37,
+        target: S52,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-icon-warning',
-        rule: 'status:warning',
-        target: 'typeahead',
+        property: S40,
+        rule: S37,
+        target: S52,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-border-error',
-        rule: 'status:error',
-        target: 'typeahead',
+        property: S41,
+        rule: S42,
+        target: S52,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-icon-error',
-        rule: 'status:error',
-        target: 'typeahead',
+        property: S45,
+        rule: S42,
+        target: S52,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-border-success',
-        rule: 'status:success',
-        target: 'tokenizer',
+        property: S30,
+        rule: S31,
+        target: S53,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-icon-success',
-        rule: 'status:success',
-        target: 'tokenizer',
+        property: S35,
+        rule: S31,
+        target: S53,
         value: {
-          dark: '#90ba8aff',
-          light: '#609757ff',
+          dark: S33,
+          light: S34,
         },
       },
       {
-        property: '--color-border-warning',
-        rule: 'status:warning',
-        target: 'tokenizer',
+        property: S36,
+        rule: S37,
+        target: S53,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-icon-warning',
-        rule: 'status:warning',
-        target: 'tokenizer',
+        property: S40,
+        rule: S37,
+        target: S53,
         value: {
-          dark: '#c2af6eff',
-          light: '#a08c36ff',
+          dark: S38,
+          light: S39,
         },
       },
       {
-        property: '--color-border-error',
-        rule: 'status:error',
-        target: 'tokenizer',
+        property: S41,
+        rule: S42,
+        target: S53,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-icon-error',
-        rule: 'status:error',
-        target: 'tokenizer',
+        property: S45,
+        rule: S42,
+        target: S53,
         value: {
-          dark: '#c6a29cff',
-          light: '#a98984ff',
+          dark: S43,
+          light: S44,
         },
       },
       {
-        property: '--color-text-secondary',
+        property: S54,
         rule: 'variant:muted',
-        target: 'card',
+        target: S55,
         value: {
           dark: '#c6c6cfff',
-          light: '#525259ff',
+          light: S56,
         },
       },
       {
-        property: '--color-text-secondary',
+        property: S54,
         rule: 'variant:blue',
-        target: 'card',
+        target: S55,
         value: {
-          dark: '#f0f0f9ff',
-          light: '#525259ff',
+          dark: S57,
+          light: S56,
         },
       },
       {
-        property: '--color-text-secondary',
+        property: S54,
         rule: 'variant:cyan',
-        target: 'card',
+        target: S55,
         value: {
-          dark: '#f0f0f9ff',
-          light: '#525259ff',
+          dark: S57,
+          light: S56,
         },
       },
       {
-        property: '--color-text-secondary',
+        property: S54,
         rule: 'variant:gray',
-        target: 'card',
+        target: S55,
         value: {
-          dark: '#f0f0f9ff',
-          light: '#525259ff',
+          dark: S57,
+          light: S56,
         },
       },
       {
-        property: '--color-text-secondary',
+        property: S54,
         rule: 'variant:green',
-        target: 'card',
+        target: S55,
         value: {
-          dark: '#f0f0f9ff',
-          light: '#525259ff',
+          dark: S57,
+          light: S56,
         },
       },
       {
-        property: '--color-text-secondary',
+        property: S54,
         rule: 'variant:orange',
-        target: 'card',
+        target: S55,
         value: {
-          dark: '#e2e2e8ff',
-          light: '#525259ff',
+          dark: S58,
+          light: S56,
         },
       },
       {
-        property: '--color-text-secondary',
+        property: S54,
         rule: 'variant:pink',
-        target: 'card',
+        target: S55,
         value: {
-          dark: '#e2e2e8ff',
-          light: '#525259ff',
+          dark: S58,
+          light: S56,
         },
       },
       {
-        property: '--color-text-secondary',
+        property: S54,
         rule: 'variant:purple',
-        target: 'card',
+        target: S55,
         value: {
-          dark: '#f0f0f9ff',
-          light: '#525259ff',
+          dark: S57,
+          light: S56,
         },
       },
       {
-        property: '--color-text-secondary',
+        property: S54,
         rule: 'variant:red',
-        target: 'card',
+        target: S55,
         value: {
-          dark: '#e2e2e8ff',
-          light: '#525259ff',
+          dark: S58,
+          light: S56,
         },
       },
       {
-        property: '--color-text-secondary',
+        property: S54,
         rule: 'variant:teal',
-        target: 'card',
+        target: S55,
         value: {
-          dark: '#f0f0f9ff',
-          light: '#525259ff',
+          dark: S57,
+          light: S56,
         },
       },
       {
-        property: '--color-text-secondary',
+        property: S54,
         rule: 'variant:yellow',
-        target: 'card',
+        target: S55,
         value: {
-          dark: '#f0f0f9ff',
-          light: '#525259ff',
+          dark: S57,
+          light: S56,
         },
       },
     ],
     unsupported: [
       {
-        kind: 'hover',
+        kind: S59,
         property: ':hover backgroundColor',
-        reason:
-          "hover-only: a touch screen has no pointer hover (the press feedback stays the library's)",
-        rule: 'variant:secondary',
+        reason: S60,
+        rule: S61,
         target: 'button',
-        value: 'var(--color-neutral)',
+        value: S62,
       },
       {
-        kind: 'computed',
-        property: 'backgroundColor',
-        reason: 'a computed colour React Native cannot express',
+        kind: S63,
+        property: S28,
+        reason: S64,
         rule: 'variant:neutral',
-        target: 'progress-bar-fill',
-        value: 'light-dark(var(--color-text-secondary), #c6c6cf)',
+        target: S29,
+        value: S65,
       },
       {
-        kind: 'computed',
-        property: 'backgroundColor',
-        reason: 'a computed colour React Native cannot express',
+        kind: S63,
+        property: S28,
+        reason: S64,
         rule: 'variant:disabled',
-        target: 'progress-bar-fill',
-        value: 'light-dark(var(--color-text-secondary), #c6c6cf)',
+        target: S29,
+        value: S65,
       },
       {
-        kind: 'computed',
-        property: 'backgroundColor',
-        reason: 'a computed colour React Native cannot express',
+        kind: S63,
+        property: S28,
+        reason: S64,
         rule: 'placement:fill+variant:accent',
         target: 'progress-bar-mark',
         value: 'light-dark(#ffffff, var(--color-on-light))',
       },
       {
-        kind: 'hover',
-        property:
-          ':hover:not([data-disabled], [data-readonly], .astryx-input-group *) backgroundColor',
-        reason:
-          "hover-only: a touch screen has no pointer hover (the press feedback stays the library's)",
-        rule: 'variant:secondary',
-        target: 'selector',
-        value: 'var(--color-neutral)',
+        kind: S59,
+        property: S66,
+        reason: S60,
+        rule: S61,
+        target: S50,
+        value: S62,
       },
       {
-        kind: 'hover',
-        property:
-          ':hover:not([data-disabled], [data-readonly], .astryx-input-group *) backgroundColor',
-        reason:
-          "hover-only: a touch screen has no pointer hover (the press feedback stays the library's)",
-        rule: 'variant:secondary',
-        target: 'multi-selector',
-        value: 'var(--color-neutral)',
+        kind: S59,
+        property: S66,
+        reason: S60,
+        rule: S61,
+        target: S51,
+        value: S62,
       },
       {
-        kind: 'hover',
+        kind: S59,
         property:
           ':hover:not(:has(> :is(:disabled, [aria-disabled="true"]))) backgroundColor',
-        reason:
-          "hover-only: a touch screen has no pointer hover (the press feedback stays the library's)",
-        rule: 'variant:secondary',
+        reason: S60,
+        rule: S61,
         target: 'complex-selector',
-        value: 'var(--color-neutral)',
+        value: S62,
       },
     ],
   },
@@ -1305,7 +1370,7 @@ export const stoneTheme: ThemeDefinition = {
         scope: {
           'color.textSecondary': {
             dark: '#c6c6cfff',
-            light: '#525259ff',
+            light: S56,
           },
         },
         when: {
@@ -1315,8 +1380,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: '#f0f0f9ff',
-            light: '#525259ff',
+            dark: S57,
+            light: S56,
           },
         },
         when: {
@@ -1326,8 +1391,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: '#f0f0f9ff',
-            light: '#525259ff',
+            dark: S57,
+            light: S56,
           },
         },
         when: {
@@ -1337,8 +1402,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: '#f0f0f9ff',
-            light: '#525259ff',
+            dark: S57,
+            light: S56,
           },
         },
         when: {
@@ -1348,8 +1413,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: '#f0f0f9ff',
-            light: '#525259ff',
+            dark: S57,
+            light: S56,
           },
         },
         when: {
@@ -1359,8 +1424,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: '#e2e2e8ff',
-            light: '#525259ff',
+            dark: S58,
+            light: S56,
           },
         },
         when: {
@@ -1370,8 +1435,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: '#e2e2e8ff',
-            light: '#525259ff',
+            dark: S58,
+            light: S56,
           },
         },
         when: {
@@ -1381,8 +1446,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: '#f0f0f9ff',
-            light: '#525259ff',
+            dark: S57,
+            light: S56,
           },
         },
         when: {
@@ -1392,8 +1457,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: '#e2e2e8ff',
-            light: '#525259ff',
+            dark: S58,
+            light: S56,
           },
         },
         when: {
@@ -1403,8 +1468,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: '#f0f0f9ff',
-            light: '#525259ff',
+            dark: S57,
+            light: S56,
           },
         },
         when: {
@@ -1414,8 +1479,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: '#f0f0f9ff',
-            light: '#525259ff',
+            dark: S57,
+            light: S56,
           },
         },
         when: {
@@ -1440,14 +1505,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         root: {
           borderColor: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         when: {
@@ -1457,14 +1522,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         root: {
           borderColor: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         when: {
@@ -1474,14 +1539,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         root: {
           borderColor: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         when: {
@@ -1528,14 +1593,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         root: {
           borderColor: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         when: {
@@ -1545,14 +1610,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         root: {
           borderColor: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         when: {
@@ -1562,14 +1627,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         root: {
           borderColor: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         when: {
@@ -1593,14 +1658,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         root: {
           borderColor: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         when: {
@@ -1610,14 +1675,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         root: {
           borderColor: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         when: {
@@ -1627,14 +1692,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         root: {
           borderColor: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         when: {
@@ -1728,14 +1793,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         root: {
           borderColor: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         when: {
@@ -1745,14 +1810,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         root: {
           borderColor: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         when: {
@@ -1762,14 +1827,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         root: {
           borderColor: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         when: {
@@ -1801,14 +1866,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         root: {
           borderColor: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         when: {
@@ -1818,14 +1883,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         root: {
           borderColor: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         when: {
@@ -1835,14 +1900,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         root: {
           borderColor: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         when: {
@@ -1854,14 +1919,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         root: {
           borderColor: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         when: {
@@ -1871,14 +1936,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         root: {
           borderColor: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         when: {
@@ -1888,14 +1953,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         root: {
           borderColor: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         when: {
@@ -1907,14 +1972,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         root: {
           borderColor: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         when: {
@@ -1924,14 +1989,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         root: {
           borderColor: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         when: {
@@ -1941,14 +2006,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         root: {
           borderColor: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         when: {
@@ -1960,14 +2025,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         root: {
           borderColor: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         when: {
@@ -1977,14 +2042,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         root: {
           borderColor: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         when: {
@@ -1994,14 +2059,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         root: {
           borderColor: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         when: {
@@ -2013,14 +2078,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         root: {
           borderColor: {
-            dark: '#90ba8aff',
-            light: '#609757ff',
+            dark: S33,
+            light: S34,
           },
         },
         when: {
@@ -2030,14 +2095,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         root: {
           borderColor: {
-            dark: '#c2af6eff',
-            light: '#a08c36ff',
+            dark: S38,
+            light: S39,
           },
         },
         when: {
@@ -2047,14 +2112,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         root: {
           borderColor: {
-            dark: '#c6a29cff',
-            light: '#a98984ff',
+            dark: S43,
+            light: S44,
           },
         },
         when: {
@@ -2065,7 +2130,7 @@ export const stoneTheme: ThemeDefinition = {
   },
   dark: {
     color: {
-      accent: '#f0f0f9ff',
+      accent: S57,
       accentMuted: '#f0f0f920',
       backgroundBlue: '#445469ff',
       backgroundBody: '#101018ff',
@@ -2074,7 +2139,7 @@ export const stoneTheme: ThemeDefinition = {
       backgroundErrorInverted: '#e3193bff',
       backgroundGray: '#525159ff',
       backgroundGreen: '#3e5d38ff',
-      backgroundInverted: '#f0f0f9ff',
+      backgroundInverted: S57,
       backgroundMuted: '#3a3a42ff',
       backgroundOrange: '#684c34ff',
       backgroundPink: '#624a59ff',
@@ -2159,17 +2224,17 @@ export const stoneTheme: ThemeDefinition = {
       dataYellow5: '#8a5001ff',
       error: '#e0bdb8ff',
       errorMuted: '#e0bdb8ff',
-      iconAccent: '#f0f0f9ff',
+      iconAccent: S57,
       iconBlue: '#d5e4f8ff',
       iconCyan: '#cfe8eeff',
       iconDisabled: '#5e5e64ff',
       iconError: '#f7dbd7ff',
-      iconGray: '#e2e2e8ff',
+      iconGray: S58,
       iconGreen: '#d5e9d2ff',
       iconInfo: '#d5e4f8ff',
       iconOrange: '#ffdcbbff',
       iconPink: '#f2dbe8ff',
-      iconPrimary: '#f0f0f9ff',
+      iconPrimary: S57,
       iconPurple: '#e6def3ff',
       iconRed: '#f7dbd7ff',
       iconSecondary: '#9d9ea5ff',
@@ -2200,7 +2265,7 @@ export const stoneTheme: ThemeDefinition = {
       successMuted: '#b3d0afff',
       syntaxAdded: '#b3d0af33',
       syntaxAddedMarker: '#d5e9d2ff',
-      syntaxAttribute: '#c2af6eff',
+      syntaxAttribute: S38,
       syntaxBackground: '#101018ff',
       syntaxComment: '#ababb3ff',
       syntaxConstant: '#c9a382ff',
@@ -2213,21 +2278,21 @@ export const stoneTheme: ThemeDefinition = {
       syntaxPunctuation: '#ababb3ff',
       syntaxRemoved: '#e0bdb833',
       syntaxRemovedMarker: '#f7dbd7ff',
-      syntaxString: '#90ba8aff',
-      syntaxTag: '#c6a29cff',
+      syntaxString: S33,
+      syntaxTag: S43,
       syntaxType: '#b0a5c0ff',
       syntaxVariable: '#ababb3ff',
-      textAccent: '#f0f0f9ff',
+      textAccent: S57,
       textBlue: '#d5e4f8ff',
       textCyan: '#cfe8eeff',
       textDisabled: '#5e5e64ff',
       textError: '#f7dbd7ff',
-      textGray: '#e2e2e8ff',
+      textGray: S58,
       textGreen: '#d5e9d2ff',
       textInfo: '#d5e4f8ff',
       textOrange: '#ffdcbbff',
       textPink: '#f2dbe8ff',
-      textPrimary: '#f0f0f9ff',
+      textPrimary: S57,
       textPurple: '#e6def3ff',
       textRed: '#f7dbd7ff',
       textSecondary: '#ababb3ff',
@@ -2241,7 +2306,7 @@ export const stoneTheme: ThemeDefinition = {
       warningMuted: '#d9c794ff',
     },
     focus: {
-      outlineColor: '#f0f0f9ff',
+      outlineColor: S57,
       outlineOffset: 3,
       outlineWidth: 2,
     },
@@ -2516,10 +2581,10 @@ export const stoneTheme: ThemeDefinition = {
       backgroundCard: '#ffffffff',
       backgroundCyan: '#cbe9f0ff',
       backgroundErrorInverted: '#aa071eff',
-      backgroundGray: '#e2e2e8ff',
+      backgroundGray: S58,
       backgroundGreen: '#d2eccfff',
       backgroundInverted: '#25252aff',
-      backgroundMuted: '#e2e2e8ff',
+      backgroundMuted: S58,
       backgroundOrange: '#ffdcbbff',
       backgroundPink: '#f5d9eaff',
       backgroundPopover: '#ffffffff',
@@ -2528,7 +2593,7 @@ export const stoneTheme: ThemeDefinition = {
       backgroundSurface: '#ffffffff',
       backgroundTeal: '#d4e8e1ff',
       backgroundYellow: '#f4e1b7ff',
-      border: '#e2e2e8ff',
+      border: S58,
       borderBlue: '#c2d6f1ff',
       borderControl: '#848489ff',
       borderCyan: '#badbe4ff',

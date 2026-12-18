@@ -74,11 +74,14 @@ export function WebView({
 }: WebViewProps): React.JSX.Element {
   useInspectable('WebView', base);
   // Before the fallback, so an unknown name reports where no native view draws the page too.
-  reportUnknownProps('WebView', base);
-  // WebView checks the session on every render under its own name; the platform web view skips that session object.
-  reportUnknownProps('WebView session', session);
+  if (__DEV__) {
+    reportUnknownProps('WebView', base);
+    // WebView checks the session on every render under its own name; the platform web view skips that session object.
+    reportUnknownProps('WebView session', session);
+  }
+  // The hand-off only skips a development check, so a release build hands on nothing.
   const handedOn = React.useMemo(
-    () => ({inner: 'NativeWebView session', value: session}),
+    () => (__DEV__ ? {inner: 'NativeWebView session', value: session} : null),
     [session],
   );
   const s = useWebViewStyles();
