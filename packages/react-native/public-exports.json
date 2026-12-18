@@ -2541,6 +2541,7 @@
       "isAcceptedHref": {},
       "isAcceptedImageSource": {},
       "isKnownNonMember": {},
+      "isRenderable": {},
       "isScreenReaderRunning": {},
       "isSearchPromise": {},
       "keepAlive": {},

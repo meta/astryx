@@ -17,6 +17,7 @@
  *   drawn surface stays closed. A plain-text `header` becomes the system menu's title. Anything else draws.
  */
 import React from 'react';
+import {isRenderable} from '../../internal/isRenderable';
 import {View} from 'react-native';
 import type {HostInstance} from 'react-native';
 import type {RNBaseProps} from '../../contract/base';
@@ -71,16 +72,6 @@ export interface MenuButtonRootProps {
   renderTrigger?: DropdownMenuTriggerRenderer | undefined;
   base: RNBaseProps;
   children: React.ReactNode;
-}
-
-/** As core: `null`, `undefined`, booleans and the empty string draw no header or footer region. */
-function drawsRegion(node: React.ReactNode): boolean {
-  return (
-    node !== undefined &&
-    node !== null &&
-    typeof node !== 'boolean' &&
-    node !== ''
-  );
 }
 
 export function MenuButtonRoot({
@@ -175,7 +166,7 @@ export function MenuButtonRoot({
   // React Native has no aria-haspopup, so the hint names what opens: the menu word for an anchored or system menu, none
   // for a menu that opens as a dialog (a bottom sheet, or a drawn menu whose header or footer renders something).
   const nextKind = useNextSurfaceKind(presentation);
-  const hasRegions = drawsRegion(header) || drawsRegion(footer);
+  const hasRegions = isRenderable(header) || isRenderable(footer);
   const opensDialog =
     resolution.kind === 'drawn' && (hasRegions || nextKind === 'sheet');
   const menuHint = opensDialog ? '' : strings.menu;
