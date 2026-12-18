@@ -112,9 +112,35 @@ describe('diffWorkflow', () => {
     );
     const {names} = diffWorkflow(ci, ci);
     expect(names.after).toEqual(
-      expect.arrayContaining(['build', 'test', 'docsite-test']),
+      expect.arrayContaining([
+        'build',
+        'test',
+        'docsite-test',
+        'test-ui',
+        'test-node',
+        'pr-a11y',
+        'pr-interaction',
+        'Stable visual scout',
+        'pr-rtl',
+      ]),
     );
     expect(names.after.filter(name => name.includes('${{'))).toEqual([]);
+  });
+
+  it('keeps the literal text of a name that mixes text with a matrix expression', () => {
+    const job = name => ({name, 'runs-on': 'ubuntu-latest', steps: [1]});
+    const {names} = diffWorkflow(null, {
+      on: {pull_request: {}},
+      jobs: {
+        'pr-rtl-shard': job(
+          "pr-rtl (${{ matrix.package }}${{ matrix.parts > 1 && format(' {0}/{1}', matrix.part, matrix.parts) || '' }})",
+        ),
+        'visual-scout': job(
+          'Stable visual scout (${{ matrix.shard }}/${{ strategy.job-total }})',
+        ),
+      },
+    });
+    expect(names.after).toEqual(['pr-rtl', 'Stable visual scout']);
   });
 });
 

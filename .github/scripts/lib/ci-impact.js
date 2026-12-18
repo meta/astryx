@@ -80,13 +80,15 @@ function mergeClasses(a, b) {
 
 /**
  * A job's name as the run shows it, without its matrix suffix. A name that is
- * an expression reads as its final fallback (`… || 'build' }}`), the name the
- * job reports when it runs its suites, else as the job id.
+ * one whole expression reads as its final fallback (`… || 'build' }}`), the
+ * name the job reports when it runs its suites, else as the job id. A name
+ * with literal text keeps that text (`pr-rtl (${{ matrix.package }})` reads as
+ * `pr-rtl`).
  */
 function displayName(id, job) {
-  const name = job?.name ?? id;
-  if (typeof name === 'string' && name.includes('${{')) {
-    const fallback = /\|\|\s*'([^']+)'\s*}}\s*$/.exec(name);
+  const name = String(job?.name ?? id).trim();
+  if (/^\$\{\{[\s\S]*\}\}$/.test(name) && name.split('${{').length === 2) {
+    const fallback = /\|\|\s*'([^']+)'\s*\}\}$/.exec(name);
     return baseJobName(fallback ? fallback[1] : id);
   }
   return baseJobName(name);
