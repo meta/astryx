@@ -104,8 +104,13 @@ async function readText(target: Locator, tokens: Record<string, string>) {
     const probe = document.createElement('span');
     element.parentElement?.appendChild(probe);
     const resolved: Record<string, string> = {};
+    const undefinedVars: string[] = [];
     for (const [name, declaration] of Object.entries(wanted)) {
       const [property, value] = declaration.split('=');
+      const variable = /var\((--[\w-]+)\)/.exec(value)?.[1];
+      if (variable && style.getPropertyValue(variable).trim() === '') {
+        undefinedVars.push(variable);
+      }
       // A unitless line height resolves against the text's own font size.
       probe.style.cssText = `font-size: ${style.fontSize}`;
       probe.style.setProperty(property, value);
@@ -199,6 +204,7 @@ async function readText(target: Locator, tokens: Record<string, string>) {
         element.scrollWidth > element.clientWidth + 1 ||
         element.scrollHeight > element.clientHeight + 1,
       resolved,
+      undefinedVars,
     };
   }, tokens);
 }
@@ -727,10 +733,8 @@ for (const run of runs) {
 
       await run.check.prepare?.(target);
       const reading = await readText(target, run.check.tokens ?? {});
-      for (const [name, value] of Object.entries(reading.resolved)) {
-        if (value === '') {
-          fail(`the theme value ${name} resolves to nothing`);
-        }
+      for (const variable of reading.undefinedVars) {
+        fail(`the theme defines no ${variable}`);
       }
       run.check.verify(reading, fail);
       const frames: {name: string; sha256: string}[] = [];
