@@ -195,12 +195,14 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **AR6 — Search field.** With `type="search"` the native input has the
   searchbox role, so a screen reader announces a search field.
 - **AR7 — What to enter and where to type.** A label or nearby instruction
-  explains what to enter. A readable placeholder can show where to type while
-  the field is empty. Assess the resting field as it appears, then hide only
-  the border. If people can still see where to type and the remaining cue
-  meets its own contrast requirement, the border itself need not meet 3:1.
-  If the border is needed to find the typing area, it needs 3:1 contrast.
-  Assess focus separately. `design:non-text-contrast` governs these checks.
+  explains what to enter. To assess the typing area, hide only the resting
+  border and check the empty and filled unfocused states separately. An
+  in-field placeholder, icon, prefix, or suffix counts if it clearly marks
+  where to type and meets its own contrast requirement. A clear button that
+  only identifies its own action does not mark the typing area. If no other
+  cue both marks the typing area and meets its contrast requirement, the
+  border needs 3:1 contrast. Assess focus separately.
+  `design:non-text-contrast` governs these checks.
 
   A visible label stays after entry; a placeholder does not. `spec:AST-020`
   FR10 covers persistent labels and instructions. A visually hidden label
@@ -253,10 +255,6 @@ control-box part, so this record carries no anatomy-theming map.
 | FR16, DEC-1    | `TextInput.test.tsx` touch keyboard traits suite (each prop set and unset, `hasAutoCorrect` and `hasSpellCheck` on and off, Enter calls `onEnter` under every `enterKeyHint`) and type suite (`search`, `tel`, and `url`); `textEntryTraits.test.ts`; `textEntryTraits.public.test.ts`, run by `pnpm typecheck`, for the unions exported from the package entry rejecting an arbitrary or unnarrowed string; `TextInputKeyboardTraits.a11y.chromium.spec.ts` for the attributes on the input a tap focuses | Each prop set and unset; each `type`; Enter under `send`; a phone viewport with touch emulation | An attribute while unset, a dropped or renamed attribute, `onEnter` skipped under any label, a value type that accepts `string`, or a missing export fails.                                                                                                                             | `audit:TextInput/api`           |
 | AR6            | `TextInput.test.tsx` type suite (`type="search"` renders a searchbox); `TextInputKeyboardTraits.a11y.chromium.spec.ts`                                                                                                                                                                                                                                                                                                                                                                                     | `type="search"`                                                                                 | A search field without the searchbox role fails.                                                                                                                                                                                                                                        | `audit:TextInput/accessibility` |
 | ORD1–ORD3, PR1 | ORD1 and ORD2 are covered by the FR3 and FR6–FR8 rows. Evidence gap: no test asserts the description order or the absence of measurement                                                                                                                                                                                                                                                                                                                                                                   | —                                                                                               | —                                                                                                                                                                                                                                                                                       | `audit:TextInput/behavior`      |
-
-**AR7 verification.** `TextInput.test.tsx` checks placeholder rendering and
-accessible naming. Whether the typing area remains visible with the border
-hidden is a separate visual check.
 
 ## Current-state impact
 
