@@ -529,9 +529,10 @@ export const REPEATED_STRING_MIN_LENGTH = 4;
  * The strings `value` holds more than once that are at least REPEATED_STRING_MIN_LENGTH long, each named by the module
  * constant that holds it (`S0`, `S1`, … in the order `serialize` meets them). A theme's component report restates long
  * upstream selectors in many entries (the same selector in an entry's property and its reason, across rules); written
- * once each, a theme module carries their bytes once, and the theme object holds the same strings. Only the report is
- * read and written this way (`emitTheme` hands these names to the report alone): the tokens and component rules stay
- * written out, as a reader of the generated theme expects.
+ * once each as report constants, the report carries each of them once per theme module, and the theme object holds the
+ * same strings. Only the report is read and written this way (`emitTheme` hands these names to the report alone): the
+ * tokens and component rules stay written out, as a reader of the generated theme expects, so a module still carries
+ * such a string again wherever a token or component rule uses it.
  */
 export function repeatedStrings(value) {
   const counts = new Map();
