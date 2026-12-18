@@ -277,6 +277,28 @@ describe('React Native routing', () => {
     expect(scripts['platform:test']).toContain('platform/jest.config.cjs');
   });
 
+  it("links the iOS shell's packages as plain directories before pod install", () => {
+    const script = fs.readFileSync(
+      path.join(root, '.github/scripts/react-native.sh'),
+      'utf8',
+    );
+    const ios = script.slice(
+      script.indexOf('\n  ios)'),
+      script.indexOf('\n  android)'),
+    );
+    const podInstall = ios.indexOf('pod install)');
+    expect(podInstall).toBeGreaterThan(-1);
+    // Ruby's File.realdirpath can return a NUL byte behind a relative
+    // symlink when GC runs (Ruby bug 22479), and pnpm's default layout puts
+    // every package behind one.
+    const hoisted = ios.indexOf("printf 'nodeLinker: hoisted\\n'");
+    expect(hoisted).toBeGreaterThan(-1);
+    expect(hoisted).toBeLessThan(podInstall);
+    const noLinks = ios.indexOf('-type l');
+    expect(noLinks).toBeGreaterThan(hoisted);
+    expect(noLinks).toBeLessThan(podInstall);
+  });
+
   it("validates the Android shell's Gradle wrapper before it runs it", () => {
     const script = fs.readFileSync(
       path.join(root, '.github/scripts/react-native.sh'),
