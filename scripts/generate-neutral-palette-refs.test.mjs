@@ -210,7 +210,7 @@ describe('Neutral selected palette ref generation', () => {
     }
   });
 
-  it('projects exactly the 180 stops used by Neutral into both committed copies', () => {
+  it('projects exactly the 180 stops used by Neutral into both generated copies', () => {
     const result = generateNeutralPaletteRefs({root: ROOT, check: true});
     expect(result.problems).toEqual([]);
     expect(countSelectedRefs(result.selected)).toBe(180);
