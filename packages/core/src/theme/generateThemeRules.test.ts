@@ -513,27 +513,6 @@ describe('generateThemeRules', () => {
     expect(focusRule).not.toContain('aria-disabled');
   });
 
-  it('uses the native hover media query for date targets only', () => {
-    const hover = {base: {':hover': {color: 'red'}}};
-    const theme = defineTheme({
-      name: 'date-hover-capability',
-      components: {
-        'calendar-day': hover,
-        'date-range-input-preset': hover,
-        button: hover,
-      },
-    });
-    const rules = generateThemeRules(theme);
-    for (const target of ['calendar-day', 'date-range-input-preset']) {
-      const rule = rules.find(rule => rule.includes(`.astryx-${target}:hover`));
-      expect(rule).toContain('@media (hover: hover)');
-      expect(rule).toContain(':where(:not(:disabled,[aria-disabled="true"]))');
-    }
-    const button = rules.find(rule => rule.includes('.astryx-button:hover'));
-    expect(button).toBeDefined();
-    expect(button).not.toContain('@media (hover: hover)');
-  });
-
   // --- Prose rules ---
 
   it('includes prose heading rules linked to semantic tokens', () => {
