@@ -4,8 +4,9 @@
 
 - **iOS: the native search field keeps its fill through quick theme switches.** After a switch from a theme that
   sends the field a fill to one that does not (or to iOS Default), the field could draw no capsule at all until a
-  relaunch. The field's fill now follows the current theme alone: the theme's fill, else UIKit's own system fill. No
-  app change is needed.
+  relaunch. The field's fill now follows the current theme alone: the theme's fill, else UIKit's own system fill. It is
+  written again when the theme's colours or the interface style change and when the screen lays out or appears. No app
+  change is needed.
 
 - **The tab bottom accessory grows to fit larger text, and the system accessory says when content does not fit.**
   On drawn tabs and in `BottomAccessory`, the accessory's surface (iOS's glass capsule, Android's card) is now at least

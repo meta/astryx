@@ -1182,10 +1182,12 @@ static char AstryxChromeSearchFillWrittenKey;
 
 /**
  * The field's fill, from the current colours only: the theme's fill when one is sent; else UIKit's own. A field no fill
- * was ever written to keeps UIKit's untouched drawing. A field that had one gets UIKit's tertiarySystemFillColor written
- * (dynamic across style and Increase Contrast), never nil: an explicit nil background draws no capsule at all. The mark
- * sits on the field, so a reused field or controller keeps it. Idempotent; called on every colour or trait change and
- * when the field lays out or appears, so a quick run of theme switches always ends on the current theme's fill.
+ * was ever written to keeps UIKit's untouched drawing. A field that had one gets UIKit's tertiarySystemFillColor written,
+ * never nil: an explicit nil background draws no capsule at all. That colour is dynamic, so UIKit resolves it for the
+ * field's interface style and Increase Contrast itself. The mark sits on the field, so a reused field or controller keeps
+ * it. Idempotent; called when the theme's colours change, when the interface style changes (traitsDidChange), and on the
+ * screen's layout and appearance (reassertSearchColors), so a quick run of theme switches always ends on the current
+ * theme's fill.
  */
 - (void)applySearchFill
 {
