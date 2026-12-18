@@ -357,6 +357,27 @@ test('mockPlatform throws on a key it has no module for, and says nothing is ign
   expect(error).not.toHaveBeenCalled();
 });
 
+test('a value handed on to another entry reports once, under the entry the app called', async () => {
+  const session = {isEphemeral: true, notAProp: true};
+  reportUnknownProps('WebView session', session);
+  reportUnknownProps('NativeWebView session', session);
+  let picker!: ReturnType<typeof useFilePicker>;
+  let tree: renderer.ReactTestRenderer | undefined;
+  function Probe(): null {
+    picker = useFilePicker();
+    return null;
+  }
+  act(() => {
+    tree = renderer.create(<Probe />);
+  });
+  await picker.pick({source: 'files', notAProp: true} as never);
+  act(() => tree!.unmount());
+  expect(error.mock.calls.map(call => String(call[0]))).toEqual([
+    'Astryx: WebView session takes no `notAProp`; it is ignored.',
+    'Astryx: useFilePicker().pick takes no `notAProp`; it is ignored.',
+  ]);
+});
+
 test('a ContextMenu child keeps the screen-reader action, and an entry child reports nothing for it', () => {
   reportUnknownProps('Item', {
     accessibilityActions: [{name: 'showMenu'}],

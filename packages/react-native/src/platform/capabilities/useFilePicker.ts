@@ -64,10 +64,15 @@ export function useFilePicker(): FilePicker {
         request: FilePickerRequest,
         events?: FilePickerEvents,
       ): Promise<PickFilesResult> => {
+        const sent =
+          request.rootTag === undefined && rootTag !== undefined
+            ? {...request, rootTag}
+            : request;
+        // Checked here, under the name the app called: the picker skips a request this hook checked.
+        reportUnknownProps('useFilePicker().pick', sent);
         // Only the platform being off is answered here (as if the module were absent); the object answers for itself
-        // otherwise (`no-module`, `unsupported-source`, …), and reports an unknown option itself.
+        // otherwise (`no-module`, `unsupported-source`, …).
         if (!isPlatformEnabled) {
-          reportUnknownProps('useFilePicker().pick', request);
           return fail<FilePickerReason>(
             'no-module',
             'The platform is off (AstryxCapabilitiesProvider isPlatformEnabled={false}).',
@@ -77,12 +82,7 @@ export function useFilePicker(): FilePicker {
           if (presentationMayWait()) {
             await whenPresentationsSettle();
           }
-          return await AstryxFilePicker.pick(
-            request.rootTag === undefined && rootTag !== undefined
-              ? {...request, rootTag}
-              : request,
-            events,
-          );
+          return await AstryxFilePicker.pick(sent, events);
         } catch (error) {
           return fail<FilePickerReason>(
             'error',

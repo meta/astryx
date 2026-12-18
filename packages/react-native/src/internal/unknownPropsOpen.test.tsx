@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 /**
  * In the open package, a name that left the types reports like any other unknown name: the app root's former slot,
- * a media option's first name and a sheet option's first name. The suite runs in the open package only (its
- * Jest run); this source still takes those names, so its library project skips the suite.
+ * a media option's first name and a sheet option's first name. It holds where those names have left the types (the
+ * open package).
  */
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';

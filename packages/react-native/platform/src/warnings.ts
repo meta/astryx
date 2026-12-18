@@ -60,6 +60,12 @@ export function errorOnce(key: string, message: string): boolean {
 type KnownProps = Readonly<Record<string, readonly string[] | null>>;
 
 const knownNames = new Map<string, ReadonlySet<string> | null>();
+/**
+ * The values an entry has checked. A library entry that hands an app's value on to another entry (the file picker hook
+ * to the picker, WebView's session to the platform web view) checks it first, so the inner entry skips it: each name
+ * reports once, under the entry the app called.
+ */
+const checked = new WeakSet<object>();
 
 function knownNamesOf(
   entry: string,
@@ -76,16 +82,18 @@ function knownNamesOf(
 
 /**
  * Says, once per entry and key in development, each key of `value` with a defined value that `entry` does not take:
- * a name outside the entry's types (a typo, a cast, a spread) would otherwise be ignored without a word.
+ * a name outside the entry's types (a typo, a cast, a spread) would otherwise be ignored without a word. A value one
+ * entry has checked is not checked again under another.
  *
  *   reportUnknownProps('DragSnapView', props);   // where the entry reads its props or options
  */
 export function reportUnknownProps(entry: string, value: unknown): void {
   // The table is required inside this branch, so a release build (`__DEV__` false) ships neither the check nor it.
   if (__DEV__) {
-    if (value === null || typeof value !== 'object') {
+    if (value === null || typeof value !== 'object' || checked.has(value)) {
       return;
     }
+    checked.add(value);
     const table: KnownProps = (
       require('./knownProps.generated') as {KNOWN_PROPS: KnownProps}
     ).KNOWN_PROPS;
