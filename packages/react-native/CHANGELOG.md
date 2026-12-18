@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **iOS: the native search field keeps its fill through quick theme switches.** After a switch from a theme that
+  sends the field a fill to one that does not (or to iOS Default), the field could draw no capsule at all until a
+  relaunch. The field's fill now follows the current theme alone: the theme's fill, else UIKit's own system fill. It is
+  written again when the theme's colours or the interface style change and when the screen lays out or appears. No app
+  change is needed.
+
 - **A prop or option an entry point does not take is a development error.** Passing a name that is not in the
   entry's types (a typo, or a name the package does not take) was silently ignored where the value is untyped (a
   cast, a spread, JavaScript). A development build now reports each such name once per entry with `console.error`,
