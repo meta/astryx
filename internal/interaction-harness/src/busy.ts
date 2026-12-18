@@ -716,8 +716,8 @@ function placeAfterCaptureGaps(
         if (time == null) {
           continue;
         }
-        const floor = before;
-        const fits = [-3, -2, -1, 0, 1, 2, 3]
+        const floor: number = before;
+        const fits: number[] = [-3, -2, -1, 0, 1, 2, 3]
           .map(k => time + k * cycle)
           .filter(at => at > floor && at < next);
         if (fits.length === 1) {
