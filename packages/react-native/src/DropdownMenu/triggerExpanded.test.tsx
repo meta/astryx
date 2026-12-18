@@ -450,7 +450,7 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
     expect(spoken(control(tree.root, 'Own')).hint).toBe('Opens sharing');
   });
 
-  it('a trigger with a tooltip says the menu word, as before (its own hint still wins)', () => {
+  it('a trigger with a tooltip says the menu word', () => {
     const tree = mount(
       <DropdownMenu
         id="tip"
