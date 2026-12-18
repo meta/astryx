@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **A toast stays on the screen at large text sizes.** In a `LayerProvider`'s toast region, a card's words keep a
+  minimum width that grows with the text size. Above about 2.7 times the default size that minimum was wider than the
+  card, so the words ran past the screen's edge (at iOS's largest size, about 55 pt past a 402 pt screen). The words'
+  minimum width now never exceeds the card's inner width. When the text size makes the words' minimum width and the
+  card's padding wider than the region's usual maximum (six `space.s12` steps, 288 dp), the region takes the full width
+  between its `space.s4` gutters in every position. The words wrap inside the card. At other text sizes nothing changes.
+  No app change is needed.
 - **iOS: the native search field keeps its fill through quick theme switches.** After a switch from a theme that
   sends the field a fill to one that does not (or to iOS Default), the field could draw no capsule at all until a
   relaunch. The field's fill now follows the current theme alone: the theme's fill, else UIKit's own system fill. It is
