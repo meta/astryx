@@ -24,7 +24,6 @@ import type {RNBaseProps} from '../../contract/base';
 import {useBackDismiss} from '../../Dialog/internal/backDismiss';
 import {useAccessibilityFocusReturn} from '../../internal/a11y';
 import {useOpenURL} from '../../internal/link';
-import {useStrings} from '../../i18n/strings';
 import {useSystemMenuHost} from '../../platform/systemMenu';
 import {useLayerContext} from '../../Layer/internal/context';
 import {useAnchor, useOutsideDismiss} from '../../Popover/internal/anchored';
@@ -96,7 +95,6 @@ export function MenuButtonRoot({
   const key = `astryx-menu-${React.useId()}`;
   const state = useMenuOpenState(isOpen, onOpenChange);
   const openURL = useOpenURL();
-  const strings = useStrings();
   const textHeader = typeof header === 'string' ? header : undefined;
   const hasByline = byline !== undefined && byline !== '';
   // The system menu has one title: `title` (the byline) takes it; a plain-text `header` beside it then draws.
