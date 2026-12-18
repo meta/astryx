@@ -11,7 +11,7 @@ export default {
   group: "Indicator",
   category: "Form Controls",
   usage: {
-    description: "The checkbox visual: a square box with a checkmark or an indeterminate bar. Decorative; the owning control keeps the input, role, accessible name, focus, and keyboard behavior.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Replacement by name (core defineTheme({indicators: {checkbox: …}})) is not available: the library's ThemeDefinition has no indicators entry, so owners always draw this default.\n- Theme component overrides for the 'checkbox-indicator' targets are not applied; the look follows theme tokens only.",
+    description: "The checkbox visual: a square box with a checkmark or an indeterminate bar. Decorative; the owning control keeps the input, role, accessible name, focus, and keyboard behavior.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Replacement by name (core defineTheme({indicators: {checkbox: …}})) is not available: the library's ThemeDefinition has no indicators entry, so owners always draw this default.\n- Theme component overrides for the 'checkbox-indicator' targets are not applied; the look follows theme tokens only.\n- Not offered here: `isRenderable()` (web only).",
   },
   props: [
     {
@@ -35,7 +35,7 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Rendered inside the chrome INSTEAD of the state mark when the shallow `isRenderable(children)` check accepts the value. The helper excludes `null`, `undefined`, booleans, and the empty string; React elements and containers take the replacement path even when their descendants render nothing. CheckboxInput passes its loading Spinner through as `children={isBusy && <Spinner/>}`, so replacements should use the same helper rather than a nullish check.",
+      description: "children.",
     },
   ],
   examples: [

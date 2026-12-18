@@ -19,7 +19,7 @@ export default {
     "daypicker",
   ],
   usage: {
-    description: "Calendar lets the user pick a date or date range from a month grid. Use it in booking flows, scheduling UIs, date filters, or anywhere the user needs to see surrounding dates for context.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- dateConstraints is web-only (an array of predicates that return a value; only void callbacks are portable today), so specific dates such as weekends cannot be disabled; min/max still bound the selection.\n- A value is one string: `YYYY-MM-DD`, or the ISO 8601 interval `start/end` in range mode (core’s DateRange object arm mixes kinds); no selection is `’’` (core: null). onChange reports a range once both ends are picked, never the half-picked start.\n- weekStartsOn takes the numbers 0–6 only; core’s day names (`’mon’`) mix kinds with them.\n- handleRef (navigateTo) is not offered: refs are web element references here and the library forwards a ref only as InputHandle, on text fields; drive the visible month with focusDate/onFocusDateChange.\n- The grid is Gregorian: a locale whose default calendar is another (th-TH-u-ca-buddhist) still gets Gregorian months and years, labelled by Intl in its language.\n- “today”, the month words, weekday names and day periods come from Intl for the locale; where the engine lacks a form, the strings catalog’s words are used (English unless an app overrides them).\n- No arrow-key grid navigation: day buttons are separate screen-reader elements (swipe through them); the month header title is a heading.\n\nNative additions: swipe navigation.",
+    description: "Calendar lets the user pick a date or date range from a month grid. Use it in booking flows, scheduling UIs, date filters, or anywhere the user needs to see surrounding dates for context.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- dateConstraints is web-only (an array of predicates that return a value; only void callbacks are portable today), so specific dates such as weekends cannot be disabled; min/max still bound the selection.\n- A value is one string: `YYYY-MM-DD`, or the ISO 8601 interval `start/end` in range mode (core’s DateRange object arm mixes kinds); no selection is `’’` (core: null). onChange reports a range once both ends are picked, never the half-picked start.\n- weekStartsOn takes the numbers 0–6 only; core’s day names (`’mon’`) mix kinds with them.\n- handleRef (navigateTo) is not offered: refs are web element references here and the library forwards a ref only as InputHandle, on text fields; drive the visible month with focusDate/onFocusDateChange.\n- The grid is Gregorian: a locale whose default calendar is another (th-TH-u-ca-buddhist) still gets Gregorian months and years, labelled by Intl in its language.\n- “today”, the month words, weekday names and day periods come from Intl for the locale; where the engine lacks a form, the strings catalog’s words are used (English unless an app overrides them).\n- No arrow-key grid navigation: day buttons are separate screen-reader elements (swipe through them); the month header title is a heading.\n- Not offered here: `useCalendarDays` (web only).\n\nNative additions: swipe navigation.",
     bestPractices: [
       {
         guidance: true,
@@ -36,10 +36,6 @@ export default {
       {
         guidance: true,
         description: "Show two months side by side when the user frequently selects dates that span a month boundary.",
-      },
-      {
-        guidance: true,
-        description: "To show another calendar system, pass the same calendar to both and feed visibleCalendarMonths into useCalendarDays. The hooks default to gregory and never read the InternationalizationProvider calendar.",
       },
       {
         guidance: false,

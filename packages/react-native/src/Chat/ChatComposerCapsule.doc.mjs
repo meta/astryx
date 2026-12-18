@@ -10,7 +10,7 @@ export default {
   import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
-    description: "The one-row message composer of Messages.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core ChatComposer has one arrangement (the input above a footer row); this is the one-row Messages arrangement of the same slots and context, so every ChatComposer prop keeps its name and meaning.\n- No glass on the field: fill, elevation and focus are ChatComposer’s on Android and iOS alike (a translucent field would need Reduce Transparency’s solid fallback).\n- No focus ring: React Native does not tell keyboard focus from touch focus, so the field shows no focus look on any focus (as Messages): no outline, no raise. Carries the default input’s gaps (no trigger menus, inline tokens, history recall or file intake).",
+    description: "The one-row message composer of Messages.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core ChatComposer has one arrangement (the input above a footer row); this is the one-row Messages arrangement of the same slots and context, so every ChatComposer prop keeps its name and meaning.\n- No glass on the field: fill, elevation and focus are ChatComposer’s on Android and iOS alike (a translucent field would need Reduce Transparency’s solid fallback).\n- No focus ring: React Native does not tell keyboard focus from touch focus, so the field shows no focus look on any focus (as Messages): no outline, no raise. Carries the default input’s gaps (no trigger menus, inline tokens, history recall or file intake).\n- Not offered here: `useChatComposerContext` (web only).",
   },
   props: [
     {
@@ -82,7 +82,7 @@ export default {
     {
       name: "input",
       type: "React.ReactNode",
-      description: "Slot: custom input element. Replaces the default input. Use ChatComposerInput for trigger menus/tokens, or wire any input (plain textarea, rich editor) to the composition contract via useChatComposerContext(): read value/onChange/onSubmit/canSend and register a focus control on inputControlRef so body-click-to-focus works.",
+      description: "Slot: custom input element. Replaces the default input.",
     },
     {
       name: "footerActions",

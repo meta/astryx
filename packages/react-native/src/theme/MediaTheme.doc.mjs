@@ -22,7 +22,7 @@ export default {
     "tooltip",
   ],
   usage: {
-    description: "Provides token overrides for content rendered on inverted surfaces: media overlays, scrims, toasts, and tooltips. The base behavior flips the color scheme so every light and dark token resolves to the correct side. Only a small set of tokens need explicit overrides beyond that. Themes can further customize component appearance on media surfaces via onDark/onLight in defineTheme(), with both token overrides (e.g. \"--color-accent\": \"#90CAF9\") and component overrides (e.g. ghost buttons get a border on dark surfaces).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- mode 'auto' cannot measure the painted surface in React Native and always uses fallback\n- A theme's onDark/onLight component overrides are not applied; only its on-media token overrides are",
+    description: "Provides token overrides for content rendered on inverted surfaces: media overlays, scrims, toasts, and tooltips. The base behavior flips the color scheme so every light and dark token resolves to the correct side. Only a small set of tokens need explicit overrides beyond that.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- mode 'auto' cannot measure the painted surface in React Native and always uses fallback\n- A theme's onDark/onLight component overrides are not applied; only its on-media token overrides are\n- Not offered here: `defineTheme()`, `useImageMode` (web only).",
     bestPractices: [
       {
         guidance: true,
@@ -35,10 +35,6 @@ export default {
       {
         guidance: true,
         description: "Pair with a background color: MediaTheme flips the token context but does not add a background. Set a background color on the parent view.",
-      },
-      {
-        guidance: true,
-        description: "Themes can customize components on media surfaces via onDark.components and onLight.components in defineTheme(). For example, add a border to ghost buttons on dark surfaces.",
       },
       {
         guidance: false,
@@ -56,7 +52,7 @@ export default {
     {
       name: "fallback",
       type: "'dark' | 'light'",
-      description: "Which side auto uses when the surface cannot be measured: during SSR, on the first client frame, and whenever the backdrop is not knowable from CSS, most often a background-image, whose pixels need sampling (useImageMode) rather than a computed style. Ignored unless mode is auto.",
+      description: "Ignored unless mode is auto.",
       default: "'dark'",
     },
     {

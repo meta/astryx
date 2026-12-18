@@ -21,7 +21,7 @@ export default {
     "hover popup",
   ],
   usage: {
-    description: "HoverCard shows additional information when the user taps, points at or focuses a trigger element. Use it for profile cards, link summaries, or inline definitions where the user needs more context without navigating away.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Position is measured when the card opens and when the trigger’s own layout changes; it does not follow a trigger an ancestor scrolls while open.\n- Without a LayerProvider the card draws in place beside the trigger (no flip, no clamp) and a tap outside does not close it.\n- focusTrigger \"auto\" opens on every focus of the trigger, as \"always\" does: React Native reports no keyboard-only (focus-visible) distinction.\n- Escape returns no focus to the trigger: its wrapper is not an element a screen reader can focus (the child control is), and the card holds no ref to that child, so the shared focus-return helper is not wired.",
+    description: "HoverCard shows additional information when the user taps, points at or focuses a trigger element. Use it for profile cards, link summaries, or inline definitions where the user needs more context without navigating away.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Position is measured when the card opens and when the trigger’s own layout changes; it does not follow a trigger an ancestor scrolls while open.\n- Without a LayerProvider the card draws in place beside the trigger (no flip, no clamp) and a tap outside does not close it.\n- focusTrigger \"auto\" opens on every focus of the trigger, as \"always\" does: React Native reports no keyboard-only (focus-visible) distinction.\n- Escape returns no focus to the trigger: its wrapper is not an element a screen reader can focus (the child control is), and the card holds no ref to that child, so the shared focus-return helper is not wired.\n- Not offered here: `useHoverCard` (web only).",
     bestPractices: [
       {
         guidance: true,
@@ -30,10 +30,6 @@ export default {
       {
         guidance: true,
         description: "Provide a dashed underline on text triggers so users know a tap on it shows more.",
-      },
-      {
-        guidance: true,
-        description: "Use the hook API (useHoverCard) when you need more control over timing or placement.",
       },
       {
         guidance: true,

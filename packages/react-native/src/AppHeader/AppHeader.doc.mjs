@@ -53,7 +53,7 @@ export default {
     {
       name: "startContent",
       type: "React.ReactNode",
-      description: "The bar's leading content (a sidebar toggle, an avatar): IconButton, Button, ButtonGroup and DropdownMenu (its\n`renderTrigger` drawing an IconButton) draw the bar's look (a 44 pt circle on the glass); any other element is hosted in the bar as\ngiven. A Badge around one of those buttons (`<Badge isDot><IconButton … /></Badge>`, or a count) is the\nglyph's badge in the bar's look (the accent dot on the glyph's corner; the badge's `variant` and `placement` are not\nread there). Inside a stack, Back comes first on its own. `floating`: the top row's leading end (the app's mark).",
+      description: "The bar's leading content (a sidebar toggle, an avatar): IconButton, Button, ButtonGroup and DropdownMenu (its\n`renderTrigger` drawing an IconButton) draw the bar's look (a 44 pt circle on the glass); any other element is hosted in the bar as\ngiven. Inside a stack, Back comes first on its own. `floating`: the top row's leading end (the app's mark).",
     },
     {
       name: "endContent",

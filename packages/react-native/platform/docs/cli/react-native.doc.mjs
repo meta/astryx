@@ -21,7 +21,7 @@ export default {
       id: 'package',
       title: 'One package',
       content: [
-        {type: 'prose', text: `Install ${name} with its peers (react, react-native). Components import from the package root; each opt-in native capability is its own entry (\`${name}/camera\`, \`/media\`, \`/microphone\`, \`/pdf\`, \`/photos\`, \`/web\`) and is linked only when the app's package.json lists it under \`astryx.capabilities\`. The native controls (\`/controls\`), the navigation hosts (\`/navigation\`) and core (storage, files, network, haptics, clipboard, permissions, glass, symbols) link in every app.`},
+        {type: 'prose', text: `Install ${name} with its peers (react, react-native). Components import from the package root, apart from a few the component docs name with their entry (the navigation and host components); each opt-in native capability is its own entry (\`${name}/camera\`, \`/media\`, \`/microphone\`, \`/pdf\`, \`/photos\`, \`/web\`) and is linked only when the app's package.json lists it under \`astryx.capabilities\`. The native controls (\`/controls\`), the navigation hosts (\`/navigation\`) and core (storage, files, network, haptics, clipboard, permissions, glass, symbols) link in every app.`},
       ],
     },
     {

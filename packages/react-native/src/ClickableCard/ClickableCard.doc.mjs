@@ -19,7 +19,7 @@ export default {
     "link",
   ],
   usage: {
-    description: "An interactive card for navigation or action targets. Nested interactive elements work independently.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- press feedback follows core’s touch press model for cards (useRowPressFeedback: 150 ms onset, a flash for a quick tap, a fade over motion.medium; Android ripple); in light mode `color.overlayPressed` reads lighter than UIKit’s list highlight, and the feel is unverified on a device\n- a screen reader reads the card as one element named by label; press controls nested inside take their own touches but are not separate screen-reader elements or card actions\n- disabled content is not dimmed (no opacity): only children that inherit the owner colour draw in the disabled ink\n- padding defaults to spacing step 4 under every theme (no theme card-padding token); width, height and maxWidth are web-only; target is web-only (the href opens through the app’s opener)\n\nNative additions: long press.",
+    description: "An interactive card for navigation or action targets. Nested interactive elements work independently.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- press feedback follows core’s touch press model for cards (useRowPressFeedback: 150 ms onset, a flash for a quick tap, a fade over motion.medium; Android ripple); in light mode `color.overlayPressed` reads lighter than UIKit’s list highlight, and the feel is unverified on a device\n- a screen reader reads the card as one element named by label; press controls nested inside take their own touches but are not separate screen-reader elements or card actions\n- disabled content is not dimmed (no opacity): only children that inherit the owner colour draw in the disabled ink\n- padding defaults to spacing step 4 under every theme (no theme card-padding token); width, height and maxWidth are web-only; target is web-only (the href opens through the app’s opener)\n- Not offered here: `useClickableContainer` (web only).\n\nNative additions: long press.",
     bestPractices: [
       {
         guidance: true,
@@ -35,7 +35,7 @@ export default {
       },
       {
         guidance: false,
-        description: "Use with a transparent variant and no padding only to borrow the press model for a surface that owns its own box. Compose the chrome-free recipe in the useClickableContainer docs instead: it adds no Card styles to the page.",
+        description: "Use with a transparent variant and no padding only to borrow the press model for a surface that owns its own box.",
       },
     ],
   },

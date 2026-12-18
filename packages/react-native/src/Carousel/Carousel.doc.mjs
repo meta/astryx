@@ -21,7 +21,7 @@ export default {
     "snap",
   ],
   usage: {
-    description: "Carousel scrolls a row of items horizontally when they overflow the available width. Use it for card grids, image galleries, product lists, or any set of items that should be browsable without taking up the full page.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- hasEdgeFade draws nothing: React Native has no mask, and a gradient would need the colour behind the row; the next item peeking at the trailing edge (itemWidth) is what shows the row continues\n- the region name is the strings catalog’s carousel word, not a caller’s (core’s aria-label is web-only); it is read as leading words, not a landmark\n- the imperative handle (scrollNext, scrollPrev, scrollTo, canScrollNext, canScrollPrev) is web-only (the library forwards refs only on text fields)\n- page actions (increment/decrement) sit on the scroll view, which is not an accessibility element itself, so they may not be offered; with hasPageDots the dots are the adjustable element (\"Page 2 of 5\"), and the Previous/Next buttons also show while a screen reader runs",
+    description: "Carousel scrolls a row of items horizontally when they overflow the available width. Use it for card grids, image galleries, product lists, or any set of items that should be browsable without taking up the full page.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- hasEdgeFade draws nothing: React Native has no mask, and a gradient would need the colour behind the row; the next item peeking at the trailing edge (itemWidth) is what shows the row continues\n- the region name is the strings catalog’s carousel word, not a caller’s (core’s aria-label is web-only); it is read as leading words, not a landmark\n- the imperative handle (scrollNext, scrollPrev, scrollTo, canScrollNext, canScrollPrev) is web-only (the library forwards refs only on text fields)\n- page actions (increment/decrement) sit on the scroll view, which is not an accessibility element itself, so they may not be offered; with hasPageDots the dots are the adjustable element (\"Page 2 of 5\"), and the Previous/Next buttons also show while a screen reader runs\n- Not offered here: `useSnapPaging` (web only).",
     bestPractices: [
       {
         guidance: true,
@@ -99,7 +99,7 @@ export default {
     {
       name: "hasSnap",
       type: "boolean",
-      description: "Snap each child to the start edge. hasSnap uses native CSS scroll snap. hasSnap={useSnapPaging()} adds iOS paging under a finger and on a trackpad swipe, on the same stops: a flick moves one view, or one item with useSnapPaging({pages: 'item'}). Only that value loads the paging code.",
+      description: "Snap each child to the start edge. hasSnap uses native CSS scroll snap.",
       default: "false",
     },
     {

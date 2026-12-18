@@ -22,7 +22,7 @@ export default {
     "expand",
   ],
   usage: {
-    description: "Collapsible hides and reveals content behind a trigger button. Use it in settings panels, FAQ pages, or detail views to keep the page scannable while letting users drill into sections they care about. Wrap multiple collapsibles in CollapsibleGroup for accordion behavior. For custom collapsible components, use the `useCollapsible` hook directly (`astryx hook useCollapsible`).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- animatedLayout is web-only (no portable type): the content after a Collapsible moves with the next layout pass (LayoutAnimation), not on a shared motion role up to a container",
+    description: "Collapsible hides and reveals content behind a trigger button. Use it in settings panels, FAQ pages, or detail views to keep the page scannable while letting users drill into sections they care about. Wrap multiple collapsibles in CollapsibleGroup for accordion behavior.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- animatedLayout is web-only (no portable type): the content after a Collapsible moves with the next layout pass (LayoutAnimation), not on a shared motion role up to a container\n- Not offered here: `useCollapsible` (web only).",
     bestPractices: [
       {
         guidance: true,

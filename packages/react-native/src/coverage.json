@@ -2423,7 +2423,7 @@
         "empty-panel"
       ],
       "gaps": [
-        "children is plain content: core’s render function (value, onChange, close, state) returns web UI, so the content reads value/onChange/close through useComplexSelectorContext() (exported from the ComplexSelector folder).",
+        "children is plain content: core’s render function (value, onChange, close, state) returns web UI, and the package exports no hook that passes value, onChange and close to the content.",
         "value is a string: core’s generic Value has no portable form.",
         "changeAction is web-only (it returns a promise), so there is no optimistic value or pending state.",
         "renderTrigger and handleRef are web-only: the trigger is always the selector’s own field control, opened by a tap or a screen reader’s activation.",

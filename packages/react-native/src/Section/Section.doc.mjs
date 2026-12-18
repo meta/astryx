@@ -20,7 +20,7 @@ export default {
     "block",
   ],
   usage: {
-    description: "Section is the correct way to create page regions and group related content on a page. Use it for settings groups, form sections, sidebar areas, or any time you need visual separation between parts of a page. If you are tempted to use a Card for a page section, use Section instead.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "Section is the correct way to create page regions and group related content on a page. Use it for settings groups, form sections, sidebar areas, or any time you need visual separation between parts of a page. If you are tempted to use a Card for a page section, use Section instead.\n\nOn React Native (iOS and Android): it matches the web component.\n\nDifferences from the web component:\n- Not offered here: `xstyle` (web only).",
     bestPractices: [
       {
         guidance: true,
@@ -44,7 +44,7 @@ export default {
       },
       {
         guidance: true,
-        description: "To center a Section, set marginInlineStart and marginInlineEnd to 'auto' in xstyle. If Astryx source is compiled in your app's own StyleX pass, the marginInline shorthand loses to Section's own inline margins.",
+        description: "If Astryx source is compiled in your app's own StyleX pass, the marginInline shorthand loses to Section's own inline margins.",
       },
     ],
   },

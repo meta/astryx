@@ -23,7 +23,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {contractProps, exportedComponents, sourceProps} from './component-docs-contract.mjs';
+import {allowedApiNames, contractProps, exportedComponents, hostProps, packageWords, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -56,6 +56,7 @@ function packageExports() {
 
 /** Whether an undefined name may stand for app data or a doc-site stand-in. */
 function isAppName(name) {
+  if (/^use[A-Z]/.test(name)) return false;
   return /^[a-z_$]/.test(name) || /^[A-Z][A-Z0-9_]+$/.test(name) || PLACEHOLDERS.has(name);
 }
 
@@ -282,6 +283,38 @@ test("every component doc names its import, an entry that exports the component"
   assert.equal(importProblem({name: 'StackHeader', import: PACKAGE_NAME}, snapshot), `StackHeader is not exported by ${PACKAGE_NAME}`);
   assert.equal(importProblem({name: 'StackHeader'}, snapshot), 'StackHeader has no import');
   assert.equal(importProblem({name: 'StackHeader', import: `${PACKAGE_NAME}/navigation`}, snapshot), null);
+});
+
+/**
+ * The doc words that describe the component for an app (not the "Differences from the web component" list, which may
+ * name a web API to say it is not offered): the purpose, best practices and prop words.
+ */
+function readerTexts(doc) {
+  const [purpose] = (doc.usage?.description ?? '').split('\n\nOn React Native (');
+  return [purpose, ...(doc.usage?.bestPractices ?? []).map(item => item.description), ...(doc.props ?? []).map(prop => prop.description)].filter(Boolean);
+}
+
+test("no component doc's words name code an app of this package cannot use", async () => {
+  // Hooks and theme or registry functions, backticked calls and camelCase names, and JSX with its props, in each doc's
+  // purpose, best practices and prop words (examples compile, above). Each must be exported by a public entry, React or
+  // React Native, be a prop the component (or the JSX's component) accepts, a React Native host prop or style key, a
+  // value its prop types take, or the package's own code vocabulary; a sentence that says an API is absent may name it.
+  const docs = await docsWithContracts();
+  const propsOf = new Map(docs.map(({doc}) => [doc.name, new Set((doc.props ?? []).map(prop => prop.name))]));
+  const shared = {allowed: allowedApiNames(), webNames: webCatalogNames(), host: hostProps(), sourceWords: packageWords(), propsOf};
+  const problems = [];
+  for (const {file, doc} of docs) {
+    const context = {...shared, props: [...propsOf.get(doc.name)], literals: typeLiterals(doc)};
+    const names = [...new Set(readerTexts(doc).flatMap(text => unknownCode(text, context)))];
+    if (names.length) problems.push(`${file}: ${names.join(', ')}`);
+  }
+  assert.deepEqual(problems, []);
+  // The check itself: a web hook, a theme function, xstyle, a web-only component, an unknown backticked name and a JSX
+  // prop the component does not take are reported; a package export, a React hook, a host prop, the component's own prop
+  // and a sentence that says an API is absent are not.
+  const probe = {...shared, props: ['hasSnap'], literals: new Set(), webNames: new Set([...shared.webNames, 'InfoTip'])};
+  assert.deepEqual(unknownCode('Use useToast() or defineTheme(); pass xstyle; wrap it in InfoTip; set `fooBarBaz`; render <Button fooBarBaz>.', probe).sort(), ['Button.fooBarBaz', 'InfoTip', 'defineTheme', 'fooBarBaz', 'useToast', 'xstyle'].sort());
+  assert.deepEqual(unknownCode('Use Button with useState; set hasSnap and `onLayout`; render <Button label="Save" />. Core’s useSnapPaging is not offered here.', probe), []);
 });
 
 test('the coverage list keeps components whose second letter is a capital (HStack) and leaves out constants', () => {

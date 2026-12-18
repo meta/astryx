@@ -10,7 +10,7 @@ export default {
   import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
-    description: "ChatComposer is the message-entry shell for a chat surface. It coordinates a controlled or uncontrolled draft, provides a default token-capable input and send/stop action, and arranges optional drawer, header, footer, and status content. Custom inputs and send controls can join the same value, submission, disabled, stop, and focus contract through useChatComposerContext().\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No keyboard-only focus ring: React Native does not tell keyboard focus from touch focus, so the body raises (shadow.med) on any focus of the field and draws no ring.\n- The default input is ChatComposerInput and carries its gaps (no trigger menus, inline tokens, history recall or file intake).\n- The ref is a focus, blur and isFocused on the composer’s input (core’s ref is the body element). No hasAutoFocus of its own and no keyboard-avoiding region: a sheet still moves its own content above the keyboard.",
+    description: "ChatComposer is the message-entry shell for a chat surface. It coordinates a controlled or uncontrolled draft, provides a default token-capable input and send/stop action, and arranges optional drawer, header, footer, and status content.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No keyboard-only focus ring: React Native does not tell keyboard focus from touch focus, so the body raises (shadow.med) on any focus of the field and draws no ring.\n- The default input is ChatComposerInput and carries its gaps (no trigger menus, inline tokens, history recall or file intake).\n- The ref is a focus, blur and isFocused on the composer’s input (core’s ref is the body element). No hasAutoFocus of its own and no keyboard-avoiding region: a sheet still moves its own content above the keyboard.\n- Not offered here: `useChatComposerContext` (web only).",
   },
   props: [
     {
@@ -82,7 +82,7 @@ export default {
     {
       name: "input",
       type: "React.ReactNode",
-      description: "Slot: custom input element. Replaces the default input. Use ChatComposerInput for trigger menus/tokens, or wire any input (plain textarea, rich editor) to the composition contract via useChatComposerContext(): read value/onChange/onSubmit/canSend and register a focus control on inputControlRef so body-click-to-focus works.",
+      description: "Slot: custom input element. Replaces the default input.",
     },
     {
       name: "footerActions",

@@ -73,14 +73,16 @@
   `ComponentDoc` shape (usage with the React Native differences from the web component, the React Native props and,
   where the component has them, code examples), and the integration manifest declares `components: './src'`, so
   `astryx component <Name>` answers for a React Native app. That covers every component the package exports with its
-  own source under `src/`: the catalog
-  components, the library additions, the providers, surfaces and Pressable (not `./internal` or the native views under
-  `platform/`). Each doc names its import: the package root, or the entry that exports the component. The ContextMenu
-  and Breadcrumbs docs name the menu parts exported there under a second name (ContextMenuItem, BreadcrumbMenuItem and
-  their siblings) and the DropdownMenu part each is. A test checks that each such component has a doc, that each doc's
-  import is an entry that exports the component, that each doc's props match the component's contract (or its source),
-  and that each doc example compiles against the package's types on every platform it is for. The iOS Default theme's
-  words move to `iosDefaultTheme.words.mjs`, outside the component docs.
+  own source under `src/`: the catalog components, the library additions, the providers, surfaces and Pressable (not
+  `./internal` or the native views under `platform/`). Each doc names its import: the package root, or the entry that
+  exports the component. The ContextMenu and Breadcrumbs docs name the menu parts exported there under a second name
+  (ContextMenuItem, BreadcrumbMenuItem and their siblings) and the DropdownMenu part each is. Words from the web docs
+  that name a hook, function, component or prop this package does not have are left out, and the doc's differences
+  from the web component list those web APIs as not offered. A test checks that each such component has a doc, that
+  each doc's import is an entry that exports the component, that each doc's props match the component's contract (or
+  its source), that no doc's words name code an app of the package cannot use, and that each doc example compiles
+  against the package's types on every platform it is for. The iOS Default theme's words move to
+  `iosDefaultTheme.words.mjs`, outside the component docs.
 - `ChromeRoute` (TabBar.ForNavigation's navigator state): a nested route's `key` is optional. A nested navigator's
   partial state (a deep link's, before that navigator mounts) leaves its routes' keys out, so a tab navigator's
   `tabBar` render prop passes its props straight to `TabBar.ForNavigation`. Code that reads

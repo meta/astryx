@@ -341,3 +341,195 @@ export function sourceProps(name, file) {
     .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
     .map(({at, ...prop}) => prop);
 }
+
+// ---------------------------------------------------------------------------------------------
+// APIs a doc's words may name
+// ---------------------------------------------------------------------------------------------
+
+/** The property names of the type a probe module's last statement declares as `type T = …`, seen from this package. */
+function probeTypeProperties(text) {
+  const probe = path.join(PACKAGE_ROOT, '__component_docs_api_probe__.ts');
+  const options = {noEmit: true, skipLibCheck: true, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, types: []};
+  const host = ts.createCompilerHost(options);
+  const {getSourceFile, fileExists, readFile} = host;
+  host.fileExists = file => file === probe || fileExists.call(host, file);
+  host.readFile = file => (file === probe ? text : readFile.call(host, file));
+  host.getSourceFile = (file, language, ...rest) => (file === probe ? ts.createSourceFile(file, text, language) : getSourceFile.call(host, file, language, ...rest));
+  const program = ts.createProgram([probe], options, host);
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(probe);
+  const alias = source.statements.find(statement => ts.isTypeAliasDeclaration(statement) && statement.name.text === 'T');
+  return alias ? checker.getTypeAtLocation(alias.name).getProperties().map(item => item.name) : [];
+}
+
+/** A module's value exports as TypeScript sees them from this package (React's hooks, React Native's components and APIs). */
+export function moduleValueExports(specifier) {
+  return probeTypeProperties(`import * as M from '${specifier}';\ntype T = typeof M;\nexport type {T};\n`);
+}
+
+/** The props and style keys React Native's host components take (View, Text, Image, TextInput, ScrollView, Pressable). */
+export function hostProps() {
+  return new Set(
+    probeTypeProperties(
+      "import type {ImageProps, ImageStyle, PressableProps, ScrollViewProps, TextInputProps, TextProps, TextStyle, ViewProps, ViewStyle} from 'react-native';\ntype T = ImageProps & PressableProps & ScrollViewProps & TextInputProps & TextProps & ViewProps & ImageStyle & TextStyle & ViewStyle;\nexport type {T};\n",
+    ),
+  );
+}
+
+/**
+ * The API names in a piece of doc text: hooks (`useX`), theme and registry functions (`defineX`, `registerX`, `getX`),
+ * an `isX(` call, `xstyle`, and component names with two or more capitals (`InfoTip`).
+ */
+export function apiNames(text) {
+  const out = new Set();
+  for (const match of text.matchAll(/\b(use[A-Z]\w*|define[A-Z]\w*|register[A-Z]\w*|get[A-Z]\w*|is[A-Z]\w*(?=\()|xstyle|[A-Z][a-z]+[A-Z]\w*)\b/g)) out.add(match[1]);
+  return [...out];
+}
+
+/** The names a doc may mention: every public entry's exports, and React's and React Native's value exports. */
+export function allowedApiNames(extra = []) {
+  const snapshot = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'public-exports.json'), 'utf8'));
+  const names = new Set(extra);
+  for (const [entry, list] of Object.entries(snapshot.entries ?? {})) if (!UNDOCUMENTED_ENTRIES.has(entry)) for (const name of Object.keys(list ?? {})) names.add(name);
+  for (const specifier of ['react', 'react-native']) for (const name of moduleValueExports(specifier)) names.add(name);
+  return names;
+}
+
+/**
+ * The code a sentence names, by kind: `api` (a hook, a theme or registry function, an `isX(` call, `xstyle`, a component
+ * name with two or more capitals), `call` (a backticked `name(…)`), `word` (a backticked camelCase identifier: a prop, an
+ * option or a value), `jsx` (`<Component …>`) and `jsxProp` (`Component.prop` from `<Component prop=…>`).
+ */
+export function codeNames(sentence) {
+  const out = [];
+  for (const name of apiNames(sentence)) out.push({kind: 'api', name});
+  for (const match of sentence.matchAll(/`([A-Za-z_$][\w$]*)\(/g)) out.push({kind: 'call', name: match[1]});
+  for (const match of sentence.matchAll(/`([a-z][a-z0-9]*[A-Z][\w$]*)`/g)) out.push({kind: 'word', name: match[1]});
+  for (const match of sentence.matchAll(/<([A-Z][\w.]*)((?:\s+[a-zA-Z][\w-]*(?:=(?:\{[^}]*\}|"[^"]*"|'[^']*'))?)*)\s*\/?>/g)) {
+    out.push({kind: 'jsx', name: match[1]});
+    const attributes = match[2].replace(/=(?:\{[^}]*\}|"[^"]*"|'[^']*')/g, '');
+    for (const prop of attributes.matchAll(/[a-zA-Z][\w-]*/g)) out.push({kind: 'jsxProp', name: `${match[1]}.${prop[0]}`});
+  }
+  return out;
+}
+
+/**
+ * The code names in a text that an app of this package cannot use, outside sentences that say an API is absent. The
+ * context: `allowed` (every public entry's exports and React's and React Native's value exports), `props` (the
+ * component's own props), `propsOf` (each documented component's props), `host` (React Native host component props),
+ * `literals` (the string values the component's prop types take), `sourceWords` (the identifiers in the package's code,
+ * comments left out: event fields, option values, methods of a prop's value) and `webNames` (the web docs' names; a capitalised
+ * name counts only when the web has it).
+ */
+export function unknownCode(text, context) {
+  const {allowed, props = [], propsOf = new Map(), host = new Set(), literals = new Set(), sourceWords = new Set(), webNames} = context;
+  const own = new Set(props);
+  const anyProp = name => [...propsOf.values()].some(list => list.has(name));
+  const out = new Set();
+  for (const {sentence} of splitSentences(text)) {
+    if (isAbsence(sentence)) continue;
+    // A name the sentence attributes to the web package ("core’s useTableSortable") compares, it does not instruct.
+    const attributed = sentence.replace(/\bcore['’]s\s+`?[A-Za-z_$][\w$]*(?:\(\))?`?/g, 'core’s API');
+    for (const {kind, name} of codeNames(attributed)) {
+      if (kind === 'api') {
+        if (allowed.has(name) || own.has(name)) continue;
+        // A getter a prop's value carries (TableSelection's getIsItemSelected) is the package's own vocabulary.
+        if (/^get[A-Z]/.test(name) && sourceWords.has(name)) continue;
+        if (/^[A-Z]/.test(name) && !webNames.has(name)) continue;
+      } else if (kind === 'call') {
+        if (allowed.has(name) || own.has(name) || host.has(name) || sourceWords.has(name)) continue;
+      } else if (kind === 'word') {
+        if (allowed.has(name) || own.has(name) || anyProp(name) || host.has(name) || literals.has(name) || sourceWords.has(name) || PLATFORM_NAMES.has(name)) continue;
+      } else if (kind === 'jsx') {
+        if (allowed.has(name.split('.')[0]) || propsOf.has(name)) continue;
+        if (!webNames.has(name.split('.')[0])) continue;
+      } else if (kind === 'jsxProp') {
+        const [component, prop] = name.split('.');
+        const accepted = propsOf.get(component);
+        if (!accepted || accepted.has(prop) || host.has(prop) || prop === 'key' || prop === 'ref') continue;
+      }
+      out.add(name);
+    }
+  }
+  return [...out];
+}
+
+/** A sentence that says a web API is absent here ("… is not offered here", "… are web-only"): it may name the API. */
+export function isAbsence(sentence) {
+  return /\b(?:not offered|web-only|web only|not available|not exported|exports no|has no|have no)\b/i.test(sentence) || /^On the web\b/.test(sentence);
+}
+
+/**
+ * A text's sentences, each with the whitespace after it, so joining them gives the text back. A sentence ends at `.`,
+ * `!` or `?` before whitespace and a non-space, outside backticks, brackets and braces, and not after an abbreviation
+ * (`e.g.`, `i.e.`, `etc.`, `vs.`, `cf.`).
+ */
+export function splitSentences(text) {
+  const out = [];
+  let at = 0;
+  let depth = 0;
+  let code = false;
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index];
+    if (char === '`') code = !code;
+    else if (!code && '({['.includes(char)) depth++;
+    else if (!code && ')}]'.includes(char)) depth = Math.max(0, depth - 1);
+    else if (!code && depth === 0 && '.!?'.includes(char)) {
+      const space = /^\s+(?=\S)/.exec(text.slice(index + 1));
+      if (!space || /\b(?:e\.g|i\.e|etc|vs|cf)$/.test(text.slice(at, index))) continue;
+      out.push({sentence: text.slice(at, index + 1), after: space[0]});
+      at = index + 1 + space[0].length;
+      index = at - 1;
+    }
+  }
+  out.push({sentence: text.slice(at), after: ''});
+  return out;
+}
+
+/**
+ * Every name the web docs document (components, parts, hooks), for telling a web API from a plain capitalised word: the
+ * web package's docs beside this package (packages/core/src), or this repository's copy of them (upstream/core/src).
+ */
+export function webCatalogNames() {
+  const roots = [path.join(PACKAGE_ROOT, 'upstream/core/src'), path.join(PACKAGE_ROOT, '../core/src')];
+  // The installed web package (its exports map has no ./package.json, so look for its folder up the tree).
+  for (let dir = PACKAGE_ROOT; ; dir = path.dirname(dir)) {
+    const installed = path.join(dir, 'node_modules/@astryxdesign/core/src');
+    if (fs.existsSync(installed)) {
+      roots.push(fs.realpathSync(installed));
+      break;
+    }
+    if (path.dirname(dir) === dir) break;
+  }
+  const names = new Set();
+  for (const root of roots.filter(dir => fs.existsSync(dir))) {
+    for (const file of filesUnder(root)) {
+      if (!file.endsWith('.doc.mjs')) continue;
+      const text = fs.readFileSync(file, 'utf8');
+      for (const match of text.matchAll(/\bname:\s*['"]([A-Za-z]\w*)['"]/g)) names.add(match[1]);
+      for (const list of text.matchAll(/\bhiddenComponents:\s*\[([^\]]*)\]/g)) for (const match of list[1].matchAll(/['"]([A-Za-z]\w*)['"]/g)) names.add(match[1]);
+    }
+  }
+  return names;
+}
+
+/** Native platform API names the docs cite beside the prop that maps to them (UIKit, WKWebView). */
+const PLATFORM_NAMES = new Set(['showsCancelButton', 'allowedExternalSchemes']);
+
+/** The identifiers in the package's TypeScript code under src/ and platform/src (comments and tests left out). */
+export function packageWords() {
+  const words = new Set();
+  for (const root of ['src', 'platform/src']) {
+    for (const file of filesUnder(path.join(PACKAGE_ROOT, root))) {
+      if (!/\.(ts|tsx)$/.test(file) || /\.(test|typecheck)\.tsx?$/.test(file) || file.includes(`${path.sep}__tests__${path.sep}`)) continue;
+      const code = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+      for (const match of code.matchAll(/[A-Za-z_$][\w$]*/g)) words.add(match[0]);
+    }
+  }
+  return words;
+}
+
+/** The string literal values in a doc's prop types (`'popUp' | 'pullDown'`). */
+export function typeLiterals(doc) {
+  return new Set((doc.props ?? []).flatMap(prop => [...String(prop.type).matchAll(/'([^']+)'/g)].map(match => match[1])));
+}

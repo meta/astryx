@@ -24,7 +24,7 @@ export default {
     "scrollview",
   ],
   usage: {
-    description: "Provides a native scroll viewport and a real observed content box. Scrolling applies only to a requested axis whose content actually overflows.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- overscroll='contain' behaves like 'allow': iOS scroll views never hand a drag to an ancestor at their edge, and on Android React Native exposes no switch that stops the hand-off without stopping the inner scroll.\n- stickyContainment has no effect: the library has no Sticky positioning yet (React Native's stickyHeaderIndices belongs to the scroll view's direct children).\n- role (group/region) is web-only and React Native has no landmark: while the content overflows, label is read as a leading screen-reader-only text, not as the name of a focusable viewport; the viewport is not added to a keyboard focus order.",
+    description: "Provides a native scroll viewport and a real observed content box. Scrolling applies only to a requested axis whose content actually overflows.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- overscroll='contain' behaves like 'allow': iOS scroll views never hand a drag to an ancestor at their edge, and on Android React Native exposes no switch that stops the hand-off without stopping the inner scroll.\n- stickyContainment has no effect: the library has no Sticky positioning yet (React Native's stickyHeaderIndices belongs to the scroll view's direct children).\n- role (group/region) is web-only and React Native has no landmark: while the content overflows, label is read as a leading screen-reader-only text, not as the name of a focusable viewport; the viewport is not added to a keyboard focus order.\n- Not offered here: `useScrollableArea` (web only).",
     bestPractices: [
       {
         guidance: true,
@@ -41,10 +41,6 @@ export default {
       {
         guidance: true,
         description: "Keep the default `overscroll=\"allow\"` for nested areas unless the interaction deliberately needs containment.",
-      },
-      {
-        guidance: true,
-        description: "Use `useScrollableArea` instead when a component already owns both a viewport and a suitable content box, or when children must stay direct children of your own layout.",
       },
       {
         guidance: true,

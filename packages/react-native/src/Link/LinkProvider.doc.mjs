@@ -18,7 +18,7 @@ export default {
     "client-side-routing",
   ],
   usage: {
-    description: "Wraps your app to route every Astryx link through your own opener (for example your navigation library) instead of the default system link opener.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "Wraps your app to route every Astryx link through your own opener (for example your navigation library) instead of the default system link opener.\n\nOn React Native (iOS and Android): it matches the web component.\n\nDifferences from the web component:\n- Not offered here: `useLinkComponent` (web only).",
   },
   props: [
     {
@@ -30,7 +30,7 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "The subtree. Astryx links in it that render through `useLinkComponent`, such as Link and Button with `href`, use `component`, unless a link sets its own `as` or a nearer LinkProvider sets another component. A disabled Link does not use it.",
+      description: "The subtree. A disabled Link does not use it.",
       required: true,
     },
   ],

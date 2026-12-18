@@ -20,7 +20,7 @@ export default {
     "assistive technology",
   ],
   usage: {
-    description: "Renders content in the accessibility tree while hiding it visually. Use for accessible names beside icon-only controls and supplementary screen-reader context (it is not a live region here: announcements go through useAnnounce). Deliberately has no styling props; the whole point is to stay invisible. `xstyle` is still accepted and ignored, only so code written against 0.7.2 keeps compiling; a planned minor removes it.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Inside a parent Text it is a span of that Text: read with the parent’s words rather than as its own element, and laid out at its words’ width (painted transparent), not with zero layout. Place it beside Text, not inside it.",
+    description: "Renders content in the accessibility tree while hiding it visually. Use for accessible names beside icon-only controls and supplementary screen-reader context (it is not a live region here: announcements go through useAnnounce). Deliberately has no styling props; the whole point is to stay invisible.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Inside a parent Text it is a span of that Text: read with the parent’s words rather than as its own element, and laid out at its words’ width (painted transparent), not with zero layout. Place it beside Text, not inside it.\n- Not offered here: `xstyle` (web only).",
     bestPractices: [
       {
         guidance: true,
