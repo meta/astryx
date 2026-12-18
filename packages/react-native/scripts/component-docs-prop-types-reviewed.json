@@ -507,7 +507,7 @@
     },
     "DropdownMenu.renderTrigger": {
       "type": "DropdownMenuTriggerRenderer",
-      "digest": "a8da69d1",
+      "digest": "d2b04e71",
       "verdict": "fits",
       "reason": "The words name no callback argument beyond what the React Native callback passes."
     },
