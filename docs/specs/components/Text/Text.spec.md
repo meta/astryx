@@ -122,6 +122,77 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Truncation      | `maxLines` 0 (none), 1, or more; tooltip on, off, or at a placement                                               | Clamps lines and offers the full text in a Tooltip.                                                                   | Always                                    | 0; tooltip on                                                         | `component:Text` | Stable    | —                                                                                 |
 | Truncation hook | `useTruncation` options: `maxLines`, and `isExpanded` true or false                                               | `isExpanded`: pass true while the text is shown in full; the hook keeps reporting whether it is cut off when clamped. | Always                                    | `isExpanded` false                                                    | `component:Text` | Stable    | —                                                                                 |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Text
+cites: [FR1, FR2, FR4, AR2, AR1, AV2, FR3, FR5, ORD3, PR1, PR2]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  text: {}
+  heading: {}
+  truncation tooltip: {}
+props:
+  type:
+    type: runtime(TextType)
+    class: web
+    default: body
+    doc: Semantic text type.
+  children: {type: content, required: true, doc: Text content.}
+  size:
+    type: named(TextSize:enum[4xs,3xs,2xs,xsm,sm,base,lg,xl,2xl,3xl,4xl])
+    doc: Explicit font size override.
+  color: {type: runtime(TextColor), class: web, doc: Text color.}
+  weight:
+    type: named(TextWeight:enum[normal,medium,semibold,bold])
+    doc: Font weight override.
+  display:
+    type: named(TextDisplay:enum[inline,block])
+    default: inline
+    doc: Display type.
+  maxLines: {type: integer, default: 0, doc: Maximum lines before truncation.}
+  hasTruncateTooltip:
+    type: runtime(boolean | LayerPlacement)
+    class: web
+    default: true
+    doc: Controls tooltip behavior for truncated text.
+  wordBreak:
+    type: named(WordBreak:enum[break-word,break-all])
+    doc: Word break behavior when truncating.
+  textWrap:
+    type: named(TextWrap:enum[wrap,nowrap,balance,pretty])
+    doc: Text wrapping behavior.
+  justify:
+    type: named(TextJustify:enum[start,center,end])
+    default: start
+    doc: Text alignment (justification).
+  hasCapsize:
+    type: boolean
+    default: false
+    doc: Enable optical alignment using text-box-trim.
+  hasStrikethrough:
+    type: boolean
+    default: false
+    doc: Apply strikethrough text decoration.
+  hasTabularNumbers:
+    type: boolean
+    default: false
+    doc: Use tabular (monospace) numbers for aligned numeric data.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  truncation-tip:
+    part: truncation tooltip
+    bind: {enabled: prop.hasTruncateTooltip}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Basis                                                                      |

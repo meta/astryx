@@ -92,6 +92,94 @@ Consumer migration instructions belong in consumer docs and release notes.
 Every other concept (variant, size, elevation, pending, availability, link
 mode, width, tooltip) is Button's, with Button's defaults.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: IconButton
+cites: []
+outcome:
+  role: button
+  name: label-prop
+  announces: [loading]
+  sequential: confirm
+parts:
+  root:
+    target: button
+    primary: true
+    element: {'set prop:href': link, always: button}
+    reflects:
+      disabled: {set: view.disabled}
+      busy: {set: view.busy}
+  icon: {filled_by: icon}
+  spinner: {}
+  tooltip: {filled_by: tooltip}
+props:
+  variant:
+    type: open-enum[primary,secondary,ghost,destructive]
+    default: secondary
+    doc: Visual emphasis. Themes may add variants.
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: Control size; inherits the nearest size, else md.
+  elevation:
+    type: enum[none,low,med,high]
+    default: none
+    doc: Resting shadow depth; none inside a group.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  isLoading:
+    type: boolean
+    default: false
+    doc: 'Pending: spinner, busy, activation blocked unless interruptible.'
+  isInterruptible:
+    type: boolean
+    default: false
+    doc: Pending stays operable; each activation starts a new action.
+  onClick:
+    type: callback( preventable)
+    doc: Runs first on activation; preventing it skips clickAction.
+  clickAction:
+    type: callback( awaitable)
+    doc: Async action; pending until it settles.
+  tooltip: {type: text, doc: Describes the control unless it repeats the name.}
+  type:
+    type: runtime('button' | 'submit' | 'reset')
+    class: web
+    default: button
+    doc: HTML button type.
+  name: {type: runtime(string), class: web, doc: HTML form field name.}
+  value:
+    type: runtime(string | number | ReadonlyArray<string>)
+    class: web
+    doc: HTML form field value.
+  form: {type: runtime(string), class: web, doc: HTML form owner id.}
+  href: {type: destination, doc: Navigate instead of act (link mode).}
+  label: {type: text, required: true, doc: Accessible name; never shown.}
+  icon: {type: icon, required: true, doc: The icon; the label names it.}
+reads:
+  button-group: {isDisabled: group_disabled, orientation: group_orientation}
+  input-group: true
+  link-provider: true
+provides:
+  icon-size: {size: size}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                      | Basis                                                      |

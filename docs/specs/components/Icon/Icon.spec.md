@@ -84,6 +84,57 @@ Consumer migration instructions belong in consumer docs and release notes.
 A namespaced key that does not resolve currently renders nothing. This is
 existing behavior, not an intentional fallback promise.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Icon
+cites:
+  - FR1
+  - FR2
+  - FR5
+  - FR7
+  - AR1
+  - AR2
+  - AR3
+  - AV2
+  - AV4
+  - FR3
+  - FR4
+  - FR8
+  - ORD1
+  - ORD2
+  - PR1
+outcome:
+  role: image
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  glyph: {}
+props:
+  icon:
+    type: icon
+    required: true
+    doc: 'The glyph: a shared name or namespace:name (FR1).'
+  size:
+    type: enum[xsm,sm,md,lg]
+    doc: Explicit size; else the owner's slot default, else md (ORD1, FR5).
+  color:
+    type: open-enum[inherit,primary,secondary,tertiary,disabled,accent,info,success,warning,error]
+    default: inherit
+    doc: A colour role; never the only carrier of meaning.
+  variant:
+    type: open-enum[]
+    doc: A look the active theme lists; unlisted looks draw the normal icon (AST-087 FR4).
+  label:
+    type: text
+    doc: Names a meaningful icon; without it the icon is hidden from assistive tech (AR1, AR2).
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 Requirements identify their basis so observed code is not mistaken for an

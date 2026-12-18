@@ -106,6 +106,59 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Underline     | on hover, always                                                                                   | When the underline shows.                         | Hover underline on enabled forms; `hasUnderline` underlines at rest in every form, disabled included. | on hover                | `component:Link` | Stable    | Not applicable.                                                                        |
 | Standalone    | off, on                                                                                            | Body font size outside running text.              | Every form.                                                                                           | off                     | `component:Link` | Stable    | Not applicable.                                                                        |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Link
+cites: [FR3, FR9, AV1, FR2, FR1, AR1, FR5]
+outcome: {role: link, name: visible-label, sequential: confirm}
+parts:
+  root:
+    target: link
+    primary: true
+    element:
+      all(set prop:href; not(set prop:isDisabled)): link
+      set prop:onClick: button
+      set prop:href: link
+      always: button
+    reflects:
+      disabled: {set: prop.isDisabled}
+  label text: {filled_by: children}
+  external icon: {}
+props:
+  href:
+    type: destination
+    doc: Where the link goes; without it the Link is a button or text.
+  children: {type: content, doc: Visible content.}
+  label: {type: text, doc: Accessible name instead of the content (FR9).}
+  isExternalLink:
+    type: boolean
+    default: false
+    doc: Opens in a new context and says so (FR2, FR3).
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  onClick:
+    type: callback( preventable)
+    doc: Runs first on activation; preventing it skips navigation.
+  tooltip: {type: text, doc: Describes the control unless it repeats the name.}
+reads: {link-provider: true}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Basis                                                                                             |
