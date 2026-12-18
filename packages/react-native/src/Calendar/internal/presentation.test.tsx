@@ -779,6 +779,7 @@ describe('host props (core names and ISO values kept)', () => {
       ).colorScheme;
     withOS('ios', () => {
       expect(schemeIn('gothic', 'light')).toBe('dark');
+      expect(schemeIn('gothic', 'dark')).toBe('dark');
       expect(schemeIn('neutral', 'light')).toBe('light');
       expect(schemeIn('neutral', 'dark')).toBe('dark');
     });

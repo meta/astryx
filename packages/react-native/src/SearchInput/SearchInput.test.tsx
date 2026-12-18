@@ -347,6 +347,7 @@ describe('SearchInput native field colour scheme', () => {
       return (found[0]!.props as {colorScheme?: string}).colorScheme;
     };
     expect(schemeIn('gothic', 'light')).toBe('dark');
+    expect(schemeIn('gothic', 'dark')).toBe('dark');
     expect(schemeIn('neutral', 'light')).toBe('light');
     expect(schemeIn('neutral', 'dark')).toBe('dark');
     const os = Platform.OS;
