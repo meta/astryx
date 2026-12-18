@@ -199,6 +199,17 @@ props:
   width: {type: length, doc: Inline size of the whole field.}
 ```
 
+### Async action module block
+
+The transition action members compose (callback first, optimistic value next, the Action in a transition, one busy presentation), in the vocabulary of `architecture:component-contracts`.
+
+```astryx
+module: async-action
+doc: One busy state from loading or a pending action; onChange, transition, optimistic value, await.
+ports:
+  isLoading: {type: boolean, doc: The isLoading the component binds.}
+```
+
 ## Cross-component invariants
 
 - **FR1 — Inline size is stable across ordinary field states.** In the same

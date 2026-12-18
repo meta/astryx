@@ -121,6 +121,166 @@ Complete prop syntax and examples remain in `MultiSelector.doc.mjs`.
 | create row      | `hasCreate` `false`, `true`     | First row minting the typed query, reported through `onChange` as `{type: 'create', query}`         | Search mode, query matching no option label, not `isLoading` | `false` | Caller | stable    | Without `hasSearch`: development warning, nothing offered     |
 | option action   | `action` absent, present        | The option's secondary control as one node; the popup is a grid of rows pairing option and action   | Pointer popup and Touch sheet                                | absent  | Caller | stable    | `null` is none; a control without a name warns in development |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: MultiSelector
+cites: [FR1, FR11, FR14, AR1, FR8, FR13, PR1, PR2, FR15]
+outcome:
+  role: list-box
+  name: visible-label
+  announces: [status]
+  reachable: when-enabled
+  sequential: choices
+  states: [expanded, disabled, busy, required, invalid, readonly]
+parts:
+  root: {}
+  field: {}
+  trigger: {}
+  icon-rendered start icon: {}
+  caller-rendered start content: {}
+  trigger clear button: {}
+  status icon: {}
+  indicator icon: {}
+  search row: {}
+  search icon: {}
+  search clear button: {}
+  option row: {}
+  option checkbox indicator: {}
+  option divider: {}
+  section heading: {}
+  empty state: {}
+  pointer popup: {}
+  touch sheet heading: {}
+  touch sheet: {}
+props:
+  label: {type: string, required: true, doc: Label text for accessibility.}
+  options:
+    type: runtime(MultiSelectorOptionType[])
+    class: web
+    required: true
+    doc: 'Array of items: strings, objects with value/label/icon/disabled, dividers, or sections.'
+  value: {type: 'list[string]', required: true, doc: Currently selected values.}
+  onChange:
+    type: 'runtime((value: string[], change?: MultiSelectorChange) => void)'
+    class: web
+    required: true
+    doc: Called when the selection changes.
+  changeAction: {type: 'callback(list[string] awaitable)', doc: Async action on change.}
+  placeholder:
+    type: string
+    default: Select...
+    doc: Placeholder text shown when no value is selected.
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: Size variant for the selector.
+  variant:
+    type: enum[input,secondary,ghost]
+    default: input
+    doc: Visual trigger style.
+  triggerDisplay:
+    type: enum[count,labels,badges]
+    default: count
+    doc: How to display selected items in the trigger.
+  formatValue:
+    type: function(list[record{value:string,label:string}]->string)
+    doc: Formats the trigger text when triggerDisplay="count" or "labels".
+  maxBadges: {type: integer, default: 3, doc: Maximum badges to show before "+N".}
+  hasSelectAll: {type: boolean, doc: Whether to show a select-all checkbox.}
+  selectAllLabel:
+    type: string
+    default: Select all
+    doc: Label for the select-all checkbox.
+  hasSearch:
+    type: boolean
+    doc: Whether to show a search input for filtering options.
+  searchPlaceholder:
+    type: string
+    default: Search...
+    doc: Placeholder text for the search input.
+  emptyText:
+    type: content
+    default: No options
+    doc: Content shown in the dropdown panel when there are no options to show, and announced in a polite live region when the panel opens.
+  emptySearchText:
+    type: content
+    default: No results found
+    doc: Content shown in the dropdown panel when a search query matches no options, and announced in a polite live region at the same time.
+  hasCreate:
+    type: boolean
+    default: false
+    doc: With hasSearch, offers a `Create "<query>"` row first in the list when the typed text equals no option label under the search’s case-insensitive matching.
+  isDisabled: {type: boolean, doc: Disables the selector.}
+  isReadOnly:
+    type: boolean
+    default: false
+    doc: 'Makes the selector read-only: the selected values stay visible, focusable, and included in form submission, and retain their combobox identity with aria-readonly.'
+  labelTooltip:
+    type: string
+    doc: Tooltip text for an info icon at the end of the label; it has no effect inside an InputGroup (set the group's labelTooltip) or with renderTrigger, where MultiSelector renders no label of its own.
+  isLoading: {type: boolean, doc: Shows a loading spinner in the trigger.}
+  statusVariant:
+    type: enum[attached,detached,tooltip]
+    default: '''attached'' for input selectors; ''detached'' for secondary and ghost selectors'
+    doc: How the status message is placed relative to the input.
+  renderOption:
+    type: 'runtime((option: MultiSelectorOptionData) => ReactNode)'
+    class: web
+    doc: Custom render function for each selectable option in the dropdown.
+  indicatorPosition:
+    type: enum[start,end]
+    default: start
+    doc: Which edge of the option row carries the checkbox.
+  presentation:
+    type: enum[popover,bottom-sheet,adaptive]
+    default: popover
+    doc: How the option list is presented.
+  startIcon:
+    type: icon
+    doc: Icon displayed at the start of the selector trigger; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
+  hasClear:
+    type: boolean
+    default: false
+    doc: Shows a clear button when values are selected.
+  isDefaultOpen:
+    type: boolean
+    default: false
+    doc: Whether the dropdown starts open on mount.
+  renderTrigger:
+    type: 'runtime((props: MultiSelectorRenderTriggerProps) => ReactNode)'
+    class: web
+    doc: Render the control the panel hangs off — a glyph in a list row, a chip, an icon button — instead of the selector's own field and button.
+  onOpenChange:
+    type: callback(boolean)
+    doc: 'Called whenever the panel opens or closes, however it happened: the trigger, the keyboard, a light dismiss, Escape, or the handle.'
+  onClick:
+    type: callback( preventable)
+    doc: Click handler on the trigger (or the renderTrigger control).
+  onFocus: {type: callback(), doc: Focus handler on the trigger.}
+  onKeyDown:
+    type: 'runtime((event: KeyboardEvent) => void)'
+    class: web
+    doc: Key handler on the trigger button.
+  _use: field
+reads: {input-group: true, form-layout: true}
+offers:
+  presentation: [anchored-popover, bottom-sheet, lens-card, full-screen-focus, spoken]
+  dismissal: [back-input, outside-press, close-control]
+  focus-scope: [menu-scope, focus-region, conversation-turn]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  dismiss-return:
+    part: root
+    bind: {}
+  reason-tip:
+    part: root
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Basis                                                                     |
