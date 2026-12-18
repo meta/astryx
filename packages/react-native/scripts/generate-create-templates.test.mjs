@@ -129,7 +129,7 @@ test('internalApi reads the @internal JSDoc tags of a library tree: tagged expor
   }
 });
 
-test('internalUses flags an @internal import or option key in a template file and passes the public API', () => {
+test('internalUses flags an @internal import, namespace read, JSX prop or option key in a template file and passes the public API', () => {
   const api = {names: new Map([['resetForTesting', 'lib']]), members: new Map([['bigTitle', 'lib (HeaderOwn)']])};
   const bad = [
     "import {resetForTesting, Button} from '@astryxdesign/react-native';",
@@ -146,6 +146,23 @@ test('internalUses flags an @internal import or option key in a template file an
   assert.equal(problems.length, 8, problems.join('\n'));
   assert.match(problems[0], /^src\/a\.ts:1: '@astryxdesign\/react-native' export resetForTesting is @internal \(lib\)/);
   assert.match(problems[2], /^src\/a\.ts:3: option bigTitle is @internal \(lib \(HeaderOwn\)\)/);
+  // Through a namespace import of the package, and as a JSX prop.
+  const badTsx = [
+    "import * as rootEntry from '@astryxdesign/react-native';",
+    "import * as nav from '@astryxdesign/react-native/navigation';",
+    'rootEntry.resetForTesting();',
+    "const reset = nav['resetForTesting'];",
+    'const screen = <Screen bigTitle title="x" />;',
+    'const fine = rootEntry.Button;',
+    '',
+  ].join('\n');
+  const tsxProblems = internalUses('src/c.tsx', badTsx, api);
+  assert.equal(tsxProblems.length, 3, tsxProblems.join('\n'));
+  assert.match(tsxProblems[0], /^src\/c\.tsx:3: '@astryxdesign\/react-native' export resetForTesting is @internal \(lib\)/);
+  assert.match(tsxProblems[1], /^src\/c\.tsx:4: '@astryxdesign\/react-native\/navigation' export resetForTesting is @internal \(lib\)/);
+  assert.match(tsxProblems[2], /^src\/c\.tsx:5: option bigTitle is @internal \(lib \(HeaderOwn\)\)/);
+  // A namespace of a local module is not the package's.
+  assert.deepEqual(internalUses('src/d.ts', "import * as local from './local';\nlocal.resetForTesting();\n", api), []);
   const good = "import {Button} from '@astryxdesign/react-native';\nimport {resetForTesting} from './local';\nconst title = 'bigTitle';\nconst options = {title: 'x'};\n";
   assert.deepEqual(internalUses('src/b.tsx', good, api), []);
   assert.deepEqual(internalUses('README.md', bad, api), [], 'only TypeScript is read');

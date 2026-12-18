@@ -479,8 +479,9 @@ export function internalApi(roots = internalApiRoots()) {
 
 /**
  * Where a template file uses the library's @internal API (`api`: internalApi()): an import of an @internal name from the
- * package (any entry), or an @internal member named as a property (an object literal's key, a type member, a property
- * read, a destructured key or a string index).
+ * package (any entry), a read of one through a namespace import of the package (`entry.name`, `entry['name']`), or an
+ * @internal member named as a property (an object literal's key, a JSX prop, a type member, a property read, a
+ * destructured key or a string index).
  */
 export function internalUses(relative, text, api) {
   if (!/\.tsx?$/.test(relative)) return [];
@@ -491,10 +492,23 @@ export function internalUses(relative, text, api) {
   const member = node => {
     if (node && (t.isIdentifier(node) || t.isStringLiteral(node) || t.isNoSubstitutionTemplateLiteral(node)) && api.members.has(node.text)) report(node, 'option', node.text, api.members.get(node.text));
   };
+  // The package's entries imported as a namespace (`import * as entry from '@astryxdesign/react-native'`): a property
+  // read on one names an export, so it is checked against the @internal exports as a named import is.
+  const namespaces = new Map();
+  const isPackage = spec => spec === PACKAGE || spec.startsWith(`${PACKAGE}/`);
+  for (const statement of source.statements) {
+    const bindings = t.isImportDeclaration(statement) && t.isStringLiteral(statement.moduleSpecifier) && isPackage(statement.moduleSpecifier.text) ? statement.importClause?.namedBindings : undefined;
+    if (bindings && t.isNamespaceImport(bindings)) namespaces.set(bindings.name.text, statement.moduleSpecifier.text);
+  }
+  const namespaceExport = (target, nameNode) => {
+    if (!t.isIdentifier(target) || !namespaces.has(target.text) || !nameNode || !(t.isIdentifier(nameNode) || t.isStringLiteral(nameNode) || t.isNoSubstitutionTemplateLiteral(nameNode))) return false;
+    if (api.names.has(nameNode.text)) report(nameNode, `'${namespaces.get(target.text)}' export`, nameNode.text, api.names.get(nameNode.text));
+    return true;
+  };
   const visit = node => {
     if ((t.isImportDeclaration(node) || t.isExportDeclaration(node)) && node.moduleSpecifier && t.isStringLiteral(node.moduleSpecifier)) {
       const spec = node.moduleSpecifier.text;
-      if (spec === PACKAGE || spec.startsWith(`${PACKAGE}/`)) {
+      if (isPackage(spec)) {
         const bindings = t.isImportDeclaration(node) ? node.importClause?.namedBindings : node.exportClause;
         for (const element of bindings && 'elements' in bindings ? bindings.elements : []) {
           const name = (element.propertyName ?? element.name).text;
@@ -503,10 +517,13 @@ export function internalUses(relative, text, api) {
       }
     } else if (t.isPropertyAssignment(node) || t.isShorthandPropertyAssignment(node) || t.isPropertySignature(node) || t.isMethodSignature(node) || t.isMethodDeclaration(node) || t.isPropertyDeclaration(node)) {
       member(node.name);
+    } else if (t.isJsxAttribute(node)) {
+      // A JSX prop is an option the element's props type declares, as an object literal's key is.
+      if (t.isIdentifier(node.name)) member(node.name);
     } else if (t.isPropertyAccessExpression(node)) {
-      member(node.name);
+      if (!namespaceExport(node.expression, node.name)) member(node.name);
     } else if (t.isElementAccessExpression(node)) {
-      member(node.argumentExpression);
+      if (!namespaceExport(node.expression, node.argumentExpression)) member(node.argumentExpression);
     } else if (t.isBindingElement(node) && t.isObjectBindingPattern(node.parent)) {
       member(node.propertyName ?? node.name);
     }
