@@ -511,7 +511,7 @@ export function TextArea({
     });
   const statusFocus =
     status && !isDisabled
-      ? statusTextEntryFocusStyles(status, statusVariant, statusIcon != null)
+      ? statusTextEntryFocusStyles(status, statusVariant)
       : null;
 
   // An error without a message gets hidden translated text in its place, so

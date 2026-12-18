@@ -782,11 +782,7 @@ function PointerDateField({
     });
   const statusFocus =
     fieldStatus && !isEffectivelyDisabled && !inputGroup
-      ? statusTextEntryFocusStyles(
-          fieldStatus,
-          statusVariant,
-          statusIcon != null,
-        )
+      ? statusTextEntryFocusStyles(fieldStatus, statusVariant)
       : null;
 
   const {ariaLabelledBy, ariaDescribedBy} = getInputARIA(

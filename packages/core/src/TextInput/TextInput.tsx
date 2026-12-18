@@ -410,7 +410,7 @@ export function TextInput({
     });
   const statusFocus =
     status && !isDisabled && !inputGroup
-      ? statusTextEntryFocusStyles(status, statusVariant, statusIcon != null)
+      ? statusTextEntryFocusStyles(status, statusVariant)
       : null;
 
   // An error without a message gets hidden translated text in its place, so

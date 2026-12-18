@@ -2,47 +2,25 @@
 
 /**
  * @file statusTextEntryFocus.stylex.ts
- * @input A standalone text editor's status and visible status placement
- * @output Status paint and one focus indicator for the primary editor
+ * @input A standalone text editor's status and visible message placement
+ * @output Status paint scoped to the primary editor's focus
  * @position Internal TextInput, TextArea, and pointer DateInput paint; not a package export
  */
 
-import * as stylex from '@stylexjs/stylex';
-import {
-  focusWithinOwnerStatusEdge,
-  focusWithinOwnerStatusFallback,
-} from '../privateAttributes/focusOwner.stylex';
-import {colorVars, shadowVars} from '../theme/tokens.stylex';
+import {focusWithinOwnerStatus} from '../privateAttributes/focusOwner.stylex';
 import type {FieldStatusPlacement} from './fieldStatusPlacement';
 import type {InputStatus} from './types';
-
-const styles = stylex.create({
-  error: {
-    '--_status-text-entry-border': colorVars['--color-border-error'],
-    '--_status-text-entry-hover-shadow': shadowVars['--shadow-inset-error'],
-  },
-  warning: {
-    '--_status-text-entry-border': colorVars['--color-border-warning'],
-    '--_status-text-entry-hover-shadow': shadowVars['--shadow-inset-warning'],
-  },
-  success: {
-    '--_status-text-entry-border': colorVars['--color-border-success'],
-    '--_status-text-entry-hover-shadow': shadowVars['--shadow-inset-success'],
-  },
-});
 
 export function statusTextEntryFocusStyles(
   status: InputStatus,
   placement: FieldStatusPlacement,
-  hasStatusIcon: boolean,
 ) {
-  // Field hides tooltip messages. A detached message is shown beside the
-  // control; an announcement alone must not take the status border away.
-  const showsCue =
-    hasStatusIcon ||
-    (placement !== 'tooltip' && Boolean(status.message?.trim()));
+  const hasVisibleMessage =
+    placement !== 'tooltip' && Boolean(status.message?.trim());
   return [
-    styles[status.type],
-    showsCue ? focusWithinOwnerStatusEdge : focusWithinOwnerStatusFallback,
+    focusWithinOwnerStatus.paint[status.type],
+    hasVisibleMessage
+      ? focusWithinOwnerStatus.message
+      : focusWithinOwnerStatus.iconOrNone,
   ] as const;
 }

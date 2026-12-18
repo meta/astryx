@@ -10,7 +10,7 @@
  */
 
 import * as stylex from '@stylexjs/stylex';
-import {colorVars, focusVars} from '../theme/tokens.stylex';
+import {colorVars, focusVars, shadowVars} from '../theme/tokens.stylex';
 import {fieldFocusPaint} from '../utils/focusOutline.stylex';
 
 /** Spread on the wrapper's primary control: the control the ring is for. */
@@ -25,13 +25,10 @@ export const focusOwnerGroupProps = {
   'data-astryx-focus-owner': 'group',
 } as const;
 
+const DIRECT_OWNER_FOCUSED = ':has(> [data-astryx-focus-owner]:focus-visible)';
 const OWNER_FOCUSED =
   ':has(> [data-astryx-focus-owner]:focus-visible, > [data-astryx-focus-owner="group"] > [data-astryx-focus-owner]:focus-visible)';
 
-const statusFocusColor = {
-  default: focusVars['--focus-outline-color'],
-  '@media (forced-colors: active)': fieldFocusPaint.forcedBorder,
-} as const;
 const statusHoverPaint = {
   default: 'none',
   ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))': {
@@ -39,6 +36,21 @@ const statusHoverPaint = {
   },
 } as const;
 const STATUS_BORDER = 'var(--_status-text-entry-border)';
+const FOCUSED_SHADOW = `${fieldFocusPaint.shadowGeometry} ${colorVars['--color-accent-muted']}`;
+const STATUS_ICON = '.astryx-input-status-icon';
+// TextArea groups its status affordance and spinner in an end slot.
+const OWNER_FOCUSED_WITHOUT_ICON = `${DIRECT_OWNER_FOCUSED}:not(:has(> ${STATUS_ICON}, > button > ${STATUS_ICON}, > span > ${STATUS_ICON}, > span > button > ${STATUS_ICON}))`;
+const statusBorderPaint = {
+  default: STATUS_BORDER,
+  [DIRECT_OWNER_FOCUSED]: {
+    default: `var(--status-field-focus-color, ${STATUS_BORDER})`,
+    '@media (forced-colors: active)': fieldFocusPaint.forcedBorder,
+  },
+} as const;
+const statusShadowPaint = {
+  ...statusHoverPaint,
+  [DIRECT_OWNER_FOCUSED]: FOCUSED_SHADOW,
+} as const;
 
 // Rings only for the wrapper's own marked control: a direct child, or a child of
 // a marked cell. Every other control rings itself, and a nested component's
@@ -65,24 +77,59 @@ const styles = stylex.create({
       [OWNER_FOCUSED]: focusVars['--focus-outline-offset'],
     },
   },
-  statusOutlineColor: {
-    outlineColor: {default: null, [OWNER_FOCUSED]: statusFocusColor},
+  statusError: {
+    '--_status-text-entry-border': colorVars['--color-border-error'],
+    '--_status-text-entry-hover-shadow': shadowVars['--shadow-inset-error'],
   },
-  statusRest: {
-    borderColor: STATUS_BORDER,
-    boxShadow: statusHoverPaint,
+  statusWarning: {
+    '--_status-text-entry-border': colorVars['--color-border-warning'],
+    '--_status-text-entry-hover-shadow': shadowVars['--shadow-inset-warning'],
   },
-  statusEdge: {
+  statusSuccess: {
+    '--_status-text-entry-border': colorVars['--color-border-success'],
+    '--_status-text-entry-hover-shadow': shadowVars['--shadow-inset-success'],
+  },
+  resetStatusFocusTreatment: {
+    '--status-field-focus-color': 'initial',
+    '--_status-field-focus-shadow': 'initial',
+    '--_status-field-focus-outline-style': 'initial',
+    '--_status-field-focus-forced-border': 'initial',
+  },
+  statusWithMessage: {
+    borderColor: statusBorderPaint,
+    boxShadow: statusShadowPaint,
+  },
+  statusWithoutMessage: {
     borderColor: {
-      default: STATUS_BORDER,
-      [OWNER_FOCUSED]: {
-        default: colorVars['--color-accent'],
-        '@media (forced-colors: active)': fieldFocusPaint.forcedBorder,
+      ...statusBorderPaint,
+      [OWNER_FOCUSED_WITHOUT_ICON]: {
+        default: STATUS_BORDER,
+        '@media (forced-colors: active)': `var(--_status-field-focus-forced-border, ${fieldFocusPaint.forcedBorder})`,
       },
     },
     boxShadow: {
-      ...statusHoverPaint,
-      [OWNER_FOCUSED]: `${fieldFocusPaint.shadowGeometry} ${colorVars['--color-accent-muted']}`,
+      ...statusShadowPaint,
+      [OWNER_FOCUSED_WITHOUT_ICON]: `var(--_status-field-focus-shadow, ${FOCUSED_SHADOW})`,
+    },
+    outlineStyle: {
+      default: 'none',
+      [OWNER_FOCUSED_WITHOUT_ICON]:
+        'var(--_status-field-focus-outline-style, none)',
+    },
+    outlineWidth: {
+      default: '0',
+      [OWNER_FOCUSED_WITHOUT_ICON]: focusVars['--focus-outline-width'],
+    },
+    outlineColor: {
+      default: null,
+      [OWNER_FOCUSED_WITHOUT_ICON]: {
+        default: focusVars['--focus-outline-color'],
+        '@media (forced-colors: active)': fieldFocusPaint.forcedBorder,
+      },
+    },
+    outlineOffset: {
+      default: '0',
+      [OWNER_FOCUSED_WITHOUT_ICON]: focusVars['--focus-outline-offset'],
     },
   },
   // The same ring, drawn as an overlay pseudo-element above the wrapper's
@@ -123,13 +170,17 @@ const styles = stylex.create({
 /** The wrapper's focus ring. */
 export const focusWithinOwner = styles.focusWithinOwner;
 
-export const focusWithinOwnerStatusFallback = [
-  styles.statusRest,
-  styles.focusWithinOwner,
-  styles.statusOutlineColor,
-] as const;
+export const fieldStatusFocusDefaults = styles.resetStatusFocusTreatment;
 
-export const focusWithinOwnerStatusEdge = styles.statusEdge;
+export const focusWithinOwnerStatus = {
+  paint: {
+    error: styles.statusError,
+    warning: styles.statusWarning,
+    success: styles.statusSuccess,
+  },
+  message: styles.statusWithMessage,
+  iconOrNone: styles.statusWithoutMessage,
+} as const;
 
 /** The wrapper's focus ring, drawn above the wrapper's content. */
 export const focusWithinOwnerOverlay = styles.focusWithinOwnerOverlay;

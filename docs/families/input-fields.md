@@ -230,16 +230,24 @@ another implementation helper.
   `detached` or a component-owned placement. Direct FieldStatus continues to
   support only `attached` and `detached`; Field consumes `tooltip` before
   rendering it.
-- **FR8a — Text entry keeps focus and status distinguishable.** In standalone,
-  enabled TextInput and TextArea, and in the standalone, enabled, non-busy
-  pointer DateInput, the text editor owns its keyboard focus indicator. Clear,
-  status, and calendar buttons keep their own indicators and do not light the
-  field. If a status icon or message remains visible, the field edge matches the
-  focused edge of the same field without status, with no separate outline.
-  Otherwise the status edge remains and the shared outline sits outside it.
-  The focus cue uses system Highlight in forced colors. Disabled, grouped, and
-  status-free fields keep their own focus treatments. Other input components and
-  DateInput presentations are outside this rule.
+- **FR8a — The text editor owns keyboard focus on a status field.** In standalone,
+  enabled TextInput and TextArea with status, and in the standalone, enabled,
+  non-busy pointer DateInput with status, only the focused editor draws focus on
+  the field. Clear, status, and calendar buttons keep their own indicators.
+  The field keeps the status border and the inset focus shadow by default. In
+  forced colors, its focused border uses system Highlight.
+- **FR8b — A theme can choose the plain focus edge for a status field.** On the
+  existing `field` target, `defineTheme({components})` accepts
+  `--status-field-focus-color`. This choice supplies paint for the three
+  standalone status text editors in FR8a only. With a status icon or nonblank
+  message, the field uses that color for its focused border. The value
+  `var(--color-accent)` matches the ordinary focus edge. Without a visible
+  status cue, the status border remains and the shared outline sits outside it.
+  With no color set, or with `initial`, the stock treatment applies. The
+  compiler adds the outline fallback; a handwritten color declaration changes
+  only the focused border. The active focus cue uses system Highlight in forced
+  colors. Disabled, grouped, and status-free fields, other input components,
+  and other DateInput presentations are outside this rule.
 - **FR9 — The focus-zoom floor is iOS-specific.** A text-entry control that uses
   the family focus-zoom guard MUST resolve its editable text to at least 16 CSS
   px on the supported iOS touch path. Android, desktop touch, and other non-iOS

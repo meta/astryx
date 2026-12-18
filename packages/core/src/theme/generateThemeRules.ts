@@ -69,6 +69,10 @@ import {
   stringifyTokenValue,
   tokenValuesWouldHaveCycleWithValue,
 } from './statusRoleDefaults';
+import {
+  statusFieldFocusDeclarations,
+  statusFieldFocusTreatment,
+} from './statusFieldFocus';
 import {readerTextSizeEntries} from './dynamicType';
 import {splitTopLevelWhitespace} from './tokenReferences';
 import {withoutUnsetComponents} from './mergeComponents';
@@ -1740,6 +1744,11 @@ function expandComponentDeclarations(
         ? getDerivedVars(component, 'padding')
         : [];
     for (const entry of [...derived, ...paddingDerived]) {
+      if (entry === statusFieldFocusTreatment) {
+        derivedProps.push(...statusFieldFocusDeclarations(value));
+        replacedProps.add(prop);
+        continue;
+      }
       if (entry.expand === 'container' && PADDING_PROPS.has(prop)) {
         containerExpanded = true;
       }
