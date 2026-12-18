@@ -15,17 +15,21 @@
  * is not read); on iOS VoiceOver is asked to speak them, queued after current speech (the library's
  * `useAnnounceOnChange`). The bar itself stays one toolbar holding its words and View.
  *
- * Its slot has a fixed height (the system accessory on iOS, the library's card under a drawn tab bar), so the words
- * stay one line and shrink to fit it rather than end in "…" at the largest text sizes (Text `hasShrinkToFit`, never
- * below the 1× type size); a second line would leave the slot. At accessibility text sizes the post's decorative
- * thumbnail steps aside, so the words keep that room.
+ * Its slot has a fixed height that the app cannot grow (the system accessory on iOS, 48 pt; the library's card under a
+ * drawn tab bar, 56 dp), so the bar holds its words only while they fit there: one line that shrinks to fit rather than
+ * end in "…" (Text `hasShrinkToFit`, never below the 1× type size). From `POSTING_STATUS_TOAST_TEXT_SCALE` up (iOS
+ * accessibility sizes, Android 150% and up) the words and View no longer fit that height, so the slot stays empty and
+ * the post's status shows on the app's toast card instead (the library's Toast above the tabs), which grows with its
+ * words and wraps View under them; that card is then the one voice for the status (its own polite announcement of each
+ * phase), so the routes above stay quiet and nothing is said twice.
  */
-import React, {useCallback, useEffect} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {Platform, StyleSheet, View} from 'react-native';
 import {
   Button,
   ProgressBar,
   Text,
+  Toast,
   VisuallyHidden,
   useAnnounceOnChange,
   useAstryx,
@@ -41,8 +45,8 @@ import type {DockedBarPlacement} from '../../../../nav';
 
 /**
  * What `usePostingBar` returns: tab options to spread (the bar as the tabs' `bottomAccessory`; typed loosely because
- * each platform's navigator takes its own accessory signature) and, on Android, the bar's live region `element` to
- * render beside the tabs (it paints nothing and takes no space).
+ * each platform's navigator takes its own accessory signature) and the `element` to render beside the tabs: on Android
+ * the bar's live region (it paints nothing and takes no space), and at large text sizes the status's toast card.
  */
 export type PostingBar = {tabOptions: object; element?: React.ReactNode};
 
@@ -50,10 +54,12 @@ export type PostingBar = {tabOptions: object; element?: React.ReactNode};
 export const POSTED_HOLD_MS = 4000;
 
 /**
- * The text scale from which the bar drops its thumbnail (accessibility sizes: Android 200%, iOS AX2 and up), where the
- * words and View at that size would otherwise leave the words too little of the slot's width.
+ * The text scale from which the post's status leaves the docked slot for the toast card (iOS accessibility sizes, AX1 and
+ * up; Android 150% and up). Below it the bar's tallest item, View, still fits the slot's height (iOS: 48 pt less the bar's
+ * padding); at it View alone would be taller than the slot draws, and the words would leave it too (iOS AX5 laid the bar
+ * out 100 pt tall in a 48 pt capsule, both invisible).
  */
-export const POSTING_THUMB_DROP_TEXT_SCALE = 2;
+export const POSTING_STATUS_TOAST_TEXT_SCALE = 1.4;
 
 /** The bar's words in each phase. */
 const POSTING_WORDS: Record<PostingPhase, string> = {
@@ -93,15 +99,13 @@ function PostingContent({
   onView: () => void;
 }): React.JSX.Element | null {
   const s = useBarStyles();
-  const a = useAstryx();
   const {state, findPost} = useSocialStore();
   const posting = state.posting;
   if (!posting) {
     return null;
   }
   const post = findPost(posting.postId);
-  const art =
-    a.textScale >= POSTING_THUMB_DROP_TEXT_SCALE ? undefined : post?.media[0];
+  const art = post?.media[0];
   return (
     <View
       style={[s.row, placement === 'inline' ? s.rowInline : null]}
@@ -183,11 +187,67 @@ function PostingLiveRegion({
   );
 }
 
+/**
+ * At large text sizes: the post's status on the app's toast card (above the tabs, growing with its words; View wraps
+ * under them when they need the width). Mounted for the whole post: its words change with the phase (the card announces
+ * them politely), and it fades out when the status clears; dismissing it clears the status. Never hides by itself.
+ */
+function PostingToast({
+  onView,
+}: {
+  onView: () => void;
+}): React.JSX.Element | null {
+  const {state, dispatch} = useSocialStore();
+  const posting = state.posting;
+  // The last status shown, kept while the card fades out after the status clears.
+  const [last, setLast] = useState(posting);
+  if (posting !== null && posting !== last) {
+    setLast(posting);
+  }
+  const onDismiss = useCallback(
+    (reason: 'auto' | 'manual') => {
+      if (reason === 'manual') {
+        dispatch({type: 'clearPosting'});
+      }
+    },
+    [dispatch],
+  );
+  if (last === null) {
+    return null;
+  }
+  return (
+    <Toast
+      key={last.postId}
+      id="social-posting-toast"
+      uniqueID="social-posting"
+      body={POSTING_WORDS[last.phase]}
+      isAutoHide={false}
+      isHidden={posting === null}
+      endContent={
+        last.phase === 'posted' ? (
+          <Button
+            label={STRINGS.postedView}
+            variant="ghost"
+            size="sm"
+            onClick={onView}
+            id="social-posting-view"
+          />
+        ) : undefined
+      }
+      onDismiss={onDismiss}
+    />
+  );
+}
+
 /** The bar for the app's tab navigator: spread `tabOptions` into its screen options and render `element`, if any, beside it. */
 export function usePostingBar(onView: () => void): PostingBar {
   const {state} = useSocialStore();
+  const a = useAstryx();
   usePostingTimeline();
-  const words = state.posting ? POSTING_WORDS[state.posting.phase] : undefined;
+  // Large text: the status leaves the fixed-height slot for the toast card, which speaks for itself.
+  const onCard = a.textScale >= POSTING_STATUS_TOAST_TEXT_SCALE;
+  const words =
+    state.posting && !onCard ? POSTING_WORDS[state.posting.phase] : undefined;
   const android = Platform.OS === 'android';
   // iOS: VoiceOver speaks each phase as it begins (never at mount; not again for the same words).
   useAnnounceOnChange(android ? undefined : words);
@@ -197,11 +257,29 @@ export function usePostingBar(onView: () => void): PostingBar {
     ),
     [onView],
   );
-  const bar = useDockedBar({
+  const bar: {tabOptions: object; element?: React.ReactNode} = useDockedBar({
     label: STRINGS.postingLabel,
     render,
-    isHidden: state.posting === null,
+    isHidden: state.posting === null || onCard,
     testID: 'social-posting-bar',
   });
-  return android ? {...bar, element: <PostingLiveRegion words={words} />} : bar;
+  const own = (
+    <>
+      {android ? <PostingLiveRegion words={words} /> : null}
+      {onCard ? <PostingToast onView={onView} /> : null}
+    </>
+  );
+  // Composed with any element the docked bar brings, never in its place.
+  return {
+    ...bar,
+    element:
+      bar.element !== undefined ? (
+        <>
+          {bar.element}
+          {own}
+        </>
+      ) : (
+        own
+      ),
+  };
 }
