@@ -2418,6 +2418,7 @@
       "DropLocation": {},
       "DropOperation": {},
       "DropPerform": {},
+      "ExpandedStateOptions": {},
       "FocusTarget": {},
       "FormInteraction": {},
       "FormInteractionContext": {},
@@ -2540,6 +2541,7 @@
       "isAcceptedHref": {},
       "isAcceptedImageSource": {},
       "isKnownNonMember": {},
+      "isRenderable": {},
       "isScreenReaderRunning": {},
       "isSearchPromise": {},
       "keepAlive": {},
@@ -2619,6 +2621,7 @@
       "useWantsItemTextInset": {},
       "useWrappedTooltipHint": {},
       "warnIfNameHidesVisibleWords": {},
+      "withExpandedState": {},
       "withPositions": {},
       "withoutPlatformAdaptations": {}
     },

@@ -351,43 +351,13 @@ function bundlePhaseScript(ios) {
   return phases[0].shellScript;
 }
 
-test('iOS Static Hermes: the bundle phase runs the package\'s xcode.sh through bash when the file is there, with no executable-bit test', async () => {
+test('iOS bundle phase: React Native\'s own run (the pre-entry and the worker cap before it), no Static Hermes step, no link list', async () => {
   const {ios} = await shell.generate(fixture());
   const script = bundlePhaseScript(ios);
-  assert.ok(script.includes('STATIC_HERMES_XCODE="$PROJECT_DIR/../node_modules/@astryxdesign/react-native/platform/scripts/hermes/static-hermes/xcode.sh"\n'), script);
-  assert.ok(script.includes('if [ -f "$STATIC_HERMES_XCODE" ]; then\n'), script);
-  assert.ok(script.includes(`  /bin/bash -c '. "$1" "" && exec /bin/bash "$2"' with-environment "$WITH_ENVIRONMENT" "$STATIC_HERMES_XCODE"\n`), script);
-  // Without the script, React Native's own line, unchanged.
-  assert.ok(script.includes('else\n  /bin/sh -c "\\"$WITH_ENVIRONMENT\\" \\"$REACT_NATIVE_XCODE\\""\nfi\n'), script);
-  assert.doesNotMatch(script, /\[ -x /, 'no test of the executable bit');
-});
-
-test('iOS Static Hermes: the generated bundle phase runs a non-executable xcode.sh (with the environment React Native\'s with-environment.sh sets up), and React Native\'s script without it', {skip: process.platform === 'win32' && 'POSIX shells'}, async () => {
-  const root = fixture();
-  const {ios} = await shell.generate(root);
-  const script = bundlePhaseScript(ios);
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-bundle-phase-'));
-  const reactNative = path.join(work, 'react-native');
-  const log = path.join(work, 'log');
-  fs.mkdirSync(path.join(reactNative, 'scripts/xcode'), {recursive: true});
-  // React Native 0.88's with-environment.sh: sets up the node binary, then execs its argument when given one.
-  fs.writeFileSync(path.join(reactNative, 'scripts/xcode/with-environment.sh'), '#!/bin/bash\nexport NODE_BINARY=/fake/node\nif [ -n "$1" ]; then\n  "$1"\nfi\n', {mode: 0o755});
-  fs.writeFileSync(path.join(reactNative, 'scripts/react-native-xcode.sh'), `#!/bin/bash\necho "react-native-xcode NODE_BINARY=$NODE_BINARY" >> "${log}"\n`, {mode: 0o755});
-  const xcode = path.join(root, 'node_modules/@astryxdesign/react-native/platform/scripts/hermes/static-hermes/xcode.sh');
-  fs.mkdirSync(path.dirname(xcode), {recursive: true});
-  // As a package manager that drops the executable bit packs it: 0644.
-  fs.writeFileSync(xcode, `#!/bin/bash\necho "static-hermes NODE_BINARY=$NODE_BINARY ENTRY_FILE=$ENTRY_FILE" >> "${log}"\n`, {mode: 0o644});
-  fs.chmodSync(xcode, 0o644);
-  // The phase runs in the app's ios/ project folder (PROJECT_DIR), which names the package through ../node_modules.
-  fs.mkdirSync(path.join(root, 'ios'), {recursive: true});
-  const env = {PATH: process.env.PATH, HOME: process.env.HOME, REACT_NATIVE_PATH: reactNative, PROJECT_DIR: path.join(root, 'ios'), DERIVED_FILE_DIR: path.join(work, 'derived'), ARCHS: 'arm64'};
-  execFileSync('/bin/sh', ['-c', script], {env, stdio: 'pipe'});
-  assert.equal(fs.readFileSync(log, 'utf8'), 'static-hermes NODE_BINARY=/fake/node ENTRY_FILE=.astryx/entry.js\n');
-  assert.equal(fs.readFileSync(path.join(work, 'derived/AstryxStaticHermes-arm64.LinkFileList'), 'utf8'), '', 'the link list is emptied first');
-  fs.rmSync(xcode);
-  fs.rmSync(log);
-  execFileSync('/bin/sh', ['-c', script], {env, stdio: 'pipe'});
-  assert.equal(fs.readFileSync(log, 'utf8'), 'react-native-xcode NODE_BINARY=/fake/node\n');
+  assert.ok(script.includes('/bin/sh -c "\\"$WITH_ENVIRONMENT\\" \\"$REACT_NATIVE_XCODE\\""\n'), script);
+  assert.ok(script.includes('export ENTRY_FILE="${ENTRY_FILE:-.astryx/entry.js}"\n'), script);
+  assert.doesNotMatch(script, /STATIC_HERMES|static-hermes|LinkFileList/);
+  assert.doesNotMatch(text(ios, 'ArtifactRnAstryx.xcodeproj/project.pbxproj'), /AstryxStaticHermes/, 'no Static Hermes link list in any configuration');
 });
 
 test('iOS launch screen: the default is the storyboard (UILaunchStoryboardName, no UILaunchScreen); ios.launchScreen writes the UILaunchScreen dictionary instead — the colour set, the optional image set — and both sets must be among the app\'s own', async () => {
@@ -985,16 +955,24 @@ test('a project pod install has touched (its tool-managed settings) neither diff
   assert.deepEqual(result.platforms.ios.changed, ['ArtifactRnAstryx.xcodeproj/project.pbxproj']);
 });
 
-test('React Native\'s core choice is the plugin\'s astryx.ios.prebuiltCore: the generated Podfile carries the opt-in prebuilt_core: true from it, and the shell key names it', async () => {
+test('React Native\'s core choice is the plugin\'s astryx.ios.prebuiltCore: the generated Podfile carries it as its own line, only when set, and the shell key names it', async () => {
   const root = fixture();
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const podfileLine = async () => text((await shell.generate(root, {platforms: ['ios']})).ios, 'Podfile').split('\n').find(line => line.includes('astryx_capabilities('));
-  assert.doesNotMatch(await podfileLine(), /prebuilt_core/, 'nothing given: the helper\'s default (React\'s core built from source)');
-  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({...pkg, astryx: {...pkg.astryx, ios: {prebuiltCore: true}}}, null, 2));
-  assert.match(await podfileLine(), /^\s*astryx_capabilities\(%w\[[a-z ]*\], prebuilt_core: true\) # @astryxdesign\/react-native capabilities$/);
+  const podfile = async () => text((await shell.generate(root, {platforms: ['ios']})).ios, 'Podfile');
+  const unset = {...pkg, astryx: {...pkg.astryx}};
+  if (unset.astryx.ios) delete unset.astryx.ios.prebuiltCore;
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify(unset, null, 2));
+  assert.doesNotMatch(await podfile(), /astryx_react_native_core|prebuilt_core/, 'nothing given: React Native\'s default');
+  for (const prebuiltCore of [true, false]) {
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({...pkg, astryx: {...pkg.astryx, ios: {prebuiltCore}}}, null, 2));
+    const lines = (await podfile()).split('\n');
+    const core = lines.findIndex(line => line.includes('astryx_react_native_core('));
+    assert.match(lines[core], new RegExp(`^\\s*astryx_react_native_core\\(prebuilt: ${prebuiltCore}\\) # @astryxdesign\\/react-native capabilities$`));
+    assert.match(lines[core + 1], /^\s*astryx_capabilities\(%w\[[a-z ]*\]\) # /);
+  }
   // Under the shell by mistake: the error names the plugin key.
-  assert.throws(() => normalizeShell({...MANIFEST.shell, ios: {...MANIFEST.shell.ios, prebuiltCore: false}}), /astryx\.shell\.ios\.prebuiltCore is not a shell key: set astryx\.ios\.prebuiltCore .*`prebuilt_core: false`/);
-  assert.throws(() => normalizeShell({...MANIFEST.shell, ios: {...MANIFEST.shell.ios, prebuiltCore: true}}), /`prebuilt_core: true`/);
+  assert.throws(() => normalizeShell({...MANIFEST.shell, ios: {...MANIFEST.shell.ios, prebuiltCore: false}}), /astryx\.shell\.ios\.prebuiltCore is not a shell key: set astryx\.ios\.prebuiltCore .*astryx_react_native_core\(prebuilt: false\)/);
+  assert.throws(() => normalizeShell({...MANIFEST.shell, ios: {...MANIFEST.shell.ios, prebuiltCore: true}}), /astryx_react_native_core\(prebuilt: true\)/);
 });
 
 const WITH_RESOURCES = {...MANIFEST, shell: {...MANIFEST.shell, resources: [{path: 'assets/viewer'}]}};

@@ -75,6 +75,7 @@ import type {
 } from '../specs/media/NativeAstryxAudio';
 import {missingReason} from '../capabilityLink';
 import {hasContractFeature} from '../revisionEpoch';
+import {reportUnknownProps} from '../warnings';
 
 const STATUSES: ReadonlySet<string> = new Set<MediaStatus>([
   'idle',
@@ -306,6 +307,8 @@ export function openAudio(
   onState?: (state: MediaState) => void,
   audio: Spec | null = module(),
 ): OpenAudioResult {
+  // Before any early answer, so an unknown option reports without the module too.
+  reportUnknownProps('AstryxAudio.open', options);
   if (!audio || !isAudioAvailable(audio)) {
     return fail(missingReason('media'));
   }

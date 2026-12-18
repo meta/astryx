@@ -51,8 +51,8 @@ FOUNDATION_EXPORT void AstryxStackHostWarmControllers(NSUInteger count);
 FOUNDATION_EXPORT void AstryxStackHostDrainWarmControllers(void);
 
 /**
- * The shell's entry point (AstryxSceneDelegate reaches it by name, so an app without the navigation capability links
- * nothing): once per process, after React Native started in the window. `record` is the previous launch's record (0:
+ * The shell's entry point (AstryxSceneDelegate reaches it by name): once per process, after React Native started in the
+ * window. `record` is the previous launch's record (0:
  * none), which the shell keeps; `save` is called once, a few seconds later, with this launch's record (0: drop it).
  */
 @interface AstryxNavigationWarmUp : NSObject

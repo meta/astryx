@@ -22,7 +22,7 @@ folder no build has written yet (a fresh checkout, a CI runner).
 
 ```json
 "astryx": {
-  "capabilities": ["controls", "navigation"],
+  "capabilities": ["camera"],
   "permissions": {"camera": "Why this app uses the camera."},
   "shell": {
     "name": "MyApp",

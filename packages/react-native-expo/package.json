@@ -34,7 +34,7 @@
     "expo": ">=58.0.0"
   },
   "scripts": {
-    "test": "node --test plugin/*.test.cjs",
+    "test": "node --test plugin/*.test.cjs scripts/plain-dependency-smoke.test.mjs",
     "format": "node ../react-native/scripts/format.mjs .",
     "format:check": "node ../react-native/scripts/format.mjs --check ."
   },

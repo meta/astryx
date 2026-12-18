@@ -24,6 +24,7 @@ import {usePlatformEnabled} from '../capabilities/context';
 import {nativeAudio} from './native';
 import {MEDIA_IDLE, MEDIA_UNAVAILABLE} from './types';
 import type {MediaPlayerControls} from './types';
+import {reportUnknownProps} from '../../../platform/src/warnings';
 
 /** The platform's audio object in this subtree, or null (platform off, no media package, or its module is not linked). */
 export function useNativeAudio(): AstryxAudioApi | null {
@@ -41,6 +42,8 @@ export function useAudioPlayer(
   source: MediaSource | null,
   options: MediaPlayerOptions = {},
 ): MediaPlayerControls {
+  // Before useMediaPlayer rebuilds the options from the names it reads.
+  reportUnknownProps('useAudioPlayer', options);
   // An audio player has no view: its id stays inside.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const {playerId, ...controls} = useMediaPlayer(
