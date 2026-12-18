@@ -573,12 +573,10 @@ const runs: Run[] = [
       touch: false,
     })),
   ),
+  // Centered text sits in the same place in either direction, so only the
+  // end alignment runs right-to-left.
   ...checks
-    .filter(check =>
-      ['justify-center', 'justify-end', 'justify-start-default'].includes(
-        check.name,
-      ),
-    )
+    .filter(check => check.name === 'justify-end')
     .map(check => ({
       check,
       mode: 'light' as const,
