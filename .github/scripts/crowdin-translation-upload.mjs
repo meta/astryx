@@ -204,9 +204,10 @@ export function splitByKnownKeys(upload, knownKeys) {
 
 /**
  * Uploads each locale's changed messages as approved translations of the
- * English source file. Waits briefly for changed keys in the Git source catalog
- * to reach Crowdin. Locales and keys Crowdin still does not have are not sent;
- * after the other uploads, the run fails and names them.
+ * English source file. Messages whose keys Crowdin has are sent first; then it
+ * waits briefly for the other changed keys in the Git source catalog to reach
+ * Crowdin, and sends each one that arrives. Locales and keys Crowdin still does
+ * not have are not sent; after the other uploads, the run fails and names them.
  */
 export async function uploadTranslations({
   uploads,
@@ -227,65 +228,79 @@ export async function uploadTranslations({
     .map(upload => `Crowdin has no target language for ${named(upload)}.`);
   const fileId = await findSourceFileId(fetchImpl, token, projectId);
   let knownKeys = await sourceKeys(fetchImpl, token, projectId, fileId);
-  const expectedKeys = uploads
-    .filter(upload => languages.has(upload.locale))
-    .flatMap(upload => Object.keys(upload.messages))
-    .filter(key => Object.hasOwn(sourceCatalog, key))
-    .map(bareKey);
+  // Sends the messages whose keys Crowdin has, and returns the rest.
+  const uploadKnown = async pending => {
+    const waiting = [];
+    for (const upload of pending) {
+      const {known, unknown} = splitByKnownKeys(upload, knownKeys);
+      if (unknown.length > 0) {
+        waiting.push({
+          ...upload,
+          messages: Object.fromEntries(
+            unknown.map(key => [key, upload.messages[key]]),
+          ),
+        });
+      }
+      if (Object.keys(known).length === 0) continue;
+      const languageId = languages.get(upload.locale);
+      try {
+        const storage = await crowdin(fetchImpl, token, '/storages', {
+          method: 'POST',
+          headers: {'Crowdin-API-FileName': `${upload.locale}.json`},
+          body: `${JSON.stringify(known, null, 2)}\n`,
+        });
+        await crowdin(
+          fetchImpl,
+          token,
+          `/projects/${projectId}/translations/${languageId}`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              storageId: storage.data.id,
+              fileId,
+              // A translation can equal its English source, such as a message
+              // that is only placeholders. Crowdin skips those unless told,
+              // and a skipped message is missing from the next export.
+              importEqSuggestions: true,
+              autoApproveImported: true,
+              // Without this, Crowdin skips a hidden string's translation and
+              // still reports success.
+              translateHidden: true,
+            }),
+          },
+        );
+      } catch (error) {
+        problems.push(
+          `${upload.file} (${Object.keys(known).join(', ')}) was not uploaded: ${error.message}`,
+        );
+        continue;
+      }
+      log(
+        `${upload.file}: uploaded ${Object.keys(known).length} message(s) to Crowdin language ${languageId}`,
+      );
+    }
+    return waiting;
+  };
+  let waiting = await uploadKnown(
+    uploads.filter(upload => languages.has(upload.locale)),
+  );
+  const awaitsSync = () =>
+    waiting.some(upload =>
+      Object.keys(upload.messages).some(key =>
+        Object.hasOwn(sourceCatalog, key),
+      ),
+    );
   // GitHub starts the upload independently of Crowdin's English source sync.
-  for (
-    let retry = 0;
-    retry < 6 && expectedKeys.some(key => !knownKeys.has(key));
-    retry++
-  ) {
+  for (let retry = 0; retry < 6 && awaitsSync(); retry++) {
     if (retry === 0)
       log('Waiting for Crowdin to sync the English source keys.');
     await wait(15_000);
     knownKeys = await sourceKeys(fetchImpl, token, projectId, fileId);
+    waiting = await uploadKnown(waiting);
   }
-  const notInSource = [];
-  for (const upload of uploads) {
-    if (!languages.has(upload.locale)) continue;
-    const {known, unknown} = splitByKnownKeys(upload, knownKeys);
-    for (const key of unknown) notInSource.push(`${upload.file}: ${key}`);
-    if (Object.keys(known).length === 0) continue;
-    const languageId = languages.get(upload.locale);
-    try {
-      const storage = await crowdin(fetchImpl, token, '/storages', {
-        method: 'POST',
-        headers: {'Crowdin-API-FileName': `${upload.locale}.json`},
-        body: `${JSON.stringify(known, null, 2)}\n`,
-      });
-      await crowdin(
-        fetchImpl,
-        token,
-        `/projects/${projectId}/translations/${languageId}`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            storageId: storage.data.id,
-            fileId,
-            // A translation can equal its English source, such as a message
-            // that is only placeholders. Crowdin skips those unless told, and a
-            // skipped message is missing from the next export.
-            importEqSuggestions: true,
-            autoApproveImported: true,
-            // Without this, Crowdin skips a hidden string's translation and
-            // still reports success.
-            translateHidden: true,
-          }),
-        },
-      );
-    } catch (error) {
-      problems.push(
-        `${upload.file} (${Object.keys(known).join(', ')}) was not uploaded: ${error.message}`,
-      );
-      continue;
-    }
-    log(
-      `${upload.file}: uploaded ${Object.keys(known).length} message(s) to Crowdin language ${languageId}`,
-    );
-  }
+  const notInSource = waiting.flatMap(upload =>
+    Object.keys(upload.messages).map(key => `${upload.file}: ${key}`),
+  );
   if (notInSource.length > 0) {
     problems.push(
       `Crowdin's copy of ${SOURCE_FILE} has no key for ${notInSource.length} changed message(s), so they were not uploaded. After Crowdin syncs ${SOURCE_FILE}, run this workflow by hand with "since" set to the commit before this push, if no Crowdin export merged after it. ${notInSource.join('; ')}`,
