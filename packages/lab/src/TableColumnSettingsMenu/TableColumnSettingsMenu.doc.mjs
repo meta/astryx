@@ -99,7 +99,11 @@ export const docs = {
   {key: 'email', label: 'Email'},
   {key: 'role', label: 'Role'},
 ];
-const [activeKeys, setActiveKeys] = useState(['name', 'email', 'role']);
+const [activeKeys, setActiveKeys] = useState<ReadonlyArray<string>>([
+  'name',
+  'email',
+  'role',
+]);
 const state = useTableColumnSettingsState({
   columns: columnOptions,
   activeColumnKeys: activeKeys,
@@ -119,6 +123,16 @@ const columnSettings = useTableColumnSettings(state.columnSettingsConfig);
   {key: 'team', label: 'Team', group: 'Organization'},
   {key: 'manager', label: 'Manager', group: 'Organization'},
 ];
+const [activeKeys, setActiveKeys] = useState<ReadonlyArray<string>>([
+  'name',
+  'email',
+  'team',
+]);
+const state = useTableColumnSettingsState({
+  columns: columnOptions,
+  activeColumnKeys: activeKeys,
+  onChangeActiveColumnKeys: setActiveKeys,
+});
 
 <TableColumnSettingsMenu state={state} menuMaxHeight={320} />`,
     },
