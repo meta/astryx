@@ -2160,12 +2160,12 @@ export const y2kTheme: ThemeDefinition = {
       {
         scope: {
           'color.textPrimary': {
-            dark: S31,
-            light: S32,
+            dark: '#1a1d31ff',
+            light: '#2d241bff',
           },
           'color.textSecondary': {
-            dark: S34,
-            light: S35,
+            dark: '#4a4f6bff',
+            light: '#5a5146ff',
           },
         },
         when: {
@@ -2175,12 +2175,12 @@ export const y2kTheme: ThemeDefinition = {
       {
         scope: {
           'color.textPrimary': {
-            dark: S31,
-            light: S32,
+            dark: '#1a1d31ff',
+            light: '#2d241bff',
           },
           'color.textSecondary': {
-            dark: S34,
-            light: S35,
+            dark: '#4a4f6bff',
+            light: '#5a5146ff',
           },
         },
         when: {
@@ -2190,12 +2190,12 @@ export const y2kTheme: ThemeDefinition = {
       {
         scope: {
           'color.textPrimary': {
-            dark: S31,
-            light: S32,
+            dark: '#1a1d31ff',
+            light: '#2d241bff',
           },
           'color.textSecondary': {
-            dark: S34,
-            light: S35,
+            dark: '#4a4f6bff',
+            light: '#5a5146ff',
           },
         },
         when: {
@@ -2205,12 +2205,12 @@ export const y2kTheme: ThemeDefinition = {
       {
         scope: {
           'color.textPrimary': {
-            dark: S31,
-            light: S32,
+            dark: '#1a1d31ff',
+            light: '#2d241bff',
           },
           'color.textSecondary': {
-            dark: S34,
-            light: S35,
+            dark: '#4a4f6bff',
+            light: '#5a5146ff',
           },
         },
         when: {
@@ -2220,12 +2220,12 @@ export const y2kTheme: ThemeDefinition = {
       {
         scope: {
           'color.textPrimary': {
-            dark: S31,
-            light: S32,
+            dark: '#1a1d31ff',
+            light: '#2d241bff',
           },
           'color.textSecondary': {
-            dark: S34,
-            light: S35,
+            dark: '#4a4f6bff',
+            light: '#5a5146ff',
           },
         },
         when: {
@@ -2235,12 +2235,12 @@ export const y2kTheme: ThemeDefinition = {
       {
         scope: {
           'color.textPrimary': {
-            dark: S31,
-            light: S32,
+            dark: '#1a1d31ff',
+            light: '#2d241bff',
           },
           'color.textSecondary': {
-            dark: S34,
-            light: S35,
+            dark: '#4a4f6bff',
+            light: '#5a5146ff',
           },
         },
         when: {
@@ -2250,12 +2250,12 @@ export const y2kTheme: ThemeDefinition = {
       {
         scope: {
           'color.textPrimary': {
-            dark: S31,
-            light: S32,
+            dark: '#1a1d31ff',
+            light: '#2d241bff',
           },
           'color.textSecondary': {
-            dark: S34,
-            light: S35,
+            dark: '#4a4f6bff',
+            light: '#5a5146ff',
           },
         },
         when: {
@@ -2265,12 +2265,12 @@ export const y2kTheme: ThemeDefinition = {
       {
         scope: {
           'color.textPrimary': {
-            dark: S31,
-            light: S32,
+            dark: '#1a1d31ff',
+            light: '#2d241bff',
           },
           'color.textSecondary': {
-            dark: S34,
-            light: S35,
+            dark: '#4a4f6bff',
+            light: '#5a5146ff',
           },
         },
         when: {
@@ -2280,12 +2280,12 @@ export const y2kTheme: ThemeDefinition = {
       {
         scope: {
           'color.textPrimary': {
-            dark: S31,
-            light: S32,
+            dark: '#1a1d31ff',
+            light: '#2d241bff',
           },
           'color.textSecondary': {
-            dark: S34,
-            light: S35,
+            dark: '#4a4f6bff',
+            light: '#5a5146ff',
           },
         },
         when: {
@@ -2295,12 +2295,12 @@ export const y2kTheme: ThemeDefinition = {
       {
         scope: {
           'color.textPrimary': {
-            dark: S31,
-            light: S32,
+            dark: '#1a1d31ff',
+            light: '#2d241bff',
           },
           'color.textSecondary': {
-            dark: S34,
-            light: S35,
+            dark: '#4a4f6bff',
+            light: '#5a5146ff',
           },
         },
         when: {
@@ -2310,12 +2310,12 @@ export const y2kTheme: ThemeDefinition = {
       {
         scope: {
           'color.textPrimary': {
-            dark: S46,
-            light: S32,
+            dark: '#edeffcff',
+            light: '#2d241bff',
           },
           'color.textSecondary': {
-            dark: S47,
-            light: S35,
+            dark: '#a6acd6ff',
+            light: '#5a5146ff',
           },
         },
         when: {
@@ -2325,12 +2325,12 @@ export const y2kTheme: ThemeDefinition = {
       {
         scope: {
           'color.textPrimary': {
-            dark: S46,
-            light: S32,
+            dark: '#edeffcff',
+            light: '#2d241bff',
           },
           'color.textSecondary': {
-            dark: S47,
-            light: S35,
+            dark: '#a6acd6ff',
+            light: '#5a5146ff',
           },
         },
         when: {
@@ -2470,7 +2470,7 @@ export const y2kTheme: ThemeDefinition = {
   },
   dark: {
     color: {
-      accent: S46,
+      accent: '#edeffcff',
       accentMuted: '#edeffc20',
       backgroundBlue: '#addbffff',
       backgroundBody: '#0e0f1aff',
@@ -2479,7 +2479,7 @@ export const y2kTheme: ThemeDefinition = {
       backgroundErrorInverted: '#e3193bff',
       backgroundGray: '#dfe2f3ff',
       backgroundGreen: '#c5e17aff',
-      backgroundInverted: S46,
+      backgroundInverted: '#edeffcff',
       backgroundMuted: '#1f2238ff',
       backgroundOrange: '#ffc89dff',
       backgroundPink: '#ffbfd9ff',
@@ -2564,20 +2564,20 @@ export const y2kTheme: ThemeDefinition = {
       dataYellow5: '#8a5001ff',
       error: '#ffc3c3ff',
       errorMuted: '#ffc3c3ff',
-      iconAccent: S46,
+      iconAccent: '#edeffcff',
       iconBlue: '#003454ff',
       iconCyan: '#002d2cff',
-      iconDisabled: S34,
+      iconDisabled: '#4a4f6bff',
       iconError: '#ff969aff',
       iconGray: '#16182bff',
       iconGreen: '#2a3600ff',
       iconInfo: '#70c1ffff',
       iconOrange: '#411800ff',
       iconPink: '#5d0037ff',
-      iconPrimary: S46,
+      iconPrimary: '#edeffcff',
       iconPurple: '#2a1159ff',
       iconRed: '#610016ff',
-      iconSecondary: S47,
+      iconSecondary: '#a6acd6ff',
       iconSuccess: '#b5d263ff',
       iconTeal: '#002f1eff',
       iconWarning: '#f3d172ff',
@@ -2589,9 +2589,9 @@ export const y2kTheme: ThemeDefinition = {
       onDark: '#ffffffff',
       onError: '#610016ff',
       onErrorMuted: '#610016ff',
-      onInfo: S32,
+      onInfo: '#2d241bff',
       onInfoMuted: '#003454ff',
-      onLight: S32,
+      onLight: '#2d241bff',
       onSuccess: '#2a3600ff',
       onSuccessMuted: '#2a3600ff',
       onWarning: '#3d2e00ff',
@@ -2607,46 +2607,46 @@ export const y2kTheme: ThemeDefinition = {
       syntaxAddedMarker: '#95b041ff',
       syntaxAttribute: '#d0a601ff',
       syntaxBackground: '#0e0f1aff',
-      syntaxComment: S47,
+      syntaxComment: '#a6acd6ff',
       syntaxConstant: '#ffb477ff',
       syntaxDiffHeader: '#00000000',
       syntaxFunction: '#70c1ffff',
       syntaxKeyword: '#bbaaffff',
       syntaxNumber: '#ffb477ff',
-      syntaxOperator: S47,
+      syntaxOperator: '#a6acd6ff',
       syntaxProperty: '#5bc29aff',
-      syntaxPunctuation: S47,
+      syntaxPunctuation: '#a6acd6ff',
       syntaxRemoved: '#ffc3c333',
       syntaxRemovedMarker: '#ff969aff',
       syntaxString: '#95b041ff',
       syntaxTag: '#ff969aff',
       syntaxType: '#bbaaffff',
-      syntaxVariable: S47,
-      textAccent: S46,
+      syntaxVariable: '#a6acd6ff',
+      textAccent: '#edeffcff',
       textBlue: '#003454ff',
       textCyan: '#002d2cff',
-      textDisabled: S34,
+      textDisabled: '#4a4f6bff',
       textError: '#ff969aff',
       textGray: '#16182bff',
       textGreen: '#2a3600ff',
       textInfo: '#70c1ffff',
       textOrange: '#411800ff',
       textPink: '#5d0037ff',
-      textPrimary: S46,
+      textPrimary: '#edeffcff',
       textPurple: '#2a1159ff',
       textRed: '#610016ff',
-      textSecondary: S47,
+      textSecondary: '#a6acd6ff',
       textSuccess: '#b5d263ff',
       textTeal: '#002f1eff',
       textWarning: '#f3d172ff',
       textYellow: '#3d2e00ff',
-      tintHover: S46,
+      tintHover: '#edeffcff',
       track: '#5a5e66ff',
       warning: '#fde08fff',
       warningMuted: '#fde08fff',
     },
     focus: {
-      outlineColor: S46,
+      outlineColor: '#edeffcff',
       outlineOffset: 3,
       outlineWidth: 2,
     },
@@ -2913,7 +2913,7 @@ export const y2kTheme: ThemeDefinition = {
   },
   light: {
     color: {
-      accent: S32,
+      accent: '#2d241bff',
       accentMuted: '#2d241b14',
       backgroundBlue: '#addbffff',
       backgroundBody: '#cccffaff',
@@ -2922,7 +2922,7 @@ export const y2kTheme: ThemeDefinition = {
       backgroundErrorInverted: '#aa071eff',
       backgroundGray: '#f1e6dbff',
       backgroundGreen: '#c5e17aff',
-      backgroundInverted: S32,
+      backgroundInverted: '#2d241bff',
       backgroundMuted: '#f1e6dbff',
       backgroundOrange: '#ffc89dff',
       backgroundPink: '#ffbfd9ff',
@@ -3007,7 +3007,7 @@ export const y2kTheme: ThemeDefinition = {
       dataYellow5: '#8a5001ff',
       error: '#ffc3c3ff',
       errorMuted: '#ffc3c3ff',
-      iconAccent: S32,
+      iconAccent: '#2d241bff',
       iconBlue: '#003454ff',
       iconCyan: '#005250ff',
       iconDisabled: '#d1c5b8ff',
@@ -3017,7 +3017,7 @@ export const y2kTheme: ThemeDefinition = {
       iconInfo: '#003454ff',
       iconOrange: '#703400ff',
       iconPink: '#82004fff',
-      iconPrimary: S32,
+      iconPrimary: '#2d241bff',
       iconPurple: '#431a88ff',
       iconRed: '#880023ff',
       iconSecondary: '#675d52ff',
@@ -3034,7 +3034,7 @@ export const y2kTheme: ThemeDefinition = {
       onErrorMuted: '#880023ff',
       onInfo: '#ffffffff',
       onInfoMuted: '#003454ff',
-      onLight: S32,
+      onLight: '#2d241bff',
       onSuccess: '#3f4e00ff',
       onSuccessMuted: '#3f4e00ff',
       onWarning: '#584400ff',
@@ -3050,22 +3050,22 @@ export const y2kTheme: ThemeDefinition = {
       syntaxAddedMarker: '#3f4e00ff',
       syntaxAttribute: '#664f00ff',
       syntaxBackground: '#fff6edff',
-      syntaxComment: S35,
+      syntaxComment: '#5a5146ff',
       syntaxConstant: '#803e00ff',
       syntaxDiffHeader: '#00000000',
       syntaxFunction: '#005788ff',
       syntaxKeyword: '#663ebdff',
       syntaxNumber: '#803e00ff',
-      syntaxOperator: S35,
+      syntaxOperator: '#5a5146ff',
       syntaxProperty: '#006246ff',
-      syntaxPunctuation: S35,
+      syntaxPunctuation: '#5a5146ff',
       syntaxRemoved: '#ffc3c340',
       syntaxRemovedMarker: '#880023ff',
       syntaxString: '#495b00ff',
       syntaxTag: '#9d002aff',
       syntaxType: '#663ebdff',
-      syntaxVariable: S35,
-      textAccent: S32,
+      syntaxVariable: '#5a5146ff',
+      textAccent: '#2d241bff',
       textBlue: '#003454ff',
       textCyan: '#005250ff',
       textDisabled: '#d1c5b8ff',
@@ -3075,21 +3075,21 @@ export const y2kTheme: ThemeDefinition = {
       textInfo: '#003454ff',
       textOrange: '#703400ff',
       textPink: '#82004fff',
-      textPrimary: S32,
+      textPrimary: '#2d241bff',
       textPurple: '#431a88ff',
       textRed: '#880023ff',
-      textSecondary: S35,
+      textSecondary: '#5a5146ff',
       textSuccess: '#3f4e00ff',
       textTeal: '#00553bff',
       textWarning: '#584400ff',
       textYellow: '#584400ff',
-      tintHover: S32,
+      tintHover: '#2d241bff',
       track: '#ccd3dbff',
       warning: '#ffe08aff',
       warningMuted: '#ffe08aff',
     },
     focus: {
-      outlineColor: S32,
+      outlineColor: '#2d241bff',
       outlineOffset: 3,
       outlineWidth: 2,
     },
@@ -3368,9 +3368,9 @@ export const y2kTheme: ThemeDefinition = {
   },
   onLight: {
     color: {
-      accent: S32,
-      iconPrimary: S32,
-      textPrimary: S32,
+      accent: '#2d241bff',
+      iconPrimary: '#2d241bff',
+      textPrimary: '#2d241bff',
     },
   },
 };

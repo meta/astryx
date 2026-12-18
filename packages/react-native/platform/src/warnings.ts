@@ -13,7 +13,7 @@
  * `reportUnknownProps(entry, value)` says, the same way, each prop or option an entry point does not take
  * (knownProps.generated.ts holds the names each entry's types take; scripts/known-props.json names the entries). The
  * table loads only in development: a release build folds the `__DEV__` branch away, and Metro bundles no table. Every
- * call site sits inside `if (__DEV__)` too, so a release build carries neither the calls nor their entry names.
+ * call site sits inside `if (__DEV__)` too, so a release build carries none of these calls.
  */
 import React from 'react';
 

@@ -2,13 +2,13 @@
 
 ## Unreleased
 
-- **A release build is about 148 KB smaller.** The built-in themes' component reports (`componentReport`: the
+- **A release build is about 140 KB smaller.** The built-in themes' component reports (`componentReport`: the
   upstream rules a theme declares that React Native cannot draw, with their reasons) restate the same long upstream
-  selectors in many entries; each generated theme module now writes every repeated report string once, so a release
-  bundle carries it once (a first app with `AstryxAppRoot` and one `Button`, iOS, minified: about 146 KB less). The
-  themes hold the same values. Development's unknown-prop reports now run only inside `if (__DEV__)` at every call
-  site, so a release build carries neither the calls nor the entry names they pass (a further 2.4 KB). No app change is
-  needed.
+  selectors in many entries; each generated theme module now writes every string its report repeats once, as a module
+  constant, so a release bundle carries such a string once per theme module instead of once per entry (a first app with
+  `AstryxAppRoot` and one `Button`, iOS, minified: about 140 KB less). The tokens and component rules stay written out,
+  and the themes hold the same values. Development's unknown-prop reports now run only inside `if (__DEV__)` at every
+  call site, so a release build carries none of those calls (a further 2.4 KB). No app change is needed.
 
 - **iOS: the native search field keeps its fill through quick theme switches.** After a switch from a theme that
   sends the field a fill to one that does not (or to iOS Default), the field could draw no capsule at all until a

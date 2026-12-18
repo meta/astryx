@@ -678,8 +678,8 @@ export const chocolateTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S31,
-            light: S32,
+            dark: '#c4a882ff',
+            light: '#7b4200ff',
           },
         },
         when: {
@@ -689,8 +689,8 @@ export const chocolateTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S31,
-            light: S32,
+            dark: '#c4a882ff',
+            light: '#7b4200ff',
           },
         },
         when: {
@@ -700,8 +700,8 @@ export const chocolateTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S31,
-            light: S32,
+            dark: '#c4a882ff',
+            light: '#7b4200ff',
           },
         },
         when: {
@@ -711,8 +711,8 @@ export const chocolateTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S36,
-            light: S32,
+            dark: '#e4ad77ff',
+            light: '#7b4200ff',
           },
         },
         when: {
@@ -722,8 +722,8 @@ export const chocolateTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S36,
-            light: S37,
+            dark: '#e4ad77ff',
+            light: '#894d0eff',
           },
         },
         when: {
@@ -734,7 +734,7 @@ export const chocolateTheme: ThemeDefinition = {
         scope: {
           'color.textSecondary': {
             dark: '#f4ba82ff',
-            light: S37,
+            light: '#894d0eff',
           },
         },
         when: {
@@ -890,7 +890,7 @@ export const chocolateTheme: ThemeDefinition = {
       iconCyan: '#70c4c4ff',
       iconDisabled: '#6b5540ff',
       iconError: '#ff7a7aff',
-      iconGray: S31,
+      iconGray: '#c4a882ff',
       iconGreen: '#96bf2aff',
       iconInfo: '#8dbce0ff',
       iconOrange: '#d4903aff',
@@ -898,7 +898,7 @@ export const chocolateTheme: ThemeDefinition = {
       iconPrimary: '#ede4d4ff',
       iconPurple: '#b08ed4ff',
       iconRed: '#ff5c5cff',
-      iconSecondary: S31,
+      iconSecondary: '#c4a882ff',
       iconSuccess: '#a8d43aff',
       iconTeal: '#5ab898ff',
       iconWarning: '#ffd960ff',
@@ -934,7 +934,7 @@ export const chocolateTheme: ThemeDefinition = {
       syntaxFunction: '#7ba8d4ff',
       syntaxKeyword: '#d4a06aff',
       syntaxNumber: '#d4b870ff',
-      syntaxOperator: S31,
+      syntaxOperator: '#c4a882ff',
       syntaxProperty: '#70c4b0ff',
       syntaxPunctuation: '#cb884dff',
       syntaxRemoved: '#ff5c5c08',
@@ -956,7 +956,7 @@ export const chocolateTheme: ThemeDefinition = {
       textPrimary: '#ede4d4ff',
       textPurple: '#c0a0e0ff',
       textRed: '#ff7a7aff',
-      textSecondary: S31,
+      textSecondary: '#c4a882ff',
       textSuccess: '#a8d43aff',
       textTeal: '#6ccaaaff',
       textWarning: '#ffd960ff',
@@ -1332,7 +1332,7 @@ export const chocolateTheme: ThemeDefinition = {
       iconPrimary: '#4a3520ff',
       iconPurple: '#6b4a8cff',
       iconRed: '#fd0000ff',
-      iconSecondary: S37,
+      iconSecondary: '#894d0eff',
       iconSuccess: '#526f00ff',
       iconTeal: '#2e6b5aff',
       iconWarning: '#7a5500ff',
@@ -1390,7 +1390,7 @@ export const chocolateTheme: ThemeDefinition = {
       textPrimary: '#4a3520ff',
       textPurple: '#553a70ff',
       textRed: '#a80000ff',
-      textSecondary: S37,
+      textSecondary: '#894d0eff',
       textSuccess: '#526f00ff',
       textTeal: '#245546ff',
       textWarning: '#7a5500ff',

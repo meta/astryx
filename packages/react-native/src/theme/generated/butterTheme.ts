@@ -2910,10 +2910,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: S44,
+          backgroundColor: '#4d82ffff',
         },
         text: {
-          color: S45,
+          color: '#1d1c11ff',
         },
         when: {
           variant: 'info',
@@ -2921,10 +2921,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: S32,
+          backgroundColor: '#fdee8cff',
         },
         text: {
-          color: S37,
+          color: '#194ce8ff',
         },
         when: {
           variant: 'neutral',
@@ -2932,10 +2932,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: S48,
+          backgroundColor: '#7bbf7aff',
         },
         text: {
-          color: S45,
+          color: '#1d1c11ff',
         },
         when: {
           variant: 'success',
@@ -2943,10 +2943,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: S50,
+          backgroundColor: '#dfcf5bff',
         },
         text: {
-          color: S45,
+          color: '#1d1c11ff',
         },
         when: {
           variant: 'warning',
@@ -2954,10 +2954,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: S52,
+          backgroundColor: '#e56241ff',
         },
         text: {
-          color: S45,
+          color: '#1d1c11ff',
         },
         when: {
           variant: 'error',
@@ -2967,10 +2967,10 @@ export const butterTheme: ThemeDefinition = {
     Banner: [
       {
         root: {
-          backgroundColor: S44,
+          backgroundColor: '#4d82ffff',
         },
         text: {
-          color: S45,
+          color: '#1d1c11ff',
         },
         when: {
           status: 'info',
@@ -2978,10 +2978,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: S48,
+          backgroundColor: '#7bbf7aff',
         },
         text: {
-          color: S45,
+          color: '#1d1c11ff',
         },
         when: {
           status: 'success',
@@ -2989,10 +2989,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: S50,
+          backgroundColor: '#dfcf5bff',
         },
         text: {
-          color: S45,
+          color: '#1d1c11ff',
         },
         when: {
           status: 'warning',
@@ -3000,10 +3000,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: S52,
+          backgroundColor: '#e56241ff',
         },
         text: {
-          color: S45,
+          color: '#1d1c11ff',
         },
         when: {
           status: 'error',
@@ -3021,16 +3021,16 @@ export const butterTheme: ThemeDefinition = {
         root: {
           backgroundColor: 'transparent',
           borderColor: {
-            dark: S32,
-            light: S33,
+            dark: '#fdee8cff',
+            light: '#225bffff',
           },
           borderStyle: 'solid',
           borderWidth: 1.5,
         },
         text: {
           color: {
-            dark: S32,
-            light: S33,
+            dark: '#fdee8cff',
+            light: '#225bffff',
           },
         },
         when: {
@@ -3040,8 +3040,8 @@ export const butterTheme: ThemeDefinition = {
       {
         text: {
           color: {
-            dark: S32,
-            light: S33,
+            dark: '#fdee8cff',
+            light: '#225bffff',
           },
         },
         when: {
@@ -3076,8 +3076,8 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         scope: {
-          'color.textPrimary': S45,
-          'color.textSecondary': S60,
+          'color.textPrimary': '#1d1c11ff',
+          'color.textSecondary': '#605f52ff',
         },
         when: {
           variant: 'info',
@@ -3085,8 +3085,8 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         scope: {
-          'color.textPrimary': S45,
-          'color.textSecondary': S60,
+          'color.textPrimary': '#1d1c11ff',
+          'color.textSecondary': '#605f52ff',
         },
         when: {
           variant: 'success',
@@ -3094,8 +3094,8 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         scope: {
-          'color.textPrimary': S45,
-          'color.textSecondary': S60,
+          'color.textPrimary': '#1d1c11ff',
+          'color.textSecondary': '#605f52ff',
         },
         when: {
           variant: 'warning',
@@ -3103,8 +3103,8 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         scope: {
-          'color.textPrimary': S45,
-          'color.textSecondary': S60,
+          'color.textPrimary': '#1d1c11ff',
+          'color.textSecondary': '#605f52ff',
         },
         when: {
           variant: 'error',
@@ -3112,8 +3112,8 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         scope: {
-          'color.textPrimary': S45,
-          'color.textSecondary': S60,
+          'color.textPrimary': '#1d1c11ff',
+          'color.textSecondary': '#605f52ff',
         },
         when: {
           variant: 'blue',
@@ -3121,8 +3121,8 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         scope: {
-          'color.textPrimary': S45,
-          'color.textSecondary': S60,
+          'color.textPrimary': '#1d1c11ff',
+          'color.textSecondary': '#605f52ff',
         },
         when: {
           variant: 'cyan',
@@ -3130,8 +3130,8 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         scope: {
-          'color.textPrimary': S45,
-          'color.textSecondary': S60,
+          'color.textPrimary': '#1d1c11ff',
+          'color.textSecondary': '#605f52ff',
         },
         when: {
           variant: 'gray',
@@ -3139,8 +3139,8 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         scope: {
-          'color.textPrimary': S45,
-          'color.textSecondary': S60,
+          'color.textPrimary': '#1d1c11ff',
+          'color.textSecondary': '#605f52ff',
         },
         when: {
           variant: 'green',
@@ -3148,8 +3148,8 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         scope: {
-          'color.textPrimary': S45,
-          'color.textSecondary': S60,
+          'color.textPrimary': '#1d1c11ff',
+          'color.textSecondary': '#605f52ff',
         },
         when: {
           variant: 'orange',
@@ -3157,8 +3157,8 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         scope: {
-          'color.textPrimary': S45,
-          'color.textSecondary': S60,
+          'color.textPrimary': '#1d1c11ff',
+          'color.textSecondary': '#605f52ff',
         },
         when: {
           variant: 'pink',
@@ -3166,8 +3166,8 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         scope: {
-          'color.textPrimary': S45,
-          'color.textSecondary': S60,
+          'color.textPrimary': '#1d1c11ff',
+          'color.textSecondary': '#605f52ff',
         },
         when: {
           variant: 'purple',
@@ -3175,8 +3175,8 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         scope: {
-          'color.textPrimary': S45,
-          'color.textSecondary': S60,
+          'color.textPrimary': '#1d1c11ff',
+          'color.textSecondary': '#605f52ff',
         },
         when: {
           variant: 'red',
@@ -3184,8 +3184,8 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         scope: {
-          'color.textPrimary': S45,
-          'color.textSecondary': S60,
+          'color.textPrimary': '#1d1c11ff',
+          'color.textSecondary': '#605f52ff',
         },
         when: {
           variant: 'teal',
@@ -3193,8 +3193,8 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         scope: {
-          'color.textPrimary': S45,
-          'color.textSecondary': S60,
+          'color.textPrimary': '#1d1c11ff',
+          'color.textSecondary': '#605f52ff',
         },
         when: {
           variant: 'yellow',
@@ -3203,12 +3203,12 @@ export const butterTheme: ThemeDefinition = {
       {
         scope: {
           'color.textPrimary': {
-            dark: S72,
-            light: S45,
+            dark: '#f3f2e2ff',
+            light: '#1d1c11ff',
           },
           'color.textSecondary': {
-            dark: S73,
-            light: S60,
+            dark: '#adac9eff',
+            light: '#605f52ff',
           },
         },
         when: {
@@ -3218,12 +3218,12 @@ export const butterTheme: ThemeDefinition = {
       {
         scope: {
           'color.textPrimary': {
-            dark: S72,
-            light: S45,
+            dark: '#f3f2e2ff',
+            light: '#1d1c11ff',
           },
           'color.textSecondary': {
-            dark: S73,
-            light: S60,
+            dark: '#adac9eff',
+            light: '#605f52ff',
           },
         },
         when: {
@@ -3236,16 +3236,16 @@ export const butterTheme: ThemeDefinition = {
         root: {
           backgroundColor: 'transparent',
           borderColor: {
-            dark: S32,
-            light: S33,
+            dark: '#fdee8cff',
+            light: '#225bffff',
           },
           borderStyle: 'solid',
           borderWidth: 1.5,
         },
         text: {
           color: {
-            dark: S32,
-            light: S33,
+            dark: '#fdee8cff',
+            light: '#225bffff',
           },
         },
         when: {
@@ -3265,14 +3265,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         root: {
           borderColor: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         when: {
@@ -3282,14 +3282,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         root: {
           borderColor: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         when: {
@@ -3298,10 +3298,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         icon: {
-          color: S52,
+          color: '#e56241ff',
         },
         root: {
-          borderColor: S52,
+          borderColor: '#e56241ff',
         },
         when: {
           status: 'error',
@@ -3311,10 +3311,10 @@ export const butterTheme: ThemeDefinition = {
     FieldStatus: [
       {
         root: {
-          backgroundColor: S48,
+          backgroundColor: '#7bbf7aff',
         },
         text: {
-          color: S45,
+          color: '#1d1c11ff',
         },
         when: {
           type: 'success',
@@ -3322,10 +3322,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: S50,
+          backgroundColor: '#dfcf5bff',
         },
         text: {
-          color: S45,
+          color: '#1d1c11ff',
         },
         when: {
           type: 'warning',
@@ -3333,10 +3333,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: S52,
+          backgroundColor: '#e56241ff',
         },
         text: {
-          color: S45,
+          color: '#1d1c11ff',
         },
         when: {
           type: 'error',
@@ -3355,14 +3355,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         root: {
           borderColor: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         when: {
@@ -3372,14 +3372,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         root: {
           borderColor: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         when: {
@@ -3388,10 +3388,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         icon: {
-          color: S52,
+          color: '#e56241ff',
         },
         root: {
-          borderColor: S52,
+          borderColor: '#e56241ff',
         },
         when: {
           status: 'error',
@@ -3401,16 +3401,16 @@ export const butterTheme: ThemeDefinition = {
         root: {
           backgroundColor: 'transparent',
           borderColor: {
-            dark: S32,
-            light: S33,
+            dark: '#fdee8cff',
+            light: '#225bffff',
           },
           borderStyle: 'solid',
           borderWidth: 1.5,
         },
         text: {
           color: {
-            dark: S32,
-            light: S33,
+            dark: '#fdee8cff',
+            light: '#225bffff',
           },
         },
         when: {
@@ -3431,14 +3431,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         root: {
           borderColor: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         when: {
@@ -3448,14 +3448,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         root: {
           borderColor: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         when: {
@@ -3464,10 +3464,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         icon: {
-          color: S52,
+          color: '#e56241ff',
         },
         root: {
-          borderColor: S52,
+          borderColor: '#e56241ff',
         },
         when: {
           status: 'error',
@@ -3560,14 +3560,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         root: {
           borderColor: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         when: {
@@ -3577,14 +3577,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         root: {
           borderColor: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         when: {
@@ -3593,10 +3593,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         icon: {
-          color: S52,
+          color: '#e56241ff',
         },
         root: {
-          borderColor: S52,
+          borderColor: '#e56241ff',
         },
         when: {
           status: 'error',
@@ -3606,16 +3606,16 @@ export const butterTheme: ThemeDefinition = {
         root: {
           backgroundColor: 'transparent',
           borderColor: {
-            dark: S32,
-            light: S33,
+            dark: '#fdee8cff',
+            light: '#225bffff',
           },
           borderStyle: 'solid',
           borderWidth: 1.5,
         },
         text: {
           color: {
-            dark: S32,
-            light: S33,
+            dark: '#fdee8cff',
+            light: '#225bffff',
           },
         },
         when: {
@@ -3677,14 +3677,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         root: {
           borderColor: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         when: {
@@ -3694,14 +3694,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         root: {
           borderColor: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         when: {
@@ -3710,10 +3710,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         icon: {
-          color: S52,
+          color: '#e56241ff',
         },
         root: {
-          borderColor: S52,
+          borderColor: '#e56241ff',
         },
         when: {
           status: 'error',
@@ -3732,14 +3732,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         root: {
           borderColor: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         when: {
@@ -3749,14 +3749,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         root: {
           borderColor: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         when: {
@@ -3765,10 +3765,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         icon: {
-          color: S52,
+          color: '#e56241ff',
         },
         root: {
-          borderColor: S52,
+          borderColor: '#e56241ff',
         },
         when: {
           status: 'error',
@@ -3787,14 +3787,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         root: {
           borderColor: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         when: {
@@ -3804,14 +3804,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         root: {
           borderColor: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         when: {
@@ -3820,10 +3820,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         icon: {
-          color: S52,
+          color: '#e56241ff',
         },
         root: {
-          borderColor: S52,
+          borderColor: '#e56241ff',
         },
         when: {
           status: 'error',
@@ -3842,14 +3842,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         root: {
           borderColor: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         when: {
@@ -3859,14 +3859,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         root: {
           borderColor: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         when: {
@@ -3875,10 +3875,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         icon: {
-          color: S52,
+          color: '#e56241ff',
         },
         root: {
-          borderColor: S52,
+          borderColor: '#e56241ff',
         },
         when: {
           status: 'error',
@@ -3889,8 +3889,8 @@ export const butterTheme: ThemeDefinition = {
       {
         text: {
           color: {
-            dark: S32,
-            light: S33,
+            dark: '#fdee8cff',
+            light: '#225bffff',
           },
         },
         when: {},
@@ -3901,7 +3901,7 @@ export const butterTheme: ThemeDefinition = {
         text: {
           color: {
             dark: '#fdee8ccc',
-            light: S33,
+            light: '#225bffff',
           },
         },
         when: {},
@@ -3912,8 +3912,8 @@ export const butterTheme: ThemeDefinition = {
         },
         text: {
           color: {
-            dark: S32,
-            light: S37,
+            dark: '#fdee8cff',
+            light: '#194ce8ff',
           },
         },
         when: {
@@ -3942,14 +3942,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         root: {
           borderColor: {
-            dark: S48,
-            light: S81,
+            dark: '#7bbf7aff',
+            light: '#4a984aff',
           },
         },
         when: {
@@ -3959,14 +3959,14 @@ export const butterTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         root: {
           borderColor: {
-            dark: S50,
-            light: S84,
+            dark: '#dfcf5bff',
+            light: '#958500ff',
           },
         },
         when: {
@@ -3975,10 +3975,10 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         icon: {
-          color: S52,
+          color: '#e56241ff',
         },
         root: {
-          borderColor: S52,
+          borderColor: '#e56241ff',
         },
         when: {
           status: 'error',
@@ -3988,7 +3988,7 @@ export const butterTheme: ThemeDefinition = {
   },
   dark: {
     color: {
-      accent: S32,
+      accent: '#fdee8cff',
       accentMuted: '#fdee8c40',
       backgroundBlue: '#dbe1ffff',
       backgroundBody: '#261a13ff',
@@ -4082,20 +4082,20 @@ export const butterTheme: ThemeDefinition = {
       dataYellow5: '#8a5001ff',
       error: '#ffc5b5ff',
       errorMuted: '#ffc5b540',
-      iconAccent: S32,
+      iconAccent: '#fdee8cff',
       iconBlue: '#203a6cff',
       iconCyan: '#004649ff',
-      iconDisabled: S60,
+      iconDisabled: '#605f52ff',
       iconError: '#ffb09bff',
       iconGray: '#4a4732ff',
       iconGreen: '#063c0aff',
       iconInfo: '#81a9ffff',
       iconOrange: '#622e00ff',
       iconPink: '#6c0a68ff',
-      iconPrimary: S72,
+      iconPrimary: '#f3f2e2ff',
       iconPurple: '#52237bff',
       iconRed: '#6f1400ff',
-      iconSecondary: S73,
+      iconSecondary: '#adac9eff',
       iconSuccess: '#a8d4a6ff',
       iconTeal: '#00482dff',
       iconWarning: '#eedf75ff',
@@ -4103,13 +4103,13 @@ export const butterTheme: ThemeDefinition = {
       info: '#81a9ffff',
       infoMuted: '#dbe1ffff',
       neutral: '#f3f2e21a',
-      onAccent: S45,
+      onAccent: '#1d1c11ff',
       onDark: '#ffffffff',
       onError: '#4c0700ff',
       onErrorMuted: '#ffd9cfff',
-      onInfo: S45,
+      onInfo: '#1d1c11ff',
       onInfoMuted: '#203a6cff',
-      onLight: S45,
+      onLight: '#1d1c11ff',
       onSuccess: '#013004ff',
       onSuccessMuted: '#a8d4a6ff',
       onWarning: '#2c2600ff',
@@ -4122,38 +4122,38 @@ export const butterTheme: ThemeDefinition = {
       success: '#83bc82ff',
       successMuted: '#83bc8240',
       syntaxAdded: '#83bc8210',
-      syntaxAddedMarker: S73,
+      syntaxAddedMarker: '#adac9eff',
       syntaxAttribute: '#bcae4eff',
       syntaxBackground: '#131107ff',
-      syntaxComment: S73,
+      syntaxComment: '#adac9eff',
       syntaxConstant: '#f2bd81ff',
       syntaxDiffHeader: '#00000000',
       syntaxFunction: '#bdc5ebff',
       syntaxKeyword: '#ddb9f6ff',
       syntaxNumber: '#f2bd81ff',
-      syntaxOperator: S73,
+      syntaxOperator: '#adac9eff',
       syntaxProperty: '#94d3bbff',
-      syntaxPunctuation: S73,
+      syntaxPunctuation: '#adac9eff',
       syntaxRemoved: '#ffc5b510',
-      syntaxRemovedMarker: S73,
+      syntaxRemovedMarker: '#adac9eff',
       syntaxString: '#a8d4a6ff',
       syntaxTag: '#ffb09bff',
       syntaxType: '#ddb9f6ff',
-      syntaxVariable: S73,
-      textAccent: S32,
+      syntaxVariable: '#adac9eff',
+      textAccent: '#fdee8cff',
       textBlue: '#203a6cff',
       textCyan: '#004649ff',
-      textDisabled: S60,
+      textDisabled: '#605f52ff',
       textError: '#ffb09bff',
       textGray: '#4a4732ff',
       textGreen: '#063c0aff',
       textInfo: '#81a9ffff',
       textOrange: '#622e00ff',
       textPink: '#6c0a68ff',
-      textPrimary: S72,
+      textPrimary: '#f3f2e2ff',
       textPurple: '#52237bff',
       textRed: '#6f1400ff',
-      textSecondary: S73,
+      textSecondary: '#adac9eff',
       textSuccess: '#a8d4a6ff',
       textTeal: '#00482dff',
       textWarning: '#eedf75ff',
@@ -4164,7 +4164,7 @@ export const butterTheme: ThemeDefinition = {
       warningMuted: '#cdbe5940',
     },
     focus: {
-      outlineColor: S32,
+      outlineColor: '#fdee8cff',
       outlineOffset: 3,
       outlineWidth: 2,
     },
@@ -4431,7 +4431,7 @@ export const butterTheme: ThemeDefinition = {
   },
   light: {
     color: {
-      accent: S33,
+      accent: '#225bffff',
       accentMuted: '#225bff33',
       backgroundBlue: '#dbe1ffff',
       backgroundBody: '#fdfbe4ff',
@@ -4440,8 +4440,8 @@ export const butterTheme: ThemeDefinition = {
       backgroundErrorInverted: '#aa071eff',
       backgroundGray: '#f0edd4ff',
       backgroundGreen: '#caeec8ff',
-      backgroundInverted: S45,
-      backgroundMuted: S72,
+      backgroundInverted: '#1d1c11ff',
+      backgroundMuted: '#f3f2e2ff',
       backgroundOrange: '#ffdcb6ff',
       backgroundPink: '#ffd5fbff',
       backgroundPopover: '#ffffffff',
@@ -4458,7 +4458,7 @@ export const butterTheme: ThemeDefinition = {
       borderError: '#6f1400ff',
       borderGray: '#d6d3b8ff',
       borderGreen: '#a2d7a0ff',
-      borderInfo: S33,
+      borderInfo: '#225bffff',
       borderOrange: '#f2bd81ff',
       borderPink: '#f0b3e8ff',
       borderPurple: '#ddb9f6ff',
@@ -4525,25 +4525,25 @@ export const butterTheme: ThemeDefinition = {
       dataYellow5: '#8a5001ff',
       error: '#821b00ff',
       errorMuted: '#821b0033',
-      iconAccent: S33,
+      iconAccent: '#225bffff',
       iconBlue: '#203a6cff',
       iconCyan: '#004649ff',
-      iconDisabled: S73,
+      iconDisabled: '#adac9eff',
       iconError: '#6f1400ff',
       iconGray: '#4a4732ff',
       iconGreen: '#004a05ff',
-      iconInfo: S33,
+      iconInfo: '#225bffff',
       iconOrange: '#622e00ff',
       iconPink: '#6c0a68ff',
-      iconPrimary: S45,
+      iconPrimary: '#1d1c11ff',
       iconPurple: '#52237bff',
       iconRed: '#6f1400ff',
-      iconSecondary: S60,
+      iconSecondary: '#605f52ff',
       iconSuccess: '#004a05ff',
       iconTeal: '#00482dff',
       iconWarning: '#443c00ff',
       iconYellow: '#443c00ff',
-      info: S33,
+      info: '#225bffff',
       infoMuted: '#dbe1ffff',
       neutral: '#1d1c110f',
       onAccent: '#ffffffff',
@@ -4552,7 +4552,7 @@ export const butterTheme: ThemeDefinition = {
       onErrorMuted: '#6f1400ff',
       onInfo: '#ffffffff',
       onInfoMuted: '#203a6cff',
-      onLight: S45,
+      onLight: '#1d1c11ff',
       onSuccess: '#b6e3b4ff',
       onSuccessMuted: '#004a05ff',
       onWarning: '#fff7c0ff',
@@ -4565,38 +4565,38 @@ export const butterTheme: ThemeDefinition = {
       success: '#004a05ff',
       successMuted: '#004a0533',
       syntaxAdded: '#004a050d',
-      syntaxAddedMarker: S60,
+      syntaxAddedMarker: '#605f52ff',
       syntaxAttribute: '#443c00ff',
       syntaxBackground: '#fdfbe4ff',
-      syntaxComment: S60,
+      syntaxComment: '#605f52ff',
       syntaxConstant: '#622e00ff',
       syntaxDiffHeader: '#00000000',
       syntaxFunction: '#203a6cff',
       syntaxKeyword: '#52237bff',
       syntaxNumber: '#622e00ff',
-      syntaxOperator: S60,
+      syntaxOperator: '#605f52ff',
       syntaxProperty: '#00482dff',
-      syntaxPunctuation: S60,
+      syntaxPunctuation: '#605f52ff',
       syntaxRemoved: '#821b000d',
-      syntaxRemovedMarker: S60,
+      syntaxRemovedMarker: '#605f52ff',
       syntaxString: '#004a05ff',
       syntaxTag: '#6f1400ff',
       syntaxType: '#52237bff',
-      syntaxVariable: S60,
-      textAccent: S33,
+      syntaxVariable: '#605f52ff',
+      textAccent: '#225bffff',
       textBlue: '#203a6cff',
       textCyan: '#004649ff',
-      textDisabled: S73,
+      textDisabled: '#adac9eff',
       textError: '#6f1400ff',
       textGray: '#4a4732ff',
       textGreen: '#004a05ff',
-      textInfo: S33,
+      textInfo: '#225bffff',
       textOrange: '#622e00ff',
       textPink: '#6c0a68ff',
-      textPrimary: S45,
+      textPrimary: '#1d1c11ff',
       textPurple: '#52237bff',
       textRed: '#6f1400ff',
-      textSecondary: S60,
+      textSecondary: '#605f52ff',
       textSuccess: '#004a05ff',
       textTeal: '#00482dff',
       textWarning: '#443c00ff',
@@ -4607,7 +4607,7 @@ export const butterTheme: ThemeDefinition = {
       warningMuted: '#51470033',
     },
     focus: {
-      outlineColor: S33,
+      outlineColor: '#225bffff',
       outlineOffset: 3,
       outlineWidth: 2,
     },
@@ -4886,9 +4886,9 @@ export const butterTheme: ThemeDefinition = {
   },
   onLight: {
     color: {
-      accent: S45,
-      iconPrimary: S45,
-      textPrimary: S45,
+      accent: '#1d1c11ff',
+      iconPrimary: '#1d1c11ff',
+      textPrimary: '#1d1c11ff',
     },
   },
 };

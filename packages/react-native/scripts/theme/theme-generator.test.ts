@@ -133,7 +133,7 @@ describe('theme generator', () => {
     );
   });
 
-  it('every generated theme writes each repeated component-report string once', () => {
+  it('every generated theme writes each repeated component-report string once, and its constants only in the report', () => {
     const dir = path.join(packageRoot, 'src/theme/generated');
     for (const file of fs
       .readdirSync(dir)
@@ -145,25 +145,41 @@ describe('theme generator', () => {
         true,
       );
       const seen = new Map<string, number>();
-      const count = (node: ts.Node): void => {
-        if (ts.isStringLiteral(node) && node.text.length >= 4) {
-          seen.set(node.text, (seen.get(node.text) ?? 0) + 1);
+      const count = (item: ts.Node): void => {
+        if (ts.isStringLiteral(item) && item.text.length >= 4) {
+          seen.set(item.text, (seen.get(item.text) ?? 0) + 1);
         }
-        ts.forEachChild(node, count);
+        ts.forEachChild(item, count);
       };
-      const visit = (node: ts.Node): void => {
+      // A report constant used outside the report: a token or component value no longer written out.
+      const outside: string[] = [];
+      const visit = (item: ts.Node): void => {
         if (
-          ts.isPropertyAssignment(node) &&
-          node.name.getText(source) === 'componentReport'
+          ts.isPropertyAssignment(item) &&
+          item.name.getText(source) === 'componentReport'
         ) {
-          count(node.initializer);
+          count(item.initializer);
           return;
         }
-        ts.forEachChild(node, visit);
+        if (
+          ts.isIdentifier(item) &&
+          /^S\d+$/.test(item.text) &&
+          !(ts.isVariableDeclaration(item.parent) && item.parent.name === item)
+        ) {
+          const {line} = source.getLineAndCharacterOfPosition(
+            item.getStart(source),
+          );
+          outside.push(`${item.text} at line ${line + 1}`);
+        }
+        ts.forEachChild(item, visit);
       };
       visit(source);
       const repeated = [...seen].filter(([, n]) => n > 1).map(([text]) => text);
-      expect({file, repeated}).toEqual({file, repeated: []});
+      expect({file, repeated, outside}).toEqual({
+        file,
+        repeated: [],
+        outside: [],
+      });
     }
   });
 

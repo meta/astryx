@@ -1370,7 +1370,7 @@ export const stoneTheme: ThemeDefinition = {
         scope: {
           'color.textSecondary': {
             dark: '#c6c6cfff',
-            light: S56,
+            light: '#525259ff',
           },
         },
         when: {
@@ -1380,8 +1380,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S57,
-            light: S56,
+            dark: '#f0f0f9ff',
+            light: '#525259ff',
           },
         },
         when: {
@@ -1391,8 +1391,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S57,
-            light: S56,
+            dark: '#f0f0f9ff',
+            light: '#525259ff',
           },
         },
         when: {
@@ -1402,8 +1402,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S57,
-            light: S56,
+            dark: '#f0f0f9ff',
+            light: '#525259ff',
           },
         },
         when: {
@@ -1413,8 +1413,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S57,
-            light: S56,
+            dark: '#f0f0f9ff',
+            light: '#525259ff',
           },
         },
         when: {
@@ -1424,8 +1424,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S58,
-            light: S56,
+            dark: '#e2e2e8ff',
+            light: '#525259ff',
           },
         },
         when: {
@@ -1435,8 +1435,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S58,
-            light: S56,
+            dark: '#e2e2e8ff',
+            light: '#525259ff',
           },
         },
         when: {
@@ -1446,8 +1446,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S57,
-            light: S56,
+            dark: '#f0f0f9ff',
+            light: '#525259ff',
           },
         },
         when: {
@@ -1457,8 +1457,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S58,
-            light: S56,
+            dark: '#e2e2e8ff',
+            light: '#525259ff',
           },
         },
         when: {
@@ -1468,8 +1468,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S57,
-            light: S56,
+            dark: '#f0f0f9ff',
+            light: '#525259ff',
           },
         },
         when: {
@@ -1479,8 +1479,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S57,
-            light: S56,
+            dark: '#f0f0f9ff',
+            light: '#525259ff',
           },
         },
         when: {
@@ -1505,14 +1505,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         root: {
           borderColor: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         when: {
@@ -1522,14 +1522,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         root: {
           borderColor: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         when: {
@@ -1539,14 +1539,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         root: {
           borderColor: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         when: {
@@ -1593,14 +1593,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         root: {
           borderColor: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         when: {
@@ -1610,14 +1610,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         root: {
           borderColor: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         when: {
@@ -1627,14 +1627,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         root: {
           borderColor: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         when: {
@@ -1658,14 +1658,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         root: {
           borderColor: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         when: {
@@ -1675,14 +1675,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         root: {
           borderColor: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         when: {
@@ -1692,14 +1692,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         root: {
           borderColor: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         when: {
@@ -1793,14 +1793,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         root: {
           borderColor: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         when: {
@@ -1810,14 +1810,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         root: {
           borderColor: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         when: {
@@ -1827,14 +1827,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         root: {
           borderColor: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         when: {
@@ -1866,14 +1866,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         root: {
           borderColor: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         when: {
@@ -1883,14 +1883,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         root: {
           borderColor: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         when: {
@@ -1900,14 +1900,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         root: {
           borderColor: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         when: {
@@ -1919,14 +1919,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         root: {
           borderColor: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         when: {
@@ -1936,14 +1936,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         root: {
           borderColor: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         when: {
@@ -1953,14 +1953,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         root: {
           borderColor: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         when: {
@@ -1972,14 +1972,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         root: {
           borderColor: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         when: {
@@ -1989,14 +1989,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         root: {
           borderColor: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         when: {
@@ -2006,14 +2006,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         root: {
           borderColor: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         when: {
@@ -2025,14 +2025,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         root: {
           borderColor: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         when: {
@@ -2042,14 +2042,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         root: {
           borderColor: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         when: {
@@ -2059,14 +2059,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         root: {
           borderColor: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         when: {
@@ -2078,14 +2078,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         root: {
           borderColor: {
-            dark: S33,
-            light: S34,
+            dark: '#90ba8aff',
+            light: '#609757ff',
           },
         },
         when: {
@@ -2095,14 +2095,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         root: {
           borderColor: {
-            dark: S38,
-            light: S39,
+            dark: '#c2af6eff',
+            light: '#a08c36ff',
           },
         },
         when: {
@@ -2112,14 +2112,14 @@ export const stoneTheme: ThemeDefinition = {
       {
         icon: {
           color: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         root: {
           borderColor: {
-            dark: S43,
-            light: S44,
+            dark: '#c6a29cff',
+            light: '#a98984ff',
           },
         },
         when: {
@@ -2130,7 +2130,7 @@ export const stoneTheme: ThemeDefinition = {
   },
   dark: {
     color: {
-      accent: S57,
+      accent: '#f0f0f9ff',
       accentMuted: '#f0f0f920',
       backgroundBlue: '#445469ff',
       backgroundBody: '#101018ff',
@@ -2139,7 +2139,7 @@ export const stoneTheme: ThemeDefinition = {
       backgroundErrorInverted: '#e3193bff',
       backgroundGray: '#525159ff',
       backgroundGreen: '#3e5d38ff',
-      backgroundInverted: S57,
+      backgroundInverted: '#f0f0f9ff',
       backgroundMuted: '#3a3a42ff',
       backgroundOrange: '#684c34ff',
       backgroundPink: '#624a59ff',
@@ -2224,17 +2224,17 @@ export const stoneTheme: ThemeDefinition = {
       dataYellow5: '#8a5001ff',
       error: '#e0bdb8ff',
       errorMuted: '#e0bdb8ff',
-      iconAccent: S57,
+      iconAccent: '#f0f0f9ff',
       iconBlue: '#d5e4f8ff',
       iconCyan: '#cfe8eeff',
       iconDisabled: '#5e5e64ff',
       iconError: '#f7dbd7ff',
-      iconGray: S58,
+      iconGray: '#e2e2e8ff',
       iconGreen: '#d5e9d2ff',
       iconInfo: '#d5e4f8ff',
       iconOrange: '#ffdcbbff',
       iconPink: '#f2dbe8ff',
-      iconPrimary: S57,
+      iconPrimary: '#f0f0f9ff',
       iconPurple: '#e6def3ff',
       iconRed: '#f7dbd7ff',
       iconSecondary: '#9d9ea5ff',
@@ -2265,7 +2265,7 @@ export const stoneTheme: ThemeDefinition = {
       successMuted: '#b3d0afff',
       syntaxAdded: '#b3d0af33',
       syntaxAddedMarker: '#d5e9d2ff',
-      syntaxAttribute: S38,
+      syntaxAttribute: '#c2af6eff',
       syntaxBackground: '#101018ff',
       syntaxComment: '#ababb3ff',
       syntaxConstant: '#c9a382ff',
@@ -2278,21 +2278,21 @@ export const stoneTheme: ThemeDefinition = {
       syntaxPunctuation: '#ababb3ff',
       syntaxRemoved: '#e0bdb833',
       syntaxRemovedMarker: '#f7dbd7ff',
-      syntaxString: S33,
-      syntaxTag: S43,
+      syntaxString: '#90ba8aff',
+      syntaxTag: '#c6a29cff',
       syntaxType: '#b0a5c0ff',
       syntaxVariable: '#ababb3ff',
-      textAccent: S57,
+      textAccent: '#f0f0f9ff',
       textBlue: '#d5e4f8ff',
       textCyan: '#cfe8eeff',
       textDisabled: '#5e5e64ff',
       textError: '#f7dbd7ff',
-      textGray: S58,
+      textGray: '#e2e2e8ff',
       textGreen: '#d5e9d2ff',
       textInfo: '#d5e4f8ff',
       textOrange: '#ffdcbbff',
       textPink: '#f2dbe8ff',
-      textPrimary: S57,
+      textPrimary: '#f0f0f9ff',
       textPurple: '#e6def3ff',
       textRed: '#f7dbd7ff',
       textSecondary: '#ababb3ff',
@@ -2306,7 +2306,7 @@ export const stoneTheme: ThemeDefinition = {
       warningMuted: '#d9c794ff',
     },
     focus: {
-      outlineColor: S57,
+      outlineColor: '#f0f0f9ff',
       outlineOffset: 3,
       outlineWidth: 2,
     },
@@ -2581,10 +2581,10 @@ export const stoneTheme: ThemeDefinition = {
       backgroundCard: '#ffffffff',
       backgroundCyan: '#cbe9f0ff',
       backgroundErrorInverted: '#aa071eff',
-      backgroundGray: S58,
+      backgroundGray: '#e2e2e8ff',
       backgroundGreen: '#d2eccfff',
       backgroundInverted: '#25252aff',
-      backgroundMuted: S58,
+      backgroundMuted: '#e2e2e8ff',
       backgroundOrange: '#ffdcbbff',
       backgroundPink: '#f5d9eaff',
       backgroundPopover: '#ffffffff',
@@ -2593,7 +2593,7 @@ export const stoneTheme: ThemeDefinition = {
       backgroundSurface: '#ffffffff',
       backgroundTeal: '#d4e8e1ff',
       backgroundYellow: '#f4e1b7ff',
-      border: S58,
+      border: '#e2e2e8ff',
       borderBlue: '#c2d6f1ff',
       borderControl: '#848489ff',
       borderCyan: '#badbe4ff',

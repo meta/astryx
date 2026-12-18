@@ -372,9 +372,11 @@ const quote = text => `'${String(text).replace(/\\/g, '\\\\').replace(/'/g, "\\'
 
 /**
  * Deterministic TypeScript literal: object keys sorted, arrays in order, two-space indent. `names` maps a string to the
- * module constant that holds it (`repeatedStrings`); such a string is written as that name.
+ * module constant that holds it (`repeatedStrings`); such a string is written as that name. `namesByKey` (a Map, read on
+ * this object's own keys only) gives one key's value its own `names`, so a theme's report uses its constants and the
+ * rest of the theme stays written out.
  */
-export function serialize(value, indent = '', names = undefined) {
+export function serialize(value, indent = '', names = undefined, namesByKey = undefined) {
   const next = `${indent}  `;
   if (Array.isArray(value)) {
     if (value.every(item => !isPlainObject(item) && !Array.isArray(item))) return `[${value.map(item => serialize(item, '', names)).join(', ')}]`;
@@ -383,7 +385,7 @@ export function serialize(value, indent = '', names = undefined) {
   if (isPlainObject(value)) {
     const keys = Object.keys(value).sort();
     if (!keys.length) return '{}';
-    return `{\n${keys.map(key => `${next}${IDENTIFIER.test(key) ? key : quote(key)}: ${serialize(value[key], next, names)},`).join('\n')}\n${indent}}`;
+    return `{\n${keys.map(key => `${next}${IDENTIFIER.test(key) ? key : quote(key)}: ${serialize(value[key], next, namesByKey?.get(key) ?? names)},`).join('\n')}\n${indent}}`;
   }
   if (typeof value === 'string') return names?.get(value) ?? quote(value);
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
@@ -527,8 +529,9 @@ export const REPEATED_STRING_MIN_LENGTH = 4;
  * The strings `value` holds more than once that are at least REPEATED_STRING_MIN_LENGTH long, each named by the module
  * constant that holds it (`S0`, `S1`, … in the order `serialize` meets them). A theme's component report restates long
  * upstream selectors in many entries (the same selector in an entry's property and its reason, across rules); written
- * once each, they cost a release bundle their bytes once, and the theme object holds the same strings. Only the report
- * is read this way: the tokens and component rules stay written out, as a reader of the generated theme expects.
+ * once each, a theme module carries their bytes once, and the theme object holds the same strings. Only the report is
+ * read and written this way (`emitTheme` hands these names to the report alone): the tokens and component rules stay
+ * written out, as a reader of the generated theme expects.
  */
 export function repeatedStrings(value) {
   const counts = new Map();
@@ -555,7 +558,7 @@ function emitTheme(inputs, entry, value) {
     "import type {ThemeDefinition} from './Tokens';",
     '',
     ...(constants.length ? ["// Strings the theme's component report repeats, each written once (repeatedStrings in the generator).", ...constants, ''] : []),
-    `export const ${entry.exportName}: ThemeDefinition = ${serialize(theme, '', names)};`,
+    `export const ${entry.exportName}: ThemeDefinition = ${serialize(theme, '', undefined, new Map([['componentReport', names]]))};`,
     '',
   ].join('\n');
 }

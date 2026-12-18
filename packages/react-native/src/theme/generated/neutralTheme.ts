@@ -1166,8 +1166,8 @@ export const neutralTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S30,
-            light: S31,
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
           },
         },
         when: {
@@ -1177,8 +1177,8 @@ export const neutralTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S30,
-            light: S31,
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
           },
         },
         when: {
@@ -1188,8 +1188,8 @@ export const neutralTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S30,
-            light: S31,
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
           },
         },
         when: {
@@ -1199,8 +1199,8 @@ export const neutralTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S30,
-            light: S31,
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
           },
         },
         when: {
@@ -1210,8 +1210,8 @@ export const neutralTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S30,
-            light: S31,
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
           },
         },
         when: {
@@ -1221,8 +1221,8 @@ export const neutralTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S30,
-            light: S31,
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
           },
         },
         when: {
@@ -1232,8 +1232,8 @@ export const neutralTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S30,
-            light: S31,
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
           },
         },
         when: {
@@ -1243,8 +1243,8 @@ export const neutralTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S30,
-            light: S31,
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
           },
         },
         when: {
@@ -1254,8 +1254,8 @@ export const neutralTheme: ThemeDefinition = {
       {
         scope: {
           'color.textSecondary': {
-            dark: S30,
-            light: S31,
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
           },
         },
         when: {
@@ -1309,7 +1309,7 @@ export const neutralTheme: ThemeDefinition = {
   dark: {
     color: {
       accent: '#f1f1f1ff',
-      accentMuted: S31,
+      accentMuted: '#474747ff',
       backgroundBlue: '#253c5aff',
       backgroundBody: '#1b1b1bff',
       backgroundCard: '#1b1b1bff',
@@ -1442,20 +1442,20 @@ export const neutralTheme: ThemeDefinition = {
       success: '#64af4cff',
       successMuted: '#90ca903d',
       syntaxAdded: '#90ca900f',
-      syntaxAddedMarker: S30,
+      syntaxAddedMarker: '#b9b9b9ff',
       syntaxAttribute: '#eec448ff',
       syntaxBackground: '#111111ff',
-      syntaxComment: S30,
+      syntaxComment: '#b9b9b9ff',
       syntaxConstant: '#ffb37eff',
       syntaxDiffHeader: '#00000000',
       syntaxFunction: '#a1caffff',
       syntaxKeyword: '#efa8ffff',
       syntaxNumber: '#ffb37eff',
-      syntaxOperator: S30,
+      syntaxOperator: '#b9b9b9ff',
       syntaxProperty: '#90d7c8ff',
-      syntaxPunctuation: S30,
+      syntaxPunctuation: '#b9b9b9ff',
       syntaxRemoved: '#ff98900f',
-      syntaxRemovedMarker: S30,
+      syntaxRemovedMarker: '#b9b9b9ff',
       syntaxString: '#a4d6a3ff',
       syntaxTag: '#ffaea7ff',
       syntaxType: '#efa8ffff',
@@ -1882,7 +1882,7 @@ export const neutralTheme: ThemeDefinition = {
       iconCyan: '#004351ff',
       iconDisabled: '#919191ff',
       iconError: '#c0262cff',
-      iconGray: S31,
+      iconGray: '#474747ff',
       iconGreen: '#00490bff',
       iconInfo: '#0067ceff',
       iconOrange: '#622700ff',
@@ -1948,7 +1948,7 @@ export const neutralTheme: ThemeDefinition = {
       textPrimary: '#000000ff',
       textPurple: '#5c0e6cff',
       textRed: '#76000cff',
-      textSecondary: S31,
+      textSecondary: '#474747ff',
       textSuccess: '#2f7d33ff',
       textTeal: '#00463dff',
       textWarning: '#836700ff',
