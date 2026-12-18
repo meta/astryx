@@ -4,7 +4,7 @@
  * @file BaseTypeahead.test.tsx
  * @input BaseTypeahead and composed public props with synchronous and deferred SearchSources
  * @output Combobox contracts, including source refresh, empty-to-pending red/green coverage,
- *   and pending work that settles after a dismissal
+ *   pending work after dismissal, and field-owned pointer shows
  * @position Colocated verification for BaseTypeahead
  */
 
@@ -27,6 +27,7 @@ import {
   within,
 } from '@testing-library/react';
 import {StrictMode, createRef} from 'react';
+import {createRoot} from 'react-dom/client';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {BaseTypeahead, type BaseTypeaheadHandle} from './BaseTypeahead';
@@ -1079,6 +1080,254 @@ describe('BaseTypeahead', () => {
           }
         },
       );
+    });
+  });
+});
+
+describe('BaseTypeahead deferred pointer show', () => {
+  const source: SearchSource<SearchableItem> = {
+    search: () => [resultItem],
+    bootstrap: () => [resultItem],
+  };
+  const field = (extra: Partial<Parameters<typeof BaseTypeahead>[0]> = {}) => (
+    <>
+      <BaseTypeahead
+        searchSource={source}
+        value={null}
+        onChange={() => {}}
+        hasEntriesOnFocus
+        aria-label="Framework"
+        {...extra}
+      />
+      <button type="button">Elsewhere</button>
+    </>
+  );
+
+  it('reopens on the first click when React owns the document root', async () => {
+    const isolatedDocument =
+      document.implementation.createHTMLDocument('BaseTypeahead');
+    const root = createRoot(isolatedDocument);
+    try {
+      await act(async () => {
+        root.render(
+          <html lang="en">
+            <head />
+            <body>{field()}</body>
+          </html>,
+        );
+      });
+      const input = within(isolatedDocument.body).getByRole('combobox', {
+        hidden: true,
+      });
+      // A windowless document has no native focus model.
+      Object.defineProperty(isolatedDocument, 'activeElement', {
+        get: () => input,
+      });
+      act(() => {
+        input.dispatchEvent(new FocusEvent('focusin', {bubbles: true}));
+      });
+      await waitFor(() =>
+        expect(input.getAttribute('aria-expanded')).toBe('true'),
+      );
+      act(() => {
+        input.dispatchEvent(
+          new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}),
+        );
+      });
+      expect(input.getAttribute('aria-expanded')).toBe('false');
+      expect(isolatedDocument.activeElement).toBe(input);
+
+      act(() => {
+        input.dispatchEvent(new MouseEvent('pointerdown', {bubbles: true}));
+        input.dispatchEvent(new MouseEvent('pointerup', {bubbles: true}));
+        input.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+      });
+
+      await waitFor(() =>
+        expect(input.getAttribute('aria-expanded')).toBe('true'),
+      );
+    } finally {
+      act(() => root.unmount());
+    }
+  });
+
+  it('opens immediately from the keyboard after a press without a click', () => {
+    render(field());
+    const input = screen.getByRole('combobox');
+    fireEvent.pointerDown(input);
+    fireEvent.keyDown(input, {key: 'ArrowDown'});
+
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  describe('pending frame ownership', () => {
+    const frames = new Map<number, FrameRequestCallback>();
+    let nextFrame = 0;
+
+    beforeEach(() => {
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+        frames.set(++nextFrame, callback);
+        return nextFrame;
+      });
+      vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(id => {
+        frames.delete(id);
+      });
+    });
+    afterEach(() => {
+      frames.clear();
+      vi.restoreAllMocks();
+    });
+
+    function flushFrames() {
+      const pending = [...frames.values()];
+      frames.clear();
+      act(() => pending.forEach(callback => callback(performance.now())));
+    }
+
+    it('replaces the pending show on a second press in the same frame', () => {
+      const onOpenChange = vi.fn();
+      render(field({onOpenChange}));
+      const input = screen.getByRole('combobox');
+      fireEvent.pointerDown(input);
+      act(() => input.focus());
+      fireEvent.click(input);
+      expect(frames.size).toBe(1);
+      const firstFrame = [...frames.keys()][0];
+
+      fireEvent.pointerDown(input);
+      fireEvent.click(input);
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(frames.has(firstFrame)).toBe(false);
+      expect(frames.size).toBe(1);
+
+      flushFrames();
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true);
+    });
+
+    it('reloads an open list after a pointer press and source replacement', async () => {
+      const renderChoices = (key: string, searchSource = source) => (
+        <CommittedChoicesKeyContext
+          value={{key, ids: new Set(), isAtLimit: false}}>
+          {field({searchSource})}
+        </CommittedChoicesKeyContext>
+      );
+      const updatedSource = {
+        search: () => [],
+        bootstrap: vi.fn(() => [{id: 'updated', label: 'Updated'}]),
+      };
+      const view = render(renderChoices('initial'));
+      const input = screen.getByRole('combobox');
+      act(() => input.focus());
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.pointerDown(input);
+      view.rerender(renderChoices('reload'));
+      await act(async () => {});
+      fireEvent.click(input);
+
+      view.rerender(renderChoices('reload', updatedSource));
+      flushFrames();
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+
+      view.rerender(renderChoices('after', updatedSource));
+      await act(async () => {});
+      expect(screen.getByText('Updated')).toBeInTheDocument();
+      expect(updatedSource.bootstrap).toHaveBeenCalledOnce();
+    });
+
+    it('drops a deferred show from a replaced source', () => {
+      const onOpenChange = vi.fn();
+      const view = render(field({onOpenChange}));
+      const input = screen.getByRole('combobox');
+      fireEvent.pointerDown(input);
+      act(() => input.focus());
+      fireEvent.click(input);
+
+      view.rerender(field({onOpenChange, searchSource: emptySource}));
+      flushFrames();
+
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
+    it('reloads committed choices before a deferred show', async () => {
+      const renderChoices = (key: string, searchSource = source) => (
+        <CommittedChoicesKeyContext
+          value={{key, ids: new Set(), isAtLimit: false}}>
+          {field({searchSource})}
+        </CommittedChoicesKeyContext>
+      );
+      const view = render(renderChoices('before'));
+      const input = screen.getByRole('combobox');
+      fireEvent.pointerDown(input);
+      act(() => input.focus());
+      fireEvent.click(input);
+      const updatedItem = {id: 'updated', label: 'Updated'};
+
+      view.rerender(
+        renderChoices('after', {
+          search: () => [],
+          bootstrap: () => [updatedItem],
+        }),
+      );
+      await act(async () => {});
+      flushFrames();
+
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText('Updated')).toBeInTheDocument();
+      expect(screen.queryByText('Result')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      'unmount',
+      'Escape',
+      'Tab',
+      'blur',
+      'close()',
+      'disable',
+      'query below threshold',
+    ])('cancels the pending show on %s', reason => {
+      const handleRef = createRef<BaseTypeaheadHandle>();
+      const onOpenChange = vi.fn();
+      const props = {handleRef, onOpenChange, minQueryLength: 2};
+      const view = render(field(props));
+      const input = screen.getByRole('combobox');
+      fireEvent.pointerDown(input);
+      act(() => input.focus());
+      fireEvent.click(input);
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(frames.size).toBe(1);
+
+      switch (reason) {
+        case 'unmount':
+          view.unmount();
+          break;
+        case 'Escape':
+        case 'Tab':
+          fireEvent.keyDown(input, {key: reason});
+          break;
+        case 'blur':
+          act(() => screen.getByRole('button', {name: 'Elsewhere'}).focus());
+          break;
+        case 'close()':
+          act(() => handleRef.current?.close());
+          break;
+        case 'disable':
+          view.rerender(field({...props, isDisabled: true}));
+          view.rerender(field(props));
+          break;
+        case 'query below threshold':
+          fireEvent.change(input, {target: {value: 'a'}});
+          break;
+      }
+
+      expect(frames.size).toBe(0);
+      flushFrames();
+      expect(onOpenChange).not.toHaveBeenCalled();
+      if (reason !== 'unmount') {
+        expect(input).toHaveAttribute('aria-expanded', 'false');
+      }
     });
   });
 });
