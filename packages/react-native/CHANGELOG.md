@@ -2,14 +2,14 @@
 
 ## Unreleased
 
-- **A release build is about 140 KB smaller.** The built-in themes' component reports (`componentReport`: the
-  upstream rules a theme declares that React Native cannot draw, with their reasons) restate the same long upstream
-  selectors in many entries; each generated theme module now writes every string its report repeats once, as a report
-  constant, instead of once per entry (a first app with `AstryxAppRoot` and one `Button`, iOS, minified: about 140 KB
-  less). The tokens and component rules stay written out, so the same strings still appear where they use them (41
-  strings in 576 places across the seven themes) and a module can carry such a string more than once. The themes hold
-  the same values. Development's unknown-prop reports now run only inside `if (__DEV__)` at every
-  call site, so a release build carries none of those calls (a further 2.4 KB). No app change is needed.
+- **A release build is about 140 KB smaller.** The generated themes' component reports (`componentReport`: the upstream
+  rules a theme declares that React Native cannot draw, takes from literal colours, restates or approximates) restate
+  the same long upstream selectors in many entries; each generated theme module now writes every string its report
+  repeats once, as a report constant, instead of once per entry (a first app with `AstryxAppRoot` and one `Button`, iOS,
+  minified: about 140 KB less). The tokens and component rules stay written out, so the same strings still appear where
+  they use them (41 strings in 576 places across the seven themes) and a module can carry such a string more than once.
+  The themes hold the same values. Development's unknown-prop reports now run only inside `if (__DEV__)` at every call
+  site, so a release build carries none of those calls (a further 2.4 KB). No app change is needed.
 
 - **A toast in a `LayerProvider`'s region stays within the screen's width at large text sizes.** In the region, a card's
   words keep a minimum width that grows with the text size. Above about 2.7 times the default size that minimum was
