@@ -4,16 +4,14 @@
 //
 //   node scripts/component-docs.mjs --update-reviewed-digests
 //
-// Each review digests its sentence and only the code its `where` cites (component-docs-contract.mjs `citedDigest`): each
-// unit a code token on those lines belongs to, whole, except that a cited function, class, interface or enum header, or
-// a `const` bound to a function (also through `forwardRef` or `memo`), counts as its signature only; a line with no
-// token at all cites its own text, and a line of punctuation only adds nothing. For each review the command:
+// Each review digests its sentence and the code at its `where` lines (component-docs-contract.mjs `citedDigest`): each
+// syntax unit a code token on those lines belongs to, whole; a function, class, interface or enum header gives only its
+// signature; a comment line gives its own text. Code that appears more than once in its file digests the whole top-level
+// declaration around it instead. For each review the command:
 //   - leaves a current review as it is;
-//   - moves `where` to the new lines when the cited code only moved (code that repeats in its file also digests the code
-//     between it and its other copies, so an edit to one copy is a change, not a move);
-//   - writes a new digest when the cited code, or the layout of its copies in the file, changed, and lists the review:
-//     read its sentence against the code at `where` again before you commit, and fix the sentence, the verdict or
-//     `where` when they no longer hold.
+//   - moves `where` to the new lines when the cited code only moved;
+//   - writes a new digest when the cited code changed, and lists the review: read its sentence against the code at
+//     `where` again before you commit, and fix the sentence, the verdict or `where` when they no longer hold.
 // It exits 1, and writes nothing, when a review cites a file or lines that are not there.
 import fs from 'node:fs';
 import path from 'node:path';

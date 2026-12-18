@@ -622,23 +622,21 @@ test('a web-text review digests only the code it cites: other edits leave it cur
   // An edit to the cited line makes it stale.
   const citedEdit = lines.map((text, index) => (index === Number(line) - 1 ? text.replace('5000', '4000') : text)).join('\n');
   assert.equal(reviewStatus(sentence, review, withFile(citedEdit)).state, 'stale');
-  // Cited code that repeats in its file: an edit to the cited copy is stale, not a move to the other copy, and so is a
-  // new copy; moving the code keeps the review.
+  // Cited code that repeats in its file digests the whole top-level declaration around it: an edit to the cited copy
+  // is stale, never a move to the other copy; moving keeps the review; copies elsewhere do not touch it.
   const twice = 'const a = {\n  size: 1,\n};\nconst b = {\n  size: 1,\n};\n';
   const stamped = {where: 'src/probe.ts:2', digest: citedDigest('s', citeIndex('src/probe.ts', twice), 2, 2)};
   const readProbe = text => name => (name === 'src/probe.ts' ? text : null);
   assert.equal(reviewStatus('s', stamped, readProbe(twice)).state, 'current');
   assert.equal(reviewStatus('s', stamped, readProbe(twice.replace('size: 1,', 'size: 2,'))).state, 'stale');
+  assert.equal(reviewStatus('s', stamped, readProbe(twice.replace('size: 1,', 'size: 1,\n  other: 2,'))).state, 'stale');
   assert.deepEqual(reviewStatus('s', stamped, readProbe(`// moved\n${twice}`)), {state: 'moved', where: 'src/probe.ts:3', digest: stamped.digest});
-  assert.equal(reviewStatus('s', stamped, readProbe(`${twice}const c = {\n  size: 1,\n};\n`)).state, 'stale');
-  // A change that keeps the count still reads as one: the cited copy edited and a copy added, or the other copy edited
-  // and a copy added. Lines added between the copies count too.
-  const third = 'const unrelated = 0;\nconst c = {\n  size: 1,\n};\n';
+  const third = 'const c = {\n  size: 1,\n};\n';
+  assert.equal(reviewStatus('s', stamped, readProbe(`${twice}${third}`)).state, 'current');
   assert.equal(reviewStatus('s', stamped, readProbe(`${twice.replace('size: 1,', 'size: 2,')}${third}`)).state, 'stale');
-  assert.equal(reviewStatus('s', stamped, readProbe(`${twice.replace(/size: 1,(?![\s\S]*size: 1,)/, 'size: 2,')}${third}`)).state, 'stale');
-  assert.equal(reviewStatus('s', stamped, readProbe(twice.replace('};\nconst b', '};\n// between\nconst b'))).state, 'stale');
+  // Code that becomes repeated reads as a change.
   const once = {where: 'src/probe.ts:2', digest: citedDigest('s', citeIndex('src/probe.ts', 'const a = {\n  size: 1,\n};\n'), 2, 2)};
-  assert.equal(reviewStatus('s', once, readProbe('const a = {\n  size: 1,\n};\nconst b = {\n  size: 1,\n};\n')).state, 'stale');
+  assert.equal(reviewStatus('s', once, readProbe(twice)).state, 'stale');
   // So does a cited file that is gone, and a review with no code digests its sentence alone.
   assert.equal(reviewStatus(sentence, review, () => null).state, 'stale');
   assert.equal(reviewStatus('x', {digest: webTextDigest('x', ''), verdict: 'removed'}).state, 'current');
@@ -672,12 +670,13 @@ test('the code a review cites: the units on its lines, whole, and no more', () =
   // A `case` clause is a unit; a line of a JSX child element cites that element, not the statement around it.
   assert.equal(cite('switch (k) {\n  case 1:\n    go();\n    break;\n  default:\n    stop();\n}\n', 2), 'case 1:\n    go();\n    break;');
   assert.equal(cite('const x = (\n  <View>\n    <Text>\n      Hello\n    </Text>\n  </View>\n);\n', 4), '<Text>\n      Hello\n    </Text>');
-  // A line of punctuation only adds nothing, also in JSX; a token spanning lines counts on each of them.
-  assert.equal(cite('const x = <View\n  accessible\n  style={s}\n/>;\n', 2, 4), 'accessible\nstyle={s}');
+  // A line of punctuation only gives the unit its punctuation belongs to; a token spanning lines counts on each of them.
+  assert.equal(cite('const x = <View\n  accessible\n/>;\n', 3), 'const x = <View\n  accessible\n/>;');
+  assert.equal(cite('f({\n  a: 1,\n});\n', 3), 'f({\n  a: 1,\n});');
   assert.equal(cite('const x = (\n  <Text>\n    Hello\n    world\n  </Text>\n);\n', 4), '<Text>\n    Hello\n    world\n  </Text>');
   assert.equal(cite('const t = `a\nb`;\nconst z = 1;\n', 2), 'const t = `a\nb`;');
-  // A comment line beside code gives itself too; a punctuation-only line adds nothing.
-  assert.equal(cite('const a = {\n  // why\n  size: 1,\n};\n', 2, 4), '  // why\nsize: 1');
+  // A comment line beside code gives itself too; a blank line adds nothing.
+  assert.equal(cite('const a = {\n  // why\n  size: 1,\n\n  more: 2,\n};\n', 2, 4), '  // why\nsize: 1');
   // A comment line gives itself, and lines past the end give nothing.
   assert.equal(cite('/**\n * @output a view\n */\nconst a = 1;\n', 2), ' * @output a view');
   assert.equal(cite('const a = 1;\n', 5), null);

@@ -1242,51 +1242,48 @@ function declarationBody(node) {
 }
 
 /**
- * One file read for citing: its lines, which lines hold a token, and for each line the units its code tokens resolve
- * to. A code token resolves to its deepest enclosing unit, on every line it spans (wrapped JSX text, a multi-line
- * template literal); punctuation is a token but not code, so `a, b,` cites `a` and `b`, not their whole list.
+ * One file read for citing: its lines and, for each line, the units its tokens resolve to. A token resolves to its
+ * deepest enclosing unit on every line it spans (wrapped JSX text, a multi-line template literal). A line's code tokens
+ * decide its units; punctuation counts only on a line with no code, so `a, b,` cites `a` and `b`, not their list, and a
+ * line of `/>` cites the element it closes.
  */
 export function citeIndex(file, text) {
   const kind = /\.[jt]sx$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const lines = text.split('\n');
-  const units = lines.map(() => []);
-  const hasToken = lines.map(() => false);
+  const code = lines.map(() => []);
+  const punctuation = lines.map(() => []);
   const visit = (node, unit) => {
     // A JSDoc block is a comment: its lines cite themselves.
     if (node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode) return;
     const own = node !== sf && isCitedUnit(node) ? node : unit;
     const children = node.getChildren(sf);
-    if (children.length === 0) {
-      if (node.kind === ts.SyntaxKind.EndOfFileToken || node.getWidth(sf) === 0) return;
-      if (ts.isJsxText(node) && node.containsOnlyTriviaWhiteSpaces) return;
-      const text = node.getText(sf);
-      const start = node.getStart(sf) + (text.length - text.trimStart().length);
-      const end = node.getStart(sf) + text.trimEnd().length;
-      const isPunctuation = node.kind >= ts.SyntaxKind.FirstPunctuation && node.kind <= ts.SyntaxKind.LastPunctuation;
-      const lastLine = sf.getLineAndCharacterOfPosition(Math.max(start, end - 1)).line;
-      for (let line = sf.getLineAndCharacterOfPosition(start).line; line <= lastLine; line++) {
-        hasToken[line] = true;
-        if (own && !isPunctuation && !units[line].includes(own)) units[line].push(own);
-      }
+    if (children.length > 0) {
+      for (const child of children) visit(child, own);
       return;
     }
-    for (const child of children) visit(child, own);
+    if (!own || node.kind === ts.SyntaxKind.EndOfFileToken || node.getWidth(sf) === 0) return;
+    if (ts.isJsxText(node) && node.containsOnlyTriviaWhiteSpaces) return;
+    const tokenText = node.getText(sf);
+    const start = node.getStart(sf) + (tokenText.length - tokenText.trimStart().length);
+    const end = node.getStart(sf) + tokenText.trimEnd().length;
+    const isPunctuation = node.kind >= ts.SyntaxKind.FirstPunctuation && node.kind <= ts.SyntaxKind.LastPunctuation;
+    const into = isPunctuation ? punctuation : code;
+    const lastLine = sf.getLineAndCharacterOfPosition(Math.max(start, end - 1)).line;
+    for (let line = sf.getLineAndCharacterOfPosition(start).line; line <= lastLine; line++) {
+      if (!into[line].includes(own)) into[line].push(own);
+    }
   };
   visit(sf, null);
-  return {sf, lines, units, hasToken, spans: new Map()};
+  return {sf, lines, units: lines.map((_, line) => (code[line].length ? code[line] : punctuation[line])), spans: new Map()};
 }
 
-/** A line with no token that is not blank: a comment, which cites its own text. */
-const citesItself = (index, line) => !index.hasToken[line] && /\S/.test(index.lines[line]);
-
 /**
- * What lines `first`–`last` (1-based) cite, with the stretch of the file it covers (`key`), or null when the lines are
- * not in the file. Each unit a code token on them resolves to counts whole, in source order; a unit inside another cited
- * unit adds nothing. A declaration that runs past the cited lines and has a body (a function, a class, an interface, an
- * enum, or a `const` bound to a function) cites the part before its body: its signature. A line with no token at all
- * cites its own text (a comment); a line of punctuation only adds nothing; lines that cite nothing else cite their own
- * text.
+ * What lines `first`–`last` (1-based) cite, with the stretch of the file it covers (`key`) and where it starts (`pos`), or
+ * null when the lines are not in the file. Each unit a token on them resolves to counts whole, in source order; a unit
+ * inside another cited unit adds nothing. A declaration that runs past the cited lines and has a body (a function, a
+ * class, an interface, an enum, or a `const` bound to a function) gives the part before its body: its signature. A
+ * comment line gives its own text; a blank line adds nothing; lines that give nothing else give their own text.
  */
 function citedSpan(index, first, last) {
   const {sf, lines, units} = index;
@@ -1295,15 +1292,13 @@ function citedSpan(index, first, last) {
   const comments = [];
   for (let line = first - 1; line < last; line++) {
     for (const unit of units[line]) if (!found.includes(unit)) found.push(unit);
-    if (citesItself(index, line)) comments.push(line);
+    if (units[line].length === 0 && /\S/.test(lines[line])) comments.push(line);
   }
   if (found.length === 0 && comments.length === 0) {
     return {text: lines.slice(first - 1, last).join('\n'), key: `lines ${first}-${last}`, pos: sf.getPositionOfLineAndCharacter(first - 1, 0)};
   }
   const lastEnd = sf.getPositionOfLineAndCharacter(last - 1, 0) + lines[last - 1].length;
-  const outer = found
-    .filter(unit => !found.some(other => other !== unit && other.getStart(sf) <= unit.getStart(sf) && other.getEnd() >= unit.getEnd()))
-    .sort((a, b) => a.getStart(sf) - b.getStart(sf));
+  const outer = found.filter(unit => !found.some(other => other !== unit && other.getStart(sf) <= unit.getStart(sf) && other.getEnd() >= unit.getEnd()));
   const parts = outer.map(unit => {
     const body = declarationBody(unit);
     const start = unit.getStart(sf);
@@ -1324,31 +1319,29 @@ export function citedCode(index, first, last) {
 }
 
 /**
- * The digest of a sentence and the code lines `first`–`last` cite, or null when the lines are not in the file. Cited
- * code that appears more than once in its file (the same code from other lines of the same count) also digests where
- * its other copies are, as the length of the code between them read as `reviewedSource`, so an edit to any copy, an
- * added or removed copy, or code added or removed between the copies change the digest, while moving all of them
- * together, or reformatting, does not (an edit that rebuilds the same layout of copies cannot be told from such a move).
+ * The digest of a sentence and the code lines `first`–`last` cite, or null when the lines are not in the file. When the
+ * same cited code appears more than once in its file (from other lines of the same count), the digest covers the whole
+ * top-level declaration around the cited copy, or the whole file outside any, so an edit to any copy inside it reads as
+ * a change, never as a move to another copy.
  */
 export function citedDigest(sentence, index, first, last) {
   const span = citedSpan(index, first, last);
   if (!span) return null;
   const count = last - first + 1;
   if (!index.spans.has(count)) {
-    const byText = new Map();
+    const keysByText = new Map();
     for (let start = 1; start + count - 1 <= index.lines.length; start++) {
       const other = citedSpan(index, start, start + count - 1);
       const text = reviewedSource(other.text);
-      if (!byText.has(text)) byText.set(text, new Map());
-      if (!byText.get(text).has(other.key)) byText.get(text).set(other.key, other.pos);
+      if (!keysByText.has(text)) keysByText.set(text, new Set());
+      keysByText.get(text).add(other.key);
     }
-    index.spans.set(count, byText);
+    index.spans.set(count, keysByText);
   }
-  const copies = index.spans.get(count).get(reviewedSource(span.text));
-  // A distance is the code between two copies as a review reads it, so formatting and flavour-only blocks do not count.
-  const distance = pos => Math.sign(pos - span.pos) * reviewedSource(index.sf.text.slice(Math.min(pos, span.pos), Math.max(pos, span.pos))).length;
-  const others = [...copies].filter(([key]) => key !== span.key).map(([, pos]) => distance(pos)).sort((a, b) => a - b);
-  return webTextDigest(sentence, others.length ? `${span.text}\u0000copies:${others.join(',')}` : span.text);
+  if (index.spans.get(count).get(reviewedSource(span.text)).size === 1) return webTextDigest(sentence, span.text);
+  const {sf} = index;
+  const around = sf.statements.find(statement => statement.getStart(sf) <= span.pos && statement.getEnd() > span.pos);
+  return webTextDigest(sentence, `${span.text}\u0000in:${around ? around.getText(sf) : sf.text}`);
 }
 
 /** A review's `where` (`src/…:line` or `src/…:first-last`) as a file and lines, or null. */

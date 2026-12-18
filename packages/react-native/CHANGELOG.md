@@ -3,19 +3,15 @@
 ## Unreleased
 
 - **Contributor tooling: a component doc's web-text review is keyed to the code it cites.** Each review in
-  `scripts/component-docs-web-text-reviewed.json` digests its sentence and only the code at its `where` lines (each
-  unit a code token on them belongs to, whole, on every line the token spans: a statement or declaration, a `case`
-  clause, a prop's type or default, an object field, a JSX attribute, child expression, element or opening tag, an
-  array element or an export name; a cited function, class, interface or enum header, or a `const` bound to a function
-  (also through `forwardRef` or `memo`), counts only as its signature; a line with no token at all cites its own text
-  (a comment), and a line of punctuation only adds nothing), not the component's whole source. A review stays current
-  while its sentence and the code it cites are unchanged and, for code that appears more than once in its file, the
-  code between it and its other copies is unchanged too; it stays current when that code, with all its copies, moves.
-  An edit to the cited code or to another copy of it, an added or removed copy, or code or comments added or removed
-  between copies make the review stale, and the docs test, which checks every review, fails until it is read again.
-  `node scripts/component-docs.mjs --update-reviewed-digests` moves `where` to code that moved and writes a new digest
-  for each review whose cited code changed, listing each one to read again. The existing 337 reviews were migrated
-  with no sentence or verdict change. No app change is needed.
+  `scripts/component-docs-web-text-reviewed.json` digests its sentence and the code at its `where` lines instead of
+  the component's whole source: each syntax unit a code token on those lines belongs to, whole (on a line of
+  punctuation only, the unit that punctuation belongs to); a function, class, interface or enum header, also in a
+  `const` function form, gives only its signature; a comment line gives its own text; a blank line adds nothing. When
+  that code appears more than once in its file, the review digests the whole top-level declaration around it instead.
+  An edit to that code makes the review stale, and the docs test, which checks every review, fails until it is read
+  again. An edit elsewhere, or a move, leaves it current. `node scripts/component-docs.mjs --update-reviewed-digests`
+  moves `where` to code that moved and writes a new digest for each review whose code changed, listing each one to
+  read again. The existing 337 reviews were migrated with no sentence or verdict change. No app change is needed.
 
 - **A menu, popover or tooltip in a `LayerProvider` draws in the theme of the place it opens from.** The surface's
   panel and its contents now both use the theme at its trigger, as core's layers do: a `MediaTheme`, a nested `Theme`,
