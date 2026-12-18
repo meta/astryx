@@ -37,13 +37,13 @@ export const docs = {
       name: 'token',
       type: '(name: string) => string',
       description:
-        'Resolve a single design token to its current CSS value for the effective mode. Returns an empty string for an unknown token name.',
+        'Resolve a single design token to its current CSS value for the effective mode. Returns an empty string for an unknown token name, and for a name the theme declares only in localTokens.',
     },
     {
       name: 'tokens',
       type: 'Record<string, string>',
       description:
-        'All tokens resolved for the current mode, including defaults and theme overrides. Stable until the active theme or mode changes; uses the same resolution logic as resolveThemeTokens(theme, {mode}).',
+        "All tokens resolved for the current mode, including defaults and theme overrides. A theme's localTokens are left out: they resolve the references that use them, but are not returned. Stable until the active theme or mode changes; uses the same resolution logic as resolveThemeTokens(theme, {mode}).",
     },
   ],
   usage: {
@@ -80,6 +80,11 @@ export const docs = {
         description:
           'Assume the hook reflects every CSS cascade override. It resolves tokens for the current Theme mode; local media-surface overrides and arbitrary external CSS may not be represented.',
       },
+      {
+        guidance: false,
+        description:
+          "Expect a theme's localTokens from token(name), tokens or resolveThemeTokens: they return Astryx tokens only. A local token is a name within its theme family, not a value for app code to read.",
+      },
     ],
   },
   relatedComponents: ['Theme'],
@@ -94,9 +99,10 @@ export const docsDense = {
   returnDescriptions: {
     name: 'nearest Theme name; outside a provider, registered theme named on root element, else "default".',
     mode: 'resolved light/dark mode.',
-    token: 'resolve one design token for effective mode; unknown name → empty string.',
+    token:
+      'resolve one design token for effective mode; unknown or localTokens-only name → empty string.',
     tokens:
-      'all tokens resolved for current mode; stable until theme/mode changes; same resolver as resolveThemeTokens.',
+      'all tokens resolved for current mode, without localTokens; stable until theme/mode changes; same resolver as resolveThemeTokens.',
   },
   usage: {
     description:
@@ -104,7 +110,8 @@ export const docsDense = {
     bestPractices: [
       {
         guidance: true,
-        description: 'Use tokens/token(name) for SVG/canvas/chart config theme colors in React.',
+        description:
+          'Use tokens/token(name) for SVG/canvas/chart config theme colors in React.',
       },
       {
         guidance: true,
@@ -122,12 +129,18 @@ export const docsDense = {
       },
       {
         guidance: false,
-        description: 'Hardcode light/dark chart colors: resolve from current theme.',
+        description:
+          'Hardcode light/dark chart colors: resolve from current theme.',
       },
       {
         guidance: false,
         description:
           'Assume hook reflects arbitrary CSS cascade/media-surface overrides.',
+      },
+      {
+        guidance: false,
+        description:
+          'Expect localTokens from token/tokens/resolveThemeTokens: Astryx tokens only.',
       },
     ],
   },

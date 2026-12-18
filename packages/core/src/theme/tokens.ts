@@ -85,6 +85,9 @@ export const tokenVars: Record<TokenName, string> = Object.fromEntries(
  * `var(--color-accent)`. This mirrors the token resolution used by
  * `useTheme()` but does not need React context or media queries.
  *
+ * A theme's `localTokens` resolve the references that use them, but the
+ * result leaves them out: it holds Astryx tokens only.
+ *
  * Pass `theme` as null/undefined to resolve defaults only.
  */
 export function resolveThemeTokens(
