@@ -559,14 +559,16 @@ export const neutralTheme = defineTheme({
     },
     'date-range-input-preset': {
       base: {
+        fontWeight: 'var(--font-weight-normal)',
         ':hover': {
           color: 'var(--color-text-primary)',
-          fontWeight: 'var(--font-weight-semibold)',
+          // Paint emphasis without changing the label's advance width.
+          textShadow: '-0.017em 0 currentColor, 0.017em 0 currentColor',
         },
       },
       selected: {
         ':where(:not(:disabled, [aria-disabled="true"]))': {
-          fontWeight: 'var(--font-weight-semibold)',
+          textShadow: '-0.017em 0 currentColor, 0.017em 0 currentColor',
         },
       },
     },
