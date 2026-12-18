@@ -453,7 +453,8 @@ further 800 ms. Such a stamp comes after a capture gap, on frames drawn before
 or during the gap and presented after it, within half a display interval of
 each other. So each frame of that burst takes the one cycle that puts it
 between the time before it and the first frame after the burst, and no time
-when more than one cycle does. Without the control ahead, a late frame near
+when more than one cycle does. A frame stamped that late outside such a burst
+still reads whole cycles late. Without the control ahead, a late frame near
 the first control's turn keeps its lateness. A proof that judges every frame
 near a turn starts the control ahead too
 (`startBusyControl(page, {ahead: true})`). It passes that control's frames as
