@@ -167,7 +167,7 @@ function checksCell(results, {a11yBaselined = 0} = {}) {
 
 /** A Storybook page path as analyze-pr writes it: `docs/<id>--docs` or `story/<id>--<name>`. */
 const STORY_PAGE =
-  /^(?:docs|story)\/[a-z0-9]+(?:-[a-z0-9]+)*--[a-z0-9]+(?:-[a-z0-9]+)*$/;
+  /^(?:docs\/[a-z0-9]+(?:-[a-z0-9]+)*--docs|story\/[a-z0-9]+(?:-[a-z0-9]+)*--[a-z0-9]+(?:-[a-z0-9]+)*)$/;
 
 /**
  * A Storybook link from the page the analysis found for a component

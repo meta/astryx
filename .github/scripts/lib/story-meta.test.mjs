@@ -33,10 +33,15 @@ describe('storyMetaFields', () => {
       storyMetaFields(
         "const meta = {\n  title: 'Lab/Schedule',\n  args: {tags: ['x']},\n  tags: ['autodocs'],\n  parameters: {docs: {tags: ['y']}},\n};\nexport default meta;\nexport const Default = {tags: ['!autodocs']};\n",
       ),
-    ).toEqual({title: 'Lab/Schedule', id: null, tags: ['autodocs']});
+    ).toEqual({
+      title: 'Lab/Schedule',
+      id: null,
+      tags: ['autodocs'],
+      dynamic: [],
+    });
     expect(
       storyMetaFields("export default {title: 'Lab/PageControl'};\n"),
-    ).toEqual({title: 'Lab/PageControl', id: null, tags: null});
+    ).toEqual({title: 'Lab/PageControl', id: null, tags: null, dynamic: []});
   });
 
   it("reads the meta's title, not a data row's above it", () => {
@@ -44,7 +49,12 @@ describe('storyMetaFields', () => {
       storyMetaFields(
         "const events = [{title: 'Company all hands'}];\nconst meta = {title: 'Lab/Schedule', id: 'lab-schedule'};\nexport default meta;\n",
       ),
-    ).toEqual({title: 'Lab/Schedule', id: 'lab-schedule', tags: null});
+    ).toEqual({
+      title: 'Lab/Schedule',
+      id: 'lab-schedule',
+      tags: null,
+      dynamic: [],
+    });
   });
 });
 
@@ -64,6 +74,7 @@ describe('comments and literals in the meta', () => {
       title: 'Lab/Widget',
       id: null,
       tags: null,
+      dynamic: [],
     });
     expect(storyPage(text)).toBe('story/lab-widget--default');
   });
@@ -105,6 +116,7 @@ describe('comments and literals in the meta', () => {
       title: "Lab/Bob's Widget",
       id: null,
       tags: ['autodocs'],
+      dynamic: [],
     });
     expect(storyPage(text)).toBe('docs/lab-bob-s-widget--docs');
   });
@@ -130,6 +142,75 @@ describe('comments and literals in the meta', () => {
     expect(
       storyMetaFields("export default {title: 'Lab/a\\\\u0043'};\n").title,
     ).toBe('Lab/a\\u0043');
+  });
+
+  // A field that is present but not static: the reader cannot tell which
+  // page Storybook builds, so the file gets none.
+  const nonStatic = {
+    title: [
+      '`Lab/${name}`',
+      'TITLE',
+      "'Lab/\\u0043afe'",
+      "'Lab/' + NAME",
+      "'Lab/Widget'.replace('W', 'w')",
+      "'Lab/Widget' ?? FALLBACK",
+    ],
+    id: [
+      "'lab-\\u002Dwidget'",
+      'WIDGET_ID',
+      '`lab-${x}`',
+      "'core-' + NAME",
+      "'core-widget' + SUFFIX",
+      "'lab-widget'.toLowerCase()",
+    ],
+    tags: [
+      "['autodocs'].filter(() => false)",
+      "['autodocs'].concat(EXTRA)",
+      "['autodocs'] || OTHER",
+      "['dev'].concat(['autodocs'])",
+      "['\\u0061utodocs']",
+      'COMMON_TAGS',
+      "[...COMMON_TAGS, 'autodocs']",
+      "['autodocs', DEV]",
+      "['auto' + 'docs']",
+      '[`${tag}`]',
+    ],
+  };
+  const fields = {
+    title: "'Lab/Widget'",
+    id: "'lab-widget'",
+    tags: "['autodocs']",
+  };
+  for (const [field, values] of Object.entries(nonStatic)) {
+    it(`gives no page when the meta's ${field} is present but not static`, () => {
+      for (const value of values) {
+        const meta = Object.entries({...fields, [field]: value})
+          .map(([key, v]) => `${key}: ${v}`)
+          .join(', ');
+        const text = `export default {${meta}};\nexport const Default = {};\n`;
+        expect(storyMetaFields(text).dynamic, value).toEqual([field]);
+        expect(storyPage(text), value).toBeNull();
+      }
+    });
+  }
+
+  it("reads a literal followed by a comment, or at the meta's end, as static", () => {
+    expect(
+      storyPage(
+        "export default {\n  title: 'Lab/Widget' /* page */, // name\n  tags: ['autodocs']\n};\nexport const Default = {};\n",
+      ),
+    ).toBe('docs/lab-widget--docs');
+  });
+
+  it('reads static fields as static, and an absent field as absent', () => {
+    expect(
+      storyPage(
+        "export default {title: 'Lab/Widget', id: 'lab-widget', tags: ['autodocs', 'dev']};\nexport const Default = {};\n",
+      ),
+    ).toBe('docs/lab-widget--docs');
+    expect(
+      storyMetaFields("export default {title: 'Lab/Widget', tags: []};\n"),
+    ).toEqual({title: 'Lab/Widget', id: null, tags: [], dynamic: []});
   });
 
   it('skips a commented tag inside the tags list', () => {

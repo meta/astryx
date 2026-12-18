@@ -225,6 +225,10 @@ describe('buildComponentTable', () => {
       '../core-widget--docs',
       'docs/core-widget',
       'docs/lab-café--docs',
+      // A docs page is always `--docs`; a story name there is no page.
+      'docs/core-button--default',
+      'docs/core-button--primary-large',
+      'story/core-button',
       42,
       {},
     ]) {

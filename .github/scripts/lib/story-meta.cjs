@@ -129,6 +129,25 @@ function stringAt(text, i) {
   return body.replace(/\\(.)/g, '$1');
 }
 
+/**
+ * The tags of the array literal at `i`, or null when the value is not an
+ * array of string literals.
+ */
+function staticTags(text, i) {
+  if (text[i] !== '[') return null;
+  const close = codeBlockEnd(text, i);
+  const tags = [];
+  for (let j = skipSpace(text, i + 1); j < close;) {
+    const tag = stringAt(text, j);
+    if (tag == null) return null;
+    tags.push(tag);
+    j = skipSpace(text, literalEnd(text, j) + 1);
+    // Anything other than a comma here fails as the next element.
+    if (text[j] === ',') j = skipSpace(text, j + 1);
+  }
+  return tags;
+}
+
 /** The first index at or after `i` that is not white space or a comment. */
 function skipSpace(text, i) {
   for (let j = i; j < text.length; j += 1) {
@@ -163,14 +182,21 @@ function metaStart(text, mask) {
 /**
  * The `title`, `id` and `tags` of a story file's default-export meta, read
  * at the meta's own depth, so a nested object's or a data row's `title`, and
- * any text in a comment, never count. A value that is not a plain literal
- * (a template with `${}`, a variable) reads as null.
+ * any text in a comment, never count. A field is read only when it is a
+ * static value: a string literal for `title` and `id`, and an array of
+ * string literals for `tags`, with nothing after it but the field's end. A
+ * field that is present but not static (a variable, a template with `${}`,
+ * a string with an escape the reader does not evaluate, a spread in the
+ * tags, a literal that an expression continues) reads as null and is listed
+ * in `dynamic`, so the caller can tell it from an absent field.
  * @param {string} text
  * @param {Uint8Array} [mask] the text's code mask, when already made
- * @returns {{title: string | null, id: string | null, tags: string[] | null}}
+ * @returns {{title: string | null, id: string | null, tags: string[] | null,
+ *   dynamic: string[]}}
  */
 function storyMetaFields(text, mask = codeMask(text)) {
-  const meta = {title: null, id: null, tags: null};
+  const meta = {title: null, id: null, tags: null, dynamic: []};
+  const seen = new Set();
   const start = metaStart(text, mask);
   if (start === -1) return meta;
   const end = codeBlockEnd(text, start);
@@ -184,20 +210,25 @@ function storyMetaFields(text, mask = codeMask(text)) {
       const field = /^(title|id|tags)\s*:/.exec(text.slice(i, i + 20));
       if (!field) continue;
       const key = field[1];
+      if (seen.has(key)) continue;
+      seen.add(key);
       const value = skipSpace(text, i + field[0].length);
-      if (key !== 'tags') {
-        if (meta[key] == null) meta[key] = stringAt(text, value);
-      } else if (meta.tags == null && text[value] === '[') {
-        const close = codeBlockEnd(text, value);
-        const tags = [];
-        for (let j = skipSpace(text, value + 1); j < close;) {
-          const tag = stringAt(text, j);
-          if (tag != null) tags.push(tag);
-          j = skipSpace(text, literalEnd(text, j) + 1 || j + 1);
-          if (text[j] === ',') j = skipSpace(text, j + 1);
-        }
-        meta.tags = tags;
-      }
+      const read =
+        key === 'tags' ? staticTags(text, value) : stringAt(text, value);
+      // A static field is the literal alone: what follows it must end the
+      // field (`'core-' + NAME` and `[...].filter(...)` are expressions).
+      const after =
+        read == null
+          ? -1
+          : skipSpace(
+              text,
+              (key === 'tags'
+                ? codeBlockEnd(text, value)
+                : literalEnd(text, value)) + 1,
+            );
+      if (after !== -1 && (text[after] === ',' || after === end))
+        meta[key] = read;
+      else meta.dynamic.push(key);
     }
   }
   return meta;
@@ -273,8 +304,9 @@ function storyIdFor(fileId, key) {
  * the `autodocs` tag, else its first story
  * (`story/lab-pagecontrol--many-pages`). Storybook names the file by its
  * meta's `id`, else its title, sanitized either way. The page is null when
- * the file has no title or no story: Storybook builds no page for a file
- * without a story.
+ * the file has no title or no story (Storybook builds no page for a file
+ * without a story), and when any meta field is present but not static: the
+ * reader cannot tell which page Storybook builds then.
  *
  * Storybook builds the docs page when any story's tags include `autodocs`.
  * A story's tags join the preview's, the meta's and its own, and a story's
@@ -288,7 +320,8 @@ function storyIdFor(fileId, key) {
  */
 function storyFile(text) {
   const mask = codeMask(text);
-  const {title, id, tags} = storyMetaFields(text, mask);
+  const {title, id, tags, dynamic} = storyMetaFields(text, mask);
+  if (dynamic.length > 0) return {title, page: null};
   const fileId = title == null ? '' : storyIdOf(id ?? title);
   if (!fileId) return {title, page: null};
   const [firstStory] = storyExports(text, mask)
