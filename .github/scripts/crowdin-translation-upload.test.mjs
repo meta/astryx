@@ -494,6 +494,53 @@ describe('uploadTranslations', () => {
     expect(JSON.parse(calls[4].body)).toEqual(upload.messages);
   });
 
+  it('uploads the keys Crowdin has before it waits for a late one', async () => {
+    const late = '@astryx.list.reorderNew';
+    const moveUp = {data: {id: 1, identifier: 'astryx.list.reorderMoveUp'}};
+    let reads = 0;
+    const {impl, calls} = fakeFetch({
+      'GET /projects/9': [200, PROJECT],
+      'GET /projects/9/files': [200, FILES],
+      'GET /projects/9/strings': () => [
+        200,
+        ++reads === 1
+          ? {data: [moveUp]}
+          : {data: [moveUp, {data: {id: 2, identifier: late.slice(1)}}]},
+      ],
+      'POST /storages': [201, {data: {id: 555}}],
+      'POST /projects/9/translations/pt-BR': [200, {data: {}}],
+    });
+    await uploadTranslations({
+      uploads: [
+        {...upload, messages: {...upload.messages, [late]: entry('Novo')}},
+      ],
+      sourceCatalog: {...SOURCE, [late]: entry('New')},
+      projectId: '9',
+      token: 'secret',
+      fetchImpl: impl,
+      log: () => {},
+      wait: async ms => {
+        calls.push({method: 'WAIT', route: String(ms)});
+      },
+    });
+    expect(
+      calls.map(call => `${call.method} ${call.route.split('?')[0]}`),
+    ).toEqual([
+      'GET /projects/9',
+      'GET /projects/9/files',
+      'GET /projects/9/strings',
+      'POST /storages',
+      'POST /projects/9/translations/pt-BR',
+      'WAIT 15000',
+      'GET /projects/9/strings',
+      'POST /storages',
+      'POST /projects/9/translations/pt-BR',
+    ]);
+    const storages = calls.filter(call => call.route === '/storages');
+    expect(JSON.parse(storages[0].body)).toEqual(upload.messages);
+    expect(JSON.parse(storages[1].body)).toEqual({[late]: entry('Novo')});
+  });
+
   it('still uploads known messages and fails when an English key does not sync', async () => {
     const {impl, calls} = fakeFetch({
       'GET /projects/9': [200, PROJECT],
