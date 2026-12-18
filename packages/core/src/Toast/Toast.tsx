@@ -405,7 +405,11 @@ export function ToastSurface({
   const dismissFromGesture = useCallback(() => {
     onDismissRef.current('manual');
   }, []);
-  const {rootRef, bindings: gestureBindings} = useToastGesture({
+  const {
+    rootRef,
+    setRoot,
+    bindings: gestureBindings,
+  } = useToastGesture({
     direction: gestureDirection,
     enabled: !isExiting,
     canPauseTimer: isAutoHide,
@@ -519,7 +523,7 @@ export function ToastSurface({
   return (
     <div
       {...pickDataAttributes(rest)}
-      ref={rootRef}
+      ref={setRoot}
       onMouseEnter={pauseForPointer}
       onMouseLeave={resumeForPointer}
       onFocusCapture={pauseForFocus}
