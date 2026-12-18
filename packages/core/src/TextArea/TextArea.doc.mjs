@@ -147,8 +147,7 @@ export const docs = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description:
-        'Disables the textarea: it is dimmed and not editable, and it is left out of form submission. It stays in the tab order through aria-disabled.',
+      description: 'Disables the textarea: it is dimmed and not editable, and it is left out of form submission. It stays in the tab order through aria-disabled.',
       default: 'false',
     },
     {
@@ -217,12 +216,13 @@ export const docs = {
       name: 'startIcon',
       type: 'ReactNode | IconType',
       description:
-        "Icon rendered inside the leading edge of the textarea wrapper; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.",
+        'Icon rendered inside the leading edge of the textarea wrapper; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
     },
     {
       name: 'hasSpellCheck',
       type: 'boolean',
-      description: 'Enables or disables browser spell checking.',
+      description:
+        'Enables or disables browser spell checking.',
       default: 'true',
     },
     {
@@ -304,14 +304,12 @@ export const docs = {
     {
       name: 'containerClassName',
       type: 'string',
-      description:
-        'Class name for the field container. Same targeting as `containerXstyle`.',
+      description: 'Class name for the field container. Same targeting as `containerXstyle`.',
     },
     {
       name: 'containerStyle',
       type: 'CSSProperties',
-      description:
-        'Inline styles for the field container. Same targeting as `containerXstyle`.',
+      description: 'Inline styles for the field container. Same targeting as `containerXstyle`.',
     },
     {
       name: 'controlXstyle',
@@ -458,8 +456,7 @@ export const docsZh = {
     {
       name: 'isOptional',
       type: 'boolean',
-      description:
-        '在标签旁显示"可选"指示器。与 isRequired 互斥。在 FormLayout 内，由其 defaultOptionality 决定显示哪个标记，以及未标记的字段是否设置 aria-required。',
+      description: '在标签旁显示"可选"指示器。与 isRequired 互斥。在 FormLayout 内，由其 defaultOptionality 决定显示哪个标记，以及未标记的字段是否设置 aria-required。',
       default: 'false',
     },
     {
@@ -472,8 +469,7 @@ export const docsZh = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description:
-        '禁用文本域：文本域变暗且不可编辑，并且不参与表单提交。它通过 aria-disabled 保留在 Tab 顺序中。',
+      description: '禁用文本域：文本域变暗且不可编辑，并且不参与表单提交。它通过 aria-disabled 保留在 Tab 顺序中。',
       default: 'false',
     },
     {
@@ -539,8 +535,7 @@ export const docsZh = {
     {
       name: 'startIcon',
       type: 'ReactNode | IconType',
-      description:
-        "在文本域包装器前端内部渲染的图标；可传内置含义（如 'search'，见 `astryx docs icons`）、图标组件或图标元素。",
+      description: '在文本域包装器前端内部渲染的图标；可传内置含义（如 \'search\'，见 `astryx docs icons`）、图标组件或图标元素。',
     },
     {
       name: 'hasSpellCheck',
@@ -641,12 +636,7 @@ export const docsZh = {
       type: 'CSSProperties',
       description: '可视控件框的内联样式。',
     },
-    {
-      name: 'width',
-      type: 'SizeValue',
-      description:
-        '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。',
-    },
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
   ],
   theming: {
     targets: [
@@ -781,12 +771,10 @@ export const docsDense = {
     ],
   },
   propDescriptions: {
-    containerXstyle:
-      'StyleX styles for the field container; no effect in InputGroup or horizontal-labels FormLayout. No root xstyle/className/style.',
+    containerXstyle: 'StyleX styles for the field container; no effect in InputGroup or horizontal-labels FormLayout. No root xstyle/className/style.',
     containerClassName: 'Class name for the field container.',
     containerStyle: 'Inline styles for the field container.',
-    controlXstyle:
-      'StyleX styles for the visual control box (border, background, icons); not the native input.',
+    controlXstyle: 'StyleX styles for the visual control box (border, background, icons); not the native input.',
     controlClassName: 'Class name for the visual control box.',
     controlStyle: 'Inline styles for the visual control box.',
     ref: 'ref forwarded to underlying <textarea>.',
@@ -797,12 +785,10 @@ export const docsDense = {
       'Async action after onChange in React transition, unless onChange preventDefaults. Enables useOptimistic.',
     isLabelHidden: 'Visually hides label; keeps screen reader access.',
     description: 'Helper text between label+textarea.',
-    isOptional:
-      'Shows "Optional" indicator. Mutually exclusive w/ isRequired. In a FormLayout, defaultOptionality decides the marker + aria-required of unmarked fields.',
+    isOptional: 'Shows "Optional" indicator. Mutually exclusive w/ isRequired. In a FormLayout, defaultOptionality decides the marker + aria-required of unmarked fields.',
     isRequired:
       'Shows "Required" indicator+sets aria-required. Mutually exclusive w/ isOptional. In a FormLayout, defaultOptionality decides the marker + aria-required of unmarked fields.',
-    isDisabled:
-      'Disables textarea: dimmed, not editable, not submitted; stays in tab order via aria-disabled.',
+    isDisabled: 'Disables textarea: dimmed, not editable, not submitted; stays in tab order via aria-disabled.',
     isReadOnly:
       'Read-only: value visible + still submits, but not editable. Unlike isDisabled: not dimmed.',
     disabledMessage:
@@ -817,8 +803,7 @@ export const docsDense = {
     statusVariant:
       'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon.',
     labelTooltip: 'Tooltip in info icon at label end.',
-    startIcon:
-      "Icon inside leading edge of textarea wrapper; built-in meaning OK, e.g. 'search' (`astryx docs icons`), or icon component/element.",
+    startIcon: 'Icon inside leading edge of textarea wrapper; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
     hasSpellCheck: 'Enables/disables browser spell checking.',
     hasAutoFocus: 'Auto-focus textarea on mount.',
     size: 'Textarea size; affects internal padding. Height controlled by rows. Defaults to the surrounding SizeProvider size, else md.',
@@ -828,17 +813,11 @@ export const docsDense = {
     onBlur: 'Callback on blur.',
     autoComplete:
       'Native autocomplete attr, forwarded unchanged. Does not affect the controlled value.',
-    htmlMaxLength:
-      'native maxlength: browser stops typing past N UTF-16 units; separate from maxLength (soft counter); no truncation/validation of a controlled value; validate on the server too',
-    width:
-      'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
-    enterKeyHint:
-      'touch keyboard Return key label (native enterkeyhint); only labels the key, Enter handling stays yours',
-    inputMode:
-      'touch keyboard to show (native inputmode): numeric, decimal, tel, search; does not change what is accepted',
-    autoCapitalize:
-      'touch keyboard capitalization (native autocapitalize); unset = iOS capitalizes sentences; off/none never',
-    hasAutoCorrect:
-      'touch keyboard autocorrect (native autocorrect); unset = browser decides; off for usernames/codes',
+    htmlMaxLength: 'native maxlength: browser stops typing past N UTF-16 units; separate from maxLength (soft counter); no truncation/validation of a controlled value; validate on the server too',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
+    enterKeyHint: 'touch keyboard Return key label (native enterkeyhint); only labels the key, Enter handling stays yours',
+    inputMode: 'touch keyboard to show (native inputmode): numeric, decimal, tel, search; does not change what is accepted',
+    autoCapitalize: 'touch keyboard capitalization (native autocapitalize); unset = iOS capitalizes sentences; off/none never',
+    hasAutoCorrect: 'touch keyboard autocorrect (native autocorrect); unset = browser decides; off for usernames/codes',
   },
 };

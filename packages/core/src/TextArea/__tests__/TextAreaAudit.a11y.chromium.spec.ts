@@ -3,8 +3,8 @@
 
 /**
  * @file TextAreaAudit.a11y.chromium.spec.ts
- * @input Exact-head TextArea stories, driven through their args, in light and
- *   dark, left-to-right and right-to-left, under a fine and a touch pointer
+ * @input Exact-head TextArea stories in light and dark, left-to-right and
+ *   right-to-left, under a fine and a touch pointer
  * @output Screenshots and fail-closed sensor receipts of the textarea's
  *   rows, resize axis, body text and size padding, the space it reserves
  *   for the start icon, the busy and status icons and the counter, the
@@ -34,7 +34,6 @@ const TOUCH = {width: 390, height: 844};
 
 type Mode = 'light' | 'dark';
 type Direction = 'ltr' | 'rtl';
-type Args = Record<string, string | number | boolean>;
 
 test.describe.configure({mode: 'serial', retries: 0});
 
@@ -42,22 +41,8 @@ let server: StaticServer;
 let checkoutSha: string;
 let storybookSha: string;
 
-function storyUrl(
-  story: string,
-  mode: Mode,
-  direction: Direction,
-  args?: Args,
-): string {
-  const encoded = args
-    ? `&args=${Object.entries(args)
-        .map(([key, value]) =>
-          typeof value === 'boolean'
-            ? `${key}:!${value}`
-            : `${key}:${String(value).replace(/ /g, '+')}`,
-        )
-        .join(';')}`
-    : '';
-  return `${server.origin}/iframe.html?id=core-textarea--${story}&viewMode=story${encoded}&globals=colorMode:${mode};astryxTheme:neutral;direction:${direction}`;
+function storyUrl(story: string, mode: Mode, direction: Direction): string {
+  return `${server.origin}/iframe.html?id=core-textarea--${story}&viewMode=story&globals=colorMode:${mode};astryxTheme:neutral;direction:${direction}`;
 }
 
 async function settle(page: Page): Promise<void> {
@@ -244,7 +229,6 @@ type Reading = Awaited<ReturnType<typeof readField>>;
 type Check = {
   name: string;
   story: string;
-  args?: Args;
   viewport?: {width: number; height: number};
   interact?: (page: Page) => Promise<void>;
   verify: (
@@ -300,6 +284,12 @@ function clearOfText(
       fail(
         `counter top ${overlay.top} is above the text's end ${content.bottom}`,
       );
+    }
+    const endGap = rtl
+      ? overlay.left - content.left
+      : content.right - overlay.right;
+    if (Math.abs(endGap) > 1) {
+      fail(`counter sits ${endGap}px from the text's inline end`);
     }
     return;
   }
@@ -522,10 +512,9 @@ for (const run of runs) {
       const page = await context.newPage();
       const pageErrors: string[] = [];
       page.on('pageerror', error => pageErrors.push(String(error)));
-      await page.goto(
-        storyUrl(run.check.story, run.mode, run.direction, run.check.args),
-        {waitUntil: 'load'},
-      );
+      await page.goto(storyUrl(run.check.story, run.mode, run.direction), {
+        waitUntil: 'load',
+      });
       await page.locator('.astryx-text-area-control').first().waitFor();
       await settle(page);
 
@@ -580,7 +569,6 @@ for (const run of runs) {
         build: storybookSha,
         checkout: checkoutSha,
         story: `core-textarea--${run.check.story}`,
-        args: run.check.args ?? null,
         mode: run.mode,
         direction: run.direction,
         pointer: run.touch ? 'touch' : 'fine',

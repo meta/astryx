@@ -173,8 +173,9 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: spacingVars['--spacing-2'],
   },
-  // Character counter lives inside the input container, anchored bottom end
-  // underneath the textarea, aligned to the same inline inset as the text.
+  // Character counter lives inside the input container, anchored at the
+  // bottom end underneath the textarea, aligned to the same inline inset as
+  // the text.
   counter: {
     position: 'absolute',
     bottom: spacingVars['--spacing-1'],
