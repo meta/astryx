@@ -105,7 +105,8 @@ export interface TextProps extends Omit<BaseProps, 'children'> {
 
   /**
    * Maximum lines before truncation. 0 = no truncation.
-   * When the content is cut off, a tooltip shows the full text on hover or tap.
+   * When the content is cut off and hasTruncateTooltip is not false, a tooltip
+   * shows the full text on hover or tap.
    * @default 0
    */
   maxLines?: number;

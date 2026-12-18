@@ -104,7 +104,7 @@ export const docs = {
       name: 'maxLines',
       type: 'number',
       description:
-        'Maximum lines before truncation. 0 means no truncation. When the content is cut off, a tooltip shows the full text on hover or tap.',
+        'Maximum lines before truncation. 0 means no truncation. When the content is cut off and hasTruncateTooltip is not false, a tooltip shows the full text on hover or tap.',
       default: '0',
     },
     {

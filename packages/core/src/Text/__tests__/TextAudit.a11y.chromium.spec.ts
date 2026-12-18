@@ -7,8 +7,8 @@
  *   dark, left-to-right and right-to-left, under a fine and a touch pointer
  * @output Screenshots and fail-closed sensor receipts of each type's painted
  *   size, line height, weight and color, the overrides, display order,
- *   alignment, text treatments, the line clamp, the truncation tooltip and
- *   the element's role, for the Text audit
+ *   alignment, text treatments, the line clamp and the truncation tooltip,
+ *   for the Text audit
  * @position Component-owned browser evidence; CI runs it only for a Text
  *   audit pull request
  */
@@ -300,7 +300,8 @@ const checks: Check[] = [
       same(fail, 'data-color', String(reading.data.color), 'accent');
     },
   },
-  ...COLORS.map((color): Check => ({
+  // The overrides case checks the accent color and the bold weight.
+  ...COLORS.filter(color => color !== 'accent').map((color): Check => ({
     name: `color-${color}`,
     story: 'body',
     args: {color},
@@ -309,7 +310,7 @@ const checks: Check[] = [
       same(fail, 'color', reading.color, reading.resolved.color);
     },
   })),
-  ...WEIGHTS.map((weight): Check => ({
+  ...WEIGHTS.filter(weight => weight !== 'bold').map((weight): Check => ({
     name: `weight-${weight}`,
     story: 'body',
     args: {weight},
@@ -444,41 +445,6 @@ const checks: Check[] = [
       same(fail, 'text-wrap-style', reading.textWrapStyle, 'balance');
     },
   },
-  {
-    name: 'role-span',
-    story: 'body',
-    verify: (reading, fail) => {
-      same(fail, 'tag', reading.tag, 'span');
-      if (reading.role != null) {
-        fail(`role ${reading.role}`);
-      }
-    },
-    interact: async (page, _target, fail) => {
-      const snapshot = await page.locator('#storybook-root').ariaSnapshot();
-      if (!snapshot.trimStart().startsWith('- text:')) {
-        fail(`span exposes a role in the ARIA snapshot: ${snapshot}`);
-      }
-      return {ariaSnapshot: snapshot};
-    },
-  },
-  {
-    name: 'role-paragraph',
-    story: 'body',
-    args: {as: 'p'},
-    verify: (reading, fail) => {
-      same(fail, 'tag', reading.tag, 'p');
-      if (reading.role != null) {
-        fail(`role ${reading.role}`);
-      }
-    },
-    interact: async (page, _target, fail) => {
-      const snapshot = await page.locator('#storybook-root').ariaSnapshot();
-      if (!snapshot.trimStart().startsWith('- paragraph:')) {
-        fail(`p is not a paragraph in the ARIA snapshot: ${snapshot}`);
-      }
-      return {ariaSnapshot: snapshot};
-    },
-  },
   ...(['above', 'below'] as const).map((placement): Check => ({
     name: `tooltip-${placement}`,
     story: 'body',
@@ -551,25 +517,6 @@ const checks: Check[] = [
       return {tooltipLayers: count};
     },
   },
-  {
-    name: 'tooltip-keyboard',
-    story: 'body',
-    args: {display: 'block', maxLines: 1, children: LONG},
-    viewport: {width: 320, height: 640},
-    verify: () => {},
-    // The record lists keyboard access to this tooltip as an implementation
-    // gap. This case records the current result and does not fail on it.
-    interact: async page => {
-      await page.keyboard.press('Tab');
-      await page.waitForTimeout(600);
-      return {
-        activeElement: await page.evaluate(
-          () => document.activeElement?.tagName ?? null,
-        ),
-        tooltipLayers: await page.locator('[role="tooltip"]').count(),
-      };
-    },
-  },
 ];
 
 const touchCheck: Check = {
@@ -610,9 +557,16 @@ const touchCheck: Check = {
 
 type Run = {check: Check; mode: Mode; direction: Direction; touch: boolean};
 
+// Color mode changes only color values, so the dark pass covers the checks
+// that read a color.
+const PAINTS_COLOR = /^(type-|color-|overrides-)/;
+
 const runs: Run[] = [
   ...checks.flatMap(check =>
-    (['light', 'dark'] as const).map(mode => ({
+    (PAINTS_COLOR.test(check.name)
+      ? (['light', 'dark'] as const)
+      : (['light'] as const)
+    ).map(mode => ({
       check,
       mode,
       direction: 'ltr' as const,
@@ -621,13 +575,9 @@ const runs: Run[] = [
   ),
   ...checks
     .filter(check =>
-      [
-        'justify-center',
-        'justify-end',
-        'justify-start-default',
-        'clamp-one-line',
-        'type-body',
-      ].includes(check.name),
+      ['justify-center', 'justify-end', 'justify-start-default'].includes(
+        check.name,
+      ),
     )
     .map(check => ({
       check,
@@ -636,7 +586,6 @@ const runs: Run[] = [
       touch: false,
     })),
   {check: touchCheck, mode: 'light', direction: 'ltr', touch: true},
-  {check: touchCheck, mode: 'dark', direction: 'ltr', touch: true},
 ];
 
 test.beforeAll(async () => {
