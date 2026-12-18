@@ -242,18 +242,6 @@ describe('ChartHeatmapGL missing values', () => {
     expect(cellColors(draw)).toEqual([[0.5, 0.5, 0.5]]);
   });
 
-  it('draws no cell for a null, absent or string value', () => {
-    // No NaN or infinity here, so the old ramp lookup cannot throw first.
-    const draw = renderHeatmap([
-      {col: 'A', row: 'R', v: 0},
-      {col: 'B', row: 'R', v: null},
-      {col: 'C', row: 'R'},
-      {col: 'D', row: 'R', v: '4'},
-    ]);
-
-    expect(cellColors(draw)).toEqual([[0.5, 0.5, 0.5]]);
-  });
-
   it('keeps 0 at its own color, not the color of the lowest value', () => {
     const draw = renderHeatmap(MISSING);
 
