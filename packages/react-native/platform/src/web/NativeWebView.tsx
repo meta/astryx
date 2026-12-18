@@ -35,6 +35,7 @@ import type {NativeProps as WebViewHostProps} from '../specs/web/AstryxWebViewNa
 
 export type {NativeWebViewCommands} from './handles';
 import type {NativeWebViewCommands} from './handles';
+import {HandedOnContext, isHandedOn, reportUnknownProps} from '../warnings';
 
 const REASONS: readonly WebContentErrorReason[] = [
   'offline',
@@ -245,36 +246,39 @@ export function createNativeWebView(
   Host: HostComponent<WebViewHostProps>,
   commands: NativeWebViewCommands | null,
 ): React.ComponentType<NativeWebViewProps> {
-  function NativeWebViewHost({
-    source,
-    allowedOrigins = NO_ORIGINS,
-    colorScheme,
-    textScale = 1,
-    isScrollEnabled = true,
-    layerTypeAndroid,
-    session,
-    allowedExternalSchemes,
-    preventsCapture,
-    applicationNameForUserAgent,
-    userAgent,
-    externalNavigation,
-    linkMenu,
-    onLinkMenuAction,
-    warm,
-    reloadsOnContentProcessEnd,
-    onContentProcessEnded,
-    onNavigationBlocked,
-    onLoadStart,
-    onLoad,
-    onError,
-    onProgress,
-    onContentHeight,
-    onMessage,
-    onOpenExternal,
-    ref,
-    style,
-    testID,
-  }: NativeWebViewProps): React.JSX.Element | null {
+  function NativeWebViewHost(
+    props: NativeWebViewProps,
+  ): React.JSX.Element | null {
+    const {
+      source,
+      allowedOrigins = NO_ORIGINS,
+      colorScheme,
+      textScale = 1,
+      isScrollEnabled = true,
+      layerTypeAndroid,
+      session,
+      allowedExternalSchemes,
+      preventsCapture,
+      applicationNameForUserAgent,
+      userAgent,
+      externalNavigation,
+      linkMenu,
+      onLinkMenuAction,
+      warm,
+      reloadsOnContentProcessEnd,
+      onContentProcessEnded,
+      onNavigationBlocked,
+      onLoadStart,
+      onLoad,
+      onError,
+      onProgress,
+      onContentHeight,
+      onMessage,
+      onOpenExternal,
+      ref,
+      style,
+      testID,
+    } = props;
     const host = React.useRef<HostInstance>(null);
     const appearance = usePlatformAppearance();
     // A session or a bundle source the seam refuses: the native view is not rendered (nothing loads) and `onError` gets
@@ -516,6 +520,13 @@ export function NativeWebView(
       Host === null
         ? null
         : createNativeWebView(Host, webHandles().WebViewCommands ?? null);
+  }
+  const handedOn = React.useContext(HandedOnContext);
+  // The check runs before the absent check, so an unknown prop reports where the view draws its fallback too. WebView
+  // checks the session it renders this view with; this view skips that one value.
+  reportUnknownProps('NativeWebView', props);
+  if (!isHandedOn(handedOn, 'NativeWebView session', props.session)) {
+    reportUnknownProps('NativeWebView session', props.session);
   }
   const Component = ready;
   const isAbsent = Component === null || !isNativeWebViewAvailable();

@@ -14,8 +14,9 @@ import {Platform} from 'react-native';
 import type {ColorValue, StyleProp, ViewProps, ViewStyle} from 'react-native';
 import {
   isSymbolViewAvailable,
-  SymbolView,
+  SymbolViewContent,
 } from '../../../platform/src/symbols/SymbolView';
+import {reportUnknownProps} from '../../../platform/src/warnings';
 import type {
   SymbolEffect,
   SymbolViewProps,
@@ -133,14 +134,16 @@ export function useSymbolViewProps(
   };
 }
 
-export function PlatformSymbol({
-  fallback = null,
-  ...props
-}: PlatformSymbolProps): React.JSX.Element {
+export function PlatformSymbol(
+  allProps: PlatformSymbolProps,
+): React.JSX.Element {
+  // Checked under this component's name; the symbol view it renders skips the check.
+  reportUnknownProps('PlatformSymbol', allProps);
+  const {fallback = null, ...props} = allProps;
   const symbolName = usePlatformSymbolName(props.icon);
   const viewProps = useSymbolViewProps(props, symbolName ?? props.icon);
   if (symbolName === null) {
     return <>{fallback}</>;
   }
-  return <SymbolView {...viewProps} />;
+  return <SymbolViewContent {...viewProps} />;
 }

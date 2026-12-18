@@ -24,6 +24,7 @@ import {NATIVE_ZOOM_PAGER_NAME, registerTestingReset, warnOnce} from '../host';
 import {accessibilityOf} from '../accessibilityForward';
 import {controlsHandles} from './handles';
 import {useNativeFrameEvent} from './nativeFrameEvent';
+import {reportUnknownProps} from '../warnings';
 
 export interface NativeZoomPagerCommands {
   setIndex(view: HostInstance, index: number, animated: boolean): void;
@@ -232,6 +233,7 @@ export function isZoomPagerViewAvailable(): boolean {
  * result.ts); `isZoomPagerViewAvailable()` says which, so the caller runs its drawn pager instead.
  */
 export function ZoomPagerView(props: NativeZoomPagerProps): React.JSX.Element {
+  reportUnknownProps('ZoomPagerView', props);
   if (ready === undefined) {
     const Host = controlsHandles().ZoomPager ?? null;
     const commands = controlsHandles().ZoomPagerCommands ?? null;

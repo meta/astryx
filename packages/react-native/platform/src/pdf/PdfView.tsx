@@ -56,6 +56,7 @@ import type {
   PdfScaleEvent,
 } from '../specs/pdf/AstryxPdfViewNativeComponent';
 import {pdfHandles} from './handles';
+import {reportUnknownProps} from '../warnings';
 
 /** The view revision that answers the find commands (the spec's version history). */
 export const PDF_FIND_REVISION = 2;
@@ -138,6 +139,7 @@ export function pdfSourceUri(source: PdfSource): string {
 
 export const PdfView = React.forwardRef<PdfViewHandle, PdfViewProps>(
   function AstryxPdfView(props, ref) {
+    reportUnknownProps('PdfView', props);
     const {
       source,
       initialPageIndex: givenPageIndex,
