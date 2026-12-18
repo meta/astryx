@@ -109,14 +109,16 @@
   `scripts/component-docs-dropped.json`, with the fact it carried, reviewed by hand (restated in the doc, or web-only
   with a reason), and the web names it used are listed under the doc's differences as not offered. A test checks that
   each such component has a doc, that each doc's import is an entry that exports the component, that each doc's props
-  and defaults match the component's contract (or its source) in React Native terms, that every documented prop whose React Native type differs in any way from the
+  and defaults match the component's contract (or its source, or the component's own props type where that type
+  restates a prop) in React Native terms, that every documented prop whose React Native type differs in any way from the
   web component's prop (both read by the TypeScript checker all the way down, including function return types and every
   object key; the web's from `scripts/component-docs-web-prop-types.json`,
   itself checked against `@astryxdesign/core` and `@astryxdesign/lab` in this repository) has a hand-reviewed entry in
   `scripts/component-docs-prop-types-reviewed.json` for its current types, saying its words fit the React Native type or
   how they were rewritten, that no prop's default is a value its type rejects, that no "not offered" or "is web-only" name
   in a difference is a prop of the component or a name the package exports (a list led by "core's" names core's forms
-  and is not checked), that only a component core or lab exports says it matches or differs from it, and that each doc
+  and is not checked), that no difference calls a form the component's own props type takes not offered (an object
+  form written in braces, or a prop's config object, read from the component's own type), that only a component core or lab exports says it matches or differs from it, and that each doc
   example compiles against the package's types on every platform it is for. It checks these code names in each doc's words: hooks; theme, registry,
   factory and parser functions; plugins; backticked calls; camelCase names; the web props each contract lists, as a
   camelCase name, `prop.key`, `prop="…"` (also of a component the sentence names), or a word right after pass,

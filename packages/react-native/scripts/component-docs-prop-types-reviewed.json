@@ -13,12 +13,6 @@
       "verdict": "fits",
       "reason": "The words name no callback argument beyond what the React Native callback passes."
     },
-    "AppShell.mobileNav": {
-      "type": "React.ReactNode",
-      "digest": "268ede15",
-      "verdict": "rewritten",
-      "reason": "The config object is removed: the contract's type is content (or false), and the doc's differences say the object is not offered."
-    },
     "Avatar.onClick": {
       "type": "() => void",
       "digest": "81cb0201",
@@ -673,12 +667,6 @@
       "verdict": "fits",
       "reason": "The words name only fields and forms the React Native type has."
     },
-    "Grid.columns": {
-      "type": "number",
-      "digest": "b6b38b96",
-      "verdict": "rewritten",
-      "reason": "The object form ({minWidth, max, repeat}) is removed: the contract's type is a number, and the doc's differences say nothing reflows."
-    },
     "GridSpan.columns": {
       "type": "number",
       "digest": "9639e01e",
@@ -782,8 +770,8 @@
       "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
     },
     "LayoutPanel.resizable": {
-      "type": "ResizableProps",
-      "digest": "e4f2f2aa",
+      "type": "ResizableProps | UseResizableResult",
+      "digest": "5b3fb4d4",
       "verdict": "fits",
       "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
     },

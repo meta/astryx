@@ -25,7 +25,7 @@ export default {
     "frame",
   ],
   usage: {
-    description: "AppShell is the page shell for an application. It provides slots for top navigation, side navigation, banners, and main content. Use it as the root wrapper for every page. It handles responsive mobile navigation and skip-to-content automatically. Configure side nav collapse on SideNav with its collapsible prop.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- mobileNav's configuration object (hasToggle, isOpen/onOpenChange, content, breakpoint, defaultIsMobile) is not offered: the contract keeps its content form, so false disables the drawer and a node replaces it.\n- The mobile breakpoint is a fixed 768 dp: core resolves md through the Theme’s widthBreakpoints, which the React Native tokens do not carry.\n- Below the breakpoint the generated drawer opens only through AppShellContext, which MobileNavToggle reads (the default example puts one in its top nav).\n- No skip link and no banner/navigation/main landmarks: React Native has no landmark roles; screen-reader users move by headings and elements.\n- height='auto' keeps the banner and top nav sticky together and lets the side nav scroll with the page (core keeps each nav sticky on its own).",
+    description: "AppShell is the page shell for an application. It provides slots for top navigation, side navigation, banners, and main content. Use it as the root wrapper for every page. It handles responsive mobile navigation and skip-to-content automatically. Configure side nav collapse on SideNav with its collapsible prop.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- mobileNav's configuration object is the component's own type (the portable contract keeps the content form): isOpen/onOpenChange and content work; hasToggle, breakpoint and defaultIsMobile are accepted and have no effect.\n- The mobile breakpoint is a fixed 768 dp: core resolves md through the Theme’s widthBreakpoints, which the React Native tokens do not carry.\n- Below the breakpoint the generated drawer opens through AppShellContext, which MobileNavToggle reads (the default example puts one in its top nav), or through mobileNav’s isOpen.\n- No skip link and no banner/navigation/main landmarks: React Native has no landmark roles; screen-reader users move by headings and elements.\n- height='auto' keeps the banner and top nav sticky together and lets the side nav scroll with the page (core keeps each nav sticky on its own).",
     bestPractices: [
       {
         guidance: true,
@@ -81,8 +81,8 @@ export default {
     },
     {
       name: "mobileNav",
-      type: "React.ReactNode",
-      description: "Mobile navigation: custom drawer content, or false to disable it.",
+      type: "false | AppShellMobileNavConfig | React.ReactNode",
+      description: "Mobile navigation: false disables the drawer, a node replaces it, and a config object controls it: isOpen with onOpenChange makes the drawer controlled (onOpenChange hears every change: a toggle, the scrim, Android back, a destination chosen), and content replaces the generated drawer. hasToggle, breakpoint and defaultIsMobile are accepted and have no effect here: no toggle is placed automatically, and the mobile width is a fixed 768 dp.",
     },
     {
       name: "banner",

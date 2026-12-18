@@ -39,7 +39,7 @@ export default {
     {
       name: "accessibilityLevel",
       type: "1 | 2 | 3 | 4 | 5 | 6",
-      description: "Accessibility level override. When set and different from `level`, it is the level the heading reports, while `level` sets the visual style.",
+      description: "Accessibility level override. It is accepted and not conveyed here: React Native has no heading-level accessibility property, so screen readers get the header role only.",
     },
     {
       name: "color",

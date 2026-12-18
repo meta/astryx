@@ -132,7 +132,7 @@ export default {
     {
       name: "maxOperatorMenuItems",
       type: "number",
-      description: "Maximum number of items displayed in the operator dropdown.",
+      description: "Accepted and has nothing to act on here: the value typeahead suggestions it caps are not offered.",
       default: "10",
     },
     {

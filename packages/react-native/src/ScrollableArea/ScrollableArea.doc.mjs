@@ -84,7 +84,7 @@ export default {
     {
       name: "overscroll",
       type: "'allow' | 'contain'",
-      description: "Whether effective axes continue scrolling an ancestor at their edge.",
+      description: "Accepted, and 'contain' behaves like 'allow' here: an iOS scroll view never hands a drag to an ancestor at its edge, and on Android React Native has no switch that stops the hand-off.",
       default: "'allow'",
     },
     {

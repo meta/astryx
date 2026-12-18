@@ -23,7 +23,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {allowedApiNames, notOfferedNames, propTypeReviewProblems, propsWithOtherTypes, reviewedPropTypes, webPropTypes, webPropTypesFromSources, webExports, webExportsFromSources, contractProjections, contractProps, contractWebOnly, defaultFits, nativeDefault, exportedComponents, exportFields, typePromises, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
+import {allowedApiNames, nativePropTypes, notOfferedForms, notOfferedNames, propTypeReviewProblems, propsWithOtherTypes, reviewedPropTypes, webPropTypes, webPropTypesFromSources, webExports, webExportsFromSources, contractProjections, contractProps, contractWebOnly, defaultFits, nativeDefault, exportedComponents, exportFields, typePromises, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -477,7 +477,7 @@ test("no doc calls a prop of its component, or a package export, web-only or not
 test("every prop whose React Native type differs from the web's has a reviewed entry for its current types", async () => {
   // The closed list (component-docs-contract.mjs propsWithOtherTypes): the web prop types are core's or lab's as the TS
   // checker reads them (scripts/component-docs-web-prop-types.json, checked against packages/core and packages/lab where
-  // they sit beside this package); ours are the contract's.
+  // they sit beside this package); ours are the contract's, or the component's own type where it restates a prop.
   const docs = await docsWithContracts();
   const fromSources = webPropTypesFromSources(Object.fromEntries(docs.map(({doc}) => [doc.name, (doc.props ?? []).map(prop => prop.name)])));
   if (fromSources) {
@@ -489,10 +489,15 @@ test("every prop whose React Native type differs from the web's has a reviewed e
   assert.deepEqual(propTypeReviewProblems(list), []);
   // Props a review found, as probes: each is on the list, and an entry for other types, or none, fails.
   const keys = new Map(list.map(item => [item.key, item]));
-  for (const key of ['Selector.options', 'MultiSelector.options', 'Banner.collapsible', 'Slider.value', 'SideNav.collapsible', 'DropdownMenu.items', 'LinkProvider.component', 'DateRangeInput.onChange', 'TimeInput.onChange', 'Button.width', 'Grid.columns', 'AppShell.mobileNav', 'PowerSearch.onChange', 'OverflowList.overflowRenderer', 'InternationalizationProvider.overrides']) assert.ok(keys.has(key), key);
+  for (const key of ['Selector.options', 'MultiSelector.options', 'Banner.collapsible', 'Slider.value', 'SideNav.collapsible', 'DropdownMenu.items', 'LinkProvider.component', 'DateRangeInput.onChange', 'TimeInput.onChange', 'Button.width', 'PowerSearch.onChange', 'OverflowList.overflowRenderer', 'InternationalizationProvider.overrides']) assert.ok(keys.has(key), key);
   const reviewed = reviewedPropTypes();
   assert.equal(propTypeReviewProblems([keys.get('Slider.value')], {'Slider.value': {...reviewed['Slider.value'], digest: '00000000'}}).length, 1);
   assert.match(propTypeReviewProblems([keys.get('Slider.value')], {})[0], /no reviewed entry/);
+  // A prop the component's own type restates shows that type, so its words may describe the wider form (Grid's
+  // GridColumns, AppShell's mobileNav object).
+  const grid = docs.find(({doc}) => doc.name === 'Grid').doc.props.find(prop => prop.name === 'columns');
+  assert.equal(grid.type, 'number | GridColumns');
+  assert.ok(!keys.has('Grid.columns'));
 });
 
 test('a prop\'s words are its whole comment, past an @ inside the words', async () => {
@@ -502,6 +507,36 @@ test('a prop\'s words are its whole comment, past an @ inside the words', async 
   const codeBlock = docs.find(({doc}) => doc.name === 'CodeBlock').doc.props;
   assert.match(codeBlock.find(prop => prop.name === 'isDiff').description, /@@ is a hunk header/);
   assert.match(codeBlock.find(prop => prop.name === 'syntaxTheme').description, /Defaults to the nearest SyntaxTheme ancestor/);
+});
+
+test("no doc calls a form the component's own props type takes not offered or web-only", async () => {
+  // Read from the component itself (its exported first parameter, every own field and value to depth 4), not only its
+  // contract: Grid's `columns` object and AppShell's `mobileNav` object were once called not offered though Grid and
+  // AppShell take them.
+  const problems = [];
+  for (const {file, doc, source, sourceFile} of await docsWithContracts()) {
+    if (!sourceFile) continue;
+    // Names: a prop or field of the component's own type. Object forms: every key one of its fields.
+    const own = propVocabulary(source, sourceFile, {values: false});
+    const types = nativePropTypes(source, sourceFile);
+    const named = notOfferedForms(doc.usage?.description ?? '').filter(form =>
+      form.endsWith(':object') ? (types[form.slice(0, -':object'.length)] ?? '').includes('{') : form.startsWith('{') ? form.slice(1, -1).split(',').every(key => own.has(key)) : own.has(form),
+    );
+    if (named.length) problems.push(`${file}: ${named.join(', ')}`);
+  }
+  assert.deepEqual(problems, []);
+  // The two lines a review found, as probes: each names a form Grid or AppShell takes.
+  const grid = 'x\n\nDifferences from the web component:\n- Responsive columns ({minWidth, max, repeat}) are not offered: only the numeric form is kept.';
+  assert.deepEqual(notOfferedForms(grid), ['{minWidth,max,repeat}']);
+  const gridOwn = propVocabulary('Grid', path.join(PACKAGE_ROOT, 'src/Grid/Grid.tsx'), {values: false});
+  assert.ok(['minWidth', 'max', 'repeat'].every(name => gridOwn.has(name)));
+  const appShell = "x\n\nDifferences from the web component:\n- mobileNav's configuration object (hasToggle, isOpen/onOpenChange, content, breakpoint, defaultIsMobile) is not offered: the contract keeps its content form.";
+  assert.deepEqual(notOfferedForms(appShell), ['mobileNav:object']);
+  assert.ok(nativePropTypes('AppShell', path.join(PACKAGE_ROOT, 'src/AppShell/AppShell.tsx')).mobileNav.includes('{'));
+  const appShellOwn = propVocabulary('AppShell', path.join(PACKAGE_ROOT, 'src/AppShell/AppShell.tsx'));
+  assert.ok(['hasToggle', 'isOpen', 'onOpenChange', 'content'].every(name => appShellOwn.has(name)));
+  // A form attributed to core stays out.
+  assert.deepEqual(notOfferedForms("x\n\nDifferences from the web component:\n- collapsible takes true or false only: core's config object ({defaultIsOpen}, or controlled {isOpen, onOpenChange}) is not offered."), []);
 });
 
 test("every prop's default is one its React Native type takes", async () => {

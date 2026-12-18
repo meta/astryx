@@ -219,7 +219,38 @@ export function contractProps(name, file) {
     }
     props.push({name: prop, type: member.type, description: member.description, default: null, required: !member.optional, platforms});
   }
-  return props;
+  const restated = restatedPropTypes(name, file.replace(/\.contract\.ts$/, '.tsx'));
+  return props.map(prop => (restated.has(prop.name) ? {...prop, type: restated.get(prop.name)} : prop));
+}
+
+/**
+ * The props a component's own props type restates over its contract (`export type GridProps = Omit<GridCoreProps,
+ * 'columns'> & {columns?: number | GridColumns}`): the type an app passes. The contract keeps the portable arm; the doc
+ * shows what the component takes, so its words may describe the wider form.
+ */
+export function restatedPropTypes(name, file) {
+  const out = new Map();
+  if (!fs.existsSync(file)) return out;
+  const source = parse(file, ts.ScriptKind.TSX);
+  for (const statement of source.statements) {
+    if (!ts.isTypeAliasDeclaration(statement) || statement.name.text !== `${name}Props`) continue;
+    const parts = ts.isIntersectionTypeNode(statement.type) ? statement.type.types : [statement.type];
+    const omitted = new Set();
+    for (const part of parts) {
+      if (!ts.isTypeReferenceNode(part) || part.typeName.getText(source) !== 'Omit') continue;
+      const [base, keys] = part.typeArguments ?? [];
+      if (!base || base.getText(source) !== `${name}CoreProps` || !keys) continue;
+      for (const key of ts.isUnionTypeNode(keys) ? keys.types : [keys]) if (ts.isLiteralTypeNode(key) && ts.isStringLiteral(key.literal)) omitted.add(key.literal.text);
+    }
+    for (const part of parts) {
+      if (!ts.isTypeLiteralNode(part)) continue;
+      for (const member of part.members) {
+        const key = member.name && (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name)) ? member.name.text : null;
+        if (key && omitted.has(key) && ts.isPropertySignature(member) && member.type) out.set(key, compactType(member.type.getText(source)));
+      }
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -358,7 +389,7 @@ export function sourceProps(name, file) {
  * three levels deep, and every string value those types take. Declarations outside the package (React Native's own
  * types) are left to `hostProps`.
  */
-export function propVocabulary(name, file) {
+export function propVocabulary(name, file, {values = true} = {}) {
   const out = new Set();
   const program = packageProgram();
   const checker = program.getTypeChecker();
@@ -377,7 +408,7 @@ export function propVocabulary(name, file) {
   const visit = (type, depth) => {
     if (!type || depth < 0 || seen.has(type)) return;
     seen.add(type);
-    if (type.isStringLiteral()) out.add(type.value);
+    if (values && type.isStringLiteral()) out.add(type.value);
     if (type.isUnion() || type.isIntersection()) for (const member of type.types) visit(member, depth);
     for (const argument of checker.getTypeArguments?.(type) ?? []) visit(argument, depth - 1);
     for (const signature of type.getCallSignatures()) {
@@ -928,8 +959,8 @@ function propertiesDescribed(checker, type) {
 }
 
 /**
- * A component's React Native prop types, described: its contract's interfaces (core, iOS, Android); a component with no
- * contract, its first parameter's type.
+ * A component's React Native prop types, described: its contract's interfaces (core, iOS, Android), with the props its
+ * own props type restates read from that type; a component with no contract, its first parameter's type.
  */
 export function nativePropTypes(name, file) {
   const program = packageProgram();
@@ -942,6 +973,13 @@ export function nativePropTypes(name, file) {
   const interfaces = [`${name}CoreProps`, `${name}IOSProps`, `${name}AndroidProps`].map(iface => contractExports.find(symbol => symbol.name === iface)).filter(Boolean);
   if (interfaces.length) {
     for (const symbol of interfaces) for (const [prop, described] of Object.entries(propertiesDescribed(checker, checker.getDeclaredTypeOfSymbol(symbol)))) out[prop] = out[prop] ? [...new Set([...out[prop].split(' | '), ...described.split(' | ')])].sort().join(' | ') : described;
+    // A prop the component's own props type restates (Grid's `columns`) reads as that type, the one the doc shows.
+    const restated = restatedPropTypes(name, path.resolve(file));
+    const alias = componentExports.find(symbol => symbol.name === `${name}Props`);
+    if (restated.size && alias) {
+      const own = propertiesDescribed(checker, checker.getDeclaredTypeOfSymbol(alias.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(alias) : alias));
+      for (const prop of restated.keys()) if (own[prop]) out[prop] = own[prop];
+    }
     return out;
   }
   const symbol = componentExports.find(item => item.name === name);
@@ -1029,4 +1067,38 @@ export function propTypeReviewProblems(list, reviewed = reviewedPropTypes()) {
   }
   for (const key of Object.keys(reviewed)) if (!keys.has(key)) problems.push(`${key}: reviewed entry for a prop not on the list`);
   return problems;
+}
+
+/**
+ * The forms a doc's differences call absent: `notOfferedNames`, plus each object form written in braces in the subject
+ * of a sentence that says something is not offered or web-only, as `{minWidth,max,repeat}`, and a prop's config object
+ * (`mobileNav's configuration object`) as `mobileNav:object`. A subject attributed to core
+ * (`core’s config object ({…})`) names core's form and is left out.
+ */
+export function notOfferedForms(description) {
+  const out = new Set(notOfferedNames(description));
+  const differences = description.split(/Differences from the web component:|\nNotes:/)[1] ?? '';
+  for (const gap of differences.split('\n- ')) {
+    for (const {sentence} of splitSentences(gap)) {
+      const claim = /\b(?:is|are) (?:web-only|not offered)\b|\bnot offered\b/.exec(sentence);
+      if (!claim) continue;
+      // The subject: the clause right before the claim, after the last colon, semicolon or dash.
+      const subject = sentence
+        .slice(0, claim.index)
+        .split(/[:;—]\s|\s-\s/)
+        .pop();
+      if (/^\s*core['’]s\b/i.test(subject)) continue;
+      // `mobileNav's configuration object`: that prop's object form.
+      for (const match of subject.matchAll(/(?<![\w’'])`?([a-z][\w$]*)`?['’]s (?:configuration|config) object\b/g)) out.add(`${match[1]}:object`);
+      for (const group of subject.matchAll(/(core['’]s[^{]*)?\{([^{}]*)\}/g)) {
+        if (group[1]) continue;
+        const keys = group[2]
+          .split(/[,;]|\s+/)
+          .map(key => /^([A-Za-z_$][\w$]*)\??(?::|$)/.exec(key.trim().replace(/^\.\.\./, ''))?.[1])
+          .filter(Boolean);
+        if (keys.length) out.add(`{${keys.join(',')}}`);
+      }
+    }
+  }
+  return [...out];
 }
