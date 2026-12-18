@@ -1,6 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {act, fireEvent, render, screen, within} from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import {renderHook} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
@@ -300,6 +307,128 @@ describe('VideoPlayer', () => {
     expect(playback.getCurrentTime()).toBe(60);
     await user.keyboard('>');
     expect(playback.getPlaybackRate()).toBe(1.25);
+  });
+
+  it('announces the play, pause, and full screen changes that shortcuts make', async () => {
+    const restoreFullscreen = allowFullscreen();
+    try {
+      const user = userEvent.setup();
+      const {player, video} = renderVideoPlayer();
+      fakePlayback(video);
+      act(() => player.focus());
+      await user.keyboard('k');
+      await waitFor(() => {
+        expect(announce).toHaveBeenLastCalledWith('Playing');
+      });
+      await user.keyboard(' ');
+      expect(announce).toHaveBeenLastCalledWith('Paused');
+      await user.keyboard('f');
+      expect(announce).toHaveBeenLastCalledWith('Paused');
+      Object.defineProperty(document, 'fullscreenElement', {
+        configurable: true,
+        value: player,
+      });
+      act(() => {
+        document.dispatchEvent(new Event('fullscreenchange'));
+      });
+      expect(announce).toHaveBeenLastCalledWith('Full screen on');
+      await user.keyboard('f');
+      Reflect.deleteProperty(document, 'fullscreenElement');
+      act(() => {
+        document.dispatchEvent(new Event('fullscreenchange'));
+      });
+      expect(announce).toHaveBeenLastCalledWith('Full screen off');
+    } finally {
+      Reflect.deleteProperty(document, 'fullscreenElement');
+      restoreFullscreen();
+    }
+  });
+
+  it('announces nothing when the browser refuses full screen from a shortcut', async () => {
+    const restoreFullscreen = allowFullscreen();
+    const refusedFullscreen = vi.fn(() => {
+      document.dispatchEvent(new Event('fullscreenerror'));
+      return Promise.reject(new TypeError('Full screen refused'));
+    });
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+      configurable: true,
+      value: refusedFullscreen,
+    });
+    try {
+      const user = userEvent.setup();
+      const {player, video} = renderVideoPlayer();
+      fakePlayback(video);
+      act(() => player.focus());
+      await user.keyboard('f');
+      expect(refusedFullscreen).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(announce).not.toHaveBeenCalled();
+      // A later full screen change that the shortcut did not cause stays
+      // quiet too.
+      Object.defineProperty(document, 'fullscreenElement', {
+        configurable: true,
+        value: player,
+      });
+      act(() => {
+        document.dispatchEvent(new Event('fullscreenchange'));
+      });
+      expect(announce).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(document, 'fullscreenElement');
+      restoreFullscreen();
+    }
+  });
+
+  it('announces nothing when WebKit refuses video full screen from a shortcut', async () => {
+    const user = userEvent.setup();
+    const {player, video} = renderVideoPlayer();
+    let isDisplayingFullscreen = false;
+    const refusedEnter = vi.fn(() => {
+      throw new DOMException('Full screen refused', 'InvalidStateError');
+    });
+    Object.defineProperties(video, {
+      webkitEnterFullscreen: {configurable: true, value: refusedEnter},
+      webkitDisplayingFullscreen: {
+        configurable: true,
+        get: () => isDisplayingFullscreen,
+      },
+    });
+    fakePlayback(video);
+    act(() => player.focus());
+    await user.keyboard('f');
+    expect(refusedEnter).toHaveBeenCalledTimes(1);
+    expect(announce).not.toHaveBeenCalled();
+    // A later full screen change that the shortcut did not cause, such as one
+    // from the full screen button, stays quiet too.
+    isDisplayingFullscreen = true;
+    act(() => {
+      video.dispatchEvent(new Event('webkitbeginfullscreen'));
+    });
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('announces nothing when the browser refuses playback from a shortcut', async () => {
+    const user = userEvent.setup();
+    const {player, video} = renderVideoPlayer();
+    fakePlayback(video);
+    const refusedPlay = vi.fn(() =>
+      Promise.reject(new DOMException('Playback refused', 'NotAllowedError')),
+    );
+    Object.defineProperty(video, 'play', {
+      configurable: true,
+      value: refusedPlay,
+    });
+    act(() => player.focus());
+    await user.keyboard('k');
+    await waitFor(() => {
+      expect(refusedPlay).toHaveBeenCalledTimes(1);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(announce).not.toHaveBeenCalled();
   });
 
   it('leaves shortcut keys alone while a person types in a field inside the player', async () => {
