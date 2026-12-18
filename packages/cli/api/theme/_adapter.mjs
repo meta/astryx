@@ -1215,8 +1215,16 @@ async function writeThemeApp(
     )
       continue;
     delete kept[recorded];
+    // With another theme of this slug, a bare `theme add` would pick a local
+    // one (it shadows a package theme) or refuse as ambiguous, so name the
+    // package.
+    const select =
+      !isLocalThemeOwner(owner) &&
+      available.some(theme => theme.slug === recorded)
+        ? ` --package ${quoteCommandArgument(owner)}`
+        : '';
     notes.push(
-      `Removed "${recorded}" from the app themes: ${owner} no longer provides it. Restore it, then run \`${formatCliCommand(`theme add ${recorded}`, state.projectDir)}\` to add it again.`,
+      `Removed "${recorded}" from the app themes: ${owner} no longer provides it. Restore it, then run \`${formatCliCommand(`theme add ${recorded}${select}`, state.projectDir)}\` to add it again.`,
     );
   }
   themes = kept;
