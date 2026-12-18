@@ -16,8 +16,6 @@ verified_by:
     packages/core/src/TextInput/TextInput.fr10.test.tsx,
     packages/core/src/TextInput/__tests__/TextInput.a11y.test.tsx,
     packages/core/src/TextInput/__tests__/TextInput.a11y.chromium.spec.ts,
-    packages/core/src/TextInput/__tests__/TextInput.authoring.test.tsx,
-    packages/core/src/TextInput/__tests__/TextInputAuthoring.a11y.chromium.spec.ts,
     packages/core/src/InputGroup/InputGroup.test.tsx,
   ]
 modules: []
@@ -256,14 +254,9 @@ map.
 | AR6            | `TextInput.test.tsx` type suite (`type="search"` renders a searchbox); `TextInputKeyboardTraits.a11y.chromium.spec.ts`                                                                                                                                                                                                                                                                                                                                                                                     | `type="search"`                                                                                 | A search field without the searchbox role fails.                                                                                                                                                                                                                                        | `audit:TextInput/accessibility` |
 | ORD1–ORD3, PR1 | ORD1 and ORD2 are covered by the FR3 and FR6–FR8 rows. Evidence gap: no test asserts the description order or the absence of measurement                                                                                                                                                                                                                                                                                                                                                                   | —                                                                                               | —                                                                                                                                                                                                                                                                                       | `audit:TextInput/behavior`      |
 
-**AR7 verification.** `TextInput.test.tsx` covers label visibility, placeholder
-rendering, and a name with a caller-supplied reference. The DOM compatibility
-case in `TextInput.authoring.test.tsx` checks that an editable field with a
-hidden label and no placeholder still accepts edits without a warning.
-`TextInputAuthoring.a11y.chromium.spec.ts` checks rendered label, placeholder,
-and icon contrast, the persistent search cue after entry, and the table edit
-interaction in light and dark Neutral. Its screenshots support a separate
-visual judgment of where to type; a readable label alone does not settle it.
+**AR7 verification.** `TextInput.test.tsx` covers placeholder rendering,
+visually hidden labels, and naming through a caller-supplied reference. These
+checks do not establish that a soft border makes the typing area identifiable.
 
 ## Current-state impact
 

@@ -151,10 +151,7 @@ and neutral roles; Neutral adds no component override for any of them. Every new
 rendered light/dark evidence; shared color alone is not enough.
 
 Neutral's shared control border, `--color-border-control`, is
-`neutral.light[85]` / `neutral.dark[35]` (`#d4d4d4` / `#525252`). Unchecked
-checkbox and radio indicators use `neutral.light[55]` / `neutral.dark[50]`
-(`#848484` / `#777777`) at their own boundary. They do not change the shared
-field border.
+`neutral.light[85]` / `neutral.dark[35]` (`#d4d4d4` / `#525252`).
 
 Neutral's `--color-accent-muted` is a translucent tint: `neutral.light[0]`
 with alpha `0e` (`#0000000e`) and `neutral.dark[100]` with alpha `0c`
