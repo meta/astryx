@@ -114,19 +114,6 @@ const neutralSyntax = defineSyntaxTheme({
   },
 });
 
-// A status field keeps its status border on focus, so the inset ring is the
-// only focus cue. The translucent selected fill is too faint for that ring.
-const statusFocusRing = {
-  ':focus-within': {
-    boxShadow: `inset 0px 0px 0px 2px light-dark(${neutral.light[55]}, ${neutral.dark[50]})`,
-  },
-};
-const statusFieldFocus = {
-  'status:success': statusFocusRing,
-  'status:warning': statusFocusRing,
-  'status:error': statusFocusRing,
-};
-
 const neutralLocalTokens: Record<string, TokenValue> = {
   // Deprecated: kept with its released name, meaning, and value for Neutral
   // extensions (theme:neutral DEC-1); Neutral itself paints status through the
@@ -382,30 +369,6 @@ export const neutralTheme = defineTheme({
   },
 
   components: {
-    // An unchecked box or radio has no fill or mark. Its edge is the only
-    // cue, so it keeps the stronger control stops.
-    'checkbox-indicator': {
-      base: {
-        '--color-border-control': `light-dark(${neutral.light[55]}, ${neutral.dark[50]})`,
-      },
-    },
-    'radio-indicator': {
-      base: {
-        '--color-border-control': `light-dark(${neutral.light[55]}, ${neutral.dark[50]})`,
-      },
-    },
-    'text-input': statusFieldFocus,
-    'text-area': statusFieldFocus,
-    'number-input': statusFieldFocus,
-    'date-input': statusFieldFocus,
-    'date-range-input': statusFieldFocus,
-    'date-time-input-date-segment': statusFieldFocus,
-    'date-time-input-time-segment': statusFieldFocus,
-    'time-input': statusFieldFocus,
-    typeahead: statusFieldFocus,
-    tokenizer: statusFieldFocus,
-    selector: statusFieldFocus,
-    'multi-selector': statusFieldFocus,
     // In dark mode, secondary text falls under 4.5:1 on the selected fill
     // and under its hover. Selected rows use the next stop that clears both.
     item: {
