@@ -2809,7 +2809,14 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          MERGE_BASE=$(curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$REPO/compare/$BASE_SHA...$HEAD_SHA" | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0, 'utf8')).merge_base_commit.sha)")
+          # Node can abort while it reads a pipe on fd 0, so the response goes to a file.
+          compare="$RUNNER_TEMP/compare.json"
+          curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' -o "$compare" "https://api.github.com/repos/$REPO/compare/$BASE_SHA...$HEAD_SHA"
+          MERGE_BASE=$(jq -r '.merge_base_commit.sha // empty' "$compare")
+          if [ -z "$MERGE_BASE" ]; then
+            echo "::error title=No merge base::The compare of $BASE_SHA...$HEAD_SHA names no merge base commit."
+            exit 1
+          fi
           git fetch --no-tags --depth=1 origin "$MERGE_BASE" "$HEAD_SHA"
           script=.github/scripts/no-new-effects.mjs
           bootstrap=
@@ -3356,10 +3363,12 @@ jobs:
         run: |
           sha=$(.github/scripts/merge-base.sh "$BASE_REF" 'the size comparisons' 5 || true)
           if [ -z "$sha" ]; then
-            sha=$(curl -fsS --max-time 60 -H "Authorization: Bearer $GH_TOKEN" \
-              "https://api.github.com/repos/$REPO/compare/$BASE_REF...$HEAD_SHA" |
-              node -e 'let d = ""; process.stdin.on("data", c => (d += c)).on("end", () => { try { process.stdout.write(JSON.parse(d).merge_base_commit?.sha ?? "") } catch {} })' ||
-              true)
+            # Node can abort while it reads a pipe on fd 0, so the response goes to a file.
+            compare="$RUNNER_TEMP/compare-merge-base.json"
+            if curl -fsS --max-time 60 -H "Authorization: Bearer $GH_TOKEN" -o "$compare" \
+              "https://api.github.com/repos/$REPO/compare/$BASE_REF...$HEAD_SHA"; then
+              sha=$(jq -r '.merge_base_commit.sha // empty' "$compare" 2>/dev/null || true)
+            fi
             if [ -n "$sha" ] && git fetch -q --depth=1 origin "$sha"; then
               echo "::notice title=Merge base::The merge base ${sha:0:8} is beyond the fetched history; GitHub's compare named it and it was fetched."
               echo "Merge base ${sha:0:8} found via GitHub compare, fetched at depth 1." >> "$GITHUB_STEP_SUMMARY"

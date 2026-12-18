@@ -54,9 +54,14 @@ describe("build-storybook's merge base", () => {
         path.join(dir, '.github/scripts/merge-base.sh'),
         localSha ? `echo ${localSha}` : 'exit 0',
       );
+      // Like curl, the body goes to the file `-o` names, else to stdout.
       script(
         path.join(bin, 'curl'),
-        `echo curl >> "${dir}/calls"; ${compare === null ? 'exit 22' : `printf '%s' '${typeof compare === 'string' ? compare : JSON.stringify(compare)}'`}`,
+        `echo curl >> "${dir}/calls"; ${
+          compare === null
+            ? 'exit 22'
+            : `out=; while [ $# -gt 0 ]; do [ "$1" = -o ] && { out=$2; shift; }; shift; done; body='${typeof compare === 'string' ? compare : JSON.stringify(compare)}'; if [ -n "$out" ]; then printf '%s' "$body" > "$out"; else printf '%s' "$body"; fi`
+        }`,
       );
       script(
         path.join(bin, 'git'),
@@ -81,6 +86,7 @@ describe("build-storybook's merge base", () => {
             REPO: 'owner/repo',
             GITHUB_OUTPUT: output,
             GITHUB_STEP_SUMMARY: summary,
+            RUNNER_TEMP: dir,
           },
         },
       );
