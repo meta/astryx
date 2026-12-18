@@ -7,7 +7,8 @@
 // - Android: Material 3 has no floating accessory; a docked player is a full-width band on the surface fill right above
 //   the navigation bar, separated by a hairline `border` on top, no radius and no shadow.
 // Inside the system accessory (`regular`, `inline`) UIKit draws the glass capsule, so the bar paints nothing; `inline`
-// drops the vertical padding to fit the compact row beside a minimized tab bar.
+// drops the vertical padding to fit the compact row beside a minimized tab bar. Android's drawn tabs draw the accessory
+// slot themselves (a row on Material 3's surface card), and the bar fills it (`fillSlot`).
 import {Platform} from 'react-native';
 import type {ViewStyle} from 'react-native';
 import {createStyles} from '../styles/createStyles';
@@ -45,5 +46,8 @@ export const useDockedBarStyles = createStyles(a => {
       paddingHorizontal: space.s3,
       paddingVertical: 0,
     } satisfies ViewStyle,
+    // In the drawn tabs' accessory slot on Android (a row): the bar takes the slot's whole width, so content laid out
+    // with `flex: 1` gets that room instead of the bar's content width.
+    fillSlot: {flexGrow: 1, flexShrink: 1} satisfies ViewStyle,
   };
 });
