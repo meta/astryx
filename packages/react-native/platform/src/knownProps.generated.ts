@@ -1116,6 +1116,7 @@ export const KNOWN_PROPS: Readonly<Record<string, readonly string[] | null>> = {
   ],
   'WebView session': ['allowsPageStorage', 'isEphemeral', 'pin'],
   ZoomPagerView: [
+    '__astryxInspect',
     'accessibilityActions',
     'accessibilityElementsHidden',
     'accessibilityHint',
@@ -1141,6 +1142,7 @@ export const KNOWN_PROPS: Readonly<Record<string, readonly string[] | null>> = {
     'isEnabled',
     'isRTL',
     'isReduceMotion',
+    'key',
     'metrics',
     'onAccessibilityAction',
     'onAccessibilityEscape',

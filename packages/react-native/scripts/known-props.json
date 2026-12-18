@@ -33,7 +33,7 @@
     "TokenGroup": {"file": "src/Token/TokenGroup.tsx", "types": ["TokenGroupProps"], "component": true},
     "WebView": {"file": "src/WebView/WebView.tsx", "types": ["WebViewProps"], "component": true},
     "WebView session": {"file": "platform/src/web/types.ts", "types": ["WebSessionOptions"]},
-    "ZoomPagerView": {"file": "platform/src/gestures/types.ts", "types": ["NativeZoomPagerProps"]},
+    "ZoomPagerView": {"file": "platform/src/gestures/types.ts", "types": ["NativeZoomPagerProps"], "component": true},
     "measureInspectables": {"file": "src/platform/inspect/measure.ts", "types": ["MeasureOptions"]},
     "mockPlatform": {"file": "platform/src/testing/index.ts", "types": ["PlatformMocks"]},
     "useAudioPlayer": {"file": "platform/src/media/types.ts", "types": ["MediaPlayerOptions"]},
