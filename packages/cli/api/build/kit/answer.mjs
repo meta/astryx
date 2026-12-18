@@ -11,7 +11,6 @@
  */
 
 import {firstSentence} from '../../../foundation/text/string-utils.mjs';
-import {LISTING_COMMANDS} from '../../search/_query.mjs';
 
 /**
  * Fewer offerable results than this and the kit says how to look further.
@@ -77,18 +76,12 @@ export function kitAnswer(
   // --list` into the text hands a pnpm-workspace reader a command that does
   // not resolve — the same defect `getCliInvocation` exists to prevent, and
   // the renderer applies it. A JSON caller gets the parts, not a sentence.
-  // A `--type` outside the kit's own components and templates browses that
-  // domain's listing instead, as search's no-match hint does.
-  const commands =
-    signals.type && !['component', 'template'].includes(signals.type)
-      ? [LISTING_COMMANDS[signals.type]]
-      : ['component --list', 'template --list'];
   const hint =
     signals.pages.length + named.length + signals.domain.length < THIN_KIT
       ? {
           reason:
             'Few matches. This is keyword search, not semantic — try other wordings.',
-          commands,
+          commands: ['component --list', 'template --list'],
         }
       : undefined;
 

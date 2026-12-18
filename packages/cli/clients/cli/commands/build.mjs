@@ -191,12 +191,9 @@ export function registerBuild(program) {
       pointToSearch(options.type, json);
 
       if (!hasResults && !start) {
-        // The browse command is the kit's own first hint command, so the
-        // text names what the JSON carries.
-        const browse = hint?.commands[0] ?? 'component --list';
         emit(
           text(`No matches for "${q}".`),
-          text(`Try a broader term, or browse: ${run} ${browse}`),
+          text(`Try a broader term, or browse: ${run} component --list`),
         );
         return answered;
       }

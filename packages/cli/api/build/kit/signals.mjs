@@ -97,8 +97,6 @@ export const FOUNDATION = [
  * Everything build weighs for one request.
  * @typedef {object} KitSignals
  * @property {string} query the caller's query, trimmed, as search echoes it
- * @property {import('../../search/search.type.mjs').SearchDomain} [type] the
- *   caller's `--type`, if any
  * @property {string} idea the query as build matches it: a page template it
  *   names in any case or with a swapped pair of letters reads as that
  *   template's own words (readNames)
@@ -367,7 +365,6 @@ export async function kitSignals(query, options = {}) {
     // The caller's own words, as search echoes a query; the names read as
     // words are for matching only.
     query: String(query).trim(),
-    type,
     idea: searched,
     matchCount,
     directMatch,
