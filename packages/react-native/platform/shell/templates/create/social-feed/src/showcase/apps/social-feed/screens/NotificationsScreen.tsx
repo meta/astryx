@@ -6,7 +6,8 @@
  * Badge carrying what happened (a reaction, a comment, a request…; the avatar alone at a large text size), the words,
  * how long ago, unread rows highlighted, and a per-row More menu (Mark as Read, Remove Notification, Turn Off
  * Notifications Like This). A tap reads the row and opens what it is about (the post's sheet, the group, Friends, the
- * profile). Visiting the tab clears its badge; rows stay highlighted until read.
+ * profile). Visiting the tab clears its badge; rows stay highlighted until read. At a large text size the avatar sits on
+ * its own line above the words, so the words keep the row's width and a name wraps between its words, never inside one.
  */
 import React, {useEffect, useMemo, useState} from 'react';
 import {Platform, ScrollView, View} from 'react-native';
@@ -18,6 +19,7 @@ import {
   IconButton,
   Item,
   MoreMenu,
+  Pressable,
   Text,
   Token,
   TokenGroup,
@@ -25,6 +27,7 @@ import {
 } from '@astryxdesign/react-native';
 import type {IconName} from '@astryxdesign/react-native';
 import {formatMessage} from '@astryxdesign/react-native/i18n';
+import {createStyles} from '@astryxdesign/react-native/styles';
 import {useNotify} from '../chrome';
 import {group, NOTIFICATIONS, person} from '../data';
 import type {Notification, NotificationKind} from '../data';
@@ -143,11 +146,35 @@ function NotificationsHeader(): React.JSX.Element | null {
   );
 }
 
-function NotificationRow({item}: {item: Notification}): React.JSX.Element {
+const useRowStyles = createStyles(a => {
+  const {space, color, radius} = a.tokens;
+  return {
+    /** The avatar's own line at a large text size: on the row's gutter, the row's block padding above it. */
+    avatarLine: {
+      flexDirection: 'row',
+      paddingHorizontal: space.s4,
+      paddingTop: space.s2,
+    },
+    /** An unread row's highlight (the library Item's highlighted fill and corners) under the avatar line and the words together. */
+    highlighted: {
+      backgroundColor: color.overlayHover,
+      borderRadius: radius.element,
+    },
+  };
+});
+
+export function NotificationRow({
+  item,
+}: {
+  item: Notification;
+}): React.JSX.Element {
   // At a large text size the corner badge grows with the text and the avatar does not, so the badge would cover the
   // avatar. The sentence already names what happened: the row shows the avatar alone, and the label takes every line it
-  // needs.
+  // needs. Beside the words even the plain avatar leaves them a column narrower than a long word, which then breaks
+  // inside the word ("Maximilia / na", "comment / ed"); there the avatar takes its own line above the words, and the
+  // words keep the row's width.
   const isLargeText = useStackAtLargeText();
+  const r = useRowStyles();
   const nav = useSocialNav();
   const notify = useNotify();
   const {state, dispatch, findPost} = useSocialStore();
@@ -167,7 +194,7 @@ function NotificationRow({item}: {item: Notification}): React.JSX.Element {
       nav.openProfile(who.id);
     }
   };
-  return (
+  const row = (
     <Item
       {...FULL_WIDTH_ROW}
       label={notificationText(item)}
@@ -175,9 +202,7 @@ function NotificationRow({item}: {item: Notification}): React.JSX.Element {
       description={shortAgo(item.minutesAgo)}
       stateLabel={isUnread ? STRINGS.notificationUnread : undefined}
       startContent={
-        isLargeText ? (
-          <Avatar name={who.name} size={48} tooltip={false} />
-        ) : (
+        isLargeText ? undefined : (
           <Badge
             glyph={badge.glyph}
             variant={badge.variant}
@@ -216,10 +241,29 @@ function NotificationRow({item}: {item: Notification}): React.JSX.Element {
           id={`${id}-more`}
         />
       }
-      isHighlighted={isUnread}
+      isHighlighted={isUnread && !isLargeText}
       onClick={open}
       id={id}
     />
+  );
+  if (!isLargeText) {
+    return row;
+  }
+  // The avatar line is part of the row: a tap on it opens the row too. The words name the person and what happened, so it
+  // is no screen-reader stop of its own (the row's own element is).
+  return (
+    <View style={isUnread ? r.highlighted : undefined} testID={`${id}-stacked`}>
+      <Pressable
+        style={r.avatarLine}
+        onPress={open}
+        testID={`${id}-avatar`}
+        accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants">
+        <Avatar name={who.name} size={48} tooltip={false} />
+      </Pressable>
+      {row}
+    </View>
   );
 }
 
