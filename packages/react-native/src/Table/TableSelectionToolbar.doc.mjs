@@ -11,19 +11,11 @@ export default {
   group: "Table",
   category: "Table & List",
   usage: {
-    description: "Pass useTableSelectionState's selectionConfig to the Table's `selection` and its selectionState to TableSelectionToolbar (core’s useTableSelection is web-only). An app that keeps its own selection, such as every row matching a query across server pages, passes its own config and state instead. Render product actions through startContent. Keep fixed or floating placement in the surrounding layout.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- renderSelectionLabel is web-only (a render function): the count words come from the strings catalog’s selectedCount template\n- core’s useTableSelection plugin is web-only: the Table takes useTableSelectionState’s selectionConfig in its `selection` prop instead",
+    description: "Pass useTableSelectionState's selectionConfig to the Table's `selection` and its selectionState to TableSelectionToolbar (core’s useTableSelection is web-only).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- renderSelectionLabel is web-only (a render function): the count words come from the strings catalog’s selectedCount template\n- core’s useTableSelection plugin is web-only: the Table takes useTableSelectionState’s selectionConfig in its `selection` prop instead",
     bestPractices: [
       {
         guidance: true,
         description: "Pass selectionState from useTableSelectionState so the count and clear action stay synchronized with row selection, unless the app keeps its own selection across server pages.",
-      },
-      {
-        guidance: true,
-        description: "Provide product actions as startContent instead of encoding them as configuration objects.",
-      },
-      {
-        guidance: false,
-        description: "Inject the toolbar through the Table plugin or its horizontal scroll wrapper.",
       },
     ],
   },
@@ -31,34 +23,34 @@ export default {
     {
       name: "selection",
       type: "TableSelectionState",
-      description: "Shared selection state: selectedKeys, selectedCount, hasSelection, and clearSelection. Usually useTableSelectionState returns it; an app that keeps its own selection builds it.",
+      description: "selection.",
       required: true,
     },
     {
       name: "startContent",
       type: "React.ReactNode",
-      description: "Product-owned action controls aligned to the logical start. Child controls inherit the toolbar size.",
+      description: "startContent.",
     },
     {
       name: "label",
       type: "string",
-      description: "Accessible name for the action surface.",
+      description: "label.",
     },
     {
       name: "clearLabel",
       type: "string",
-      description: "Visible label for the command that clears the complete controlled selection.",
+      description: "clearLabel.",
     },
     {
       name: "size",
       type: "'sm' | 'md' | 'lg'",
-      description: "Toolbar size. Cascades to product action controls and the clear action.",
+      description: "size.",
       default: "'sm'",
     },
     {
       name: "variant",
       type: "'section' | 'transparent' | 'muted'",
-      description: "Toolbar surface variant.",
+      description: "variant.",
       default: "'muted'",
     },
   ],

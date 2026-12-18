@@ -20,19 +20,11 @@ export default {
     "shiki",
   ],
   usage: {
-    description: "Applies syntax highlighting colors to CodeBlock and any code component in the subtree. By default, code components use the theme-level syntax colors, which derive from the palette (--color-text-accent for keywords, --color-text-green for strings, etc.). SyntaxTheme lets you override those per-region. The system uses 14 semantic tokens (keyword, string, comment, number, function, type, variable, operator, constant, tag, attribute, property, punctuation, background) validated against 11 community themes. Built-in presets: oneDarkPro, dracula, monokai, nord, tokyoNight, catppuccinMocha, githubLight, githubDark, solarizedLight, oneLight (the library’s syntaxThemes).\n\nOn React Native (iOS and Android): it matches the web component.\n\nDifferences from the web component:\n- Not offered here: `defineSyntaxTheme()`, `defineTheme()` (web only).",
+    description: "By default, code components use the theme-level syntax colors, which derive from the palette (--color-text-accent for keywords, --color-text-green for strings, etc.). Built-in presets: oneDarkPro, dracula, monokai, nord, tokyoNight, catppuccinMocha, githubLight, githubDark, solarizedLight, oneLight (the library’s syntaxThemes).\n\nOn React Native (iOS and Android): it matches the web component.\n\nDifferences from the web component:\n- Not offered here: `defineSyntaxTheme()`, `defineTheme()` (web only).",
     bestPractices: [
       {
         guidance: true,
-        description: "Use SyntaxTheme only when a specific section needs a different look.",
-      },
-      {
-        guidance: true,
         description: "Syntax themes support [light, dark] tuples: each token can have different values for light and dark mode, resolved automatically by the color scheme.",
-      },
-      {
-        guidance: true,
-        description: "For a single CodeBlock, pass the syntaxTheme prop directly: it is shorthand for wrapping that block in SyntaxTheme. Use the SyntaxTheme wrapper when theming a whole region of code components.",
       },
     ],
   },
@@ -46,7 +38,7 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Content subtree. All CodeBlock components within will use this syntax theme.",
+      description: "children.",
       required: true,
     },
   ],

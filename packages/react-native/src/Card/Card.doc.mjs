@@ -80,7 +80,7 @@ export default {
     {
       name: "padding",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Internal padding using the spacing scale. Omit it and the card takes the theme's card padding rather than a step, so passing a step is a decision to override the theme, not a way to restate the default.",
+      description: "Internal padding using the spacing scale.",
     },
     {
       name: "variant",

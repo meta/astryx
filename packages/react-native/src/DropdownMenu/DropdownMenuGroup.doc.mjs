@@ -11,23 +11,11 @@ export default {
   group: "DropdownMenu",
   category: "Action",
   usage: {
-    description: "Use DropdownMenuGroup to give related compound-menu rows one visible and programmatic name. Use an untitled group only when a separate name would not help people understand the rows.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "Dropdown Menu Group.\n\nOn React Native (iOS and Android): it matches the web component.",
     bestPractices: [
       {
         guidance: true,
-        description: "Use short, descriptive title content that explains what the grouped rows have in common.",
-      },
-      {
-        guidance: true,
         description: "Keep the title non-interactive so every available action stays a row of the menu.",
-      },
-      {
-        guidance: false,
-        description: "Place buttons, links, fields, or other controls in title. Put them in DropdownMenu header or footer instead.",
-      },
-      {
-        guidance: false,
-        description: "Wrap rows that do not form a meaningful set; a group adds structure only when its relationship helps users.",
       },
     ],
   },
@@ -35,12 +23,12 @@ export default {
     {
       name: "title",
       type: "string",
-      description: "Non-interactive heading content shown above the rows and used as the group's accessible name. Omit for an unnamed group; place controls in DropdownMenu header or footer.",
+      description: "title.",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "The grouped rows: DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuRadioGroup, or DropdownMenuSubMenu.",
+      description: "children.",
     },
     {
       name: "layout",

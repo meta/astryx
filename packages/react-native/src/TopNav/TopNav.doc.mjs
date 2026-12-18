@@ -21,41 +21,24 @@ export default {
     "topbar",
   ],
   usage: {
-    description: "TopNav is a horizontal navigation bar for product-level navigation in application headers. Use TopNav for 5 or fewer always-visible navigation items, or minimal navigation paired with search and controls. For complex navigation hierarchies, use a sidebar; to filter content, use tabs or filter buttons instead.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Not a navigation landmark: React Native has no landmark roles, so label is a leading screen-reader-only text.\n- Start items scroll sideways when they do not fit, with a fade at each edge that has items out of view; core keeps one row and leaves overflow to the app (a More menu). The fade is a React Native backgroundImage gradient and was not checked on a device; the items out of view stay elements, and that VoiceOver/TalkBack scroll them into view as they move to them is not measured.\n- centerContent centres by equal start/end sides, not a CSS grid: a side wider than half the rest pushes the centre off centre.",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Include a product logo and name in the heading slot to clearly identify the application.",
-      },
-      {
-        guidance: true,
-        description: "Limit primary navigation items to 5 or fewer for quick scanning and minimal cognitive load.",
-      },
-      {
-        guidance: false,
-        description: "Avoid using TopNav to filter page content; use Tabs or filter controls instead.",
-      },
-      {
-        guidance: false,
-        description: "Avoid deeply nested navigation hierarchies; keep menus to one level of depth.",
-      },
-    ],
+    description: "Top Nav.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Not a navigation landmark: React Native has no landmark roles, so label is a leading screen-reader-only text.\n- Start items scroll sideways when they do not fit, with a fade at each edge that has items out of view; core keeps one row and leaves overflow to the app (a More menu). The fade is a React Native backgroundImage gradient and was not checked on a device; the items out of view stay elements, and that VoiceOver/TalkBack scroll them into view as they move to them is not measured.\n- centerContent centres by equal start/end sides, not a CSS grid: a side wider than half the rest pushes the centre off centre.",
+    bestPractices: [],
   },
   props: [
     {
       name: "heading",
       type: "React.ReactNode",
-      description: "Heading slot content (logo, brand): positioned at the left edge of the nav bar.",
+      description: "heading.",
     },
     {
       name: "startContent",
       type: "React.ReactNode",
-      description: "Start content slot for navigation items or breadcrumbs: positioned after the heading, left-aligned.",
+      description: "startContent.",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Alias for startContent. Prefer startContent when composing with heading, centerContent, or endContent; children keeps the common React nav-item pattern from silently dropping items.",
+      description: "children.",
     },
     {
       name: "centerContent",
@@ -65,7 +48,7 @@ export default {
     {
       name: "endContent",
       type: "React.ReactNode",
-      description: "End content slot for search, icons, or user profile: positioned at the right edge.",
+      description: "endContent.",
     },
     {
       name: "label",

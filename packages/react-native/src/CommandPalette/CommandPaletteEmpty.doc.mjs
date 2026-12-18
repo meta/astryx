@@ -11,13 +11,13 @@ export default {
   group: "CommandPalette",
   category: "Overlay",
   usage: {
-    description: "Empty state display for the results area. CommandPalette renders it automatically when a search returns no results, or when there is no query and bootstrap() returns nothing.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- iOS has no live regions: a standalone empty state announces a change of its words once (never the words it mounts with); inside a CommandPalette the palette announces each search’s outcome instead. What VoiceOver or TalkBack read is not measured.",
+    description: "Command Palette Empty.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- iOS has no live regions: a standalone empty state announces a change of its words once (never the words it mounts with); inside a CommandPalette the palette announces each search’s outcome instead. What VoiceOver or TalkBack read is not measured.",
   },
   props: [
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Message or content to display.",
+      description: "children.",
       required: true,
     },
   ],

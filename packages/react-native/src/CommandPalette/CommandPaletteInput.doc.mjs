@@ -11,54 +11,41 @@ export default {
   group: "CommandPalette",
   category: "Overlay",
   usage: {
-    description: "Use CommandPaletteInput inside CommandPalette for a popup-backed command query, or as an independent search field when no result popup is present.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No arrow-key or Escape handling: React Native 0.88 core reports neither from a TextInput; inside a palette Enter (submit) selects the highlighted result.\n- The combobox has no relation to its results (React Native has no aria-controls or aria-activedescendant).",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Pass a concise label that identifies what can be searched when \"Search commands\" does not describe it; the placeholder is never the field's name.",
-      },
-      {
-        guidance: true,
-        description: "Use endContent for short supporting controls or shortcut hints at the trailing edge.",
-      },
-      {
-        guidance: false,
-        description: "Override combobox role or popup state. CommandPaletteInput owns those semantics when connected to CommandPalette.",
-      },
-    ],
+    description: "Command Palette Input.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No arrow-key or Escape handling: React Native 0.88 core reports neither from a TextInput; inside a palette Enter (submit) selects the highlighted result.\n- The combobox has no relation to its results (React Native has no aria-controls or aria-activedescendant).",
+    bestPractices: [],
   },
   props: [
     {
       name: "placeholder",
       type: "string",
-      description: "Placeholder text for the input.",
+      description: "placeholder.",
       default: "'Search…'",
     },
     {
       name: "label",
       type: "string",
-      description: "Accessible label for the query field, announced by screen readers. Defaults to the translated \"Search commands\"; the placeholder is never used as the name.",
+      description: "label.",
     },
     {
       name: "hasAutoFocus",
       type: "boolean",
-      description: "Auto-focus the input when mounted. Automatically disabled when inside an inline command palette.",
+      description: "hasAutoFocus.",
       default: "true",
     },
     {
       name: "endContent",
       type: "React.ReactNode",
-      description: "Content rendered at the trailing end of the input, after the spinner. Use for clear buttons or keyboard shortcut hints.",
+      description: "endContent.",
     },
     {
       name: "value",
       type: "string",
-      description: "Search value. When omitted inside CommandPalette, reads from context.",
+      description: "value.",
     },
     {
       name: "onValueChange",
       type: "(value: string) => void",
-      description: "Called when search value changes. When omitted inside CommandPalette, writes to context.",
+      description: "onValueChange.",
     },
   ],
   examples: [

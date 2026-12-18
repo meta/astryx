@@ -34,10 +34,6 @@ export default {
       },
       {
         guidance: true,
-        description: "When using hasDivider with action buttons alongside tabs, match the Button size to the TabList size (both md, both sm); the divided tab strip reserves space so tabs and same-size buttons align to a shared baseline above the rail.",
-      },
-      {
-        guidance: true,
         description: "Switch views with value and onChange: core’s panel tabs (TabList’s `role` with each tab’s `panelId`) are web-only.",
       },
       {
@@ -98,7 +94,7 @@ export default {
     {
       name: "overflow",
       type: "'auto' | 'scroll' | 'visible' | 'menu'",
-      description: "What happens when the tabs are wider than the strip. 'auto' lets the component choose, which today always scrolls. 'scroll' scrolls the tabs horizontally. 'visible' turns overflow handling off and lets the tabs spill out of the strip. The selected tab is always scrolled back into view.",
+      description: "What happens when the tabs are wider than the strip. 'scroll' scrolls the tabs horizontally. 'visible' turns overflow handling off and lets the tabs spill out of the strip. The selected tab is always scrolled back into view.",
       default: "'auto'",
     },
     {

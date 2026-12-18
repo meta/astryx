@@ -20,61 +20,48 @@ export default {
     "card",
   ],
   usage: {
-    description: "Overlay layers action or supporting content over media, cards, video, or other bounded surfaces with an optional scrim and reveal behavior.\n\nOn React Native (iOS and Android): it matches the web component.",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Use overlays for short, contextual actions or labels that belong directly to the underlying media or surface.",
-      },
-      {
-        guidance: true,
-        description: "Keep overlay content compact so it remains legible over the scrim and does not obscure important visual information.",
-      },
-      {
-        guidance: false,
-        description: "Do not use Overlay for floating content anchored outside the surface. Use Popover, Tooltip, or Dialog for those patterns.",
-      },
-    ],
+    description: "Overlay.\n\nOn React Native (iOS and Android): it matches the web component.",
+    bestPractices: [],
   },
   props: [
     {
       name: "content",
       type: "React.ReactNode",
-      description: "Content rendered inside the overlay scrim.",
+      description: "content.",
       required: true,
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Base content such as an image, video, card, or media surface that the overlay sits on top of.",
+      description: "children.",
     },
     {
       name: "showOn",
       type: "'hover' | 'always' | 'focus' | 'hover-or-focus'",
-      description: "Visibility trigger. Hover mode also reveals on focus for keyboard accessibility; hover-or-focus is an alias for hover.",
+      description: "showOn.",
       default: "'always'",
     },
     {
       name: "isOpen",
       type: "boolean",
-      description: "Controlled visibility override. When set, this takes precedence over showOn and touch toggle behavior.",
+      description: "isOpen.",
     },
     {
       name: "scrim",
       type: "'dark' | 'light' | 'none'",
-      description: "Scrim background mode. Set to 'none' to render overlay content without a scrim background. Native values: `dark` is the web's `\"dark\"`, `light` is the web's `\"light\"`, `none` is the web's `\"false\"`.",
+      description: "Set to 'none' to render overlay content without a scrim background. Native values: `dark` is the web's `\"dark\"`, `light` is the web's `\"light\"`, `none` is the web's `\"false\"`.",
       default: "'dark'",
     },
     {
       name: "position",
       type: "'fill' | 'bottom' | 'top'",
-      description: "Where the scrim appears within the base surface.",
+      description: "position.",
       default: "'fill'",
     },
     {
       name: "align",
       type: "'start' | 'center' | 'end'",
-      description: "Alignment of the overlay content within the scrim.",
+      description: "align.",
       default: "'end'",
     },
   ],

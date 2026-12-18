@@ -144,7 +144,14 @@
   in a difference is a prop of the component or a name the package exports (a list led by "core's" names core's forms
   and is not checked), that no difference calls a form the component's own props type takes not offered (an object
   form written in braces, or a prop's config object, read from the component's own type), that only a component core or lab exports says it matches or differs from it, and that each doc
-  example compiles against the package's types on every platform it is for. It checks these code names in each doc's words: hooks; theme, registry,
+  example compiles against the package's types on every platform it is for, and that every sentence a doc carries word
+  for word from the web component's doc (a purpose, best-practice or prop sentence; the web doc is
+  `@astryxdesign/core`'s in this repository) has a hand review for its words and the component's current source saying
+  React Native does what it says, with the code line (`scripts/component-docs-web-text-reviewed.json`). Web sentences
+  not yet reviewed are omitted (a prop with no reviewed words reads as its name) and listed in
+  `scripts/component-docs-web-text-backlog.json`; they come back in reviewed batches. Reviewed so far: Button,
+  IconButton, Text, Heading, TextInput, Card, Dialog, DialogHeader, DropdownMenu, DropdownMenuItem, Table, TabList, Tab
+  and Toast. It checks these code names in each doc's words: hooks; theme, registry,
   factory and parser functions; plugins; backticked calls; camelCase names; the web props each contract lists, as a
   camelCase name, `prop.key`, `prop="…"` (also of a component the sentence names), or a word right after pass,
   provide, supply, set or add; types with two capitals where a sentence says to import, type, cast, pass or use them;

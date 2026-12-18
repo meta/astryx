@@ -11,25 +11,25 @@ export default {
   group: "Indicator",
   category: "Form Controls",
   usage: {
-    description: "The checkbox visual: a square box with a checkmark or an indeterminate bar. Decorative; the owning control keeps the input, role, accessible name, focus, and keyboard behavior.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Replacement by name (core defineTheme({indicators: {checkbox: …}})) is not available: the library's ThemeDefinition has no indicators entry, so owners always draw this default.\n- Theme component overrides for the 'checkbox-indicator' targets are not applied; the look follows theme tokens only.",
+    description: "Decorative; the owning control keeps the input, role, accessible name, focus, and keyboard behavior.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Replacement by name (core defineTheme({indicators: {checkbox: …}})) is not available: the library's ThemeDefinition has no indicators entry, so owners always draw this default.\n- Theme component overrides for the 'checkbox-indicator' targets are not applied; the look follows theme tokens only.",
   },
   props: [
     {
       name: "state",
       type: "'unchecked' | 'checked' | 'indeterminate'",
-      description: "Which state to draw. An indicator draws in EVERY state: the unchecked box is an empty box, not nothing.",
+      description: "state.",
       required: true,
     },
     {
       name: "size",
       type: "'sm' | 'md'",
-      description: "Control size: 20 dp or 24 dp.",
+      description: "size.",
       default: "'md'",
     },
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether the owning control is disabled. Purely visual; the owner keeps the real disabled semantics.",
+      description: "isDisabled.",
       default: "false",
     },
     {

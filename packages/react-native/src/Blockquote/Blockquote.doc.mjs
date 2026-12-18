@@ -19,23 +19,11 @@ export default {
     "excerpt",
   ],
   usage: {
-    description: "A quotation block with a rule on its inline-start edge and secondary text color. Use to highlight quoted content, testimonials, or excerpts. The rule and padding are logical, so they move to the right edge in right-to-left locales.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Not announced as a quotation and the attribution is not a distinct citation for screen readers: React Native has no blockquote or cite role, so both read as plain text in order.",
+    description: "Blockquote.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Not announced as a quotation and the attribution is not a distinct citation for screen readers: React Native has no blockquote or cite role, so both read as plain text in order.",
     bestPractices: [
       {
         guidance: true,
-        description: "Use for quoted text, testimonials, or highlighted excerpts from external sources.",
-      },
-      {
-        guidance: true,
-        description: "Provide a cite prop when the source of the quote is known.",
-      },
-      {
-        guidance: true,
         description: "Pass the source through cite rather than typing it into children, so it is drawn as the attribution, in supporting text below the quotation.",
-      },
-      {
-        guidance: false,
-        description: "Use for callout boxes or informational notes; use Banner for those.",
       },
       {
         guidance: false,
@@ -47,13 +35,13 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Content of the blockquote.",
+      description: "children.",
       required: true,
     },
     {
       name: "cite",
       type: "React.ReactNode",
-      description: "Optional attribution for the quote. Shown after the quoted content.",
+      description: "Shown after the quoted content.",
     },
   ],
   examples: [

@@ -17,7 +17,7 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Cell content.",
+      description: "children.",
     },
     {
       name: "align",

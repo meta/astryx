@@ -29,10 +29,6 @@ export default {
       },
       {
         guidance: true,
-        description: "Set accessibilityLevel on Heading when the visual level differs from the document outline so screen readers announce the correct hierarchy.",
-      },
-      {
-        guidance: true,
         description: "Use maxLines with a number to truncate long content; the full words stay the accessible text (no tooltip here; see the gaps).",
       },
       {
@@ -42,10 +38,6 @@ export default {
       {
         guidance: false,
         description: "Override size and weight when a semantic type already matches; extra overrides fight the theme and break when themes change.",
-      },
-      {
-        guidance: false,
-        description: "Skip heading levels in the document outline; go h1 then h2 then h3, never h1 then h3.",
       },
       {
         guidance: false,
@@ -65,7 +57,7 @@ export default {
     {
       name: "type",
       type: "'body' | 'large' | 'label' | 'supporting' | 'code' | 'display-1' | 'display-2' | 'display-3' | 'inherit'",
-      description: "Semantic text type. Determines size, weight, and line-height from the theme. 'inherit' takes all three from the surrounding text instead. Themes may add custom types. Note: this prop is called `type`, not `variant`.",
+      description: "Semantic text type. Determines size, weight, and line-height from the theme. 'inherit' takes all three from the surrounding text instead. Note: this prop is called `type`, not `variant`.",
       default: "'body'",
     },
     {
@@ -82,7 +74,7 @@ export default {
     {
       name: "color",
       type: "'primary' | 'secondary' | 'disabled' | 'placeholder' | 'accent' | 'inherit' | 'success' | 'warning' | 'error' | 'info'",
-      description: "Text color. Defaults to 'secondary' for the 'supporting' type, 'primary' for all others. Themes may add custom colors.",
+      description: "Text color. Defaults to 'secondary' for the 'supporting' type, 'primary' for all others.",
     },
     {
       name: "weight",
@@ -98,7 +90,7 @@ export default {
     {
       name: "justify",
       type: "'start' | 'center' | 'end'",
-      description: "Text alignment (justification). Uses logical values (start/end) for i18n/RTL compatibility.",
+      description: "Text alignment (justification).",
       default: "'start'",
     },
     {

@@ -11,46 +11,25 @@ export default {
   group: "Avatar",
   category: "Content",
   usage: {
-    description: "AvatarGroupOverflow appears at the end of an AvatarGroup to summarize people who are not shown individually. Use it when a group is sliced to a small number of visible avatars but the hidden count still matters.\n\nOn React Native (iOS and Android): it matches the web component.",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Pass the real hidden count to `count` so the accessible label matches the visible indicator.",
-      },
-      {
-        guidance: true,
-        description: "Use short custom text such as `+12` or `99+`. The indicator is circular for short counts and grows into a pill for wider counts so the number always fits.",
-      },
-      {
-        guidance: true,
-        description: "Provide `onClick` when the overflow opens a member list, popover, or detail view.",
-      },
-      {
-        guidance: false,
-        description: "Do not pass custom text that disagrees with `count`; `count` continues to provide the accessible label.",
-      },
-      {
-        guidance: false,
-        description: "Do not use long labels inside the indicator; place longer participant details next to the group instead.",
-      },
-    ],
+    description: "Avatar Group Overflow.\n\nOn React Native (iOS and Android): it matches the web component.",
+    bestPractices: [],
   },
   props: [
     {
       name: "count",
       type: "number",
-      description: "The number of hidden avatars. Used for the default `+N` label and the accessible label.",
+      description: "count.",
       required: true,
     },
     {
       name: "children",
       type: "string",
-      description: "Optional custom count text rendered inside the indicator. Omit to use the default `+N` label.",
+      description: "children.",
     },
     {
       name: "onClick",
       type: "() => void",
-      description: "Callback fired when the overflow indicator is pressed. When provided, the indicator renders as a focusable button.",
+      description: "Callback fired when the overflow indicator is pressed.",
     },
     {
       name: "onPress",

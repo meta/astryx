@@ -11,53 +11,53 @@ export default {
   group: "Field",
   category: "Form Controls",
   usage: {
-    description: "Standalone label group for one control or a caller-labelled group, with optional supporting text, optionality indicators, icon, and tooltip.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Tapping the label does not focus or activate the control: React Native has no label-for relation (`inputID`/`isGroupLabel` are web-only); a control names the label with accessibilityLabelledBy={labelID}.",
+    description: "Field Label.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Tapping the label does not focus or activate the control: React Native has no label-for relation (`inputID`/`isGroupLabel` are web-only); a control names the label with accessibilityLabelledBy={labelID}.",
   },
   props: [
     {
       name: "label",
       type: "string",
-      description: "Label text, always rendered for accessibility.",
+      description: "label.",
       required: true,
     },
     {
       name: "labelID",
       type: "string",
-      description: "ID applied to the label element itself.",
+      description: "labelID.",
     },
     {
       name: "isLabelHidden",
       type: "boolean",
-      description: "Visually hide the label and description while keeping both available to assistive technology.",
+      description: "isLabelHidden.",
       default: "false",
     },
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Use disabled label presentation for the associated control.",
+      description: "isDisabled.",
       default: "false",
     },
     {
       name: "isOptional",
       type: "boolean",
-      description: "Show the localized optional indicator unless it matches FormLayout's default optionality.",
+      description: "isOptional.",
       default: "false",
     },
     {
       name: "isRequired",
       type: "boolean",
-      description: "Show the localized required indicator unless it matches FormLayout's default optionality.",
+      description: "isRequired.",
       default: "false",
     },
     {
       name: "labelIcon",
       type: "IconName",
-      description: "Icon name drawn before the label text. See `astryx docs icons` for semantic names.",
+      description: "Icon name drawn before the label text.",
     },
     {
       name: "labelTooltip",
       type: "string",
-      description: "Help text for an info button after the label, named \"About {label}\". Hover and keyboard focus preview it; a tap, press, Enter, or Space opens it and never focuses or toggles the control.",
+      description: "Hover and keyboard focus preview it; a tap, press, Enter, or Space opens it and never focuses or toggles the control.",
     },
     {
       name: "description",
@@ -67,7 +67,7 @@ export default {
     {
       name: "descriptionID",
       type: "string",
-      description: "ID applied to the supporting description.",
+      description: "descriptionID.",
     },
   ],
   examples: [

@@ -11,25 +11,25 @@ export default {
   group: "SegmentedControl",
   category: "Action",
   usage: {
-    description: "Individual segment item rendering as a radio button within the segmented control.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "Segmented Control Item.\n\nOn React Native (iOS and Android): it matches the web component.",
   },
   props: [
     {
       name: "value",
       type: "string",
-      description: "Unique value for this segment, matched against the parent value.",
+      description: "value.",
       required: true,
     },
     {
       name: "label",
       type: "string",
-      description: "Accessible label for this segment. Rendered as visible text unless isLabelHidden is true.",
+      description: "label.",
       required: true,
     },
     {
       name: "isLabelHidden",
       type: "boolean",
-      description: "Whether the label is visually hidden. When true, only the icon is displayed and label is used as the accessibility label.",
+      description: "When true, only the icon is displayed and label is used as the accessibility label.",
       default: "false",
     },
     {
@@ -40,7 +40,7 @@ export default {
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether this individual item is disabled. A disabled selected item keeps the control's Tab stop.",
+      description: "isDisabled.",
       default: "false",
     },
   ],

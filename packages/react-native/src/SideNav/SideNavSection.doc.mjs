@@ -11,34 +11,34 @@ export default {
   group: "Navigation",
   category: "Navigation",
   usage: {
-    description: "Section grouping with an optional title, subtitle, and end content.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- A hidden header (isHeaderHidden, or the collapsed rail) is read as plain words, not as a heading.",
+    description: "Side Nav Section.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- A hidden header (isHeaderHidden, or the collapsed rail) is read as plain words, not as a heading.",
   },
   props: [
     {
       name: "title",
       type: "string",
-      description: "Section title.",
+      description: "title.",
       required: true,
     },
     {
       name: "subtitle",
       type: "string",
-      description: "Section subtitle.",
+      description: "subtitle.",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Section items.",
+      description: "children.",
     },
     {
       name: "endContent",
       type: "React.ReactNode",
-      description: "Right-side content in the section header.",
+      description: "endContent.",
     },
     {
       name: "isHeaderHidden",
       type: "boolean",
-      description: "Visually hides the section header while keeping it accessible to screen readers.",
+      description: "isHeaderHidden.",
       default: "false",
     },
   ],

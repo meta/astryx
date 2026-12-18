@@ -11,23 +11,11 @@ export default {
   group: "DropdownMenu",
   category: "Action",
   usage: {
-    description: "Use DropdownMenuRadioGroup inside compound-mode DropdownMenu when several commands represent one mutually exclusive choice. Keep value in caller state, provide a concise accessible label, and render each choice as DropdownMenuRadioItem.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- value cannot be undefined (the portable contract keeps string): pass \"\" (or a value no row has) for nothing selected yet.",
+    description: "Dropdown Menu Radio Group.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- value cannot be undefined (the portable contract keeps string): pass \"\" (or a value no row has) for nothing selected yet.",
     bestPractices: [
       {
         guidance: true,
-        description: "Keep value controlled and update it from onChange so checked state follows caller data.",
-      },
-      {
-        guidance: true,
         description: "Provide a concise label even when visible text already names the group; label remains required.",
-      },
-      {
-        guidance: true,
-        description: "Set hasCloseOnSelect=false only when the menu must stay open to show another selection or an in-place result.",
-      },
-      {
-        guidance: false,
-        description: "Place buttons, links, checkboxes, or arbitrary menu rows inside the radio group.",
       },
       {
         guidance: false,
@@ -39,13 +27,13 @@ export default {
     {
       name: "value",
       type: "string",
-      description: "The currently selected value in the group. Pass undefined when nothing is selected yet.",
+      description: "value.",
       required: true,
     },
     {
       name: "onChange",
       type: "(value: string) => void",
-      description: "Callback fired when the selected value changes.",
+      description: "onChange.",
       required: true,
     },
     {
@@ -57,13 +45,13 @@ export default {
     {
       name: "hasCloseOnSelect",
       type: "boolean",
-      description: "Whether selecting a value closes the menu. Radio items default to closing on selection (a single-choice commit).",
+      description: "hasCloseOnSelect.",
       default: "true",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "The DropdownMenuRadioItems that make up the group.",
+      description: "children.",
       required: true,
     },
   ],

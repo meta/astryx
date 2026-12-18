@@ -21,35 +21,11 @@ export default {
     "control-bar",
   ],
   usage: {
-    description: "Toolbar is a horizontal bar with left, center, and right areas. Use it for contextual actions within a content area (above a table, inside a card, or in a panel), not as a page-level header. Set the size once on the toolbar and all buttons, inputs, and tabs inside it match automatically.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No roving focus or arrow-key movement between members (core’s keyboard model); orientation is web-only. Touch and screen-reader order follow the layout.\n- The name is a leading VisuallyHidden element; it is not also set as the Android pane title.",
+    description: "Toolbar.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No roving focus or arrow-key movement between members (core’s keyboard model); orientation is web-only. Touch and screen-reader order follow the layout.\n- The name is a leading VisuallyHidden element; it is not also set as the Android pane title.",
     bestPractices: [
       {
         guidance: true,
-        description: "Put secondary actions like \"Back\" on the left, and primary actions like \"Save\" on the right.",
-      },
-      {
-        guidance: true,
-        description: "Make temporary toolbars like bulk selection visually distinct so users can tell they're contextual, for example with a background color or border.",
-      },
-      {
-        guidance: true,
-        description: "Visually separate the toolbar from the content below it, with a divider, a background variant, or both.",
-      },
-      {
-        guidance: true,
-        description: "Use Toolbar as a card header when the header has interactive actions like filter or add; it gives you slot layout and size cascading. If the header is just a title with no actions, a LayoutHeader or Section is enough.",
-      },
-      {
-        guidance: false,
-        description: "Put too many actions in one toolbar; move less common items into a MoreMenu.",
-      },
-      {
-        guidance: false,
-        description: "Set size on individual child buttons; set it once on the toolbar and it cascades automatically.",
-      },
-      {
-        guidance: false,
-        description: "Use Toolbar for app-wide navigation like main menu links or sign out; use TopNav or LayoutHeader for that.",
+        description: "Use Toolbar as a card header when the header has interactive actions like filter or add; it gives you slot layout and size cascading.",
       },
     ],
   },
@@ -63,7 +39,7 @@ export default {
     {
       name: "startContent",
       type: "React.ReactNode",
-      description: "Content aligned to the start (left in LTR).",
+      description: "startContent.",
     },
     {
       name: "centerContent",
@@ -73,30 +49,30 @@ export default {
     {
       name: "endContent",
       type: "React.ReactNode",
-      description: "Content aligned to the end (right in LTR).",
+      description: "endContent.",
     },
     {
       name: "size",
       type: "'sm' | 'md' | 'lg'",
-      description: "Size of the toolbar. Controls minimum height and coordinates with Button, TextInput, TabList, and Selector; children inherit this size as their default via SizeContext.",
+      description: "size.",
       default: "'md'",
     },
     {
       name: "gap",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Gap between items within each slot.",
+      description: "gap.",
       default: "1",
     },
     {
       name: "variant",
       type: "'section' | 'transparent' | 'muted'",
-      description: "Visual variant passed to Section.",
+      description: "variant.",
       default: "'transparent'",
     },
     {
       name: "dividers",
       type: "ReadonlyArray<'top' | 'bottom' | 'start' | 'end'>",
-      description: "Borders/dividers rendered around the toolbar.",
+      description: "dividers.",
     },
   ],
   examples: [

@@ -22,69 +22,48 @@ export default {
     "preview",
   ],
   usage: {
-    description: "A fullscreen overlay for viewing images and videos at full resolution. Supports single-item and gallery modes with prev/next navigation and swiping, optional zoom and pan for images, and native video controls.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Video items are not played: React Native ships no video view, so a video shows a play mark and its alt text in a frame and hasAutoPlay has nothing to start.\n- The backdrop is opaque black: core blurs the page under a translucent overlay, which React Native cannot draw.\n- On iOS in light mode the status bar keeps its dark content over the black backdrop (React Native’s Modal does not take a status-bar style), so the time and battery are hard to read while the viewer is open.\n- hasZoom differs by platform. iOS: ScrollView pinch zoom, with no double-tap zoom. Android: the native zoom pager from the native controls, which every app links with the platform (pinch, double tap, pan while zoomed, swipe between items); without the native platform (Jest, the web) Android does not zoom.\n- media takes an array only: core also takes a single object, which the generated contract cannot express (typeOverrides).\n- iOS has no swipe between gallery items (Android swipes with hasZoom); Previous and Next are the navigation on both.",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Always provide alt text for every image for screen reader accessibility.",
-      },
-      {
-        guidance: true,
-        description: "Use gallery mode with onIndexChange for multi-image sets.",
-      },
-      {
-        guidance: true,
-        description: "Enable hasZoom only when viewing high-resolution images that benefit from close inspection.",
-      },
-      {
-        guidance: false,
-        description: "Use the lightbox for content other than images and videos; it shows one media item at a time.",
-      },
-      {
-        guidance: false,
-        description: "Nest interactive content inside captions; keep them plain text.",
-      },
-    ],
+    description: "Lightbox.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Video items are not played: React Native ships no video view, so a video shows a play mark and its alt text in a frame and hasAutoPlay has nothing to start.\n- The backdrop is opaque black: core blurs the page under a translucent overlay, which React Native cannot draw.\n- On iOS in light mode the status bar keeps its dark content over the black backdrop (React Native’s Modal does not take a status-bar style), so the time and battery are hard to read while the viewer is open.\n- hasZoom differs by platform. iOS: ScrollView pinch zoom, with no double-tap zoom. Android: the native zoom pager from the native controls, which every app links with the platform (pinch, double tap, pan while zoomed, swipe between items); without the native platform (Jest, the web) Android does not zoom.\n- media takes an array only: core also takes a single object, which the generated contract cannot express (typeOverrides).\n- iOS has no swipe between gallery items (Android swipes with hasZoom); Previous and Next are the navigation on both.",
+    bestPractices: [],
   },
   props: [
     {
       name: "isOpen",
       type: "boolean",
-      description: "Whether the lightbox is open.",
+      description: "isOpen.",
       required: true,
     },
     {
       name: "onOpenChange",
       type: "(isOpen: boolean) => void",
-      description: "Callback when the lightbox open state changes: the Close button, Escape, a tap beside the media, or, on a phone or tablet, dragging a photo down from its fitted size.",
+      description: "onOpenChange.",
       required: true,
     },
     {
       name: "media",
       type: "ReadonlyArray<LightboxMedia>",
-      description: "Media to display. Pass an array: one item, or several for gallery mode with prev/next navigation (on a phone or tablet, a swipe moves between items too). Each item is {src: string, alt: string, caption?: ReactNode, type?: 'image' | 'video'}; type defaults to 'image', and zoom/pan is disabled for 'video'.",
+      description: "Pass an array: one item, or several for gallery mode with prev/next navigation (on a phone or tablet, a swipe moves between items too).",
       required: true,
     },
     {
       name: "index",
       type: "number",
-      description: "Current index in gallery mode (when media is an array).",
+      description: "index.",
     },
     {
       name: "onIndexChange",
       type: "(index: number) => void",
-      description: "Callback when the gallery index changes: prev/next, the arrow keys, or a swipe.",
+      description: "onIndexChange.",
     },
     {
       name: "hasZoom",
       type: "boolean",
-      description: "Enable zoom (images only): pinch (or ctrl-wheel), or double-tap or double-click to zoom in at that point and back; Enter/Space/+/- zoom 2× about the centre and back, and 0 returns to the fitted size. When zoomed, drag or scroll a trackpad to pan, or use arrow keys; on a phone or a tablet, the pan has momentum.",
+      description: "hasZoom.",
       default: "false",
     },
     {
       name: "defaultIndex",
       type: "number",
-      description: "Initial image index in gallery mode for uncontrolled usage.",
+      description: "defaultIndex.",
       default: "0",
     },
     {

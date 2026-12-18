@@ -11,39 +11,26 @@ export default {
   group: "Citation",
   category: "Content",
   usage: {
-    description: "Citations display inline references to external sources. Use them to attribute information within AI-generated responses, articles, or anywhere provenance and source links are needed.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The number badge sits beside a line of text, not raised inside it like the web's superscript: React Native text cannot hold a pressable view inline.",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Use the label variant when the source title adds meaningful context for the reader.",
-      },
-      {
-        guidance: true,
-        description: "Use the number variant for compact inline references within body text, like footnotes.",
-      },
-      {
-        guidance: false,
-        description: "Mix label and number variants in the same paragraph. Pick one style per context for visual consistency.",
-      },
-    ],
+    description: "Citation.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The number badge sits beside a line of text, not raised inside it like the web's superscript: React Native text cannot hold a pressable view inline.",
+    bestPractices: [],
   },
   props: [
     {
       name: "source",
       type: "CitationSource",
-      description: "The citation source object containing title, url and an optional image src. The url follows the shared navigation rule described on the Link `href` prop; rejected destinations leave the citation visible without navigation. Image src uses separate resource handling.",
+      description: "The citation source object containing title, url and an optional image src.",
       required: true,
     },
     {
       name: "number",
       type: "number",
-      description: "The display index for this citation.",
+      description: "number.",
       required: true,
     },
     {
       name: "variant",
       type: "'label' | 'number'",
-      description: "Display style: a label chip showing the source title or a compact numbered badge.",
+      description: "variant.",
       default: "'label'",
     },
   ],

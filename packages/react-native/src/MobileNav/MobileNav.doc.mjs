@@ -23,52 +23,35 @@ export default {
     "toggle",
   ],
   usage: {
-    description: "A slide-out drawer for mobile navigation. MobileNav is the mobile counterpart to SideNav and accepts the same children. Use it on narrow viewports where a persistent sidebar is not practical. Inside AppShell, use MobileNavToggle as the trigger; it reads state from context automatically.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- width is not offered: the presenting Drawer sizes the panel by its own rule (400 dp budget, the window less 56 dp below 640 dp) and takes no width; core’s 320 px default and 85vw cap are not applied.\n- side=\"auto\" opens from the window half where MobileNavToggle was last pressed (start when no press is known); another trigger’s position is not read.\n- Children are any navigation content; SideNav parts are not shown here.\n- Drawer’s gaps apply: the library moves no screen-reader focus into the panel (the system Modal does; not measured).",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Share the same nav items between MobileNav and SideNav by extracting them into a variable.",
-      },
-      {
-        guidance: true,
-        description: "Provide a header when the drawer's purpose is not obvious from its content.",
-      },
-      {
-        guidance: true,
-        description: "Inside AppShell, use MobileNavToggle to open the drawer; it reads state from context. Do not pass isOpen/onOpenChange to the toggle.",
-      },
-      {
-        guidance: false,
-        description: "Use MobileNav on desktop: use a persistent SideNav instead.",
-      },
-    ],
+    description: "Mobile Nav.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- width is not offered: the presenting Drawer sizes the panel by its own rule (400 dp budget, the window less 56 dp below 640 dp) and takes no width; core’s 320 px default and 85vw cap are not applied.\n- side=\"auto\" opens from the window half where MobileNavToggle was last pressed (start when no press is known); another trigger’s position is not read.\n- Children are any navigation content; SideNav parts are not shown here.\n- Drawer’s gaps apply: the library moves no screen-reader focus into the panel (the system Modal does; not measured).",
+    bestPractices: [],
   },
   props: [
     {
       name: "isOpen",
       type: "boolean",
-      description: "Whether the drawer is open. Inside AppShell, this is managed automatically via context. Outside AppShell, provide this prop to control the drawer yourself.",
+      description: "isOpen.",
     },
     {
       name: "onOpenChange",
       type: "(isOpen: boolean) => void",
-      description: "Called when the drawer visibility changes (backdrop press, Android back, or close button). Inside AppShell, this is managed automatically via context. While the drawer slides in it takes no tap or drag; assistive technology still acts. After a close, focus returns to the element that opened it once its dialog closes.",
+      description: "Called when the drawer visibility changes (backdrop press, Android back, or close button). While the drawer slides in it takes no tap or drag; assistive technology still acts.",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Drawer content: typically SideNavSection/SideNavItem, or any ReactNode.",
+      description: "children.",
       required: true,
     },
     {
       name: "header",
       type: "React.ReactNode",
-      description: "Header content for the drawer. Rendered next to the close button. Pass a string for a simple text heading, or a ReactNode for custom content (logo, search bar, etc.).",
+      description: "header.",
     },
     {
       name: "side",
       type: "'start' | 'end' | 'auto'",
-      description: "Which side the drawer slides from. Start is left in LTR, right in RTL. Auto picks a side based on the trigger position.",
+      description: "side.",
       default: "'auto'",
     },
   ],

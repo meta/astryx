@@ -82,13 +82,13 @@ export default {
     {
       name: "presentation",
       type: "'popover' | 'bottom-sheet' | 'adaptive' | 'auto' | 'native'",
-      description: "Presentation surface for data-driven items. 'popover' stays anchored, 'bottom-sheet' always renders the actions in a modal BottomSheet, and 'adaptive' uses a BottomSheet on a compact screen while remaining anchored elsewhere. Compound children currently support popover only.",
+      description: "Presentation surface for data-driven items. 'popover' stays anchored, 'bottom-sheet' always renders the actions in a modal BottomSheet, and 'adaptive' uses a BottomSheet on a compact screen while remaining anchored elsewhere.",
       default: "'auto'",
     },
     {
       name: "isMenuOpen",
       type: "boolean",
-      description: "Controlled open state for the menu. Mounting with true renders the menu open without moving focus into it; focus moves to the first item only when the menu opens after mount.",
+      description: "Controlled open state for the menu.",
     },
     {
       name: "onOpenChange",
@@ -98,28 +98,28 @@ export default {
     {
       name: "menuMaxHeight",
       type: "number",
-      description: "Maximum height in dp for the popover presentation, for a menu that must fit its rows. Lifts the default 300 dp cap; the viewport still bounds it.",
+      description: "Maximum height in dp for the popover presentation, for a menu that must fit its rows.",
     },
     {
       name: "header",
       type: "React.ReactNode",
-      description: "Content above the rows and outside the menu itself — a filter field, a toggle. A menu holds only its rows, so a control that is not a row goes here or in `footer`, never among the rows. It keeps its own keys and presses. With a header or footer the popover is a modal dialog around the header, the menu and the footer; Android back and the VoiceOver escape gesture close it. The bottom sheet shows it above the actions.",
+      description: "Content above the rows and outside the menu itself — a filter field, a toggle. A menu holds only its rows, so a control that is not a row goes here or in `footer`, never among the rows. With a header or footer the popover is a modal dialog around the header, the menu and the footer; Android back and the VoiceOver escape gesture close it. The bottom sheet shows it above the actions.",
     },
     {
       name: "footer",
       type: "React.ReactNode",
-      description: "Content below the rows and outside the menu itself — a \"Create\" button. Tab from the menu moves into it, and Tab past its last control wraps to the start of the dialog (see `header`). The bottom sheet shows it below the actions.",
+      description: "Content below the rows and outside the menu itself — a \"Create\" button. The bottom sheet shows it below the actions.",
     },
     {
       name: "placement",
       type: "'above' | 'below' | 'start' | 'end'",
-      description: "Popover placement relative to the trigger. Ignored by the bottom-sheet presentation. Logical: start/end resolve against the menu's own inherited direction (RTL mirrors).",
+      description: "Popover placement relative to the trigger. Ignored by the bottom-sheet presentation.",
       default: "'below'",
     },
     {
       name: "alignment",
       type: "'start' | 'center' | 'end'",
-      description: "Popover alignment along the placement axis. Ignored by the bottom-sheet presentation. Logical: start/end follow the menu's own inherited direction (RTL mirrors).",
+      description: "Popover alignment along the placement axis. Ignored by the bottom-sheet presentation.",
       default: "'start'",
     },
     {
@@ -136,7 +136,7 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Compound-mode menu content: DropdownMenuItem, DropdownMenuDivider, DropdownMenuSubMenu (a flyout on a laptop, a drilled-in view with a Back row on a phone), and the selectable items. Mutually exclusive with `items`.",
+      description: "Mutually exclusive with `items`.",
     },
     {
       name: "onPress",

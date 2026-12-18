@@ -11,19 +11,19 @@ export default {
   group: "Avatar",
   category: "Content",
   usage: {
-    description: "Size-aware status indicator dot that reads avatar size from context and scales proportionally. Each variant pairs a colour with a distinct built-in shape (filled, ring, minus) so status is never conveyed by colour alone (WCAG 1.4.1).\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "Avatar Status Dot.\n\nOn React Native (iOS and Android): it matches the web component.",
   },
   props: [
     {
       name: "variant",
       type: "'success' | 'neutral' | 'error'",
-      description: "Semantic variant pairing colour with a distinct shape: success = filled green dot, neutral = grey ring, error = red dot with a minus bar.",
+      description: "variant.",
       default: "'success'",
     },
     {
       name: "label",
       type: "string",
-      description: "Accessible label describing the status. Inside an Avatar it is composed into the avatar's accessible name (e.g. \"Jane Doe, Online\"); the Avatar root is role=\"img\", which prunes child semantics, so the composed name is how the status reaches assistive tech. Standalone dots expose role=\"img\" with this label directly.",
+      description: "label.",
     },
   ],
   examples: [

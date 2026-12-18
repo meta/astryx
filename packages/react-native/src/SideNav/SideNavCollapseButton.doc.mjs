@@ -11,28 +11,28 @@ export default {
   group: "Navigation",
   category: "Navigation",
   usage: {
-    description: "Toggle button for sidenav collapse. Place inside SideNav (reads context automatically) or outside it (hand the same controlled collapsible config to both). Renders as an icon-only ghost button by default.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The icon-only and labelled forms (the library’s IconButton and Button) carry no expanded state; their name says which way they go.\n- handleRef is web-only (deprecated; pass collapsible).",
+    description: "Side Nav Collapse Button.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The icon-only and labelled forms (the library’s IconButton and Button) carry no expanded state; their name says which way they go.\n- handleRef is web-only (deprecated; pass collapsible).",
   },
   props: [
     {
       name: "collapsible",
       type: "{isCollapsed: boolean; onCollapsedChange: (arg0: boolean) => void}",
-      description: "The isCollapsed and onCollapsedChange of the controlled config passed to SideNav. Only needed when the button is rendered outside the sidenav, where collapse context cannot reach it.",
+      description: "The isCollapsed and onCollapsedChange of the controlled config passed to SideNav.",
     },
     {
       name: "label",
       type: "string",
-      description: "Custom button label. When provided, renders as a text button with chevron. When omitted, renders icon-only.",
+      description: "label.",
     },
     {
       name: "size",
       type: "'sm' | 'md' | 'lg'",
-      description: "Button size. Defaults to the size its container cascades ('sm' inside a SideNav footer) and to 'md' with no container. Set it when the button sits outside a sized container and has to match its neighbours.",
+      description: "size.",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Custom button content. Overrides the default chevron icon and label.",
+      description: "children.",
     },
   ],
   examples: [

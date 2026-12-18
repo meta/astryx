@@ -21,27 +21,15 @@ export default {
     "hover popup",
   ],
   usage: {
-    description: "HoverCard shows additional information when the user taps, points at or focuses a trigger element. Use it for profile cards, link summaries, or inline definitions where the user needs more context without navigating away.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Position is measured when the card opens and when the trigger’s own layout changes; it does not follow a trigger an ancestor scrolls while open.\n- Without a LayerProvider the card draws in place beside the trigger (no flip, no clamp) and a tap outside does not close it.\n- focusTrigger \"auto\" opens on every focus of the trigger, as \"always\" does: React Native reports no keyboard-only (focus-visible) distinction.\n- Escape returns no focus to the trigger: its wrapper is not an element a screen reader can focus (the child control is), and the card holds no ref to that child, so the shared focus-return helper is not wired.\n- Not offered here: `useHoverCard` (web only).",
+    description: "HoverCard shows additional information when the user taps, points at or focuses a trigger element.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Position is measured when the card opens and when the trigger’s own layout changes; it does not follow a trigger an ancestor scrolls while open.\n- Without a LayerProvider the card draws in place beside the trigger (no flip, no clamp) and a tap outside does not close it.\n- focusTrigger \"auto\" opens on every focus of the trigger, as \"always\" does: React Native reports no keyboard-only (focus-visible) distinction.\n- Escape returns no focus to the trigger: its wrapper is not an element a screen reader can focus (the child control is), and the card holds no ref to that child, so the shared focus-return helper is not wired.\n- Not offered here: `useHoverCard` (web only).",
     bestPractices: [
-      {
-        guidance: true,
-        description: "Keep content supplementary; hover cards should enhance understanding without blocking the primary workflow.",
-      },
       {
         guidance: true,
         description: "Provide a dashed underline on text triggers so users know a tap on it shows more.",
       },
       {
-        guidance: true,
-        description: "Leave touchTrigger on auto so a tap opens the card on triggers that do nothing else, and stays out of the way on triggers that perform an action.",
-      },
-      {
         guidance: false,
         description: "Place critical actions or required information inside a hover card; users may miss content that only appears on request.",
-      },
-      {
-        guidance: false,
-        description: "Use a hover card when a simple Tooltip or Popover would suffice.",
       },
       {
         guidance: false,
@@ -61,12 +49,12 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "The trigger. Only a lone string or number child is wrapped in a focusable text trigger. With element children, HoverCard wires the first element, so that element does not need to accept a ref.",
+      description: "Only a lone string or number child is wrapped in a focusable text trigger.",
     },
     {
       name: "content",
       type: "React.ReactNode",
-      description: "Hover card content.",
+      description: "content.",
       required: true,
     },
     {
@@ -78,31 +66,31 @@ export default {
     {
       name: "alignment",
       type: "'start' | 'center' | 'end'",
-      description: "Alignment along the placement axis. Logical: start/end resolve against the popover's own inherited direction (RTL mirrors).",
+      description: "Logical: start/end resolve against the popover's own inherited direction (RTL mirrors).",
       default: "'center'",
     },
     {
       name: "delay",
       type: "number",
-      description: "Show delay in milliseconds.",
+      description: "delay.",
       default: "300",
     },
     {
       name: "hideDelay",
       type: "number",
-      description: "Hide delay in milliseconds.",
+      description: "hideDelay.",
       default: "200",
     },
     {
       name: "focusTrigger",
       type: "'auto' | 'always' | 'never'",
-      description: "When focus should open the hover card. auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a member of a focus group opens when focus reaches it.",
+      description: "auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a member of a focus group opens when focus reaches it.",
       default: "'auto'",
     },
     {
       name: "touchTrigger",
       type: "'auto' | 'tap' | 'none'",
-      description: "What a tap does. auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; a disabled control that stays focusable performs none, so a tap on it opens its reason. tap always opens. none never opens on touch. A tap-opened card is dismissed by a tap outside it.",
+      description: "auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; a disabled control that stays focusable performs none, so a tap on it opens its reason.",
       default: "'auto'",
     },
     {
@@ -114,22 +102,22 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Accessible name for the hover card popup. When provided, the popup is announced as a dialog with this name; when omitted, it is an unnamed group.",
+      description: "When provided, the popup is announced as a dialog with this name; when omitted, it is an unnamed group.",
     },
     {
       name: "onOpenChange",
       type: "(isOpen: boolean) => void",
-      description: "Callback fired when hover card visibility changes. Called with true when shown and false when hidden.",
+      description: "onOpenChange.",
     },
     {
       name: "isDefaultOpen",
       type: "boolean",
-      description: "Whether the hover card should be shown on mount. Still dismissible.",
+      description: "isDefaultOpen.",
     },
     {
       name: "isOpen",
       type: "boolean",
-      description: "Controlled open state. true holds the card open. false holds it closed. A controlled card answers Android back and the VoiceOver escape gesture by calling onOpenChange(false) without closing; it closes when you set isOpen to false, and focus inside the card then returns to the trigger.",
+      description: "A controlled card answers Android back and the VoiceOver escape gesture by calling onOpenChange(false) without closing; it closes when you set isOpen to false, and focus inside the card then returns to the trigger.",
     },
   ],
   examples: [

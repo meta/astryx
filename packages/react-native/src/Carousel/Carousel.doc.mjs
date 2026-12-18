@@ -21,19 +21,11 @@ export default {
     "snap",
   ],
   usage: {
-    description: "Carousel scrolls a row of items horizontally when they overflow the available width. Use it for card grids, image galleries, product lists, or any set of items that should be browsable without taking up the full page.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- hasEdgeFade draws nothing: React Native has no mask, and a gradient would need the colour behind the row; the next item peeking at the trailing edge (itemWidth) is what shows the row continues\n- the region name is the strings catalog’s carousel word, not a caller’s (core’s aria-label is web-only); it is read as leading words, not a landmark\n- the imperative handle (scrollNext, scrollPrev, scrollTo, canScrollNext, canScrollPrev) is web-only (the library forwards refs only on text fields)\n- page actions (increment/decrement) sit on the scroll view, which is not an accessibility element itself, so they may not be offered; with hasPageDots the dots are the adjustable element (\"Page 2 of 5\"), and the Previous/Next buttons also show while a screen reader runs\n- Not offered here: `useSnapPaging` (web only).",
+    description: "Carousel.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- hasEdgeFade draws nothing: React Native has no mask, and a gradient would need the colour behind the row; the next item peeking at the trailing edge (itemWidth) is what shows the row continues\n- the region name is the strings catalog’s carousel word, not a caller’s (core’s aria-label is web-only); it is read as leading words, not a landmark\n- the imperative handle (scrollNext, scrollPrev, scrollTo, canScrollNext, canScrollPrev) is web-only (the library forwards refs only on text fields)\n- page actions (increment/decrement) sit on the scroll view, which is not an accessibility element itself, so they may not be offered; with hasPageDots the dots are the adjustable element (\"Page 2 of 5\"), and the Previous/Next buttons also show while a screen reader runs\n- Not offered here: `useSnapPaging` (web only).",
     bestPractices: [
       {
         guidance: true,
-        description: "Enable scroll-snap when each item should land precisely at the start edge, like a gallery or product list.",
-      },
-      {
-        guidance: true,
         description: "For paging, one view per flick, pass itemWidth=\"page\": the row pages with the platform's paging, one item per swipe (core's useSnapPaging is not offered here).",
-      },
-      {
-        guidance: true,
-        description: "Reach for hasLoop on small, cyclable sets like a photo gallery, where wrapping past the last item back to the first feels natural.",
       },
       {
         guidance: true,
@@ -45,23 +37,11 @@ export default {
       },
       {
         guidance: true,
-        description: "Use a consistent gap and item width so the carousel looks intentional, not like content overflowing by accident.",
-      },
-      {
-        guidance: true,
         description: "Trust the built-in navigation: users swipe horizontally to move through items.",
       },
       {
         guidance: false,
-        description: "Use a carousel for content every user must see. Not everyone scrolls horizontally, so put critical content above the fold.",
-      },
-      {
-        guidance: false,
-        description: "Auto-advance items. Let the user scroll at their own pace.",
-      },
-      {
-        guidance: false,
-        description: "Nest carousels. A carousel inside a carousel is confusing to swipe through.",
+        description: "A carousel inside a carousel is confusing to swipe through.",
       },
     ],
   },
@@ -69,19 +49,19 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Carousel items rendered in a horizontal scroll container.",
+      description: "children.",
       required: true,
     },
     {
       name: "gap",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4",
-      description: "Gap between items using the spacing token scale.",
+      description: "gap.",
       default: "1",
     },
     {
       name: "hasButtons",
       type: "boolean",
-      description: "Show prev/next navigation buttons when content is scrollable.",
+      description: "hasButtons.",
       default: "true",
     },
     {
@@ -93,19 +73,19 @@ export default {
     {
       name: "hasLoop",
       type: "boolean",
-      description: "Wrap-around scrolling: next at the end scrolls to the start, prev at the start scrolls to the end. Buttons stay visible at both edges. Only engages when content overflows.",
+      description: "hasLoop.",
       default: "false",
     },
     {
       name: "hasSnap",
       type: "boolean",
-      description: "Snap each child to the start edge. hasSnap uses the scroll view’s snap offsets.",
+      description: "hasSnap uses the scroll view’s snap offsets.",
       default: "false",
     },
     {
       name: "padding",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Inline padding inside the scroll container, with matching scroll-padding so snap points align to the content edge.",
+      description: "padding.",
     },
     {
       name: "itemWidth",

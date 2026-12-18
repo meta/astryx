@@ -11,27 +11,11 @@ export default {
   group: "Field",
   category: "Form Controls",
   usage: {
-    description: "Use InputGroupText inside InputGroup for a short fixed prefix or suffix, such as a currency symbol, a protocol, or a unit, or for a decorative icon. It is plain text, not a control, and it is not part of the input's accessible name.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "Input Group Text.\n\nOn React Native (iOS and Android): it matches the web component.",
     bestPractices: [
       {
         guidance: true,
-        description: "Keep the text short, such as $, https://, or kg. It stays on one line and does not shrink.",
-      },
-      {
-        guidance: true,
-        description: "Plain text keeps its character order under right-to-left, so “https://” and “.com” read as written. When rich content mixes directions, mark the direction on your own content.",
-      },
-      {
-        guidance: true,
-        description: "Put what a screen reader user needs in the input's own label, such as \"Amount in USD\" beside a $ prefix. The addon is read as plain text in reading order.",
-      },
-      {
-        guidance: false,
-        description: "Put buttons, links, or other controls inside InputGroupText. Use a Button addon for an action.",
-      },
-      {
-        guidance: false,
-        description: "Use InputGroupText outside InputGroup. Its borders and corners join an InputGroup row.",
+        description: "Plain text keeps its character order under right-to-left, so “https://” and “.com” read as written.",
       },
     ],
   },
@@ -39,7 +23,7 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Text or icon content.",
+      description: "children.",
       required: true,
     },
   ],

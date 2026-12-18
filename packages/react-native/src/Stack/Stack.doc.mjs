@@ -24,68 +24,55 @@ export default {
     "column",
   ],
   usage: {
-    description: "Stack arranges items in a row or column with consistent spacing. Use the gap prop to control the space between items.\n\nOn React Native (iOS and Android): it matches the web component.",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Use the gap prop for spacing between items; don't add margins manually.",
-      },
-      {
-        guidance: true,
-        description: "Use StackItem with size=\"fill\" to make one item stretch and fill the leftover space.",
-      },
-      {
-        guidance: false,
-        description: "Nest stacks inside stacks; try wrap=\"wrap\" first to let items flow to the next line.",
-      },
-    ],
+    description: "Stack.\n\nOn React Native (iOS and Android): it matches the web component.",
+    bestPractices: [],
   },
   props: [
     {
       name: "direction",
       type: "'horizontal' | 'vertical'",
-      description: "Direction of the stack layout. 'horizontal' flows items along the inline axis, left to right in LTR and right to left in RTL (like HStack), 'vertical' flows top-to-bottom (like VStack). Note: the value is 'horizontal', NOT 'row'.",
+      description: "direction.",
       default: "'vertical'",
     },
     {
       name: "gap",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Spacing step (number literal): 0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10. Pass as a JSX number expression e.g. gap={4}, NOT a string like gap=\"4\".",
+      description: "gap.",
     },
     {
       name: "padding",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Inner padding on all sides, using the spacing scale. Pass as a JSX number expression e.g. padding={3}.",
+      description: "padding.",
     },
     {
       name: "paddingInline",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Inline (horizontal) padding. Overrides padding on the inline axis when both are set.",
+      description: "paddingInline.",
     },
     {
       name: "paddingInlineStart",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Inline-start padding, using the spacing scale (left in LTR, right in RTL). Overrides paddingInline and padding on that edge only.",
+      description: "paddingInlineStart.",
     },
     {
       name: "paddingInlineEnd",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Inline-end padding, using the spacing scale (right in LTR, left in RTL). Overrides paddingInline and padding on that edge only.",
+      description: "paddingInlineEnd.",
     },
     {
       name: "paddingBlock",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Block (vertical) padding. Overrides padding on the block axis when both are set.",
+      description: "paddingBlock.",
     },
     {
       name: "paddingBlockStart",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Block-start (top) padding, using the spacing scale. Overrides paddingBlock and padding on that edge only.",
+      description: "paddingBlockStart.",
     },
     {
       name: "paddingBlockEnd",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Block-end (bottom) padding, using the spacing scale. Overrides paddingBlock and padding on that edge only.",
+      description: "paddingBlockEnd.",
     },
     {
       name: "isScrollable",
@@ -96,33 +83,33 @@ export default {
     {
       name: "hAlign",
       type: "'start' | 'center' | 'end' | 'between' | 'around' | 'evenly' | 'stretch'",
-      description: "Horizontal alignment. With direction='horizontal' it aligns along the main axis; with direction='vertical', across it.",
+      description: "With direction='horizontal' it aligns along the main axis; with direction='vertical', across it.",
     },
     {
       name: "vAlign",
       type: "'start' | 'center' | 'end' | 'between' | 'around' | 'evenly' | 'stretch'",
-      description: "Vertical alignment. With direction='horizontal' it aligns across the main axis; with direction='vertical', along it.",
+      description: "With direction='horizontal' it aligns across the main axis; with direction='vertical', along it.",
     },
     {
       name: "justify",
       type: "'start' | 'center' | 'end' | 'between' | 'around' | 'evenly'",
-      description: "Main-axis alignment alias. Resolves to hAlign (horizontal) or vAlign (vertical). Note: use 'between', NOT 'space-between'.",
+      description: "justify.",
     },
     {
       name: "align",
       type: "'start' | 'center' | 'end' | 'stretch'",
-      description: "Cross-axis alignment alias. Mirrors flexbox alignItems.",
+      description: "Mirrors flexbox alignItems.",
     },
     {
       name: "wrap",
       type: "'nowrap' | 'wrap' | 'wrap-reverse'",
-      description: "Flex wrap behavior.",
+      description: "wrap.",
       default: "'nowrap'",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Stack content.",
+      description: "children.",
     },
   ],
   examples: [

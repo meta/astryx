@@ -10,16 +10,8 @@ export default {
   import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
-    description: "ChatLayout is the layout shell for full-page chat interfaces. It renders messages in normal page flow and docks the composer to the bottom with a frosted glass blur layer. Set the density prop to control spacing; it defaults to balanced. Use it to wrap ChatMessageList and ChatComposer for a complete chat experience with built-in auto-scroll and a scroll-to-bottom button.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No frosted-glass dock: React Native core has no blur view, so the dock is an opaque body-colour surface.\n- scrollRef is web-only: the ChatMessageList FlatList is always the scroll container (core can delegate scrolling to a parent or the document).\n- The dock follows the keyboard by its overlap from RN Keyboard events, without matching the keyboard’s animation curve.\n\nNative additions: keyboard dock.",
+    description: "Chat Layout.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No frosted-glass dock: React Native core has no blur view, so the dock is an opaque body-colour surface.\n- scrollRef is web-only: the ChatMessageList FlatList is always the scroll container (core can delegate scrolling to a parent or the document).\n- The dock follows the keyboard by its overlap from RN Keyboard events, without matching the keyboard’s animation curve.\n\nNative additions: keyboard dock.",
     bestPractices: [
-      {
-        guidance: true,
-        description: "Pass ChatMessageList as children and ChatComposer as the composer prop for a complete chat interface.",
-      },
-      {
-        guidance: true,
-        description: "Provide an emptyState so new conversations show a prompt instead of a blank screen.",
-      },
       {
         guidance: true,
         description: "The message list is always the scroll container here: core’s scrollRef, which hands scrolling to a parent, is not offered.",
@@ -30,15 +22,7 @@ export default {
       },
       {
         guidance: true,
-        description: "Markdown prose keeps its 680 dp measure, while code blocks and tables span the message column. To give a reply one right edge, let its Markdown fill the message column.",
-      },
-      {
-        guidance: false,
-        description: "Don't apply a fixed height on the layout; let it fill its container with flex: 1.",
-      },
-      {
-        guidance: false,
-        description: "Don't render multiple ChatLayout instances in the same scroll container; each expects to own its scroll context.",
+        description: "To give a reply one right edge, let its Markdown fill the message column.",
       },
     ],
   },
@@ -46,29 +30,29 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Message content: typically ChatMessageList. Flows naturally in the page and scrolls with the container.",
+      description: "children.",
       required: true,
     },
     {
       name: "composer",
       type: "React.ReactNode",
-      description: "Composer element: typically ChatComposer. Fixed to the bottom with a frosted glass dock.",
+      description: "composer.",
       required: true,
     },
     {
       name: "emptyState",
       type: "React.ReactNode",
-      description: "Content shown when children is empty. Centered vertically in the message area.",
+      description: "emptyState.",
     },
     {
       name: "scrollButton",
       type: "React.ReactNode",
-      description: "Scroll-to-bottom button rendered above the composer. Defaults to ChatLayoutScrollButton with auto-scroll integration. Pass null to hide.",
+      description: "scrollButton.",
     },
     {
       name: "density",
       type: "'compact' | 'balanced' | 'spacious'",
-      description: "Visual density: controls dock padding, message-area max-width and inline padding, and the height of the frosted glass blur layer.",
+      description: "density.",
       default: "'balanced'",
     },
     {

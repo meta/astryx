@@ -19,31 +19,14 @@ export default {
     "link",
   ],
   usage: {
-    description: "An interactive card for navigation or action targets. Nested interactive elements work independently.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- press feedback follows core’s touch press model for cards (useRowPressFeedback: 150 ms onset, a flash for a quick tap, a fade over motion.medium; Android ripple); in light mode `color.overlayPressed` reads lighter than UIKit’s list highlight, and the feel is unverified on a device\n- a screen reader reads the card as one element named by label; press controls nested inside take their own touches but are not separate screen-reader elements or card actions\n- disabled content is not dimmed (no opacity): only children that inherit the owner colour draw in the disabled ink\n- padding defaults to spacing step 4 under every theme (no theme card-padding token); width, height and maxWidth are web-only; target is web-only (the href opens through the app’s opener)\n- Not offered here: `useClickableContainer` (web only).\n\nNative additions: long press.",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Use for cards that navigate to a detail page or trigger a single action.",
-      },
-      {
-        guidance: true,
-        description: "Nest buttons or links freely inside; they handle their own events.",
-      },
-      {
-        guidance: false,
-        description: "Use for toggling selection; use SelectableCard for that.",
-      },
-      {
-        guidance: false,
-        description: "Use with a transparent variant and no padding only to borrow the press model for a surface that owns its own box.",
-      },
-    ],
+    description: "Clickable Card.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- press feedback follows core’s touch press model for cards (useRowPressFeedback: 150 ms onset, a flash for a quick tap, a fade over motion.medium; Android ripple); in light mode `color.overlayPressed` reads lighter than UIKit’s list highlight, and the feel is unverified on a device\n- a screen reader reads the card as one element named by label; press controls nested inside take their own touches but are not separate screen-reader elements or card actions\n- disabled content is not dimmed (no opacity): only children that inherit the owner colour draw in the disabled ink\n- padding defaults to spacing step 4 under every theme (no theme card-padding token); width, height and maxWidth are web-only; target is web-only (the href opens through the app’s opener)\n- Not offered here: `useClickableContainer` (web only).\n\nNative additions: long press.",
+    bestPractices: [],
   },
   props: [
     {
       name: "label",
       type: "string",
-      description: "Accessibility label.",
+      description: "label.",
       required: true,
     },
     {
@@ -59,30 +42,30 @@ export default {
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Disables the card and removes a link destination; the card keeps its tab stop and is announced as disabled.",
+      description: "isDisabled.",
       default: "false",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Card content.",
+      description: "children.",
     },
     {
       name: "padding",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Inner padding.",
+      description: "padding.",
       default: "4",
     },
     {
       name: "variant",
       type: "'default' | 'transparent' | 'muted' | 'blue' | 'cyan' | 'gray' | 'green' | 'orange' | 'pink' | 'purple' | 'red' | 'teal' | 'yellow'",
-      description: "Background color variant.",
+      description: "variant.",
       default: "'default'",
     },
     {
       name: "elevation",
       type: "'none' | 'low' | 'med' | 'high'",
-      description: "Resting shadow depth. Often raised to signal the whole card is pressable.",
+      description: "Often raised to signal the whole card is pressable.",
       default: "'none'",
     },
     {

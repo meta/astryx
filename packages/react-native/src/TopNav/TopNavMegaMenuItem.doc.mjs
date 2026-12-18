@@ -11,19 +11,19 @@ export default {
   group: "Navigation",
   category: "Navigation",
   usage: {
-    description: "An individual item inside an TopNavMegaMenu. Renders itself in both desktop (popover grid) and mobile drawer modes via render mode context.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- icon takes a shared icon name, not free-form content (core accepts any React node).\n- No hover highlight: touch screens send no hover, and only the press feedback is drawn.\n- as (a custom link element) is web-only: routing goes through LinkProvider’s opener.",
+    description: "Top Nav Mega Menu Item.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- icon takes a shared icon name, not free-form content (core accepts any React node).\n- No hover highlight: touch screens send no hover, and only the press feedback is drawn.\n- as (a custom link element) is web-only: routing goes through LinkProvider’s opener.",
   },
   props: [
     {
       name: "title",
       type: "string",
-      description: "Display title for the menu item.",
+      description: "title.",
       required: true,
     },
     {
       name: "description",
       type: "string",
-      description: "Optional description text displayed below the title.",
+      description: "description.",
     },
     {
       name: "icon",

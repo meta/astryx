@@ -15,43 +15,26 @@ export default {
     "monospace",
   ],
   usage: {
-    description: "Code marks short inline references such as function names, variables, file paths, and command-line flags. Use CodeBlock for standalone or multi-line snippets.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Inside a caller's React Native Text the code becomes a span of that text: its fill is drawn, but its padding and rounded corners are not (nested RN text has no box). The library's Text takes words only, so library examples set Code beside Text in a wrapping row.",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Use Code for short technical terms inside prose, such as a function name, prop, file path, or command-line flag.",
-      },
-      {
-        guidance: true,
-        description: "Set size to 'inherit' when inline code should match the surrounding text size and line height.",
-      },
-      {
-        guidance: false,
-        description: "Use Code for multi-line or standalone snippets. Use CodeBlock instead so readers get appropriate block formatting and syntax support.",
-      },
-      {
-        guidance: false,
-        description: "Use Code as an interactive copy or navigation control. Pair it with the appropriate Button or Link when an action is required.",
-      },
-    ],
+    description: "Code.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Inside a caller's React Native Text the code becomes a span of that text: its fill is drawn, but its padding and rounded corners are not (nested RN text has no box). The library's Text takes words only, so library examples set Code beside Text in a wrapping row.",
+    bestPractices: [],
   },
   props: [
     {
       name: "children",
       type: "string",
-      description: "The inline code content.",
+      description: "children.",
       required: true,
     },
     {
       name: "color",
       type: "'primary' | 'secondary' | 'inherit'",
-      description: "Text color. Use 'inherit' to take the surrounding text color.",
+      description: "color.",
       default: "'primary'",
     },
     {
       name: "size",
       type: "'inherit'",
-      description: "Set to 'inherit' to take the surrounding font size and line height. Omit it to use the code type-scale size.",
+      description: "size.",
     },
   ],
   examples: [

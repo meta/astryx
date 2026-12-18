@@ -45,10 +45,6 @@ export default {
       },
       {
         guidance: false,
-        description: "Don't use placeholder text as a replacement for a label; placeholders disappear on focus and are not reliably read by screen readers.",
-      },
-      {
-        guidance: false,
         description: "Don't use TextInput for multi-line content like comments or descriptions; use TextArea instead.",
       },
       {
@@ -65,7 +61,7 @@ export default {
     {
       name: "type",
       type: "'text' | 'password' | 'email' | 'search' | 'tel' | 'url'",
-      description: "The input type. `email`, `tel` and `url` also bring up the matching touch keyboard (email, phone pad, URL); `search` makes the field a search box (pair it with `enterKeyHint=\"search\"` for a Search key on iOS; Chrome on Android shows one for `type=\"search\"` alone). Native values: `text` is the web's `\"text\"`, `password` is the web's `\"password\"`, `email` is the web's `\"email\"`, `search` is the web's `\"search\"`, `tel` is the web's `\"tel\"`, `url` is the web's `\"url\"`.",
+      description: "The input type. Native values: `text` is the web's `\"text\"`, `password` is the web's `\"password\"`, `email` is the web's `\"email\"`, `search` is the web's `\"search\"`, `tel` is the web's `\"tel\"`, `url` is the web's `\"url\"`.",
       default: "'text'",
     },
     {
@@ -128,7 +124,7 @@ export default {
     {
       name: "isReadOnly",
       type: "boolean",
-      description: "Makes the input read-only: the value is shown at full opacity and still submits with the form, but cannot be edited. Unlike isDisabled, a read-only input is not dimmed and keeps its form value. isDisabled takes precedence when both are set.",
+      description: "isDisabled takes precedence when both are set.",
       default: "false",
     },
     {

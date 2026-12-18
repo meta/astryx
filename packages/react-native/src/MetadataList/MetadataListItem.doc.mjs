@@ -11,25 +11,25 @@ export default {
   group: "MetadataList",
   category: "Table & List",
   usage: {
-    description: "A single labeled metadata value within a MetadataList.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "Metadata List Item.\n\nOn React Native (iOS and Android): it matches the web component.",
   },
   props: [
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Content value for this metadata item.",
+      description: "children.",
       required: true,
     },
     {
       name: "label",
       type: "string",
-      description: "Label text for this metadata item.",
+      description: "label.",
       required: true,
     },
     {
       name: "icon",
       type: "React.ReactNode",
-      description: "Icon rendered before the label text.",
+      description: "icon.",
     },
   ],
   examples: [

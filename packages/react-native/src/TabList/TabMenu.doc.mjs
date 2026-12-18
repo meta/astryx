@@ -11,19 +11,19 @@ export default {
   group: "Tabs",
   category: "Navigation",
   usage: {
-    description: "Overflow menu trigger that opens a dropdown of additional tab options, showing the selected option's label as the trigger text.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- TabMenuOption carries value and label only (the fields core’s doc shows).\n- The label heading is the menu’s name and the bottom sheet’s title; the anchored menu draws no visible heading divider.\n- No controlled open prop (core has none): the doc site cannot show it open without a press, so there is no open state.\n- The menu is DropdownMenu’s and shares its gaps (press-drag-release, keyboard navigation, light dismiss needs a LayerProvider).",
+    description: "Tab Menu.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- TabMenuOption carries value and label only (the fields core’s doc shows).\n- The label heading is the menu’s name and the bottom sheet’s title; the anchored menu draws no visible heading divider.\n- No controlled open prop (core has none): the doc site cannot show it open without a press, so there is no open state.\n- The menu is DropdownMenu’s and shares its gaps (press-drag-release, keyboard navigation, light dismiss needs a LayerProvider).",
   },
   props: [
     {
       name: "label",
       type: "string",
-      description: "Label for the trigger button (shown when no option is selected) and the dropdown heading divider.",
+      description: "label.",
       required: true,
     },
     {
       name: "options",
       type: "ReadonlyArray<TabMenuOption>",
-      description: "Array of menu options rendered in the dropdown.",
+      description: "options.",
       required: true,
     },
   ],

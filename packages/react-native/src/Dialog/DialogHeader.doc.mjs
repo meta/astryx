@@ -11,7 +11,7 @@ export default {
   group: "Dialog",
   category: "Overlay",
   usage: {
-    description: "Use DialogHeader to give a dialog a labelled title area and optional close control.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The title does not name the dialog (no aria-labelledby in React Native) and is not given focus by the library; the system Modal focuses its first element.",
+    description: "Dialog Header.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The title does not name the dialog (no aria-labelledby in React Native) and is not given focus by the library; the system Modal focuses its first element.",
   },
   props: [
     {

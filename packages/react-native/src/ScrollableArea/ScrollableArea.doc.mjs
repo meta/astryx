@@ -24,7 +24,7 @@ export default {
     "scrollview",
   ],
   usage: {
-    description: "Provides a native scroll viewport and a real observed content box. Scrolling applies only to a requested axis whose content actually overflows.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- overscroll='contain' behaves like 'allow': iOS scroll views never hand a drag to an ancestor at their edge, and on Android React Native exposes no switch that stops the hand-off without stopping the inner scroll.\n- stickyContainment has no effect: the library has no Sticky positioning yet (React Native's stickyHeaderIndices belongs to the scroll view's direct children).\n- role (group/region) is web-only and React Native has no landmark: while the content overflows, label is read as a leading screen-reader-only text, not as the name of a focusable viewport; the viewport is not added to a keyboard focus order.\n- Not offered here: `useScrollableArea` (web only).",
+    description: "Scrolling applies only to a requested axis whose content actually overflows.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- overscroll='contain' behaves like 'allow': iOS scroll views never hand a drag to an ancestor at their edge, and on Android React Native exposes no switch that stops the hand-off without stopping the inner scroll.\n- stickyContainment has no effect: the library has no Sticky positioning yet (React Native's stickyHeaderIndices belongs to the scroll view's direct children).\n- role (group/region) is web-only and React Native has no landmark: while the content overflows, label is read as a leading screen-reader-only text, not as the name of a focusable viewport; the viewport is not added to a keyboard focus order.\n- Not offered here: `useScrollableArea` (web only).",
     bestPractices: [
       {
         guidance: true,
@@ -36,35 +36,11 @@ export default {
       },
       {
         guidance: true,
-        description: "Choose `inline`, `block`, or `both` from content intent; the component maps the logical axes through writing mode and direction.",
-      },
-      {
-        guidance: true,
-        description: "Keep the default `overscroll=\"allow\"` for nested areas unless the interaction deliberately needs containment.",
-      },
-      {
-        guidance: true,
         description: "ScrollableArea owns one content box, at least as large as the viewport. Inline and both-axis modes size the content to its natural width, so it can be wider than the viewport.",
       },
       {
         guidance: true,
-        description: "Use logical padding props on the content box so nested full-bleed components receive the same inset geometry.",
-      },
-      {
-        guidance: true,
-        description: "Set `isFullBleed` only when the viewport itself should reach an ancestor container edge; it is off by default.",
-      },
-      {
-        guidance: true,
         description: "Leave `stickyContainment` unset: it has no effect here (the library has no Sticky positioning yet).",
-      },
-      {
-        guidance: false,
-        description: "Hide the native scrollbar without another visible and operable overflow affordance.",
-      },
-      {
-        guidance: false,
-        description: "Add another overflow wrapper around ScrollableArea; one native viewport should own scrolling.",
       },
     ],
   },
@@ -72,7 +48,7 @@ export default {
     {
       name: "axis",
       type: "'inline' | 'block' | 'both'",
-      description: "Logical axis or axes where native scrolling is allowed.",
+      description: "axis.",
       default: "'block'",
     },
     {
@@ -96,49 +72,49 @@ export default {
     {
       name: "padding",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Content padding on every logical edge; publishes matching inset geometry.",
+      description: "padding.",
       default: "0",
     },
     {
       name: "paddingInline",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Logical inline-axis content padding; overrides `padding` on that axis.",
+      description: "paddingInline.",
     },
     {
       name: "paddingInlineStart",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Logical inline-start content padding; overrides broader padding values.",
+      description: "paddingInlineStart.",
     },
     {
       name: "paddingInlineEnd",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Logical inline-end content padding; overrides broader padding values.",
+      description: "paddingInlineEnd.",
     },
     {
       name: "paddingBlock",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Logical block-axis content padding; overrides `padding` on that axis.",
+      description: "paddingBlock.",
     },
     {
       name: "paddingBlockStart",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Logical block-start content padding; overrides broader padding values.",
+      description: "paddingBlockStart.",
     },
     {
       name: "paddingBlockEnd",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Logical block-end content padding; overrides broader padding values.",
+      description: "paddingBlockEnd.",
     },
     {
       name: "isFullBleed",
       type: "boolean",
-      description: "Lets the viewport escape inherited container padding without changing content padding.",
+      description: "isFullBleed.",
       default: "false",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Content rendered inside the observed content box.",
+      description: "children.",
     },
   ],
   examples: [

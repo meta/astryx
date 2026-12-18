@@ -17,7 +17,7 @@ export default {
     "color-scheme",
   ],
   usage: {
-    description: "Wraps a subtree with a specific Astryx theme. Here the theme is a ThemeDefinition generated at build time from the theme packages; core’s runtime defineTheme() objects, its CSS build output and its CSS custom-property tokens are not accepted.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- theme takes a build-time generated ThemeDefinition; runtime defineTheme() objects are not accepted\n- A theme's component overrides (defineTheme components) are converted at build time and applied over each component's own look; hover-only rules and computed values React Native cannot draw are not applied, and each generated theme lists them",
+    description: "Here the theme is a ThemeDefinition generated at build time from the theme packages; core’s runtime defineTheme() objects, its CSS build output and its CSS custom-property tokens are not accepted.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- theme takes a build-time generated ThemeDefinition; runtime defineTheme() objects are not accepted\n- A theme's component overrides (defineTheme components) are converted at build time and applied over each component's own look; hover-only rules and computed values React Native cannot draw are not applied, and each generated theme lists them",
     bestPractices: [
       {
         guidance: true,
@@ -26,10 +26,6 @@ export default {
       {
         guidance: true,
         description: "Core’s runtime themes (defineTheme objects created at run time) are not accepted here.",
-      },
-      {
-        guidance: true,
-        description: "Token names always start with `--` (e.g. `--color-accent`, `--color-background-surface`). Do not omit the prefix.",
       },
       {
         guidance: false,
@@ -41,19 +37,19 @@ export default {
     {
       name: "theme",
       type: "ThemeDefinition",
-      description: "Theme object to apply. Prefer built theme objects for static production themes.",
+      description: "theme.",
       required: true,
     },
     {
       name: "mode",
       type: "'light' | 'dark' | 'system'",
-      description: "Color mode. System follows the device’s light or dark setting.",
+      description: "System follows the device’s light or dark setting.",
       default: "'system'",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Content to render with the theme.",
+      description: "children.",
       required: true,
     },
   ],

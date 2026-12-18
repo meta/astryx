@@ -11,31 +11,31 @@ export default {
   group: "Indicator",
   category: "Form Controls",
   usage: {
-    description: "The radio visual: a circle with a filled inner dot when selected. Draws in both states; an unselected radio is an empty circle, which is what lets it stand in for a checkmark in a selection slot.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Replacement by name (core defineTheme({indicators: {radio: …}}), or mapping the check indicator to a radio) is not available: the library's ThemeDefinition has no indicators entry.\n- Theme component overrides for the 'radio-indicator' targets are not applied; the look follows theme tokens only.",
+    description: "Radio Indicator.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Replacement by name (core defineTheme({indicators: {radio: …}}), or mapping the check indicator to a radio) is not available: the library's ThemeDefinition has no indicators entry.\n- Theme component overrides for the 'radio-indicator' targets are not applied; the look follows theme tokens only.",
   },
   props: [
     {
       name: "state",
       type: "'unchecked' | 'checked'",
-      description: "Which state to draw. Radio belongs to the singleSelection family, which has no partial state.",
+      description: "state.",
       required: true,
     },
     {
       name: "size",
       type: "'sm' | 'md'",
-      description: "Control size: 20 dp or 24 dp.",
+      description: "size.",
       default: "'md'",
     },
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether the owning control is disabled. Purely visual; the owner keeps the real disabled semantics.",
+      description: "isDisabled.",
       default: "false",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Rendered inside the chrome INSTEAD of the state mark.",
+      description: "children.",
     },
   ],
   examples: [

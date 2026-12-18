@@ -16,18 +16,18 @@ export default {
     "header",
   ],
   usage: {
-    description: "Top bar for page titles, app bars, and toolbars.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name.",
+    description: "Layout Header.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name.",
   },
   props: [
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Header content.",
+      description: "children.",
     },
     {
       name: "hasDivider",
       type: "boolean",
-      description: "Border at bottom edge. When unset, the parent Layout's defaultHasDividers decides.",
+      description: "hasDivider.",
       default: "false",
     },
     {
@@ -38,7 +38,7 @@ export default {
     {
       name: "paddingBlockEnd",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Block-end (bottom) padding, using the spacing scale. paddingBlockEnd={0} docks the last child on the header bottom edge.",
+      description: "paddingBlockEnd.",
     },
   ],
   examples: [

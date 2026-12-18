@@ -11,18 +11,18 @@ export default {
   group: "Navigation",
   category: "Navigation",
   usage: {
-    description: "Hamburger button that opens/closes the mobile nav drawer. Reads open state from AppShell context automatically: does NOT accept isOpen or onOpenChange props. Renders nothing above the mobile breakpoint, without an AppShell mobile context (from AppShell, or an AppShellMobileContext you provide), or when AppShell has no mobile navigation (no side or top nav, mobileNav={false}, or a mobileNav node). A caller onClick runs after the toggle.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "Mobile Nav Toggle.\n\nOn React Native (iOS and Android): it matches the web component.",
   },
   props: [
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Custom content to render instead of the default hamburger icon.",
+      description: "children.",
     },
     {
       name: "label",
       type: "string",
-      description: "Accessible label for the toggle button.",
+      description: "label.",
       default: "'Open navigation'",
     },
   ],

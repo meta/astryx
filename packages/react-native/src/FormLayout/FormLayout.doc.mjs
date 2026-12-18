@@ -21,31 +21,15 @@ export default {
     "horizontal",
   ],
   usage: {
-    description: "A layout container that arranges form fields with consistent spacing and direction. FormLayout handles where fields go, not state or submission. Keep state and submission in your screen. Supports vertical (default), horizontal, and horizontal-labels directions, and can be nested to mix them.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- horizontal-labels: each library field draws its label in a column a third of its row wide beside the control (core aligns every label in one CSS grid column sized to the longest label); it collapses to labels on top under the large-text setting and on windows 480 dp wide or narrower. Switch keeps its own label beside the switch.",
+    description: "Keep state and submission in your screen.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- horizontal-labels: each library field draws its label in a column a third of its row wide beside the control (core aligns every label in one CSS grid column sized to the longest label); it collapses to labels on top under the large-text setting and on windows 480 dp wide or narrower. Switch keeps its own label beside the switch.",
     bestPractices: [
       {
-        guidance: true,
-        description: "Stack fields vertically for most forms. It's the easiest to scan top to bottom.",
-      },
-      {
-        guidance: true,
-        description: "Nest a horizontal FormLayout inside a vertical one when fields naturally pair up, like First Name + Last Name or City + State + ZIP.",
-      },
-      {
-        guidance: true,
-        description: "Use horizontal-labels for settings pages where labels sit beside their inputs.",
+        guidance: false,
+        description: "It's just layout; keep state and submission in your screen.",
       },
       {
         guidance: false,
-        description: "Use FormLayout for form state or submission. It's just layout; keep state and submission in your screen.",
-      },
-      {
-        guidance: false,
-        description: "Put unrelated fields side by side in a horizontal layout. Save it for fields that belong together.",
-      },
-      {
-        guidance: false,
-        description: "Nest horizontal-labels inside another FormLayout. It needs to be the outermost container.",
+        description: "It needs to be the outermost container.",
       },
     ],
   },
@@ -53,18 +37,18 @@ export default {
     {
       name: "direction",
       type: "'vertical' | 'horizontal' | 'horizontal-labels'",
-      description: "Controls field arrangement. Vertical stacks top-to-bottom, horizontal uses one fractional grid track per field in logical inline order, and horizontal-labels puts labels beside inputs on the inline-start side (collapsing to vertical when the viewport is <=480 dp).",
+      description: "Vertical stacks top-to-bottom, horizontal uses one fractional grid track per field in logical inline order, and horizontal-labels puts labels beside inputs on the inline-start side (collapsing to vertical when the viewport is <=480 dp).",
       default: "'vertical'",
     },
     {
       name: "defaultOptionality",
       type: "'optional' | 'required'",
-      description: "The state the form treats as its default, so only the exception shows an optional/required indicator. With \"optional\", only fields marked isRequired show an indicator; with \"required\", only fields marked isOptional do. A field that restates the default shows nothing. Under \"required\" the unmarked fields are also announced as required, so screen readers match the visual default. CheckboxInput, Switch and CheckboxList are the exception: an unchecked box, an off switch or an empty group is an answer, so they take no required state from the default. A CheckboxInput or Switch is required only through its own isRequired. Leave unset for today's per-field behavior.",
+      description: "Under \"required\" the unmarked fields are also announced as required, so screen readers match the visual default.",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Form fields to arrange. Accepts Astryx inputs (TextInput, Selector, etc.) and Field-wrapped custom controls.",
+      description: "children.",
     },
   ],
   examples: [

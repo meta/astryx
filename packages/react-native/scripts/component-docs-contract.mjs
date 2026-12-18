@@ -1106,3 +1106,71 @@ export function notOfferedForms(description) {
   }
   return [...out];
 }
+
+// ---------------------------------------------------------------------------------------------
+// Web-origin words (the generator gates them; the docs test checks the gate)
+// ---------------------------------------------------------------------------------------------
+
+function docFilesUnder(root, into = []) {
+  if (!fs.existsSync(root)) return into;
+  for (const entry of fs.readdirSync(root, {withFileTypes: true})) {
+    if (entry.name === 'node_modules') continue;
+    const file = path.join(root, entry.name);
+    if (entry.isDirectory()) docFilesUnder(file, into);
+    else if (entry.name.endsWith('.doc.mjs')) into.push(file);
+  }
+  return into.sort();
+}
+
+/** A sentence as compared with the web doc: quotes, units, case, spacing and the closing stop do not count. */
+export function webComparable(text) {
+  return text
+    .replace(/[’‘]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/(\d)\s?dp\b/g, '$1px')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[.:;]$/, '')
+    .toLowerCase();
+}
+
+/**
+ * Every string of each web doc under `root` (the vendored core docs, or `@astryxdesign/core`'s own in meta/astryx),
+ * comparable, by each name it documents (its own name and the names it lists).
+ */
+export function loadWebText(root) {
+  const byName = new Map();
+  const strings = value => (typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(strings) : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []);
+  for (const file of docFilesUnder(root)) {
+    const source = parse(file, ts.ScriptKind.JS);
+    const scope = constants(source);
+    const node = scope.get('docs');
+    if (!node) continue;
+    const doc = clean(literal(node, scope));
+    if (!doc || typeof doc.name !== 'string' || doc.name === '') continue;
+    const text = webComparable(strings(doc).join(' \u0000 '));
+    const names = [doc.name, ...(doc.components ?? []).map(entry => entry?.name).filter(name => typeof name === 'string' && name !== '')];
+    for (const name of names) byName.set(name, `${byName.get(name) ?? ''} \u0000 ${text}`);
+  }
+  return name => byName.get(name) ?? '';
+}
+
+/** A component source's lines without its flavour-only blocks (the internal flavour's, below). */
+const flavour = {lines: source => source};
+
+/**
+ * A component source as a review is keyed to it: without its flavour-only blocks, spacing and trailing commas, so the
+ * internal and the open flavour of one source read the same.
+ */
+export function reviewedSource(source) {
+  return flavour.lines(source)
+    .replace(/\s+/g, '')
+    .replace(/,([)\]}>])/g, '$1');
+}
+
+/** What a review was written against: the sentence and the component's own source (`reviewedSource`). */
+export function webTextDigest(sentence, source) {
+  let hash = 0x811c9dc5;
+  for (const char of `${sentence}\u0000${reviewedSource(source)}`) hash = Math.imul(hash ^ char.codePointAt(0), 0x01000193) >>> 0;
+  return hash.toString(16).padStart(8, '0');
+}

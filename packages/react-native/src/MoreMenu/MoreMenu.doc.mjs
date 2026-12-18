@@ -21,31 +21,14 @@ export default {
     "actionmenu",
   ],
   usage: {
-    description: "MoreMenu is a three-dot button that opens a list of actions. Use it for secondary actions that don't need to be always visible, like in table rows, card headers, or toolbars. Its accessible name and `id` stay component-owned.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- icon takes a shared icon name, not free-form content (core accepts any React node).\n- No controlled open prop (core has none): the doc site cannot show it open without a press, so there is no open state.\n- The menu is DropdownMenu’s and shares its gaps (press-drag-release in the drawn menu, keyboard navigation, light dismiss needs a LayerProvider) and its iOS system menu rules (rows that are data only).\n\nNative additions: iOS system menu.",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Use for overflow or secondary actions; keep primary actions visible outside the menu.",
-      },
-      {
-        guidance: true,
-        description: "Use dividers or sections to group related actions when the menu has many items.",
-      },
-      {
-        guidance: true,
-        description: "Use `presentation=\"adaptive\"` when the visible overflow trigger should open a thumb-reachable BottomSheet on compact touch devices.",
-      },
-      {
-        guidance: false,
-        description: "Hide primary actions inside a MoreMenu; they should be directly visible.",
-      },
-    ],
+    description: "Its accessible name and `id` stay component-owned.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- icon takes a shared icon name, not free-form content (core accepts any React node).\n- No controlled open prop (core has none): the doc site cannot show it open without a press, so there is no open state.\n- The menu is DropdownMenu’s and shares its gaps (press-drag-release in the drawn menu, keyboard navigation, light dismiss needs a LayerProvider) and its iOS system menu rules (rows that are data only).\n\nNative additions: iOS system menu.",
+    bestPractices: [],
   },
   props: [
     {
       name: "items",
       type: "ReadonlyArray<DropdownMenuOption>",
-      description: "Menu items: data array of actions, dividers, and sections. Same type as DropdownMenu items prop.",
+      description: "items.",
       required: true,
     },
     {
@@ -57,48 +40,48 @@ export default {
     {
       name: "variant",
       type: "'primary' | 'secondary' | 'ghost' | 'destructive'",
-      description: "Visual style variant of the trigger button.",
+      description: "variant.",
       default: "'ghost'",
     },
     {
       name: "size",
       type: "'sm' | 'md' | 'lg'",
-      description: "Size of the trigger button. Without it, the trigger takes the surrounding size (from a SizeProvider, ButtonGroup, or Toolbar), else md.",
+      description: "size.",
       default: "'md'",
     },
     {
       name: "icon",
       type: "IconName",
-      description: "Override the default three-dot icon. Takes an icon name.",
+      description: "Takes an icon name.",
     },
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether the menu trigger is disabled.",
+      description: "isDisabled.",
       default: "false",
     },
     {
       name: "placement",
       type: "'above' | 'below' | 'start' | 'end'",
-      description: "Position of the menu relative to the trigger. Logical: start/end resolve against the menu's own inherited direction (RTL mirrors).",
+      description: "placement.",
       default: "'below'",
     },
     {
       name: "alignment",
       type: "'start' | 'center' | 'end'",
-      description: "Alignment along the placement axis. Use 'end' to align the menu with the trigger's trailing edge, which is usually what an overflow menu wants.",
+      description: "alignment.",
       default: "'start'",
     },
     {
       name: "presentation",
       type: "'popover' | 'bottom-sheet' | 'adaptive' | 'auto' | 'native'",
-      description: "Presentation policy forwarded to DropdownMenu. `adaptive` keeps the anchored popover on pointer-based layouts and uses a BottomSheet on a compact touch screen: a coarse primary pointer, and a viewport narrower than the theme `md` breakpoint (768 dp by default) or shorter than 500 dp. Omitted, the menu is the anchored popover, and under a finger or a pen, on every device, its trigger opens as it is pressed (inside a scroll view, after the 150 ms content-touch delay), and the opening finger picks after moving 10 px. Pass 'popover' to keep the pointer behavior on every device, a 500 ms hold included.",
+      description: "presentation.",
       default: "'auto'",
     },
     {
       name: "onOpenChange",
       type: "(isOpen: boolean) => void",
-      description: "Callback fired when the menu opens or closes.",
+      description: "onOpenChange.",
     },
     {
       name: "title",

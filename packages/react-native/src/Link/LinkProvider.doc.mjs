@@ -30,7 +30,7 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "The subtree. Astryx links in it, such as Link and Button with `href`, use `component`, unless a nearer LinkProvider sets another component. A disabled Link does not use it.",
+      description: "Astryx links in it, such as Link and Button with `href`, use `component`, unless a nearer LinkProvider sets another component.",
       required: true,
     },
   ],

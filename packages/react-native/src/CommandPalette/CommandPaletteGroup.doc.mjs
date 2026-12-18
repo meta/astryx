@@ -11,19 +11,19 @@ export default {
   group: "CommandPalette",
   category: "Overlay",
   usage: {
-    description: "Visual grouping with a heading label. Place inside CommandPaletteList.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- The group is not named by its heading (React Native has no aria-labelledby): the heading is a header element read before the items.",
+    description: "Command Palette Group.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- The group is not named by its heading (React Native has no aria-labelledby): the heading is a header element read before the items.",
   },
   props: [
     {
       name: "heading",
       type: "string",
-      description: "Group heading text.",
+      description: "heading.",
       required: true,
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "CommandPaletteItem children.",
+      description: "children.",
       required: true,
     },
   ],

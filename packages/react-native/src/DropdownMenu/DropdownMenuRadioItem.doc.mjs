@@ -11,41 +11,41 @@ export default {
   group: "DropdownMenu",
   category: "Action",
   usage: {
-    description: "A single option in a DropdownMenuRadioGroup. Must be used inside a DropdownMenuRadioGroup.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "Dropdown Menu Radio Item.\n\nOn React Native (iOS and Android): it matches the web component.",
   },
   props: [
     {
       name: "value",
       type: "string",
-      description: "The value this item represents within its group. The group's value matches against this to determine the checked state.",
+      description: "value.",
       required: true,
     },
     {
       name: "label",
       type: "string",
-      description: "Primary label text identifying the option.",
+      description: "label.",
       required: true,
     },
     {
       name: "description",
       type: "string",
-      description: "Secondary description text displayed below the label.",
+      description: "description.",
     },
     {
       name: "icon",
       type: "IconName",
-      description: "Icon to display before the label. See `astryx docs icons` for valid semantic names.",
+      description: "icon.",
     },
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether this individual radio item is disabled. A disabled item stays in the accessibility tree as disabled, and the arrow keys and typeahead reach it so keyboard users find it. The pointer highlight skips it, and selection is blocked.",
+      description: "A disabled item stays in the accessibility tree as disabled, and the arrow keys and typeahead reach it so keyboard users find it.",
       default: "false",
     },
     {
       name: "endContent",
       type: "React.ReactNode",
-      description: "Content to render after the label and description, such as a badge or metadata.",
+      description: "endContent.",
     },
   ],
   examples: [

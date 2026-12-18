@@ -25,31 +25,15 @@ export default {
     "frame",
   ],
   usage: {
-    description: "AppShell is the page shell for an application. It provides slots for top navigation, side navigation, banners, and main content. Use it as the root wrapper for every page. It handles responsive mobile navigation and skip-to-content automatically. Configure side nav collapse on SideNav with its collapsible prop.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- mobileNav's configuration object is the component's own type (the portable contract keeps the content form): isOpen/onOpenChange and content work; hasToggle, breakpoint and defaultIsMobile are accepted and have no effect.\n- The mobile breakpoint is a fixed 768 dp: core resolves md through the Theme’s widthBreakpoints, which the React Native tokens do not carry.\n- Below the breakpoint the generated drawer opens through AppShellContext, which MobileNavToggle reads (the default example puts one in its top nav), or through mobileNav’s isOpen.\n- No skip link and no banner/navigation/main landmarks: React Native has no landmark roles; screen-reader users move by headings and elements.\n- height='auto' keeps the banner and top nav sticky together and lets the side nav scroll with the page (core keeps each nav sticky on its own).",
+    description: "App Shell.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- mobileNav's configuration object is the component's own type (the portable contract keeps the content form): isOpen/onOpenChange and content work; hasToggle, breakpoint and defaultIsMobile are accepted and have no effect.\n- The mobile breakpoint is a fixed 768 dp: core resolves md through the Theme’s widthBreakpoints, which the React Native tokens do not carry.\n- Below the breakpoint the generated drawer opens through AppShellContext, which MobileNavToggle reads (the default example puts one in its top nav), or through mobileNav’s isOpen.\n- No skip link and no banner/navigation/main landmarks: React Native has no landmark roles; screen-reader users move by headings and elements.\n- height='auto' keeps the banner and top nav sticky together and lets the side nav scroll with the page (core keeps each nav sticky on its own).",
     bestPractices: [
       {
         guidance: true,
-        description: "Choose the right height: use \"fill\" for dashboards with internal scrolling and \"auto\" for pages that grow with content.",
+        description: "A screen reader names TopNav and SideNav by their labels. Pass `label` to TopNav; SideNav has a translated default name.",
       },
       {
         guidance: true,
-        description: "Set `contentPadding` based on content type: 4 for forms and settings, 0 for tables and dashboards.",
-      },
-      {
-        guidance: true,
-        description: "Give every nav slot an accessible name. A screen reader names TopNav and SideNav by their labels. Pass `label` to TopNav; SideNav has a translated default name.",
-      },
-      {
-        guidance: true,
-        description: "Start the page heading inside `children`. AppShell owns the banner and main content areas, but it renders no heading, so the first heading in the content area is the page’s top heading.",
-      },
-      {
-        guidance: false,
-        description: "Nest one AppShell inside another; it's the outermost layout frame.",
-      },
-      {
-        guidance: false,
-        description: "Use for sub-page layouts; use Layout for content areas within AppShell.",
+        description: "AppShell owns the banner and main content areas, but it renders no heading, so the first heading in the content area is the page’s top heading.",
       },
       {
         guidance: false,
@@ -61,23 +45,23 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Main content area.",
+      description: "children.",
     },
     {
       name: "contentPadding",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Padding for the main content area. Set based on the dominant content pattern: 4 (16 dp) for forms/settings/text, 0 for dashboards/maps/tables. Override individual sections with Section.",
+      description: "contentPadding.",
       default: "0",
     },
     {
       name: "topNav",
       type: "React.ReactNode",
-      description: "Top navigation slot, typically TopNav.",
+      description: "topNav.",
     },
     {
       name: "sideNav",
       type: "React.ReactNode",
-      description: "Side navigation slot, typically SideNav.",
+      description: "sideNav.",
     },
     {
       name: "mobileNav",
@@ -87,18 +71,18 @@ export default {
     {
       name: "banner",
       type: "React.ReactNode",
-      description: "Banner slot for system-wide announcements, placed above the topNav.",
+      description: "banner.",
     },
     {
       name: "height",
       type: "'fill' | 'auto'",
-      description: "Height behavior: 'fill' makes the shell fill the viewport (100dvh) with independent scroll containers; 'auto' lets the shell grow with content and uses sticky positioning for nav.",
+      description: "height.",
       default: "'fill'",
     },
     {
       name: "variant",
       type: "'wash' | 'surface' | 'section' | 'elevated'",
-      description: "Navigation background style controlling how nav areas contrast with content. 'wash' uses wash background, 'surface' uses surface background, 'section' adds dividers between nav and content, 'elevated' uses wash nav with elevated surface content and border radius.",
+      description: "variant.",
       default: "'elevated'",
     },
   ],

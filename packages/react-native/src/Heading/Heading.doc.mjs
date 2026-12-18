@@ -23,7 +23,7 @@ export default {
     {
       name: "type",
       type: "'display-1' | 'display-2' | 'display-3'",
-      description: "Display type variant. Overrides the visual styling from `level` with display-scale sizing (larger, lighter weight, tighter line-height). Themes may add custom visual types. Use for hero banners, marketing headlines, and data callouts.",
+      description: "Display type variant. Overrides the visual styling from `level` with display-scale sizing (larger, lighter weight, tighter line-height). Use for hero banners, marketing headlines, and data callouts.",
     },
     {
       name: "weight",
@@ -44,7 +44,7 @@ export default {
     {
       name: "color",
       type: "'primary' | 'secondary' | 'disabled' | 'placeholder' | 'accent' | 'inherit'",
-      description: "Text color. Themes may add custom colors.",
+      description: "Text color.",
       default: "'primary'",
     },
     {
@@ -56,7 +56,7 @@ export default {
     {
       name: "justify",
       type: "'start' | 'center' | 'end'",
-      description: "Text alignment (justification). Uses logical values (start/end) for i18n/RTL compatibility.",
+      description: "Text alignment (justification).",
       default: "'start'",
     },
     {

@@ -22,12 +22,8 @@ export default {
     "mic",
   ],
   usage: {
-    description: "ChatDictationButton is a toggle button that starts and stops voice dictation inside a chat composer. In core it pairs with the useChatDictation hook to show a microphone icon when idle and animated frequency bars when listening; that hook is not offered here. Place it in the sendActions slot of ChatComposer.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No speech runtime is bound: React Native core has no speech recognition and the library adds no dependency, so the dictation state (useChatDictation / useSpeechRecognition) is web-only and the button always renders core’s unsupported form (hidden by default, or disabled).\n- No listening state, volume bars, interim transcript or start/stop sounds.",
+    description: "In core it pairs with the useChatDictation hook to show a microphone icon when idle and animated frequency bars when listening; that hook is not offered here.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No speech runtime is bound: React Native core has no speech recognition and the library adds no dependency, so the dictation state (useChatDictation / useSpeechRecognition) is web-only and the button always renders core’s unsupported form (hidden by default, or disabled).\n- No listening state, volume bars, interim transcript or start/stop sounds.",
     bestPractices: [
-      {
-        guidance: true,
-        description: "Place the dictation button in the sendActions slot of ChatComposer so it sits next to the send button where users expect voice input controls.",
-      },
       {
         guidance: true,
         description: "Core’s useChatDictation hook shows interim transcripts as ghost text in the composer input; it is not offered here, because no speech runtime is bound.",
@@ -38,11 +34,7 @@ export default {
       },
       {
         guidance: false,
-        description: "Don't use the dictation button outside a chat composer context. It's designed for the composer's send-action layout, not as a standalone recording control.",
-      },
-      {
-        guidance: false,
-        description: "Don't forget to handle the unsupported case. The button hides itself by default when speech recognition is unavailable, as it always is here, but you should still design the composer to work without it.",
+        description: "The button hides itself by default when speech recognition is unavailable, as it always is here, but you should still design the composer to work without it.",
       },
     ],
   },
@@ -50,19 +42,19 @@ export default {
     {
       name: "size",
       type: "'sm' | 'md'",
-      description: "Button size. Matches ChatComposer density.",
+      description: "size.",
       default: "'md'",
     },
     {
       name: "isHiddenWhenUnsupported",
       type: "boolean",
-      description: "When true, renders nothing where dictation is unsupported (always, here). When false, keeps the button visible but disabled.",
+      description: "When true, renders nothing where dictation is unsupported (always, here).",
       default: "true",
     },
     {
       name: "label",
       type: "string",
-      description: "Accessible label override. Defaults to \"Start dictation\" or \"Stop dictation\" based on state.",
+      description: "label.",
     },
   ],
   examples: [

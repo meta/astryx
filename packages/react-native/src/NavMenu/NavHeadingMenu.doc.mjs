@@ -19,25 +19,25 @@ export default {
     "popover",
   ],
   usage: {
-    description: "Accessible menu container and items for nav heading popovers. NavHeadingMenu is the menu container; NavHeadingMenuItem renders individual selectable items. Pass as the menu prop of SideNavHeading or TopNavHeading.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No arrow-key, Home/End or first-character typeahead navigation, and no press-drag-release across rows: there is no hardware-keyboard focus model here, and touch rows act on release.\n- minWidth takes dp only: core’s CSS-length arm (a string) is not offered (type override).\n- Rows use the library’s menu row metrics per size (element-height rows, block padding s0_5/s1/s1_5), not core’s item padding (s1/s2/s3).",
+    description: "NavHeadingMenu is the menu container; NavHeadingMenuItem renders individual selectable items.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No arrow-key, Home/End or first-character typeahead navigation, and no press-drag-release across rows: there is no hardware-keyboard focus model here, and touch rows act on release.\n- minWidth takes dp only: core’s CSS-length arm (a string) is not offered (type override).\n- Rows use the library’s menu row metrics per size (element-height rows, block padding s0_5/s1/s1_5), not core’s item padding (s1/s2/s3).",
   },
   props: [
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Menu items.",
+      description: "children.",
       required: true,
     },
     {
       name: "size",
       type: "'sm' | 'md' | 'lg'",
-      description: "Controls min-width and item padding.",
+      description: "size.",
       default: "'md'",
     },
     {
       name: "minWidth",
       type: "number",
-      description: "Minimum width override.",
+      description: "minWidth.",
     },
   ],
   examples: [

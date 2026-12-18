@@ -22,41 +22,20 @@ export default {
     "control",
   ],
   usage: {
-    description: "A segmented button group that allows users to make a single selection from a small set of mutually exclusive options. Use SegmentedControl when all options should be visible at once and the selection controls a value or mode, not page navigation. In core the selection slides to the new segment and follows a drag; here the selection moves at once and a tap selects (see the gaps).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The selection moves at once: core’s sliding selection (and its cross-fade under Reduce Motion) is not animated.\n- Dragging the selected segment to another one does not carry the selection; a tap selects.\n- No arrow-key roving between segments (a single Tab stop): each segment is its own screen-reader and keyboard stop.\n- disabledMessage shows on a long press of a segment and is each segment’s accessibility hint; core shows it on hover and keyboard focus.\n- At the largest text sizes segments that do not fit move to a new row and fill it; core keeps one row and cuts every label.",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Use for switching between 2–5 mutually exclusive views or modes where all options should be visible.",
-      },
-      {
-        guidance: true,
-        description: "Provide a descriptive label for the control to ensure the group is accessible to screen readers.",
-      },
-      {
-        guidance: false,
-        description: "Use for page-level navigation; use TabList instead. TabList is a navigation component, while SegmentedControl is an input that always has exactly one selected option.",
-      },
-      {
-        guidance: false,
-        description: "Use for simple on/off states; use ToggleButton instead. ToggleButton can be toggled on or off independently, while SegmentedControl enforces a single selection from a group.",
-      },
-      {
-        guidance: false,
-        description: "Wrap a disabled SegmentedControl in Tooltip to explain why it is disabled; the reason is then not attached to the control or its segments. Use the disabledMessage prop instead.",
-      },
-    ],
+    description: "In core the selection slides to the new segment and follows a drag; here the selection moves at once and a tap selects (see the gaps).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The selection moves at once: core’s sliding selection (and its cross-fade under Reduce Motion) is not animated.\n- Dragging the selected segment to another one does not carry the selection; a tap selects.\n- No arrow-key roving between segments (a single Tab stop): each segment is its own screen-reader and keyboard stop.\n- disabledMessage shows on a long press of a segment and is each segment’s accessibility hint; core shows it on hover and keyboard focus.\n- At the largest text sizes segments that do not fit move to a new row and fill it; core keeps one row and cuts every label.",
+    bestPractices: [],
   },
   props: [
     {
       name: "value",
       type: "string",
-      description: "The currently selected value (controlled).",
+      description: "value.",
       required: true,
     },
     {
       name: "onChange",
       type: "(value: string) => void",
-      description: "Callback fired when a segment is selected.",
+      description: "onChange.",
       required: true,
     },
     {
@@ -68,30 +47,30 @@ export default {
     {
       name: "size",
       type: "'sm' | 'md' | 'lg'",
-      description: "Size variant for the control.",
+      description: "size.",
       default: "'md'",
     },
     {
       name: "layout",
       type: "'hug' | 'fill'",
-      description: "Layout mode. hug (default) sizes segments to content, capped at the container width (segment labels truncate when it is too narrow); fill stretches them equally to fill the container.",
+      description: "layout.",
       default: "'hug'",
     },
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether the entire control is disabled. The selected segment keeps the Tab stop, announced as disabled, and nothing can be selected.",
+      description: "The selected segment keeps the Tab stop, announced as disabled, and nothing can be selected.",
       default: "false",
     },
     {
       name: "disabledMessage",
       type: "string",
-      description: "Explains why the control is disabled. Applies to the whole-group disabled state (isDisabled), not per segment. With isDisabled, shows a tooltip, and the reason describes each segment (selection stays blocked). Use this instead of wrapping a disabled SegmentedControl in Tooltip, so the reason is attached to the control itself.",
+      description: "With isDisabled, shows a tooltip, and the reason describes each segment (selection stays blocked).",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "SegmentedControlItem children.",
+      description: "children.",
       required: true,
     },
   ],

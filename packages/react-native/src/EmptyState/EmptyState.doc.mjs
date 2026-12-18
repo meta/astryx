@@ -20,45 +20,20 @@ export default {
     "blankslate",
   ],
   usage: {
-    description: "EmptyState shows a placeholder when a content area has no data. Use it for empty lists, zero search results, first-time setups, or cleared inboxes. Always include a title and a next step so the user is not stuck.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- headingLevel is not conveyed to screen readers: React Native 0.88 has no heading-level property, so the title is a header element of no level (as Heading's gap).",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Include a clear title and a call-to-action button so users know how to proceed.",
-      },
-      {
-        guidance: true,
-        description: "Use an illustration or icon that reinforces the context of the empty state.",
-      },
-      {
-        guidance: true,
-        description: "Use the compact variant inside cards or sidebars where space is limited.",
-      },
-      {
-        guidance: false,
-        description: "Leave an empty state without guidance; always explain what happened and what the user can do next.",
-      },
-      {
-        guidance: false,
-        description: "Use a generic message like \"No data\"; be specific about what is empty and why.",
-      },
-      {
-        guidance: false,
-        description: "Use an EmptyState for error messages that require immediate action; use a Banner instead.",
-      },
-    ],
+    description: "Empty State.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- headingLevel is not conveyed to screen readers: React Native 0.88 has no heading-level property, so the title is a header element of no level (as Heading's gap).",
+    bestPractices: [],
   },
   props: [
     {
       name: "title",
       type: "string",
-      description: "Primary message rendered as the configured heading level inside the empty state.",
+      description: "title.",
       required: true,
     },
     {
       name: "description",
       type: "string",
-      description: "Optional secondary text providing additional context below the title.",
+      description: "description.",
     },
     {
       name: "icon",
@@ -68,7 +43,7 @@ export default {
     {
       name: "actions",
       type: "React.ReactNode",
-      description: "Optional action buttons displayed below the description, laid out horizontally by default and stacked vertically when isCompact is true.",
+      description: "actions.",
     },
     {
       name: "headingLevel",
@@ -79,7 +54,7 @@ export default {
     {
       name: "isCompact",
       type: "boolean",
-      description: "Enables the compact variant with reduced spacing for constrained content areas.",
+      description: "isCompact.",
       default: "false",
     },
   ],

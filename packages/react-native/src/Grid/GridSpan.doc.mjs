@@ -11,23 +11,23 @@ export default {
   group: "Layout",
   category: "Layout",
   usage: {
-    description: "Grid item that spans multiple columns or rows.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- columns='full' is not offered (core's number | 'full' mixes kinds); pass the Grid's column count instead.\n- A span wider than the Grid's columns is clamped to them; core's CSS grid would add implicit tracks.\n- rows reserves row tracks only with a Grid rowHeight, and later items do not flow beside a row span (no two-dimensional placement).",
+    description: "Grid Span.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- columns='full' is not offered (core's number | 'full' mixes kinds); pass the Grid's column count instead.\n- A span wider than the Grid's columns is clamped to them; core's CSS grid would add implicit tracks.\n- rows reserves row tracks only with a Grid rowHeight, and later items do not flow beside a row span (no two-dimensional placement).",
   },
   props: [
     {
       name: "columns",
       type: "number",
-      description: "Columns to span.",
+      description: "columns.",
     },
     {
       name: "rows",
       type: "number",
-      description: "Rows to span.",
+      description: "rows.",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Content.",
+      description: "children.",
     },
   ],
   examples: [

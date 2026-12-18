@@ -22,23 +22,11 @@ export default {
     "tooltip",
   ],
   usage: {
-    description: "Provides token overrides for content rendered on inverted surfaces: media overlays, scrims, toasts, and tooltips. The base behavior flips the color scheme so every light and dark token resolves to the correct side. Only a small set of tokens need explicit overrides beyond that.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- mode 'auto' cannot measure the painted surface in React Native and always uses fallback\n- A theme's onDark/onLight component overrides are not applied; only its on-media token overrides are\n- Not offered here: `defineTheme()` (web only).",
+    description: "The base behavior flips the color scheme so every light and dark token resolves to the correct side.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- mode 'auto' cannot measure the painted surface in React Native and always uses fallback\n- A theme's onDark/onLight component overrides are not applied; only its on-media token overrides are\n- Not offered here: `defineTheme()` (web only).",
     bestPractices: [
       {
         guidance: true,
-        description: "Use for any content placed over a dark background (image overlays, video scrims, dark cards) or other inverted surfaces like toasts and tooltips.",
-      },
-      {
-        guidance: true,
-        description: "Prefer mode=\"auto\" when the surface color comes from a theme token. A token named \"inverted\" is not guaranteed to be inverted, and auto measures what was actually painted instead of trusting the name. It can even decide that a surface needs no media context at all.",
-      },
-      {
-        guidance: true,
-        description: "Pair with a background color: MediaTheme flips the token context but does not add a background. Set a background color on the parent view.",
-      },
-      {
-        guidance: false,
-        description: "Use MediaTheme for app-level dark mode: use Theme with mode=\"dark\" or mode=\"system\" instead. MediaTheme is for local surface inversions, not page-wide color scheme.",
+        description: "Set a background color on the parent view.",
       },
     ],
   },
@@ -46,19 +34,19 @@ export default {
     {
       name: "mode",
       type: "'dark' | 'light' | 'auto' | 'off'",
-      description: "Surface luminance context: dark for content over dark backgrounds (light text, white-tinted interactions), light for content over light backgrounds (dark text, black-tinted interactions), auto to decide from the painted surface (no media context when the ambient text already reads on the surface at 3:1, otherwise the side that reads better), and off to turn it off explicitly. The element renders either way, so a surface can switch contexts without remounting children.",
+      description: "mode.",
       required: true,
     },
     {
       name: "fallback",
       type: "'dark' | 'light'",
-      description: "Which side auto uses when the backdrop behind the surface cannot be measured. Ignored unless mode is auto.",
+      description: "Which side auto uses when the backdrop behind the surface cannot be measured.",
       default: "'dark'",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Content to render with inverted token context. Components inherit the correct colors automatically.",
+      description: "children.",
       required: true,
     },
   ],

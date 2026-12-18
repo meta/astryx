@@ -11,41 +11,41 @@ export default {
   group: "Navigation",
   category: "Navigation",
   usage: {
-    description: "Navigation item with icon, selected state, optional end content, and nesting support via children.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- collapsible takes only the config object: `{}` stands for core’s `true` (the boolean arm is not portable).\n- as is web-only (LinkProvider’s opener handles href).\n- The selected item reads as selected, not as the current page (React Native has no aria-current).\n- In a collapsed rail an item with no icon shows its label’s first letter; nested items open in a Popover (a bottom sheet on a compact screen), and a mouse hover does not open it.",
+    description: "Side Nav Item.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- collapsible takes only the config object: `{}` stands for core’s `true` (the boolean arm is not portable).\n- as is web-only (LinkProvider’s opener handles href).\n- The selected item reads as selected, not as the current page (React Native has no aria-current).\n- In a collapsed rail an item with no icon shows its label’s first letter; nested items open in a Popover (a bottom sheet on a compact screen), and a mouse hover does not open it.",
   },
   props: [
     {
       name: "label",
       type: "string",
-      description: "Item label.",
+      description: "label.",
       required: true,
     },
     {
       name: "icon",
       type: "IconName",
-      description: "Icon displayed in the outline (unselected) variant. See `astryx docs icons` for valid semantic names.",
+      description: "icon.",
     },
     {
       name: "selectedIcon",
       type: "IconName",
-      description: "Icon displayed when the item is selected (filled variant). See `astryx docs icons` for valid semantic names.",
+      description: "selectedIcon.",
     },
     {
       name: "isSelected",
       type: "boolean",
-      description: "Marks this item as the current page.",
+      description: "isSelected.",
       default: "false",
     },
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Disabled state.",
+      description: "isDisabled.",
       default: "false",
     },
     {
       name: "href",
       type: "string",
-      description: "Navigation URL.",
+      description: "href.",
     },
     {
       name: "onClick",
@@ -55,28 +55,28 @@ export default {
     {
       name: "endContent",
       type: "React.ReactNode",
-      description: "Passive right-side content only (badges, counts). Interactive controls go in actions.",
+      description: "endContent.",
     },
     {
       name: "actions",
       type: "React.ReactNode",
-      description: "Row-level secondary controls (icon buttons, menus) rendered as siblings of the primary element at the trailing edge of the row: after the expand/collapse toggle, before any nested children in focus order. Each control owns its accessible name and behavior. Controls inherit the row control size through SizeContext, so an unsized icon button matches the built-in expand/collapse toggle; an explicit size still wins. Hidden while the SideNav rail is collapsed. Use endContent for passive content (badges, counts); use actions for anything interactive.",
+      description: "Row-level secondary controls (icon buttons, menus) rendered as siblings of the primary element at the trailing edge of the row: after the expand/collapse toggle, before any nested children in focus order.",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Sub-items for nesting. Nested items span the full width of the nav list, like top-level items; their content is indented one step per nesting level.",
+      description: "children.",
     },
     {
       name: "collapsible",
       type: "{defaultIsCollapsed?: boolean; isCollapsed?: boolean; onCollapsedChange?: (arg0: boolean) => void}",
-      description: "Enables collapse behavior for items with children. Pass an object: defaultIsCollapsed for uncontrolled, isCollapsed + onCollapsedChange for controlled.",
+      description: "Pass an object: defaultIsCollapsed for uncontrolled, isCollapsed + onCollapsedChange for controlled.",
       default: "false",
     },
     {
       name: "size",
       type: "'sm' | 'md' | 'lg'",
-      description: "Size variant for the nav item row.",
+      description: "size.",
       default: "'md'",
     },
     {

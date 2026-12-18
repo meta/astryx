@@ -11,29 +11,29 @@ export default {
   group: "List",
   category: "Table & List",
   usage: {
-    description: "List item with label, description, start/end content slots, and interactive patterns.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- isSelected is exposed as the selected state: React Native has no aria-current, which core uses for the current row\n\nNative additions: toggle row.",
+    description: "List Item.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- isSelected is exposed as the selected state: React Native has no aria-current, which core uses for the current row\n\nNative additions: toggle row.",
   },
   props: [
     {
       name: "label",
       type: "string",
-      description: "Primary content. A string, truncated to one line.",
+      description: "A string, truncated to one line.",
       required: true,
     },
     {
       name: "description",
       type: "React.ReactNode",
-      description: "Secondary content below the label. A plain string gets single-line truncation automatically; a ReactNode lets child components control their own wrapping and line-clamp behavior.",
+      description: "description.",
     },
     {
       name: "startContent",
       type: "React.ReactNode",
-      description: "Content rendered before the label area (e.g. icon, avatar).",
+      description: "startContent.",
     },
     {
       name: "endContent",
       type: "React.ReactNode",
-      description: "Content rendered after the label area (e.g. badge, chevron).",
+      description: "endContent.",
     },
     {
       name: "onClick",
@@ -43,12 +43,12 @@ export default {
     {
       name: "href",
       type: "string",
-      description: "Link URL: a press on the row opens it. The destination follows the shared navigation rule described on the Link `href` prop.",
+      description: "Link URL: a press on the row opens it.",
     },
     {
       name: "align",
       type: "'center' | 'start' | 'first-line'",
-      description: "Vertical alignment of the start and end content against the label, passed through to Item unchanged. `first-line` keeps a small mark (a status dot, an icon) level with the first line of a wrapped label. See Item.align.",
+      description: "align.",
       default: "'center'",
     },
     {

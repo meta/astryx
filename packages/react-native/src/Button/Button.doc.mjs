@@ -40,7 +40,7 @@ export default {
       },
       {
         guidance: true,
-        description: "Always provide a label for icon-only buttons so screen readers can announce what the button does. Add a tooltip for sighted users.",
+        description: "Always provide a label for icon-only buttons so screen readers can announce what the button does.",
       },
       {
         guidance: true,
@@ -60,7 +60,7 @@ export default {
       },
       {
         guidance: false,
-        description: "On the web, core paints a touch press on a layer behind Button's content, so styles given to that layer merge into the press while it shows. At rest Button adds nothing there. Style a child element instead.",
+        description: "On the web, core paints a touch press on a layer behind Button's content, so styles given to that layer merge into the press while it shows.",
       },
     ],
   },
@@ -92,7 +92,7 @@ export default {
     {
       name: "isLoading",
       type: "boolean",
-      description: "Shows a loading spinner and blocks re-activation while staying focusable. Announces \"Loading\" via a live region.",
+      description: "Shows a loading spinner and blocks re-activation while staying focusable. A screen reader hears \"Loading\" when loading starts.",
       default: "false",
     },
     {

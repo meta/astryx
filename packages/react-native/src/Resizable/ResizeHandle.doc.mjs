@@ -11,7 +11,7 @@ export default {
   group: "Resizable",
   category: "Layout",
   usage: {
-    description: "Draggable separator between panels. Pill-grip design: fully opaque during drag; isAlwaysVisible shows the grip at rest, which touch screens need.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- resizable is a hand-reduced ResizableProps record (dp sizes, bounds, collapse, snaps and the drag callbacks); the library’s useResizable takes dp numbers only: percent sizes, shrinkOrder cascades and autoSaveId persistence are not offered\n- core’s overlay position mode is not offered (not in the documented props); the handle always sits in the flex row or column\n- there is no double-press to collapse; a collapsible region collapses by dragging below its threshold or with the screen-reader activate action",
+    description: "Pill-grip design: fully opaque during drag; isAlwaysVisible shows the grip at rest, which touch screens need.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- resizable is a hand-reduced ResizableProps record (dp sizes, bounds, collapse, snaps and the drag callbacks); the library’s useResizable takes dp numbers only: percent sizes, shrinkOrder cascades and autoSaveId persistence are not offered\n- core’s overlay position mode is not offered (not in the documented props); the handle always sits in the flex row or column\n- there is no double-press to collapse; a collapsible region collapses by dragging below its threshold or with the screen-reader activate action",
   },
   props: [
     {
@@ -23,49 +23,49 @@ export default {
     {
       name: "isReversed",
       type: "boolean",
-      description: "Reverse drag direction. Use when the handle controls a panel on the end/right/bottom side.",
+      description: "isReversed.",
       default: "false",
     },
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether the handle is interactive.",
+      description: "isDisabled.",
       default: "false",
     },
     {
       name: "hasDivider",
       type: "boolean",
-      description: "Show a full-length 1 dp divider line through the handle. Use when adjacent panels share the same background.",
+      description: "hasDivider.",
       default: "false",
     },
     {
       name: "isAlwaysVisible",
       type: "boolean",
-      description: "Show the pill grip at rest instead of only while it is pressed or focused, or while a screen reader runs. Use when discoverability is important.",
+      description: "Show the pill grip at rest instead of only while it is pressed or focused, or while a screen reader runs.",
       default: "true",
     },
     {
       name: "pillPlacement",
       type: "'start' | 'end' | 'center' | 'auto'",
-      description: "Which side of the divider the pill sits on. auto = content side (derived from isReversed), flips when collapsed. start = left/top, end = right/bottom, center = centered on divider. It moves only the pill, which a drag can still take wherever it sits; the grab zone stays centred on the divider.",
+      description: "pillPlacement.",
       default: "'auto'",
     },
     {
       name: "label",
       type: "string",
-      description: "Accessible label for the separator.",
+      description: "label.",
       default: "'Resize handle'",
     },
     {
       name: "resizable",
       type: "ResizableProps",
-      description: "The output of useResizable, or its props: connects handle to panel. Carries the region's axis ('horizontal' | 'vertical'), which must match this handle's direction.",
+      description: "resizable.",
       required: true,
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Custom handle content. Overrides the default pill + divider.",
+      description: "children.",
     },
     {
       name: "backGesture",

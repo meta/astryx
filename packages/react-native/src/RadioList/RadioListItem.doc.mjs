@@ -11,19 +11,19 @@ export default {
   group: "Radio",
   category: "Form Controls",
   usage: {
-    description: "Individual radio item with label, description, and content slots. An enabled option’s touch target grows toward 44 dp through an invisible hit area. It never shrinks below the row and stops at half the gap to a closer neighbour; the row keeps its size. That hit area is the row’s `::after`, so decorate a row with a child.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- label is plain words: core’s rich ReactNode label (with links or buttons inside) and aria-label are web-only; put a Badge or price in endContent.\n- The row is one element, so a control inside startContent or endContent is not reached separately by VoiceOver or TalkBack (touch still reaches it).\n- Outside a RadioList an option is drawn unchosen and does nothing.",
+    description: "An enabled option’s touch target grows toward 44 dp through an invisible hit area.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- label is plain words: core’s rich ReactNode label (with links or buttons inside) and aria-label are web-only; put a Badge or price in endContent.\n- The row is one element, so a control inside startContent or endContent is not reached separately by VoiceOver or TalkBack (touch still reaches it).\n- Outside a RadioList an option is drawn unchosen and does nothing.",
   },
   props: [
     {
       name: "label",
       type: "string",
-      description: "Primary label for the radio item. The label text names the radio.",
+      description: "label.",
       required: true,
     },
     {
       name: "value",
       type: "string",
-      description: "Value of this radio item.",
+      description: "value.",
       required: true,
     },
     {
@@ -34,24 +34,24 @@ export default {
     {
       name: "align",
       type: "'center' | 'start' | 'first-line'",
-      description: "Vertical alignment of the start and end content against the label, passed through to Item unchanged. `first-line` keeps a small mark (a radio) level with the first line of a wrapped label. See Item.align.",
+      description: "align.",
       default: "'center'",
     },
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether this individual radio item is disabled.",
+      description: "isDisabled.",
       default: "false",
     },
     {
       name: "startContent",
       type: "React.ReactNode",
-      description: "Content to render before the radio circle.",
+      description: "startContent.",
     },
     {
       name: "endContent",
       type: "React.ReactNode",
-      description: "Content to render after the label.",
+      description: "endContent.",
     },
   ],
   examples: [

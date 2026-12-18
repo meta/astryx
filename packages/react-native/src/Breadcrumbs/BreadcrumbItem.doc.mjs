@@ -11,19 +11,19 @@ export default {
   group: "Breadcrumbs",
   category: "Navigation",
   usage: {
-    description: "BreadcrumbItem represents one destination, action, current location, or sibling-menu trigger inside a Breadcrumbs trail.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- menu and menuSize are not offered: a step cannot open a sibling menu.",
+    description: "Breadcrumb Item.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- menu and menuSize are not offered: a step cannot open a sibling menu.",
   },
   props: [
     {
       name: "children",
       type: "string",
-      description: "Label content for the breadcrumb item.",
+      description: "children.",
       required: true,
     },
     {
       name: "href",
       type: "string",
-      description: "URL the breadcrumb links to; omit for non-navigable items.",
+      description: "href.",
     },
     {
       name: "onClick",
@@ -33,12 +33,12 @@ export default {
     {
       name: "isCurrent",
       type: "boolean",
-      description: "Marks this item as the current page for screen readers. When omitted, the last item is auto-detected if no item is explicitly current; pass false to opt out.",
+      description: "Marks this item as the current page for screen readers.",
     },
     {
       name: "startIcon",
       type: "IconName",
-      description: "Icon rendered before the item label.",
+      description: "startIcon.",
     },
     {
       name: "onPress",

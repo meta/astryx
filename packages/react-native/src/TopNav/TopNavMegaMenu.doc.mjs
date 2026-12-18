@@ -11,41 +11,41 @@ export default {
   group: "Navigation",
   category: "Navigation",
   usage: {
-    description: "Navigation item that displays a full-width mega menu panel on a press. Uses a slots API with items and featured props. TopNavMegaMenuItem renders itself in both desktop and mobile drawer modes. Supports inline collapsible drawer via render mode context.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Compact form on a phone: a window narrower than 768 dp or shorter than 500 dp opens a bottom sheet with the items in one column and the featured content below (core’s mobile drawer layout); the full-width hover panel is drawn only on wider windows.\n- Opens on a press: touch screens send no hover. Hover opening (delay / hideDelay) follows React Native pointer events and was not observed on a device.\n- The wide panel spans the TopNav bar only inside a LayerProvider (measured when it opens, not re-measured on scroll or rotation); without one it opens below the trigger in one column.\n- No controlled open prop (core has none): the doc site cannot show the panel open without a press, so there is no open state.\n- No initial screen-reader focus is moved into the panel (focus returns to the trigger on close); no arrow-key navigation between items.",
+    description: "Navigation item that displays a full-width mega menu panel on a press.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Compact form on a phone: a window narrower than 768 dp or shorter than 500 dp opens a bottom sheet with the items in one column and the featured content below (core’s mobile drawer layout); the full-width hover panel is drawn only on wider windows.\n- Opens on a press: touch screens send no hover. Hover opening (delay / hideDelay) follows React Native pointer events and was not observed on a device.\n- The wide panel spans the TopNav bar only inside a LayerProvider (measured when it opens, not re-measured on scroll or rotation); without one it opens below the trigger in one column.\n- No controlled open prop (core has none): the doc site cannot show the panel open without a press, so there is no open state.\n- No initial screen-reader focus is moved into the panel (focus returns to the trigger on close); no arrow-key navigation between items.",
   },
   props: [
     {
       name: "label",
       type: "string",
-      description: "Visible label for the trigger button.",
+      description: "label.",
       required: true,
     },
     {
       name: "items",
       type: "React.ReactNode",
-      description: "Menu items slot: typically TopNavMegaMenuItem components, but accepts any ReactNode.",
+      description: "items.",
     },
     {
       name: "featured",
       type: "React.ReactNode",
-      description: "Featured content slot: rendered in the right panel on desktop, below items in the mobile drawer.",
+      description: "featured.",
     },
     {
       name: "delay",
       type: "number",
-      description: "Delay in milliseconds before showing the menu on hover.",
+      description: "delay.",
       default: "150",
     },
     {
       name: "hideDelay",
       type: "number",
-      description: "Delay in milliseconds before hiding the menu after the mouse leaves.",
+      description: "hideDelay.",
       default: "250",
     },
     {
       name: "onOpenChange",
       type: "(isOpen: boolean) => void",
-      description: "Callback fired when the mega menu opens or closes. Useful for coordinating wrapper styles.",
+      description: "onOpenChange.",
     },
   ],
   examples: [

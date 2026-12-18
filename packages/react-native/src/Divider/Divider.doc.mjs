@@ -20,44 +20,31 @@ export default {
     "horizontal rule",
   ],
   usage: {
-    description: "A visual separator that divides content into distinct sections. Use to create clear boundaries between groups of related content, or to demarcate interactive regions within a layout.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Not announced as a separator: React Native has no separator role, so an unlabelled divider is hidden from screen readers and a labelled one reads as its label text\n- isFullBleed cancels the padding of the nearest HStack, VStack or Stack only; inside any other container (which publishes no padding) it has no effect",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Use subtle dividers between related content sections and strong dividers for high-contrast boundaries.",
-      },
-      {
-        guidance: true,
-        description: "Add a label to the divider when sections need a visible category heading.",
-      },
-      {
-        guidance: false,
-        description: "Overuse dividers; rely on spacing and layout to separate content when possible.",
-      },
-    ],
+    description: "Divider.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Not announced as a separator: React Native has no separator role, so an unlabelled divider is hidden from screen readers and a labelled one reads as its label text\n- isFullBleed cancels the padding of the nearest HStack, VStack or Stack only; inside any other container (which publishes no padding) it has no effect",
+    bestPractices: [],
   },
   props: [
     {
       name: "orientation",
       type: "'horizontal' | 'vertical'",
-      description: "Orientation of the divider.",
+      description: "orientation.",
       default: "'horizontal'",
     },
     {
       name: "label",
       type: "string",
-      description: "Optional label centered on the divider. An empty string renders no label.",
+      description: "An empty string renders no label.",
     },
     {
       name: "variant",
       type: "'subtle' | 'strong'",
-      description: "Visual weight of the divider line.",
+      description: "variant.",
       default: "'subtle'",
     },
     {
       name: "isFullBleed",
       type: "boolean",
-      description: "Extend the divider to container edges with negative margins.",
+      description: "isFullBleed.",
       default: "false",
     },
   ],

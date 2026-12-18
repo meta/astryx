@@ -25,31 +25,15 @@ export default {
     "card grid",
   ],
   usage: {
-    description: "A grid layout container for arranging children in rows and columns. Use Grid for card galleries, dashboards, and any multi-column layout. For columns that reflow on small screens, use `columns={{minWidth, max}}`; a numeric `columns` is exactly N columns at every width and never reflows.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Responsive columns ({minWidth, max, repeat}) are the component's own GridColumns type: the portable contract keeps only the numeric arm (exactly N equal tracks), and Grid also takes core's object, reflowing by its measured width.\n- A child's minimum content does not widen its track (core's 1fr tracks can grow to fit); a cell is exactly its share of the width and its content wraps or overflows inside it.\n- align='stretch' (and unset) stretches each cell to the row height, but only a GridSpan grows with it; any other child keeps its own height, because a parent cannot size its child without cloning.\n- No two-dimensional placement: a GridSpan with rows grows to that many row tracks (with rowHeight) but the items after it do not flow into the space beside it in later rows.",
+    description: "A grid layout container for arranging children in rows and columns.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Responsive columns ({minWidth, max, repeat}) are the component's own GridColumns type: the portable contract keeps only the numeric arm (exactly N equal tracks), and Grid also takes core's object, reflowing by its measured width.\n- A child's minimum content does not widen its track (core's 1fr tracks can grow to fit); a cell is exactly its share of the width and its content wraps or overflows inside it.\n- align='stretch' (and unset) stretches each cell to the row height, but only a GridSpan grows with it; any other child keeps its own height, because a parent cannot size its child without cloning.\n- No two-dimensional placement: a GridSpan with rows grows to that many row tracks (with rowHeight) but the items after it do not flow into the space beside it in later rows.",
     bestPractices: [
-      {
-        guidance: true,
-        description: "Default to responsive columns for anything that must survive a phone: `columns={{minWidth: 240, max: 4}}` renders at most 4 columns, each at least 240 dp, and drops to one full-width column when narrow.",
-      },
-      {
-        guidance: false,
-        description: "Use `columns={4}` for a row that must work on small screens; a number never reflows and renders four narrow tracks on a phone. Reserve numbers for rows that must stay fixed, such as a 7-day week.",
-      },
       {
         guidance: true,
         description: "Pair `minWidth` with `max` to cap the count on wide screens; one column always takes the container's width, with or without `max`.",
       },
       {
-        guidance: true,
-        description: "Use `repeat: 'fill'` (the default) for consistent item widths. Use `'fit'` when items should stretch to fill leftover space.",
-      },
-      {
         guidance: false,
         description: "Hand-build rows and columns; Grid handles spacing for you.",
-      },
-      {
-        guidance: false,
-        description: "Use `HStack` with wrapping for grids; use Grid instead.",
       },
       {
         guidance: true,
@@ -61,42 +45,42 @@ export default {
     {
       name: "columns",
       type: "number | GridColumns",
-      description: "Column configuration. A number creates exactly N equal-width columns at every width and never reflows (e.g. `columns={3}`). For columns that reflow on small screens, use `{minWidth, max}`. Use an object for responsive columns: `minWidth` sets the minimum column width in dp, `repeat` controls track behavior (`\"fill\"` preserves empty tracks for consistent widths, `\"fit\"` collapses empty tracks so items stretch; defaults to `\"fill\"`), and `max` caps the maximum number of columns.",
+      description: "A number creates exactly N equal-width columns at every width and never reflows (e.g. `columns={3}`). Use an object for responsive columns: `minWidth` sets the minimum column width in dp, `repeat` controls track behavior (`\"fill\"` preserves empty tracks for consistent widths, `\"fit\"` collapses empty tracks so items stretch; defaults to `\"fill\"`), and `max` caps the maximum number of columns.",
     },
     {
       name: "gap",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Spacing between all items.",
+      description: "gap.",
     },
     {
       name: "rowGap",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Row spacing; overrides `gap` for the row axis.",
+      description: "rowGap.",
     },
     {
       name: "columnGap",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Column spacing; overrides `gap` for the column axis.",
+      description: "columnGap.",
     },
     {
       name: "rowHeight",
       type: "number",
-      description: "Height of each implicit row track in dp. Pair with `GridSpan rows={N}` for masonry-style layouts.",
+      description: "Height of each implicit row track in dp.",
     },
     {
       name: "align",
       type: "'start' | 'center' | 'end' | 'stretch'",
-      description: "Vertical alignment of items. Unset stretches each cell to the row height.",
+      description: "Unset stretches each cell to the row height.",
     },
     {
       name: "justify",
       type: "'start' | 'center' | 'end' | 'stretch'",
-      description: "Horizontal alignment of items. Unset stretches items across their track.",
+      description: "Unset stretches items across their track.",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Grid content.",
+      description: "children.",
     },
   ],
   examples: [

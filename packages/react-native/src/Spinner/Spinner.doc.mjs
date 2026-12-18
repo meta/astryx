@@ -22,37 +22,20 @@ export default {
     "circularprogress",
   ],
   usage: {
-    description: "An animated loading indicator for processes with unknown duration, such as data fetching or form submission. Supports visible labels, multiple sizes, and a dark background variant. For content with known dimensions, use Skeleton instead.\n\nOn React Native (iOS and Android): it matches the web component.",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Provide a meaningful label to describe what is loading for screen reader users.",
-      },
-      {
-        guidance: true,
-        description: "Use the \"onMedia\" shade when placed on dark or accent-colored backgrounds.",
-      },
-      {
-        guidance: false,
-        description: "Use for content areas with known dimensions; use Skeleton to preserve layout instead.",
-      },
-      {
-        guidance: false,
-        description: "Stack multiple spinners in the same view; use one to represent the overall loading state.",
-      },
-    ],
+    description: "Spinner.\n\nOn React Native (iOS and Android): it matches the web component.",
+    bestPractices: [],
   },
   props: [
     {
       name: "size",
       type: "'sm' | 'md' | 'lg' | 'xl'",
-      description: "Spinner size: ring diameter (10 dp, 14 dp, 18 dp, 28 dp).",
+      description: "size.",
       default: "'md'",
     },
     {
       name: "shade",
       type: "'default' | 'onMedia' | 'subtle' | 'inherit'",
-      description: "Color shade for light or dark backgrounds.",
+      description: "shade.",
       default: "'default'",
     },
     {

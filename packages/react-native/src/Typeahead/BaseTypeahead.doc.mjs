@@ -11,12 +11,8 @@ export default {
   group: "Typeahead",
   category: "Form Controls",
   usage: {
-    description: "Composable combobox engine providing a bare input, search, and a styled result dropdown. It renders no input wrapper, border, or selected-value token. Typeahead and Tokenizer compose it for standard fields.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Items are SearchableItem records ({id, label, auxiliaryData?}); core’s generic item type T has no portable form.\n- renderItem is web-only (a render function returning web UI): rows show the item label and auxiliaryData.description.\n- anchorRef is web-only: the panel always anchors to the input.\n- No arrow-key highlight or Enter-to-pick (core’s hardware-keyboard model).\n- The input’s name comes only from ariaLabelledBy, which React Native applies on Android; iOS reads the placeholder.\n- Without a LayerProvider the panel is drawn in place under the input and closes only on a pick or Android back.",
+    description: "Composable combobox engine providing a bare input, search, and a styled result dropdown.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Items are SearchableItem records ({id, label, auxiliaryData?}); core’s generic item type T has no portable form.\n- renderItem is web-only (a render function returning web UI): rows show the item label and auxiliaryData.description.\n- anchorRef is web-only: the panel always anchors to the input.\n- No arrow-key highlight or Enter-to-pick (core’s hardware-keyboard model).\n- The input’s name comes only from ariaLabelledBy, which React Native applies on Android; iOS reads the placeholder.\n- Without a LayerProvider the panel is drawn in place under the input and closes only on a pick or Android back.",
     bestPractices: [
-      {
-        guidance: true,
-        description: "Use Typeahead or Tokenizer for standard fields; they wrap BaseTypeahead with input chrome and selected-value rendering it intentionally omits.",
-      },
       {
         guidance: true,
         description: "Provide your own visible label or the accessibility label and custom input wrapper so the bare combobox has an accessible name, focus treatment, border, and layout.",
@@ -27,15 +23,7 @@ export default {
       },
       {
         guidance: false,
-        description: "Expect input chrome or selected-value rendering. BaseTypeahead is an engine; the caller owns those visible parts.",
-      },
-      {
-        guidance: false,
-        description: "Use BaseTypeahead when Typeahead or Tokenizer would suffice; the extra wrapper and styling work is only justified for truly custom compositions.",
-      },
-      {
-        guidance: false,
-        description: "Treat a dismissal (Android back and the VoiceOver escape gesture) as cancellation of pending source work. It hides the current popup, but a late response can reopen it.",
+        description: "Treat a dismissal (Android back and the VoiceOver escape gesture) as cancellation of pending source work.",
       },
     ],
   },
@@ -43,37 +31,37 @@ export default {
     {
       name: "searchSource",
       type: "SearchSource",
-      description: "Data source providing search and bootstrap methods. `search(query, context)` may call `context.update(items)` to show matches it already has before it returns; the value it returns is the final list, and every list after the first for a query keeps the shown rows first and adds new rows after them.",
+      description: "searchSource.",
       required: true,
     },
     {
       name: "value",
       type: "TypeaheadValue",
-      description: "Currently selected item.",
+      description: "value.",
       required: true,
     },
     {
       name: "onChange",
       type: "(item: TypeaheadValue) => void",
-      description: "Called when the selection changes.",
+      description: "onChange.",
       required: true,
     },
     {
       name: "placeholder",
       type: "string",
-      description: "Input placeholder text.",
+      description: "placeholder.",
       default: "'Search…'",
     },
     {
       name: "hasEntriesOnFocus",
       type: "boolean",
-      description: "Show bootstrap results on focus before typing.",
+      description: "hasEntriesOnFocus.",
       default: "false",
     },
     {
       name: "maxMenuItems",
       type: "number",
-      description: "Maximum dropdown items to display.",
+      description: "maxMenuItems.",
       default: "10",
     },
     {
@@ -84,7 +72,7 @@ export default {
     {
       name: "minQueryLength",
       type: "number",
-      description: "Minimum query length before the search source is queried. Below it no search runs and the menu stays closed.",
+      description: "minQueryLength.",
       default: "1",
     },
     {
@@ -96,47 +84,47 @@ export default {
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether the input is disabled.",
+      description: "isDisabled.",
       default: "false",
     },
     {
       name: "isFocusableDisabled",
       type: "boolean",
-      description: "Keep a disabled input focusable and read-only so a caller-owned disabled reason remains discoverable. It blocks text entry, opening the results and picking a result, also from results that were open before it applied; Escape or Tab still closes them.",
+      description: "Keep a disabled input focusable and read-only so a caller-owned disabled reason remains discoverable.",
       default: "false",
     },
     {
       name: "hasAutoFocus",
       type: "boolean",
-      description: "Auto-focus the input on mount.",
+      description: "hasAutoFocus.",
       default: "false",
     },
     {
       name: "debounceMs",
       type: "number",
-      description: "Debounce delay in ms before triggering search. Set to 0 for synchronous sources, and for a source that shows local matches through `context.update` and delays its own server request.",
+      description: "debounceMs.",
       default: "150",
     },
     {
       name: "size",
       type: "'sm' | 'md' | 'lg'",
-      description: "Size used to scale dropdown option padding.",
+      description: "size.",
       default: "'md'",
     },
     {
       name: "onChangeQuery",
       type: "(query: string) => void",
-      description: "Callback fired when the search query text changes.",
+      description: "onChangeQuery.",
     },
     {
       name: "onOpenChange",
       type: "(isOpen: boolean) => void",
-      description: "Callback when the dropdown opens or closes.",
+      description: "onOpenChange.",
     },
     {
       name: "ariaLabelledBy",
       type: "string",
-      description: "Legacy alias that names the input for screen readers. When provided, it takes precedence; otherwise the native attribute is preserved.",
+      description: "Legacy alias that names the input for screen readers.",
     },
   ],
   examples: [

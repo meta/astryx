@@ -10,46 +10,46 @@ export default {
   import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
-    description: "Presentational message container with density context and infinite scroll support. A flex spacer pushes messages to the bottom when the list isn't full; set align=\"top\" to start messages at the top instead.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No log role or polite live region: React Native has neither for a list, so most new messages are not announced; isStreaming sets busy on the list frame (what VoiceOver/TalkBack do with it is not measured).\n- Finished replies are announced by the list itself (announceOnComplete): once when isStreaming ends, or when an assistant message arrives complete; the words default to the newest message’s text when its props spell it out. Not heard on a device.\n- scrollToTopAction fires from the FlatList’s start-reached callback, which also fires when a short list already shows its top (once the mount settled); core waits for a scroll to the top.\n- The list is not inverted: rows read oldest → newest in document order, and the list scrolls itself to the end on mount, on an append while at the latest, on a stream step and when the frame under it changes. Whether a device reaches the end without a visible jump, and the screen-reader order, are not measured here.\n- Not offered here: `aria-live` (web only).",
+    description: "Chat Message List.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No log role or polite live region: React Native has neither for a list, so most new messages are not announced; isStreaming sets busy on the list frame (what VoiceOver/TalkBack do with it is not measured).\n- Finished replies are announced by the list itself (announceOnComplete): once when isStreaming ends, or when an assistant message arrives complete; the words default to the newest message’s text when its props spell it out. Not heard on a device.\n- scrollToTopAction fires from the FlatList’s start-reached callback, which also fires when a short list already shows its top (once the mount settled); core waits for a scroll to the top.\n- The list is not inverted: rows read oldest → newest in document order, and the list scrolls itself to the end on mount, on an append while at the latest, on a stream step and when the frame under it changes. Whether a device reaches the end without a visible jump, and the screen-reader order, are not measured here.\n- Not offered here: `aria-live` (web only).",
   },
   props: [
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Message elements: typically ChatMessage or ChatSystemMessage.",
+      description: "children.",
       required: true,
     },
     {
       name: "emptyState",
       type: "React.ReactNode",
-      description: "Content shown when the list has no messages.",
+      description: "emptyState.",
     },
     {
       name: "scrollToTopAction",
       type: "ChatScrollToTopAction",
-      description: "Async action fired when user scrolls to top. Use for loading older messages. Wrapped in useTransition: shows a spinner at the top while pending.",
+      description: "scrollToTopAction.",
     },
     {
       name: "density",
       type: "'compact' | 'balanced' | 'spacious'",
-      description: "Visual density: flows to child messages via context.",
+      description: "density.",
       default: "'balanced'",
     },
     {
       name: "gap",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Gap between top-level message rows. Defaults to the selected density; override for LLM event streams or independent rows that need different spacing from density.",
+      description: "gap.",
     },
     {
       name: "align",
       type: "'top' | 'bottom'",
-      description: "Vertical alignment when the list is shorter than its container. 'bottom' fills free space with a spacer so short conversations sit above the composer; 'top' omits the spacer so messages start at the top. Only affects a non-full list; overflowing lists scroll identically, preserving auto-scroll-to-bottom.",
+      description: "align.",
       default: "'bottom'",
     },
     {
       name: "isStreaming",
       type: "boolean",
-      description: "Whether an assistant message is actively streaming. Marks the log busy so screen readers wait and announce the completed message once instead of re-announcing partial text on every token.",
+      description: "Marks the log busy so screen readers wait and announce the completed message once instead of re-announcing partial text on every token.",
       default: "false",
     },
     {

@@ -21,86 +21,61 @@ export default {
     "middle",
   ],
   usage: {
-    description: "Center aligns content to the middle of its container. Use it for empty states, loading screens, login forms, or any content that should sit in the center of the available space.\n\nOn React Native (iOS and Android): it matches the web component.",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Use a single-axis value only in horizontal writing, or after verifying the active writing mode. In vertical writing, the current implementation follows flex main/cross axes rather than the physical prop names.",
-      },
-      {
-        guidance: true,
-        description: "In horizontal writing, give Center height when using axis=\"vertical\"; centering needs available space on the selected flex axis.",
-      },
-      {
-        guidance: true,
-        description: "Use isInline to center small elements like icons or badges within a line of text without breaking the text flow.",
-      },
-      {
-        guidance: true,
-        description: "Keep semantic structure and accessible names on the content. Center is a layout-only container and does not add a role or label.",
-      },
-      {
-        guidance: false,
-        description: "Wrap large page sections in Center. Use Layout or AppShell for page-level structure.",
-      },
-      {
-        guidance: false,
-        description: "Use Center for horizontal lists of items. Use Stack with hAlign=\"center\" instead.",
-      },
-    ],
+    description: "Center.\n\nOn React Native (iOS and Android): it matches the web component.",
+    bestPractices: [],
   },
   props: [
     {
       name: "axis",
       type: "'both' | 'horizontal' | 'vertical'",
-      description: "Which Center mode to use. In horizontal writing, \"horizontal\" centers the flex main/inline axis and \"vertical\" centers the cross/block axis. In vertical writing, current single-axis behavior follows those logical flex axes rather than the physical names; \"both\" still centers both axes.",
+      description: "axis.",
       default: "'both'",
     },
     {
       name: "padding",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Inner padding on all sides, using the spacing scale (0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10). Matches the padding prop on Stack, Card, LayoutContent, and LayoutPanel. Pass as a JSX number expression e.g. padding={3}.",
+      description: "padding.",
     },
     {
       name: "paddingInline",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Logical inline-axis padding, using the spacing scale. Overrides padding on the inline axis when both are set.",
+      description: "paddingInline.",
     },
     {
       name: "paddingInlineStart",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Logical inline-start padding, using the spacing scale. Its resolved physical edge depends on writing mode and direction. Overrides paddingInline and padding on that edge only.",
+      description: "paddingInlineStart.",
     },
     {
       name: "paddingInlineEnd",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Logical inline-end padding, using the spacing scale. Its resolved physical edge depends on writing mode and direction. Overrides paddingInline and padding on that edge only.",
+      description: "paddingInlineEnd.",
     },
     {
       name: "paddingBlock",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Logical block-axis padding, using the spacing scale. Overrides padding on the block axis when both are set.",
+      description: "paddingBlock.",
     },
     {
       name: "paddingBlockStart",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Logical block-start padding, using the spacing scale. Its resolved physical edge depends on writing mode. Overrides paddingBlock and padding on that edge only.",
+      description: "paddingBlockStart.",
     },
     {
       name: "paddingBlockEnd",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Logical block-end padding, using the spacing scale. Its resolved physical edge depends on writing mode. Overrides paddingBlock and padding on that edge only.",
+      description: "paddingBlockEnd.",
     },
     {
       name: "isInline",
       type: "boolean",
-      description: "Use inline-flex (useful for text/icons).",
+      description: "isInline.",
       default: "false",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Content to center.",
+      description: "children.",
     },
   ],
   examples: [

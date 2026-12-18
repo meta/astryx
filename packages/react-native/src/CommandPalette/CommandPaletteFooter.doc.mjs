@@ -11,13 +11,13 @@ export default {
   group: "CommandPalette",
   category: "Overlay",
   usage: {
-    description: "CommandPalette renders CommandPaletteFooter automatically. Pass a CommandPaletteFooter to the footer slot only when replacing the default guidance.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The default key hints (arrows, Enter, Escape) are drawn only when React Native reports a hardware keyboard; React Native 0.88 core reports none, so a footer without children draws nothing on a device.",
+    description: "Command Palette Footer.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The default key hints (arrows, Enter, Escape) are drawn only when React Native reports a hardware keyboard; React Native 0.88 core reports none, so a footer without children draws nothing on a device.",
   },
   props: [
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Custom footer content. When omitted, the default key hints are drawn only when React Native reports a hardware keyboard, so on a device the footer draws nothing.",
+      description: "When omitted, the default key hints are drawn only when React Native reports a hardware keyboard, so on a device the footer draws nothing.",
     },
   ],
   examples: [

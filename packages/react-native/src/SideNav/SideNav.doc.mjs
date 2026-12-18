@@ -24,35 +24,19 @@ export default {
     "treeview",
   ],
   usage: {
-    description: "A sidebar navigation component for organizing application pages with sections, nested items, and icons. Use SideNav as the primary navigation when an app has 5 or more destinations or requires hierarchical grouping.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- collapsible takes only the config object: `{}` stands for core’s `true` (the boolean arm is not portable).\n- resizable is web-only: no drag handle or saved width; the width is core’s 260 dp default (the drawer’s width inside AppShell’s mobile drawer, where it never collapses).\n- handleRef is web-only (deprecated; hand the button the same collapsible config).\n- No navigation landmark (React Native has none); the collapsed rail’s flyouts open on a tap, not on hover.\n- topContent and footer are drawn as given in the collapsed rail (clipped to its width).",
+    description: "Side Nav.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- collapsible takes only the config object: `{}` stands for core’s `true` (the boolean arm is not portable).\n- resizable is web-only: no drag handle or saved width; the width is core’s 260 dp default (the drawer’s width inside AppShell’s mobile drawer, where it never collapses).\n- handleRef is web-only (deprecated; hand the button the same collapsible config).\n- No navigation landmark (React Native has none); the collapsed rail’s flyouts open on a tap, not on hover.\n- topContent and footer are drawn as given in the collapsed rail (clipped to its width).",
     bestPractices: [
-      {
-        guidance: true,
-        description: "Use sections to group related navigation items and help users scan for their destination.",
-      },
-      {
-        guidance: true,
-        description: "Pair outline and filled icon variants so the selected state is visually distinct.",
-      },
       {
         guidance: true,
         description: "Mark the current page with isSelected: it sets the selected state, so the current destination is announced rather than carried by color alone.",
       },
       {
         guidance: true,
-        description: "A collapsible item’s toggle carries the expanded state, and the group it owns is hidden while collapsed. Keep item labels short; they name icon-only items. (On the web, core also renders a navigation landmark and follows the WAI-ARIA disclosure pattern.)",
+        description: "A collapsible item’s toggle carries the expanded state, and the group it owns is hidden while collapsed. (On the web, core also renders a navigation landmark and follows the WAI-ARIA disclosure pattern.)",
       },
       {
         guidance: true,
-        description: "While the nav is collapsed, an item with children shows them in a submenu flyout. It opens on a tap and stays open until it is dismissed. Do not put an action in there that has no other route to it.",
-      },
-      {
-        guidance: false,
-        description: "Include a SideNavHeading when a TopNav is already providing app identity; this duplicates branding.",
-      },
-      {
-        guidance: false,
-        description: "Use for filtering content; use tabs or filter buttons instead.",
+        description: "It opens on a tap and stays open until it is dismissed.",
       },
     ],
   },
@@ -60,32 +44,32 @@ export default {
     {
       name: "header",
       type: "React.ReactNode",
-      description: "Header area (typically SideNavHeading). Sticky.",
+      description: "header.",
     },
     {
       name: "topContent",
       type: "React.ReactNode",
-      description: "Content below the header, e.g., a create button.",
+      description: "topContent.",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Navigation sections and items. Scrollable.",
+      description: "children.",
     },
     {
       name: "footer",
       type: "React.ReactNode",
-      description: "Footer area above the icon bar.",
+      description: "footer.",
     },
     {
       name: "footerIcons",
       type: "React.ReactNode",
-      description: "Footer icon bar. The row cascades a 'sm' size to the interactive children it contains, so its icons and the built-in collapse button come out one height; pass an explicit size on a child to opt out.",
+      description: "footerIcons.",
     },
     {
       name: "collapsible",
       type: "{defaultIsCollapsed?: boolean; isCollapsed?: boolean; onCollapsedChange?: (arg0: boolean) => void; hasButton?: boolean; buttonLabel?: string}",
-      description: "Enables collapse behavior: an object with defaultIsCollapsed (uncontrolled) or isCollapsed + onCollapsedChange (controlled), plus hasButton and buttonLabel for the toggle button. A controlled config can also be passed to a SideNavCollapseButton rendered outside this SideNav, so both share one state.",
+      description: "Enables collapse behavior: an object with defaultIsCollapsed (uncontrolled) or isCollapsed + onCollapsedChange (controlled), plus hasButton and buttonLabel for the toggle button.",
       default: "false",
     },
   ],

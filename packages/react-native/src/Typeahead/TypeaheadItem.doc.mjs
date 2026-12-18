@@ -11,35 +11,35 @@ export default {
   group: "Typeahead",
   category: "Form Controls",
   usage: {
-    description: "Default dropdown item renderer for typeahead results. Shows label with optional icon, description, and avatar.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core places TypeaheadItem through renderItem, which is web-only here (a render function returning web UI); typeahead result rows draw the same Item from the item’s label and auxiliaryData.description, so this part is placed directly.\n- item is a SearchableItem ({id, label, auxiliaryData?}); core’s generic item type has no portable form.",
+    description: "Typeahead Item.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core places TypeaheadItem through renderItem, which is web-only here (a render function returning web UI); typeahead result rows draw the same Item from the item’s label and auxiliaryData.description, so this part is placed directly.\n- item is a SearchableItem ({id, label, auxiliaryData?}); core’s generic item type has no portable form.",
   },
   props: [
     {
       name: "item",
       type: "SearchableItem",
-      description: "The search result item to render.",
+      description: "item.",
       required: true,
     },
     {
       name: "icon",
       type: "React.ReactNode",
-      description: "Icon or avatar to display before the label.",
+      description: "icon.",
     },
     {
       name: "description",
       type: "string",
-      description: "Description text displayed below the label.",
+      description: "description.",
     },
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether this item is visually disabled.",
+      description: "isDisabled.",
       default: "false",
     },
     {
       name: "group",
       type: "string",
-      description: "This prop has no effect. Set `item.auxiliaryData.group` on search-source items to group results in Typeahead or BaseTypeahead.",
+      description: "group.",
     },
   ],
   examples: [

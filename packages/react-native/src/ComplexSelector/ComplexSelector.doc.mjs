@@ -21,43 +21,15 @@ export default {
     "grid",
   ],
   usage: {
-    description: "Use ComplexSelector when a selection needs richer custom content than a Selector option row. It is intentionally one component: ComplexSelector owns the field, trigger, popover and focus restore, while the content render prop owns the selector-specific accessible structure.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- children is plain content: core’s render function (value, onChange, close, state) returns web UI, and the package exports no hook that passes value, onChange and close to the content.\n- value is a string: core’s generic Value has no portable form.\n- changeAction is web-only (it returns a promise), so there is no optimistic value or pending state.\n- renderTrigger and handleRef are web-only: the trigger is always the selector’s own field control, opened by a tap or a screen reader’s activation.\n- Screen-reader focus does not move into the panel when it opens (its content is the caller’s); it returns to the trigger on close.\n- Without a LayerProvider the panel is drawn in place under the control: no flip, no clamp, no outside-tap dismissal.\n- Not offered here: `disabledMessage`, `useGridFocus`, `useListFocus`, `useTreeFocus` (web only).",
+    description: "It is intentionally one component: ComplexSelector owns the field, trigger, popover and focus restore, while the content render prop owns the selector-specific accessible structure.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- children is plain content: core’s render function (value, onChange, close, state) returns web UI, and the package exports no hook that passes value, onChange and close to the content.\n- value is a string: core’s generic Value has no portable form.\n- changeAction is web-only (it returns a promise), so there is no optimistic value or pending state.\n- renderTrigger and handleRef are web-only: the trigger is always the selector’s own field control, opened by a tap or a screen reader’s activation.\n- Screen-reader focus does not move into the panel when it opens (its content is the caller’s); it returns to the trigger on close.\n- Without a LayerProvider the panel is drawn in place under the control: no flip, no clamp, no outside-tap dismissal.\n- Not offered here: `disabledMessage`, `useGridFocus`, `useListFocus`, `useTreeFocus` (web only).",
     bestPractices: [
-      {
-        guidance: true,
-        description: "Use variant=\"secondary\" beside secondary buttons, or variant=\"ghost\" beside ghost buttons; add a startIcon when it helps identify the trigger. Use alignment=\"end\" when a wide surface should align its end edge to the trigger.",
-      },
-      {
-        guidance: true,
-        description: "For staged editors, keep draft state in the composed content and call the provided onChange helper only from Apply. Cancel or dismiss without committing.",
-      },
-      {
-        guidance: true,
-        description: "Compose the dialog content from the appropriate accessible structure for the job: RadioList for a simple choice, Calendar/date inputs for date picking, TreeList or a searchable list for hierarchy, or a custom grid when two-dimensional arrow navigation is useful.",
-      },
       {
         guidance: true,
         description: "Use the provided onChange helper from children; it calls onChange. Core’s changeAction (an optimistic, pending save) is not offered here.",
       },
       {
-        guidance: true,
-        description: "Call close() from custom content when a selection should dismiss the popup. Keep it open for multi-step content or freeform entry flows.",
-      },
-      {
-        guidance: true,
-        description: "Evaluate custom content against WCAG 2.2: keyboard operation, focus visible/not obscured, names and roles, labels/instructions, target size, and contrast/non-text contrast are especially relevant for selector popovers.",
-      },
-      {
         guidance: false,
         description: "Do not rebuild the trigger’s accessibility or the popover’s focus handling in product code.",
-      },
-      {
-        guidance: false,
-        description: "Do not use ComplexSelector for a plain single-column text list; use Selector instead.",
-      },
-      {
-        guidance: false,
-        description: "Wrap a disabled ComplexSelector in Tooltip to explain why it is disabled; the text would not describe the trigger.",
       },
     ],
   },
@@ -65,24 +37,24 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Label text for accessibility and the field label.",
+      description: "label.",
       required: true,
     },
     {
       name: "value",
       type: "string",
-      description: "Current controlled value.",
+      description: "value.",
       required: true,
     },
     {
       name: "onChange",
       type: "(value: string) => void",
-      description: "Called when custom content commits a new value.",
+      description: "onChange.",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Custom dialog content.",
+      description: "children.",
       required: true,
     },
     {
@@ -93,56 +65,56 @@ export default {
     {
       name: "placeholder",
       type: "string",
-      description: "Placeholder shown when triggerLabel is omitted.",
+      description: "placeholder.",
       default: "'Select...'",
     },
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Disables the selector.",
+      description: "isDisabled.",
     },
     {
       name: "isLoading",
       type: "boolean",
-      description: "Shows loading state on the trigger.",
+      description: "isLoading.",
     },
     {
       name: "status",
       type: "{type: 'warning' | 'error' | 'success'; message?: string}",
-      description: "Validation status.",
+      description: "status.",
     },
     {
       name: "statusVariant",
       type: "'attached' | 'detached' | 'tooltip'",
-      description: "How the status message is placed relative to the input. attached overlaps directly below the input (bordered treatment; detached when variant is secondary or ghost); detached floats below as a separate element with spacing; tooltip reveals the message in an info-tip button.",
+      description: "statusVariant.",
     },
     {
       name: "size",
       type: "'sm' | 'md' | 'lg'",
-      description: "Exact trigger height: sm 28 dp, md 32 dp, or lg 36 dp.",
+      description: "size.",
       default: "'md'",
     },
     {
       name: "variant",
       type: "'input' | 'secondary' | 'ghost'",
-      description: "Visual trigger style. Input is the bordered form treatment; secondary matches the secondary buttons of the active theme (borderless and neutral-filled by default); ghost is borderless and transparent to match ghost buttons.",
+      description: "variant.",
       default: "'input'",
     },
     {
       name: "startIcon",
       type: "IconName",
-      description: "Icon displayed at the start of the trigger.",
+      description: "startIcon.",
     },
     {
       name: "placement",
       type: "'above' | 'below' | 'start' | 'end'",
-      description: "Popup placement.",
+      description: "placement.",
       default: "'below'",
     },
     {
       name: "alignment",
       type: "'start' | 'center' | 'end'",
-      description: "Popup alignment along the placement axis.",
+      description: "alignment.",
       default: "'start'",
     },
     {

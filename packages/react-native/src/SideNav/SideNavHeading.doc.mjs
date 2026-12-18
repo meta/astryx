@@ -11,54 +11,54 @@ export default {
   group: "Navigation",
   category: "Navigation",
   usage: {
-    description: "Product/suite/account heading with smart interaction boundary logic for links and a menu popover.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- The menu is a Popover (anchored, or a bottom sheet on a compact screen) holding the given content. NavHeadingMenu rows close it on selection (the close context core injects); other controls inside it do not, as in core.\n- With links, the menu opens from a separate chevron button rather than from the empty part of the row.",
+    description: "Side Nav Heading.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- The menu is a Popover (anchored, or a bottom sheet on a compact screen) holding the given content. NavHeadingMenu rows close it on selection (the close context core injects); other controls inside it do not, as in core.\n- With links, the menu opens from a separate chevron button rather than from the empty part of the row.",
   },
   props: [
     {
       name: "heading",
       type: "string",
-      description: "Product/app name.",
+      description: "heading.",
       required: true,
     },
     {
       name: "icon",
       type: "React.ReactNode",
-      description: "Product/app icon.",
+      description: "icon.",
     },
     {
       name: "headingHref",
       type: "string",
-      description: "Link for the heading.",
+      description: "headingHref.",
     },
     {
       name: "superheading",
       type: "string",
-      description: "Text above the heading.",
+      description: "superheading.",
     },
     {
       name: "superheadingHref",
       type: "string",
-      description: "Link for the superheading.",
+      description: "superheadingHref.",
     },
     {
       name: "subheading",
       type: "string",
-      description: "Text below the heading.",
+      description: "subheading.",
     },
     {
       name: "subheadingHref",
       type: "string",
-      description: "Link for the subheading.",
+      description: "subheadingHref.",
     },
     {
       name: "menu",
       type: "React.ReactNode",
-      description: "Menu content rendered inside a popover.",
+      description: "menu.",
     },
     {
       name: "headerEndContent",
       type: "React.ReactNode",
-      description: "Content rendered at the trailing edge of the heading row, between text and chevron. Useful for badges, status indicators, or compact action buttons. Hidden when collapsed.",
+      description: "headerEndContent.",
     },
   ],
   examples: [

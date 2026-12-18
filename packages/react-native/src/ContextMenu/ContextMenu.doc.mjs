@@ -19,35 +19,15 @@ export default {
     "context",
   ],
   usage: {
-    description: "A context menu that appears at the touch point on a long press. Use to provide contextual actions for specific elements or regions without cluttering the UI with visible buttons.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Opens on a long press (500 ms) instead of a right-click; a pointer’s secondary button is not read.\n- Drawn menu: the hold that opens the menu cancels the press of a library control inside the area (its highlight goes; the release does nothing); its single child’s own onPress/onClick (an app’s cell, a React Native Pressable) skips that release too; a pressable deeper inside an app’s cell guards its handler with useContextMenuPressScope. The drawn menu has no lifted preview or dimmed backdrop; the iOS system context menu (SystemMenuProvider with the platform package) has both and cancels every touch inside the area, as UIKit does.\n- iOS system context menu: UIContextMenuInteraction lifts the area itself as the preview and dims the backdrop (no custom preview content); unavailable rows are hidden (HIG › Context menus); rows with React content keep the drawn menu; opened from the screen-reader button it appears anchored at the area without the lifted preview (UIKit opens a context interaction only from a touch); Android draws the Material 3 look. Whether a Pressable inside the area still fires after the hold is not measured.\n- Press-drag-release is not built: lift the finger, then tap a row.\n- Without a LayerProvider the menu opens below the area, not at the touch point (and without light dismiss).\n- menuWidth is web-only (a number or CSS-length union): the menu is at least 160 dp wide (core default) and grows with its rows. triggerAs is web-only: the area is always a block.\n- No controlled open prop (core has none): the doc site cannot show it open without a gesture, so there is no open state.\n- Reaction row (ContextMenuGroup `layout=\"row\"`, ContextMenuItem `glyph`): the system menu draws UIKit’s small elements (iOS 16+; earlier systems list the rows), the drawn menu a row of icon cells; there is no lifted reaction bar above the preview (UIKit has none) and no selected state in the row.\n\nNative additions: iOS system menu, preview.\n\nExported under a second name here, each the same component as the one in brackets (`astryx component <that name>` documents it): ContextMenuCheckboxItem (DropdownMenuCheckboxItem), ContextMenuDivider (DropdownMenuDivider), ContextMenuGroup (DropdownMenuGroup), ContextMenuItem (DropdownMenuItem), ContextMenuRadioGroup (DropdownMenuRadioGroup), ContextMenuRadioItem (DropdownMenuRadioItem), ContextMenuSubMenu (DropdownMenuSubMenu).",
+    description: "A context menu that appears at the touch point on a long press.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Opens on a long press (500 ms) instead of a right-click; a pointer’s secondary button is not read.\n- Drawn menu: the hold that opens the menu cancels the press of a library control inside the area (its highlight goes; the release does nothing); its single child’s own onPress/onClick (an app’s cell, a React Native Pressable) skips that release too; a pressable deeper inside an app’s cell guards its handler with useContextMenuPressScope. The drawn menu has no lifted preview or dimmed backdrop; the iOS system context menu (SystemMenuProvider with the platform package) has both and cancels every touch inside the area, as UIKit does.\n- iOS system context menu: UIContextMenuInteraction lifts the area itself as the preview and dims the backdrop (no custom preview content); unavailable rows are hidden (HIG › Context menus); rows with React content keep the drawn menu; opened from the screen-reader button it appears anchored at the area without the lifted preview (UIKit opens a context interaction only from a touch); Android draws the Material 3 look. Whether a Pressable inside the area still fires after the hold is not measured.\n- Press-drag-release is not built: lift the finger, then tap a row.\n- Without a LayerProvider the menu opens below the area, not at the touch point (and without light dismiss).\n- menuWidth is web-only (a number or CSS-length union): the menu is at least 160 dp wide (core default) and grows with its rows. triggerAs is web-only: the area is always a block.\n- No controlled open prop (core has none): the doc site cannot show it open without a gesture, so there is no open state.\n- Reaction row (ContextMenuGroup `layout=\"row\"`, ContextMenuItem `glyph`): the system menu draws UIKit’s small elements (iOS 16+; earlier systems list the rows), the drawn menu a row of icon cells; there is no lifted reaction bar above the preview (UIKit has none) and no selected state in the row.\n\nNative additions: iOS system menu, preview.\n\nExported under a second name here, each the same component as the one in brackets (`astryx component <that name>` documents it): ContextMenuCheckboxItem (DropdownMenuCheckboxItem), ContextMenuDivider (DropdownMenuDivider), ContextMenuGroup (DropdownMenuGroup), ContextMenuItem (DropdownMenuItem), ContextMenuRadioGroup (DropdownMenuRadioGroup), ContextMenuRadioItem (DropdownMenuRadioItem), ContextMenuSubMenu (DropdownMenuSubMenu).",
     bestPractices: [
-      {
-        guidance: true,
-        description: "Keep menu items concise and action-oriented; users expect quick access to contextual actions.",
-      },
-      {
-        guidance: true,
-        description: "Use sections and dividers to group related actions when the menu has many items.",
-      },
       {
         guidance: true,
         description: "Use `presentation=\"adaptive\"` when the menu should open at the touch point on a wide screen and as a reachable BottomSheet on a compact one.",
       },
       {
-        guidance: true,
-        description: "Ensure all context menu actions are also accessible via other UI elements for keyboard-only users.",
-      },
-      {
-        guidance: true,
-        description: "Keep a visible MoreMenu or equivalent trigger for important mobile actions; long-press must not be the only route.",
-      },
-      {
         guidance: false,
         description: "Use a ContextMenu as the only way to access important actions; not all users know to long-press.",
-      },
-      {
-        guidance: false,
-        description: "Place more than 10–12 items in a single menu without grouping them into sections.",
       },
     ],
   },
@@ -61,34 +41,34 @@ export default {
     {
       name: "items",
       type: "ReadonlyArray<ContextMenuOption>",
-      description: "Data-driven menu entries. Pass exactly one of `items` or `menuContent`. Each entry is one of: an action item `{label, onClick?, icon?, isDisabled?, variant?, items?}` (nested `items` open a flyout in popover presentation and drill into a new view in bottom-sheet presentation; variant `\"destructive\"` renders it in the error color), a divider `{type: \"divider\"}`, or a section `{type: \"section\", title?, items: [...action items]}`.",
+      description: "items.",
     },
     {
       name: "menuContent",
       type: "React.ReactNode",
-      description: "Custom JSX menu content for compound mode. Pass exactly one of `menuContent` or `items`.",
+      description: "menuContent.",
     },
     {
       name: "size",
       type: "'sm' | 'md' | 'lg'",
-      description: "Size of menu items: controls padding density.",
+      description: "size.",
       default: "'md'",
     },
     {
       name: "label",
       type: "string",
-      description: "Accessible name for the menu surface, announced when it opens.",
+      description: "label.",
       default: "'Context menu'",
     },
     {
       name: "onOpenChange",
       type: "(isOpen: boolean) => void",
-      description: "Callback fired when the menu opens or closes.",
+      description: "onOpenChange.",
     },
     {
       name: "presentation",
       type: "'popover' | 'bottom-sheet' | 'adaptive' | 'auto' | 'native'",
-      description: "Presentation policy. `popover` opens at the touch point, `bottom-sheet` always uses an action sheet, and `adaptive` uses the BottomSheet on a compact screen: one narrower than the theme `md` breakpoint (768 dp by default) or shorter than 500 dp.",
+      description: "`popover` opens at the touch point, `bottom-sheet` always uses an action sheet, and `adaptive` uses the BottomSheet on a compact screen: one narrower than the theme `md` breakpoint (768 dp by default) or shorter than 500 dp.",
       default: "'auto'",
     },
     {

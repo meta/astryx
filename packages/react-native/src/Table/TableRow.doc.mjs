@@ -17,7 +17,7 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Row cell elements.",
+      description: "children.",
       required: true,
     },
     {

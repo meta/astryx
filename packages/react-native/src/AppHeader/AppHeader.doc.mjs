@@ -115,7 +115,7 @@ import {AppHeader, DropdownMenu, IconButton, SearchInput} from '@astryxdesign/re
   titleDisplayMode="large"
   endContent={<>
     <IconButton icon="checkDouble" label="Select" onClick={select} />
-    <DropdownMenu items={sortOptions} renderTrigger={trigger => <IconButton icon="moreHorizontal" label="More" onClick={trigger.onClick} />} />
+    <DropdownMenu items={sortOptions} renderTrigger={trigger => <IconButton icon="moreHorizontal" label="More" {...trigger} />} />
   </>}
   search={<SearchInput label="Search files" placeholder="Search files" value={query} onChange={setQuery} />}
 />

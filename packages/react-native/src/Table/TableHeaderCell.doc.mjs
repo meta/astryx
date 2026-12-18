@@ -17,7 +17,7 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Header cell content.",
+      description: "children.",
     },
     {
       name: "width",

@@ -11,30 +11,30 @@ export default {
   group: "Layout",
   category: "Layout",
   usage: {
-    description: "Stack item for controlling individual item behavior within a stack. Supports polymorphic rendering.\n\nOn React Native (iOS and Android): it matches the web component.\n\nDifferences from the web component:\n- Not offered here: `aria-label`, `div`, `span item` (web only).",
+    description: "Stack Item.\n\nOn React Native (iOS and Android): it matches the web component.\n\nDifferences from the web component:\n- Not offered here: `aria-label`, `div`, `span item` (web only).",
   },
   props: [
     {
       name: "size",
       type: "'static' | 'fill'",
-      description: "Flex grow behavior: static keeps natural size, fill expands to consume remaining space.",
+      description: "size.",
       default: "'static'",
     },
     {
       name: "isScrollable",
       type: "boolean",
-      description: "Makes the item a scroll view. StackItem already applies the flex min-height/min-width reset, so <StackItem size=\"fill\" isScrollable> is a complete scroll region. Matches isScrollable on LayoutContent and LayoutPanel.",
+      description: "Makes the item a scroll view.",
       default: "false",
     },
     {
       name: "crossAlignSelf",
       type: "'start' | 'center' | 'end' | 'stretch'",
-      description: "Override the cross-axis alignment for this individual item, ignoring the parent stack alignment.",
+      description: "crossAlignSelf.",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Item content.",
+      description: "children.",
     },
   ],
   examples: [

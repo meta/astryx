@@ -22,39 +22,11 @@ export default {
     "userpic",
   ],
   usage: {
-    description: "Avatar represents a person or team with a profile photo, initials, or a default icon. Use it in comment headers, contact lists, chat messages, user cards, and anywhere you need to identify someone visually.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "Avatar.\n\nOn React Native (iOS and Android): it matches the web component.",
     bestPractices: [
       {
-        guidance: true,
-        description: "Always pass a name so the avatar can show initials if the photo fails to load, and so screen readers can announce who it represents.",
-      },
-      {
-        guidance: true,
-        description: "Pick a size that matches the context: xsm or sm for inline mentions, md or lg for lists and cards, xl for profile headers.",
-      },
-      {
-        guidance: true,
-        description: "Add a status dot when knowing someone's availability matters, like in chat or team views.",
-      },
-      {
-        guidance: true,
-        description: "When wrapping an Avatar in your own Tooltip or HoverCard, set tooltip={false} so the built-in name tooltip does not overlap yours.",
-      },
-      {
-        guidance: true,
-        description: "Give every interactive avatar (href or onClick) a name or alt. It is the control's accessible name, and it warns in development when it is missing.",
-      },
-      {
         guidance: false,
-        description: "Rely on a status label to name an interactive avatar. \"Online\" says nothing about where the link goes.",
-      },
-      {
-        guidance: false,
-        description: "Use Avatar for logos, product images, or anything that isn't a person or team. Use an image or icon instead.",
-      },
-      {
-        guidance: false,
-        description: "Override the shape with your own styles. Use the shape prop instead so themes can control it globally.",
+        description: "Override the shape with your own styles.",
       },
     ],
   },
@@ -62,55 +34,55 @@ export default {
     {
       name: "src",
       type: "string",
-      description: "Primary image source URL.",
+      description: "src.",
     },
     {
       name: "fallbackSrc",
       type: "string",
-      description: "Fallback image when primary fails.",
+      description: "fallbackSrc.",
     },
     {
       name: "name",
       type: "string",
-      description: "User name for initials and alt text.",
+      description: "name.",
     },
     {
       name: "alt",
       type: "string",
-      description: "Alt text (falls back to name).",
+      description: "alt.",
     },
     {
       name: "size",
       type: "'xsm' | 'sm' | 'md' | 'lg' | 'xl' | 16 | 20 | 24 | 32 | 36 | 40 | 48 | 60 | 64 | 72 | 96 | 128 | 144 | 180",
-      description: "Avatar size: named sizes are 'xsm' (20 dp), 'sm' (24 dp), 'md' (36 dp), 'lg' (48 dp), and 'xl' (128 dp); numeric sizes must be one of the pixel values listed in the type. Inside an AvatarGroup, the group's size always overrides this prop, including when the group uses its default size. Native values: `xsm` is the web's `\"xsm\"`, `sm` is the web's `\"sm\"`, `md` is the web's `\"md\"`, `lg` is the web's `\"lg\"`, `xl` is the web's `\"xl\"`.",
+      description: "Native values: `xsm` is the web's `\"xsm\"`, `sm` is the web's `\"sm\"`, `md` is the web's `\"md\"`, `lg` is the web's `\"lg\"`, `xl` is the web's `\"xl\"`.",
       default: "'md'",
     },
     {
       name: "shape",
       type: "'circle' | 'rounded' | 'square'",
-      description: "Shape variant of the avatar. 'circle' (default) stays fully round. 'rounded' uses the element radius token so it matches UI corner rounding and can be set globally via theme. 'square' has no radius. Status dot positioning adapts automatically: 4-o'clock on circle, bottom-right corner on rounded/square.",
+      description: "shape.",
       default: "'circle'",
     },
     {
       name: "status",
       type: "React.ReactNode",
-      description: "Corner content for status indicators. AvatarStatusDot reports its `label` to the avatar, which composes it into the accessible name (e.g. \"Jane Doe, Online\") so screen readers announce the status. Reporting goes through context, so it still works when the dot sits inside a wrapper component of your own.",
+      description: "status.",
     },
     {
       name: "tooltip",
       type: "string | boolean",
-      description: "Tooltip. Omitted or true shows the avatar's name; a string shows that text instead; false shows no tooltip. Not auto-disabled when wrapped in your own Tooltip/HoverCard. Set tooltip={false} if you supply your own overlay. No tooltip is shown when tooltip is true/omitted and there is no name.",
+      description: "tooltip.",
       default: "true",
     },
     {
       name: "href",
       type: "string",
-      description: "When set, the avatar renders as an interactive link pointing here. This follows the same element-swap rule as Button. Requires a meaningful accessible name via `alt` or `name`: an interactive avatar without one warns in development. Inside an AvatarGroup, interactive avatars share a single Tab stop and are reached with arrow keys.",
+      description: "When set, the avatar renders as an interactive link pointing here.",
     },
     {
       name: "onClick",
       type: "() => void",
-      description: "Press handler. When set without `href`, the avatar is a pressable button. Requires a meaningful accessible name via `alt` or `name`: an interactive avatar without one warns in development.",
+      description: "Press handler. When set without `href`, the avatar is a pressable button.",
     },
     {
       name: "onPress",

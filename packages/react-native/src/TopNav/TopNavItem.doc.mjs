@@ -17,41 +17,41 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Accessible label for the nav item. Rendered as visible text by default. When isIconOnly is true, used as the accessibility label instead.",
+      description: "When isIconOnly is true, used as the accessibility label instead.",
       required: true,
     },
     {
       name: "href",
       type: "string",
-      description: "Navigation target URL.",
+      description: "href.",
     },
     {
       name: "isSelected",
       type: "boolean",
-      description: "Whether this nav item is currently selected. Marks it as the current page for screen readers and applies highlighted styles.",
+      description: "Marks it as the current page for screen readers and applies highlighted styles.",
       default: "false",
     },
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether the nav item is disabled. Announces it as disabled; the item cannot navigate or be pressed.",
+      description: "Announces it as disabled; the item cannot navigate or be pressed.",
       default: "false",
     },
     {
       name: "isIconOnly",
       type: "boolean",
-      description: "Renders the item as a square icon-only element. When true, label becomes the accessibility label and visible text is hidden. Requires icon to be set.",
+      description: "When true, label becomes the accessibility label and visible text is hidden.",
       default: "false",
     },
     {
       name: "icon",
       type: "IconName",
-      description: "Optional icon to display before the label.",
+      description: "icon.",
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Custom content to render instead of the label text.",
+      description: "children.",
     },
   ],
   examples: [

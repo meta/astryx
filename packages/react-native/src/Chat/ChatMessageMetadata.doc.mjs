@@ -10,41 +10,24 @@ export default {
   import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
-    description: "Place ChatMessageMetadata below a message or in the last ChatMessageBubble metadata slot to show a timestamp, footer content, and optional delivery status. Non-rendering scalar slots (booleans and empty strings) create no separator; numeric zero remains visible. Composite React content remains caller-owned.\n\nOn React Native (iOS and Android): it matches the web component.",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Put metadata in the last bubble metadata slot when the message uses bubbles, so it follows the bubble content.",
-      },
-      {
-        guidance: true,
-        description: "Pass timestamp and footer content independently; separators are omitted for non-rendering scalar slots. Composite React nodes are used as supplied.",
-      },
-      {
-        guidance: false,
-        description: "Do not supply footer actions without their own accessible names and interaction behavior; the metadata row does not own those controls.",
-      },
-      {
-        guidance: false,
-        description: "Do not put the same metadata on both a bubble and its enclosing message.",
-      },
-    ],
+    description: "Chat Message Metadata.\n\nOn React Native (iOS and Android): it matches the web component.",
+    bestPractices: [],
   },
   props: [
     {
       name: "timestamp",
       type: "React.ReactNode",
-      description: "Timestamp content: a string or Timestamp component.",
+      description: "timestamp.",
     },
     {
       name: "footer",
       type: "React.ReactNode",
-      description: "Footer content: model info, reaction buttons, copy button.",
+      description: "footer.",
     },
     {
       name: "status",
       type: "'sending' | 'sent' | 'delivered' | 'read' | 'error'",
-      description: "Message delivery status. Shows icon + label.",
+      description: "status.",
     },
   ],
   examples: [

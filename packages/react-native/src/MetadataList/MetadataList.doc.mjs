@@ -23,67 +23,42 @@ export default {
     "descriptions",
   ],
   usage: {
-    description: "MetadataList displays key-value pairs for object attributes like quality, condition, and status, in a structured layout. Use it for detail panels, settings summaries, and record information.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- columns as a number (an exact column count) is not offered: the mixed union keeps its 'single' | 'multi' arm (a mixed number-or-name union has no portable form)\n- label.width takes dp only; CSS length strings are not offered\n- the title is not linked to the entries as their name (React Native has no aria-labelledby); it is read first\n- at the largest text sizes labels sit above their values whatever label.position asks (core keeps the start column)",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Choose label position based on content: \"start\" for short values, \"top\" for long or complex values.",
-      },
-      {
-        guidance: true,
-        description: "Collapse long lists with `maxNumOfItems` to keep the page scannable.",
-      },
-      {
-        guidance: true,
-        description: "Give each MetadataListItem a short label that names its value. Assistive technology reads each label with its value as a term and its definition.",
-      },
-      {
-        guidance: true,
-        description: "The title does not name the list or add a heading. Pass a heading element as the title when the list needs a place in the page outline.",
-      },
-      {
-        guidance: false,
-        description: "Use for extensive form input; use a form layout instead.",
-      },
-      {
-        guidance: false,
-        description: "Use for data that doesn't have a clear key-value structure.",
-      },
-    ],
+    description: "Metadata List.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- columns as a number (an exact column count) is not offered: the mixed union keeps its 'single' | 'multi' arm (a mixed number-or-name union has no portable form)\n- label.width takes dp only; CSS length strings are not offered\n- the title is not linked to the entries as their name (React Native has no aria-labelledby); it is read first\n- at the largest text sizes labels sit above their values whatever label.position asks (core keeps the start column)",
+    bestPractices: [],
   },
   props: [
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Metadata items (MetadataListItem components).",
+      description: "children.",
       required: true,
     },
     {
       name: "columns",
       type: "'multi' | 'single'",
-      description: "Column layout mode.",
+      description: "columns.",
       default: "'single'",
     },
     {
       name: "label",
       type: "{position?: 'start' | 'top'; width?: number}",
-      description: "Label display configuration. position controls label placement, width sets a custom label column width. Defaults to { position: 'top' } for multi-column layouts. Position is ignored in horizontal mode, which always uses { position: 'top' }.",
+      description: "label.",
     },
     {
       name: "maxNumOfItems",
       type: "number",
-      description: "Maximum items to show before collapsing with a show more/less toggle.",
+      description: "maxNumOfItems.",
     },
     {
       name: "orientation",
       type: "'vertical' | 'horizontal'",
-      description: "Layout orientation. Horizontal mode flows items in a row with flex-wrap.",
+      description: "orientation.",
       default: "'vertical'",
     },
     {
       name: "title",
       type: "React.ReactNode",
-      description: "Optional title or heading above the list.",
+      description: "title.",
     },
   ],
   examples: [

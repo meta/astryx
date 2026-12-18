@@ -11,18 +11,18 @@ export default {
   group: "Layout",
   category: "Layout",
   usage: {
-    description: "Bottom bar for action bars, pagination, and status bars.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name.",
+    description: "Layout Footer.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name.",
   },
   props: [
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Footer content.",
+      description: "children.",
     },
     {
       name: "hasDivider",
       type: "boolean",
-      description: "Border at top edge. When unset, the parent Layout's defaultHasDividers decides.",
+      description: "hasDivider.",
       default: "false",
     },
     {

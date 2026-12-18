@@ -23,7 +23,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {allowedApiNames, nativePropTypes, notOfferedForms, notOfferedNames, propTypeReviewProblems, propsWithOtherTypes, reviewedPropTypes, webPropTypes, webPropTypesFromSources, webExports, webExportsFromSources, contractProjections, contractProps, contractWebOnly, defaultFits, nativeDefault, exportedComponents, exportFields, typePromises, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
+import {allowedApiNames, loadWebText, nativePropTypes, splitSentences, webComparable, webTextDigest, notOfferedForms, notOfferedNames, propTypeReviewProblems, propsWithOtherTypes, reviewedPropTypes, webPropTypes, webPropTypesFromSources, webExports, webExportsFromSources, contractProjections, contractProps, contractWebOnly, defaultFits, nativeDefault, exportedComponents, exportFields, typePromises, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -396,7 +396,16 @@ test('every web-doc sentence a doc leaves out keeps its fact: the names it was l
   assert.match(prop('IconButton', 'isInterruptible'), /pressable while isLoading/);
   assert.match(prop('LayerProvider', 'toast'), /`inset`: the extra distance in dp/);
   // No prop's words are only its name where its source had words.
-  for (const [file, {doc: entry}] of docs) for (const item of entry.props ?? []) if (item.description === `${item.name}.`) assert.ok(!(record[file] ?? []).some(drop => drop.where === `props.${item.name}`), `${entry.name}.${item.name} lost its words`);
+  // (A prop whose words were web text awaiting review reads as its name by design: see the web-text test.)
+  const awaiting = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-web-text-backlog.json'), 'utf8')).components;
+  const webReviewed = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-web-text-reviewed.json'), 'utf8')).components;
+  const heldBack = (entry, file, key) => {
+    const contract = file.replace(/\.doc\.mjs$/, '.contract.ts');
+    const words = fs.existsSync(path.join(PACKAGE_ROOT, contract)) ? (contractProps(entry.name, path.join(PACKAGE_ROOT, contract)).find(item => item.name === key)?.description ?? '') : '';
+    const held = [...(awaiting[entry.name] ?? []), ...Object.entries(webReviewed[entry.name] ?? {}).filter(([, review]) => review.verdict !== 'native').map(([sentence]) => sentence)];
+    return held.some(sentence => words.includes(sentence.replace(/\.$/, '')));
+  };
+  for (const [file, {doc: entry}] of docs) for (const item of entry.props ?? []) if (item.description === `${item.name}.` && !heldBack(entry, file, item.name)) assert.ok(!(record[file] ?? []).some(drop => drop.where === `props.${item.name}`), `${entry.name}.${item.name} lost its words`);
 });
 
 test("no prop's words promise a value its React Native type rejects", async () => {
@@ -503,8 +512,7 @@ test("every prop whose React Native type differs from the web's has a reviewed e
 test('a prop\'s words are its whole comment, past an @ inside the words', async () => {
   // TypeScript's own reading ends a comment at the first @: CodeBlock isDiff once ended "- removed," and syntaxTheme "a
   // preset from".
-  const docs = await docsWithContracts();
-  const codeBlock = docs.find(({doc}) => doc.name === 'CodeBlock').doc.props;
+  const codeBlock = contractProps('CodeBlock', path.join(PACKAGE_ROOT, 'src/CodeBlock/CodeBlock.contract.ts'));
   assert.match(codeBlock.find(prop => prop.name === 'isDiff').description, /@@ is a hunk header/);
   assert.match(codeBlock.find(prop => prop.name === 'syntaxTheme').description, /Defaults to the nearest SyntaxTheme ancestor/);
 });
@@ -537,6 +545,47 @@ test("no doc calls a form the component's own props type takes not offered or we
   assert.ok(['hasToggle', 'isOpen', 'onOpenChange', 'content'].every(name => appShellOwn.has(name)));
   // A form attributed to core stays out.
   assert.deepEqual(notOfferedForms("x\n\nDifferences from the web component:\n- collapsible takes true or false only: core's config object ({defaultIsOpen}, or controlled {isOpen, onOpenChange}) is not offered."), []);
+});
+
+test("every sentence a doc carries word for word from the web doc has a current review saying React Native does it", async () => {
+  // The closed list: a sentence of a purpose, a best practice or a prop's words that the component's web doc carries
+  // word for word. Each one shipped has a review (scripts/component-docs-web-text-reviewed.json) for its words and the
+  // component's current source, with the code line; every other one is left out and listed in
+  // scripts/component-docs-web-text-backlog.json. The web docs: the vendored copy in this repository, else
+  // @astryxdesign/core's own beside this package (meta/astryx).
+  const vendored = path.join(PACKAGE_ROOT, 'upstream/core/src');
+  const webText = loadWebText(fs.existsSync(vendored) ? vendored : path.join(PACKAGE_ROOT, '../core/src'));
+  const reviewed = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-web-text-reviewed.json'), 'utf8')).components;
+  const backlog = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-web-text-backlog.json'), 'utf8'));
+  const problems = [];
+  for (const {file, doc} of await docsWithContracts()) {
+    const words = webText(doc.name) || webText(path.basename(file, '.doc.mjs'));
+    if (!words) continue;
+    const sourceFile = [file.replace(/\.doc\.mjs$/, '.tsx'), file.replace(/\.doc\.mjs$/, '.ts')].map(item => path.join(PACKAGE_ROOT, item)).find(item => fs.existsSync(item));
+    const source = sourceFile ? fs.readFileSync(sourceFile, 'utf8') : '';
+    const [purpose] = (doc.usage?.description ?? '').split('\n\nOn React Native (');
+    // A prop with no reviewed words left reads as its name: that is not web text.
+    const texts = [purpose, ...(doc.usage?.bestPractices ?? []).map(item => item.description), ...(doc.props ?? []).filter(item => item.description !== `${item.name}.`).map(item => item.description)];
+    for (const text of texts) {
+      for (const {sentence} of splitSentences(text ?? '')) {
+        const comparable = webComparable(sentence);
+        if (!comparable || !words.includes(comparable) || sentence.trim() === `${doc.displayName}.`) continue;
+        const review = reviewed[doc.name]?.[sentence.trim()];
+        if (review?.verdict !== 'native') problems.push(`${file}: web text shipped without a review that React Native does it: ${sentence.trim()}`);
+        else if (review.digest !== webTextDigest(sentence.trim(), source)) problems.push(`${file}: stale review: ${sentence.trim()}`);
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+  assert.equal(backlog.sentences, Object.values(backlog.components).flat().length);
+  // The commonest docs are reviewed: none of their web sentences waits.
+  for (const name of ['Button', 'IconButton', 'Text', 'Heading', 'TextInput', 'Card', 'Dialog', 'DropdownMenu', 'Table', 'TabList', 'Toast']) assert.deepEqual(backlog.components[name] ?? [], [], name);
+  // A review carries the code line, and a stale digest is caught.
+  const button = reviewed.Button['Disables the button.'];
+  assert.match(button.where, /^src\/Button\/internal\/ButtonFrame\.tsx:\d+$/);
+  assert.notEqual(webTextDigest('Disables the button.', 'other source'), button.digest);
+  // The digest ignores spacing and trailing commas.
+  assert.equal(webTextDigest('x', 'f(a,\n  b,\n);'), webTextDigest('x', 'f(a,b);'));
 });
 
 test("every prop's default is one its React Native type takes", async () => {

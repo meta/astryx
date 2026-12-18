@@ -11,29 +11,29 @@ export default {
   group: "Layout",
   category: "Layout",
   usage: {
-    description: "Scrollable main content area.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name.",
+    description: "Layout Content.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name.",
   },
   props: [
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Content.",
+      description: "children.",
     },
     {
       name: "padding",
       type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-      description: "Internal padding using the spacing scale. Overrides the default padding from the layout container.",
+      description: "padding.",
     },
     {
       name: "isScrollable",
       type: "boolean",
-      description: "Enable scrollable overflow. With arithmetic contentWidth values, the scrollport spans through every open side while context-aware insets keep children aligned.",
+      description: "isScrollable.",
       default: "true",
     },
     {
       name: "label",
       type: "string",
-      description: "Accessible label, read first as screen-reader-only text (React Native has no landmarks). While the region scrolls, it also names the scrolling region, which otherwise takes a translated \"Content\".",
+      description: "Accessible label, read first as screen-reader-only text (React Native has no landmarks).",
     },
   ],
   examples: [

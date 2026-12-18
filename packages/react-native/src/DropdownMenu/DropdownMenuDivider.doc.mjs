@@ -11,7 +11,7 @@ export default {
   group: "DropdownMenu",
   category: "Action",
   usage: {
-    description: "A horizontal rule separating groups of rows in a compound menu. It is decorative: never a stop in the reading order. The data-driven equivalent is the `{type: \"divider\"}` entry in `items`; both modes render this component, so they look and theme identically.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Not announced as a separator: React Native has no separator role, so the rule is hidden from screen readers (core: role separator, never an arrow-key stop).",
+    description: "It is decorative: never a stop in the reading order.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Not announced as a separator: React Native has no separator role, so the rule is hidden from screen readers (core: role separator, never an arrow-key stop).",
   },
   props: [],
   examples: [

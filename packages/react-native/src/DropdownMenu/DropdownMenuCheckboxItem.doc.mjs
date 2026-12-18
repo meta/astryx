@@ -11,50 +11,50 @@ export default {
   group: "DropdownMenu",
   category: "Action",
   usage: {
-    description: "An independently checkable option inside DropdownMenu. The row is the checkable item and carries its checked state; the shared Indicator draws the decorative checkbox.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "The row is the checkable item and carries its checked state; the shared Indicator draws the decorative checkbox.\n\nOn React Native (iOS and Android): it matches the web component.",
   },
   props: [
     {
       name: "label",
       type: "string",
-      description: "Primary label text identifying the item.",
+      description: "label.",
     },
     {
       name: "description",
       type: "string",
-      description: "Secondary description text displayed below the label.",
+      description: "description.",
     },
     {
       name: "icon",
       type: "IconName",
-      description: "Icon to display before the label. See `astryx docs icons` for valid semantic names.",
+      description: "icon.",
     },
     {
       name: "value",
       type: "boolean",
-      description: "Whether the item is checked. Controlled; pair with onChange.",
+      description: "value.",
     },
     {
       name: "onChange",
       type: "(checked: boolean) => void",
-      description: "Callback fired with the next checked state when the item is toggled.",
+      description: "onChange.",
     },
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether the item is disabled. A disabled item stays in the accessibility tree as disabled, and the arrow keys and typeahead reach it so keyboard users find it. The pointer highlight skips it, and activation is blocked.",
+      description: "A disabled item stays in the accessibility tree as disabled, and the arrow keys and typeahead reach it so keyboard users find it.",
       default: "false",
     },
     {
       name: "hasCloseOnSelect",
       type: "boolean",
-      description: "Whether toggling the item closes the menu. Checkbox items default to staying open so several can be toggled in a single session.",
+      description: "hasCloseOnSelect.",
       default: "false",
     },
     {
       name: "endContent",
       type: "React.ReactNode",
-      description: "Content to render after the label and description, such as a keyboard shortcut hint or badge.",
+      description: "endContent.",
     },
     {
       name: "glyph",

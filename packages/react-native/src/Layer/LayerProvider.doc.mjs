@@ -11,19 +11,19 @@ export default {
   group: "Utilities",
   category: "Utility",
   usage: {
-    description: "App-level configuration for toasts. A nested provider mounts no second toast viewport and keeps the outer toast configuration.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Nested providers: core passes a nested LayerProvider through to the outer one; here each provider hosts its own layers and tooltip (the nearest wins), which the doc site relies on to keep example layers inside their preview.",
+    description: "Layer Provider.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Nested providers: core passes a nested LayerProvider through to the outer one; here each provider hosts its own layers and tooltip (the nearest wins), which the doc site relies on to keep example layers inside their preview.",
   },
   props: [
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Application subtree that can use the shared layer context.",
+      description: "children.",
       required: true,
     },
     {
       name: "toast",
       type: "LayerToastConfig",
-      description: "Toast viewport configuration. Controls the toasts' position, how many show at once (maxVisible), and `inset`: the extra distance in dp from each edge of the safe area for the toast stack.",
+      description: "Controls the toasts' position, how many show at once (maxVisible), and `inset`: the extra distance in dp from each edge of the safe area for the toast stack.",
     },
   ],
   examples: [

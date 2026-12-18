@@ -17,29 +17,29 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Primary label text for the item.",
+      description: "label.",
       required: true,
     },
     {
       name: "icon",
       type: "IconName",
-      description: "Icon displayed before the label. See `astryx docs icons` for valid semantic names.",
+      description: "icon.",
     },
     {
       name: "description",
       type: "string",
-      description: "Secondary description text displayed below the label.",
+      description: "description.",
     },
     {
       name: "layout",
       type: "'stacked' | 'inline'",
-      description: "How the label and description sit together. 'stacked' puts the description on its own line; 'inline' keeps both on one line so the row fits a fixed-height host. Inside a Selector trigger the trigger's padding sizes itself to whichever layout you pick, so both land on the 4 dp rhythm; an InputGroup pins the row height and forces 'inline'.",
+      description: "layout.",
       default: "'stacked'",
     },
     {
       name: "endContent",
       type: "React.ReactNode",
-      description: "Additional content rendered after the label and description.",
+      description: "endContent.",
     },
   ],
   examples: [

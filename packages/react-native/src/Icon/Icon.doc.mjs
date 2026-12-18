@@ -55,47 +55,15 @@ export default {
     "camera",
   ],
   usage: {
-    description: "Icons are small visual symbols that represent actions, objects, or concepts. They improve scannability and reinforce meaning alongside text. Takes semantic icon names that adapt to the active theme.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- color='tertiary' draws color.iconSecondary: the resolved themes define no tertiary icon token\n- Under the core default theme the built-in names draw Neutral's Lucide masks, an approximation of core's own minimal heroicons-style SVG fallbacks, which have no raster here\n- Under a theme with no icon set at all (a custom theme the library has no masks for) a built-in name draws an empty frame of the icon size, not the development error core’s spec asks for: platform symbols (SF Symbols, Material Symbols) are not built in\n- Not offered here: `defineTheme()`, `getIcon()`, `getIconRegistry()`, `registerIcons()`, `useIcon` (web only).",
+    description: "Takes semantic icon names that adapt to the active theme.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- color='tertiary' draws color.iconSecondary: the resolved themes define no tertiary icon token\n- Under the core default theme the built-in names draw Neutral's Lucide masks, an approximation of core's own minimal heroicons-style SVG fallbacks, which have no raster here\n- Under a theme with no icon set at all (a custom theme the library has no masks for) a built-in name draws an empty frame of the icon size, not the development error core’s spec asks for: platform symbols (SF Symbols, Material Symbols) are not built in\n- Not offered here: `defineTheme()`, `getIcon()`, `getIconRegistry()`, `registerIcons()`, `useIcon` (web only).",
     bestPractices: [
-      {
-        guidance: true,
-        description: "Use semantic icon names when available; they adapt to theme changes automatically.",
-      },
-      {
-        guidance: true,
-        description: "Pair icons with text labels for accessibility; icon-only elements need an accessible label.",
-      },
       {
         guidance: true,
         description: "For a meaningful standalone icon (no adjacent text), give it an accessible name via the `label` prop: it becomes an image element named by the label.",
       },
       {
-        guidance: true,
-        description: "Use color tokens for icon colors, not hardcoded hex values.",
-      },
-      {
-        guidance: true,
-        description: "Be mindful of context; decorative icons in compact components can distract rather than help.",
-      },
-      {
-        guidance: false,
-        description: "Use icons as the sole means of conveying meaning; always provide a text alternative.",
-      },
-      {
         guidance: false,
         description: "Resize icons with arbitrary sizes; use the provided size props.",
-      },
-      {
-        guidance: false,
-        description: "Mix icon styles (e.g. outline and filled) within the same context.",
-      },
-      {
-        guidance: false,
-        description: "Render raw SVG elements; always wrap in Icon for consistent sizing and color.",
-      },
-      {
-        guidance: false,
-        description: "Pass a `name` prop; Icon uses `icon` (not `name`) to specify which icon to render.",
       },
     ],
   },
@@ -103,24 +71,24 @@ export default {
     {
       name: "icon",
       type: "IconName",
-      description: "Semantic icon name. Valid semantic names: close, chevronDown, chevronLeft, chevronRight, chevronsLeft, chevronsRight, check, success, error, warning, info, calendar, clock, externalLink, menu, moreHorizontal, search, upload, arrowUp, arrowDown, arrowsUpDown, funnel, eyeSlash, viewColumns, copy, checkDouble, wrench, stop, microphone. A namespaced key such as `richtext:bold` names a glyph that one component or library registers, and a theme can replace it by key; a namespaced key that nothing registers renders nothing. Note: this prop is called `icon`, not `name`.",
+      description: "icon.",
       required: true,
     },
     {
       name: "color",
       type: "'primary' | 'secondary' | 'tertiary' | 'disabled' | 'accent' | 'info' | 'success' | 'error' | 'warning' | 'inherit'",
-      description: "Color variant mapped to Astryx icon color tokens. Semantic values (primary through warning) follow the role, and inherit uses the surrounding text color. On the web, Icon also accepts the palette values blue, red, green, gray, cyan, teal, yellow, orange, pink, and purple, which pick a non-semantic hue. Native values: `primary` is the web's `\"primary\"`, `secondary` is the web's `\"secondary\"`, `tertiary` is the web's `\"tertiary\"`, `disabled` is the web's `\"disabled\"`, `accent` is the web's `\"accent\"`, `info` is the web's `\"info\"`, `success` is the web's `\"success\"`, `error` is the web's `\"error\"`, `warning` is the web's `\"warning\"`, `inherit` is the web's `\"inherit\"`.",
+      description: "Native values: `primary` is the web's `\"primary\"`, `secondary` is the web's `\"secondary\"`, `tertiary` is the web's `\"tertiary\"`, `disabled` is the web's `\"disabled\"`, `accent` is the web's `\"accent\"`, `info` is the web's `\"info\"`, `success` is the web's `\"success\"`, `error` is the web's `\"error\"`, `warning` is the web's `\"warning\"`, `inherit` is the web's `\"inherit\"`.",
       default: "'inherit'",
     },
     {
       name: "size",
       type: "'xsm' | 'sm' | 'md' | 'lg'",
-      description: "Icon size. xsm, sm, md, and lg are 12, 16, 20, and 24 dp at a 16 dp root and scale with the root font size; a theme sets a size's glyph dimension with width and height, in px or rem, on components.icon['size:sm'] (and the other sizes). An explicit value wins. When omitted, Icon uses the nearest default supplied by an owning Astryx component for its icon slot, then falls back to md when no contextual default exists.",
+      description: "size.",
     },
     {
       name: "label",
       type: "string",
-      description: "Accessible name for a MEANINGFUL, standalone icon (a status glyph or icon-only indicator with no adjacent text). Setting it exposes the icon to screen readers as role=\"img\" with this text as the accessible name and stops hiding it from screen readers. Omit it (default) for decorative icons and the icon stays hidden from assistive tech. This is the accessible-name / alt-text prop for icons: one prop instead of setting the label, role and hiding by hand. An empty string is treated as decorative. Do not set it when an interactive parent (Button, IconButton, link) already names the control.",
+      description: "Setting it exposes the icon to screen readers as role=\"img\" with this text as the accessible name and stops hiding it from screen readers. This is the accessible-name / alt-text prop for icons: one prop instead of setting the label, role and hiding by hand.",
     },
     {
       name: "weight",

@@ -19,31 +19,11 @@ export default {
     "daypicker",
   ],
   usage: {
-    description: "Calendar lets the user pick a date or date range from a month grid. Use it in booking flows, scheduling UIs, date filters, or anywhere the user needs to see surrounding dates for context.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- dateConstraints is web-only (an array of predicates that return a value; only void callbacks are portable today), so specific dates such as weekends cannot be disabled; min/max still bound the selection.\n- A value is one string: `YYYY-MM-DD`, or the ISO 8601 interval `start/end` in range mode (core’s DateRange object arm mixes kinds); no selection is `’’` (core: null). onChange reports a range once both ends are picked, never the half-picked start.\n- weekStartsOn takes the numbers 0–6 only; core’s day names (`’mon’`) mix kinds with them.\n- handleRef (navigateTo) is not offered: refs are web element references here and the library forwards a ref only as InputHandle, on text fields; drive the visible month with focusDate/onFocusDateChange.\n- The grid is Gregorian: a locale whose default calendar is another (th-TH-u-ca-buddhist) still gets Gregorian months and years, labelled by Intl in its language.\n- “today”, the month words, weekday names and day periods come from Intl for the locale; where the engine lacks a form, the strings catalog’s words are used (English unless an app overrides them).\n- No arrow-key grid navigation: day buttons are separate screen-reader elements (swipe through them); the month header title is a heading.\n- Not offered here: `useCalendarDays`, `useCalendarNavigation`, `visibleCalendarMonths` (web only).\n\nNative additions: swipe navigation.",
+    description: "Calendar.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- dateConstraints is web-only (an array of predicates that return a value; only void callbacks are portable today), so specific dates such as weekends cannot be disabled; min/max still bound the selection.\n- A value is one string: `YYYY-MM-DD`, or the ISO 8601 interval `start/end` in range mode (core’s DateRange object arm mixes kinds); no selection is `’’` (core: null). onChange reports a range once both ends are picked, never the half-picked start.\n- weekStartsOn takes the numbers 0–6 only; core’s day names (`’mon’`) mix kinds with them.\n- handleRef (navigateTo) is not offered: refs are web element references here and the library forwards a ref only as InputHandle, on text fields; drive the visible month with focusDate/onFocusDateChange.\n- The grid is Gregorian: a locale whose default calendar is another (th-TH-u-ca-buddhist) still gets Gregorian months and years, labelled by Intl in its language.\n- “today”, the month words, weekday names and day periods come from Intl for the locale; where the engine lacks a form, the strings catalog’s words are used (English unless an app overrides them).\n- No arrow-key grid navigation: day buttons are separate screen-reader elements (swipe through them); the month header title is a heading.\n- Not offered here: `useCalendarDays`, `useCalendarNavigation`, `visibleCalendarMonths` (web only).\n\nNative additions: swipe navigation.",
     bestPractices: [
       {
         guidance: true,
-        description: "Set min and max dates to limit selection to a valid window, like only future dates for a booking or the current quarter for a report.",
-      },
-      {
-        guidance: true,
-        description: "Use range mode when the user needs to pick a start and end date, like a trip or a time-off request.",
-      },
-      {
-        guidance: true,
         description: "Use min and max to bound the selectable dates. Core’s dateConstraints, which disables specific dates such as weekends, is not offered here.",
-      },
-      {
-        guidance: true,
-        description: "Show two months side by side when the user frequently selects dates that span a month boundary.",
-      },
-      {
-        guidance: false,
-        description: "Use a calendar for dates far in the past or future like a birth date. A text input is faster for open-ended entry.",
-      },
-      {
-        guidance: false,
-        description: "Disable large blocks of dates without context. The user should understand why dates are unavailable.",
       },
     ],
   },
@@ -51,82 +31,82 @@ export default {
     {
       name: "mode",
       type: "'single' | 'range'",
-      description: "Selection mode.",
+      description: "mode.",
       default: "'single'",
     },
     {
       name: "value",
       type: "string",
-      description: "Controlled selected value. Omit it for uncontrolled mode.",
+      description: "Omit it for uncontrolled mode.",
     },
     {
       name: "defaultValue",
       type: "string",
-      description: "Uncontrolled default value.",
+      description: "defaultValue.",
     },
     {
       name: "onChange",
       type: "(value: string) => void",
-      description: "Selection callback.",
+      description: "onChange.",
     },
     {
       name: "numberOfMonths",
       type: "1 | 2",
-      description: "Number of months to display.",
+      description: "numberOfMonths.",
       default: "1",
     },
     {
       name: "min",
       type: "string",
-      description: "Minimum selectable date.",
+      description: "min.",
     },
     {
       name: "max",
       type: "string",
-      description: "Maximum selectable date.",
+      description: "max.",
     },
     {
       name: "maxRangeSpan",
       type: "number",
-      description: "Range mode: max days a range may span, both endpoints counted (7 = a 7-day window). Caps the window from the picked start; before a start is picked every day stays selectable.",
+      description: "maxRangeSpan.",
     },
     {
       name: "minRangeSpan",
       type: "number",
-      description: "Range mode: min days a range must span, both endpoints counted (2 forbids a single-day range). Pressing the start again commits a one-day range when allowed, or cancels the in-progress selection when the minimum is longer. Default 1.",
+      description: "Pressing the start again commits a one-day range when allowed, or cancels the in-progress selection when the minimum is longer.",
     },
     {
       name: "focusDate",
       type: "string",
-      description: "Controlled visible month. Unset, the calendar opens on the selected date, else on today clamped into the min/max window.",
+      description: "focusDate.",
     },
     {
       name: "onFocusDateChange",
       type: "(focusDate: string) => void",
-      description: "Navigation callback.",
+      description: "onFocusDateChange.",
     },
     {
       name: "hasOutsideDays",
       type: "boolean",
-      description: "Show days from adjacent months.",
+      description: "hasOutsideDays.",
       default: "true",
     },
     {
       name: "hasWeekNumbers",
       type: "boolean",
-      description: "Show ISO 8601 week numbers. They are ISO 8601 week numbers in every calendar system.",
+      description: "hasWeekNumbers.",
       default: "false",
     },
     {
       name: "hasVariableRowCount",
       type: "boolean",
-      description: "Give each month only the rows it needs. The default fixed 6-row grid keeps the same height from month to month; a variable row count trades that fixed height for a more compact grid.",
+      description: "hasVariableRowCount.",
       default: "false",
     },
     {
       name: "weekStartsOn",
       type: "0 | 1 | 2 | 3 | 4 | 5 | 6",
-      description: "First day of week. A number from 0 (Sunday) to 6 (Saturday).",
+      description: "A number from 0 (Sunday) to 6 (Saturday).",
       default: "0",
     },
     {
