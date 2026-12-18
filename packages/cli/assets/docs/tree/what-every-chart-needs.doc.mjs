@@ -94,7 +94,7 @@ export const docs = {
           items: [
             "Take the accessible name from the visible title, and the description from the subtitle, through your renderer's naming support, so people who see the chart and people who hear it get the same name.",
             "Keep the description short. Name the measure, the period, any filters, and the key finding or limitation, not the colors. Leave the values to the text alternative, so a screen reader doesn't read the data twice.",
-            'Use the same series names and consistent formatting conventions everywhere people meet the data, including announcements and the table.',
+            'Use the same series names and consistent formatting conventions everywhere people meet the data, including the legend, the tooltip, announcements, and the table. Give each series one name, or a clearly matching short form. No two series may share a name. Use names readers know, not field names: "Revenue", not `rev_usd`.',
             "Keep the title, subtitle, legend, and text alternative as real page text. Don't draw them into the image. Real text can be read aloud, resized, translated, and restyled to suit each person's settings.",
           ],
         },

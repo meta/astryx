@@ -80,7 +80,7 @@ export const docs = {
             "Announce each move through one channel: the focused element's name, or a polite live region. Using both can read every move twice.",
             'Set up the status region in the page before updates arrive; a region added at the moment of the message may not be read.',
             'Use polite announcements. Keep assertive ones for errors that stop the task.',
-            "Batch live updates: don't announce every new sample. Summarize meaningful changes at a calm rate, and stop announcing while updates are paused.",
+            "Batch live updates: don't announce every new sample. Summarize meaningful changes at a calm rate, and stop announcing while updates are paused. Don't move focus or the person's reading position when data updates.",
           ],
         },
       ],

@@ -157,7 +157,7 @@ export const docs = {
           style: 'do',
           items: [
             'Keep labels horizontal and readable; thin them before rotating them.',
-            'State the unit once: in the axis label, subtitle, or tick format.',
+            'State the unit once, where readers look first: in the axis label, subtitle, tick format, or series name. Repeat it in tooltip rows and table headers.',
           ],
         },
         {
@@ -181,7 +181,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Never use color alone to tell series, statuses, or directions apart: each legend item repeats its series' non-color cue.",
+          text: 'Repeat each series\' **non-color cue** (see "Color and contrast" in {@link generic:chart-color-and-contrast}) in its legend item.',
         },
         {
           type: 'prose',
@@ -193,7 +193,7 @@ export const docs = {
           rows: [
             [
               'Items',
-              'Show one item per data series, in plot order, each pairing a key with the series name as real text and a color swatch. Use the same names as the tooltip and the table.',
+              'Show one item per data series, in plot order, each pairing a key with the series name as real text and a color swatch. Use the same names as the tooltip and the table: **one name per series** (see "Recommended" under "What every chart needs" in {@link generic:what-every-chart-needs}).',
             ],
             [
               'Swatches',
@@ -236,9 +236,9 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            '**Grouped:** Show one tooltip for every visible series at the hovered x value: the x value as its heading, then one row per series. With a single series, it shows the value alone.',
+            '**Grouped:** Show one tooltip for every visible series at the hovered x value: the x value as its heading, then one row per series, with consistent series names, units, and order. Mark unavailable values explicitly. With a single series, it shows the value alone.',
             '**Nearest by x:** Snap the tooltip to the x value nearest the pointer. The whole column above an x value is its hover area, so readers need not hit a thin line or a small dot.',
-            '**Hover indicator:** On bars along a category axis, show a translucent band to highlight the hovered column. On lines and areas, use a vertical crosshair to mark the hovered x.',
+            '**Hover indicator:** On bars along a category axis, show a translucent band to highlight the hovered column. On lines and areas, use a vertical crosshair to mark the hovered x. The indicator does not replace the series color.',
             '**Hover dots:** On lines and areas, a dot marks each series\' value at the hovered x. Bars get no dots. See the **hover styling guidance** (see "Chart marks" under "Chart styling" in {@link generic:chart-color-guidance}).',
             "**Placement:** Snap and fix the tooltip to avoid unnecessary motion from following the pointer. Vertically align it to a point, crosshair or center of a bar and anchor it horizontally. Flip it near the chart's edge.",
             '**Focus:** The tooltip never takes focus. It is a description of the current position, not a control.',
@@ -257,6 +257,7 @@ export const docs = {
             'Snap to the nearest x so the hover area is the whole column.',
             'Format values with their units, in the same format as the axis and the table.',
             'Show the series name next to a swatch that repeats the series color and cue.',
+            'Put interactive content in an appropriately named popover, dialog, bottom sheet, or detail panel.',
           ],
         },
         {
