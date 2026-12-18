@@ -589,8 +589,9 @@ function readControlClock(control: readonly TrackedFrame[]): {
  * the burst right after a capture gap of 400 ms or more are the exception:
  * their neighbours date them (`placeAfterCaptureGaps`). Each takes the one
  * cycle that puts it between the time before it and the first frame after
- * the burst. It gets no time when more than one cycle does, and a burst with
- * no dated frame after it keeps its stamps' cycles. A frame stamped 400 ms
+ * the burst, which can be its stamp's own cycle. It gets no time when more
+ * than one cycle does, and a burst with no dated frame before it or after it
+ * keeps its stamps' cycles. A frame stamped 400 ms
  * late or more outside such a burst still reads whole cycles late. Each control
  * counts from its start (`controlStarts`), or else from the origin that most
  * of its frames' stamps agree with (`controlClock`). A frame with no reading
@@ -681,9 +682,9 @@ function phaseOnLeg(
  * are late by the gap, and a stamp 400 ms late picks the wrong cycle. The cast
  * delivers frames in the order they were drawn, so each such frame's time lies
  * between the time before it and the time of the first frame after the burst.
- * The one cycle that puts it there dates it. When more than one cycle does,
- * the frame gets no time. A burst with no dated frame after it keeps its
- * stamps' cycles.
+ * The one cycle that puts it there dates it, and it can be the stamp's own
+ * cycle. When more than one cycle does, the frame gets no time. A burst with
+ * no dated frame before it or after it keeps its stamps' cycles.
  */
 function placeAfterCaptureGaps(
   times: Map<number, number>,

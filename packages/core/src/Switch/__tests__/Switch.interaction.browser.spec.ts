@@ -2800,8 +2800,9 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
 
   /**
    * The late-lift proof. The scene stays frozen `frozenWaitMs` longer before
-   * the thaw. The test sends the lift `sendAfterMs` after the first frame
-   * drawn unfrozen, as a slow runner does, and stamps it `stampEarlyMs`
+   * the thaw. With `stampAtThaw`, the test stamps the lift with the time of
+   * the first frame drawn unfrozen. Otherwise it sends the lift `sendAfterMs`
+   * after that frame, as a slow runner does, and stamps it `stampEarlyMs`
    * before it sends it, as a browser that holds the touch back does. It
    * resolves with where the page handled the lift: mid-travel, or after the
    * travel, where the turn back starts from rest.
@@ -2810,10 +2811,12 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     {page, browserName}: {page: Page; browserName: string},
     {
       frozenWaitMs = 0,
+      stampAtThaw = false,
       sendAfterMs = 0,
       stampEarlyMs = 0,
     }: {
       frozenWaitMs?: number;
+      stampAtThaw?: boolean;
       sendAfterMs?: number;
       stampEarlyMs?: number;
     } = {},
@@ -2978,12 +2981,26 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     });
     const beforeThaw = Date.now();
     await thawPage(page);
-    await hold.resumed();
+    const thawFrameMs = await hold.resumed();
     const afterResume = Date.now();
-    if (sendAfterMs > 0) {
-      await page.waitForTimeout(sendAfterMs);
+    if (stampAtThaw) {
+      // The thaw frame on the real clock: the page's clock runs the frozen
+      // span behind it.
+      const thawFrameAt = await page.evaluate(
+        pageMs =>
+          performance.timeOrigin +
+          pageMs +
+          (window as unknown as {__harnessFreeze: {offset: number}})
+            .__harnessFreeze.offset,
+        thawFrameMs,
+      );
+      await second.lift({stampMs: thawFrameAt});
+    } else {
+      if (sendAfterMs > 0) {
+        await page.waitForTimeout(sendAfterMs);
+      }
+      await second.lift({stampMs: Date.now() - stampEarlyMs});
     }
-    await second.lift({stampMs: Date.now() - stampEarlyMs});
     const held = await hold.landed();
     await expect(input).not.toBeChecked();
     await waitForSwitchRest(page, thumb);
@@ -3064,6 +3081,24 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     // mid-travel catch.
     const deliveredLate = held.arrivedMs > held.intendedMs;
     const afterTravel = movedPx >= TRAVEL_PX - 1;
+    // A lift stamped at the thaw frame that the page handles at its time
+    // lands LATE_LIFT_MS into the travel, where TRAVEL is mid-way. The page's
+    // own marks show both: the lift came before its time, and the page let it
+    // through within a frame of that time.
+    const handledMidTravel =
+      stampAtThaw &&
+      !deliveredLate &&
+      held.releasedMs - held.intendedMs <= FRAME_60_MS;
+    if (handledMidTravel) {
+      test.info().annotations.push({
+        type: 'mid-travel catch required',
+        description: `the page handled the lift ${(held.releasedMs - held.resumeMs).toFixed(1)} ms after the thaw frame, ${movedPx.toFixed(1)} px into the travel`,
+      });
+      expect(
+        afterTravel,
+        `a lift the page handles ${LATE_LIFT_MS} ms after the thaw frame catches the travel`,
+      ).toBe(false);
+    }
     if (afterTravel || deliveredLate) {
       test.info().annotations.push({
         type: afterTravel
@@ -3246,21 +3281,39 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       // It turned around mid-travel.
       expect(farthest).toBeGreaterThan(1);
     }
+    if (handledMidTravel) {
+      // The catch: the turn back starts mid-travel, and a frame shows it. A
+      // compositor stall can show the travel farther on before the turn
+      // lands, so the turn's own start is read, not the farthest frame.
+      const turnStartPx = sequence[1].x(sequence[1].start) + TRAVEL_PX;
+      expect(turnStartPx, 'the turn back starts past 1 px').toBeGreaterThan(1);
+      expect(
+        turnStartPx,
+        'the turn back starts short of the on end',
+      ).toBeLessThan(TRAVEL_PX - 1);
+      expect(
+        showsAt.some(index => index >= 1),
+        'a frame shows a curve made after the lift',
+      ).toBe(true);
+    }
     return {afterTravel, deliveredLate};
   }
 
-  test('P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands: mid-travel, or from rest when the lift lands after the travel, and every frame shows a curve the page made (spec:AST-094 FR6)', async ({
+  test('P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands: mid-travel when the lift is stamped at the thaw frame and handled at its time, from rest when the browser holds it past the travel, and every frame shows a curve the page made (spec:AST-094 FR6)', async ({
     page,
     browserName,
   }) => {
-    await lateLiftProof({page, browserName});
+    await lateLiftProof({page, browserName}, {stampAtThaw: true});
   });
 
-  test('P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands, after a 1.5 s freeze that outlasts the travel', async ({
+  test('P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands, after a 1.5 s freeze that outlasts the travel: mid-travel when the lift is stamped at the thaw frame and handled at its time', async ({
     page,
     browserName,
   }) => {
-    await lateLiftProof({page, browserName}, {frozenWaitMs: 1_500});
+    await lateLiftProof(
+      {page, browserName},
+      {frozenWaitMs: 1_500, stampAtThaw: true},
+    );
   });
 
   for (const sendAfterMs of [150, 250]) {

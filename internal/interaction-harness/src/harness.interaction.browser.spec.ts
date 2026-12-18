@@ -8275,40 +8275,47 @@ test.describe('page freeze', () => {
     ).toBeGreaterThan(1000 / 60);
   });
 
-  test('with afterEventMs a lift is handled that long after its own timeStamp, and one that arrives later goes through at once', async ({
+  test('with afterEventMs a lift is handled that long after its own timeStamp', async ({
     page,
   }) => {
     await installPageFreeze(page);
     await freezeFixture(page);
     await installTimerGate(page);
-    const cdp = await page.context().newCDPSession(page);
-    const touch = (type: 'touchStart' | 'touchEnd', stampMs: number) =>
-      cdp.send('Input.dispatchTouchEvent', {
-        type,
-        touchPoints: type === 'touchStart' ? [{x: 20, y: 60}] : [],
-        timestamp: stampMs / 1000,
-      });
-    // A lift stamped as it is sent: the page handles it 150 ms after its
-    // stamp.
+    const driver = await touchDriver(page);
     await freezePage(page);
+    const finger = await driver.press({x: 20, y: 60});
     const hold = await holdInputUntil(page, {afterEventMs: 150});
     await thawPage(page);
     await hold.resumed();
-    await touch('touchStart', Date.now());
-    await touch('touchEnd', Date.now());
+    await finger.lift();
     const held = await hold.landed();
     expect(held.intendedMs).toBeCloseTo(held.eventMs + 150, 6);
     expect(held.arrivedMs).toBeLessThan(held.intendedMs);
     expect(held.releasedMs).toBeGreaterThanOrEqual(held.intendedMs);
+  });
+
+  test('with afterEventMs a lift that arrives after its time goes through at once', async ({
+    page,
+  }) => {
+    await installPageFreeze(page);
+    await freezeFixture(page);
+    await installTimerGate(page);
+    const driver = await touchDriver(page);
+    test.skip(
+      !driver.scriptedTimestamps,
+      'WebKit takes no timestamp for a touch, so no lift carries a stamp older than its dispatch (README: engine limits)',
+    );
     // A lift that the browser delivers 300 ms after its stamp, as after a
     // stall, is already past its time: the page handles it on arrival, and
-    // the hold does not reject it.
+    // the hold does not reject it. Chromium dates no touch before the touch
+    // that began it, so the finger goes down well before that stamp.
     await freezePage(page);
     const late = await holdInputUntil(page, {afterEventMs: 150});
     await thawPage(page);
     await late.resumed();
-    await touch('touchStart', Date.now());
-    await touch('touchEnd', Date.now() - 300);
+    const finger = await driver.press({x: 20, y: 60});
+    await page.waitForTimeout(400);
+    await finger.lift({stampMs: Date.now() - 300});
     const delivered = await late.landed();
     expect(delivered.arrivedMs).toBeGreaterThan(delivered.intendedMs);
     expect(delivered.releasedMs - delivered.arrivedMs).toBeLessThan(5);
@@ -8367,11 +8374,16 @@ test.describe('page freeze', () => {
         },
         {passive: true},
       );
+      // How far the travel had run when the page handled the lift: the
+      // page's clock against the run's start. WebKit's `currentTime` stays
+      // at the last frame's time through a long task, so it reads 0 when no
+      // frame comes between the thaw frame and the lift.
       addEventListener(
         'pointerup',
         () => {
           const w = window as unknown as {liftAt?: number | null};
-          w.liftAt ??= Number(box.getAnimations()[0]?.currentTime ?? null);
+          const start = box.getAnimations()[0]?.startTime;
+          w.liftAt ??= start == null ? null : performance.now() - Number(start);
         },
         {passive: true},
       );
