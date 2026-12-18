@@ -325,10 +325,11 @@ const statusBorderStyles = stylex.create({
   },
 });
 
-export interface FileInputProps extends Omit<
-  FieldInputBaseProps,
-  'onChange' | 'defaultValue' | 'value'
-> {
+// `Mode` is the `mode` the caller passes. It narrows `statusVariant`: a
+// dropzone does not offer 'attached'.
+export interface FileInputProps<
+  Mode extends 'dropzone' | 'input' = 'dropzone' | 'input',
+> extends Omit<FieldInputBaseProps, 'onChange' | 'defaultValue' | 'value'> {
   /**
    * Ref to the native file input.
    */
@@ -422,12 +423,15 @@ export interface FileInputProps extends Omit<
    * - 'tooltip': no message box; the status icon becomes a focusable info-tip button that reveals the message on hover, keyboard focus, or tap
    *
    * Dropzone mode does not support 'attached': its tall surface cannot carry an
-   * overlapping message, so a dropzone defaults to 'detached'. An explicit
-   * 'attached' keeps its released rendering until the next minor release,
-   * which resolves it to 'detached'.
+   * overlapping message, so a dropzone takes 'detached' or 'tooltip' and
+   * defaults to 'detached'. TypeScript rejects 'attached' with
+   * `mode="dropzone"`, and a dropzone that still gets 'attached' renders
+   * 'detached'.
    * @default 'attached' in input mode; 'detached' in dropzone mode
    */
-  statusVariant?: FieldStatusPlacement;
+  statusVariant?: Mode extends 'dropzone'
+    ? Exclude<FieldStatusPlacement, 'attached'>
+    : FieldStatusPlacement;
   /**
    * Description text displayed below the label.
    */
@@ -443,7 +447,7 @@ export interface FileInputProps extends Omit<
    * - 'dropzone': larger area with dashed border and drag-and-drop support
    * @default 'input'
    */
-  mode?: 'dropzone' | 'input';
+  mode?: Mode;
   /**
    * Whether the field is optional. Mutually exclusive with isRequired.
    * @default false
@@ -469,7 +473,9 @@ export interface FileInputProps extends Omit<
  * <FileInput label="Resume" value={file} onChange={setFile} accept=".pdf" />
  * ```
  */
-export function FileInput({
+export function FileInput<
+  Mode extends 'dropzone' | 'input' = 'dropzone' | 'input',
+>({
   label,
   isLabelHidden = false,
   value,
@@ -487,7 +493,7 @@ export function FileInput({
   statusVariant: statusVariantProp,
   description,
   placeholder,
-  mode = 'input',
+  mode: modeProp,
   isOptional = false,
   labelTooltip,
   width,
@@ -500,7 +506,8 @@ export function FileInput({
   ref,
   id: idProp,
   ...restProps
-}: FileInputProps) {
+}: FileInputProps<Mode>) {
+  const mode: 'dropzone' | 'input' = modeProp ?? 'input';
   const {rest, container} = useFieldInputStyling('FileInput', restProps, {
     containerXstyle,
     containerClassName,
@@ -565,9 +572,15 @@ export function FileInput({
       : undefined);
 
   // A dropzone's tall surface cannot carry an attached message, so an unset
-  // placement is detached there.
-  const statusVariant =
-    statusVariantProp ?? (mode === 'dropzone' ? 'detached' : 'attached');
+  // or attached placement is detached there.
+  const statusVariantRequest: FieldStatusPlacement | undefined =
+    statusVariantProp;
+  const statusVariant: FieldStatusPlacement =
+    mode === 'dropzone'
+      ? statusVariantRequest == null || statusVariantRequest === 'attached'
+        ? 'detached'
+        : statusVariantRequest
+      : (statusVariantRequest ?? 'attached');
 
   const {statusIcon, describedBy: statusTooltipDescribedBy} =
     useInputStatusIcon({
