@@ -144,7 +144,7 @@ Android sources: `packages/react-native/src/AppHeader/AppHeader.tsx`
 
 iOS gaps:
 
-- **appearance** — A tab accessory belongs to a tab bar controller the system draws; the drawn capsule (48 pt expanded, 44 pt inline) imitates it on the library's glass surface above the drawn tab bar.
+- **appearance** — A tab accessory belongs to a tab bar controller the system draws; the drawn capsule (at least 48 pt expanded, 44 pt inline, taller when its content is) imitates it on the library's glass surface above the drawn tab bar.
 - **motion** — The move between the expanded and inline placements is the library's layout change, not the system's accessory morph.
 
 iOS sources: `packages/react-native/src/BottomAccessory/BottomAccessory.tsx`
