@@ -94,8 +94,9 @@ record. Each block has one kind, named by its first key:
 
 A condition is one of `always`, `set`, `unset`, `is` (a source and a value),
 or `all`, `any` and `not` over other conditions. A source is `prop.<name>`
-(with a field path, such as `prop.status.type`), `module.<name>.<field>`, or
-`const:<value>`. The same grammar serves part states, elements, satisfiers and
+(with a field path, such as `prop.status.type`), `module.<name>.<field>`,
+`view.<field>` (a field of the component's own behavior, such as whether its
+popup is open), or `const:<value>`. The same grammar serves part states, elements, satisfiers and
 module bindings.
 
 ### Types
