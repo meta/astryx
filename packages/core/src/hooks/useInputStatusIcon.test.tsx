@@ -10,7 +10,7 @@ import {DateInput} from '../DateInput/DateInput';
 import {DateRangeInput} from '../DateRangeInput/DateRangeInput';
 import {TimeInput} from '../TimeInput/TimeInput';
 import {FileInput} from '../FileInput/FileInput';
-import type {FieldStatusVariant} from '../FieldStatus/FieldStatus';
+import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
 import {getTooltip} from '../__tests__/tooltipDescription';
 
 // Every id referenced by an aria-describedby must resolve to an element in the
@@ -29,9 +29,9 @@ function expectNoDanglingDescribedBy(root: HTMLElement) {
   }
 }
 
-const VARIANTS: FieldStatusVariant[] = ['attached', 'detached', 'tooltip'];
+const VARIANTS: FieldStatusPlacement[] = ['attached', 'detached', 'tooltip'];
 
-const INPUTS: [string, (variant: FieldStatusVariant) => ReactElement][] = [
+const INPUTS: [string, (variant: FieldStatusPlacement) => ReactElement][] = [
   [
     'TextInput',
     v => (
