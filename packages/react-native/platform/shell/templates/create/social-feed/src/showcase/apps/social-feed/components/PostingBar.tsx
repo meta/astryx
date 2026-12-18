@@ -6,14 +6,14 @@
  * screens' scroll views read). It shows an indeterminate library ProgressBar while the post uploads (simulated), then
  * "Your post is shared" with View, plays the success haptic (a significant action, rulebook R39) and leaves after a
  * few seconds; the post itself is already first in Home, so the bar is never the only way to reach it (R38).
- * Under a drawn tab bar (Android) the bar sits on the library's accessory card, which it fills; its content keeps the
- * app's 16 dp gutter.
+ * Under a drawn tab bar (Android) the bar sits on the library's accessory card, which it fills; the card itself sits
+ * 12 dp from the screen edges, and the bar's row adds the app's 16 dp padding inside the card's own inset.
  *
- * Screen readers hear both phases ("Posting…", then "Your post is shared") when they begin: on Android through a polite
- * live region (`accessibilityLiveRegion`, the platform's route) that stays mounted beside the tabs (`element`), so its
- * words change on a view that is already on screen, which TalkBack reads (a region that appears together with its words
- * is not read); on iOS VoiceOver is asked to speak them, queued after current speech (the library's
- * `useAnnounceOnChange`). The bar itself stays one toolbar holding its words and View.
+ * Screen readers hear both phases ("Posting…", then "Your post is shared") once each, when they begin: VoiceOver and
+ * TalkBack are asked to speak them, queued after current speech (the library's `useAnnounceOnChange`). Not a live region
+ * on Android: "Posting…" begins while the composer sheet's window still covers the page, and Android delivers no change
+ * from a covered window, so a region on the page never speaks that phase. The bar itself stays one toolbar holding its
+ * words and View, the one element that reads them (no hidden copy for screen readers: that would be a second stop).
  *
  * Its slot has a fixed height that the app cannot grow (the system accessory on iOS, 48 pt; the library's card under a
  * drawn tab bar, 56 dp), so the bar holds its words only while they fit there: one line that shrinks to fit rather than
@@ -21,16 +21,15 @@
  * accessibility sizes, Android 150% and up) the words and View no longer fit that height, so the slot stays empty and
  * the post's status shows on the app's toast card instead (the library's Toast above the tabs), which grows with its
  * words and wraps View under them; that card is then the one voice for the status (its own polite announcement of each
- * phase), so the routes above stay quiet and nothing is said twice.
+ * phase), so the bar's own announcements stay quiet and nothing is said twice.
  */
 import React, {useCallback, useEffect, useState} from 'react';
-import {Platform, StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import {
   Button,
   ProgressBar,
   Text,
   Toast,
-  VisuallyHidden,
   useAnnounceOnChange,
   useAstryx,
   useHaptics,
@@ -45,8 +44,8 @@ import type {DockedBarPlacement} from '../../../../nav';
 
 /**
  * What `usePostingBar` returns: tab options to spread (the bar as the tabs' `bottomAccessory`; typed loosely because
- * each platform's navigator takes its own accessory signature) and the `element` to render beside the tabs: on Android
- * the bar's live region (it paints nothing and takes no space), and at large text sizes the status's toast card.
+ * each platform's navigator takes its own accessory signature) and the `element` to render beside the tabs: at large text
+ * sizes the status's toast card (with any element the docked bar brings).
  */
 export type PostingBar = {tabOptions: object; element?: React.ReactNode};
 
@@ -85,10 +84,6 @@ const useBarStyles = createStyles(a => {
     },
     words: {flex: 1, gap: space.s1},
   };
-});
-
-const styles = StyleSheet.create({
-  region: {position: 'absolute', top: 0, left: 0},
 });
 
 function PostingContent({
@@ -168,26 +163,6 @@ function usePostingTimeline(): void {
 }
 
 /**
- * Android: the polite live region that speaks the bar's phases. Mounted with the tabs (empty while there is no post), so
- * each phase changes the words of a view TalkBack already knows; empty words say nothing.
- */
-function PostingLiveRegion({
-  words,
-}: {
-  words: string | undefined;
-}): React.JSX.Element {
-  return (
-    <View
-      accessibilityLiveRegion="polite"
-      pointerEvents="none"
-      style={styles.region}
-      testID="social-posting-live">
-      <VisuallyHidden>{words ?? ''}</VisuallyHidden>
-    </View>
-  );
-}
-
-/**
  * At large text sizes: the post's status on the app's toast card (above the tabs, growing with its words; View wraps
  * under them when they need the width). Mounted for the whole post: its words change with the phase (the card announces
  * them politely), and it fades out when the status clears; dismissing it clears the status. Never hides by itself.
@@ -248,9 +223,8 @@ export function usePostingBar(onView: () => void): PostingBar {
   const onCard = a.textScale >= POSTING_STATUS_TOAST_TEXT_SCALE;
   const words =
     state.posting && !onCard ? POSTING_WORDS[state.posting.phase] : undefined;
-  const android = Platform.OS === 'android';
-  // iOS: VoiceOver speaks each phase as it begins (never at mount; not again for the same words).
-  useAnnounceOnChange(android ? undefined : words);
+  // The screen reader speaks each phase as it begins (never at mount; not again for the same words).
+  useAnnounceOnChange(words);
   const render = useCallback(
     (placement: DockedBarPlacement) => (
       <PostingContent placement={placement} onView={onView} />
@@ -263,12 +237,7 @@ export function usePostingBar(onView: () => void): PostingBar {
     isHidden: state.posting === null || onCard,
     testID: 'social-posting-bar',
   });
-  const own = (
-    <>
-      {android ? <PostingLiveRegion words={words} /> : null}
-      {onCard ? <PostingToast onView={onView} /> : null}
-    </>
-  );
+  const own = onCard ? <PostingToast onView={onView} /> : null;
   // Composed with any element the docked bar brings, never in its place.
   return {
     ...bar,
