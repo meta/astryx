@@ -22,6 +22,7 @@ import {
   Token,
   TokenGroup,
   useAstryx,
+  useStackAtLargeText,
 } from '@astryxdesign/react-native';
 import type {IconName} from '@astryxdesign/react-native';
 import {formatMessage} from '@astryxdesign/react-native/i18n';
@@ -164,6 +165,8 @@ function useRowAvatarSize(): (typeof ROW_AVATAR_SIZES)[number] {
 
 function NotificationRow({item}: {item: Notification}): React.JSX.Element {
   const avatarSize = useRowAvatarSize();
+  // At a large text size the larger avatar narrows the label, so the label takes every line it needs.
+  const isLargeText = useStackAtLargeText();
   const nav = useSocialNav();
   const notify = useNotify();
   const {state, dispatch, findPost} = useSocialStore();
@@ -187,7 +190,7 @@ function NotificationRow({item}: {item: Notification}): React.JSX.Element {
     <Item
       {...FULL_WIDTH_ROW}
       label={notificationText(item)}
-      labelLines={3}
+      labelLines={isLargeText ? undefined : 3}
       description={shortAgo(item.minutesAgo)}
       stateLabel={isUnread ? STRINGS.notificationUnread : undefined}
       startContent={
