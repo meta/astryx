@@ -22,6 +22,7 @@ import {
 import {
   type BlockedWindow,
   blockMainThread,
+  BUSY_PROOF_LOOKAROUND_MS,
   type BusyRun,
   BusyWindowTooLateError,
   castStoryboard,
@@ -43,6 +44,7 @@ import {
   traceRendering,
   trackMarkers,
   waitForAnimation,
+  waitForCastFrame,
   waitForRest,
   withStorybook,
   writeEvidence,
@@ -1243,13 +1245,24 @@ async function pooledSettleProof(
       await page.waitForTimeout(150);
       block = await blockMainThread(page, 750);
     }
-    // A few frames after the block, so the screencast holds its end.
-    await frames(page, 6);
-    const castFrames = await cast.stop();
     const settle = (await trackRuns()).at(-1);
     if (settle == null) {
       throw new Error('no settle recorded');
     }
+    // The proof reads the frames just after the block, and it bounds the
+    // settle's end by the position on the cast's last frame. So the cast
+    // stops at its first frame after the settle's curve ends. In WebKit, a
+    // rendering update starts only when the compositor drew the last one. On
+    // a starved runner, a wait for a count of frames thus lasts much longer
+    // than the settle.
+    await waitForCastFrame(cast, {
+      after: Math.max(
+        block.to + BUSY_PROOF_LOOKAROUND_MS,
+        settle.from + settle.curveMs,
+      ),
+      during: 'the page settle ended',
+    });
+    const castFrames = await cast.stop();
     // One decode of each frame finds the photo's marker and the control.
     const [tracked, control] = await trackMarkers(page, castFrames, {
       colors: [MARKER_RGB, CONTROL_RGB],
