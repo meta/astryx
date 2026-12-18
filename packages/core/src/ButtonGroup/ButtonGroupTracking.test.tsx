@@ -446,6 +446,31 @@ describe('ButtonGroup tracks a held pointer across its buttons (family:action-gr
     expect(onB).not.toHaveBeenCalled();
   });
 
+  it("runs the button a finger holds past a long press, once, and the long press's menu opens nothing, as on Android (spec:AST-094 FR41)", () => {
+    const {b, onA, onB, onC} = mount();
+    const f = finger();
+    pointer('touch', 'pointerdown', b, centerOf(B));
+    f.down(b, centerOf(B));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    const menu = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.assign(menu, {pointerType: 'touch'});
+    b.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
+    pointer('touch', 'pointerup', b, centerOf(B));
+    f.up(b, centerOf(B));
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(onB).toHaveBeenCalledTimes(1);
+    expect(onA).not.toHaveBeenCalled();
+    expect(onC).not.toHaveBeenCalled();
+  });
+
   it('runs nothing for a lift outside the group, and the highlight goes as the finger leaves (FR3)', () => {
     const {a, b, c, onA, onB, onC} = mount();
     const f = finger();

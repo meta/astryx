@@ -169,25 +169,43 @@ function endContact(isStillLift: boolean): void {
   ended?.end(isStillLift);
 }
 
-/** The box hold that a box component installs (utils/boxHold.ts). */
+/**
+ * A hold that a component installs: a box component's (utils/boxHold.ts) or
+ * Button's (Button/buttonHold.ts).
+ */
 export interface BoxHold {
   /** Starts the hold of a contact. Returns its end, or null off a box. */
   readonly start: (
     surface: HTMLElement,
     target: EventTarget | null,
+    press: PointerEvent,
   ) => ((isStillLift: boolean) => void) | null;
   /** Ends every wait still running, as the controller goes away. */
   readonly endWaits: () => void;
 }
 
-let boxHold: BoxHold | null = null;
+const holds = new Set<BoxHold>();
 
 /**
- * @internal Installs the box hold. Only a page with a box component loads
- * it, so a page of buttons and links carries none of its code.
+ * @internal Installs a hold. Only a page with a box component loads the box
+ * hold, and only a page with a Button loads Button's. A contact takes the
+ * first hold that starts.
  */
 export function installBoxHold(hold: BoxHold): void {
-  boxHold = hold;
+  holds.add(hold);
+}
+
+function startHold(
+  surface: HTMLElement,
+  press: PointerEvent,
+): ((isStillLift: boolean) => void) | null {
+  for (const hold of holds) {
+    const end = hold.start(surface, press.target, press);
+    if (end != null) {
+      return end;
+    }
+  }
+  return null;
 }
 const button: Slot = {live: null};
 /** How many callers hold the controller installed; listeners exist while > 0. */
@@ -681,7 +699,7 @@ function onPointerDown(event: PointerEvent): void {
     return;
   }
   // A braking finger presses nothing, but a box hold still follows it.
-  const end = boxHold?.start(element, event.target) ?? null;
+  const end = startHold(element, event);
   const live: LiveGesture | null = braking
     ? null
     : {
@@ -975,7 +993,9 @@ function addListeners(): void {
 
 function removeListeners(): void {
   endContact(false);
-  boxHold?.endWaits();
+  for (const hold of holds) {
+    hold.endWaits();
+  }
   for (const unsubscribe of unsubscribers.splice(0)) {
     unsubscribe();
   }
