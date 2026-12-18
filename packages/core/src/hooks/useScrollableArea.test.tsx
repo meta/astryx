@@ -762,6 +762,49 @@ describe('useScrollableArea', () => {
     expect(frames.length).toBe(framesBeforeResize + 1);
   });
 
+  it.each([
+    ['DIRECTION', 'rtl'],
+    ['WrItInG-MoDe', 'vertical-rl'],
+    ['DISPLAY', 'none'],
+    ['ViSiBiLiTy', 'hidden'],
+    ['CONTENT-VISIBILITY', 'hidden'],
+  ])(
+    'remeasures when an ancestor adds or removes %s',
+    async (property, value) => {
+      mockOwnedComputedStyle();
+      render(<Fixture />);
+      const viewport = screen.getByTestId('viewport');
+      const ancestor = viewport.parentElement!;
+      makeMeasurable(viewport);
+      await act(async () => {});
+      flushFrame();
+      await act(async () => {});
+      flushFrame();
+
+      setGeometry(viewport, {scrollWidth: 180});
+      await act(async () => {
+        ancestor.setAttribute('style', `${property}: ${value}`);
+      });
+      expect(frames).toHaveLength(1);
+      vi.mocked(window.getComputedStyle).mockClear();
+      flushFrame();
+      expect(window.getComputedStyle).toHaveBeenCalledWith(viewport);
+      expect(state().inline.isScrollable).toBe(true);
+      await act(async () => {});
+      flushFrame();
+
+      setGeometry(viewport, {scrollWidth: 100});
+      await act(async () => {
+        ancestor.removeAttribute('style');
+      });
+      expect(frames).toHaveLength(1);
+      vi.mocked(window.getComputedStyle).mockClear();
+      flushFrame();
+      expect(window.getComputedStyle).toHaveBeenCalledWith(viewport);
+      expect(state().inline.isScrollable).toBe(false);
+    },
+  );
+
   it('keeps the tab stop through a writing-mode change that moves the overflowing axis', async () => {
     let isVertical = false;
     mockOwnedComputedStyle(() =>

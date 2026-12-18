@@ -154,7 +154,7 @@ function inlineDeclaration(
   cssText: string | null,
   property: string,
 ): string | null {
-  if (cssText == null || !cssText.includes(property)) {
+  if (cssText == null || !cssText.toLowerCase().includes(property)) {
     return null;
   }
   const match = new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]*)`, 'i').exec(
