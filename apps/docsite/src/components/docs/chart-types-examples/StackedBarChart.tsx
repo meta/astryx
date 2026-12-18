@@ -19,6 +19,7 @@ export default function StackedBarChart() {
   return (
     <Chart
       title="Orders by product and channel"
+      subtitle="Orders per week"
       data={data}
       xKey="product"
       height={220}

@@ -11,7 +11,7 @@ test('zero and missing values are visible without interacting with the chart', a
   const card = page.locator('#zero-and-missing-orders');
   await expect(
     card
-      .getByText('Tuesday: 0 orders · Wednesday: no report', {exact: true})
+      .getByText('Tuesday: 0 orders · Wednesday: no data', {exact: true})
       .and(card.locator('span')),
   ).toBeVisible();
   await card.getByText('View counts', {exact: true}).click();
@@ -22,7 +22,7 @@ test('zero and missing values are visible without interacting with the chart', a
       table.getByRole('row', {name: 'Tue 0', exact: true}),
     ).toBeAttached();
     await expect(
-      table.getByRole('row', {name: 'Wed No report', exact: true}),
+      table.getByRole('row', {name: 'Wed No data', exact: true}),
     ).toBeAttached();
   }
 });

@@ -23,10 +23,12 @@ const styles = stylex.create({
     overflow: 'visible',
     pointerEvents: 'none',
   },
-  leader: {stroke: colorVars['--color-error'], strokeWidth: 1.5},
-  badge: {fill: colorVars['--color-error']},
+  // Callouts use the inverted surface pair that tooltips use, not a status
+  // or data color, so they don't read as an error or a series.
+  leader: {stroke: colorVars['--color-background-inverted'], strokeWidth: 1.5},
+  badge: {fill: colorVars['--color-background-inverted']},
   digit: {
-    fill: colorVars['--color-on-error'],
+    fill: colorVars['--color-background-surface'],
     fontSize: 11,
     fontWeight: 600,
     textAnchor: 'middle',

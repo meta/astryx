@@ -56,7 +56,7 @@ const layoutExamples = {
     anchorId: 'zero-and-missing-orders',
     previewWidth: 'min(520px, calc(100vw - 80px))',
     description:
-      'Tuesday recorded zero orders. Wednesday has no report, so it is shown as missing, not zero.',
+      'Tuesday recorded zero orders. Wednesday has no data, so the line breaks there and View counts says “No data”, not 0.',
     load: () => import('./foundations-examples/OrderValues'),
   },
   'Chart states': {
@@ -78,7 +78,7 @@ const layoutExamples = {
     anchorId: 'inspect-orders-by-channel',
     previewWidth: 'min(540px, calc(100vw - 80px))',
     description:
-      'Hover over or touch a day’s bars to see the Online and In-store counts without filtering the chart. Open View counts to read the same counts as a table.',
+      'Hover over or touch a day’s bars to see the Online and In-store counts without filtering the chart. The bars take no keyboard focus, so with a keyboard or a screen reader, open View counts to read the same counts as a table.',
     load: () => import('./foundations-examples/InspectOrders'),
   },
   'Explore orders': {

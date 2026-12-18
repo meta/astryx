@@ -127,18 +127,19 @@ it('shows the Anatomy example with the chart legend and labeled target', () => {
   ).toBeInTheDocument();
 });
 
-it('keeps zero and no report distinct in the chart and its built-in data table', () => {
+it('labels the missing day “No data”, distinct from zero, in the chart and both tables', () => {
   render(<OrderValues />);
   act(() => observedSizes.forEach(notify => notify()));
   expect(
     screen.getByRole('img', {name: 'Daily orders'}),
-  ).toHaveAccessibleDescription('Tuesday: 0 orders · Wednesday: no report');
+  ).toHaveAccessibleDescription('Tuesday: 0 orders · Wednesday: no data');
+  // Layout & interactions: label missing values “No data”.
   const tables = screen.getAllByRole('table', {name: /Daily orders/});
   expect(tables).toHaveLength(2);
   for (const table of tables) {
     expect(within(table).getByRole('row', {name: 'Tue 0'})).toBeInTheDocument();
     expect(
-      within(table).getByRole('row', {name: 'Wed No report'}),
+      within(table).getByRole('row', {name: 'Wed No data'}),
     ).toBeInTheDocument();
   }
 });

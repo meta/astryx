@@ -26,7 +26,7 @@ export default function ConfidenceBandChart() {
   ];
   return (
     <Chart
-      title="Estimated orders and confidence band"
+      title="Estimated weekly orders"
       subtitle="Orders per week · Pointwise 95% confidence band"
       data={data}
       xKey="week"

@@ -27,6 +27,7 @@ export default function QuarterlyRevenueAndCosts() {
       }
       legend
       tooltip
+      // Slots 1 and 2: --color-data-categorical-blue, --color-data-categorical-orange.
       series={[
         bar('revenue', {group: 'finances', label: 'Revenue'}),
         bar('costs', {group: 'finances', label: 'Costs'}),

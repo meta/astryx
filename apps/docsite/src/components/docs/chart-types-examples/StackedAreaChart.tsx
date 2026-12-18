@@ -14,8 +14,8 @@ const data = [
 
 export default function StackedAreaChart() {
   const series = [
-    area('online', {label: 'Online', stack: 'orders', opacity: 0.4}),
-    area('store', {label: 'In-store', stack: 'orders', opacity: 0.4}),
+    area('online', {label: 'Online', stack: 'orders'}),
+    area('store', {label: 'In-store', stack: 'orders'}),
   ];
   return (
     <Chart
