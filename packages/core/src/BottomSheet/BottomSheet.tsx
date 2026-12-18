@@ -49,6 +49,12 @@
 // Non-modal sheets (`hasScrim={false}`) are manual popovers. They never
 // stack, but they replace each other. Each open modal sheet is an outlet for
 // toasts (Layer/modalOutlet.ts), in stack order.
+//
+// A close the sheet asks for (a swipe, Escape, a scrim press, a platform
+// close request) goes to the owner through `onOpenChange`. A scrim-backed
+// sheet with `renderConfirmation` asks first: it shows the content that
+// returns in a modal layer above itself and waits at its peek until the
+// asking ends (useSheetConfirmation, useSheetGestures).
 
 import {
   use,
@@ -134,6 +140,7 @@ import {
 export type {BottomSheetHeight, BottomSheetSnapPoint} from './BottomSheetPanel';
 import type {BottomSheetHeight, BottomSheetSnapPoint} from './BottomSheetPanel';
 import {BottomSheetEscapeContext} from './bottomSheetEscape';
+import {useSheetConfirmation} from './useSheetConfirmation';
 import {layerClickBoundary} from '../Layer/layerClickBoundary';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 import {useBackdropPress} from '../Layer/useBackdropPress';
@@ -383,6 +390,28 @@ interface StandaloneBottomSheetProps extends BottomSheetSharedProps {
    * it, else the revealed sheet's panel), because the page is still inert.
    */
   finalFocusRef?: RefObject<HTMLElement | null>;
+  /**
+   * Asks before a close the sheet asks for: a swipe that would close it,
+   * Escape, a scrim tap, or a platform close request, each where `purpose`
+   * allows it. The sheet calls this with `onConfirm` and `onDismiss`. Return
+   * `null` to let the close go to `onOpenChange`; return content to ask
+   * first. The sheet then shows that content in a modal dialog above itself,
+   * named by its first heading and described by its first paragraph, and
+   * moves focus to its `data-autofocus` control, else to the dialog. While it
+   * asks and no sheet covers it, the sheet waits low at its peek: its shortest
+   * snap point when that shows a quarter of the sheet or less, else a quarter
+   * of its fully open height in view, with the grab handle above the screen's
+   * edge. A swipe's move there continues the swipe, unless motion is reduced
+   * (it then cross-fades or changes at once). `onConfirm` requests the close:
+   * the sheet leaves from the peek when it closes, and returns to where it was
+   * when you keep it open. `onDismiss`, Escape, and a press on the dialog's
+   * backdrop return it to where it was, with focus where it was. Only a
+   * scrim-backed sheet asks.
+   */
+  renderConfirmation?: (answers: {
+    onConfirm: () => void;
+    onDismiss: () => void;
+  }) => ReactNode;
   sheetId?: never;
 }
 
@@ -396,6 +425,7 @@ interface SwitcherBottomSheetProps extends BottomSheetSharedProps {
   isOpen?: never;
   onOpenChange?: never;
   hasScrim?: never;
+  renderConfirmation?: never;
 }
 
 export type BottomSheetProps =
@@ -435,6 +465,7 @@ function StandaloneBottomSheet({
   snapPoints,
   hasScrim = true,
   finalFocusRef,
+  renderConfirmation,
   purpose = 'info',
   xstyle,
   ...props
@@ -548,16 +579,28 @@ function StandaloneBottomSheet({
 
   // Popover's sheet may turn Escape off on its own (bottomSheetEscape.ts).
   const isEscapeAllowed = use(BottomSheetEscapeContext);
+  // A close the sheet asks for asks first when the sheet has
+  // `renderConfirmation`.
+  const confirmation = useSheetConfirmation({
+    renderConfirmation,
+    isModal: hasScrim,
+    isOpen,
+    isCovered: stackView.isCovered,
+    label,
+    panelRef,
+    onOpenChange,
+  });
+  const {askOrClose, focusConfirmation} = confirmation;
   const dismissOnEscape = useCallback(() => {
     if (isOpen && purpose !== 'required' && isEscapeAllowed) {
-      onOpenChange(false);
+      askOrClose();
     }
-  }, [isEscapeAllowed, isOpen, onOpenChange, purpose]);
+  }, [askOrClose, isEscapeAllowed, isOpen, purpose]);
   const dismissOnLightInteraction = useCallback(() => {
     if (purpose === 'info') {
-      onOpenChange(false);
+      askOrClose();
     }
-  }, [onOpenChange, purpose]);
+  }, [askOrClose, purpose]);
   const handlePanelElementChange = useCallback(
     (element: HTMLDivElement | null) => {
       panelRef.current = element;
@@ -653,7 +696,14 @@ function StandaloneBottomSheet({
           dialog.showModal();
         },
         hide: () => closeDialogKeepingFocus(dialogRef.current),
-        focus: reason => focusSheetPanel(panelRef.current, reason, hasScrim),
+        // A sheet revealed while it still asks puts focus into its
+        // confirmation, never on its panel, which the confirmation's modal
+        // makes inert.
+        focus: reason => {
+          if (!focusConfirmation()) {
+            focusSheetPanel(panelRef.current, reason, hasScrim);
+          }
+        },
         getReturnTarget,
         onView: view => {
           stackViewRef.current = view;
@@ -715,6 +765,7 @@ function StandaloneBottomSheet({
     };
   }, [
     finalFocusRefRef,
+    focusConfirmation,
     forgetFocusInSheet,
     hasScrim,
     shouldPresent,
@@ -1053,6 +1104,9 @@ function StandaloneBottomSheet({
         isPageScrollLocked={shouldPresent && hasScrim}
         xstyle={xstyle}
         onDismiss={dismissOnLightInteraction}
+        // Stacking wins: a covered sheet waits only once no sheet covers it.
+        // Undefined stays undefined for a sheet that never asks.
+        isAsking={confirmation.isAsking && !stackView.isCovered}
         onScrimOpacity={handleScrimOpacity}
         onScrimFade={handleScrimFade}
         onElementChange={handlePanelElementChange}
@@ -1075,6 +1129,8 @@ function StandaloneBottomSheet({
           </LayerDepthProvider>
         </ModalAnnounceProvider>
       </BottomSheetPanel>
+      {/* Outside the panel, so its presses never reach the panel's drag. */}
+      {confirmation.layer}
       {/* Its own element, outside the panel's transform, so it stays flush
           with the viewport's bottom edge at every detent; only while the
           sheet is presented, so a closed sheet renders no extra element. */}

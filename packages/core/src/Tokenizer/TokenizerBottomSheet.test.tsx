@@ -101,6 +101,7 @@ function Harness({
   onBlur?: (event: React.FocusEvent) => void;
   endContent?: ReactNode;
   renderToken?: (item: SearchableItem, onRemove: () => void) => ReactNode;
+  label?: string;
 }) {
   const [value, setValue] = useState<SearchableItem[]>(initial);
   return (
@@ -3412,6 +3413,37 @@ describe('Tokenizer sheet draft, Save and dismissal (FR18, FR23, FR24, FR26, FR2
     expect(spy).not.toHaveBeenCalled();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveAccessibleDescription(/2 selected Design Eng/);
+  });
+
+  it('Escape and a press on the backdrop of the discard confirmation take Keep editing, focus on the search field; its words follow a new label (FR27)', async () => {
+    const {rerender} = render(<Harness />);
+    fireEvent.click(openTrigger());
+    await screen.findByRole('checkbox', {name: 'Energizer'});
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Energizer'}));
+    const ask = async () => {
+      fireEvent.keyDown(screen.getByRole('dialog', {name: /Tags|Labels/}), {
+        key: 'Escape',
+      });
+      return screen.findByRole('alertdialog');
+    };
+    // Escape on the confirmation: still open, focus on the search field.
+    const confirmation = await ask();
+    fireEvent.keyDown(confirmation, {key: 'Escape'});
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.getByLabelText('Search Tags')).toHaveFocus();
+    // A press that starts and ends on its backdrop: the same.
+    const again = await ask();
+    fireEvent.pointerDown(again);
+    fireEvent.pointerUp(again);
+    fireEvent.click(again);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.getByLabelText('Search Tags')).toHaveFocus();
+    // A new label while it asks: the confirmation names it.
+    await ask();
+    rerender(<Harness label="Labels" />);
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      "Your changes to Labels haven't been saved.",
+    );
   });
 
   it('Save over the limit is aria-disabled with the limit as its reason, and works again once the draft is within it (FR23)', async () => {
