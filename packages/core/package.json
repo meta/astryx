@@ -939,6 +939,11 @@
       "types": "./dist/internal/text-direction.d.ts",
       "default": "./dist/internal/text-direction.js"
     },
+    "./internal/characters": {
+      "source": "./src/internal/characters.ts",
+      "types": "./dist/internal/characters.d.ts",
+      "default": "./dist/internal/characters.js"
+    },
     "./internal/clipboard-copy": {
       "source": "./src/internal/clipboard-copy.ts",
       "types": "./dist/internal/clipboard-copy.d.ts",
