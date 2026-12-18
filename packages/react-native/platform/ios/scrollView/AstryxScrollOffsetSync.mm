@@ -1,0 +1,64 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+// See AstryxScrollOffsetSync.h.
+#import "AstryxScrollOffsetSync.h"
+
+#import <React/RCTScrollViewComponentView.h>
+
+#include <cmath>
+#include <cstring>
+#include <react/renderer/components/scrollview/ScrollViewShadowNode.h>
+
+using namespace facebook::react;
+
+BOOL AstryxReportStaleScrollOffset(UIView *view, CGPoint shadowOffset)
+{
+  if (![view isKindOfClass:RCTScrollViewComponentView.class]) return NO;
+  RCTScrollViewComponentView *component = (RCTScrollViewComponentView *)view;
+  UIScrollView *scrollView = component.scrollView;
+  if (scrollView == nil || scrollView.isTracking || scrollView.isDecelerating || scrollView.isZooming) return NO;
+  CGPoint drawn = scrollView.contentOffset;
+  if (std::fabs(drawn.x - shadowOffset.x) <= 0.5 && std::fabs(drawn.y - shadowOffset.y) <= 0.5) return NO;
+  // The scroll view's own delegate entry: React Native writes the offset to its state there (only when it differs) and
+  // sends onScroll. Other delegates of the scroll view are not called.
+  if (![component respondsToSelector:@selector(scrollViewDidScroll:)]) return NO;
+  [(id<UIScrollViewDelegate>)component scrollViewDidScroll:scrollView];
+  return YES;
+}
+
+/** The scroll view component with `tag` in `window`, else in another window of its scene (a sheet's own window). */
+static UIView *AstryxScrollComponentWithTag(UIWindow *window, NSInteger tag)
+{
+  UIView *view = [window viewWithTag:tag];
+  if ([view isKindOfClass:RCTScrollViewComponentView.class]) return view;
+  for (UIWindow *other in window.windowScene.windows) {
+    if (other == window) continue;
+    view = [other viewWithTag:tag];
+    if ([view isKindOfClass:RCTScrollViewComponentView.class]) return view;
+  }
+  return nil;
+}
+
+NSInteger AstryxReportStaleInsertedScrollOffsets(const MountingTransaction &transaction, UIView *host)
+{
+  UIWindow *window = host.window;
+  if (window == nil) return 0;
+  static SurfaceId lastSurface = -1;
+  static MountingTransaction::Number lastNumber = -1;
+  if (transaction.getSurfaceId() == lastSurface && transaction.getNumber() == lastNumber) return 0;
+  lastSurface = transaction.getSurfaceId();
+  lastNumber = transaction.getNumber();
+  NSInteger reported = 0;
+  for (const auto &mutation : transaction.getMutations()) {
+    if (mutation.type != ShadowViewMutation::Insert) continue;
+    const auto &child = mutation.newChildShadowView;
+    if (child.componentName == nullptr || std::strcmp(child.componentName, "ScrollView") != 0 || !child.state) continue;
+    auto state = std::dynamic_pointer_cast<const ScrollViewShadowNode::ConcreteState>(child.state);
+    if (!state) continue;
+    UIView *view = AstryxScrollComponentWithTag(window, child.tag);
+    if (view == nil) continue;
+    const auto offset = state->getData().contentOffset;
+    if (AstryxReportStaleScrollOffset(view, CGPointMake(offset.x, offset.y))) reported += 1;
+  }
+  return reported;
+}

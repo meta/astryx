@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **iOS: a reused scroll view under a stack or tab screen measures where it is drawn.** When React Native reuses a
+  scroll view that was removed while its screen was still on screen (under a navigation bar with automatic insets),
+  the scroll position it draws could stay unknown to React Native until the person scrolled, so `measure` and
+  `measureInWindow` placed everything in the list off by that distance (for example a floating button stepping aside
+  onto the wrong control). The stack and tabs hosts now tell React Native the scroll view's real position when the
+  update that shows it ends. A scroll view under a stack or tab screen may get one `onScroll` with its true offset
+  after it is reused; one whose position React Native already knows gets none. Limit: a React Native `ScrollView`
+  outside an Astryx stack or tab screen stays affected until React Native fixes this itself. No app change is needed.
+
 - **A docked bar on drawn tabs fills its accessory surface.** On drawn tabs (iOS's glass capsule and Android's card),
   the bar a tab gets from `useDockedBar` now takes the accessory surface's full width. Before, the surface sized the
   bar to its content, so anything in it laid out with `flex: 1` (a title over a progress line, say) got no width at
