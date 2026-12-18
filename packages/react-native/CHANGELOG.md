@@ -28,8 +28,9 @@
   Astryx button even with `presentation="native"` (the OS button carries no expanded state or popup hint). `aria-haspopup="menu"` gives the hint "Menu"
   unless the button has its own hint ("Menu" comes before a tooltip's words); `"dialog"` gives none. The trigger hands `"menu"` for an anchored or system menu
   and `"dialog"` for a menu that opens as a dialog: a bottom sheet, or a drawn menu whose header or footer renders
-  something. `aria-controls` is web-only. MoreMenu's and DropdownMenu's own trigger say the state and follow the same
-  hint rule (before, only the title look gave the menu word). Gaps: a trigger says the state only when its caller
+  something. `aria-controls` is web-only. MoreMenu's and DropdownMenu's own trigger say the state and give the menu word as
+  the hint (none for a dialog-style menu) unless they have their own hint; a built-in trigger whose tooltip says more
+  than its label says the tooltip's words instead. Gaps: a trigger says the state only when its caller
   spreads the props; Avatar, Token, list rows, Link, ClickableCard and Thumbnail take no expanded state, so as a custom
   trigger they stay silent; a React Native Pressable given `aria-expanded` says no closed state on iOS and has no popup
   attribute; the create templates' menu triggers pass the state in a follow-up.

@@ -126,6 +126,7 @@ describe('Button native presentation', () => {
           node.props.accessibilityRole === 'button',
       )[0]!;
     expect(pressable().props.accessibilityState.expanded).toBe(false);
+    expect(pressable().props.accessibilityHint).toBe('Menu');
     press(pressable());
     expect(pressable().props.accessibilityState.expanded).toBe(true);
     expect(

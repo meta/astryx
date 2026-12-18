@@ -166,7 +166,7 @@ export interface ButtonFrameProps extends SharedProps {
    * Whether the menu or popover the button opens is showing (`aria-expanded`); undefined says no expanded state.
    */
   expanded?: boolean;
-  /** What pressing opens (`aria-haspopup`): 'menu' gives the menu word as the hint when nothing else gives one. */
+  /** What pressing opens (`aria-haspopup`): 'menu' gives the menu word as the hint unless the button has its own (it comes before a tooltip's words). */
   popup?: 'menu' | 'dialog';
   /** The spoken name, in place of the composed one (`accessibilityLabel`: internal/accessibleNameOverride). */
   name?: string;
