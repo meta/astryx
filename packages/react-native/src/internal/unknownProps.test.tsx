@@ -18,10 +18,7 @@ import {DragSnapView} from '../../platform/src/controls/NativeDragSnap';
 import {SwipeRowView} from '../../platform/src/controls/NativeSwipeRow';
 import {NativeTextField} from '../../platform/src/controls/NativeTextInput';
 import {ZoomPagerView} from '../../platform/src/controls/NativeZoomPager';
-import {
-  AstryxFilePicker,
-  toPickOptions,
-} from '../../platform/src/filePicker/filePicker';
+import {AstryxFilePicker} from '../../platform/src/filePicker/filePicker';
 import {KNOWN_PROPS} from '../../platform/src/knownProps.generated';
 import {MaterialView} from '../../platform/src/material/MaterialView';
 import {AstryxAudio} from '../../platform/src/media/audio';
@@ -35,8 +32,8 @@ import {mockPlatform} from '../../platform/src/testing';
 import {
   recordedWarningsForTesting,
   reportUnknownProps,
-  reportUnknownPropsHandedOn,
   resetWarningsForTesting,
+  withoutCheck,
 } from '../../platform/src/warnings';
 import {
   NativeWebView,
@@ -388,23 +385,30 @@ test('one value passed to two unrelated entries reports at each, and again after
   ]);
 });
 
-test("a handed-on copy is skipped by its inner entry only; the app's own value is checked by every entry", () => {
+test("the app's own session is checked by the platform web view it passes it to directly", () => {
   const session = {isEphemeral: true, notAProp: true};
-  const handed = reportUnknownPropsHandedOn(
-    'WebView session',
-    'NativeWebView session',
-    session,
+  withPlatformWebView(() =>
+    render(WebView, {url: 'https://example.com/', label: 'P', session}),
   );
-  expect(handed).not.toBe(session);
-  expect(handed).toEqual(session);
-  reportUnknownProps('NativeWebView session', handed);
-  reportUnknownProps('NativeWebView session', session);
-  reportUnknownProps('AstryxAudio.open', handed);
+  render(NativeWebView, {source: {uri: 'https://example.com/'}, session});
   expect(messages()).toEqual([
     'Astryx: WebView session takes no `notAProp`; it is ignored.',
     'Astryx: NativeWebView session takes no `notAProp`; it is ignored.',
-    'Astryx: AstryxAudio.open takes no `isEphemeral`; it is ignored.',
+  ]);
+});
+
+test('withoutCheck skips the inner entry for the synchronous call only', () => {
+  const request = {source: 'files', notAProp: true};
+  withoutCheck('AstryxFilePicker.pick', () =>
+    reportUnknownProps('AstryxFilePicker.pick', request),
+  );
+  withoutCheck('AstryxFilePicker.pick', () =>
+    reportUnknownProps('AstryxAudio.open', {notAProp: true}),
+  );
+  reportUnknownProps('AstryxFilePicker.pick', request);
+  expect(messages()).toEqual([
     'Astryx: AstryxAudio.open takes no `notAProp`; it is ignored.',
+    'Astryx: AstryxFilePicker.pick takes no `notAProp`; it is ignored.',
   ]);
 });
 
@@ -503,41 +507,52 @@ test('a mounted WebView reports a session name under its own name, also after re
   ]);
 });
 
-test("the value handed on behaves like the app's: prototype getters, frozen state and fields reach the inner entry", async () => {
+test("the value handed on is the app's own: a session with a private field and a request reach the inner entry as they are", async () => {
   class SessionHandle {
+    readonly #id: string;
+    constructor(id: string) {
+      this.#id = id;
+    }
     get sessionId(): string {
-      return 's1';
+      return this.#id;
     }
   }
-  const session = Object.freeze(new SessionHandle());
+  const session = Object.freeze(new SessionHandle('s1'));
   let received: unknown;
   function Recording(props: {session?: unknown}): React.JSX.Element {
     received = props.session;
     return React.createElement(NativeWebView, props as never);
   }
-  const spy = jest
+  const web = jest
     .spyOn(webViewHooks, 'useNativeWebView')
     .mockReturnValue(Recording as never);
   try {
     render(WebView, {url: 'https://example.com/', label: 'P', session});
   } finally {
-    spy.mockRestore();
+    web.mockRestore();
   }
-  expect((received as {sessionId: string}).sessionId).toBe('s1');
-  expect(received).toBeInstanceOf(SessionHandle);
-  expect(Object.isFrozen(received)).toBe(true);
+  expect(received).toBe(session);
   expect(sessionHostProps(received as never)).toEqual({sessionId: 's1'});
-  class Request {
-    get source(): string {
-      return 'files';
+  const pick = jest
+    .spyOn(AstryxFilePicker, 'pick')
+    .mockResolvedValue({ok: false, reason: 'cancelled'} as never);
+  const request = {source: 'files'};
+  try {
+    let picker!: ReturnType<typeof useFilePicker>;
+    let tree: renderer.ReactTestRenderer | undefined;
+    function Probe(): null {
+      picker = useFilePicker();
+      return null;
     }
+    act(() => {
+      tree = renderer.create(<Probe />);
+    });
+    await picker.pick(request as never);
+    act(() => tree!.unmount());
+    expect(pick.mock.lastCall?.[0]).toBe(request);
+  } finally {
+    pick.mockRestore();
   }
-  const handed = reportUnknownPropsHandedOn(
-    'useFilePicker().pick',
-    'AstryxFilePicker.pick',
-    new Request() as unknown as {source: string},
-  );
-  expect(toPickOptions(handed as never).source).toBe('files');
   expect(messages()).toEqual([]);
 });
 

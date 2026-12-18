@@ -35,6 +35,7 @@ import type {NativeProps as WebViewHostProps} from '../specs/web/AstryxWebViewNa
 
 export type {NativeWebViewCommands} from './handles';
 import type {NativeWebViewCommands} from './handles';
+import {HandedOnContext, isHandedOn} from '../handedOn';
 import {reportUnknownProps} from '../warnings';
 
 const REASONS: readonly WebContentErrorReason[] = [
@@ -521,9 +522,13 @@ export function NativeWebView(
         ? null
         : createNativeWebView(Host, webHandles().WebViewCommands ?? null);
   }
-  // Before the absent check, so an unknown prop reports where the view draws its fallback too.
+  const handedOn = React.useContext(HandedOnContext);
+  // Before the absent check, so an unknown prop reports where the view draws its fallback too. A session WebView
+  // checked and handed on is not checked again.
   reportUnknownProps('NativeWebView', props);
-  reportUnknownProps('NativeWebView session', props.session);
+  if (!isHandedOn(handedOn, 'NativeWebView session', props.session)) {
+    reportUnknownProps('NativeWebView session', props.session);
+  }
   const Component = ready;
   const isAbsent = Component === null || !isNativeWebViewAvailable();
   useReportNoNativeView(isAbsent, props.onError, 'web view', NO_URL, 'web');

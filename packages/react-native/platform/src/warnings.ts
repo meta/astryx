@@ -60,14 +60,8 @@ export function errorOnce(key: string, message: string): boolean {
 type KnownProps = Readonly<Record<string, readonly string[] | null>>;
 
 const knownNames = new Map<string, ReadonlySet<string> | null>();
-/**
- * The library's own copies of the app's values that one entry has checked and hands on to another (the file picker
- * hook's request to the picker, WebView's session to the platform web view), by the inner entry: that entry skips
- * them, so each name reports once, under the entry the app called. The app never holds a copy, so the same value
- * passed by the app to any entry, the inner one included, is checked as usual. The marks outlive `resetWarnings()`:
- * they say which entry a copy is for, not what has been said.
- */
-const handedOn = new WeakMap<object, string>();
+/** The entry whose check a library hand-off skips for the synchronous part of a call (`withoutCheck`). */
+let skipping: string | null = null;
 
 function knownNamesOf(
   entry: string,
@@ -91,11 +85,7 @@ function knownNamesOf(
 export function reportUnknownProps(entry: string, value: unknown): void {
   // The table is required inside this branch, so a release build (`__DEV__` false) ships neither the check nor it.
   if (__DEV__) {
-    if (
-      value === null ||
-      typeof value !== 'object' ||
-      handedOn.get(value) === entry
-    ) {
+    if (value === null || typeof value !== 'object' || entry === skipping) {
       return;
     }
     const table: KnownProps = (
@@ -117,62 +107,21 @@ export function reportUnknownProps(entry: string, value: unknown): void {
 }
 
 /**
- * Answers a copy of the app's `value` marked for `inner`, the library entry it is handed on to, which skips it. The
- * entry handing it on checks `value` itself (`reportUnknownProps`), on every render where it renders. In a release
- * build it answers `value` itself.
- */
-export function handOnUnchecked<T extends object>(
-  inner: string,
-  value: T | undefined,
-): T | undefined {
-  if (!__DEV__ || value === undefined || value === null) {
-    return value;
-  }
-  const copy = copyLike(value);
-  handedOn.set(copy, inner);
-  return copy;
-}
-
-/**
- * A copy that behaves like `value` everywhere but its identity: the same prototype, the same own properties (getters,
- * non-enumerable and symbol keys included, nested values shared), and the same frozen, sealed or fixed state.
- */
-function copyLike<T extends object>(value: T): T {
-  const copy = Object.create(
-    Object.getPrototypeOf(value),
-    Object.getOwnPropertyDescriptors(value),
-  ) as T;
-  if (Object.isFrozen(value)) {
-    Object.freeze(copy);
-  } else if (Object.isSealed(value)) {
-    Object.seal(copy);
-  } else if (!Object.isExtensible(value)) {
-    Object.preventExtensions(copy);
-  }
-  return copy;
-}
-
-/**
- * Checks `value` under `entry` (the entry the app called) and answers the copy to hand on to `inner`, the library entry
- * it goes to, which skips that copy. In a release build it answers `value` itself.
+ * Runs `run` with `inner`'s check skipped for its synchronous part: a library entry that checked an app's value under
+ * its own name hands the value, as it is, to the inner entry `inner` (the file picker hook to the picker).
  *
- *   const sent = reportUnknownPropsHandedOn('useFilePicker().pick', 'AstryxFilePicker.pick', request);
+ *   reportUnknownProps('useFilePicker().pick', request);
+ *   return withoutCheck('AstryxFilePicker.pick', () => AstryxFilePicker.pick(request));
  */
-export function reportUnknownPropsHandedOn<T extends object>(
-  entry: string,
-  inner: string,
-  value: T,
-): T;
-export function reportUnknownPropsHandedOn<T extends object>(
-  entry: string,
-  inner: string,
-  value: T | undefined,
-): T | undefined;
-export function reportUnknownPropsHandedOn<T extends object>(
-  entry: string,
-  inner: string,
-  value: T | undefined,
-): T | undefined {
-  reportUnknownProps(entry, value);
-  return handOnUnchecked(inner, value);
+export function withoutCheck<R>(inner: string, run: () => R): R {
+  if (!__DEV__) {
+    return run();
+  }
+  const previous = skipping;
+  skipping = inner;
+  try {
+    return run();
+  } finally {
+    skipping = previous;
+  }
 }
