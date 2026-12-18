@@ -52,10 +52,25 @@ function wordSegmenter(locale: string): {
   }
 }
 
+/** The first code point of a non-empty string. */
+function firstCodePoint(text: string): string {
+  return String.fromCodePoint(text.codePointAt(0) ?? 0);
+}
+
+/** The last code point of a non-empty string. */
+function lastCodePoint(text: string): string {
+  const low = text.charCodeAt(text.length - 1);
+  const high = text.charCodeAt(text.length - 2);
+  const isPair =
+    low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff;
+  return text.slice(isPair ? -2 : -1);
+}
+
 /**
  * Cuts a run without spaces into pieces at the breaks its unspaced-script
  * characters allow: a break needs an unspaced-script character on one side,
- * so a Latin word inside the run stays whole.
+ * so a Latin word inside the run stays whole. Each step reads only the ends
+ * of two pieces, so the work stays linear in the run's length.
  */
 function splitRun(
   run: string,
@@ -64,14 +79,18 @@ function splitRun(
 ): BreakUnit[] {
   const units: BreakUnit[] = [];
   let current = '';
+  // The last code point of `current`, kept so a long piece is never re-read.
+  let before = '';
   for (const piece of pieces) {
-    if (current === '') {
-      current = piece;
+    if (piece === '') {
       continue;
     }
-    const before = Array.from(current).pop() ?? '';
-    const after = Array.from(piece)[0] ?? '';
-    if (UNSPACED.test(before) || UNSPACED.test(after)) {
+    if (current === '') {
+      current = piece;
+      before = lastCodePoint(piece);
+      continue;
+    }
+    if (UNSPACED.test(before) || UNSPACED.test(firstCodePoint(piece))) {
       units.push({
         text: current,
         spaceBefore: units.length === 0 && spaceBefore,
@@ -80,6 +99,7 @@ function splitRun(
     } else {
       current += piece;
     }
+    before = lastCodePoint(piece);
   }
   if (current !== '' || run === '') {
     units.push({text: current, spaceBefore: units.length === 0 && spaceBefore});

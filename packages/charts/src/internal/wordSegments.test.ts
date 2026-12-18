@@ -57,6 +57,42 @@ describe('breakUnits (FR6)', () => {
     expect(units.join('')).toBe('iPhone用ケース');
   });
 
+  it('joins pieces by the code points at their ends, surrogate pairs included', () => {
+    // U+2000B is a Han character outside the Basic Multilingual Plane.
+    expect(texts('\u{2000B}abc', 'zh')).toEqual(['\u{2000B}', 'abc']);
+    expect(texts('abc\u{2000B}', 'zh')).toEqual(['abc', '\u{2000B}']);
+    expect(texts('漢abc-def-ghi字', 'zh')).toEqual(['漢', 'abc-def-ghi', '字']);
+    expect(texts('製品iPhone15カテゴリー', 'ja')).toEqual([
+      '製品',
+      'iPhone15',
+      'カテゴリー',
+    ]);
+  });
+
+  it('reads a long Latin token in unspaced text a bounded number of times', () => {
+    // Count the characters that Array.from walks over strings: the first
+    // version re-read the growing token for every piece, about n squared.
+    const text = '漢' + 'abc-'.repeat(2000);
+    const from = Array.from;
+    let walked = 0;
+    const spy = vi.spyOn(Array, 'from').mockImplementation(((
+      source: unknown,
+      ...rest: unknown[]
+    ) => {
+      if (typeof source === 'string') {
+        walked += source.length;
+      }
+      return (from as (...args: unknown[]) => unknown[])(source, ...rest);
+    }) as typeof Array.from);
+    try {
+      const pieces = texts(text, 'zh');
+      expect(pieces).toEqual(['漢', 'abc-'.repeat(2000)]);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(walked).toBeLessThan(4 * text.length);
+  });
+
   it('returns no piece for empty text', () => {
     expect(breakUnits('', 'en')).toEqual([]);
   });
