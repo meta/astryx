@@ -470,9 +470,9 @@ function hasTests(pkg, componentName) {
 
 // Every readable story file in the stories tree, nested folders included
 // (Charts keeps its stories in `charts/`), with its lowercased file name, the
-// title of its default-export meta, its Storybook page and its first story.
-// The page is the meta's docs page when the meta has the `autodocs` tag:
-// without it, Storybook builds no docs page. A story that cannot be read is
+// title of its default-export meta and its Storybook page: the docs page when
+// the meta has the `autodocs` tag, as this repository's story files tag it,
+// else the first story (lib/story-meta.cjs). A story that cannot be read is
 // left out with a warning, so the other stories keep their links.
 let storyFileList = null;
 function storyFiles() {
@@ -1063,9 +1063,9 @@ function analyze() {
   }
   const componentSizes = measureSizes(targets);
 
-  // The Storybook page of every component the report lists by key: each one
-  // sized (its folder changed or its bundle reaches a changed module), and
-  // each new or modified one.
+  // The Storybook page of each component sized (its folder changed or its
+  // bundle reaches a changed module), and of each new or modified one. A row
+  // the touched-components report adds for an owner outside these has none.
   const storyPages = {};
   for (const key of new Set([
     ...Object.keys(componentSizes),

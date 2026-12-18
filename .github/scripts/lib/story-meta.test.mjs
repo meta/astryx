@@ -49,7 +49,9 @@ describe('storyMetaFields', () => {
 });
 
 describe('comments and literals in the meta', () => {
-  const page = lines => storyPage(lines.join('\n'));
+  // A file with one story, so each case reads the meta's page.
+  const page = lines =>
+    storyPage([...lines, 'export const Default = {};'].join('\n'));
 
   it('reads no tag from a comment in the meta', () => {
     const text = [
@@ -97,6 +99,7 @@ describe('comments and literals in the meta', () => {
       "  title: 'Lab/Bob\\'s Widget',",
       "  tags: ['autodocs'],",
       '};',
+      'export const Default = {};',
     ].join('\n');
     expect(storyMetaFields(text)).toEqual({
       title: "Lab/Bob's Widget",
@@ -142,7 +145,19 @@ describe('comments and literals in the meta', () => {
 
   it('has no page without a title or without a story', () => {
     expect(page(['export default {tags: ["autodocs"]};'])).toBeNull();
-    expect(page(["export default {title: 'Lab/Widget'};"])).toBeNull();
+    expect(storyPage("export default {title: 'Lab/Widget'};\n")).toBeNull();
+    // Storybook builds no docs page for a file with no story, tag or not.
+    expect(
+      storyPage("export default {title: 'Lab/Widget', tags: ['autodocs']};\n"),
+    ).toBeNull();
+  });
+
+  it("reads the meta's tags only, as this repository's story files tag the meta", () => {
+    expect(
+      storyPage(
+        "export default {title: 'Lab/Widget'};\nexport const Default = {tags: ['autodocs']};\n",
+      ),
+    ).toBe('story/lab-widget--default');
   });
 });
 

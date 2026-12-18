@@ -275,8 +275,10 @@ function componentRows({
     return {
       key,
       name,
-      // An analysis that records pages records one for every row; an older
-      // one has only the changed components' story titles.
+      // An analysis that records pages has one for each sized, new or
+      // modified component, and none for a row only the touched-components
+      // report adds; an older one has only the changed components' story
+      // titles.
       story: analysis.storyPages
         ? {storyPage: analysis.storyPages[key]}
         : {storyTitle: stats[name]?.storyTitle},

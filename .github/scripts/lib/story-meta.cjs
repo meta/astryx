@@ -263,7 +263,14 @@ function storyIdFor(fileId, key) {
  * the `autodocs` tag, else its first story
  * (`story/lab-pagecontrol--many-pages`). Storybook names the file by its
  * meta's `id`, else its title, sanitized either way. The page is null when
- * the file has no title or no story.
+ * the file has no title or no story: Storybook builds no page for a file
+ * without a story.
+ *
+ * Storybook builds the docs page when any story's tags include `autodocs`,
+ * and a story's tags join the preview's, the meta's and its own. This
+ * repository's preview sets no tags and its story files tag the meta, so the
+ * reader reads the meta's tags only: a story-level `autodocs` tag still gives
+ * the first-story page.
  * @param {string} text
  * @returns {{title: string | null, page: string | null}}
  */
@@ -272,13 +279,13 @@ function storyFile(text) {
   const {title, id, tags} = storyMetaFields(text, mask);
   const fileId = title == null ? '' : storyIdOf(id ?? title);
   if (!fileId) return {title, page: null};
+  const [firstStory] = storyExports(text, mask)
+    .map(key => storyIdOf(storyNameFromExport(key)))
+    .filter(Boolean);
+  if (!firstStory) return {title, page: null};
   if (tags?.includes('autodocs') && !tags.includes('!autodocs'))
     return {title, page: `docs/${fileId}--docs`};
-  for (const key of storyExports(text, mask)) {
-    const storyId = storyIdOf(storyNameFromExport(key));
-    if (storyId) return {title, page: `story/${fileId}--${storyId}`};
-  }
-  return {title, page: null};
+  return {title, page: `story/${fileId}--${firstStory}`};
 }
 
 /** The page Storybook builds for a story file (see storyFile). */
