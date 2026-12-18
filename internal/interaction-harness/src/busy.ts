@@ -583,8 +583,9 @@ function readControlClock(control: readonly TrackedFrame[]): {
  * control's 800 ms cycle and also the leg in it, so a late stamp can move the
  * reading to the other leg. Where a frame shows both controls, each one picks
  * the other's leg (`phaseOnLeg`) and the stamp picks only the cycle, so there
- * a stamp less than 400 ms late moves no reading. A stamp 400 ms late or more
- * picks the next cycle, and its frame reads a whole cycle late. Each control
+ * a stamp less than 400 ms late moves no reading. There, a stamp 400 ms late
+ * or more picks a later cycle, and its frame reads whole cycles late: one
+ * cycle up to 1,199 ms, and one more for each further 800 ms. Each control
  * counts from its start (`controlStarts`), or else from the origin that most
  * of its frames' stamps agree with (`controlClock`). A frame with no reading
  * has no time here.

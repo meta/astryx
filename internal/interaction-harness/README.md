@@ -448,7 +448,8 @@ which can pass the time on the other leg. So where a frame shows both
 controls, `pageTimesOnControls` takes the leg that puts the other control
 where the frame shows it. The stamp still picks the 800 ms cycle, so this
 holds for a stamp less than 400 ms late; a stamp 400 ms late or more dates
-its frame a whole cycle late. Without the control ahead, a late frame near
+its frame whole cycles late: one cycle up to 1,199 ms, and one more for each
+further 800 ms. Without the control ahead, a late frame near
 the first control's turn keeps its lateness. A proof that judges every frame
 near a turn starts the control ahead too
 (`startBusyControl(page, {ahead: true})`). It passes that control's frames as
