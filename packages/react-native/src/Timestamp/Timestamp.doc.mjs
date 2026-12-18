@@ -37,7 +37,7 @@ export default {
       },
       {
         guidance: false,
-        description: "On the web, core warns that a fixed-offset abbreviation like \"EST\" as timezoneID never observes daylight saving.",
+        description: "Don't pass a fixed-offset abbreviation like \"EST\" as a tooltip entry's time zone; it never observes daylight saving, so it reads an hour wrong for half the year; a region id such as \"America/New_York\" does.",
       },
     ],
   },

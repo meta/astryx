@@ -61,7 +61,7 @@ export default {
     {
       name: "status",
       type: "React.ReactNode",
-      description: "status.",
+      description: "Corner content for status indicators. AvatarStatusDot reports its `label` to the avatar, which composes it into the accessible name (e.g. \"Jane Doe, Online\") so screen readers announce the status. Reporting goes through context, so it still works when the dot sits inside a wrapper component of your own.",
     },
     {
       name: "tooltip",

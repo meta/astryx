@@ -11,7 +11,7 @@ export default {
   group: "Utilities",
   category: "Utility",
   usage: {
-    description: "Layer Provider.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Nested providers: core passes a nested LayerProvider through to the outer one; here each provider hosts its own layers and tooltip (the nearest wins), which the doc site relies on to keep example layers inside their preview.",
+    description: "The app's overlay root.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Nested providers: core passes a nested LayerProvider through to the outer one; here each provider hosts its own layers and tooltip (the nearest wins), which the doc site relies on to keep example layers inside their preview.",
   },
   props: [
     {
