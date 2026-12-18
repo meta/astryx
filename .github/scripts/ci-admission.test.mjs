@@ -378,6 +378,7 @@ describe('where runs wait', () => {
       ),
     ).toEqual([
       expect.objectContaining({uses: 'actions/checkout@v7'}),
+      expect.objectContaining({name: 'Use the successful admission checkout'}),
       expect.objectContaining({name: "Check the pull request's head"}),
       expect.objectContaining({name: 'Stop for a superseded head'}),
       expect.objectContaining({

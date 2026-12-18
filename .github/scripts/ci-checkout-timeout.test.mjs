@@ -116,7 +116,7 @@ describe('ci.yml checkout steps', () => {
           again.uses === step.uses &&
           JSON.stringify(again.with) ===
             JSON.stringify(
-              job === 'admission'
+              step.with?.path === '.ci-admission-primary'
                 ? {...step.with, path: '.ci-admission-retry'}
                 : step.with,
             ) &&
@@ -139,44 +139,66 @@ describe('ci.yml checkout steps', () => {
     expect(wrong).toEqual([]);
   });
 
-  it.each(['primary', 'retry'])(
-    'uses the %s admission checkout without reusing the other attempt’s files',
-    attempt => {
-      const steps = ci.jobs.admission.steps;
-      expect(steps.find(step => step.id === 'checkout').with.path).toBe(
+  it('gives each admission checkout try its own folder and links the one that succeeded', () => {
+    const deploy = yaml.parse(
+      fs.readFileSync(path.join(root, '.github/workflows/deploy.yml'), 'utf8'),
+    );
+    const jobs = [
+      ['room', ci.jobs.room, 'checkout_again'],
+      ['admission', ci.jobs.admission, 'checkout_again'],
+      ['main-commit', deploy.jobs['main-commit'], 'checkout-again'],
+    ];
+    for (const [name, job, againId] of jobs) {
+      const steps = /** @type {any[]} */ (job.steps);
+      const first = steps.find(step => step.id === 'checkout');
+      const again = steps.find(step => step.id === againId);
+      // No job shares a folder between its two tries.
+      expect([first.with.path, again.with.path], name).toEqual([
         '.ci-admission-primary',
-      );
+        '.ci-admission-retry',
+      ]);
       const select = steps.find(
         step => step.name === 'Use the successful admission checkout',
       );
-      expect(select.if).toBe(
-        "steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success'",
+      expect(select.if, name).toBe(
+        `steps.checkout.outcome == 'success' || steps.${againId}.outcome == 'success'`,
       );
-      expect(select.env.CHECKOUT_PATH).toBe(
-        "${{ steps.checkout.outcome == 'success' && '.ci-admission-primary' || '.ci-admission-retry' }}",
-      );
-
-      const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-admission-'));
-      try {
-        for (const source of ['primary', 'retry']) {
-          const checkout = path.join(cwd, `.ci-admission-${source}`);
-          fs.mkdirSync(checkout);
-          fs.writeFileSync(path.join(checkout, 'marker'), source);
+      const choice =
+        /^\$\{\{ steps\.checkout\.outcome == 'success' && '([^']+)' \|\| '([^']+)' \}\}$/.exec(
+          select.env.CHECKOUT_PATH,
+        );
+      expect(choice, name).not.toBeNull();
+      // Each try's outcome picks its own folder, and the link step resolves
+      // the local action's path to that folder.
+      for (const [firstOutcome, attempt] of [
+        ['success', 'primary'],
+        ['failure', 'retry'],
+      ]) {
+        const checkoutPath = firstOutcome === 'success' ? choice[1] : choice[2];
+        expect(checkoutPath, name).toBe(`.ci-admission-${attempt}`);
+        const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-admission-'));
+        try {
+          for (const source of ['primary', 'retry']) {
+            const checkout = path.join(cwd, `.ci-admission-${source}`);
+            fs.mkdirSync(checkout);
+            fs.writeFileSync(path.join(checkout, 'marker'), source);
+          }
+          const result = spawnSync('bash', ['-ec', select.run], {
+            cwd,
+            env: {...process.env, CHECKOUT_PATH: checkoutPath},
+            encoding: 'utf8',
+          });
+          expect(result.status, result.stderr).toBe(0);
+          expect(
+            fs.readFileSync(path.join(cwd, '.ci-admission/marker'), 'utf8'),
+            name,
+          ).toBe(attempt);
+        } finally {
+          fs.rmSync(cwd, {recursive: true, force: true});
         }
-        const result = spawnSync('bash', ['-ec', select.run], {
-          cwd,
-          env: {...process.env, CHECKOUT_PATH: `.ci-admission-${attempt}`},
-          encoding: 'utf8',
-        });
-        expect(result.status, result.stderr).toBe(0);
-        expect(
-          fs.readFileSync(path.join(cwd, '.ci-admission/marker'), 'utf8'),
-        ).toBe(attempt);
-      } finally {
-        fs.rmSync(cwd, {recursive: true, force: true});
       }
-    },
-  );
+    }
+  });
 
   it('end both tries before their job does', () => {
     const late = checkouts
