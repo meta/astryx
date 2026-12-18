@@ -39,7 +39,7 @@ import {
   SafeAreaInsetsContext,
   SafeAreaProvider,
 } from '../../platform/src/safeArea/SafeAreaProvider';
-import {reportUnknownProps} from '../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../platform/src/warnings';
 
 /** A host slot: a component that wraps the app (the platform package's native root, a navigation container). */
 export type AstryxAppRootSlot = React.ComponentType<{

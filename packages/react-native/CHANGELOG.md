@@ -5,12 +5,13 @@
 - **A prop or option an entry point does not take is a development error.** Passing a name that is not in the
   entry's types (a typo, or a name the package does not take) was silently ignored where the value is untyped (a
   cast, a spread, JavaScript). A development build now reports each such name once per entry with `console.error`,
-  naming the entry and the name, checked against the names the entry's types take (`platform/src/unknownProps.ts`).
-  The components, hooks and imperative calls in `scripts/known-props.json` check their props or options, also where a
-  native view or module is absent; `scripts/generate-known-props.mjs` writes their names to
-  `platform/src/knownProps.generated.ts` from the types (`--check` in `check:generated`). Release builds report
-  nothing. `FileInput` gives the file picker its `accept` rules. `Popover`'s sheet form asks for
-  `closeButton: 'hidden'` (it draws the same sheet).
+  naming the entry and the name, checked against the names the entry's types take (`reportUnknownProps` in
+  `platform/src/warnings.ts`, the platform's development-warning seam: `/testing`'s `recordedWarnings()` and
+  `resetWarnings()` see it). The components, hooks and imperative calls in `scripts/known-props.json` check their
+  props or options, also where a native view or module is absent; `scripts/generate-known-props.mjs` writes their
+  names to `platform/src/knownProps.generated.ts` from the types (`--check` in `check:generated`). The table loads
+  only in development, so a release bundle carries neither it nor the check. `FileInput` gives the file picker its
+  `accept` rules. `Popover`'s sheet form asks for `closeButton: 'hidden'` (it draws the same sheet).
 - **A docked bar on drawn tabs fills its accessory surface.** On drawn tabs (iOS's glass capsule and Android's card),
   the bar a tab gets from `useDockedBar` now takes the accessory surface's full width. Before, the surface sized the
   bar to its content, so anything in it laid out with `flex: 1` (a title over a progress line, say) got no width at

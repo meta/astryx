@@ -17,7 +17,7 @@ import type {ColorValue, ViewProps} from 'react-native';
 import {useNativeAppearance, type ColorScheme} from '../appearance';
 import {AstryxPlatform} from '../platform';
 import {handles} from '../nativeHandles';
-import {reportUnknownProps} from '../unknownProps';
+import {reportUnknownProps} from '../warnings';
 
 export const MATERIAL_VIEW_NAME = 'AstryxMaterialView';
 

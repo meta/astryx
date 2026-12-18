@@ -75,7 +75,7 @@ import type {
 } from '../specs/media/NativeAstryxAudio';
 import {missingReason} from '../capabilityLink';
 import {hasContractFeature} from '../revisionEpoch';
-import {reportUnknownProps} from '../unknownProps';
+import {reportUnknownProps} from '../warnings';
 
 const STATUSES: ReadonlySet<string> = new Set<MediaStatus>([
   'idle',

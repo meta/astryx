@@ -31,7 +31,7 @@ import {useAstryx} from '../theme/useAstryx';
 import type {WebViewCoreProps} from './WebView.contract';
 import {webSource, WebFallback} from './internal/WebFallback';
 import {useWebViewStyles} from './WebView.styles';
-import {reportUnknownProps} from '../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../platform/src/warnings';
 
 /** What a WebView's `ref` can do. */
 export interface WebViewHandle {

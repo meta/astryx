@@ -63,7 +63,7 @@ import {TOAST_CONTRACT, type ToastCoreProps} from './Toast.contract';
 import {TOAST_SWIPE, useToastStyles} from './Toast.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {inspectRefFor} from '../platform/inspect/registry';
-import {reportUnknownProps} from '../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../platform/src/warnings';
 
 export type ToastProps = ToastCoreProps & RNBaseProps;
 

@@ -222,7 +222,7 @@ import {
 } from '../internal/sheetTitle';
 import {OverMaterialContext} from '../internal/overMaterial';
 import {SheetFooterRow} from './internal/footerRow';
-import {reportUnknownProps} from '../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../platform/src/warnings';
 
 /** The sheet's body drag directions. */
 const SHEET_BODY_OWNS = Object.freeze({up: true, down: true});

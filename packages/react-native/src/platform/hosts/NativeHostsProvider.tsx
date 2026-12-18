@@ -32,7 +32,7 @@ import {PresentationHostProvider} from '../presentationHost';
 import {SystemMenuProvider} from '../systemMenu';
 import {NativeGestureOwnerProvider} from './NativeGestureOwnerProvider';
 import {astryxSystemMenuHost} from './systemMenuHost';
-import {reportUnknownProps} from '../../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../../platform/src/warnings';
 
 export interface NativeHostsProviderProps {
   /** `false`: every component takes its JavaScript fallback as if the platform were absent. Default: true. */

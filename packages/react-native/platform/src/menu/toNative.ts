@@ -16,7 +16,7 @@ import type {
   SystemMenuGroup,
 } from './types';
 import {sfSymbolFor} from './symbols';
-import {reportUnknownProps} from '../unknownProps';
+import {reportUnknownProps} from '../warnings';
 
 export type NativeMenuJSONElement =
   | {

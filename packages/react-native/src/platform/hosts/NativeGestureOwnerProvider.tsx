@@ -11,7 +11,7 @@ import {GestureOwnerView} from '../../../platform/src/GestureOwnerView';
 import {GestureRootView} from '../../../platform/src/GestureRootView';
 import type {GestureOwnerStrategy} from '../../../platform/src/host';
 import {GestureOwnerViewProvider} from '../gestureOwnerView';
-import {reportUnknownProps} from '../../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../../platform/src/warnings';
 
 export interface NativeGestureOwnerProviderProps {
   children?: React.ReactNode;

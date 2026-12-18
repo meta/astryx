@@ -62,7 +62,7 @@ import {
   type ScrollState,
 } from './internal/paging';
 import {useInspectable} from '../platform/inspect/InspectProvider';
-import {reportUnknownProps} from '../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../platform/src/warnings';
 
 export type CarouselProps = CarouselCoreProps & RNBaseProps;
 

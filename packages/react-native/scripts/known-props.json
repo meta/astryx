@@ -1,12 +1,12 @@
 {
-  "$comment": "The props and options each public entry point checks at runtime in development (platform/src/unknownProps.ts): the entry's name as an app calls it, the file that declares or imports its types, and the types whose members it takes. scripts/generate-known-props.mjs writes their current member names to platform/src/knownProps.generated.ts.",
+  "$comment": "The props and options each public entry point checks at runtime in development (`reportUnknownProps`, platform/src/warnings.ts): the entry's name as an app calls it, the file that declares or imports its types, the types whose members it takes, and any member its own signature leaves out (`omit`). scripts/generate-known-props.mjs writes their current member names to platform/src/knownProps.generated.ts.",
   "entries": {
     "AstryxAppRoot": {"file": "src/platform/AppRoot.tsx", "types": ["AstryxAppRootProps"]},
     "AstryxAudio.open": {"file": "platform/src/media/types.ts", "types": ["MediaPlayerOptions"]},
     "AstryxCapabilitiesProvider": {"file": "src/platform/capabilities/context.tsx", "types": ["AstryxCapabilitiesProviderProps"]},
     "AstryxFilePicker.pick": {"file": "platform/src/filePicker/types.ts", "types": ["FilePickerRequest"]},
     "BottomSheet": {"file": "src/BottomSheet/BottomSheet.shared.tsx", "types": ["BottomSheetBodyProps", "DrawnSheetInternals"]},
-    "Calendar": {"file": "src/Calendar/internal/CalendarView.tsx", "types": ["CalendarViewProps"]},
+    "Calendar": {"file": "src/Calendar/Calendar.tsx", "types": ["CalendarProps"]},
     "CameraView": {"file": "platform/src/camera/types.ts", "types": ["CameraViewProps"]},
     "Carousel": {"file": "src/Carousel/Carousel.tsx", "types": ["CarouselProps"]},
     "DragSnapView": {"file": "platform/src/gestures/types.ts", "types": ["NativeDragSnapProps"]},
@@ -39,6 +39,6 @@
     "useAudioPlayer": {"file": "platform/src/media/types.ts", "types": ["MediaPlayerOptions"]},
     "useDragOwner": {"file": "src/platform/dragOwner.tsx", "types": ["DragOwnerOptions"]},
     "useFilePicker().pick": {"file": "platform/src/filePicker/types.ts", "types": ["FilePickerRequest"]},
-    "useVideoPlayer": {"file": "platform/src/media/types.ts", "types": ["MediaPlayerOptions"]}
+    "useVideoPlayer": {"file": "platform/src/media/types.ts", "types": ["MediaPlayerOptions"], "omit": ["hasVideo", "video"]}
   }
 }

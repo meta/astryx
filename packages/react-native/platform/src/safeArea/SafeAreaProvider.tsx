@@ -21,7 +21,7 @@ import type {SafeAreaInsetsChangeEvent} from '../specs/AstryxSafeAreaProviderNat
 import SafeAreaProviderHost from '../specs/AstryxSafeAreaProviderNativeComponent';
 import {AstryxSafeArea} from './safeArea';
 import type {EdgeInsets, Metrics, Rect, SafeAreaProviderProps} from './types';
-import {reportUnknownProps} from '../unknownProps';
+import {reportUnknownProps} from '../warnings';
 
 export const SAFE_AREA_PROVIDER_NAME = 'AstryxSafeAreaProvider';
 

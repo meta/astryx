@@ -107,7 +107,7 @@ import {useNativeSwipeRow} from '../platform/gestures/useNativeSwipeRow';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {pressHandler} from '../internal/pressProps';
 import {withInspectRef} from '../platform/inspect/registry';
-import {reportUnknownProps} from '../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../platform/src/warnings';
 
 export type ItemProps = ItemCoreProps & RNBaseProps;
 

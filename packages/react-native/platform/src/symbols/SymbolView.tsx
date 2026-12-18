@@ -14,7 +14,7 @@ import type {ColorValue, StyleProp, ViewProps, ViewStyle} from 'react-native';
 import {AstryxPlatform} from '../platform';
 import {handles} from '../nativeHandles';
 import {useReportNoNativeView, type AbsentViewProps} from '../absentView';
-import {reportUnknownProps} from '../unknownProps';
+import {reportUnknownProps} from '../warnings';
 
 export const SYMBOL_VIEW_NAME = 'AstryxSymbolView';
 

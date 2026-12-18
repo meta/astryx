@@ -42,7 +42,7 @@ import {pillSide} from './internal/pill';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {withInspectRef} from '../platform/inspect/registry';
 import {activateTapProps} from '../internal/accessibility/activateTap';
-import {reportUnknownProps} from '../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../platform/src/warnings';
 
 export type ResizeHandleProps = ResizeHandleCoreProps & RNBaseProps;
 

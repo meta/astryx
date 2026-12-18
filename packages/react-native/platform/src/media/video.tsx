@@ -27,7 +27,7 @@ import {
 import {openPlayerForId} from './audio';
 import {mediaHandles, type NativeVideoViewCommands} from './handles';
 import type {NativeProps} from '../specs/media/AstryxVideoViewNativeComponent';
-import {reportUnknownProps} from '../unknownProps';
+import {reportUnknownProps} from '../warnings';
 
 /** The view over the host component and its commands. */
 export function createNativeVideoView(

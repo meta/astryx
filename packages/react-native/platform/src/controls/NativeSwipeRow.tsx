@@ -25,7 +25,7 @@ import {NATIVE_SWIPE_ROW_NAME, registerTestingReset} from '../host';
 import {accessibilityOf} from '../accessibilityForward';
 import {controlsHandles} from './handles';
 import {useNativeFrameEvent} from './nativeFrameEvent';
-import {reportUnknownProps} from '../unknownProps';
+import {reportUnknownProps} from '../warnings';
 
 export interface NativeSwipeRowCommands {
   snapTo(view: HostInstance, index: number): void;

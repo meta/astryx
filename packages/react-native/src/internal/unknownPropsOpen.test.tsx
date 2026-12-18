@@ -8,14 +8,14 @@ import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {Text} from 'react-native';
 import {NativePresentationHost} from '../../platform/src/presentation/NativePresentationHost';
-import {resetUnknownPropsForTesting} from '../../platform/src/unknownProps';
+import {resetWarningsForTesting} from '../../platform/src/warnings';
 import {themedElement} from '../../test/render';
 import {AstryxAppRoot} from '../platform/AppRoot';
 import {useAudioPlayer} from '../platform/media/useAudioPlayer';
 
 let error: jest.SpyInstance;
 beforeEach(() => {
-  resetUnknownPropsForTesting();
+  resetWarningsForTesting();
   error = jest.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => error.mockRestore());

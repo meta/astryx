@@ -29,9 +29,10 @@ import {SafeAreaProvider} from '../../platform/src/safeArea/SafeAreaProvider';
 import {SymbolView} from '../../platform/src/symbols/SymbolView';
 import {mockPlatform} from '../../platform/src/testing';
 import {
+  recordedWarningsForTesting,
   reportUnknownProps,
-  resetUnknownPropsForTesting,
-} from '../../platform/src/unknownProps';
+  resetWarningsForTesting,
+} from '../../platform/src/warnings';
 import {NativeWebView} from '../../platform/src/web/NativeWebView';
 import {themedElement} from '../../test/render';
 import {BottomSheet} from '../BottomSheet/BottomSheet';
@@ -110,8 +111,7 @@ const ENTRIES: Record<string, Drive> = {
     }),
   Calendar: extra => render(Calendar, {...extra}),
   CameraView: extra => render(CameraView, {...extra}),
-  Carousel: extra =>
-    render(Carousel, {label: 'C', children: <Text>x</Text>, ...extra}),
+  Carousel: extra => render(Carousel, {children: <Text>x</Text>, ...extra}),
   DragSnapView: extra => render(DragSnapView, {children: <View />, ...extra}),
   GestureOwnerView: extra =>
     render(GestureOwnerView, {owns: {}, children: <View />, ...extra}),
@@ -167,7 +167,7 @@ const ENTRIES: Record<string, Drive> = {
   Slider: extra =>
     render(Slider, {label: 'S', value: 0, onChange: () => {}, ...extra}),
   SwipeRowView: extra => render(SwipeRowView, {children: <View />, ...extra}),
-  SymbolView: extra => render(SymbolView, {name: 'star', ...extra}),
+  SymbolView: extra => render(SymbolView, {symbolName: 'star', ...extra}),
   'SystemMenuView action': extra =>
     render(NativeSystemMenu, {
       menu: {title: 'M', children: [{...ACTION, ...extra}]},
@@ -181,8 +181,7 @@ const ENTRIES: Record<string, Drive> = {
       },
       children: <View />,
     }),
-  Toast: extra =>
-    render(Toast, {title: 'T', isOpen: true, onOpenChange: () => {}, ...extra}),
+  Toast: extra => render(Toast, {body: 'T', ...extra}),
   TokenGroup: extra =>
     render(TokenGroup, {label: 'G', children: null, ...extra}),
   WebView: extra =>
@@ -271,7 +270,7 @@ function calledEntries(): Set<string> {
 let error: jest.SpyInstance;
 let warn: jest.SpyInstance;
 beforeEach(() => {
-  resetUnknownPropsForTesting();
+  resetWarningsForTesting();
   error = jest.spyOn(console, 'error').mockImplementation(() => {});
   warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -279,16 +278,6 @@ afterEach(() => {
   error.mockRestore();
   warn.mockRestore();
 });
-
-/** The messages that name `entry` and `key`. */
-function reports(entry: string, key: string): string[] {
-  return error.mock.calls
-    .map(call => String(call[0]))
-    .filter(
-      message =>
-        message === `Astryx: ${entry} takes no \`${key}\`; it is ignored.`,
-    );
-}
 
 test('every entry has a way to call it, and the source calls the reporter with exactly the entries', () => {
   const entries = Object.keys(CONFIG.entries).sort();
@@ -302,9 +291,40 @@ test.each(Object.keys(CONFIG.entries))(
   async entry => {
     await ENTRIES[entry]!({notAProp: true});
     await ENTRIES[entry]!({notAProp: true});
-    expect(reports(entry, 'notAProp')).toHaveLength(1);
+    // The only error is the one report: the fixture passes nothing else the entry does not take.
+    expect(error.mock.calls.map(call => String(call[0]))).toEqual([
+      `Astryx: ${entry} takes no \`notAProp\`; it is ignored.`,
+    ]);
   },
 );
+
+test('a name an entry overrides itself reports: hasVideo on the video player, isStandalone on the calendar', () => {
+  ENTRIES.useVideoPlayer!({hasVideo: false});
+  ENTRIES.Calendar!({isStandalone: false});
+  expect(error.mock.calls.map(call => String(call[0]))).toEqual([
+    'Astryx: useVideoPlayer takes no `hasVideo`; it is ignored.',
+    'Astryx: Calendar takes no `isStandalone`; it is ignored.',
+  ]);
+});
+
+test('a report goes through the development-warning seam: recorded once, under its entry and key', () => {
+  reportUnknownProps('AstryxAppRoot', {notAProp: true});
+  reportUnknownProps('AstryxAppRoot', {notAProp: true});
+  expect(recordedWarningsForTesting()).toEqual([
+    {
+      key: 'unknown-prop:AstryxAppRoot:notAProp',
+      message: 'Astryx: AstryxAppRoot takes no `notAProp`; it is ignored.',
+    },
+  ]);
+});
+
+test('a ContextMenu child keeps the screen-reader action, and an entry child reports nothing for it', () => {
+  reportUnknownProps('Item', {
+    accessibilityActions: [{name: 'showMenu'}],
+    onAccessibilityAction: () => {},
+  });
+  expect(error).not.toHaveBeenCalled();
+});
 
 test('a name the entry takes, an undefined value and React keys report nothing', () => {
   reportUnknownProps('AstryxAppRoot', {

@@ -35,7 +35,7 @@ import type {
   TextFieldFocusEvent,
   TextFieldSizeEvent,
 } from '../specs/controls/AstryxNativeTextFieldNativeComponent';
-import {reportUnknownProps} from '../unknownProps';
+import {reportUnknownProps} from '../warnings';
 
 /**
  * The field's height before it reports one, at the default text size (see NativeButton's ESTIMATED_HEIGHT for why it

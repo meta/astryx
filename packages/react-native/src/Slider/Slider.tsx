@@ -66,7 +66,7 @@ import {useAstryxContextValue} from '../theme/internal/state';
 import {SliderPresentationContext} from './internal/presentation';
 import {isAndroid} from '../platform/constants';
 import {withInspectRef} from '../platform/inspect/registry';
-import {reportUnknownProps} from '../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../platform/src/warnings';
 
 export type SliderProps = SliderCoreProps & RNBaseProps;
 

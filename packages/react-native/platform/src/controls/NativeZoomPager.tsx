@@ -24,7 +24,7 @@ import {NATIVE_ZOOM_PAGER_NAME, registerTestingReset, warnOnce} from '../host';
 import {accessibilityOf} from '../accessibilityForward';
 import {controlsHandles} from './handles';
 import {useNativeFrameEvent} from './nativeFrameEvent';
-import {reportUnknownProps} from '../unknownProps';
+import {reportUnknownProps} from '../warnings';
 
 export interface NativeZoomPagerCommands {
   setIndex(view: HostInstance, index: number, animated: boolean): void;

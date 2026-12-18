@@ -71,7 +71,6 @@ import {
   weekdayNames,
 } from './intl';
 import {carryInspect} from '../../platform/inspect/registry';
-import {reportUnknownProps} from '../../../platform/src/unknownProps';
 
 /** The month swipe's directions (hasSwipeNavigation). */
 const MONTH_SWIPE_OWNS = Object.freeze({left: true, right: true});
@@ -369,7 +368,6 @@ function DayCell({
 }
 
 export function CalendarView(props: CalendarViewProps): React.JSX.Element {
-  reportUnknownProps('Calendar', props);
   const {
     mode = 'single',
     value,

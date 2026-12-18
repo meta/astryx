@@ -24,7 +24,7 @@ import {AstryxPlatformInfo} from '../platformInfo/platformInfo';
 import {fail} from '../result';
 import NativePresentationHostView from '../specs/AstryxPresentationHostNativeComponent';
 import {presentationHostOverride} from '../overrides/presentationHost';
-import {reportUnknownProps} from '../unknownProps';
+import {reportUnknownProps} from '../warnings';
 
 export const NATIVE_PRESENTATION_COMPONENT_NAME = 'AstryxPresentationHost';
 /** The kinds the native view builds at revision 1; the reserved ones (codegen enum) present nothing. */

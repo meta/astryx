@@ -52,7 +52,7 @@ import {
   type OwnerViewProps,
 } from './gestureOwnerView';
 import type {BackGesture} from '../../platform/src/gestureOwner/types';
-import {reportUnknownProps} from '../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../platform/src/warnings';
 
 export type {BackGesture};
 

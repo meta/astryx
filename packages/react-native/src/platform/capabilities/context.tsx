@@ -36,7 +36,7 @@ import type {
   IconSourcePreference,
   SurfaceMaterial,
 } from './types';
-import {reportUnknownProps} from '../../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../../platform/src/warnings';
 
 export interface CapabilitiesState {
   /** `false`: every component takes its JavaScript fallback; the platform's objects are not called. */

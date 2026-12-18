@@ -13,7 +13,7 @@ import React from 'react';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import type {AstryxSharedBaseProps, RNBaseProps} from '../contract/base';
 import {TokenGroupView} from './internal/tokenGroup';
-import {reportUnknownProps} from '../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../platform/src/warnings';
 
 export interface TokenGroupCoreProps extends AstryxSharedBaseProps {
   /** Token children; give each a `value` when the group selects. */

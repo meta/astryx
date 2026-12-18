@@ -24,7 +24,7 @@ import {usePlatformEnabled} from '../capabilities/context';
 import {nativeAudio} from './native';
 import {MEDIA_IDLE, MEDIA_UNAVAILABLE} from './types';
 import type {MediaPlayerControls} from './types';
-import {reportUnknownProps} from '../../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../../platform/src/warnings';
 
 /** The platform's audio object in this subtree, or null (platform off, no media package, or its module is not linked). */
 export function useNativeAudio(): AstryxAudioApi | null {

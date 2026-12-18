@@ -43,7 +43,7 @@ import type {
 } from './types';
 import {native} from '../native';
 import type {NativePickedFile, Spec} from '../specs/NativeAstryxFilePicker';
-import {reportUnknownProps} from '../unknownProps';
+import {reportUnknownProps} from '../warnings';
 
 export const FILE_PICKER_ENGINE_NAME = 'Astryx platform';
 

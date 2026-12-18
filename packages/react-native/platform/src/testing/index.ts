@@ -103,7 +103,11 @@ import {
   tokenReachWarningsForTesting,
 } from '../theme/tokenReach';
 import type {TokenReachWarning} from '../theme/tokenReach';
-import {recordedWarningsForTesting, resetWarningsForTesting} from '../warnings';
+import {
+  recordedWarningsForTesting,
+  reportUnknownProps,
+  resetWarningsForTesting,
+} from '../warnings';
 import type {RecordedWarning} from '../warnings';
 import type {Spec as ActionSheetSpec} from '../specs/NativeAstryxActionSheet';
 import type {Spec as ClipboardSpec} from '../specs/NativeAstryxClipboard';
@@ -286,7 +290,6 @@ export type {
   FrameSample,
   RecordFramesOptions,
 } from './frameRecorder';
-import {reportUnknownProps} from '../unknownProps';
 export {registeredCapabilities} from '../nativeHandles';
 export {setSystemMenuOpenForTesting} from '../menu/NativeSystemMenu';
 export {hasModuleVersion, moduleVersion} from '../modules';

@@ -26,7 +26,7 @@ import {usePlatformEnabled} from '../capabilities/context';
 import {nativeAudio, nativeVideoView} from './native';
 import {useMediaPlayer} from './useAudioPlayer';
 import type {MediaPlayerControls} from './types';
-import {reportUnknownProps} from '../../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../../platform/src/warnings';
 
 /** What a VideoView reports to its controller (library-internal wiring, not for apps). */
 export interface VideoViewBinding {

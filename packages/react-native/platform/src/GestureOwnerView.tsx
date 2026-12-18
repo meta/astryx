@@ -19,7 +19,7 @@ import {View} from 'react-native';
 import type {OwnerViewProps} from './gestureOwner/types';
 import {AstryxPlatform} from './platform';
 import NativeGestureOwnerView from './specs/AstryxGestureOwnerViewNativeComponent';
-import {reportUnknownProps} from './unknownProps';
+import {reportUnknownProps} from './warnings';
 
 export const NATIVE_COMPONENT_NAME = 'AstryxGestureOwnerView';
 

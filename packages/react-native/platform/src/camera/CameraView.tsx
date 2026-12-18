@@ -106,7 +106,7 @@ import type {
   CameraTapEvent,
   CameraZoomEvent,
 } from '../specs/camera/AstryxCameraViewNativeComponent';
-import {reportUnknownProps} from '../unknownProps';
+import {reportUnknownProps} from '../warnings';
 
 const NO_CODES: readonly CodeType[] = [];
 const NO_SIMULATED_CODES: readonly SimulatedCode[] = [];

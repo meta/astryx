@@ -9,6 +9,10 @@
  * `key` is what "once" means (the same key never warns twice in a process); the message is printed as given, so each
  * caller keeps its own wording. `/testing` reads what warned (`recordedWarnings()`) and lets a test start clean
  * (`resetWarnings()`), so a suite asserts a warning without reading the console.
+ *
+ * `reportUnknownProps(entry, value)` says, the same way, each prop or option an entry point does not take
+ * (knownProps.generated.ts holds the names each entry's types take; scripts/known-props.json names the entries). The
+ * table loads only in development: a release build folds the `__DEV__` branch away, and Metro bundles no table.
  */
 
 export interface RecordedWarning {
@@ -41,4 +45,73 @@ export function recordedWarningsForTesting(): readonly RecordedWarning[] {
 /** @internal Lets every warning say itself again (`/testing`'s `resetWarnings()`). */
 export function resetWarningsForTesting(): void {
   warned.clear();
+}
+
+/** Says `message` once per `key` in development as an error (a value the package ignores); answers whether it did now. */
+export function errorOnce(key: string, message: string): boolean {
+  if (!__DEV__ || warned.has(key)) {
+    return false;
+  }
+  warned.set(key, message);
+  console.error(message);
+  return true;
+}
+
+/**
+ * Keys every entry takes: React's own; the tag the inspector puts on a component's base props; and the screen-reader
+ * action a ContextMenu hands the child it wraps.
+ */
+const TAKEN_BY_ALL: ReadonlySet<string> = new Set([
+  'key',
+  'ref',
+  '__astryxInspect',
+  'accessibilityActions',
+  'onAccessibilityAction',
+]);
+
+type KnownProps = Readonly<Record<string, readonly string[] | null>>;
+
+const knownNames = new Map<string, ReadonlySet<string> | null>();
+
+function knownNamesOf(
+  entry: string,
+  table: KnownProps,
+): ReadonlySet<string> | null {
+  let names = knownNames.get(entry);
+  if (names === undefined) {
+    const list = table[entry];
+    names = list === undefined || list === null ? null : new Set(list);
+    knownNames.set(entry, names);
+  }
+  return names;
+}
+
+/**
+ * Says, once per entry and key in development, each key of `value` with a defined value that `entry` does not take:
+ * a name outside the entry's types (a typo, a cast, a spread) would otherwise be ignored without a word.
+ *
+ *   reportUnknownProps('DragSnapView', props);   // where the entry reads its props or options
+ */
+export function reportUnknownProps(entry: string, value: unknown): void {
+  // The table is required inside this branch, so a release build (`__DEV__` false) ships neither the check nor it.
+  if (__DEV__) {
+    if (value === null || typeof value !== 'object') {
+      return;
+    }
+    const table: KnownProps = (
+      require('./knownProps.generated') as {KNOWN_PROPS: KnownProps}
+    ).KNOWN_PROPS;
+    const names = knownNamesOf(entry, table);
+    if (names === null) {
+      return;
+    }
+    for (const [key, given] of Object.entries(value)) {
+      if (given !== undefined && !names.has(key) && !TAKEN_BY_ALL.has(key)) {
+        errorOnce(
+          `unknown-prop:${entry}:${key}`,
+          `Astryx: ${entry} takes no \`${key}\`; it is ignored.`,
+        );
+      }
+    }
+  }
 }

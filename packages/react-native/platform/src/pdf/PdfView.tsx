@@ -56,7 +56,7 @@ import type {
   PdfScaleEvent,
 } from '../specs/pdf/AstryxPdfViewNativeComponent';
 import {pdfHandles} from './handles';
-import {reportUnknownProps} from '../unknownProps';
+import {reportUnknownProps} from '../warnings';
 
 /** The view revision that answers the find commands (the spec's version history). */
 export const PDF_FIND_REVISION = 2;

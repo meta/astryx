@@ -85,9 +85,7 @@ export const KNOWN_PROPS: Readonly<Record<string, readonly string[] | null>> = {
     'hasVariableRowCount',
     'hasWeekNumbers',
     'id',
-    'isAutoFocus',
     'isHidden',
-    'isStandalone',
     'max',
     'maxRangeSpan',
     'min',
@@ -1121,7 +1119,6 @@ export const KNOWN_PROPS: Readonly<Record<string, readonly string[] | null>> = {
   useVideoPlayer: [
     'allowsBackground',
     'forwardBuffer',
-    'hasVideo',
     'isLooping',
     'isMuted',
     'maxBitrate',

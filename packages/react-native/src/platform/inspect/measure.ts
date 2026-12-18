@@ -7,7 +7,7 @@
  * result is plain data, so an overlay in another JavaScript runtime (an embedder) can draw it too.
  */
 import type {InspectHost, InspectRegistry} from './registry';
-import {reportUnknownProps} from '../../../platform/src/unknownProps';
+import {reportUnknownProps} from '../../../platform/src/warnings';
 
 /** One measured registration (window coordinates, points). */
 export interface InspectSnapshotItem {

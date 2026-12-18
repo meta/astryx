@@ -3,7 +3,7 @@
 /**
  * Writes platform/src/knownProps.generated.ts: for each entry point in scripts/known-props.json, the names its types
  * take today (every member of each type, through intersections, `extends` and mapped types; for a union, every
- * member's names). platform/src/unknownProps.ts reads the table and reports, in development, a prop or option an app
+ * member's names; less any `omit` name). `reportUnknownProps` (platform/src/warnings.ts) reads the table and reports, in development, a prop or option an app
  * passes that is not in it. An entry whose type takes any string key is `null` (nothing to check).
  *
  *   node scripts/generate-known-props.mjs           # write the table
@@ -66,6 +66,8 @@ export function knownProps(entries = readEntries()) {
       if (taken === null) anyKey = true;
       else for (const member of taken) names.add(member);
     }
+    // The entry's own signature leaves these out (one flavour's types may not have them at all).
+    for (const member of entry.omit ?? []) names.delete(member);
     table[name] = anyKey ? null : [...names].sort();
   }
   return table;
