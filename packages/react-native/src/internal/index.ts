@@ -17,7 +17,6 @@ export * from './containerInset';
 export * from './contextMenuAction';
 export * from './controlled';
 export * from './dismissedReport';
-export * from './expandedTrigger';
 export * from './formLayout';
 export * from './gradient';
 export * from './headerFrame';

@@ -86,7 +86,7 @@ const button = (props: Partial<ButtonProps> = {}) => (
 );
 
 describe('Button native presentation', () => {
-  it('a menu trigger (DropdownMenu renderTrigger, or isExpanded) draws the Astryx button, which says the state', () => {
+  it('a menu trigger given isExpanded draws the Astryx button, which says the state', () => {
     const tree = mount(
       <DropdownMenu
         id="m"
@@ -98,6 +98,8 @@ describe('Button native presentation', () => {
             label="Sort"
             presentation="native"
             onClick={t.onClick}
+            isExpanded={t.isExpanded}
+            accessibilityHint={t.accessibilityHint}
           />
         )}
       />,

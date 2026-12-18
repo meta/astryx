@@ -3,7 +3,7 @@
 /**
  * Button — a labelled action (core Button). The reference press control for the library.
  * @input label, variant, size, elevation, icon, width, isLoading, isInterruptible, isDisabled, tooltip, onClick,
- *   href, presentation, isExpanded (a menu trigger's open state; else the DropdownMenu trigger it is drawn for); id/isHidden
+ *   href, presentation, isExpanded (a menu or popover trigger's open state); id/isHidden
  * @output a Pressable with the label (and leading icon), role button (link with href), busy/disabled states
  * @position anywhere an action is offered; in a row it shrinks and truncates its label; `size` follows an
  *   owner's slot size (SizeProvider) when not given
@@ -38,7 +38,6 @@ import {useGlassSurface} from '../IconButton/internal/glass';
 import {isAndroid, MIN_TOUCH_TARGET} from '../platform/constants';
 import {warnIfNameHidesVisibleWords} from '../internal/accessibleNameOverride';
 import {ButtonFrame} from './internal/ButtonFrame';
-import {useExpandedState} from '../internal/expandedTrigger';
 import {NativeButtonFrame} from './internal/NativeButtonFrame';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {pressHandler} from '../internal/pressProps';
@@ -114,12 +113,11 @@ function ButtonBody({
   );
   // A toggle draws the Astryx button (the OS button has no pressed state), and so do glass (the OS button has none) and
   // a menu's trigger (the OS button carries no expanded state).
-  const expandedState = useExpandedState(isExpanded);
   if (
     resolvedPresentation === 'native' &&
     Native !== null &&
     isPressed === undefined &&
-    expandedState === undefined &&
+    isExpanded === undefined &&
     glass === undefined
   ) {
     return (

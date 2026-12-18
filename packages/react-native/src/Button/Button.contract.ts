@@ -15,7 +15,7 @@
 //   target (HTML link target)
 //   rel (HTML link relationship)
 // diverges from upstream:
-//   isExpanded (for a menu or popover trigger: core's Button takes the web's aria-expanded from DropdownMenu's renderTrigger props; React Native has no aria-expanded on a library control, so the state is a prop with the name renderTrigger already hands over)
+//   isExpanded (for a menu or popover trigger: core's Button takes the web's aria-expanded from DropdownMenu's renderTrigger props; React Native has no aria-expanded on a library control, so the state is a prop named as the renderTrigger argument that carries it)
 //   onPress (React Native's name for core's onClick, a full equivalent; when both are given onPress runs)
 //   icon (icon slot declared ahead of upstream, DECISIONS A1)
 //   presentation (Core's Button has no presentation; the values are core's date-input presentation vocabulary (default, native, adaptive-native))
@@ -58,7 +58,7 @@ export interface ButtonCoreProps extends AstryxSharedBaseProps {
   onClick?: () => void;
   /** When provided, renders the button as a link element (<a> or custom link component). The destination follows the shared navigation rule described on the Link `href` prop. */
   href?: string;
-  /** Says whether the menu or popover this button opens is showing (the web's aria-expanded): screen readers hear expanded or collapsed. Inside DropdownMenu's `renderTrigger` the button takes the menu's open state and the menu word as its hint by itself; give `isExpanded` for a menu or popover the app opens itself. Leave it undefined for an ordinary button. A trigger with a state always draws the Astryx button (presentation native carries no expanded state). */
+  /** Says whether the menu or popover this button opens is showing (the web's aria-expanded): screen readers hear expanded or collapsed. As a DropdownMenu `renderTrigger` control, pass the trigger's `isExpanded` and its `accessibilityHint` (the menu word); for a menu or popover the app opens itself, pass its open state. Leave it undefined for an ordinary button. A trigger with a state always draws the Astryx button (presentation native carries no expanded state). */
   isExpanded?: boolean;
   /** Called on a press: React Native's name for `onClick`, which it equals (use either). When both are given, `onPress` runs and `onClick` does not. */
   onPress?: () => void;

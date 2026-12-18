@@ -7,7 +7,7 @@ import type * as React from 'react';
 export interface DropdownMenuTriggerProps {
   /** Opens or closes the menu (give it to the control's press: IconButton/Button `onClick`, a row's `onClick`). */
   readonly onClick: () => void;
-  /** Whether the menu is open (a control with an expanded state shows and says it: IconButton/Button `isExpanded`). */
+  /** Whether the menu is open: give it to the control's expanded state (IconButton/Button `isExpanded`), so it says it. */
   readonly isExpanded: boolean;
   /** DropdownMenu `isDisabled`: draw the control disabled (onClick does nothing meanwhile). */
   readonly isDisabled: boolean;
@@ -17,8 +17,8 @@ export interface DropdownMenuTriggerProps {
     readonly disabled: boolean;
   };
   /**
-   * For a control that takes a React Native accessibility hint (a Pressable): what activating it opens (the menu word). A library control (IconButton, Button, Avatar, Token, a list row) drawn here says the
-   * open state and this hint itself.
+   * What activating the control opens (the menu word), for the control's accessibility hint: IconButton/Button
+   * `accessibilityHint`, a Pressable's `accessibilityHint`.
    */
   readonly accessibilityHint: string;
 }

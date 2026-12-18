@@ -22,7 +22,6 @@ import type {HostInstance} from 'react-native';
 import type {RNBaseProps} from '../../contract/base';
 import {useBackDismiss} from '../../Dialog/internal/backDismiss';
 import {useAccessibilityFocusReturn} from '../../internal/a11y';
-import {ExpandedTriggerProvider} from '../../internal/expandedTrigger';
 import {useOpenURL} from '../../internal/link';
 import {useStrings} from '../../i18n/strings';
 import {useSystemMenuHost} from '../../platform/systemMenu';
@@ -179,26 +178,24 @@ export function MenuButtonRoot({
             ref={triggerRef}
             collapsable={false}
             {...(base.id !== undefined ? {testID: base.id} : null)}>
-            {/* A library control drawn here (IconButton, Button, Avatar, Token, a row) says the open state and the
-                menu word itself; a plain Pressable takes accessibilityState and accessibilityHint. */}
-            <ExpandedTriggerProvider value={{isExpanded: open, hint: menuHint}}>
-              {renderTrigger({
-                onClick: () => {
-                  if (trigger.isDisabled) {
-                    return;
-                  }
-                  onClick?.();
-                  state.toggle();
-                },
-                isExpanded: open,
-                isDisabled: trigger.isDisabled,
-                accessibilityState: {
-                  expanded: open,
-                  disabled: trigger.isDisabled,
-                },
-                accessibilityHint: menuHint,
-              })}
-            </ExpandedTriggerProvider>
+            {/* The caller gives the open state and the menu word to the control it draws: IconButton and Button take
+                isExpanded and accessibilityHint; a Pressable takes accessibilityState and accessibilityHint. */}
+            {renderTrigger({
+              onClick: () => {
+                if (trigger.isDisabled) {
+                  return;
+                }
+                onClick?.();
+                state.toggle();
+              },
+              isExpanded: open,
+              isDisabled: trigger.isDisabled,
+              accessibilityState: {
+                expanded: open,
+                disabled: trigger.isDisabled,
+              },
+              accessibilityHint: menuHint,
+            })}
           </View>
         ) : (
           <MenuTrigger

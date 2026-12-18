@@ -12,10 +12,6 @@
  *   trigger and a Button of the same variant and size match. Disabled is drawn by colour; loading blocks presses.
  */
 import React from 'react';
-import {
-  joinAccessibilityValue,
-  useExpandedAccessibility,
-} from '../../internal/expandedTrigger';
 import {Text as RNText, useWindowDimensions, View} from 'react-native';
 import {Pressable} from '../../platform/Pressable';
 import type {AccessibilityActionEvent, HostInstance} from 'react-native';
@@ -139,11 +135,14 @@ export function MenuTrigger({
   );
   const [isFocused, setFocused] = React.useState(false);
   const isBlocked = isDisabled || isLoading;
-  const expanded = useExpandedAccessibility(isExpanded, strings);
-  const accessibilityValue = joinAccessibilityValue(
-    spokenValue !== undefined ? {text: spokenValue} : undefined,
-    expanded.accessibilityValue,
-  );
+  // React Native's iOS view says "expanded" and nothing while closed, so the closed state is said as the value there;
+  // Android's view says both states itself.
+  const valueWords = [
+    spokenValue,
+    !isExpanded && isIOS() ? strings.collapsed : undefined,
+  ].filter(words => words !== undefined && words !== '');
+  const accessibilityValue =
+    valueWords.length > 0 ? {text: valueWords.join(', ')} : undefined;
   const ink = isDisabled
     ? s.disabledWords.color
     : glass !== undefined
@@ -243,7 +242,7 @@ export function MenuTrigger({
       accessibilityState={{
         disabled: isBlocked,
         busy: isLoading,
-        ...expanded.accessibilityState,
+        expanded: isExpanded,
       }}
       {...(accessibilityValue !== undefined ? {accessibilityValue} : null)}
       {...(largeContentTitle !== undefined

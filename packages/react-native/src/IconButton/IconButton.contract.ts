@@ -12,7 +12,7 @@
 //   target (HTML link target)
 //   rel (HTML link relationship)
 // diverges from upstream:
-//   isExpanded (for a menu or popover trigger: core's IconButton takes the web's aria-expanded from DropdownMenu's renderTrigger props; React Native has no aria-expanded on a library control, so the state is a prop with the name renderTrigger already hands over)
+//   isExpanded (for a menu or popover trigger: core's IconButton takes the web's aria-expanded from DropdownMenu's renderTrigger props; React Native has no aria-expanded on a library control, so the state is a prop named as the renderTrigger argument that carries it)
 //   onPress (React Native's name for core's onClick, a full equivalent; when both are given onPress runs)
 //   icon (icon slot declared ahead of upstream, DECISIONS A1; it also takes a React element (core types it ReactNode: an Astryx Icon element or an SVG component))
 //   size (library value `xl`: core's sizes stop at lg (an element-size square with a md glyph); media transport rows need a larger square and glyph)
@@ -64,7 +64,7 @@ export interface IconButtonCoreProps extends AstryxSharedBaseProps {
   width?: 'content' | 'fill';
   /** When provided, renders the button as a link element (<a> or custom link component). A disabled IconButton still renders a <button>. */
   href?: string;
-  /** Says whether the menu or popover this button opens is showing (the web's aria-expanded): screen readers hear expanded or collapsed. Inside DropdownMenu's `renderTrigger` the button takes the menu's open state and the menu word as its hint by itself; give `isExpanded` for a menu or popover the app opens itself. Leave it undefined for an ordinary button. */
+  /** Says whether the menu or popover this button opens is showing (the web's aria-expanded): screen readers hear expanded or collapsed. As a DropdownMenu `renderTrigger` control, pass the trigger's `isExpanded` and its `accessibilityHint` (the menu word); for a menu or popover the app opens itself, pass its open state. Leave it undefined for an ordinary button. */
   isExpanded?: boolean;
   /** Called on a press: React Native's name for `onClick`, which it equals (use either). When both are given, `onPress` runs and `onClick` does not. */
   onPress?: () => void;

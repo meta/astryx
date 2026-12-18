@@ -55,10 +55,6 @@ import {
 import {isAcceptedHref} from '../../internal/href';
 import {useOpenURL} from '../../internal/link';
 import {IconFrameContext} from '../../internal/iconFrame';
-import {
-  joinAccessibilityValue,
-  useExpandedAccessibility,
-} from '../../internal/expandedTrigger';
 import {toggleButtonAccessibility} from '../../internal/platformRoles';
 import {SlotSizeContext} from '../../internal/size';
 import {
@@ -70,6 +66,7 @@ import {useStrings} from '../../i18n/strings';
 import type {IconName} from '../../icons/registry';
 import {useHaptics} from '../../platform/haptics';
 import {useHitSlop} from '../../platform/hitTarget';
+import {isIOS} from '../../platform/constants';
 import {usePressFeedback} from '../../platform/usePressFeedback';
 import {cornerRadiiOf} from '../../platform/useRowPressFeedback';
 import {AnimatedPressable} from '../../platform/Pressable';
@@ -164,8 +161,7 @@ export interface ButtonFrameProps extends SharedProps {
   /** The accessibility hint, in place of the tooltip-derived one (IconButton `hint`, `accessibilityHint`). */
   hint?: string;
   /**
-   * Whether the menu or popover the button opens is showing (`isExpanded`); undefined takes the open state of the
-   * DropdownMenu whose custom trigger it is, else says none.
+   * Whether the menu or popover the button opens is showing (`isExpanded`); undefined says no expanded state.
    */
   isExpanded?: boolean;
   /** The spoken name, in place of the composed one (`accessibilityLabel`: internal/accessibleNameOverride). */
@@ -237,12 +233,8 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
   });
   // Inside a catalog Tooltip the wrapper's words are the hint (unless the button has its own tooltip).
   const wrappedHint = useWrappedTooltipHint();
-  // A menu's trigger: the expanded state, and the menu word as the hint when nothing else gives one.
-  const expanded = useExpandedAccessibility(isExpanded, strings);
   const hint =
-    ownHint ??
-    pressHint(tooltipTrigger.accessibilityHint, wrappedHint, label) ??
-    expanded.hint;
+    ownHint ?? pressHint(tooltipTrigger.accessibilityHint, wrappedHint, label);
   useAnnounceOnChange(isLoading ? strings.loading : undefined);
   const [isFocused, setFocused] = React.useState(false);
   // Theme component overrides (DECISIONS I13): after the component's own styles, before the caller's. An icon-only square keeps
@@ -357,10 +349,18 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
     toggle === undefined
       ? null
       : toggleButtonAccessibility({strings: strings, isPressed: isPressed});
-  const accessibilityValue = joinAccessibilityValue(
-    toggleA11y?.accessibilityValue,
-    expanded.accessibilityValue,
-  );
+  // A menu or popover trigger (`isExpanded`): React Native's iOS view says "expanded" and nothing while closed, so the
+  // closed state is said as the value there; Android's view says both states itself.
+  const collapsedValue =
+    isExpanded === false && isIOS() ? strings.collapsed : undefined;
+  const accessibilityValue =
+    collapsedValue === undefined
+      ? toggleA11y?.accessibilityValue
+      : {
+          text: [toggleA11y?.accessibilityValue?.text, collapsedValue]
+            .filter(words => words !== undefined && words !== '')
+            .join(', '),
+        };
 
   const wordsColor =
     surface !== undefined
@@ -428,7 +428,7 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
         : null)}
       accessibilityState={{
         ...toggleA11y?.accessibilityState,
-        ...expanded.accessibilityState,
+        ...(isExpanded !== undefined ? {expanded: isExpanded} : null),
         disabled: isBlocked,
         busy: isLoading,
       }}

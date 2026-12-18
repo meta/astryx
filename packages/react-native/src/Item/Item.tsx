@@ -65,10 +65,6 @@ import {baseTargetProps} from '../internal/base';
 import {useOpenURL} from '../internal/link';
 import {SurroundingText} from '../internal/surroundingText';
 import {useStrings} from '../i18n/strings';
-import {
-  joinAccessibilityValue,
-  useExpandedAccessibility,
-} from '../internal/expandedTrigger';
 import {useContextMenuAccessibilityActions} from '../internal/contextMenuAction';
 import {isAcceptedHref} from '../internal/href';
 import {ItemLineMarkContext} from '../internal/itemLineMark';
@@ -812,12 +808,6 @@ function PressableItem({
   const feedback = useRowPressFeedback({isDisabled});
   const corners = useCornerRadii([...frame, baseProps.style]);
   const [isFocused, setFocused] = React.useState(false);
-  // As a DropdownMenu's custom trigger the row says the menu's open state and the menu word as its hint.
-  const expanded = useExpandedAccessibility(undefined, strings);
-  const accessibilityValue = joinAccessibilityValue(
-    stateLabel !== undefined ? {text: stateLabel} : undefined,
-    expanded.accessibilityValue,
-  );
   const swipeAccessibility = swipe?.accessibility ?? null;
   const hold = onLongPress
     ? () => {
@@ -887,21 +877,16 @@ function PressableItem({
       accessible
       accessibilityRole={role}
       accessibilityLabel={label}
-      accessibilityState={{
-        selected: isSelected,
-        disabled: isDisabled,
-        ...expanded.accessibilityState,
-      }}
-      {...(accessibilityValue !== undefined ? {accessibilityValue} : null)}
-      {...(expanded.hint !== undefined
-        ? {accessibilityHint: expanded.hint}
+      accessibilityState={{selected: isSelected, disabled: isDisabled}}
+      {...(stateLabel !== undefined
+        ? {accessibilityValue: {text: stateLabel}}
         : null)}
       {...actions}
       style={[...frame, isFocused && s.focusRing, baseProps.style]}>
       {state => (
         <>
           {isDisabled ? null : feedback.layer(state, corners)}
-          {menuActions.provider(expanded.hide(children))}
+          {menuActions.provider(children)}
         </>
       )}
     </Pressable>

@@ -1,26 +1,23 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * A menu trigger says whether its menu is open (web: aria-expanded with aria-haspopup="menu"). Each library control drawn
- * as DropdownMenu's custom trigger (renderTrigger), MoreMenu's and DropdownMenu's own trigger, and a control given
- * `isExpanded`, flip `accessibilityState.expanded` as the menu opens and closes, give the menu word as the hint, and on
- * iOS say "collapsed" while closed (React Native's iOS view says only "expanded"). View-tree facts only: what VoiceOver and
- * TalkBack read is checked on a simulator and an emulator.
+ * A menu trigger says whether its menu is open (web: aria-expanded with aria-haspopup="menu"). DropdownMenu's
+ * `renderTrigger` hands the open state and the menu word to the control it draws; IconButton and Button say them when
+ * given `isExpanded` and `accessibilityHint`. MoreMenu's and DropdownMenu's own trigger say them by themselves. On iOS a
+ * closed trigger says "collapsed" (React Native's iOS view says only "expanded"). View-tree facts only: what VoiceOver
+ * and TalkBack read is checked on a simulator and an emulator.
  */
 import React from 'react';
-import {Platform} from 'react-native';
+import {Platform, View} from 'react-native';
 import {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {renderWithTheme} from '../../test/render';
 import {findByTestID, press, queryByTestID} from '../../test/tree';
-import {Avatar} from '../Avatar/Avatar';
 import {Button} from '../Button/Button';
 import {IconButton} from '../IconButton/IconButton';
-import {List} from '../List/List';
-import {ListItem} from '../List/ListItem';
 import {MoreMenu} from '../MoreMenu/MoreMenu';
-import {Token} from '../Token/Token';
 import {DropdownMenu} from './DropdownMenu';
+import type {DropdownMenuTriggerProps} from './triggerRenderer';
 
 const mounted: ReactTestRenderer[] = [];
 const originalOS = Platform.OS;
@@ -68,47 +65,37 @@ function spoken(node: ReactTestInstance): Spoken {
 
 const ITEMS = [{label: 'Post'}, {label: 'Photo'}];
 
-/** Each library control a custom trigger draws, by name; `press` opens or closes the menu through it. */
+/** The library controls that take the trigger's state, by name; `press` opens or closes the menu through them. */
 const CONTROLS: ReadonlyArray<{
   component: string;
   name: string;
-  draw: (onClick: () => void) => React.ReactElement;
+  draw: (t: DropdownMenuTriggerProps) => React.ReactElement;
 }> = [
   {
     component: 'IconButton',
     name: 'Create',
-    draw: onClick => (
+    draw: t => (
       <IconButton
         label="Create"
         icon="plus"
         variant="ghost"
         surface="glass"
-        onClick={onClick}
+        onClick={t.onClick}
+        isExpanded={t.isExpanded}
+        accessibilityHint={t.accessibilityHint}
       />
     ),
   },
   {
     component: 'Button',
     name: 'Sort',
-    draw: onClick => <Button label="Sort" onClick={onClick} />,
-  },
-  {
-    component: 'Avatar',
-    name: 'Jane Doe',
-    draw: onClick => <Avatar name="Jane Doe" onClick={onClick} />,
-  },
-  {
-    component: 'Token',
-    name: 'Design',
-    draw: onClick => <Token label="Design" onClick={onClick} />,
-  },
-  {
-    component: 'ListItem',
-    name: 'Account',
-    draw: onClick => (
-      <List>
-        <ListItem label="Account" onClick={onClick} />
-      </List>
+    draw: t => (
+      <Button
+        label="Sort"
+        onClick={t.onClick}
+        isExpanded={t.isExpanded}
+        accessibilityHint={t.accessibilityHint}
+      />
     ),
   },
 ];
@@ -118,14 +105,14 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
   const collapsedWords = os === 'ios' ? 'collapsed' : undefined;
 
   it.each(CONTROLS)(
-    '$component inside a DropdownMenu renderTrigger says the open state and the menu word',
+    '$component given the trigger state says it and flips with the menu',
     ({name, draw}) => {
       const tree = mount(
         <DropdownMenu
           id="m"
           presentation="popover"
           items={ITEMS}
-          renderTrigger={trigger => draw(trigger.onClick)}
+          renderTrigger={draw}
         />,
       );
       expect(spoken(control(tree.root, name))).toEqual({
@@ -146,7 +133,96 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
     },
   );
 
-  it('MoreMenu and DropdownMenu triggers flip the state and give the menu word', () => {
+  it('the render-prop arguments carry isExpanded, accessibilityState and the menu word, and follow the menu', () => {
+    const seen: Array<
+      Pick<
+        DropdownMenuTriggerProps,
+        'isExpanded' | 'accessibilityState' | 'accessibilityHint'
+      >
+    > = [];
+    const tree = mount(
+      <DropdownMenu
+        id="p"
+        presentation="popover"
+        items={ITEMS}
+        renderTrigger={t => {
+          seen.push({
+            isExpanded: t.isExpanded,
+            accessibilityState: t.accessibilityState,
+            accessibilityHint: t.accessibilityHint,
+          });
+          return <IconButton label="Go" icon="plus" onClick={t.onClick} />;
+        }}
+      />,
+    );
+    expect(seen[seen.length - 1]).toEqual({
+      isExpanded: false,
+      accessibilityState: {expanded: false, disabled: false},
+      accessibilityHint: 'Menu',
+    });
+    press(control(tree.root, 'Go'));
+    expect(seen[seen.length - 1]).toEqual({
+      isExpanded: true,
+      accessibilityState: {expanded: true, disabled: false},
+      accessibilityHint: 'Menu',
+    });
+  });
+
+  it('two controls in one trigger: only the one given the state says it', () => {
+    const tree = mount(
+      <DropdownMenu
+        id="two"
+        presentation="popover"
+        items={ITEMS}
+        renderTrigger={t => (
+          <View style={{flexDirection: 'row'}}>
+            <IconButton
+              label="Create"
+              icon="plus"
+              onClick={t.onClick}
+              isExpanded={t.isExpanded}
+              accessibilityHint={t.accessibilityHint}
+            />
+            <IconButton label="Info" icon="info" onClick={() => {}} />
+          </View>
+        )}
+      />,
+    );
+    const info = () => spoken(control(tree.root, 'Info'));
+    expect(spoken(control(tree.root, 'Create')).expanded).toBe(false);
+    expect(info()).toEqual({
+      expanded: undefined,
+      value: undefined,
+      hint: undefined,
+    });
+    press(control(tree.root, 'Create'));
+    expect(spoken(control(tree.root, 'Create')).expanded).toBe(true);
+    expect(info()).toEqual({
+      expanded: undefined,
+      value: undefined,
+      hint: undefined,
+    });
+  });
+
+  it('a control not given the state says none, as before', () => {
+    const tree = mount(
+      <DropdownMenu
+        id="plain"
+        presentation="popover"
+        items={ITEMS}
+        renderTrigger={t => (
+          <IconButton label="Plain" icon="plus" onClick={t.onClick} />
+        )}
+      />,
+    );
+    expect(spoken(control(tree.root, 'Plain'))).toEqual({
+      expanded: undefined,
+      value: undefined,
+      hint: undefined,
+    });
+  });
+
+  it('MoreMenu and DropdownMenu triggers flip the state and give the menu word by themselves', () => {
     const tree = mount(
       <>
         <MoreMenu id="more" presentation="popover" items={ITEMS} />
@@ -175,30 +251,6 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
     }
   });
 
-  it('a caller hint wins over the menu word', () => {
-    const tree = mount(
-      <>
-        <DropdownMenu
-          id="a"
-          presentation="popover"
-          items={ITEMS}
-          renderTrigger={t => (
-            <IconButton
-              label="Source"
-              icon="photo"
-              accessibilityHint="Chooses the library"
-              onClick={t.onClick}
-            />
-          )}
-        />
-      </>,
-    );
-    expect(spoken(control(tree.root, 'Source')).hint).toBe(
-      'Chooses the library',
-    );
-    expect(spoken(control(tree.root, 'Source')).expanded).toBe(false);
-  });
-
   it('isExpanded says the state of a menu the app opens itself; undefined says none', () => {
     const tree = mount(
       <>
@@ -223,7 +275,10 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
       value: collapsedWords,
       hint: undefined,
     });
-    expect(spoken(control(tree.root, 'Shut')).expanded).toBe(false);
+    expect(spoken(control(tree.root, 'Shut'))).toMatchObject({
+      expanded: false,
+      value: collapsedWords,
+    });
     expect(spoken(control(tree.root, 'Plain'))).toEqual({
       expanded: undefined,
       value: undefined,
@@ -231,45 +286,30 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
     });
   });
 
-  it('only the trigger says the state: a control inside a trigger row does not', () => {
+  it('a toggle with a state keeps its pressed words and adds the closed state on iOS', () => {
     const tree = mount(
-      <DropdownMenu
-        id="r"
-        presentation="popover"
-        items={ITEMS}
-        renderTrigger={t => (
-          <List>
-            <ListItem
-              label="Account"
-              onClick={t.onClick}
-              endContent={
-                <IconButton label="Info" icon="info" onClick={() => {}} />
-              }
-            />
-          </List>
-        )}
-      />,
+      <>
+        <IconButton
+          label="Like"
+          icon="heart"
+          isPressed={false}
+          isExpanded={false}
+          onClick={() => {}}
+        />
+        <IconButton
+          label="Save"
+          icon="heart"
+          isPressed={false}
+          onClick={() => {}}
+        />
+      </>,
     );
-    expect(spoken(control(tree.root, 'Account')).expanded).toBe(false);
-    expect(spoken(control(tree.root, 'Info')).expanded).toBeUndefined();
-  });
-
-  it('renderTrigger hands a plain Pressable the menu word with the state', () => {
-    const seen: Array<{hint: string; expanded: boolean}> = [];
-    mount(
-      <DropdownMenu
-        id="p"
-        presentation="popover"
-        items={ITEMS}
-        renderTrigger={t => {
-          seen.push({
-            hint: t.accessibilityHint,
-            expanded: t.accessibilityState.expanded,
-          });
-          return <IconButton label="Go" icon="plus" onClick={t.onClick} />;
-        }}
-      />,
+    const toggleWords = spoken(control(tree.root, 'Save')).value;
+    const words = spoken(control(tree.root, 'Like')).value;
+    expect(words).toBe(
+      os === 'ios'
+        ? [toggleWords, 'collapsed'].filter(Boolean).join(', ')
+        : toggleWords,
     );
-    expect(seen[0]).toEqual({hint: 'Menu', expanded: false});
   });
 });

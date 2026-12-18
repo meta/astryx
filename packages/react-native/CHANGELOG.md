@@ -2,15 +2,16 @@
 
 ## Unreleased
 
-- **Menu triggers say whether their menu is open.** A library control drawn as a DropdownMenu's custom trigger
-  (`renderTrigger`: IconButton, Button, Avatar, Token or a list row) now takes the menu's open state and says it with no
-  prop: `accessibilityState.expanded` flips as the menu opens and closes (TalkBack reads expanded or collapsed; on iOS
-  VoiceOver hears "collapsed" while closed, which React Native's view does not say), and the hint is the menu word when
-  the control has no hint of its own (web: `aria-haspopup="menu"` with `aria-expanded`). MoreMenu's and DropdownMenu's
-  own trigger now give the same hint (before, only the title look did). New `isExpanded` on IconButton and Button says
-  the state of a menu or popover the app opens itself; a Button with a state draws the Astryx button even with
-  `presentation="native"` (the OS button carries no expanded state). `renderTrigger` also hands `accessibilityHint` (the
-  menu word) for a plain Pressable.
+- **Menu triggers say whether their menu is open.** IconButton and Button take a new `isExpanded`: whether the menu
+  or popover the control opens is showing. With it, `accessibilityState.expanded` follows the state (TalkBack reads
+  expanded or collapsed; on iOS VoiceOver also hears "collapsed" while closed, which React Native's view does not say),
+  and a Button with a state draws the Astryx button even with `presentation="native"` (the OS button carries no expanded
+  state). DropdownMenu's `renderTrigger` now also hands `accessibilityHint` (the menu word) beside `isExpanded`; pass
+  both to the control the trigger draws (web: `aria-haspopup="menu"` with `aria-expanded`):
+  `renderTrigger={t => <IconButton … onClick={t.onClick} isExpanded={t.isExpanded} accessibilityHint={t.accessibilityHint} />}`.
+  MoreMenu's and DropdownMenu's own trigger say the state and now give the menu word as the hint (before, only the title
+  look did). Gap: Avatar, Token and list rows take no expanded state, so as a custom trigger they do not say whether the
+  menu is open.
 - **Breaking: linking capabilities changes no build setting.** `astryx_capabilities` in the Podfile (which the config
   plugin and the shell write) adds the listed capabilities' native code and nothing else:
   - The package no longer compiles JavaScript ahead of time with Static Hermes or replaces React Native's Release
