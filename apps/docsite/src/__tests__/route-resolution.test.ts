@@ -512,7 +512,16 @@ describe('route resolution', () => {
     const redAndGreen = 'Use red and green when the chart shows the sign';
     expect(JSON.stringify(divergingColors)).not.toContain(redAndGreen);
     expect(pages).not.toContain(redAndGreen);
-    expect(pages).toContain('--color-data-shamrock-5');
+    // Both token tables stay in the Diverging section of the Tokens tab.
+    const divergingTokens = JSON.stringify(
+      pageBySlug
+        .get('visualization-chart-styling')
+        ?.sections.find(section => section.id === 'tokens-diverging'),
+    );
+    expect(divergingTokens).not.toContain(redAndGreen);
+    for (const stop of ['--color-data-blue-5', '--color-data-shamrock-5']) {
+      expect(divergingTokens, stop).toContain(stop);
+    }
   });
 
   it('serves the live Chart types examples as Code tab source', () => {
