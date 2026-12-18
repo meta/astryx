@@ -31,6 +31,7 @@ import {mockPlatform} from '../../platform/src/testing';
 import {
   recordedWarningsForTesting,
   reportUnknownProps,
+  reportUnknownPropsHandedOn,
   resetWarningsForTesting,
 } from '../../platform/src/warnings';
 import {NativeWebView} from '../../platform/src/web/NativeWebView';
@@ -248,7 +249,7 @@ function calledEntries(): Set<string> {
       ) {
         const text = fs.readFileSync(file, 'utf8');
         for (const call of text.matchAll(
-          /reportUnknownProps\(([^;]*?),\s*[\w.]+,?\s*\)/g,
+          /reportUnknownProps(?:HandedOn)?\(([^;]*?),\s*[\w.]+,?\s*\)/g,
         )) {
           // A literal compared with `===` picks the entry; it is not one.
           const argument = call[1]!.replace(/===\s*'[^']*'/g, '');
@@ -359,7 +360,11 @@ test('mockPlatform throws on a key it has no module for, and says nothing is ign
 
 test('a value handed on to another entry reports once, under the entry the app called', async () => {
   const session = {isEphemeral: true, notAProp: true};
-  reportUnknownProps('WebView session', session);
+  reportUnknownPropsHandedOn(
+    'WebView session',
+    'NativeWebView session',
+    session,
+  );
   reportUnknownProps('NativeWebView session', session);
   let picker!: ReturnType<typeof useFilePicker>;
   let tree: renderer.ReactTestRenderer | undefined;
@@ -375,6 +380,36 @@ test('a value handed on to another entry reports once, under the entry the app c
   expect(error.mock.calls.map(call => String(call[0]))).toEqual([
     'Astryx: WebView session takes no `notAProp`; it is ignored.',
     'Astryx: useFilePicker().pick takes no `notAProp`; it is ignored.',
+  ]);
+});
+
+test('one value passed to two unrelated entries reports at each, and again after resetWarnings()', () => {
+  const options = {isLooping: true, hasVideo: false, notAProp: true};
+  reportUnknownProps('useAudioPlayer', options);
+  reportUnknownProps('useVideoPlayer', options);
+  resetWarningsForTesting();
+  reportUnknownProps('useAudioPlayer', options);
+  expect(error.mock.calls.map(call => String(call[0]))).toEqual([
+    'Astryx: useAudioPlayer takes no `notAProp`; it is ignored.',
+    'Astryx: useVideoPlayer takes no `hasVideo`; it is ignored.',
+    'Astryx: useVideoPlayer takes no `notAProp`; it is ignored.',
+    'Astryx: useAudioPlayer takes no `notAProp`; it is ignored.',
+  ]);
+});
+
+test('a value handed on is skipped only by the entry it is handed to', () => {
+  const request = {source: 'files', notAProp: true};
+  reportUnknownPropsHandedOn(
+    'useFilePicker().pick',
+    'AstryxFilePicker.pick',
+    request,
+  );
+  reportUnknownProps('AstryxFilePicker.pick', request);
+  reportUnknownProps('AstryxAudio.open', request);
+  expect(error.mock.calls.map(call => String(call[0]))).toEqual([
+    'Astryx: useFilePicker().pick takes no `notAProp`; it is ignored.',
+    'Astryx: AstryxAudio.open takes no `source`; it is ignored.',
+    'Astryx: AstryxAudio.open takes no `notAProp`; it is ignored.',
   ]);
 });
 

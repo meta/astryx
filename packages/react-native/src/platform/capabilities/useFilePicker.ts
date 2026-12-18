@@ -25,7 +25,7 @@ import {
 } from '../presentationSettle';
 import {useSurfaceRootTag} from '../surface';
 import {probe, usePlatformEnabled} from './context';
-import {reportUnknownProps} from '../../../platform/src/warnings';
+import {reportUnknownPropsHandedOn} from '../../../platform/src/warnings';
 
 export interface FilePicker {
   /** The platform's probe under the provider's switch and at least one source: false means FileInput draws its not-available form. */
@@ -68,8 +68,12 @@ export function useFilePicker(): FilePicker {
           request.rootTag === undefined && rootTag !== undefined
             ? {...request, rootTag}
             : request;
-        // Checked here, under the name the app called: the picker skips a request this hook checked.
-        reportUnknownProps('useFilePicker().pick', sent);
+        // Checked here, under the name the app called; the picker skips the request this hook hands it.
+        reportUnknownPropsHandedOn(
+          'useFilePicker().pick',
+          'AstryxFilePicker.pick',
+          sent,
+        );
         // Only the platform being off is answered here (as if the module were absent); the object answers for itself
         // otherwise (`no-module`, `unsupported-source`, …).
         if (!isPlatformEnabled) {
