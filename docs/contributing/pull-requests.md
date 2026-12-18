@@ -252,7 +252,10 @@ in part, as it says) and lists each finding at its file and line.
   INV29).
 - **g. Records.** A change to an owner-gated path waits on `review-required`
   until a spec owner approves its spec content, with `/approve-spec <sha>` or an
-  approving review. Base merges, rebases, and commits to other paths keep that
+  approving review. An engineering owner may approve their own pull request
+  with `/approve-spec`
+  ([`architecture:knowledge-contracts`](../architecture/knowledge-contracts.md#dec-27--an-engineering-owners-own-approval-settles-their-spec)
+  DEC-27). Base merges, rebases, and commits to other paths keep that
   approval. A later change to the approved spec text resets it
   ([`architecture:knowledge-contracts`](../architecture/knowledge-contracts.md#dec-14--one-owner-approval-binds-a-pull-requests-spec-content)
   DEC-14). The description also reports `## Writing rubric results`
