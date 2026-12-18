@@ -149,12 +149,48 @@ static uint32_t RGBA(UIColor *color, UITraitCollection *traits)
   // Cleared (a theme that asks for the system's field): UIKit's own colours again.
   AstryxStackScreenHostSetHeaderSearchBarOptions(screen, SearchOptions(AstryxSeamColorUnset(), AstryxSeamColorUnset(), AstryxSeamColorUnset(), AstryxSeamColorUnset()));
   [screen didUpdateProps];
-  XCTAssertNotEqual(RGBA(textField.backgroundColor, textField.traitCollection), field, @"the field's own fill is back");
+  XCTAssertNotEqual(RGBA(textField.backgroundColor, textField.traitCollection), field, @"the field's own fill is back (UIKit's, or none: UIKit draws its capsule)");
   XCTAssertNotEqual(RGBA(bar.tintColor, textField.traitCollection), tint, @"the bar's own tint is back");
   XCTAssertNotEqual(RGBA(textField.textColor, textField.traitCollection), text, @"the field's own text colour is back");
   placeholderColor = [textField.attributedPlaceholder attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL];
   XCTAssertNotEqual(RGBA(placeholderColor, textField.traitCollection), placeholder, @"the field's own placeholder colour is back");
   XCTAssertEqualObjects(textField.attributedPlaceholder.string, @"Search components");
+  [host tearDown];
+}
+
+/** Colours without a fill (the theme's fill would not show on its page): UIKit's own fill stays on the field. */
+- (void)testColoursWithoutAFillLeaveUIKitsFill
+{
+  AstryxStackHostSurfaceView *host = [[AstryxStackHostSurfaceView alloc] initWithFrame:_root.view.bounds];
+  AstryxStackHostHostSetNavigatorKey(host, @"search");
+  AstryxStackHostHostSetColorScheme(host, AstryxStackHostSeamColorSchemeLight);
+  [host didUpdateProps];
+  [_root.view addSubview:host];
+  AstryxStackScreenSurfaceView *screen = [[AstryxStackScreenSurfaceView alloc] initWithFrame:CGRectZero];
+  [screen addSubview:[UIView new]];
+  AstryxStackScreenHostSetRouteKey(screen, @"home");
+  AstryxStackScreenHostSetTitle(screen, @"Components");
+  AstryxStackScreenHostSetHeaderSearchBarOptions(screen, SearchOptions(AstryxSeamColorUnset(), AstryxSeamColorUnset(), AstryxSeamColorUnset(), AstryxSeamColorUnset()));
+  [screen didUpdateProps];
+  [host insertScreen:screen atIndex:0];
+  [host contentDidChange];
+  UISearchController *search = screen.controller.navigationItem.searchController;
+  XCTAssertNotNil(search);
+  UISearchTextField *textField = search.searchBar.searchTextField;
+  XCTAssertTrue([self spinUntil:^BOOL { return search.searchBar.window != nil; } timeout:3]);
+  [screen.controller.view setNeedsLayout];
+  [screen.controller.view layoutIfNeeded];
+  UIColor *own = textField.backgroundColor;
+  UITraitCollection *traits = textField.traitCollection;
+  const uint32_t placeholder = 0x474747FF;
+  AstryxStackScreenHostSetHeaderSearchBarOptions(
+      screen, SearchOptions(AstryxSeamColorMake(0x000000FF), AstryxSeamColorMake(placeholder), AstryxSeamColorMake(0x1B1B1BFF), AstryxSeamColorUnset()));
+  [screen didUpdateProps];
+  [screen.controller.view setNeedsLayout];
+  [screen.controller.view layoutIfNeeded];
+  XCTAssertEqual(RGBA(textField.backgroundColor, traits), RGBA(own, traits), @"UIKit's own fill is left as it is");
+  UIColor *placeholderColor = [textField.attributedPlaceholder attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL];
+  XCTAssertEqual(RGBA(placeholderColor, traits), placeholder, @"the other colours still apply");
   [host tearDown];
 }
 
