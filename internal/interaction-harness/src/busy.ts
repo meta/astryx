@@ -583,13 +583,15 @@ function readControlClock(control: readonly TrackedFrame[]): {
  * control's 800 ms cycle and also the leg in it, so a late stamp can move the
  * reading to the other leg. Where a frame shows both controls, each one picks
  * the other's leg (`phaseOnLeg`) and the stamp picks only the cycle, so there
- * a stamp less than 400 ms late moves no reading. A stamp 400 ms late or more
- * picks the next cycle, and its frame reads a whole cycle late, except on the
- * first frame after a capture gap of 400 ms or more. Its neighbours date that
- * frame (`placeAfterCaptureGaps`): it takes the one cycle that puts it between
- * them. It gets no time when more than one cycle does, and keeps its stamp's
- * cycle when no dated frame follows it. A frame stamped 400 ms late or more
- * that does not follow such a gap still reads a whole cycle late. Each control
+ * a stamp less than 400 ms late moves no reading. There, a stamp 400 ms late
+ * or more picks a later cycle, and its frame reads whole cycles late: one
+ * cycle up to 1,199 ms, and one more for each further 800 ms. The frames of
+ * the burst right after a capture gap of 400 ms or more are the exception:
+ * their neighbours date them (`placeAfterCaptureGaps`). Each takes the one
+ * cycle that puts it between the time before it and the first frame after
+ * the burst. It gets no time when more than one cycle does, and a burst with
+ * no dated frame after it keeps its stamps' cycles. A frame stamped 400 ms
+ * late or more outside such a burst still reads whole cycles late. Each control
  * counts from its start (`controlStarts`), or else from the origin that most
  * of its frames' stamps agree with (`controlClock`). A frame with no reading
  * has no time here.
