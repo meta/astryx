@@ -17,7 +17,7 @@ import type {ColorValue, ViewProps} from 'react-native';
 import {useNativeAppearance, type ColorScheme} from '../appearance';
 import {AstryxPlatform} from '../platform';
 import {handles} from '../nativeHandles';
-import {reportUnsupportedNames} from '../unsupportedNames';
+import {reportUnknownProps} from '../unknownProps';
 
 export const MATERIAL_VIEW_NAME = 'AstryxMaterialView';
 
@@ -62,7 +62,7 @@ function supportsVariant(_variant: MaterialVariant): boolean {
  * caller paints its own translucent fill there (`isMaterialViewAvailable()` says which).
  */
 export function MaterialView(props: MaterialViewProps): React.JSX.Element {
-  reportUnsupportedNames('MaterialViewProps', props);
+  reportUnknownProps('MaterialView', props);
   const {
     tint,
     variant = 'glass',

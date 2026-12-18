@@ -35,7 +35,7 @@ import type {NativeProps as WebViewHostProps} from '../specs/web/AstryxWebViewNa
 
 export type {NativeWebViewCommands} from './handles';
 import type {NativeWebViewCommands} from './handles';
-import {reportUnsupportedNames} from '../unsupportedNames';
+import {reportUnknownProps} from '../unknownProps';
 
 const REASONS: readonly WebContentErrorReason[] = [
   'offline',
@@ -249,8 +249,6 @@ export function createNativeWebView(
   function NativeWebViewHost(
     props: NativeWebViewProps,
   ): React.JSX.Element | null {
-    reportUnsupportedNames('NativeWebViewProps', props);
-    reportUnsupportedNames('WebSessionOptions', props.session);
     const {
       source,
       allowedOrigins = NO_ORIGINS,
@@ -523,10 +521,9 @@ export function NativeWebView(
         ? null
         : createNativeWebView(Host, webHandles().WebViewCommands ?? null);
   }
-  // Before the absent check, so a dropped prop reports where the view draws its fallback too (once per name: the host
-  // reports again for callers of createNativeWebView).
-  reportUnsupportedNames('NativeWebViewProps', props);
-  reportUnsupportedNames('WebSessionOptions', props.session);
+  // Before the absent check, so an unknown prop reports where the view draws its fallback too.
+  reportUnknownProps('NativeWebView', props);
+  reportUnknownProps('NativeWebView session', props.session);
   const Component = ready;
   const isAbsent = Component === null || !isNativeWebViewAvailable();
   useReportNoNativeView(isAbsent, props.onError, 'web view', NO_URL, 'web');

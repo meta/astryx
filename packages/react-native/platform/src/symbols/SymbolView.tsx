@@ -14,7 +14,7 @@ import type {ColorValue, StyleProp, ViewProps, ViewStyle} from 'react-native';
 import {AstryxPlatform} from '../platform';
 import {handles} from '../nativeHandles';
 import {useReportNoNativeView, type AbsentViewProps} from '../absentView';
-import {reportUnsupportedNames} from '../unsupportedNames';
+import {reportUnknownProps} from '../unknownProps';
 
 export const SYMBOL_VIEW_NAME = 'AstryxSymbolView';
 
@@ -93,7 +93,7 @@ export function iosMajorVersion(): number {
  * default) and reports `onError({reason: 'no-native-view'})` once (the absent-view contract, src/result.ts).
  */
 export function SymbolView(props: SymbolViewProps): React.JSX.Element | null {
-  reportUnsupportedNames('SymbolViewProps', props);
+  reportUnknownProps('SymbolView', props);
   const {
     symbolName,
     size,

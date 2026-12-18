@@ -63,7 +63,7 @@ import {TOAST_CONTRACT, type ToastCoreProps} from './Toast.contract';
 import {TOAST_SWIPE, useToastStyles} from './Toast.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {inspectRefFor} from '../platform/inspect/registry';
-import {reportUnsupportedNames} from '../../platform/src/unsupportedNames';
+import {reportUnknownProps} from '../../platform/src/unknownProps';
 
 export type ToastProps = ToastCoreProps & RNBaseProps;
 
@@ -101,7 +101,7 @@ export function Toast({
     ...(isHidden !== undefined ? {isHidden} : null),
   };
   useInspectable('Toast', inspectBase);
-  reportUnsupportedNames('ToastCoreProps', unread);
+  reportUnknownProps('Toast', unread);
   const styles = useToastStyles();
   const a = useAstryx();
   const strings = useStrings();

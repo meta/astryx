@@ -36,7 +36,7 @@ import type {
   IconSourcePreference,
   SurfaceMaterial,
 } from './types';
-import {reportUnsupportedNames} from '../../../platform/src/unsupportedNames';
+import {reportUnknownProps} from '../../../platform/src/unknownProps';
 
 export interface CapabilitiesState {
   /** `false`: every component takes its JavaScript fallback; the platform's objects are not called. */
@@ -100,7 +100,7 @@ export function resetCapabilitiesWarning(): void {
 export function AstryxCapabilitiesProvider(
   props: AstryxCapabilitiesProviderProps,
 ): React.JSX.Element {
-  reportUnsupportedNames('AstryxCapabilitiesProviderProps', props);
+  reportUnknownProps('AstryxCapabilitiesProvider', props);
   const {
     isPlatformEnabled,
     isHapticsEnabled,

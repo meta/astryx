@@ -2,15 +2,15 @@
 
 ## Unreleased
 
-- **A dropped prop or option that an app still passes is refused loudly.** Each name in
-  `scripts/unsupported-names.json` is a TypeScript error. In a development build, the package also reports each prop
-  or option the list marks as reported when an app passes it at runtime (an untyped object, a cast or a spread), once
-  per type and name, with `console.error` naming what to use instead (`platform/src/unsupportedNames.ts`); an earlier
-  positional call form reports once and still works. 17 listed names that the package's own router still passes
-  internally (`AppHeader`'s item data, `TabBar`'s `items` form, the stack's `header*` options) are a type error only,
-  and an unlisted or misspelt name stays silent. `scripts/unsupported-names.test.mjs` (in `check:generated`) checks
-  that each listed name is a type error and that the runtime table agrees with the list. `FileInput` gives the file
-  picker its `accept` rules. `Popover`'s sheet form asks for `closeButton: 'hidden'` (it draws the same sheet).
+- **A prop or option an entry point does not take is a development error.** Passing a name that is not in the
+  entry's types (a typo, or a name the package does not take) was silently ignored where the value is untyped (a
+  cast, a spread, JavaScript). A development build now reports each such name once per entry with `console.error`
+  (`Astryx: <entry> takes no \`<name>\`; it is ignored.`), checked against the names the entry's types take
+  (`platform/src/unknownProps.ts`). The components, hooks and imperative calls in `scripts/known-props.json` check
+  their props or options, also where a native view or module is absent; `scripts/generate-known-props.mjs` writes
+  their names to `platform/src/knownProps.generated.ts` from the types (`--check` in `check:generated`). Release
+  builds report nothing. `FileInput` gives the file picker its `accept` rules. `Popover`'s sheet form asks for
+  `closeButton: 'hidden'` (it draws the same sheet).
 - **Breaking: linking capabilities changes no build setting.** `astryx_capabilities` in the Podfile (which the config
   plugin and the shell write) adds the listed capabilities' native code and nothing else:
   - The package no longer compiles JavaScript ahead of time with Static Hermes or replaces React Native's Release

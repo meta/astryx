@@ -35,7 +35,6 @@ import {
   toggledSelection,
   type ChipGroupContextValue,
 } from './chipContext';
-import {reportUnsupportedNames} from '../../../platform/src/unsupportedNames';
 
 /** The group's props, plus the component name the drag owner's warnings use. */
 export type TokenGroupViewProps = TokenGroupCoreProps &
@@ -47,7 +46,6 @@ export type TokenGroupViewProps = TokenGroupCoreProps &
 const EDGE_EPSILON = 0.5;
 
 export function TokenGroupView(props: TokenGroupViewProps): React.JSX.Element {
-  reportUnsupportedNames('TokenGroupCoreProps', props);
   const {
     inspectName,
     children,

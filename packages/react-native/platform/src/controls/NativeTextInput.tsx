@@ -35,7 +35,7 @@ import type {
   TextFieldFocusEvent,
   TextFieldSizeEvent,
 } from '../specs/controls/AstryxNativeTextFieldNativeComponent';
-import {reportUnsupportedNames} from '../unsupportedNames';
+import {reportUnknownProps} from '../unknownProps';
 
 /**
  * The field's height before it reports one, at the default text size (see NativeButton's ESTIMATED_HEIGHT for why it
@@ -68,7 +68,6 @@ export function createNativeTextInput(
   commands: NativeTextFieldCommands,
 ): React.ComponentType<NativeTextInputProps> {
   function NativeTextInput(props: NativeTextInputProps): React.JSX.Element {
-    reportUnsupportedNames('NativeTextFieldProps', props);
     const {
       value,
       onChangeText,
@@ -252,9 +251,8 @@ export function NativeTextField(
         ? null
         : createNativeTextInput(Host, commands);
   }
-  // Before the absent check, so a dropped prop reports where the field draws its fallback too (once per name: the host
-  // reports again for callers of createNativeTextInput).
-  reportUnsupportedNames('NativeTextFieldProps', props);
+  // Before the absent check, so an unknown prop reports where the field draws its fallback too.
+  reportUnknownProps('NativeTextField', props);
   const Component = ready;
   const isAbsent = Component === null || !isNativeTextFieldAvailable();
   useReportNoNativeView(

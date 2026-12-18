@@ -25,10 +25,7 @@ import {NATIVE_SWIPE_ROW_NAME, registerTestingReset} from '../host';
 import {accessibilityOf} from '../accessibilityForward';
 import {controlsHandles} from './handles';
 import {useNativeFrameEvent} from './nativeFrameEvent';
-import {
-  reportUnsupportedNames,
-  reportUnsupportedCall,
-} from '../unsupportedNames';
+import {reportUnknownProps} from '../unknownProps';
 
 export interface NativeSwipeRowCommands {
   snapTo(view: HostInstance, index: number): void;
@@ -75,12 +72,6 @@ export function createNativeSwipeRow(
         snapTo: (
           indexOrOptions: SwipeRowSnap | {readonly index: SwipeRowSnap},
         ) => {
-          if (typeof indexOrOptions !== 'object') {
-            reportUnsupportedCall(
-              'NativeSwipeRowHandle.snapTo',
-              'Pass one options object: `snapTo({index})`.',
-            );
-          }
           if (host.current) {
             commands.snapTo(
               host.current,
@@ -165,7 +156,7 @@ export function isSwipeRowViewAvailable(): boolean {
  * drawn swipe instead.
  */
 export function SwipeRowView(props: NativeSwipeRowProps): React.JSX.Element {
-  reportUnsupportedNames('NativeSwipeRowProps', props);
+  reportUnknownProps('SwipeRowView', props);
   if (ready === undefined) {
     const Host = controlsHandles().SwipeRow ?? null;
     const commands = controlsHandles().SwipeRowCommands ?? null;

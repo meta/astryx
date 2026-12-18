@@ -189,12 +189,18 @@ function withShowMenuAction(
       ? {onClick: guard(props.onClick)}
       : null),
   };
+  // Only a child that forwards them to its host view takes the menu's accessibility action; another component's
+  // props would not have them.
+  const claims = isForwarder(only.type);
   return {
     trigger: React.cloneElement(
       only as React.ReactElement<Record<string, unknown>>,
-      {...(merged as unknown as Record<string, unknown>), ...presses},
+      {
+        ...(claims ? (merged as unknown as Record<string, unknown>) : null),
+        ...presses,
+      },
     ),
-    claims: isForwarder(only.type),
+    claims,
   };
 }
 

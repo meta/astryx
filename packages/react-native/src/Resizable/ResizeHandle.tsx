@@ -42,7 +42,7 @@ import {pillSide} from './internal/pill';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {withInspectRef} from '../platform/inspect/registry';
 import {activateTapProps} from '../internal/accessibility/activateTap';
-import {reportUnsupportedNames} from '../../platform/src/unsupportedNames';
+import {reportUnknownProps} from '../../platform/src/unknownProps';
 
 export type ResizeHandleProps = ResizeHandleCoreProps & RNBaseProps;
 
@@ -63,7 +63,7 @@ export function ResizeHandle({
   ...base
 }: ResizeHandleProps): React.JSX.Element {
   useInspectable('ResizeHandle', base);
-  reportUnsupportedNames('ResizeHandleCoreProps', base);
+  reportUnknownProps('ResizeHandle', base);
   const s = useResizeHandleStyles();
   const a = useAstryx();
   const strings = useStrings();

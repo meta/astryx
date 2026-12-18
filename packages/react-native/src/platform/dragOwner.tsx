@@ -52,7 +52,7 @@ import {
   type OwnerViewProps,
 } from './gestureOwnerView';
 import type {BackGesture} from '../../platform/src/gestureOwner/types';
-import {reportUnsupportedNames} from '../../platform/src/unsupportedNames';
+import {reportUnknownProps} from '../../platform/src/unknownProps';
 
 export type {BackGesture};
 
@@ -140,7 +140,7 @@ export function useDragOwner({
   isRTL = I18nManager.isRTL,
   ...unread
 }: DragOwnerOptions): DragOwner {
-  reportUnsupportedNames('DragOwnerOptions', unread);
+  reportUnknownProps('useDragOwner', unread);
   let gesture = backGesture;
   const back: GestureDirection = isRTL ? 'left' : 'right';
   const yields = backDirectionYields(gesture, releasesScroll);

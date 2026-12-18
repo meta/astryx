@@ -36,7 +36,6 @@ import type {
   NativeTextInputProps,
 } from '../presentation/controls';
 import {capabilityRevision} from '../../../platform/src/capabilityRevision';
-import {reportUnsupportedNames} from '../../../platform/src/unsupportedNames';
 
 export const DATE_PICKER_CONTROLS: readonly (
   'DateInput' | 'TimeInput' | 'DateTimeInput' | 'DateRangeInput'
@@ -154,7 +153,6 @@ function AstryxNativeSegmentedControl({
 function AstryxNativeTextField(
   props: NativeTextInputProps,
 ): React.JSX.Element | null {
-  reportUnsupportedNames('NativeTextInputProps', props);
   const {startIcon, ref, ...rest} = props;
   const NativeTextField = controlsPackage()?.NativeTextField;
   if (!NativeTextField) {

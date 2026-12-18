@@ -27,10 +27,7 @@ import {NATIVE_DRAG_SNAP_NAME, registerTestingReset} from '../host';
 import {accessibilityOf} from '../accessibilityForward';
 import {controlsHandles} from './handles';
 import {useNativeFrameEvent} from './nativeFrameEvent';
-import {
-  reportUnsupportedNames,
-  reportUnsupportedCall,
-} from '../unsupportedNames';
+import {reportUnknownProps} from '../unknownProps';
 
 export interface NativeDragSnapCommands {
   snapTo(view: HostInstance, index: number, animated: boolean): void;
@@ -107,12 +104,6 @@ export function createNativeDragSnap(
             number | {readonly index: number; readonly isAnimated?: boolean},
           positionalIsAnimated: boolean = true,
         ) => {
-          if (typeof toOrOptions === 'number') {
-            reportUnsupportedCall(
-              'NativeDragSnapHandle.snapTo',
-              'Pass one options object: `snapTo({index, isAnimated})`.',
-            );
-          }
           const to =
             typeof toOrOptions === 'number' ? toOrOptions : toOrOptions.index;
           const isAnimated =
@@ -128,12 +119,6 @@ export function createNativeDragSnap(
             number | {readonly position: number; readonly index: number},
           positionalIndex?: number,
         ) => {
-          if (typeof positionOrOptions === 'number') {
-            reportUnsupportedCall(
-              'NativeDragSnapHandle.placeAt',
-              'Pass one options object: `placeAt({position, index})`.',
-            );
-          }
           const position =
             typeof positionOrOptions === 'number'
               ? positionOrOptions
@@ -288,7 +273,7 @@ export function isDragSnapViewAvailable(): boolean {
  * core's result.ts); `isDragSnapViewAvailable()` says which, so the caller runs its drawn gesture instead.
  */
 export function DragSnapView(props: NativeDragSnapProps): React.JSX.Element {
-  reportUnsupportedNames('NativeDragSnapProps', props);
+  reportUnknownProps('DragSnapView', props);
   if (ready === undefined) {
     const Host = controlsHandles().DragSnap ?? null;
     const commands = controlsHandles().DragSnapCommands ?? null;

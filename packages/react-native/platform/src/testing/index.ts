@@ -286,7 +286,7 @@ export type {
   FrameSample,
   RecordFramesOptions,
 } from './frameRecorder';
-import {reportUnsupportedNames} from '../unsupportedNames';
+import {reportUnknownProps} from '../unknownProps';
 export {registeredCapabilities} from '../nativeHandles';
 export {setSystemMenuOpenForTesting} from '../menu/NativeSystemMenu';
 export {hasModuleVersion, moduleVersion} from '../modules';
@@ -3442,7 +3442,7 @@ export type {RecordedWarning, TokenReachWarning};
 
 /** Scripts the native side for a test (see the file comment); call `restore()` in `afterEach`. */
 export function mockPlatform(mocks: PlatformMocks): PlatformMock {
-  reportUnsupportedNames('PlatformMocks', mocks);
+  reportUnknownProps('mockPlatform', mocks);
   // The `'current'` fakes are a binary of this package (revision epoch 1: every module at version 1, every named feature)
   // even where no platform info fake is installed to say so. An `'old'` module or a module shape of the test's own (its
   // own `version`) is an earlier binary (epoch 0: its numbers count by the epoch-0 rule).

@@ -24,7 +24,7 @@ import {AstryxPlatformInfo} from '../platformInfo/platformInfo';
 import {fail} from '../result';
 import NativePresentationHostView from '../specs/AstryxPresentationHostNativeComponent';
 import {presentationHostOverride} from '../overrides/presentationHost';
-import {reportUnsupportedNames} from '../unsupportedNames';
+import {reportUnknownProps} from '../unknownProps';
 
 export const NATIVE_PRESENTATION_COMPONENT_NAME = 'AstryxPresentationHost';
 /** The kinds the native view builds at revision 1; the reserved ones (codegen enum) present nothing. */
@@ -87,26 +87,32 @@ const REASONS: ReadonlySet<string> = new Set<DismissReason>([
   'system',
 ]);
 
-export function NativePresentationHost({
-  kind,
-  isPresented,
-  isModal,
-  canDismiss,
-  sheet,
-  animation,
-  statusBarHidden,
-  statusBarStyle,
-  colorScheme,
-  estimatedSize,
-  testID,
-  onPresented,
-  onDismissAttempt,
-  onUserDismiss,
-  onDismissed,
-  onStopChange,
-  onError,
-  children,
-}: PresentationHostProps): React.JSX.Element | null {
+export function NativePresentationHost(
+  props: PresentationHostProps,
+): React.JSX.Element | null {
+  reportUnknownProps('PresentationHostView', props);
+  const {
+    kind,
+    isPresented,
+    isModal,
+    canDismiss,
+    sheet,
+    animation,
+    statusBarHidden,
+    statusBarStyle,
+    colorScheme,
+    estimatedSize,
+    testID,
+    onPresented,
+    onDismissAttempt,
+    onUserDismiss,
+    onDismissed,
+    onStopChange,
+    onError,
+    children,
+  } = props;
+  // Before the kind checks, so an unknown sheet option reports for any kind.
+  reportUnknownProps('PresentationHostView sheet', sheet);
   // A kind this binary does not build is reported once and presents nothing (principle 11: never a silent no-op).
   const isSupported = isPresentationKindBuilt(kind);
   const reportError = React.useRef(onError);
@@ -223,7 +229,6 @@ function sheetFlag(
   sheet: SheetOptions,
   name: 'hasGrabber' | 'expandsOnScroll' | 'isCovered' | 'isRetained',
 ): boolean | undefined {
-  reportUnsupportedNames('SheetOptions', sheet);
   let value = sheet[name];
   return value;
 }

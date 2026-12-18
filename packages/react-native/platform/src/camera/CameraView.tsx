@@ -106,10 +106,7 @@ import type {
   CameraTapEvent,
   CameraZoomEvent,
 } from '../specs/camera/AstryxCameraViewNativeComponent';
-import {
-  reportUnsupportedNames,
-  reportUnsupportedCall,
-} from '../unsupportedNames';
+import {reportUnknownProps} from '../unknownProps';
 
 const NO_CODES: readonly CodeType[] = [];
 const NO_SIMULATED_CODES: readonly SimulatedCode[] = [];
@@ -162,7 +159,7 @@ type Mode = 'native' | 'simulated' | 'checking' | 'waiting';
 
 export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
   function Camera(props, ref) {
-    reportUnsupportedNames('CameraViewProps', props);
+    reportUnknownProps('CameraView', props);
     const {
       facing = 'back',
       zoom = 1,
@@ -815,12 +812,6 @@ export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
           pointOrX: number | {readonly x: number; readonly y: number},
           positionalY?: number,
         ) => {
-          if (typeof pointOrX === 'number') {
-            reportUnsupportedCall(
-              'CameraViewHandle.focus',
-              'Pass one point object: `focus({x, y})`.',
-            );
-          }
           const x = typeof pointOrX === 'number' ? pointOrX : pointOrX.x;
           const y =
             typeof pointOrX === 'number' ? (positionalY ?? 0) : pointOrX.y;

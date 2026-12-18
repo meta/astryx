@@ -107,7 +107,7 @@ import {useNativeSwipeRow} from '../platform/gestures/useNativeSwipeRow';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {pressHandler} from '../internal/pressProps';
 import {withInspectRef} from '../platform/inspect/registry';
-import {reportUnsupportedNames} from '../../platform/src/unsupportedNames';
+import {reportUnknownProps} from '../../platform/src/unknownProps';
 
 export type ItemProps = ItemCoreProps & RNBaseProps;
 
@@ -141,7 +141,7 @@ export function Item({
   ...base
 }: ItemProps): React.JSX.Element {
   useInspectable('Item', base);
-  reportUnsupportedNames('ItemCoreProps', base);
+  reportUnknownProps('Item', base);
   const onClick = pressHandler(onPress, onClickProp);
   const s = useItemStyles();
   const a = useAstryx();

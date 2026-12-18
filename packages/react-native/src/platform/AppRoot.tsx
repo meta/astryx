@@ -39,7 +39,7 @@ import {
   SafeAreaInsetsContext,
   SafeAreaProvider,
 } from '../../platform/src/safeArea/SafeAreaProvider';
-import {reportUnsupportedNames} from '../../platform/src/unsupportedNames';
+import {reportUnknownProps} from '../../platform/src/unknownProps';
 
 /** A host slot: a component that wraps the app (the platform package's native root, a navigation container). */
 export type AstryxAppRootSlot = React.ComponentType<{
@@ -78,7 +78,7 @@ export interface AstryxAppRootProps {
 }
 
 export function AstryxAppRoot(props: AstryxAppRootProps): React.JSX.Element {
-  reportUnsupportedNames('AstryxAppRootProps', props);
+  reportUnknownProps('AstryxAppRoot', props);
   const {
     theme,
     nativeTheme,

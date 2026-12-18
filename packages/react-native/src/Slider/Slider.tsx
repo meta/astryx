@@ -66,7 +66,7 @@ import {useAstryxContextValue} from '../theme/internal/state';
 import {SliderPresentationContext} from './internal/presentation';
 import {isAndroid} from '../platform/constants';
 import {withInspectRef} from '../platform/inspect/registry';
-import {reportUnsupportedNames} from '../../platform/src/unsupportedNames';
+import {reportUnknownProps} from '../../platform/src/unknownProps';
 
 export type SliderProps = SliderCoreProps & RNBaseProps;
 
@@ -171,7 +171,7 @@ export function Slider({
     ...(isHidden !== undefined ? {isHidden} : null),
   };
   useInspectable('Slider', inspectBase);
-  reportUnsupportedNames('SliderCoreProps', unread);
+  reportUnknownProps('Slider', unread);
   const a = useAstryx();
   const s = useSliderStyles();
   const strings = useStrings();

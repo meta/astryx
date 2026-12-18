@@ -25,6 +25,7 @@ import {
 } from '../presentationSettle';
 import {useSurfaceRootTag} from '../surface';
 import {probe, usePlatformEnabled} from './context';
+import {reportUnknownProps} from '../../../platform/src/unknownProps';
 
 export interface FilePicker {
   /** The platform's probe under the provider's switch and at least one source: false means FileInput draws its not-available form. */
@@ -63,6 +64,8 @@ export function useFilePicker(): FilePicker {
         request: FilePickerRequest,
         events?: FilePickerEvents,
       ): Promise<PickFilesResult> => {
+        // Before the answer for a platform that is off, so an unknown option reports there too.
+        reportUnknownProps('useFilePicker().pick', request);
         // Only the platform being off is answered here (as if the module were absent); the object answers for itself
         // otherwise (`no-module`, `unsupported-source`, …).
         if (!isPlatformEnabled) {

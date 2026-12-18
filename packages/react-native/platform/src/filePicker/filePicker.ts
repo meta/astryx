@@ -43,7 +43,7 @@ import type {
 } from './types';
 import {native} from '../native';
 import type {NativePickedFile, Spec} from '../specs/NativeAstryxFilePicker';
-import {reportUnsupportedNames} from '../unsupportedNames';
+import {reportUnknownProps} from '../unknownProps';
 
 export const FILE_PICKER_ENGINE_NAME = 'Astryx platform';
 
@@ -132,7 +132,7 @@ async function pickWith(
   request: FilePickerRequest,
   events: FilePickerEvents = {},
 ): Promise<PickFilesResult> {
-  reportUnsupportedNames('FilePickerRequest', request);
+  reportUnknownProps('AstryxFilePicker.pick', request);
   if (!picker) {
     return fail<FilePickerReason>('no-module');
   }

@@ -19,7 +19,7 @@ import {View} from 'react-native';
 import type {OwnerViewProps} from './gestureOwner/types';
 import {AstryxPlatform} from './platform';
 import NativeGestureOwnerView from './specs/AstryxGestureOwnerViewNativeComponent';
-import {reportUnsupportedNames} from './unsupportedNames';
+import {reportUnknownProps} from './unknownProps';
 
 export const NATIVE_COMPONENT_NAME = 'AstryxGestureOwnerView';
 
@@ -47,7 +47,7 @@ export function GestureOwnerView({
   ...props
 }: GestureOwnerViewProps): React.JSX.Element {
   // A name the props type does not carry lands in the rest.
-  reportUnsupportedNames('GestureOwnerViewProps', props);
+  reportUnknownProps('GestureOwnerView', props);
   if (!isGestureOwnerAvailable()) {
     return (
       <View ref={ref} {...props}>
