@@ -374,10 +374,9 @@ export const neutralTheme = defineTheme({
     item: {
       selected: {
         '--color-text-secondary': `light-dark(${neutral.light[30]}, ${neutral.dark[80]})`,
-        fontWeight: 'var(--font-weight-semibold)',
-        // The checkbox and radio indicators already show the checked state.
-        ':where(.astryx-radio-list-item, :has(.astryx-checkbox-indicator))': {
-          fontWeight: 'revert-layer',
+        // The built-in choice rows already show selection with their marks.
+        ':where(:not(.astryx-checkbox-list-item, .astryx-radio-list-item))': {
+          fontWeight: 'var(--font-weight-semibold)',
         },
       },
     },

@@ -35,9 +35,11 @@ If you're using `@astryxdesign/build` for StyleX source compilation, import from
 
 Selected Item, ListItem, TreeList, and Command Palette labels use semibold text
 (600). Item and ListItem descriptions inherit that weight. Checked
-CheckboxListItem and RadioListItem labels stay regular (400), including checkbox
-items used on their own in a List. The checkmark or radio dot shows which choice
-is checked. The soft selected fill is unchanged. Table is unaffected.
+CheckboxListItem labels stay regular, including standalone checkbox items in a
+List. RadioListItem labels also stay regular when checked. Their checkmark or
+radio dot shows which choice is checked. A task marker or separate checkbox in
+an ordinary Item or ListItem does not change that row's selected weight. The
+soft selected fill is unchanged. Table is unaffected.
 
 ## Approved palette
 
