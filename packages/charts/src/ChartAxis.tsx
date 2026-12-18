@@ -395,17 +395,28 @@ export function ChartAxis({
             {...stylex.props(styles.axisLine)}
           />
         )}
-        {category.plan.labels.map(label => (
-          <CategoryTick
-            key={String(category.values[label.index])}
-            label={label}
-            input={category.labels[label.index]}
-            position={position}
-            angle={category.plan.angle}
-            showTicks={showTicks}
-            transition={tickTransition}
-          />
-        ))}
+        {category.plan.labels.map(label => {
+          const value = category.values[label.index];
+          const blankCategory =
+            typeof value === 'string' && value.trim() === '';
+          // A label that draws no glyph and has no tick mark needs no node,
+          // so a format that returns empty text adds nothing per category.
+          if (!showTicks && label.lines.length === 0 && !blankCategory) {
+            return null;
+          }
+          return (
+            <CategoryTick
+              key={String(value)}
+              label={label}
+              input={category.labels[label.index]}
+              blankCategory={blankCategory}
+              position={position}
+              angle={category.plan.angle}
+              showTicks={showTicks}
+              transition={tickTransition}
+            />
+          );
+        })}
         <CategoryLabelTargetsInSvg targets={labelTargets} />
       </g>
     );
@@ -502,6 +513,7 @@ function leftEndAnchor(direction: Direction) {
 function CategoryTick({
   label,
   input,
+  blankCategory,
   position,
   angle,
   showTicks,
@@ -509,6 +521,8 @@ function CategoryTick({
 }: {
   label: PlannedLabel;
   input: CategoryLabelInput;
+  /** Whether the raw category is a blank string. */
+  blankCategory: boolean;
   position: ChartAxisProps['position'];
   angle: number;
   showTicks: boolean;
@@ -541,11 +555,12 @@ function CategoryTick({
         transition,
       }}>
       {showTicks && tickMark}
-      {/* A blank category keeps a label element, which draws nothing; a
+      {/* A blank raw category keeps a label element, which draws nothing; a
           label with no room has none. */}
-      {(lines.length > 0 || input.fullText === '') && (
+      {(lines.length > 0 ||
+        (blankCategory && input.fullText.trim() === '')) && (
         <CategoryText
-          lines={lines.length > 0 ? lines : ['']}
+          lines={lines.length > 0 ? lines : [input.fullText]}
           position={position}
           angle={angle}
           direction={direction}

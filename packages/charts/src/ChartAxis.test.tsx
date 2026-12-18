@@ -1473,6 +1473,27 @@ describe('ChartAxis category label fit', () => {
     });
   });
 
+  it('adds no node per category for a format that returns empty text (PR1)', () => {
+    const data = Array.from({length: 1000}, (_, i) => ({
+      product: `Product ${i}`,
+      revenue: i,
+    }));
+    render(
+      <Chart
+        data={data}
+        xKey="product"
+        series={[bar('revenue')]}
+        axes={
+          <ChartAxis position="bottom" animated={false} formatTick={() => ''} />
+        }
+      />,
+    );
+    reportWidth(500);
+    const axis = screen.getByRole('group', {name: 'bottom axis'});
+    expect(axis.querySelectorAll('text')).toHaveLength(0);
+    expect(axis.querySelectorAll('g')).toHaveLength(0);
+  });
+
   it('keeps the data table row headers in the table text (AR1)', () => {
     const {container} = renderProducts(
       <ChartAxis position="bottom" animated={false} />,
