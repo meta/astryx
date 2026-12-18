@@ -85,7 +85,13 @@ ships the same files and behaves the same.
   install step (the agent plugin's skill, `spec:AST-081` FR13); an accepted
   palette snapshot, which an author accepts (`spec:AST-008` DEC-10); and a
   measured record that a scheduled job refreshes in its own pull request (the
-  Node legs' test-duration records, `spec:AST-030` FR22).
+  Node legs' test-duration records, `spec:AST-030` FR22). The contract props
+  types are committed too. The spec blocks generate them into a `types/`
+  directory inside each target package (Core and React Native), and that
+  package's components type their props with them. A staleness check fails when
+  a committed type differs from what the spec blocks generate. Every other
+  contracts output, such as conformance rows and token output, is a generated
+  file.
 
 - **FR2 — Generated files are never committed.** The repository's root
   `.gitignore` ignores `__generated__/` at every depth. CI fails a pull request
@@ -174,20 +180,21 @@ ships the same files and behaves the same.
 
 ## Verification
 
-| Contract | Verification                                                                                        | Representative states                                        | Mutation or failure expectation                                           |
-| -------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| FR1      | Repository check lists every generator's output paths and asserts each is inside `__generated__`    | root scripts, package scripts, app scripts                   | A generator writing outside `__generated__` fails the check               |
-| FR2      | CI check over `git ls-files` at the pull request head                                               | tracked file in a nested `__generated__`                     | Committing any generated file fails the check and names it                |
-| FR3      | Fresh clone, `pnpm install`, then tests, type checks, Storybook build, sandbox build, `swift build` | clean clone; edited theme source with no explicit generate   | Removing the install hook or a package pre-step fails the clean run       |
-| FR3      | Generator rerun with unchanged inputs                                                               | second run after install                                     | A rewritten file or a stale leftover output fails                         |
-| FR4      | Pack check: pack, install into a clean project, load every entry point and bin                      | CLI `theme eject`, React Native import, Swift `apple/` build | A generated file missing from a tarball fails the load                    |
-| FR4      | Packed file list compared with the last published version's                                         | every published package                                      | A dropped or moved published path fails                                   |
-| FR5      | Theme-source change in a pull request                                                               | Neutral palette edit                                         | Any changed path outside the theme package, its tests, or Changeset fails |
-| FR6      | `swift build` from a checkout after install and from the packed `apple/` directory                  | Astryx and AstryxNative products                             | Missing generated Swift fails the build                                   |
-| FR7      | README check                                                                                        | CLI README                                                   | A generated marker in a committed document fails                          |
-| FR8      | Baseline check on a change that fixes a listed violation                                            | lint baseline with a fixed entry                             | Requiring the entry's removal fails the case                              |
-| FR9      | Lab change classification                                                                           | new Lab component with blocks and a story                    | A generated file changed outside `packages/lab/` fails                    |
-| FR10     | Scope classifier cases                                                                              | theme source change; `__generated__` path in a list          | A lane, owner, or review rule keyed on `__generated__` fails              |
+| Contract | Verification                                                                                             | Representative states                                        | Mutation or failure expectation                                           |
+| -------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| FR1      | Repository check lists every generator's output paths and asserts each is inside `__generated__`         | root scripts, package scripts, app scripts                   | A generator writing outside `__generated__` fails the check               |
+| FR1      | Staleness check: regenerate the contract props types and compare with the committed `types/` directories | a changed spec block; an edited committed type               | A committed type that differs from what the spec blocks generate fails    |
+| FR2      | CI check over `git ls-files` at the pull request head                                                    | tracked file in a nested `__generated__`                     | Committing any generated file fails the check and names it                |
+| FR3      | Fresh clone, `pnpm install`, then tests, type checks, Storybook build, sandbox build, `swift build`      | clean clone; edited theme source with no explicit generate   | Removing the install hook or a package pre-step fails the clean run       |
+| FR3      | Generator rerun with unchanged inputs                                                                    | second run after install                                     | A rewritten file or a stale leftover output fails                         |
+| FR4      | Pack check: pack, install into a clean project, load every entry point and bin                           | CLI `theme eject`, React Native import, Swift `apple/` build | A generated file missing from a tarball fails the load                    |
+| FR4      | Packed file list compared with the last published version's                                              | every published package                                      | A dropped or moved published path fails                                   |
+| FR5      | Theme-source change in a pull request                                                                    | Neutral palette edit                                         | Any changed path outside the theme package, its tests, or Changeset fails |
+| FR6      | `swift build` from a checkout after install and from the packed `apple/` directory                       | Astryx and AstryxNative products                             | Missing generated Swift fails the build                                   |
+| FR7      | README check                                                                                             | CLI README                                                   | A generated marker in a committed document fails                          |
+| FR8      | Baseline check on a change that fixes a listed violation                                                 | lint baseline with a fixed entry                             | Requiring the entry's removal fails the case                              |
+| FR9      | Lab change classification                                                                                | new Lab component with blocks and a story                    | A generated file changed outside `packages/lab/` fails                    |
+| FR10     | Scope classifier cases                                                                                   | theme source change; `__generated__` path in a list          | A lane, owner, or review rule keyed on `__generated__` fails              |
 
 ## Decision log
 
@@ -229,6 +236,19 @@ Lab is experimental, so a Lab change should rewrite no generated copy in
 another package. Committed records and audit lists that name Lab components
 keep their own records' rules.
 
+### DEC-4 — Contract props types stay committed in each target package
+
+**Reference:** `spec:AST-149/DEC-4`
+**Decider:** `cixzhang`, `2026-12-18`
+
+Components type their props with the contract types, so the types live in the
+package that uses them and a reader sees them in the source tree. A staleness
+check keeps them equal to what the spec blocks generate. They are the one
+generated file that DEC-1 lets a commit carry.
+
+Rejected: a separate private types package, because the components that use
+the types then import them across packages.
+
 ## Open questions
 
 - **OQ1 — Records to amend when this record becomes current.** These current
@@ -242,3 +262,6 @@ keep their own records' rules.
   Core's source); `spec:AST-030` FR33 (the React Native lane runs the
   package's generated-file checks). Each changes in the pull request that
   makes this record current.
+- **OQ2 — The contract types' exact paths.** FR1 and DEC-4 name a `types/`
+  directory inside Core and React Native; the exact directory under each
+  package is not yet named.
