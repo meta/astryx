@@ -576,6 +576,44 @@ describe('uploadTranslations', () => {
     expect(JSON.parse(storage.body)).toEqual(upload.messages);
   });
 
+  it('keeps earlier failures and the waiting keys when a source re-read fails', async () => {
+    const late = '@astryx.list.reorderNew';
+    let reads = 0;
+    const {impl} = fakeFetch({
+      'GET /projects/9': [200, PROJECT],
+      'GET /projects/9/files': [200, FILES],
+      'GET /projects/9/strings': () =>
+        ++reads === 1
+          ? [200, STRINGS]
+          : [503, {error: {message: 'Unavailable'}}],
+      'POST /storages': [201, {data: {id: 555}}],
+      'POST /projects/9/translations/de': [
+        403,
+        {error: {message: 'Forbidden'}},
+      ],
+      'POST /projects/9/translations/pt-BR': [200, {data: {}}],
+    });
+    const error = await uploadTranslations({
+      uploads: [
+        {...upload, locale: 'de-DE', file: 'packages/core/locales/de-DE.json'},
+        {...upload, messages: {...upload.messages, [late]: entry('Novo')}},
+      ],
+      sourceCatalog: {...SOURCE, [late]: entry('New')},
+      projectId: '9',
+      token: 'secret',
+      fetchImpl: impl,
+      log: () => {},
+      wait: async () => {},
+    }).catch(caught => caught);
+    expect(error.message).toMatch(
+      /de-DE\.json \(@astryx\.list\.reorderMoveUp\) was not uploaded: .*returned 403/,
+    );
+    expect(error.message).toMatch(/could not be read again: .*returned 503/);
+    expect(error.message).toMatch(
+      /no key for 1 changed message.*@astryx\.list\.reorderNew/,
+    );
+  });
+
   it('sends no request when nothing changed', async () => {
     const {impl, calls} = fakeFetch({});
     await uploadTranslations({
