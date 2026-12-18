@@ -17,6 +17,7 @@ const {
   describeOwnerCommandProblem,
   newestGateRun,
   parseOwnerCommandIntent,
+  parseCanonicalRunId,
   leadingAuthority,
   recordApprovalGroups,
   parseOwnerFile,
@@ -31,6 +32,7 @@ const {
   SPEC_WAITING_TEXT,
   composeReviewGate,
   readCodeGate,
+  readHeadPushedAt,
   readSpecGate,
 } = require('./review-signal-decision.cjs');
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -44,8 +46,10 @@ class RequestBudgetExceeded extends Error {}
 
 /**
  * Reconcile one pull request's spec gate. A run that reaches the request
- * budget leaves the gate pending as too large to reconcile automatically; a
- * maintainer's dispatch of the Review signal workflow is exempt and decides.
+ * budget leaves the gate pending as too large to reconcile automatically,
+ * except that an `/approve-spec` run can restore the head's earlier success
+ * (`restoreEarlierApproval`); a maintainer's dispatch of the Review signal
+ * workflow is exempt and decides.
  */
 async function reconcileSpecOwnerGate(options) {
   const budget = {onExceeded: null};
@@ -392,6 +396,102 @@ async function reconcileWithinBudget({
     core.info(
       `Run ${context.runId} yielded to newer run ${newest.runId.toString()}.`,
     );
+    return true;
+  }
+
+  /**
+   * For an `/approve-spec` run that cannot decide: when the newest other run
+   * for this head decided success after the head was pushed, and no owner's
+   * `/revoke-spec` or review and no review dismissal came after that
+   * success, write that decision
+   * again under this run's link over this run's own claim, and return true.
+   * A `/revoke-spec` command or a review event can take an approval back, so
+   * its run never restores a success. Without a push time nothing is
+   * restored.
+   */
+  async function restoreEarlierApproval(headSha) {
+    const intent = isCommandComment(context.eventName, context.payload)
+      ? parseOwnerCommandIntent(context.payload.comment?.body)
+      : null;
+    if (context.eventName !== 'issue_comment' || intent?.verb !== 'approve') {
+      return false;
+    }
+    const others = (await listStatuses(headSha)).filter(
+      status => parseCanonicalRunId(status.target_url, repository) !== runId,
+    );
+    const earlier = newestGateRun(others, repository);
+    if (earlier === null || earlier.status.state !== 'success') return false;
+    const decidedAt = Date.parse(earlier.status.created_at);
+    const pushedAt = await readHeadPushedAt({
+      github,
+      owner,
+      repo,
+      sha: headSha,
+    });
+    if (pushedAt === null || !(decidedAt >= Date.parse(pushedAt))) return false;
+    const [comments, reviews, timeline] = await Promise.all([
+      github.paginate(github.rest.issues.listComments, {
+        owner,
+        repo,
+        issue_number: pullNumber,
+        per_page: 100,
+      }),
+      github.paginate(github.rest.pulls.listReviews, {
+        owner,
+        repo,
+        pull_number: pullNumber,
+        per_page: 100,
+      }),
+      github.paginate(github.rest.issues.listEventsForTimeline, {
+        owner,
+        repo,
+        issue_number: pullNumber,
+        per_page: 100,
+      }),
+    ]);
+    const byOwner = item => allOwners.has(item.user?.login?.toLowerCase());
+    const after = at => !(Date.parse(at ?? '') < decidedAt);
+    const takenBack =
+      comments.some(
+        comment =>
+          byOwner(comment) &&
+          after(comment.created_at) &&
+          parseOwnerCommandIntent(comment.body)?.verb === 'revoke',
+      ) ||
+      reviews.some(review => byOwner(review) && after(review.submitted_at)) ||
+      // A dismissal can take back the approving review, whoever dismissed it.
+      timeline.some(
+        event => event.event === 'review_dismissed' && after(event.created_at),
+      );
+    if (takenBack) return false;
+    if (!(await isLiveHeadWritable(headSha))) return true;
+    await createStatus({
+      sha: headSha,
+      context: GATE_STATUS_CONTEXT,
+      state: earlier.status.state,
+      description: earlier.status.description,
+    });
+    await publishReviewGate(
+      headSha,
+      readSpecGate([{...earlier.status, target_url: runUrl}]),
+    );
+    core.info(
+      `Run ${context.runId} is too large to decide; it restored the success of run ${earlier.runId.toString()} for this head.`,
+    );
+    // The run's page is what the status links to: it names the decision it
+    // restored.
+    if (typeof core.summary?.addRaw === 'function') {
+      try {
+        await core.summary
+          .addRaw(
+            `This run reached its request budget, so it read only part of the pull request. It restored the spec success that [run ${earlier.runId.toString()}](${earlier.status.target_url}) decided for ${headSha.slice(0, 7)}: no owner's \`/revoke-spec\` or review and no review dismissal came after it.\n`,
+          )
+          .write();
+      } catch (error) {
+        core.warning(`Could not write the gate details: ${error.message}`);
+      }
+    }
+    await restoreNewerStatus(headSha);
     return true;
   }
 
@@ -963,12 +1063,16 @@ async function reconcileWithinBudget({
   if (await restoreNewerStatus(initialHead)) return;
   // From here a run can reach the request budget. It then says so on both
   // statuses, so an owner's command never reads as taken, and leaves the
-  // decision to a maintainer's dispatch.
+  // decision to a maintainer's dispatch. An `/approve-spec` run first tries
+  // to restore the head's earlier success (`restoreEarlierApproval`).
   budget.onExceeded = async () => {
+    if (!(await isPublishable(initialHead))) return;
+    if (await restoreEarlierApproval(initialHead)) return;
+    // Said only when the run writes "too large", so a restored success never
+    // links to a run that asks for a dispatch.
     core.warning(
       `Stopped after ${requestCount()} GitHub API requests: this pull request is too large to reconcile automatically. Run the Review signal workflow with pr=${pullNumber} to decide it.`,
     );
-    if (!(await isPublishable(initialHead))) return;
     await createStatus({
       sha: initialHead,
       context: GATE_STATUS_CONTEXT,
