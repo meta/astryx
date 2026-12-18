@@ -4852,7 +4852,8 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     reviewerSearch.mockClear();
   });
   // A test that ends early, by a failure or its time limit, leaves no fake
-  // timers for the next one.
+  // timers for the next one. The timers a test still holds at its end are
+  // dropped here, after its last assertion.
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -4880,10 +4881,14 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
       await vi.runOnlyPendingTimersAsync();
     });
   };
-  // For the steps after the source rows that wait on real time: the timers
-  // the fake clock still holds run first, so none is lost.
+  // For the steps after the source rows that wait on real time. Every timer
+  // on the fake clock runs first, in time order, also the timers that those
+  // timers set, so the switch drops none. An announcement made by then also
+  // runs its 2 s clear, as it does in real time.
   const continueOnRealTimers = async () => {
-    await runPendingTimers();
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
     vi.useRealTimers();
   };
 
@@ -4969,10 +4974,11 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
         "More Owner matching 'ad'",
       ]);
       expect(search()).not.toHaveAttribute('aria-busy');
-      await continueOnRealTimers();
-      await waitFor(() =>
-        expect(modalLiveRegion(addFilterDialog)).toHaveTextContent('5 results'),
-      );
+      // The count's frame is pending now. The settle frame and the 2 s clear
+      // that it sets stay on the fake clock, so the region still holds the
+      // count when it is read.
+      await runPendingTimers();
+      expect(modalLiveRegion(addFilterDialog)).toHaveTextContent('5 results');
       expect(
         announcements.texts.filter(text => /results?$/.test(text)),
       ).toEqual(['5 results']);
