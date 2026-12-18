@@ -421,7 +421,6 @@ export function useScrollableArea({
       setOverflow(current =>
         overflowEqual(current, nextOverflow) ? current : nextOverflow,
       );
-      // The measured DOM state is the hook's output.
       publish(nextState);
       publishScrollGeometry(
         viewport,
