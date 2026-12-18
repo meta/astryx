@@ -58,7 +58,7 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Visible content below the spinner. A string label names the indicator through aria-labelledby.",
+      description: "Visible content below the spinner. A string label names the indicator for screen readers.",
     },
   ],
   examples: [

@@ -105,7 +105,7 @@ export default {
     {
       name: "description",
       type: "string",
-      description: "Accessible description applied via aria-description on the root element.",
+      description: "Accessible description, read by screen readers as a hint.",
     },
     {
       name: "endContent",

@@ -67,7 +67,7 @@ export default {
     {
       name: "descriptionID",
       type: "string",
-      description: "ID applied to the supporting description for caller-owned `aria-describedby` wiring.",
+      description: "ID applied to the supporting description.",
     },
   ],
   examples: [

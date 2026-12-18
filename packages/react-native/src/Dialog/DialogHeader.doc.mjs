@@ -17,7 +17,7 @@ export default {
     {
       name: "title",
       type: "React.ReactNode",
-      description: "Dialog title, rendered inside the focusable h2 (receives focus on open; its text content labels the dialog via aria-labelledby unless the Dialog has an explicit aria-label/aria-labelledby). Keep it inline, non-interactive, and non-empty.",
+      description: "Dialog title, rendered inside the focusable h2 (receives focus on open; its text labels the dialog unless the Dialog has its own label). Keep it inline, non-interactive, and non-empty.",
     },
     {
       name: "subtitle",

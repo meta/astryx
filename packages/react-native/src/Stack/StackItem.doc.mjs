@@ -11,7 +11,7 @@ export default {
   group: "Layout",
   category: "Layout",
   usage: {
-    description: "Stack item for controlling individual item behavior within a stack. Supports polymorphic rendering.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "Stack item for controlling individual item behavior within a stack. Supports polymorphic rendering.\n\nOn React Native (iOS and Android): it matches the web component.\n\nDifferences from the web component:\n- Not offered here: `aria-label` (web only).",
   },
   props: [
     {

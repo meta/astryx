@@ -98,7 +98,7 @@ export default {
     {
       name: "isRequired",
       type: "boolean",
-      description: "Displays a \"Required\" indicator next to the label and sets aria-required. Mutually exclusive with isOptional.",
+      description: "Displays a \"Required\" indicator next to the label and announces it as required. Mutually exclusive with isOptional.",
       default: "false",
     },
     {

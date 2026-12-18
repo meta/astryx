@@ -93,13 +93,13 @@ export default {
     {
       name: "isRequired",
       type: "boolean",
-      description: "Marks the field as required and sets aria-required. Mutually exclusive with isOptional.",
+      description: "Marks the field as required and announces it as required. Mutually exclusive with isOptional.",
       default: "false",
     },
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Disables the input and suppresses interactions. The input stays focusable and exposes `aria-disabled`.",
+      description: "Disables the input and suppresses interactions. The input stays focusable and is announced as disabled.",
       default: "false",
     },
     {

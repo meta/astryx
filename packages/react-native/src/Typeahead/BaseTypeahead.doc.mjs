@@ -90,7 +90,7 @@ export default {
     {
       name: "emptySearchText",
       type: "string",
-      description: "Content shown when the query matched nothing. Takes a ReactNode, so the dead end can carry a link or a create row. Announced in a polite live region as the text it renders; aria-hidden parts stay out of both, and content that renders no text announces nothing. null counts as not given, like undefined, and falls through to the default; pass an empty string to render nothing.",
+      description: "Content shown when the query matched nothing. Takes a ReactNode, so the dead end can carry a link or a create row. Announced in a polite live region as the text it renders; parts hidden from screen readers stay out of both, and content that renders no text announces nothing. null counts as not given, like undefined, and falls through to the default; pass an empty string to render nothing.",
       default: "'No results found'",
     },
     {
@@ -102,7 +102,7 @@ export default {
     {
       name: "isFocusableDisabled",
       type: "boolean",
-      description: "Keep a disabled input focusable with aria-disabled and readOnly so a caller-owned disabled reason remains discoverable. It blocks text entry, opening the results and picking a result, also from results that were open before it applied; Escape or Tab still closes them.",
+      description: "Keep a disabled input focusable and read-only so a caller-owned disabled reason remains discoverable. It blocks text entry, opening the results and picking a result, also from results that were open before it applied; Escape or Tab still closes them.",
       default: "false",
     },
     {
@@ -136,7 +136,7 @@ export default {
     {
       name: "ariaLabelledBy",
       type: "string",
-      description: "Legacy input-specific alias for native aria-labelledby. When provided, it takes precedence; otherwise the native attribute is preserved.",
+      description: "Legacy alias that names the input for screen readers. When provided, it takes precedence; otherwise the native attribute is preserved.",
     },
   ],
   examples: [

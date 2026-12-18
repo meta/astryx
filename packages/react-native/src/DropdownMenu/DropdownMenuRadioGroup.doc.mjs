@@ -51,7 +51,7 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Accessible name for the group, applied as the accessibility label so screen readers announce the radios as a named set, e.g. \"Sort by\". Required even when aria-labelledby (via base props) points to visible text; that visible reference becomes the computed name while label remains the fallback.",
+      description: "Accessible name for the group, applied as the accessibility label so screen readers announce the radios as a named set, e.g. \"Sort by\". Required: it names the group for screen readers.",
       required: true,
     },
     {

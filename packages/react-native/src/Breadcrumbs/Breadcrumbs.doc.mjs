@@ -23,7 +23,7 @@ export default {
     "steps",
   ],
   usage: {
-    description: "Breadcrumbs show a trail of links from the root to the current page. Use them at the top of detail pages, settings panels, or anywhere the user needs to see where they are and navigate back up.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Menus on BreadcrumbItem are not offered; the BreadcrumbMenu* names exist for import parity only.\n- No nav landmark or list semantics: the trail’s name is a leading screen-reader-only element, and the current step says “current page” in its name (React Native has no aria-current).\n- A trail wider than its row folds middle steps into a “<n> more” menu (measured from onLayout); core keeps one line and has no fold. A folded step’s row shows its words, icon and link only.\n- Everything shows until the first layout; the fold was not checked on a device or under right-to-left.\n- Not offered here: `rtlStyles`, `xstyle` (web only).\n\nExported under a second name here, each the same component as the one in brackets (`astryx component <that name>` documents it): BreadcrumbMenuCheckboxItem (DropdownMenuCheckboxItem), BreadcrumbMenuDivider (DropdownMenuDivider), BreadcrumbMenuGroup (DropdownMenuGroup), BreadcrumbMenuItem (DropdownMenuItem), BreadcrumbMenuRadioGroup (DropdownMenuRadioGroup), BreadcrumbMenuRadioItem (DropdownMenuRadioItem), BreadcrumbMenuSubMenu (DropdownMenuSubMenu).",
+    description: "Breadcrumbs show a trail of links from the root to the current page. Use them at the top of detail pages, settings panels, or anywhere the user needs to see where they are and navigate back up.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Menus on BreadcrumbItem are not offered; the BreadcrumbMenu* names exist for import parity only.\n- No nav landmark or list semantics: the trail’s name is a leading screen-reader-only element, and the current step says “current page” in its name (React Native has no aria-current).\n- A trail wider than its row folds middle steps into a “<n> more” menu (measured from onLayout); core keeps one line and has no fold. A folded step’s row shows its words, icon and link only.\n- Everything shows until the first layout; the fold was not checked on a device or under right-to-left.\n\nExported under a second name here, each the same component as the one in brackets (`astryx component <that name>` documents it): BreadcrumbMenuCheckboxItem (DropdownMenuCheckboxItem), BreadcrumbMenuDivider (DropdownMenuDivider), BreadcrumbMenuGroup (DropdownMenuGroup), BreadcrumbMenuItem (DropdownMenuItem), BreadcrumbMenuRadioGroup (DropdownMenuRadioGroup), BreadcrumbMenuRadioItem (DropdownMenuRadioItem), BreadcrumbMenuSubMenu (DropdownMenuSubMenu).",
     bestPractices: [
       {
         guidance: true,
@@ -63,11 +63,11 @@ export default {
       },
       {
         guidance: true,
-        description: "The built-in slash separator mirrors automatically in RTL. For a custom separator, leave Unicode-mirrored angle quotes such as › alone.",
+        description: "The built-in slash separator mirrors automatically in RTL. For a custom separator, leave Unicode-mirrored angle quotes such as › alone. Icon draws its chevron and arrow glyphs mirrored under right-to-left on its own.",
       },
       {
         guidance: false,
-        description: "Mirror a separator the bidi algorithm already mirrors.",
+        description: "Mirror a separator yourself: an angle-quote glyph such as › flips under right-to-left on its own, and Icon mirrors its chevron and arrow glyphs.",
       },
     ],
   },

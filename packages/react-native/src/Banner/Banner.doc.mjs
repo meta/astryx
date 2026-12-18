@@ -24,7 +24,7 @@ export default {
     "toast",
   ],
   usage: {
-    description: "Banner shows a persistent message at the top of a page or section. Use it for form errors, system updates, maintenance notices, or success confirmations that the user needs to see until they act on it.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- collapsible takes true or false only: core's config object ({defaultIsOpen}, or controlled {isOpen, onOpenChange}) is a mixed boolean/object union with no portable form, so the content always starts collapsed and its open state is the banner's own.",
+    description: "Banner shows a persistent message at the top of a page or section. Use it for form errors, system updates, maintenance notices, or success confirmations that the user needs to see until they act on it.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- collapsible takes true or false only: core's config object ({defaultIsOpen}, or controlled {isOpen, onOpenChange}) is a mixed boolean/object union with no portable form, so the content always starts collapsed and its open state is the banner's own.\n- Not offered here: `role` (web only).",
     bestPractices: [
       {
         guidance: true,

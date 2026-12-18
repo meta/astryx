@@ -55,7 +55,7 @@ export default {
     "camera",
   ],
   usage: {
-    description: "Icons are small visual symbols that represent actions, objects, or concepts. They improve scannability and reinforce meaning alongside text. Supports both direct SVG components and semantic icon names that adapt to the active theme.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- color='tertiary' draws color.iconSecondary: the resolved themes define no tertiary icon token\n- Under the core default theme the built-in names draw Neutral's Lucide masks, an approximation of core's own minimal heroicons-style SVG fallbacks, which have no raster here\n- Under a theme with no icon set at all (a custom theme the library has no masks for) a built-in name draws an empty frame of the icon size, not the development error core’s spec asks for: platform symbols (SF Symbols, Material Symbols) are not built in\n- Not offered here: `defineTheme()`, `registerIcons()` (web only).",
+    description: "Icons are small visual symbols that represent actions, objects, or concepts. They improve scannability and reinforce meaning alongside text. Supports both direct SVG components and semantic icon names that adapt to the active theme.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- color='tertiary' draws color.iconSecondary: the resolved themes define no tertiary icon token\n- Under the core default theme the built-in names draw Neutral's Lucide masks, an approximation of core's own minimal heroicons-style SVG fallbacks, which have no raster here\n- Under a theme with no icon set at all (a custom theme the library has no masks for) a built-in name draws an empty frame of the icon size, not the development error core’s spec asks for: platform symbols (SF Symbols, Material Symbols) are not built in\n- Not offered here: `defineTheme()`, `getIcon()`, `getIconRegistry()`, `registerIcons()`, `useIcon` (web only).",
     bestPractices: [
       {
         guidance: true,
@@ -124,7 +124,7 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Accessible name for a MEANINGFUL, standalone icon (a status glyph or icon-only indicator with no adjacent text). Setting it exposes the icon to screen readers as role=\"img\" with this text as the accessible name and removes the default aria-hidden. Omit it (default) for decorative icons and the icon stays hidden from assistive tech. This is the accessible-name / alt-text prop for icons: one prop instead of manually setting aria-label + role + aria-hidden. An empty string is treated as decorative. Do not set it when an interactive parent (Button, IconButton, link) already names the control.",
+      description: "Accessible name for a MEANINGFUL, standalone icon (a status glyph or icon-only indicator with no adjacent text). Setting it exposes the icon to screen readers as role=\"img\" with this text as the accessible name and stops hiding it from screen readers. Omit it (default) for decorative icons and the icon stays hidden from assistive tech. This is the accessible-name / alt-text prop for icons: one prop instead of setting the label, role and hiding by hand. An empty string is treated as decorative. Do not set it when an interactive parent (Button, IconButton, link) already names the control.",
     },
     {
       name: "weight",

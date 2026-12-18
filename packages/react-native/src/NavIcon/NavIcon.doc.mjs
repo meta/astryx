@@ -18,7 +18,7 @@ export default {
     "nav button",
   ],
   usage: {
-    description: "NavIcon is a circular icon container with an accent-colored background.\n\nOn React Native (iOS and Android): it matches the web component.\n\nDifferences from the web component:\n- Not offered here: `PageNavHeader` (web only).",
+    description: "NavIcon is a circular icon container with an accent-colored background. Use it in navigation headers such as TopNavHeading to visually identify a section or application.\n\nOn React Native (iOS and Android): it matches the web component.",
     bestPractices: [
       {
         guidance: true,

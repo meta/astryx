@@ -47,7 +47,7 @@ export default {
     {
       name: "mode",
       type: "'light' | 'dark' | 'system'",
-      description: "Color mode. System takes the page’s light or dark scheme: reset.css makes it the reader’s preference, and the page or its host can set the root’s scheme itself.",
+      description: "Color mode. System follows the device’s light or dark setting.",
       default: "'system'",
     },
     {

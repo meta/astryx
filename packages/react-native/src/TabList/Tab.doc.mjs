@@ -11,7 +11,7 @@ export default {
   group: "Tabs",
   category: "Navigation",
   usage: {
-    description: "Individual tab item that renders as a button or an anchor link, with selected-state styling and optional icons.\n\nOn React Native (iOS and Android): it matches the web component.\n\nDifferences from the web component:\n- Not offered here: `InfoTip` (web only).",
+    description: "Individual tab item that renders as a button or an anchor link, with selected-state styling and optional icons.\n\nOn React Native (iOS and Android): it matches the web component.",
   },
   props: [
     {
@@ -35,7 +35,7 @@ export default {
     {
       name: "href",
       type: "string",
-      description: "URL to navigate to; when provided, the tab renders as an anchor element. Ignored in a TabList given an explicit role=\"tablist\".",
+      description: "URL to navigate to; when provided, the tab is a link. Ignored in a TabList given an explicit role=\"tablist\".",
     },
     {
       name: "icon",
@@ -50,7 +50,7 @@ export default {
     {
       name: "endContent",
       type: "React.ReactNode",
-      description: "Content rendered after the label, such as a badge count or status dot. To explain a tab, anchor a Tooltip on the Tab through its ref, render it after the TabList, and put a decorative info Icon here.",
+      description: "Content rendered after the label, such as a badge count or status dot. The tab is one button, so endContent holds only non-interactive content: no button, link or other focusable control. To explain a tab, anchor a Tooltip on the Tab through its ref, render it after the TabList, and put a decorative info Icon here.",
     },
   ],
   examples: [

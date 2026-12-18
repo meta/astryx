@@ -28,13 +28,13 @@ export default {
     {
       name: "isSelected",
       type: "boolean",
-      description: "Whether this nav item is currently selected. Sets aria-current=\"page\" and applies highlighted styles.",
+      description: "Whether this nav item is currently selected. Marks it as the current page for screen readers and applies highlighted styles.",
       default: "false",
     },
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether the nav item is disabled. Sets aria-disabled, drops href/target so the item cannot navigate, and prevents interaction.",
+      description: "Whether the nav item is disabled. Announces it as disabled, so the item cannot navigate, and prevents interaction.",
       default: "false",
     },
     {

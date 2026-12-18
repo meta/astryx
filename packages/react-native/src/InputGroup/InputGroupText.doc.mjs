@@ -19,7 +19,7 @@ export default {
       },
       {
         guidance: true,
-        description: "Plain text keeps its character order under right-to-left, so https:// and.com read as written. When rich content mixes directions, mark the direction on your own content.",
+        description: "Plain text keeps its character order under right-to-left, so “https://” and “.com” read as written. When rich content mixes directions, mark the direction on your own content.",
       },
       {
         guidance: true,

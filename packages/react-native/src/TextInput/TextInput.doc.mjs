@@ -111,7 +111,7 @@ export default {
     {
       name: "isRequired",
       type: "boolean",
-      description: "Displays a \"Required\" indicator next to the label and sets aria-required. Mutually exclusive with isOptional.",
+      description: "Displays a \"Required\" indicator next to the label and announces it as required. Mutually exclusive with isOptional.",
       default: "false",
     },
     {
@@ -139,7 +139,7 @@ export default {
     {
       name: "isLoading",
       type: "boolean",
-      description: "Puts the input in a loading state, showing a spinner and setting aria-busy.",
+      description: "Puts the input in a loading state, showing a spinner and announcing it as busy.",
       default: "false",
     },
     {
@@ -160,7 +160,7 @@ export default {
     {
       name: "status",
       type: "{type: 'error' | 'warning' | 'success'; message?: string}",
-      description: "Validation status: applies a colored border and status icon. If message is provided, displays a floating message below the input. Error type also sets aria-invalid.",
+      description: "Validation status: applies a colored border and status icon. If message is provided, displays a floating message below the input. Error type also marks it invalid for screen readers.",
     },
     {
       name: "statusVariant",

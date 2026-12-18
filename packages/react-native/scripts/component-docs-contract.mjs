@@ -485,6 +485,8 @@ export function codeNames(sentence) {
   for (const match of sentence.matchAll(/(?<![\w.$])([A-Z][a-z0-9]+[A-Z][\w$]*)(?![\w$])/g)) out.push({kind: 'type', name: match[1]});
   // A browser type (`HTMLInputElement`) and a cast (`as ISODateString`) in code.
   for (const match of sentence.matchAll(/(?<![\w.$])((?:HTML|SVG)[A-Z][\w$]*)/g)) out.push({kind: 'dom', name: match[1]});
+  // A type named with a leading acronym (`ISODateString`).
+  for (const match of sentence.matchAll(/(?<![\w.$])((?!HTML|SVG)[A-Z]{2,}[A-Z][a-z]{2,}[\w$]*)/g)) out.push({kind: 'acronym', name: match[1]});
   for (const match of sentence.matchAll(/`as\s+([A-Z][\w$]*)`/g)) out.push({kind: 'cast', name: match[1]});
   // A plain lower-case word right after pass, provide, supply, set or add (`pass plugins`): counts only as the
   // component's own web prop (below).
@@ -547,10 +549,11 @@ export function unknownCode(text, context) {
         // explain screen-reader semantics, as an `aria-` attribute does.
         if (!webProp(name)) continue;
         if ((name === 'role' || name === 'alt') && !/\b(?:pass|set|use|add)\b/i.test(sentence)) continue;
+      } else if (kind === 'acronym') {
+        // Apple framework names (UIKit, UIDatePicker, UISearchBar) name the platform control a prop maps to.
+        if (/^(?:UI|NS|WK|AV|CA|CG)[A-Z][a-z]/.test(name) || allowed.has(name) || types.includes(name) || vocabulary.has(name) || fields.has(name)) continue;
       } else if (kind === 'aria') {
-        // A DOM attribute is named for comparison; it counts only where a contract lists it as a web prop and the
-        // sentence tells the reader to pass or set it.
-        if (!webProp(name) || !/\b(?:pass|set|use|add)\b/i.test(sentence)) continue;
+        // An ARIA attribute is web: it counts wherever a sentence names it outside a statement that it is absent.
       } else if (kind === 'dom') {
         // a browser type: never something an app of this package uses
       } else if (kind === 'cast') {

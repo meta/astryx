@@ -39,7 +39,7 @@ export default {
     {
       name: "accessibilityLevel",
       type: "1 | 2 | 3 | 4 | 5 | 6",
-      description: "Accessibility level override. When set and different from `level`, applies `aria-level` so the document outline differs from the visual style.",
+      description: "Accessibility level override. When set and different from `level`, it is the level the heading reports, while `level` sets the visual style.",
     },
     {
       name: "color",

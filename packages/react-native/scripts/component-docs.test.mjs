@@ -339,6 +339,8 @@ test("no component doc's words name code an app of this package cannot use", asy
     ['Markdown', 'Do not pass plugins from a Server Component into Markdown: function-bearing plugin entries cannot cross the client boundary.', 'plugins'],
     ['DateRangeInput', 'Same template literal type as `min`: use a YYYY-MM-DD string literal or cast with `as ISODateString`.', 'ISODateString'],
     ['Tokenizer', 'The trigger is the control: ref receives the trigger button there, so type a ref as `Ref<HTMLInputElement | HTMLButtonElement>`.', 'HTMLInputElement'],
+    ['DateRangeInput', 'Minimum selectable date. `ISODateString` is a template literal type.', 'ISODateString'],
+    ['BreadcrumbItem', 'Marks this item as the current page, applying aria-current="page".', 'aria-current'],
   ];
   for (const [component, sentence, name] of cited) assert.ok(unknownCode(sentence, inDoc(component)).includes(name), `${component}: ${name} passes`);
   assert.deepEqual(unknownCode('Build one with createFooTransform and parseFooAst, add fooSoftBreaksPlugin, set clickAction, type it as FooParseOptions. Use fooBarCount (exported from the package).', probe).sort(), ['FooParseOptions', 'clickAction', 'createFooTransform', 'fooBarCount', 'fooSoftBreaksPlugin', 'parseFooAst'].sort());
@@ -346,9 +348,10 @@ test("no component doc's words name code an app of this package cannot use", asy
 });
 
 test('every web-doc sentence a doc leaves out keeps its fact: the names it was left out for are listed as not offered', async () => {
-  // scripts/component-docs-dropped.json records each sentence the generator leaves out, with the names it was left out
-  // for. A left-out sentence may name only web code (listed under the doc's "Not offered here"), never an internal name
-  // (that fact is rewritten in words an app can use instead), and may not state a default.
+  // scripts/component-docs-dropped.json records each sentence a doc leaves out, with the names it was left out for and
+  // the fact it carried, reviewed by hand: where the doc restates it, or why it holds only on the web. A left-out
+  // sentence may name only web code (listed under the doc's "Not offered here"), never an internal name (that fact is
+  // rewritten in words an app can use instead).
   const record = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-dropped.json'), 'utf8'));
   const docs = new Map((await docsWithContracts()).map(item => [item.file, item]));
   const webOnlyAll = new Set([...docs.values()].flatMap(({file, doc}) => [...contractWebOnly(path.join(PACKAGE_ROOT, path.dirname(file), `${doc.name}.contract.ts`))]));
@@ -369,7 +372,12 @@ test('every web-doc sentence a doc leaves out keeps its fact: the names it was l
         if (internal.has(name) && !allowed.has(name) && !webOnlyAll.has(name)) problems.push(`${file} ${where}: left out for internal ${name}`);
         if (!name.includes('.') && !name.startsWith('<') && !notOffered.includes(`\`${name}`) && !differences.includes(name)) problems.push(`${file} ${where}: ${name} is not listed as not offered`);
       }
-      if (statesDefault(sentence)) problems.push(`${file} ${where}: left out a default: ${sentence}`);
+      const entry = drops.find(item => item.where === where && item.sentence === sentence);
+      if (!entry.fact) problems.push(`${file} ${where}: no fact recorded for: ${sentence}`);
+      else if (entry.webOnly !== true && !entry.restatedIn) problems.push(`${file} ${where}: the fact is neither restated nor web-only: ${sentence}`);
+      else if (entry.webOnly === true && !entry.reason) problems.push(`${file} ${where}: a web-only fact has no reason: ${sentence}`);
+      else if (entry.restatedIn && !JSON.stringify(item.doc).includes(JSON.stringify(entry.restatedIn).slice(1, -1))) problems.push(`${file} ${where}: the doc does not carry "${entry.restatedIn}"`);
+      if (statesDefault(sentence) && entry.webOnly !== true && !entry.restatedIn) problems.push(`${file} ${where}: left out a default: ${sentence}`);
       if (JSON.stringify(item.doc).includes(JSON.stringify(sentence).slice(1, -1)) && sentence.length > 20) problems.push(`${file} ${where}: still has the sentence`);
     }
   }

@@ -21,7 +21,7 @@ export default {
     "schedule",
   ],
   usage: {
-    description: "DateRangeInput lets users select a start and end date: on touch Android’s Material range picker, or an iOS sheet with Starts and Ends date pills, when the platform package is present; otherwise Astryx’s range calendar in a bottom sheet, or a popover with a mouse or trackpad. Use it for filtering data by time period, report generation, analytics dashboards, and booking flows.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- `presentation` is added here (core’s DateRangeInput has none), with DateInput’s values. The default draws the Astryx range calendar (`adaptive-bottom-sheet`); where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks, the platform package’s native range picker shows on touch: Android’s Material range picker; on iOS (no system range picker) a native sheet with Starts and Ends rows of compact date pickers. presets, span limits and a non-Gregorian calendar keep the Astryx range calendar.\n- The Astryx picker is a bottom sheet with the presets above the calendar (a popover on a fine pointer or with presentation=\"popover\"); core’s popover with a preset sidebar and hover preview is a pointer surface.\n- No range (core: null) is `{start: ’’, end: ’’}`, and clearing reports it; the DateRangePreset shape is not in the vendored core doc and is declared here as `{label, value}`.\n- dateConstraints and changeAction are web-only; weekStartsOn takes the numbers 0–6 only.\n- Range words use Intl.DateTimeFormat#formatRange where the engine has it, else the two dates joined by an en dash.\n- disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus. Tapping the label does not open the picker.\n- The calendar’s range endpoint words (“start date”, “end date”) are English until the strings catalog has them.\n- Not offered here: `ISODateString` (web only).\n\nNative additions: native range picker.",
+    description: "DateRangeInput lets users select a start and end date: on touch Android’s Material range picker, or an iOS sheet with Starts and Ends date pills, when the platform package is present; otherwise Astryx’s range calendar in a bottom sheet, or a popover with a mouse or trackpad. Use it for filtering data by time period, report generation, analytics dashboards, and booking flows.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- `presentation` is added here (core’s DateRangeInput has none), with DateInput’s values. The default draws the Astryx range calendar (`adaptive-bottom-sheet`); where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks, the platform package’s native range picker shows on touch: Android’s Material range picker; on iOS (no system range picker) a native sheet with Starts and Ends rows of compact date pickers. presets, span limits and a non-Gregorian calendar keep the Astryx range calendar.\n- The Astryx picker is a bottom sheet with the presets above the calendar (a popover on a fine pointer or with presentation=\"popover\"); core’s popover with a preset sidebar and hover preview is a pointer surface.\n- No range (core: null) is `{start: ’’, end: ’’}`, and clearing reports it; the DateRangePreset shape is not in the vendored core doc and is declared here as `{label, value}`.\n- dateConstraints and changeAction are web-only; weekStartsOn takes the numbers 0–6 only.\n- Range words use Intl.DateTimeFormat#formatRange where the engine has it, else the two dates joined by an en dash.\n- disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus. Tapping the label does not open the picker.\n- The calendar’s range endpoint words (“start date”, “end date”) are English until the strings catalog has them.\n\nNative additions: native range picker.",
     bestPractices: [
       {
         guidance: true,
@@ -90,7 +90,7 @@ export default {
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Disable the trigger and picker. The trigger stays focusable and exposes `aria-disabled`; opening is blocked.",
+      description: "Disable the trigger and picker. The trigger stays focusable and is announced as disabled; opening is blocked.",
       default: "false",
     },
     {
@@ -101,7 +101,7 @@ export default {
     {
       name: "value",
       type: "DateRange",
-      description: "Selected date range or null. Import the `DateRange` type from `@astryxdesign/react-native`; it is `{start: ISODateString, end: ISODateString}`. Do NOT redeclare your own DateRange type; use the exported one so TypeScript structurally matches.",
+      description: "Selected date range or null. Import the `DateRange` type from `@astryxdesign/react-native`; it is `{start: string, end: string}`, each a YYYY-MM-DD date. Do NOT redeclare your own DateRange type; use the exported one so TypeScript structurally matches.",
       required: true,
     },
     {
@@ -119,12 +119,12 @@ export default {
     {
       name: "min",
       type: "string",
-      description: "Minimum selectable date. `ISODateString` is a template literal type (`\\`${number}${number}${number}${number}-${number}${number}-${number}${number}\\``). Pass a string literal like `\"2026-01-28\"`, not a runtime string variable.",
+      description: "Minimum selectable date. A YYYY-MM-DD date string (`\\`${number}${number}${number}${number}-${number}${number}-${number}${number}\\``). Pass a string literal like `\"2026-01-28\"`, not a runtime string variable.",
     },
     {
       name: "max",
       type: "string",
-      description: "Maximum selectable date.",
+      description: "Maximum selectable date. A YYYY-MM-DD date string, as `min`.",
     },
     {
       name: "maxRangeSpan",
@@ -139,7 +139,7 @@ export default {
     {
       name: "presets",
       type: "ReadonlyArray<DateRangePreset>",
-      description: "Preset ranges shown as quick-select options beside the calendar, or above it when the two do not fit side by side.",
+      description: "Preset ranges shown as quick-select options beside the calendar, or above it when the two do not fit side by side. A preset is disabled when either endpoint violates min or max, or when its span violates minRangeSpan or maxRangeSpan.",
     },
     {
       name: "hasClear",

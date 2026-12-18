@@ -54,13 +54,13 @@ export default {
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Disabled state; interactive rows stay keyboard-reachable, expose aria-disabled, and cannot activate.",
+      description: "Disabled state; interactive rows stay keyboard-reachable, are announced as disabled, and cannot activate.",
       default: "false",
     },
     {
       name: "isSelected",
       type: "boolean",
-      description: "Selected state; marks the item as the current one with aria-current=\"true\" (a list item cannot carry aria-selected).",
+      description: "Selected state; marks the item as the current one for screen readers.",
       default: "false",
     },
     {

@@ -72,7 +72,7 @@ export default {
     {
       name: "placement",
       type: "'above' | 'below' | 'start' | 'end'",
-      description: "Position relative to the anchor element. Logical: start/end resolve against the popover's own inherited direction (RTL mirrors).",
+      description: "Position relative to the trigger. Logical: start/end resolve against the popover's own inherited direction (RTL mirrors).",
       default: "'above'",
     },
     {

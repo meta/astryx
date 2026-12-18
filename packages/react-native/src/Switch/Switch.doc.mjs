@@ -109,7 +109,7 @@ export default {
     {
       name: "status",
       type: "{type: 'warning' | 'error' | 'success'; message?: string}",
-      description: "Status indicator with type and message. Displays a colored message box below the switch and sets aria-invalid when type is \"error\".",
+      description: "Status indicator with type and message. Displays a colored message box below the switch and marks it invalid for screen readers when type is \"error\".",
     },
     {
       name: "labelIcon",

@@ -63,7 +63,7 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Accessible label surfaced via aria-label.",
+      description: "Accessible label, read by screen readers.",
       required: true,
     },
     {

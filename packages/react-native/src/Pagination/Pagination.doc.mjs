@@ -20,7 +20,7 @@ export default {
     "pagecontrol",
   ],
   usage: {
-    description: "Pagination lets users step through pages of content. Place it below a table, list, or card grid so users can move forward and backward through results. Pick a variant to match the context: numbered pages for data tables, a count for large lists, compact for tight spaces, or dots for carousels.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- changeAction is web-only (it returns a promise): no built-in pending state while an async page load runs\n- the region name is leading words, not a navigation landmark",
+    description: "Pagination lets users step through pages of content. Place it below a table, list, or card grid so users can move forward and backward through results. Pick a variant to match the context: numbered pages for data tables, a count for large lists, compact for tight spaces, or dots for carousels.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- changeAction is web-only (it returns a promise): no built-in pending state while an async page load runs\n- the region name is leading words, not a navigation landmark\n- Not offered here: `getPageHref()` (web only).",
     bestPractices: [
       {
         guidance: true,

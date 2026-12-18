@@ -112,7 +112,7 @@ export default {
     {
       name: "isRequired",
       type: "boolean",
-      description: "Displays a \"Required\" indicator next to the label and adds a screen-reader-only \"Required\" description to the trigger (assistive tech does not reliably announce aria-required on the trigger). Mutually exclusive with isOptional.",
+      description: "Displays a \"Required\" indicator next to the label and adds a screen-reader-only \"Required\" description to the trigger. Mutually exclusive with isOptional.",
       default: "false",
     },
     {
@@ -129,7 +129,7 @@ export default {
     {
       name: "isLoading",
       type: "boolean",
-      description: "Puts the input in a loading state, showing a spinner and setting aria-busy.",
+      description: "Puts the input in a loading state, showing a spinner and announcing it as busy.",
       default: "false",
     },
     {
@@ -146,7 +146,7 @@ export default {
     {
       name: "status",
       type: "{type: 'error' | 'warning' | 'success'; message?: string}",
-      description: "Validation status: applies a colored border. If message is provided, displays a floating message below the input. Error type also sets aria-invalid.",
+      description: "Validation status: applies a colored border. If message is provided, displays a floating message below the input. Error type also marks it invalid for screen readers.",
     },
     {
       name: "statusVariant",

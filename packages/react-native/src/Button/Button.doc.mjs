@@ -104,7 +104,7 @@ export default {
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Disables the button. Uses aria-disabled instead of native disabled so the button stays focusable.",
+      description: "Disables the button. It stays focusable while disabled and is announced as disabled.",
       default: "false",
     },
     {

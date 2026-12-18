@@ -21,7 +21,7 @@ export default {
     "accelerator",
   ],
   usage: {
-    description: "Renders a keyboard shortcut as styled key badges. Use Kbd in tooltips, menus, and help text to show key combinations.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "Renders a keyboard shortcut as styled key badges. Use Kbd in tooltips, menus, and help text to show key combinations.\n\nOn React Native (iOS and Android): it matches the web component.\n\nDifferences from the web component:\n- Not offered here: `aria-label`, `aria-labelledby` (web only).",
     bestPractices: [
       {
         guidance: true,

@@ -10,7 +10,7 @@ export default {
   import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
-    description: "Presentational message container with density context and infinite scroll support. A flex spacer pushes messages to the bottom when the list isn't full; set align=\"top\" to start messages at the top instead.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No log role or polite live region: React Native has neither for a list, so most new messages are not announced; isStreaming sets busy on the list frame (what VoiceOver/TalkBack do with it is not measured).\n- Finished replies are announced by the list itself (announceOnComplete): once when isStreaming ends, or when an assistant message arrives complete; the words default to the newest message’s text when its props spell it out. Not heard on a device.\n- scrollToTopAction fires from the FlatList’s start-reached callback, which also fires when a short list already shows its top (once the mount settled); core waits for a scroll to the top.\n- The list is not inverted: rows read oldest → newest in document order, and the list scrolls itself to the end on mount, on an append while at the latest, on a stream step and when the frame under it changes. Whether a device reaches the end without a visible jump, and the screen-reader order, are not measured here.\n- Not offered here: `astryxChatScrollComponent` (web only).",
+    description: "Presentational message container with density context and infinite scroll support. A flex spacer pushes messages to the bottom when the list isn't full; set align=\"top\" to start messages at the top instead.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No log role or polite live region: React Native has neither for a list, so most new messages are not announced; isStreaming sets busy on the list frame (what VoiceOver/TalkBack do with it is not measured).\n- Finished replies are announced by the list itself (announceOnComplete): once when isStreaming ends, or when an assistant message arrives complete; the words default to the newest message’s text when its props spell it out. Not heard on a device.\n- scrollToTopAction fires from the FlatList’s start-reached callback, which also fires when a short list already shows its top (once the mount settled); core waits for a scroll to the top.\n- The list is not inverted: rows read oldest → newest in document order, and the list scrolls itself to the end on mount, on an append while at the latest, on a stream step and when the frame under it changes. Whether a device reaches the end without a visible jump, and the screen-reader order, are not measured here.\n- Not offered here: `aria-live` (web only).",
   },
   props: [
     {
@@ -49,7 +49,7 @@ export default {
     {
       name: "isStreaming",
       type: "boolean",
-      description: "Whether an assistant message is actively streaming. Marks the log aria-busy so screen readers wait and announce the completed message once instead of re-announcing partial text on every token.",
+      description: "Whether an assistant message is actively streaming. Marks the log busy so screen readers wait and announce the completed message once instead of re-announcing partial text on every token.",
       default: "false",
     },
     {
@@ -60,7 +60,7 @@ export default {
     {
       name: "renderScrollComponent",
       type: "ChatScrollComponent",
-      description: "Renders the transcript's scroll view from the props the list gives it (React Native FlatList's `renderScrollComponent`); the list clones the returned element with its ref and cells, so return a ScrollView or a component that hands them to one. The list is not inverted: a wrapper must not flip it or pad its top for the bar.",
+      description: "Renders the transcript's scroll view from the props the list gives it (React Native FlatList's `renderScrollComponent`); the list clones the returned element with its ref and cells, so return a ScrollView or a component that hands them to one. To make the list the screen's scroll target, return a navigation tier's wrapper (the Astryx router's `useScreenScrollProps`, from `@astryxdesign/react-native/navigation`). The list is not inverted: a wrapper must not flip it or pad its top for the bar.",
     },
     {
       name: "keyboardDismissMode",

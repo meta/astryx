@@ -18,19 +18,19 @@ export default {
     "client-side-routing",
   ],
   usage: {
-    description: "Wraps your app to route every Astryx link through your own opener (for example your navigation library) instead of the default system link opener.\n\nOn React Native (iOS and Android): it matches the web component.\n\nDifferences from the web component:\n- Not offered here: `useLinkComponent` (web only).",
+    description: "Wraps your app to route every Astryx link through your own opener (for example your navigation library) instead of the default system link opener.\n\nOn React Native (iOS and Android): it matches the web component.",
   },
   props: [
     {
       name: "component",
       type: "(href: string) => void",
-      description: "Link component to use for all link elements in the subtree (e.g. Next.js Link). It receives accepted `href` and `to` values under the shared navigation rule described on the Link `href` prop. Supported structured destinations, including their `protocol`, are checked without changing object identity. If either supplied destination is rejected, Astryx renders inert content without invoking this component; it does not pass undefined or fall back to the other destination.",
+      description: "The component that opens every Astryx link in the subtree (an app's router link, say). It receives accepted `href` and `to` values under the shared navigation rule described on the Link `href` prop. Supported structured destinations, including their `protocol`, are checked without changing object identity. If either supplied destination is rejected, Astryx renders inert content without invoking this component; it does not pass undefined or fall back to the other destination.",
       required: true,
     },
     {
       name: "children",
       type: "React.ReactNode",
-      description: "The subtree. A disabled Link does not use it.",
+      description: "The subtree. Astryx links in it, such as Link and Button with `href`, use `component`, unless a nearer LinkProvider sets another component. A disabled Link does not use it.",
       required: true,
     },
   ],

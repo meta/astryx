@@ -126,7 +126,7 @@ export default {
     {
       name: "status",
       type: "{type: 'error' | 'warning' | 'success'; message: string}",
-      description: "Status indicator. Displays a colored message box below the checkbox and sets aria-invalid for errors.",
+      description: "Status indicator. Displays a colored message box below the checkbox and marks it invalid for screen readers for errors.",
     },
   ],
   examples: [

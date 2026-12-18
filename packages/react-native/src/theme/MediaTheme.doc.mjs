@@ -22,7 +22,7 @@ export default {
     "tooltip",
   ],
   usage: {
-    description: "Provides token overrides for content rendered on inverted surfaces: media overlays, scrims, toasts, and tooltips. The base behavior flips the color scheme so every light and dark token resolves to the correct side. Only a small set of tokens need explicit overrides beyond that.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- mode 'auto' cannot measure the painted surface in React Native and always uses fallback\n- A theme's onDark/onLight component overrides are not applied; only its on-media token overrides are\n- Not offered here: `defineTheme()`, `useImageMode` (web only).",
+    description: "Provides token overrides for content rendered on inverted surfaces: media overlays, scrims, toasts, and tooltips. The base behavior flips the color scheme so every light and dark token resolves to the correct side. Only a small set of tokens need explicit overrides beyond that.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- mode 'auto' cannot measure the painted surface in React Native and always uses fallback\n- A theme's onDark/onLight component overrides are not applied; only its on-media token overrides are\n- Not offered here: `defineTheme()` (web only).",
     bestPractices: [
       {
         guidance: true,
@@ -52,7 +52,7 @@ export default {
     {
       name: "fallback",
       type: "'dark' | 'light'",
-      description: "Ignored unless mode is auto.",
+      description: "Which side auto uses when the backdrop behind the surface cannot be measured. Ignored unless mode is auto.",
       default: "'dark'",
     },
     {

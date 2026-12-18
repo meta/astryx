@@ -77,18 +77,20 @@
   `./internal` or the native views under `platform/`). Each doc names its import: the package root, or the entry that
   exports the component. The ContextMenu and Breadcrumbs docs name the menu parts exported there under a second name
   (ContextMenuItem, BreadcrumbMenuItem and their siblings) and the DropdownMenu part each is. A web-doc sentence that
-  names web code this package does not have is left out, recorded in `scripts/component-docs-dropped.json`, and the
-  web names it used are listed under the doc's differences as not offered. A test checks that each such component has
-  a doc, that each doc's import is an entry that exports the component, that each doc's props match the component's
-  contract (or its source), and that each doc example compiles against the package's types on every platform it is
-  for. It checks the code names in each doc's words by shape (hooks; theme, registry, factory and parser functions;
-  plugins; backticked calls; camelCase names; the web props each contract lists, as a name, `prop.key`, `prop="…"` or
-  after pass, provide, supply, set or add; types a sentence tells the reader to use; `as` casts; browser types; names a
-  sentence calls exported; JSX with its props) against what an app can use: an export of a public entry, React or
+  names web code this package does not have is left out and recorded in `scripts/component-docs-dropped.json`, with
+  the fact it carried, reviewed by hand (restated in the doc, or web-only with a reason), and the web names it used
+  are listed under the doc's differences as not offered. A test checks that each such component has a doc, that each
+  doc's import is an entry that exports the component, that each doc's props match the component's contract (or its
+  source), and that each doc example compiles against the package's types on every platform it is for. It checks
+  these code names in each doc's words: hooks; theme, registry, factory and parser functions; plugins; backticked
+  calls; camelCase names; the web props each contract lists, as a camelCase name, `prop.key`, `prop="…"`, or a word
+  right after pass, provide, supply, set or add; types with two capitals where a sentence says to import, type, cast,
+  pass or use them; types with a leading acronym; `as` casts; browser types; ARIA attributes; names a sentence calls
+  exported; and JSX with its props. Each must be something an app can use: an export of a public entry, React or
   React Native; a prop of a documented component's public type, or a field or string value of a prop's type; a key of
   an exported object; or a React Native host prop or style key. It also checks each recorded sentence: every name is
-  listed as not offered, none is an internal name, none states a default, and no prop loses all its words. The iOS
-  Default theme's words move to `iosDefaultTheme.words.mjs`, outside the component docs.
+  listed as not offered, none is an internal name, and each carries its reviewed fact. The iOS Default theme's words
+  move to `iosDefaultTheme.words.mjs`, outside the component docs.
 - `ChromeRoute` (TabBar.ForNavigation's navigator state): a nested route's `key` is optional. A nested navigator's
   partial state (a deep link's, before that navigator mounts) leaves its routes' keys out, so a tab navigator's
   `tabBar` render prop passes its props straight to `TabBar.ForNavigation`. Code that reads

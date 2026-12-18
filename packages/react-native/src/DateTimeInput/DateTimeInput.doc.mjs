@@ -99,7 +99,7 @@ export default {
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Disable the input and picker. The fields stay focusable and expose `aria-disabled`; typing and opening are blocked.",
+      description: "Disable the input and picker. The fields stay focusable and are announced as disabled; typing and opening are blocked.",
       default: "false",
     },
     {

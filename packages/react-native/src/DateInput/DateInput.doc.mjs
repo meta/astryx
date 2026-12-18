@@ -105,7 +105,7 @@ export default {
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Disable the input and calendar. The field stays focusable and exposes `aria-disabled`; typing and opening are blocked.",
+      description: "Disable the input and calendar. The field stays focusable and is announced as disabled; typing and opening are blocked.",
       default: "false",
     },
     {
@@ -126,7 +126,7 @@ export default {
     {
       name: "isLoading",
       type: "boolean",
-      description: "Whether the input is in a loading state. The field stays focusable and exposes `aria-busy` with a spinner; typing, picking, and clearing are blocked until loading ends.",
+      description: "Whether the input is in a loading state. The field stays focusable and is announced as busy, with a spinner; typing, picking, and clearing are blocked until loading ends.",
       default: "false",
     },
     {

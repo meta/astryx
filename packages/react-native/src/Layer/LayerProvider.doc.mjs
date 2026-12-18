@@ -11,7 +11,7 @@ export default {
   group: "Utilities",
   category: "Utility",
   usage: {
-    description: "App-level configuration for toasts. A nested provider mounts no second toast viewport and keeps the outer toast configuration.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Nested providers: core passes a nested LayerProvider through to the outer one; here each provider hosts its own layers and tooltip (the nearest wins), which the doc site relies on to keep example layers inside their preview.\n- Not offered here: `useToast` (web only).",
+    description: "App-level configuration for toasts. A nested provider mounts no second toast viewport and keeps the outer toast configuration.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Nested providers: core passes a nested LayerProvider through to the outer one; here each provider hosts its own layers and tooltip (the nearest wins), which the doc site relies on to keep example layers inside their preview.",
   },
   props: [
     {
@@ -23,7 +23,7 @@ export default {
     {
       name: "toast",
       type: "LayerToastConfig",
-      description: "Toast viewport configuration.",
+      description: "Toast viewport configuration. Controls the toasts' position and how many show at once (maxVisible).",
     },
   ],
   examples: [
