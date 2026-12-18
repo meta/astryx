@@ -11,7 +11,7 @@ export default {
   group: "Typeahead",
   category: "Form Controls",
   usage: {
-    description: "Default dropdown item renderer for typeahead results. Shows label with optional icon, description, and avatar. Exported for use in custom renderItem implementations.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core places TypeaheadItem through renderItem, which is web-only here (a render function returning web UI); typeahead result rows draw the same Item from the item’s label and auxiliaryData.description, so this part is placed directly.\n- item is a SearchableItem ({id, label, auxiliaryData?}); core’s generic item type has no portable form.",
+    description: "Default dropdown item renderer for typeahead results. Shows label with optional icon, description, and avatar.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core places TypeaheadItem through renderItem, which is web-only here (a render function returning web UI); typeahead result rows draw the same Item from the item’s label and auxiliaryData.description, so this part is placed directly.\n- item is a SearchableItem ({id, label, auxiliaryData?}); core’s generic item type has no portable form.",
   },
   props: [
     {

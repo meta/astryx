@@ -63,11 +63,11 @@ export default {
       },
       {
         guidance: true,
-        description: "The built-in slash separator mirrors automatically in RTL. For a custom separator, leave Unicode-mirrored angle quotes such as › alone; mirror arrows and Icon separators once with rtlStyles.mirror.",
+        description: "The built-in slash separator mirrors automatically in RTL. For a custom separator, leave Unicode-mirrored angle quotes such as › alone.",
       },
       {
         guidance: false,
-        description: "Mirror a separator the bidi algorithm already mirrors. An angle-quote glyph such as › is Bidi_Mirrored, so it flips under RTL on its own and rtlStyles.mirror would flip it back.",
+        description: "Mirror a separator the bidi algorithm already mirrors.",
       },
     ],
   },

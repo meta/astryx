@@ -43,10 +43,6 @@ export default {
         guidance: true,
         description: "A locale never selects the calendar: dates show in the Gregorian calendar (core’s `calendar` is not offered here). Date values stay Gregorian ISO strings.",
       },
-      {
-        guidance: false,
-        description: "Cast custom catalog maps to `any`; the i18n package exports `ProviderMessagesByLocale`, `MessagesByLocale`, `Catalog`, and `RuntimeCatalog` for local catalog typing.",
-      },
     ],
   },
   props: [

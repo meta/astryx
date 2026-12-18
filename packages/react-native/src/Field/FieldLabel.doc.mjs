@@ -23,7 +23,7 @@ export default {
     {
       name: "labelID",
       type: "string",
-      description: "ID applied to the label element itself. Use it with `aria-labelledby` when `isGroupLabel` is true.",
+      description: "ID applied to the label element itself.",
     },
     {
       name: "isLabelHidden",

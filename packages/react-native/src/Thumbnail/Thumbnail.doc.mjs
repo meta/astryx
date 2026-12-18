@@ -20,7 +20,7 @@ export default {
     "loading",
   ],
   usage: {
-    description: "Thumbnail displays a compact, square preview of an image attachment. It shows a shimmer effect while uploading, the image on success, and a placeholder icon when no source is set. Use it in chat composers, file upload lists, or anywhere you need a small image preview with optional remove and press actions.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "Thumbnail displays a compact, square preview of an image attachment. It shows a shimmer effect while uploading, the image on success, and a placeholder icon when no source is set. Use it in chat composers, file upload lists, or anywhere you need a small image preview with optional remove and press actions.\n\nOn React Native (iOS and Android): it matches the web component.\n\nDifferences from the web component:\n- Not offered here: `role` (web only).",
     bestPractices: [
       {
         guidance: true,
@@ -53,7 +53,7 @@ export default {
     {
       name: "alt",
       type: "string",
-      description: "Alt text for the image. When omitted, the image is explicitly decorative (alt=\"\", role=\"presentation\", aria-hidden) and hidden from screen readers; a dev warning fires if neither alt nor label is set.",
+      description: "Alt text for the image.",
     },
     {
       name: "label",

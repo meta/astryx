@@ -107,7 +107,7 @@ export default {
     {
       name: "hasScrim",
       type: "boolean",
-      description: "Modal scrim behind the drawer. true uses showModal() (top layer, focus trap, scroll lock; pressing the scrim closes unless purpose prevents it; modal only); false uses the manual Popover API for a non-modal top-layer overlay that does NOT trap focus and keeps the page behind interactive.",
+      description: "Modal scrim behind the drawer.",
       default: "true",
     },
     {

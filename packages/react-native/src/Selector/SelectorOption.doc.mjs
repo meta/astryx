@@ -11,7 +11,7 @@ export default {
   group: "Selector",
   category: "Form Controls",
   usage: {
-    description: "Helper component for custom item rendering inside an Selector renderOption prop.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core places SelectorOption inside Selector’s renderOption, which is web-only here (a render function returning web UI); Selector rows draw the option label, so the part is placed directly.\n- label and description take words (text slots); core accepts any React node.",
+    description: "On React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core places SelectorOption inside Selector’s renderOption, which is web-only here (a render function returning web UI); Selector rows draw the option label, so the part is placed directly.\n- label and description take words (text slots); core accepts any React node.",
   },
   props: [
     {

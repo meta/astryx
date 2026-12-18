@@ -21,7 +21,7 @@ export default {
     "markdown renderer",
   ],
   usage: {
-    description: "Renders a markdown string as Astryx-styled components. Use Markdown for user-generated content, AI responses, and documentation; it handles headings, lists, tables, code blocks, and citations with consistent styling.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Syntax read by the library parser: CommonMark headings (ATX and setext), paragraphs, hard and soft breaks, emphasis and strong, code spans, fenced and indented code, blockquotes, ordered and bullet lists, thematic breaks, inline and reference links and images, angle autolinks, backslash escapes and character references; GFM tables, task items, strikethrough and literal autolinks (autolink=\"gfm\"). Not read: footnotes, math (`$…$` stays written text; its renderer prop is web-only), citations (`sources` is web-only, so [id] markers stay written), frontmatter and every plugin (`plugins`, `inlinePlugins`, `components`, `codeLanguages` are web-only).\n- Raw HTML is never rendered or executed: an HTML block (up to the next blank line, for every kind of block) and inline tags are shown as the text they were written with.\n- A link inside a sentence is a pressable span of the paragraph’s RN Text: it has the link role but no hit-floor padding, no target-audit entry, no focus ring and no title tooltip. A link that is the whole paragraph is the library’s Link, which has all of them (its title becomes the tooltip).\n- onLinkClick receives the href and runs before the link opens; core’s return-false to stop navigation is not offered (type override). Wrap Markdown in LinkProvider to route links or to open nothing.\n- Streaming re-parses the whole source on each change (no incremental parse state); a block that arrives later fades in (not under Reduce Motion), text growing inside an existing block does not fade, and an unfinished trailing marker (an unclosed ** or [) shows as written until it closes.\n- Tables are the library’s own drawing (Views, not the library’s Table component): equal-width columns, no horizontal scrolling, no table semantics for screen readers (React Native has no table role), cells read row by row.\n- Images: only a paragraph made of images draws them (RN Image, a 16:9 frame until the image reports its size). An image inside a sentence shows its alt words; a `data:` or rejected URL, or one that fails to load (relative paths have no base here), shows its alt words.\n- Heading levels are not conveyed to screen readers (React Native has no heading-level property, a gap Heading shares); a title with formatting or a link is an RN Text with Heading’s styles and the header role.\n- Lists set the list role on their container; React Native conveys no item count or position. Bullets are hidden from screen readers; task boxes are read-only checkboxes (checked, disabled).\n- Named character references cover a common subset (amp, lt, gt, quot, nbsp, copy, dashes, quotes, arrows, accents …); other names stay as written. Numeric references decode in full.\n- Parser simplifications: lazy continuation lines are approximated; a link inside a link label is read as text and the outer link kept (CommonMark keeps the inner one), and a link inside an image’s label stays as written in the image’s alt text, brackets and destination included (CommonMark keeps only the link’s words); link labels match case-insensitively without full Unicode case folding.\n- display=\"inline\" draws one RN Text in the body style, or in the style a SurroundingText owner publishes; placed inside a caller’s own RN Text it does not take that Text’s font.\n- contentWidth takes dp only; core’s CSS length strings are not offered (type override).\n- Code blocks are the library’s CodeBlock and keep its gaps: Copy is drawn only with a clipboard engine (React Native core has no clipboard API; onCodeCopy reports a copy) and highlighting is approximate.\n- isSelectable selects across headings, paragraphs and list items only with the selectable text engine (the platform’s NativeSelectableTextView; one native view per run of prose blocks); code, tables, dividers, block images and task lists end a run, and without the engine each prose Text is selectable on its own (React Native `selectable`). It conflicts with a long-press ContextMenu around the document (one hold cannot open both), so offer a “Select Text” menu row instead.\n- Not offered here: `getMarkdownSourceDecorations()` (web only).\n\nNative additions: selectable text, windowed.",
+    description: "Renders a markdown string as Astryx-styled components. Use Markdown for user-generated content, AI responses, and documentation; it handles headings, lists, tables, code blocks, and citations with consistent styling.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Syntax read by the library parser: CommonMark headings (ATX and setext), paragraphs, hard and soft breaks, emphasis and strong, code spans, fenced and indented code, blockquotes, ordered and bullet lists, thematic breaks, inline and reference links and images, angle autolinks, backslash escapes and character references; GFM tables, task items, strikethrough and literal autolinks (autolink=\"gfm\"). Not read: footnotes, math (`$…$` stays written text; its renderer prop is web-only), citations (`sources` is web-only, so [id] markers stay written), frontmatter and every plugin (`plugins`, `inlinePlugins`, `components`, `codeLanguages` are web-only).\n- Raw HTML is never rendered or executed: an HTML block (up to the next blank line, for every kind of block) and inline tags are shown as the text they were written with.\n- A link inside a sentence is a pressable span of the paragraph’s RN Text: it has the link role but no hit-floor padding, no target-audit entry, no focus ring and no title tooltip. A link that is the whole paragraph is the library’s Link, which has all of them (its title becomes the tooltip).\n- onLinkClick receives the href and runs before the link opens; core’s return-false to stop navigation is not offered (type override). Wrap Markdown in LinkProvider to route links or to open nothing.\n- Streaming re-parses the whole source on each change (no incremental parse state); a block that arrives later fades in (not under Reduce Motion), text growing inside an existing block does not fade, and an unfinished trailing marker (an unclosed ** or [) shows as written until it closes.\n- Tables are the library’s own drawing (Views, not the library’s Table component): equal-width columns, no horizontal scrolling, no table semantics for screen readers (React Native has no table role), cells read row by row.\n- Images: only a paragraph made of images draws them (RN Image, a 16:9 frame until the image reports its size). An image inside a sentence shows its alt words; a `data:` or rejected URL, or one that fails to load (relative paths have no base here), shows its alt words.\n- Heading levels are not conveyed to screen readers (React Native has no heading-level property, a gap Heading shares); a title with formatting or a link is an RN Text with Heading’s styles and the header role.\n- Lists set the list role on their container; React Native conveys no item count or position. Bullets are hidden from screen readers; task boxes are read-only checkboxes (checked, disabled).\n- Named character references cover a common subset (amp, lt, gt, quot, nbsp, copy, dashes, quotes, arrows, accents …); other names stay as written. Numeric references decode in full.\n- Parser simplifications: lazy continuation lines are approximated; a link inside a link label is read as text and the outer link kept (CommonMark keeps the inner one), and a link inside an image’s label stays as written in the image’s alt text, brackets and destination included (CommonMark keeps only the link’s words); link labels match case-insensitively without full Unicode case folding.\n- display=\"inline\" draws one RN Text in the body style, or in the style a SurroundingText owner publishes; placed inside a caller’s own RN Text it does not take that Text’s font.\n- contentWidth takes dp only; core’s CSS length strings are not offered (type override).\n- Code blocks are the library’s CodeBlock and keep its gaps: Copy is drawn only with a clipboard engine (React Native core has no clipboard API; onCodeCopy reports a copy) and highlighting is approximate.\n- isSelectable selects across headings, paragraphs and list items only with the selectable text engine (the platform’s NativeSelectableTextView; one native view per run of prose blocks); code, tables, dividers, block images and task lists end a run, and without the engine each prose Text is selectable on its own (React Native `selectable`). It conflicts with a long-press ContextMenu around the document (one hold cannot open both), so offer a “Select Text” menu row instead.\n- Not offered here: `createIncrementalState()`, `createMarkdownFenceTransform()`, `createMarkdownFrontmatter()`, `createMarkdownPlugin()`, `createMarkdownSourceDecoration()`, `createMarkdownTextTransform()`, `createNode()`, `getMarkdownSourceDecorations()`, `markdownSoftBreaksPlugin`, `parseMarkdownAst()` (web only).\n\nNative additions: selectable text, windowed.",
     bestPractices: [
       {
         guidance: true,
@@ -37,7 +37,7 @@ export default {
       },
       {
         guidance: true,
-        description: "Use plugins created by createMarkdownPlugin for reusable syntax, immutable AST transforms, and typed extension rendering. Keep the ordered list stable while its syntax configuration is unchanged.",
+        description: "Keep the ordered list stable while its syntax configuration is unchanged.",
       },
       {
         guidance: true,
@@ -45,19 +45,7 @@ export default {
       },
       {
         guidance: true,
-        description: "Add markdownSoftBreaksPlugin when single line endings are meaningful. It matches remark-breaks for supported Markdown, including multiline link labels, while code and other opaque content stay unchanged.",
-      },
-      {
-        guidance: true,
         description: "Core’s markdownSourceLinesPlugin, which maps rendered blocks back to Markdown source lines, is not offered here: plugins are web-only.",
-      },
-      {
-        guidance: true,
-        description: "Use createMarkdownTextTransform for prose matching; it preserves code, links, images, citations, math, and accepted extension syntax as protected contexts. Provide requiredSubstrings only when they conservatively cover every possible match.",
-      },
-      {
-        guidance: true,
-        description: "Use createMarkdownFenceTransform for declared code-fence languages with semantic data. createNode returns an owned block extension node; its standard plugin renderer and toText own presentation. A claimed fence renders through that plugin even when components.code is supplied; components.code renders every unclaimed fence and is the fallback when the plugin renderer declines, throws, or suspends, and without it the accessible, copyable CodeBlock is that fallback.",
       },
       {
         guidance: true,
@@ -73,10 +61,6 @@ export default {
       },
       {
         guidance: true,
-        description: "Use createMarkdownFrontmatter for typed document metadata. Its parse() method gives the host metadata directly; its plugin removes a complete leading block before rendering and withholds an unfinished block during streaming.",
-      },
-      {
-        guidance: true,
         description: "Core’s createMarkdownRemarkTransform (reusing a Remark plugin) is not offered here: plugins are web-only.",
       },
       {
@@ -85,11 +69,7 @@ export default {
       },
       {
         guidance: true,
-        description: "Provide components.math only for documents that use dollar-delimited math. The renderer owns typesetting and accessible output; Astryx passes the expression as text and never executes raw HTML.",
-      },
-      {
-        guidance: true,
-        description: "For direct parsing, use MathParseOptions and handle InlineNodeWithMath or BlockNodeWithMath. Incremental math parsing also uses createIncrementalState<true>() and IncrementalParseState<true>; default calls and ParseOptions annotations keep the legacy unions.",
+        description: "The renderer owns typesetting and accessible output; Astryx passes the expression as text and never executes raw HTML.",
       },
       {
         guidance: true,
@@ -105,11 +85,11 @@ export default {
       },
       {
         guidance: false,
-        description: "Do not pass plugins from a Server Component into Markdown: function-bearing plugin entries cannot cross the client boundary. Create them in client code. parseMarkdownAst can run plugins on the server, but it returns a parsed tree, and Markdown renders only a source string.",
+        description: "Do not pass plugins from a Server Component into Markdown: function-bearing plugin entries cannot cross the client boundary. Create them in client code.",
       },
       {
         guidance: false,
-        description: "Do not rely on Markdown to sanitize what a custom renderer, a plugin renderer, or components.math returns. Markdown passes them inert text and parsed nodes; each renderer owns its own output and its accessible semantics.",
+        description: "Markdown passes them inert text and parsed nodes; each renderer owns its own output and its accessible semantics.",
       },
     ],
   },

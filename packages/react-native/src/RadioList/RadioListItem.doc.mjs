@@ -17,7 +17,7 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Primary label for the radio item. Rich labels may contain links or buttons, which keep their own behavior without selecting the item. The label text names the radio; use aria-label only when that text is absent, or retain every visible label word in the override.",
+      description: "Primary label for the radio item. Rich labels may contain links or buttons, which keep their own behavior without selecting the item. The label text names the radio.",
       required: true,
     },
     {

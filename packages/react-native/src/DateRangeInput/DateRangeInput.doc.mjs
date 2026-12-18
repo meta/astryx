@@ -139,7 +139,7 @@ export default {
     {
       name: "presets",
       type: "ReadonlyArray<DateRangePreset>",
-      description: "Preset ranges shown as quick-select options beside the calendar, or above it when the two do not fit side by side. A preset is disabled when either endpoint violates min, max, or dateConstraints, or when its span violates minRangeSpan or maxRangeSpan.",
+      description: "Preset ranges shown as quick-select options beside the calendar, or above it when the two do not fit side by side.",
     },
     {
       name: "hasClear",

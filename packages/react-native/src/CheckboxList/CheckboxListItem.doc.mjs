@@ -11,13 +11,13 @@ export default {
   group: "Checkbox",
   category: "Form Controls",
   usage: {
-    description: "Individual checkbox item with label, description, and end content slot. Works in collection mode (inside a CheckboxList with a value array) or standalone mode (inside List, or inside a CheckboxList without value, such as a select-all item). A toggleable row is one press target: a touch on the label, the description or the box itself shows the pressed state on the row and its checkbox together.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- label is plain words: core’s rich ReactNode label (with links or buttons inside) and aria-label are web-only; put a Badge or count in endContent.\n- The row is one element, so a control inside endContent is not reached separately by VoiceOver or TalkBack (touch still reaches it).\n- Inside the library’s List (core standalone mode) the row does not read List’s density; it uses the balanced default.",
+    description: "Individual checkbox item with label, description, and end content slot. Works in collection mode (inside a CheckboxList with a value array) or standalone mode (inside List, or inside a CheckboxList without value, such as a select-all item). A toggleable row is one press target: a touch on the label, the description or the box itself shows the pressed state on the row and its checkbox together.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- label is plain words: core’s rich ReactNode label (with links or buttons inside) and aria-label are web-only; put a Badge or count in endContent.\n- The row is one element, so a control inside endContent is not reached separately by VoiceOver or TalkBack (touch still reaches it).\n- Inside the library’s List (core standalone mode) the row does not read List’s density; it uses the balanced default.\n- Not offered here: `changeAction` (web only).",
   },
   props: [
     {
       name: "label",
       type: "string",
-      description: "Primary text label for the item. Rich labels may contain links or buttons, which keep their own behavior without toggling the item. A ReactNode label names the checkbox from its visible text; pass aria-label only when that text is absent, or include all visible label words in the override.",
+      description: "Primary text label for the item. Rich labels may contain links or buttons, which keep their own behavior without toggling the item. A ReactNode label names the checkbox from its visible text.",
       required: true,
     },
     {
@@ -50,7 +50,7 @@ export default {
     {
       name: "isLoading",
       type: "boolean",
-      description: "Whether this item is loading. Shows a spinner inside the checkbox and blocks interaction on this item. In collection mode, the toggled item also shows this automatically while the parent changeAction is pending.",
+      description: "Whether this item is loading. Shows a spinner inside the checkbox and blocks interaction on this item.",
       default: "false",
     },
     {

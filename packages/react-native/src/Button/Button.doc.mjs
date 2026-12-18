@@ -24,7 +24,7 @@ export default {
     "danger",
   ],
   usage: {
-    description: "Button triggers an action when pressed. Use it for form submissions, confirmations, navigation, or any interaction that needs a clear call to action.\n\nOn React Native (iOS and Android): it matches the web component.\n\nNative additions: native presentation, glass surface.",
+    description: "Button triggers an action when pressed. Use it for form submissions, confirmations, navigation, or any interaction that needs a clear call to action.\n\nOn React Native (iOS and Android): it matches the web component.\n\nDifferences from the web component:\n- Not offered here: `isIconOnly()` (web only).\n\nNative additions: native presentation, glass surface.",
     bestPractices: [
       {
         guidance: true,
@@ -68,7 +68,7 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Accessible label. Rendered as visible text by default; used as the accessibility label when isIconOnly is true.",
+      description: "Accessible label. Rendered as visible text by default.",
       required: true,
     },
     {

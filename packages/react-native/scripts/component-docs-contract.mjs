@@ -377,12 +377,13 @@ export function hostProps() {
 }
 
 /**
- * The API names in a piece of doc text: hooks (`useX`), theme and registry functions (`defineX`, `registerX`, `getX`),
- * an `isX(` call, `xstyle`, and component names with two or more capitals (`InfoTip`).
+ * The API names in a piece of doc text: hooks (`useX`), theme, registry, factory and parser functions (`defineX`,
+ * `registerX`, `createX`, `parseX`, `getX`), plugins (`xPlugin`), an `isX(` call, `xstyle`, and component names with two
+ * or more capitals (`InfoTip`).
  */
 export function apiNames(text) {
   const out = new Set();
-  for (const match of text.matchAll(/\b(use[A-Z]\w*|define[A-Z]\w*|register[A-Z]\w*|get[A-Z]\w*|is[A-Z]\w*(?=\()|xstyle|[A-Z][a-z]+[A-Z]\w*)\b/g)) out.add(match[1]);
+  for (const match of text.matchAll(/\b(use[A-Z]\w*|define[A-Z]\w*|register[A-Z]\w*|create[A-Z]\w*|parse[A-Z]\w*|get[A-Z]\w*|is[A-Z]\w*(?=\()|[a-z]\w*Plugins?|xstyle|[A-Z][a-z]+[A-Z]\w*)\b/g)) out.add(match[1]);
   return [...out];
 }
 
@@ -405,6 +406,13 @@ export function codeNames(sentence) {
   for (const name of apiNames(sentence)) out.push({kind: 'api', name});
   for (const match of sentence.matchAll(/`([A-Za-z_$][\w$]*)\(/g)) out.push({kind: 'call', name: match[1]});
   for (const match of sentence.matchAll(/`([a-z][a-z0-9]*[A-Z][\w$]*)`/g)) out.push({kind: 'word', name: match[1]});
+  const prose = sentence.replace(/`[^`]*`/g, ' ');
+  for (const match of prose.matchAll(/(?<![\w.$-])([a-z][a-z0-9]*[A-Z][\w$]*)(?![\w$])/g)) out.push({kind: 'bare', name: match[1]});
+  for (const match of sentence.matchAll(/(?<![\w.$])([A-Z][a-z0-9]+[A-Z][\w$]*)(?![\w$])/g)) out.push({kind: 'type', name: match[1]});
+  for (const match of prose.matchAll(/(?<![\w.$-])(aria-[a-z]+)(?![\w-])/g)) out.push({kind: 'aria', name: match[1]});
+  // A prop named as `prop.key` or written as `prop="…"` / `prop={…}` outside JSX.
+  for (const match of sentence.matchAll(/(?<![\w.$<-])([a-z][\w$]*)\.[a-z][\w$]*/g)) out.push({kind: 'member', name: match[1]});
+  for (const match of sentence.matchAll(/(?<![\w.$<-])([a-z][\w$]*)=["'{]/g)) out.push({kind: 'member', name: match[1]});
   for (const match of sentence.matchAll(/<([A-Z][\w.]*)((?:\s+[a-zA-Z][\w-]*(?:=(?:\{[^}]*\}|"[^"]*"|'[^']*'))?)*)\s*\/?>/g)) {
     out.push({kind: 'jsx', name: match[1]});
     const attributes = match[2].replace(/=(?:\{[^}]*\}|"[^"]*"|'[^']*')/g, '');
@@ -417,19 +425,26 @@ export function codeNames(sentence) {
  * The code names in a text that an app of this package cannot use, outside sentences that say an API is absent. The
  * context: `allowed` (every public entry's exports and React's and React Native's value exports), `props` (the
  * component's own props), `propsOf` (each documented component's props), `host` (React Native host component props),
- * `literals` (the string values the component's prop types take), `sourceWords` (the identifiers in the package's code,
+ * `literals` (the string values the component's prop types take), `types` (its prop types' text), `webOnly` (its
+ * contract's web-only props), `webOnlyOf` (each contract's), `sourceWords` (the identifiers in the package's code,
  * comments left out: event fields, option values, methods of a prop's value) and `webNames` (the web docs' names; a capitalised
  * name counts only when the web has it).
  */
 export function unknownCode(text, context) {
   const {allowed, props = [], propsOf = new Map(), host = new Set(), literals = new Set(), sourceWords = new Set(), webNames} = context;
+  const {webOnly = new Set(), webOnlyOf = new Map(), types = ''} = context;
   const own = new Set(props);
   const anyProp = name => [...propsOf.values()].some(list => list.has(name));
+  // A web prop the contracts list as not taken here (`webOnly`): this component's, or another's no component takes.
+  const webProp = name => !own.has(name) && (webOnly.has(name) || ([...webOnlyOf.values()].some(list => list.has(name)) && !anyProp(name)));
+  const known = name => allowed.has(name) || own.has(name) || anyProp(name) || host.has(name) || literals.has(name) || sourceWords.has(name) || PLATFORM_NAMES.has(name);
   const out = new Set();
   for (const {sentence} of splitSentences(text)) {
     if (isAbsence(sentence)) continue;
+    // A sentence that says something is exported names only exports.
+    if (/\bexported\b/.test(sentence)) for (const {kind, name} of codeNames(sentence)) if ((kind === 'word' || kind === 'bare') && !allowed.has(name) && !own.has(name)) out.add(name);
     // A name the sentence attributes to the web package ("core’s useTableSortable") compares, it does not instruct.
-    const attributed = sentence.replace(/\bcore['’]s\s+`?[A-Za-z_$][\w$]*(?:\(\))?`?/g, 'core’s API');
+    const attributed = sentence.replace(/\b(?:core|the web)['’]s\s+`?[A-Za-z_$][\w$]*(?:\(\))?`?/g, 'core’s API');
     for (const {kind, name} of codeNames(attributed)) {
       if (kind === 'api') {
         if (allowed.has(name) || own.has(name)) continue;
@@ -438,14 +453,33 @@ export function unknownCode(text, context) {
         if (/^[A-Z]/.test(name) && !webNames.has(name)) continue;
       } else if (kind === 'call') {
         if (allowed.has(name) || own.has(name) || host.has(name) || sourceWords.has(name)) continue;
-      } else if (kind === 'word') {
-        if (allowed.has(name) || own.has(name) || anyProp(name) || host.has(name) || literals.has(name) || sourceWords.has(name) || PLATFORM_NAMES.has(name)) continue;
+      } else if (kind === 'word' || kind === 'bare') {
+        if (!webProp(name) && known(name)) continue;
+      } else if (kind === 'member') {
+        // `components.code`, `presentation="adaptive"`: counts where the name is a web prop. `role="…"` and `alt="…"`
+        // explain screen-reader semantics, as an `aria-` attribute does.
+        if (!webProp(name)) continue;
+        if ((name === 'role' || name === 'alt') && !/\b(?:pass|set|use|add)\b/i.test(sentence)) continue;
+      } else if (kind === 'aria') {
+        // A DOM attribute is named for comparison; it counts only where a contract lists it as a web prop and the
+        // sentence tells the reader to pass or set it.
+        if (!webProp(name) || !/\b(?:pass|set|use|add)\b/i.test(sentence)) continue;
+      } else if (kind === 'type') {
+        // A type counts only where the sentence tells the reader to use it (import, type, cast or pass it).
+        if (!/\b(?:import|imports|typed? (?:it )?as|cast|pass|use)\b/i.test(sentence)) continue;
+        if (allowed.has(name) || own.has(name) || types.includes(name) || PRODUCT_NAMES.has(name) || /^My[A-Z]/.test(name)) continue;
+        if (/s$/.test(name) && allowed.has(name.slice(0, -1))) continue;
+        if (sourceWords.has(name)) continue;
       } else if (kind === 'jsx') {
         if (allowed.has(name.split('.')[0]) || propsOf.has(name)) continue;
         if (!webNames.has(name.split('.')[0])) continue;
       } else if (kind === 'jsxProp') {
         const [component, prop] = name.split('.');
         const accepted = propsOf.get(component);
+        if (webOnlyOf.get(component)?.has(prop)) {
+          out.add(name);
+          continue;
+        }
         if (!accepted || accepted.has(prop) || host.has(prop) || prop === 'key' || prop === 'ref') continue;
       }
       out.add(name);
@@ -456,7 +490,7 @@ export function unknownCode(text, context) {
 
 /** A sentence that says a web API is absent here ("… is not offered here", "… are web-only"): it may name the API. */
 export function isAbsence(sentence) {
-  return /\b(?:not offered|web-only|web only|not available|not exported|exports no|has no|have no)\b/i.test(sentence) || /^On the web\b/.test(sentence);
+  return /\b(?:not offered|web-only|web only|not available|not accepted|not supported|not exported|exports no|has no|have no)\b/i.test(sentence) || /^On the web\b/.test(sentence);
 }
 
 /**
@@ -515,6 +549,16 @@ export function webCatalogNames() {
 
 /** Native platform API names the docs cite beside the prop that maps to them (UIKit, WKWebView). */
 const PLATFORM_NAMES = new Set(['showsCancelButton', 'allowedExternalSchemes']);
+
+/** Product and format names the docs cite that are not code (`type` names with two capitals). */
+const PRODUCT_NAMES = new Set(['CommonMark', 'CoreGraphics', 'GitHub', 'JavaScript', 'TypeScript', 'PostScript', 'SwiftUI', 'TalkBack', 'VoiceOver', 'WebGL', 'WebP', 'StyleX']);
+
+/** The props a contract lists as web-only (its `webOnly` array), or none. */
+export function contractWebOnly(file) {
+  if (!fs.existsSync(file)) return new Set();
+  const list = /\bwebOnly:\s*\[([^\]]*)\]/.exec(fs.readFileSync(file, 'utf8'));
+  return new Set(list ? [...list[1].matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1]) : []);
+}
 
 /** The identifiers in the package's TypeScript code under src/ and platform/src (comments and tests left out). */
 export function packageWords() {

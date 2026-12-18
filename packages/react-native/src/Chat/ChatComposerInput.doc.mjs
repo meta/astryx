@@ -69,7 +69,7 @@ export default {
     {
       name: "enterKeyHint",
       type: "'enter' | 'done' | 'go' | 'next' | 'previous' | 'search' | 'send'",
-      description: "What the Return key of a touch keyboard says (the native enterkeyhint). Enter sends the message, so it defaults to send and iOS shows its Send key. When onKeyDown makes Enter insert a line break on touch keyboards, pass enter so the key shows Return again.",
+      description: "What the Return key of a touch keyboard says (the native enterkeyhint). Enter sends the message, so it defaults to send and iOS shows its Send key.",
       default: "'send'",
     },
   ],

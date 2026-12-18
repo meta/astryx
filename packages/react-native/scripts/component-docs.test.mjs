@@ -23,7 +23,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {allowedApiNames, contractProps, exportedComponents, hostProps, packageWords, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
+import {allowedApiNames, contractProps, contractWebOnly, exportedComponents, hostProps, packageWords, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -301,10 +301,11 @@ test("no component doc's words name code an app of this package cannot use", asy
   // value its prop types take, or the package's own code vocabulary; a sentence that says an API is absent may name it.
   const docs = await docsWithContracts();
   const propsOf = new Map(docs.map(({doc}) => [doc.name, new Set((doc.props ?? []).map(prop => prop.name))]));
-  const shared = {allowed: allowedApiNames(), webNames: webCatalogNames(), host: hostProps(), sourceWords: packageWords(), propsOf};
+  const webOnlyOf = new Map(docs.map(({file, doc}) => [doc.name, contractWebOnly(path.join(PACKAGE_ROOT, path.dirname(file), `${doc.name}.contract.ts`))]));
+  const shared = {allowed: allowedApiNames(), webNames: webCatalogNames(), host: hostProps(), sourceWords: packageWords(), propsOf, webOnlyOf};
   const problems = [];
   for (const {file, doc} of docs) {
-    const context = {...shared, props: [...propsOf.get(doc.name)], literals: typeLiterals(doc)};
+    const context = {...shared, props: [...propsOf.get(doc.name)], literals: typeLiterals(doc), types: (doc.props ?? []).map(prop => prop.type).join(' '), webOnly: webOnlyOf.get(doc.name)};
     const names = [...new Set(readerTexts(doc).flatMap(text => unknownCode(text, context)))];
     if (names.length) problems.push(`${file}: ${names.join(', ')}`);
   }
@@ -312,8 +313,11 @@ test("no component doc's words name code an app of this package cannot use", asy
   // The check itself: a web hook, a theme function, xstyle, a web-only component, an unknown backticked name and a JSX
   // prop the component does not take are reported; a package export, a React hook, a host prop, the component's own prop
   // and a sentence that says an API is absent are not.
-  const probe = {...shared, props: ['hasSnap'], literals: new Set(), webNames: new Set([...shared.webNames, 'InfoTip'])};
+  const probe = {...shared, props: ['hasSnap'], literals: new Set(), webNames: new Set([...shared.webNames, 'InfoTip']), webOnly: new Set(['clickAction'])};
   assert.deepEqual(unknownCode('Use useToast() or defineTheme(); pass xstyle; wrap it in InfoTip; set `fooBarBaz`; render <Button fooBarBaz>.', probe).sort(), ['Button.fooBarBaz', 'InfoTip', 'defineTheme', 'fooBarBaz', 'useToast', 'xstyle'].sort());
+  // Bare names too: a factory or parser function, a plugin, a web-only prop, a type no entry exports, and a name a
+  // sentence calls exported that no entry exports.
+  assert.deepEqual(unknownCode('Build one with createFooTransform and parseFooAst, add fooSoftBreaksPlugin, set clickAction, type it as FooParseOptions. Use fooBarCount (exported from the package).', probe).sort(), ['FooParseOptions', 'clickAction', 'createFooTransform', 'fooBarCount', 'fooSoftBreaksPlugin', 'parseFooAst'].sort());
   assert.deepEqual(unknownCode('Use Button with useState; set hasSnap and `onLayout`; render <Button label="Save" />. Core’s useSnapPaging is not offered here.', probe), []);
 });
 
