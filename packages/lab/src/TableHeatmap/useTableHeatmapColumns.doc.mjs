@@ -14,6 +14,7 @@ export default {
       type: 'UseTableHeatmapColumnsOptions<T>',
       description:
         "Pass data, the same array as Table's data, and columns, an object keyed by column key. Each column takes an optional ramp (blue, gray, orange, pink, purple, red, shamrock, teal or yellow; default blue), an optional domain [low, high], and an optional getValue(row) that reads the value. Without a domain, the range runs from the smallest to the largest value in data. Define the columns object once, or memoize it, so the plugin keeps its identity.",
+      required: true,
     },
   ],
   returns: [
