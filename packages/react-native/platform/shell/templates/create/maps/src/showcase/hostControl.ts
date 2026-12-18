@@ -12,6 +12,8 @@ export interface HostControlFrame {
 export interface HostControl {
   /** The control's resting frame (window coordinates) with a bottom accessory resting at `accessoryTop` (null: none). */
   frameAbove(accessoryTop: number | null): HostControlFrame | null;
+  /** Calls `listener` when the control comes to rest somewhere new (the person dragged it); returns the unsubscribe. */
+  subscribe?(listener: () => void): () => void;
 }
 
 export const HostControlContext = React.createContext<HostControl | null>(null);

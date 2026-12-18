@@ -5,15 +5,16 @@
 /**
  * @file TruncationTarget.tsx
  * @input A box over shortened chart text, in the user units of the SVG that
- *   draws it, the SVG's CSS anchor name, and that text in full
+ *   draws it, an optional turn for text drawn at an angle, the SVG's CSS
+ *   anchor name, and that text in full
  * @output Exports `TruncationTarget`, a hidden hover and tap target after the
  *   SVG, and `SvgTruncationTarget`, the same target inside the SVG for
  *   browsers without CSS anchor positioning. Each shows the full text in
  *   Core's truncation tooltip.
- * @position Private to Chart's axis titles. Other chart text uses it only
- *   once its own record admits it. The caller draws
- *   the text, estimates its box, names the SVG as a CSS anchor, and renders
- *   both targets: CSS shows one of them.
+ * @position Private to the chart text whose records admit it: axis titles
+ *   and category axis labels. The caller draws the text, estimates its box,
+ *   names the SVG as a CSS anchor, and renders both targets: CSS shows one
+ *   of them.
  */
 
 import {useRef, type ReactNode} from 'react';
@@ -30,11 +31,22 @@ export interface TruncationTargetBox {
   readonly height: number;
 }
 
+/** A turn of the target's box, for text drawn at an angle. */
+export interface TruncationTargetRotation {
+  /** Degrees, clockwise, as an SVG `rotate()` turns. */
+  readonly angle: number;
+  /** The center of the turn, from the box's top left corner. */
+  readonly originX: number;
+  readonly originY: number;
+}
+
 export interface TruncationTargetProps {
   /** The CSS anchor name of the SVG that draws the text, such as `--plot`. */
   readonly anchorName: string;
   /** The target's box, in CSS pixels from the SVG's top left corner. */
   readonly box: TruncationTargetBox;
+  /** The turn of the box when the text draws at an angle. */
+  readonly rotation?: TruncationTargetRotation;
   /** The full text that the tooltip shows. */
   readonly text: string;
 }
@@ -42,6 +54,8 @@ export interface TruncationTargetProps {
 export interface SvgTruncationTargetProps {
   /** The target's box, in the user units of the SVG element it renders in. */
   readonly box: TruncationTargetBox;
+  /** The turn of the box when the text draws at an angle. */
+  readonly rotation?: TruncationTargetRotation;
   /** The full text that the tooltip shows. */
   readonly text: string;
 }
@@ -75,6 +89,10 @@ const styles = stylex.create({
     top: `calc(anchor(top) + ${box.y}px)`,
     width: box.width,
     height: box.height,
+  }),
+  turned: (rotation: TruncationTargetRotation) => ({
+    transform: `rotate(${rotation.angle}deg)`,
+    transformOrigin: `${rotation.originX}px ${rotation.originY}px`,
   }),
   inSvgFrame: {
     pointerEvents: 'none',
@@ -138,19 +156,28 @@ const asIs = (content: ReactNode) => content;
 export function TruncationTarget({
   anchorName,
   box,
+  rotation,
   text,
 }: TruncationTargetProps) {
   return (
     <Target
       text={text}
-      xstyle={[styles.anchored, styles.anchoredBox(anchorName, box)]}
+      xstyle={[
+        styles.anchored,
+        styles.anchoredBox(anchorName, box),
+        rotation != null && rotation.angle !== 0 && styles.turned(rotation),
+      ]}
       frame={asIs}
     />
   );
 }
 
 /** The target inside the SVG, where CSS anchor positioning does not work. */
-export function SvgTruncationTarget({box, text}: SvgTruncationTargetProps) {
+export function SvgTruncationTarget({
+  box,
+  rotation,
+  text,
+}: SvgTruncationTargetProps) {
   return (
     <Target
       text={text}
@@ -161,6 +188,11 @@ export function SvgTruncationTarget({box, text}: SvgTruncationTargetProps) {
           y={box.y}
           width={box.width}
           height={box.height}
+          transform={
+            rotation != null && rotation.angle !== 0
+              ? `rotate(${rotation.angle} ${box.x + rotation.originX} ${box.y + rotation.originY})`
+              : undefined
+          }
           {...stylex.props(styles.inSvgFrame)}>
           {content}
         </foreignObject>

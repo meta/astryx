@@ -85,7 +85,7 @@
       "gaps": [
         {
           "area": "appearance",
-          "gap": "A tab accessory belongs to a tab bar controller the system draws; the drawn capsule (48 pt expanded, 44 pt inline) imitates it on the library's glass surface above the drawn tab bar."
+          "gap": "A tab accessory belongs to a tab bar controller the system draws; the drawn capsule (at least 48 pt expanded, 44 pt inline, taller when its content is) imitates it on the library's glass surface above the drawn tab bar."
         },
         {
           "area": "motion",

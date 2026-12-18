@@ -36,6 +36,7 @@ import {
   useCalendarAppStyles,
 } from '../styles';
 import {WeekHead} from './WeekHead';
+import {usePlainScrollContentStyle} from '../../../hostControl';
 
 /** The day/week swipe's directions. */
 const DAY_SWIPE_OWNS = Object.freeze({left: true, right: true});
@@ -219,6 +220,8 @@ export function TimeGrid({
   const clock = useClock();
   const isWide = days.length === 1;
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  // The last hours scroll clear of the navigation bar and of the Showcase's floating tools button (a plain scroll view).
+  const scrollContent = usePlainScrollContentStyle();
   const scrolled = useRef(false);
 
   // A mostly horizontal swipe over the grid steps a day or a week (mirrored under RTL); vertical drags scroll the hours.
@@ -330,6 +333,7 @@ export function TimeGrid({
       <ScrollView
         ref={scroller}
         onLayout={onLayout}
+        contentContainerStyle={scrollContent}
         testID={`${testID}-scroll`}>
         <View style={s.gridBody}>
           <View

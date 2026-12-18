@@ -13,6 +13,7 @@ import {Pressable} from '../../platform/Pressable';
 import type {HostInstance} from 'react-native';
 import {useTargetAudit} from '../../internal/a11y';
 import {usePressFeedback} from '../../platform/usePressFeedback';
+import {Text as AstryxText} from '../../Text/Text';
 import {textRamp, textStyle} from '../../theme/typography';
 import {useAstryx} from '../../theme/useAstryx';
 import {useOverlayStyles} from '../Overlay.styles';
@@ -92,14 +93,5 @@ export function CaptionSample({
 }: {
   children: string;
 }): React.JSX.Element {
-  const a = useAstryx();
-  const styles = useOverlayStyles();
-  return (
-    <Text
-      testID="overlay-caption"
-      style={[textStyle(a, 'body'), styles.sample.caption]}
-      {...textRamp('body')}>
-      {children}
-    </Text>
-  );
+  return <AstryxText id="overlay-caption">{children}</AstryxText>;
 }

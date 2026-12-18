@@ -8,7 +8,8 @@
  * @output collapsed: the first `maxLines` lines, the last shortened to fit "… more"; expanded: the whole text and
  *   " less"; text that fits shows whole with no control. Expand/collapse actions and the expanded state on the paragraph.
  *   The control is one unbreakable unit (its spaces and the space after the ellipsis are no-break spaces), so "See more"
- *   never splits across lines; if the cut line still spills, one more layout pass shortens it (no per-frame work).
+ *   never splits across lines; if the cut line still spills, a layout pass shortens it a few characters at a time
+ *   until the control fits (no per-frame work).
  * @position feed post bodies, captions, comments, reviews, release notes
  * RN/system control: React Native `Text` with nested spans; an invisible measuring copy reports the line breaks
  *   (`onTextLayout`) at the frame's width. No system expandable label exists in React Native.
@@ -50,11 +51,27 @@ export function unbreakable(label: string): string {
 }
 
 /**
- * The characters the cut line keeps free for the ellipsis, the space and the control. The control is drawn semibold,
- * wider than the body characters it replaces, so its share counts 1.25 per character (rounded up), plus one spare.
+ * The characters the cut line keeps free for the ellipsis, the space and the control: one per character (the estimate
+ * the cut used before the phone sizing; it keeps the most words). The control is drawn semibold, a little wider than
+ * the body characters it replaces, so when the drawn line still spills, the layout pass gives back a few characters at
+ * a time (spillStep) until the control fits on the last line.
  */
 export function reservedChars(ellipsis: string, control: string): number {
-  return ellipsis.length + 1 + Math.ceil(control.length * 1.25) + 1;
+  return ellipsis.length + 1 + control.length + 1;
+}
+
+/**
+ * Characters to give back after the drawn cut line spilled `spilled` characters past the limit (pure; exported for
+ * tests). The control moves to the next line whole (it never breaks), so the spill is at least the unit of ellipsis,
+ * space and control, yet only the few characters it was short by need to go: give back what spilled beyond that unit,
+ * and at least one character, so each pass keeps every word that fits.
+ */
+export function spillStep(
+  spilled: number,
+  ellipsis: string,
+  control: string,
+): number {
+  return Math.max(1, spilled - (ellipsis.length + 1 + control.length));
 }
 
 /** Drops trailing spaces from the last segment, so the ellipsis follows the last word. */
@@ -117,18 +134,23 @@ export function ExpandableText({
   };
 
   let shown: readonly TextSegment[] = segments;
+  // How far the kept characters of the last line fall short of the estimate: spaces the cut drops after its last word.
+  let slack = 0;
   if (overflows && !expanded) {
     const kept = lines.slice(0, limit);
     const before = kept.slice(0, -1).join('').length;
     const last = kept[kept.length - 1] ?? '';
     // Leave room on the last line for the ellipsis, a space and the control (an estimate in characters), less what a
     // spilled layout already gave back.
-    const room = Math.max(
+    const estimate = Math.max(
       0,
       last.replace(/\s+$/, '').length -
         reservedChars(strings.truncationEllipsis, more) -
         extra,
     );
+    // The cut ends on its last word (trailing spaces dropped), so a give-back always removes drawn characters.
+    const room = last.slice(0, estimate).replace(/\s+$/, '').length;
+    slack = estimate - room;
     shown = trimEnd(truncateSegments(segments, before + room));
   }
 
@@ -139,15 +161,17 @@ export function ExpandableText({
         if (drawn.length <= limit) {
           return;
         }
-        // The cut text plus "… See more" took more than `limit` lines: give back what spilled and lay out once more.
+        // The cut text plus "… See more" took more than `limit` lines: give back what it was short by and lay out again
+        // (a layout-time pass that ends once the control fits, never per frame).
         const spilled = drawn
           .slice(limit)
           .reduce((sum, line) => sum + line.text.length, 0);
+        // Counted from the drawn cut (the estimate less its dropped spaces), so every pass draws fewer characters.
+        const step =
+          slack + spillStep(spilled, strings.truncationEllipsis, more);
         setSpill(current => ({
           lines,
-          chars:
-            (current.lines === lines ? current.chars : 0) +
-            Math.max(1, spilled),
+          chars: (current.lines === lines ? current.chars : 0) + step,
         }));
       }
     : undefined;

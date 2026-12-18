@@ -12,7 +12,9 @@
 # Entitled approvals: any ENGOWNER, or — only when the PR author has write or
 # admin permission and the PR changes nothing in React Native lab —
 # the review app named in vars.REVIEW_APP, judged by its latest exact-head
-# verdict. Statuses are written with this workflow's own token.
+# verdict. Statuses are written with this workflow's own token. A non-author
+# ENGOWNER's exact-head approval also dismisses the review app's earlier
+# requests for changes, unless an ENGOWNER requested changes after it.
 #
 # The mutation cannot run on the raw pull_request_review event for fork PRs
 # (read-only token → 403). It therefore runs on workflow_run after Review signal
@@ -236,6 +238,7 @@ jobs:
             let gateOwned = false;
             let appClearedStatus = false;
             let shownSatisfied = false;
+            let appRequestsToDismiss = [];
             try {
               const reviews = await github.paginate(github.rest.pulls.listReviews, {
                 owner, repo, pull_number: prNumber, per_page: 100,
@@ -254,6 +257,14 @@ jobs:
                   authorHasWrite,
                   engineeringOwnerOnly,
                 }));
+              appRequestsToDismiss = decision.reviewAppRequestsToDismiss({
+                reviews,
+                headSha,
+                headPushedAt,
+                engOwners: [...codeApprovers],
+                author: full.user.login,
+                reviewApp,
+              });
 
               const statuses = await github.paginate(
                 github.rest.repos.listCommitStatusesForRef,
@@ -278,6 +289,30 @@ jobs:
             } catch (e) {
               core.warning(`Could not resolve exact-head gate state: ${e.message}`);
               return;
+            }
+
+            // An engineering owner's approval of this exact head outranks the
+            // review app, so the app's earlier requests for changes are
+            // dismissed. Re-read the head first: a moved head keeps them.
+            if (appRequestsToDismiss.length > 0) {
+              const { data: live } = await github.rest.pulls.get({
+                owner, repo, pull_number: prNumber,
+              });
+              if (live.head.sha !== headSha) {
+                core.info(`PR #${prNumber}: head moved; the review app's requests for changes stay.`);
+              } else {
+                for (const reviewId of appRequestsToDismiss) {
+                  try {
+                    await github.rest.pulls.dismissReview({
+                      owner, repo, pull_number: prNumber, review_id: reviewId,
+                      message: 'Dismissed: an engineering owner approved this version.',
+                    });
+                    core.info(`Dismissed review-app review ${reviewId} on #${prNumber}.`);
+                  } catch (e) {
+                    core.warning(`Could not dismiss review ${reviewId}: ${e.message}`);
+                  }
+                }
+              }
             }
 
             if (!gateOwned) {

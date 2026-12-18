@@ -1721,7 +1721,7 @@ join (a failing React Native check would not block a merge).
 ### DEC-34 — CI runs on every push; review is the review gate
 
 **Reference:** `spec:AST-030/DEC-34`
-**Decider:** `cixzhang`, `2026-12-17 20:38 PT`
+**Decider:** `cixzhang`, `2026-12-17 12:38 PT`
 
 CI and review answer different questions. A run says whether the change
 works; the review gate (FR15) says whether the head has the reviews it needs.

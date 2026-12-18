@@ -3,8 +3,9 @@
 /**
  * @file TruncationTarget.test.tsx
  * @input TruncationTarget beside its anchor, mouse hovers and a touch tap
- * @output Unit tests for the target's anchored box, its hidden and
- *   unfocusable span, and the full text in the undescribed truncation tooltip
+ * @output Unit tests for the target's anchored box, its turn for text drawn
+ *   at an angle, its hidden and unfocusable span, and the full text in the
+ *   undescribed truncation tooltip
  * @position Colocated test for TruncationTarget.tsx
  */
 
@@ -61,6 +62,28 @@ function renderTarget() {
 }
 
 describe('TruncationTarget', () => {
+  it('turns with text drawn at an angle, about the given center', async () => {
+    const {container} = render(
+      <TruncationTarget
+        anchorName="--plot"
+        box={{x: 10, y: 120, width: 96, height: 14}}
+        rotation={{angle: -45, originX: 96, originY: 7}}
+        text={TEXT}
+      />,
+    );
+    const span = container.querySelector('span')!;
+    const value = (name: string) => span.style.getPropertyValue(`--x-${name}`);
+    expect(value('transform')).toBe('rotate(-45deg)');
+    expect(value('transformOrigin')).toBe('96px 7px');
+    // Let Core's tooltip module settle inside act.
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+  });
+
+  it('does not turn without a rotation', () => {
+    const {span} = renderTarget();
+    expect(span.style.getPropertyValue('--x-transform')).toBe('');
+  });
+
   it('shows the full text on a touch tap', async () => {
     const {span} = renderTarget();
     await act(() => new Promise(resolve => setTimeout(resolve, 0)));
@@ -87,6 +110,23 @@ describe('SvgTruncationTarget', () => {
     const frame = utils.container.querySelector('foreignObject')!;
     return {...utils, frame, span: frame.querySelector('span')!};
   }
+
+  it('turns its frame about the given center', async () => {
+    const {container} = render(
+      <svg>
+        <SvgTruncationTarget
+          box={{x: 10, y: 120, width: 96, height: 14}}
+          rotation={{angle: 45, originX: 96, originY: 7}}
+          text={TEXT}
+        />
+      </svg>,
+    );
+    expect(container.querySelector('foreignObject')).toHaveAttribute(
+      'transform',
+      'rotate(45 106 127)',
+    );
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+  });
 
   it('shows the full text on hover, in an HTML tooltip', async () => {
     const {span} = renderInSvg();

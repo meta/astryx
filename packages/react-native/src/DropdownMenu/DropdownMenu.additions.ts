@@ -30,7 +30,7 @@ export const additions: RNAdditions = {
     isDisabled:
       'A renderTrigger menu needs a way to be disabled without a `button`; it also disables the built-in Button',
     renderTrigger:
-      "offered here (for a menu on an avatar, a chip or a row): the function returns React Native content and receives {onClick, isExpanded}; give onClick to the control's press. The control names the menu's trigger (its own label) and stays inside the system menu host when the menu goes native",
+      "offered here (for a menu on an avatar, a chip or a row): the function returns React Native content and receives {onClick, aria-haspopup, aria-expanded, isDisabled}, the web's names, so the web's spread works. The control names the menu's trigger (its own label) and stays inside the system menu host when the menu goes native",
     presentation:
       "Core's presentation names drawn surfaces only; 'auto' (the library's default) uses the system menu (UIMenu through the platform package's host) when it can carry every row and draws the popover otherwise, 'native' asks for the system menu and warns in development with the reason when it draws; 'popover', 'bottom-sheet' and 'adaptive' always draw",
     triggerLook:
@@ -158,6 +158,6 @@ export const additions: RNAdditions = {
   libraryDefaults: {presentation: 'auto'},
   docOverrides: {
     renderTrigger:
-      "Draws the control the menu hangs off (an IconButton, a chip, an avatar, a list row) instead of the built-in Button. It receives {onClick, isExpanded, isDisabled, accessibilityState, accessibilityHint}: give onClick to the control's press, isDisabled to its disabled prop, and the menu's open state and the menu word to the control so a screen reader says them: IconButton and Button take isExpanded and accessibilityHint; a React Native Pressable takes accessibilityState ({expanded, disabled}) and accessibilityHint, and on iOS says no closed state (React Native's iOS view says nothing for expanded false). accessibilityHint is the menu word for an anchored or system menu, and an empty string (no hint) for a menu that opens as a dialog: a bottom sheet, or a drawn menu whose header or footer renders something. Avatar, Token and list rows take no expanded state, so as a trigger they do not say whether the menu is open. The control's own label names the trigger. DropdownMenu `isDisabled` disables it (onClick then does nothing). Mutually exclusive with `button`.",
+      "Draws the control the menu hangs off (an IconButton, a chip, an avatar, a list row) instead of the built-in Button. It receives the web's {onClick, aria-haspopup, aria-expanded} plus isDisabled, so the web's spread works unchanged: `renderTrigger={props => <IconButton icon=\"moreHorizontal\" label=\"More\" {...props} />}`. IconButton and Button say the menu's state (expanded or collapsed) and, for aria-haspopup 'menu', the hint \"Menu\"; aria-haspopup is 'dialog', with no hint, for a menu that opens as a dialog: a bottom sheet, or a drawn menu whose header or footer renders something. isDisabled is DropdownMenu's own (a library prop): through the spread the control draws disabled, and onClick does nothing meanwhile. Inside an AppHeader, the header decides how the trigger is drawn and what it says. aria-controls is web-only. The control's own label names the trigger. Mutually exclusive with `button`.",
   },
 };
