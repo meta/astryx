@@ -26,7 +26,8 @@
  *   (insetGrouped Lists, each with its header and footer) a section gap apart, padded by `pagePadding` — UIKit's grouped
  *   table: one scroll, sections with headers and footers. It takes ScrollView's props (a screen's scroll props spread
  *   in); its content style may add vertical room but never horizontal padding or margin (a development warning says so,
- *   and the page keeps its own edge).
+ *   and the page keeps its own edge). Bottom room on Android: the page ends clear of the navigation bar and the bars over
+ *   it, by the screen scroll helpers' rule (see ListGroupedPage).
  * @position on a grouped page (groupedBackground) placed full width: apply `marginHorizontal` to the column holding the
  *   header, the card and the footer; the header and footer go outside the card.
  * RN/system control: none — Views and Text from tokens; React Native has no inset-grouped table.
@@ -37,7 +38,8 @@ import type {ScrollViewProps, ViewStyle} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {baseTargetProps} from '../internal/base';
 import {useItemStyles, type ItemDensity} from '../Item/Item.styles';
-import {isIOS} from '../platform/constants';
+import {isAndroid, isIOS} from '../platform/constants';
+import {useScrollContentBottomInset} from '../platform/internal/scrollContentBottom';
 import {groupedBackground} from '../theme/contrast';
 import {useAstryx} from '../theme/useAstryx';
 import {GROUPED_WIDE_WINDOW, useListStyles} from './List.styles';
@@ -174,6 +176,27 @@ function horizontalEdgeKeys(
   );
 }
 
+/**
+ * The bottom padding a content style sets, in React Native's order for the bottom edge (`paddingBottom`, else
+ * `paddingBlockEnd`, else `paddingBlock`, else `paddingVertical`): a number, `'other'` for any other value (a
+ * percentage), or undefined when it sets none. A `padding` shorthand never sets the page's bottom: the page's own
+ * `paddingVertical` comes before the caller's style and beats `padding`.
+ */
+function contentBottom(
+  style: ScrollViewProps['contentContainerStyle'],
+): number | 'other' | undefined {
+  const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>;
+  const value =
+    flat.paddingBottom ??
+    flat.paddingBlockEnd ??
+    flat.paddingBlock ??
+    flat.paddingVertical;
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  return typeof value === 'number' ? value : 'other';
+}
+
 /** Drops an app's horizontal edge (the page's own `paddingHorizontal` follows it and beats `padding`; `marginHorizontal` beats `margin`). */
 const STRIP_HORIZONTAL: ViewStyle = {
   marginHorizontal: 0,
@@ -194,6 +217,20 @@ const STRIP_HORIZONTAL: ViewStyle = {
  * A tap on a control acts while the keyboard is up (`keyboardShouldPersistTaps="handled"`, as every library scroll
  * container). Pass the screen's scroll props through; `contentContainerStyle` may add vertical room (say a bottom inset) but not
  * horizontal padding or margin: a development warning names it and the page keeps its own edge.
+ *
+ * Bottom room: iOS clears the home indicator and the bars through the scroll view's automatic adjustment
+ * (`contentInsetAdjustmentBehavior="automatic"`, which a screen's scroll props set). Android has no such adjustment and
+ * an app there runs edge to edge, so the page pads its own bottom on top of its section gap, by the same rule as the
+ * screen scroll helpers (`useScrollContentBottomInset`): inside a screen, the screen's bottom inset (the navigation bar
+ * where the screen's frame reaches it, a tab bar over that edge) less chrome laid out in flow below the page (a keyboard
+ * composer); outside a screen, the window's bottom inset plus the app's chrome over that edge. The last group ends above
+ * the navigation bar when scrolled to the end. Inside a router screen, a sheet that stops short of the bottom and a page
+ * above a composer get no extra room. The caller's bottom padding in `contentContainerStyle` (`paddingBottom`,
+ * `paddingBlockEnd`, `paddingBlock` or `paddingVertical`, in React Native's order; a screen's scroll props carry the bars
+ * there on Android) counts as room the page already has: a number is compared, and the page pads the larger of that
+ * number and its gap plus the room, never both; a non-numeric one (a percentage) stays as given, with no room added. A
+ * `padding` shorthand does not set the page's bottom.
+ * `contentInsetAdjustmentBehavior="never"` opts out on Android as it does on iOS.
  */
 export function ListGroupedPage(
   props: ListGroupedPageProps,
@@ -221,6 +258,19 @@ export function ListGroupedPage(
     paddingVertical: s.groupedPage.paddingVertical,
     gap: s.groupedPage.gap,
   };
+  // Android: no automatic adjustment, so the page pads its bottom room itself, by the screen scroll helpers' rule.
+  const scrollBottom = useScrollContentBottomInset();
+  const room =
+    isAndroid() && rest.contentInsetAdjustmentBehavior !== 'never'
+      ? scrollBottom
+      : 0;
+  const yours = room > 0 ? contentBottom(contentContainerStyle) : undefined;
+  const pageBottom = Number(s.groupedPage.paddingVertical ?? 0);
+  // A non-numeric bottom of the caller's (a percentage) stays as given: it cannot be compared with the room.
+  const bottomRoom: ViewStyle | null =
+    room > 0 && yours !== 'other'
+      ? {paddingBottom: Math.max(yours ?? pageBottom, pageBottom + room)}
+      : null;
   return (
     <ScrollView
       {...KEYBOARD_PERSIST_TAPS}
@@ -235,6 +285,7 @@ export function ListGroupedPage(
       contentContainerStyle={[
         content,
         contentContainerStyle,
+        bottomRoom,
         extra.length > 0 ? STRIP_HORIZONTAL : null,
         {paddingHorizontal: m.pagePadding},
       ]}>

@@ -23,7 +23,7 @@
  * providers there), nested in the outer window rather than published to it. Z-order on this path: a sheet of the outer
  * scope opened while a nested window is up (a root-level sheet over a modal route's sheet) draws in the outer window, so
  * which of the two shows on top is the platform's order of the two windows, not the order the sheets opened in (the
- * preview engine's simulation draws the outer one above; no device evidence yet). Sibling windows have no such case.
+ * simulation engine draws the outer one above; no device evidence yet). Sibling windows have no such case.
  *
  * Sibling windows: where the platform provides them (`modalWindowView()`: iOS with the native modal host, which presents
  * from the top of the presentation stack), none of the above applies — each sheet draws its own window at its own place

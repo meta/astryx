@@ -1,15 +1,15 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// AstryxCapabilityGate: one call a module makes before it serves a capability to a runtime namespace (W2b, the Preview
-// boundary). It reads AstryxPlatformRegistry.capabilityPolicy: no policy (an app without the Preview pod) or the app's
+// AstryxCapabilityGate: one call a module makes before it serves a capability to a runtime namespace (W2b, the project
+// boundary). It reads AstryxPlatformRegistry.capabilityPolicy: no policy (an app without the embedder's pod) or the app's
 // own namespace allows; Allow allows; Deny refuses and reports `blocked`; Ask shows the policy's consent sheet (once per
 // namespace + capability: the policy remembers the answer) and refuses with `consent-refused` when declined.
-// The capability names are the JavaScript ones (the preview package's src/policy.ts `PreviewCapability`).
+// The capability names are the JavaScript ones (the embedder policy's names).
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
-/** Capability names (the JS `PreviewCapability` strings). */
+/** Capability names (the embedder policy's strings). */
 FOUNDATION_EXPORT NSString *const AstryxCapabilityCamera;
 FOUNDATION_EXPORT NSString *const AstryxCapabilityClipboardRead;
 FOUNDATION_EXPORT NSString *const AstryxCapabilityClipboardWrite;

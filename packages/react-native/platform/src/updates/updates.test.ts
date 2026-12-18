@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // AstryxUpdates over a scripted provider and the testing fakes: the provider's answers read gracefully, the https rule,
-// "Not now" kept in storage, install through the system opener, and the Preview project's refusal. Timing is
+// "Not now" kept in storage, install through the system opener, and the namespaced runtime's refusal. Timing is
 // useAppUpdate.test.tsx's.
 import {Linking} from 'react-native';
 import {CURRENT_MODULE_VERSIONS, mockPlatform} from '../testing';
@@ -12,13 +12,13 @@ import {
   runningApp,
 } from './updates';
 import type {UpdateCheckResult, UpdateProvider} from './types';
+import {setHostPreludeForTesting} from '../hostPrelude';
 
-const MARKER = '__astryxPreviewPrelude';
 const AstryxStorageVersion = () => CURRENT_MODULE_VERSIONS.storage;
 
 afterEach(() => {
   resetUpdatesForTesting();
-  delete (globalThis as Record<string, unknown>)[MARKER];
+  setHostPreludeForTesting(undefined);
   // The preset's Linking.openURL is already a jest.fn: restoring the spy keeps its calls, so they are cleared too.
   jest.clearAllMocks();
   jest.restoreAllMocks();
@@ -389,10 +389,10 @@ test('install opens the https installUrl with the system opener and nothing else
   platform.restore();
 });
 
-test("a Preview project's runtime: not-allowed everywhere, no provider taken, nothing offered or opened", async () => {
+test('a namespaced runtime: not-allowed everywhere, no provider taken, nothing offered or opened', async () => {
   const platform = mockPlatform({platformInfo: 'current', storage: 'current'});
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true as never);
-  (globalThis as Record<string, unknown>)[MARKER] = {version: 1};
+  setHostPreludeForTesting({version: 1});
   expect(AstryxUpdates.isAvailable()).toBe(false);
   const check = jest.fn(async () => OFFER);
   AstryxUpdates.registerProvider({id: 'scripted', check});

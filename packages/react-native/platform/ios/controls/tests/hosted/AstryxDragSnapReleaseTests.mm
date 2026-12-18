@@ -5,7 +5,7 @@
 // (AstryxSheetTarget).
 //
 // Reference (UIKit, measured): the SheetProbe app (a UISheetPresentationController) under the same XCUITest finger on
-// the iOS 26.2 simulator (the doc app's uitests InlineSheetDragTests, Probe*InlineSheetDragTests e-n), with the pan's
+// the iOS 26.2 simulator (the example app's uitests InlineSheetDragTests, Probe*InlineSheetDragTests e-n), with the pan's
 // own release velocity and translation read from the probe, over five stop spacings. UIKit judges a release at the
 // pan's translation plus 99 ms of velocity less a 10 pt return margin while it is short of the next stop (or less than
 // 25 pt past it), and plus 170 ms less 30 pt once it is 25 pt past a stop on the way; it settles on the stop nearest that,

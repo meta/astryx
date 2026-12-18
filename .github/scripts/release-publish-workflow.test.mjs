@@ -44,6 +44,7 @@ function writeExecutable(root, name, contents) {
 function withPublisher(root) {
   for (const file of [
     'canary-pending.mjs',
+    'packed-executables.mjs',
     'publish-order.mjs',
     'publish-package.mjs',
     'published-manifests.mjs',
@@ -319,6 +320,7 @@ server.listen(0, '127.0.0.1', () => console.log(server.address().port));`,
     fs.mkdirSync(path.join(root, 'packages/themes'), {recursive: true});
     for (const file of [
       'canary-pending.mjs',
+      'packed-executables.mjs',
       'publish-package.mjs',
       'published-manifests.mjs',
       'registry.mjs',

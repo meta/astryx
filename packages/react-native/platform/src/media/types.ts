@@ -52,7 +52,7 @@ export interface MediaSource {
   /**
    * Keep the bytes in the app's media cache and play them from there next time (contract feature `AstryxAudio.cache`;
    * least recently used bytes go past the limit, default 1 GiB). iOS caches progressive http(s) files (not HLS);
-   * Android progressive files and HLS segments. Ignored in a Preview project. Default false.
+   * Android progressive files and HLS segments. Ignored in a namespaced runtime. Default false.
    */
   readonly cache?: boolean;
 }
@@ -132,8 +132,8 @@ export interface MediaState {
   /** Why it last paused on its own, if it did. */
   readonly reason?: MediaPauseReason;
   /**
-   * For `error`: why — `busy` (the `playerId` is in use by another runtime), `bad-source` (not a URL, or a file a Preview
-   * project may not play), or `error` (the engine's own failure; `message` says what).
+   * For `error`: why — `busy` (the `playerId` is in use by another runtime), `bad-source` (not a URL, or a file a namespaced
+   * runtime may not play), or `error` (the engine's own failure; `message` says what).
    */
   readonly errorReason?: MediaErrorReason;
   /** For `error`: the platform's message. */
@@ -521,7 +521,7 @@ export interface AstryxAudioApi extends AstryxCapability<AudioFeature> {
   /**
    * Sets the app's audio policy for every player (one per app: the last call wins; a recording takes the session while
    * it records and puts this back). Resolves `ok`, `invalid-option` (an unknown `interruptionMode`), `not-allowed` (a
-   * Preview project: the policy is the app's), `unsupported` (a binary without the `audio-mode` feature), or `error` (the
+   * Namespaced runtime: the policy is the app's), `unsupported` (a binary without the `audio-mode` feature), or `error` (the
    * system refused it; `message` says why).
    */
   setAudioMode(
@@ -534,7 +534,7 @@ export interface AstryxAudioApi extends AstryxCapability<AudioFeature> {
   /**
    * Fills the app's media cache with `source` (an http(s) URL) without a player, so a later `cache: true` open plays from
    * disk (contract feature `AstryxAudio.cache`). Resolves once it is cached: `bad-source` (not http(s)), `not-allowed`
-   * (a Preview project: the cache is the app's), `error` (the download failed), `unsupported` without the feature.
+   * (a namespaced runtime: the cache is the app's), `error` (the download failed), `unsupported` without the feature.
    */
   preload(
     source: MediaSource | string,

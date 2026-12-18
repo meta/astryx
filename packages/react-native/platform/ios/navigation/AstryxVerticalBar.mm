@@ -49,7 +49,7 @@ void AstryxVerticalBarConfigurationDidChange(UIViewController *controller)
     // status bar forwarding does. The root may not be in a window yet (first props): the host's registration pings it.
     UIViewController *root = controller.viewIfLoaded.window.rootViewController;
     if (root != nil && root != controller) [root setNeedsUpdateOfVerticalBarConfiguration];
-    // While the host's chrome window shows (Preview), UIKit asks its root: tell it too.
+    // While the host's chrome window shows (a namespaced runtime), UIKit asks its root: tell it too.
     AstryxChromeSetNeedsSystemBarsUpdate(controller.viewIfLoaded.window.windowScene);
   }
 #endif

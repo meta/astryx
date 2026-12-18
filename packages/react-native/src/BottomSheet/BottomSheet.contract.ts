@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The component's contract: core's documentation (packages/core/src/BottomSheet/BottomSheet.doc.mjs) with this library's additions (./BottomSheet.additions.ts).
-// upstream commit 01b75141fcfb7a0e3c8dfa4dcc8c66b5eba38746 (core 0.7.17)
+// Written against core 0.7.17.
 // web-only, not offered here:
 //   finalFocusRef (web element reference)
 //   sheetId (not offered: deprecated in core with BottomSheetSwitcher (core CHANGELOG 0.7.5), which this library does not offer; give each step its own BottomSheet with isOpen)

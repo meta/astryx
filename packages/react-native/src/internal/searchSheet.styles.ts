@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Touch search sheet styles (rn-library.md section 4; proposal B §2.2), shared by the Tokenizer and PowerSearch sheets.
-// Core main (d34fe915) TokenizerBottomSheet / PowerSearchBottomSheet / SheetConfirmation, read token by token:
+// Core's TokenizerBottomSheet / PowerSearchBottomSheet / SheetConfirmation, read token by token:
 // - toolbar (kept, HIG R18): the leading action (Cancel/Back), the page title and the trailing commit action; on iOS the
 //   two action cells take equal shares so the title stays centred, on Android the title follows the leading icon.
 // - search: the shared input box at the `lg` element height (Field's box: border, `backgroundSurface`, `radius.element`)

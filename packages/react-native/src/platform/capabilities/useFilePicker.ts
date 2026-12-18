@@ -6,7 +6,7 @@
  * Jest, on the web, and under the provider's `isPlatformEnabled={false}`); `pick(request, events?)` presents one picker
  * and resolves the platform's `PickFilesResult` (`{ok: true, files}`, `cancelled`, or the reason), never rejects. The
  * calling surface's root tag is filled in when the request has none, so the picker presents over this surface (the
- * Project host's second runtime presents over itself). A picker asked for while a sheet is still leaving waits until it
+ * Another runtime presents over itself). A picker asked for while a sheet is still leaving waits until it
  * has left (gap gap-art-sheet-then-picker).
  */
 import React from 'react';

@@ -22,7 +22,7 @@
  *   `onError({reason: 'denied'})`; the app explains and offers Settings (`Linking.openSettings()`), as the system camera
  *   apps do. Either way the view draws the simulated scenery dimmed under the app's explanation, and re-reads when the
  *   app returns to the foreground. Only `granted` mounts the native view: a permission that cannot be read (`busy`, an
- *   error) reports status `error` and waits the same way; a Preview project the app did not let use the camera
+ *   error) reports status `error` and waits the same way; a namespaced runtime the app did not let use the camera
  *   (`not-allowed`) reports `denied`. An iOS binary without the permissions module keeps the older behaviour: the native
  *   view asks once (NSCameraUsageDescription) when it first has a camera to show.
  *
@@ -308,7 +308,7 @@ export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
           return;
         }
         if (!result.ok) {
-          // Only a granted permission mounts the native view. A Preview project the app did not let use the camera is a
+          // Only a granted permission mounts the native view. A namespaced runtime the app did not let use the camera is a
           // denial; any other failure (busy, no activity, an older module, an error) is reported and the view waits,
           // dimmed, for a later read (a request elsewhere, a return to the foreground).
           setMode('waiting');

@@ -12,7 +12,7 @@
  * `cover` (default) fills the view and crops; `contain` fits the whole picture. iOS asks for network access, so an
  * iCloud-only photo shows once its thumbnail arrives. Events: `onThumbnailLoad {width, height}` (the decoded picture's
  * pixels), `onThumbnailError {reason, message}`: `missing` (no such asset, or not visible to this app), `denied` (no
- * photo access), `unreadable`, `not-allowed` (a Preview project).
+ * photo access), `unreadable`, `not-allowed` (a namespaced runtime).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-13.
  * Stability: lab.

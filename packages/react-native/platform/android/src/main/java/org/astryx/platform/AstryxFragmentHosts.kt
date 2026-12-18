@@ -4,12 +4,12 @@
 //
 // A stack host (navigation/stack/AstryxStackHostView.kt) adds its headless host fragment to the nearest FragmentManager
 // above it: an enclosing stack screen's child manager, else — for a root stack — the activity's. A runtime that owns a
-// fragment host of its own registers it here by namespace (StorageNamespace): a Preview project (its host view adds one
-// headless fragment to the activity's manager while the project runs, preview/AstryxPreviewHostView.kt), so the
-// project's stacks sit under the Preview's fragment — removed with it when the project stops, never in the app's own
+// fragment host of its own registers it here by namespace (StorageNamespace): a namespaced runtime (its host view adds one
+// headless fragment to the activity's manager while the project runs, the embedder view), so the
+// project's stacks sit under the embedder's fragment — removed with it when the project stops, never in the app's own
 // back stack, and never restored after a process death (that fragment removes itself on restore).
 //
-// Main thread only. Process-wide state: `hosts`, one provider per registered namespace (each project host while its project
+// Main thread only. Process-wide state: `hosts`, one provider per registered namespace (each embedder while its project
 // runs) — platform/scripts/host-state.json.
 package org.astryx.platform
 
@@ -26,7 +26,7 @@ internal object AstryxFragmentHosts {
 
   /**
    * [namespace]'s runtime keeps its root stacks under [manager]'s answer (null while that host is not added yet),
-   * registered by [owner]: a later registration of the same namespace (a second project host for the same project, or a new
+   * registered by [owner]: a later registration of the same namespace (a second embedder for the same project, or a new
    * host starting while an old one stops) replaces it, and only the current owner's unregister removes it. Known limit:
    * with two live hosts on one namespace, the later one answers for both, so a root stack the earlier host mounts after
    * that attaches under the later host's fragment host (stacks already mounted keep theirs).

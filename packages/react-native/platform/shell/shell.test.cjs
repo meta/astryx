@@ -13,16 +13,14 @@ const path = require('node:path');
 const {test} = require('node:test');
 
 const shell = require('./index');
-const {normalizeShell, normalizePreview, readManifest, PREVIEW_KEYS} = require('./manifest');
+const {normalizeShell, readManifest} = require('./manifest');
 const {normalizePbxproj, parsePbxproj} = require('./format');
 const cli = require('./cli');
 const {staticFont, variableFont} = require('./fonts.fixtures.cjs');
 const {decodePng, encodePng} = require('./png');
 const manifestModule = require('./manifest');
 
-/** Whether this tree carries the preview capability (the open package's export leaves it out: scripts/preview-paths.json). */
-const HAS_PREVIEW = fs.existsSync(path.join(__dirname, '..', 'declarations', 'preview.json'));
-const NO_PREVIEW = HAS_PREVIEW ? false : 'this tree has no preview capability';
+/** Whether this tree carries the embedder capability (the open package's export leaves it out). */
 
 const MANIFEST = {
   capabilities: ['camera', 'media', 'web'],
@@ -190,31 +188,6 @@ test('readManifest: the plugin options are the plugin\'s, with no warning; a mis
   assert.throws(() => readManifest(root), /unknown capabilities nope/);
 });
 
-test('readManifest: astryx.preview is checked here (not handed to the plugin) and returned; absent, it is null', () => {
-  const root = fixture();
-  assert.equal(readManifest(root).preview, null);
-  const preview = {module: 'Sample', name: 'Sample app', port: 8090, entry: 'index.js', requires: ['AstryxFilePicker', 'AstryxFilePicker'], ignoreHostCheck: false, fonts: {Inter: {400: 'Inter-Regular', 700: 'Inter-Bold'}}};
-  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'x', astryx: {...MANIFEST, preview}}));
-  const manifest = readManifest(root);
-  assert.deepEqual(manifest.preview, {...preview, requires: ['AstryxFilePicker']});
-  assert.equal('preview' in manifest.pluginOptions, false);
-  assert.deepEqual(manifest.plugin.capabilities, ['camera', 'media', 'web']);
-  assert.deepEqual(PREVIEW_KEYS, ['module', 'name', 'port', 'entry', 'requires', 'ignoreHostCheck', 'fonts', 'launch']);
-  assert.deepEqual(normalizePreview({launch: {backgroundColor: '#1A2B3C'}}), {launch: {backgroundColor: '#1a2b3c'}});
-  assert.deepEqual(normalizePreview({launch: {}}), {launch: {}});
-  assert.throws(() => normalizePreview({launch: {backgroundColor: 'red'}}), /launch\.backgroundColor must be a hex colour/);
-  assert.throws(() => normalizePreview({launch: {image: 'splash.png'}}), /astryx\.preview\.launch has unknown keys image/);
-  assert.throws(() => normalizePreview({launch: '#fff'}), /astryx\.preview\.launch must be an object/);
-  assert.deepEqual(normalizePreview({}), {});
-  assert.deepEqual(normalizePreview({requires: ['A']}), {requires: ['A']});
-  assert.throws(() => normalizePreview({require: ['A']}), /astryx\.preview has unknown keys require/);
-  assert.throws(() => normalizePreview({port: 70000}), /astryx\.preview\.port must be an integer from 1 to 65535/);
-  assert.throws(() => normalizePreview({requires: 'AstryxFilePicker'}), /astryx\.preview\.requires must be an array of non-empty strings/);
-  assert.throws(() => normalizePreview({ignoreHostCheck: 'yes'}), /ignoreHostCheck must be true or false/);
-  assert.throws(() => normalizePreview({fonts: {Inter: {bold: 'Inter-Bold'}}}), /astryx\.preview\.fonts\.Inter\.bold must be a weight/);
-  assert.throws(() => normalizePreview({module: 'not a module'}), /astryx\.preview\.module must be an AppRegistry module name/);
-  assert.throws(() => normalizePreview([]), /astryx\.preview must be an object/);
-});
 
 // ---- Generation --------------------------------------------------------------------------------------------------------------
 
@@ -336,16 +309,6 @@ test('iOS: the template project with the manifest, the launch keys, the fonts, t
   const again = fixture();
   fs.writeFileSync(path.join(again, 'shell/ios/PrivacyInfo.xcprivacy'), privacy);
   assert.equal(text((await shell.generate(again)).ios, 'ArtifactRnAstryx/PrivacyInfo.xcprivacy'), privacy);
-  if (HAS_PREVIEW) {
-    // An app's own manifest keeps its statements and gains the capabilities' lines: preview's system boot time, with the
-    // app's own code for the family kept beside it.
-    const ownManifest = fixture({...MANIFEST, capabilities: ['preview']});
-    fs.writeFileSync(path.join(ownManifest, 'shell/ios/PrivacyInfo.xcprivacy'), '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n\t<key>NSPrivacyAccessedAPITypes</key>\n\t<array>\n\t\t<dict>\n\t\t\t<key>NSPrivacyAccessedAPIType</key>\n\t\t\t<string>NSPrivacyAccessedAPICategorySystemBootTime</string>\n\t\t\t<key>NSPrivacyAccessedAPITypeReasons</key>\n\t\t\t<array>\n\t\t\t\t<string>8FFB.1</string>\n\t\t\t</array>\n\t\t</dict>\n\t</array>\n\t<key>NSPrivacyTracking</key>\n\t<false/>\n</dict>\n</plist>\n');
-    const ownPrivacy = text((await shell.generate(ownManifest)).ios, 'ArtifactRnAstryx/PrivacyInfo.xcprivacy');
-    assert.match(ownPrivacy, /NSPrivacyAccessedAPICategorySystemBootTime<\/string>\n\t\t\t<key>NSPrivacyAccessedAPITypeReasons<\/key>\n\t\t\t<array>\n\t\t\t\t<string>35F9.1<\/string>\n\t\t\t\t<string>8FFB.1<\/string>\n\t\t\t<\/array>/);
-    assert.doesNotMatch(ownPrivacy, /NSPrivacyAccessedAPICategoryUserDefaults/);
-    assert.equal(ownPrivacy.match(/<key>NSPrivacyAccessedAPIType<\/key>/g).length, 3);
-  }
   // The app's own reason for a platform value: `privacy.displaysAvailableBytes` (an app that shows storage's free
   // bytes) adds disk space 85F4.1 beside the platform's E174.1.
   const displays = text((await shell.generate(fixture({...MANIFEST, privacy: {displaysAvailableBytes: true}}))).ios, 'ArtifactRnAstryx/PrivacyInfo.xcprivacy');
@@ -377,6 +340,24 @@ test('iOS: the template project with the manifest, the launch keys, the fonts, t
   assert.match(launch, /launchScreen="YES"/);
   assert.match(launch, /systemColor="systemBackgroundColor"/);
   assert.doesNotMatch(launch, /<label\b|<imageView\b|<button\b|\btext="|Powered by|Sample RN Astryx|HelloWorld/);
+});
+
+/** The decoded shell script of the generated app target's "Bundle React Native code and images" phase. */
+function bundlePhaseScript(ios) {
+  const parsed = parsePbxproj(text(ios, 'ArtifactRnAstryx.xcodeproj/project.pbxproj'));
+  const phases = Object.values(parsed.objects).filter(object => object.isa === 'PBXShellScriptBuildPhase' && object.name === 'Bundle React Native code and images');
+  assert.equal(phases.length, 1);
+  assert.equal(phases[0].shellPath, '/bin/sh');
+  return phases[0].shellScript;
+}
+
+test('iOS bundle phase: React Native\'s own run (the pre-entry and the worker cap before it), no Static Hermes step, no link list', async () => {
+  const {ios} = await shell.generate(fixture());
+  const script = bundlePhaseScript(ios);
+  assert.ok(script.includes('/bin/sh -c "\\"$WITH_ENVIRONMENT\\" \\"$REACT_NATIVE_XCODE\\""\n'), script);
+  assert.ok(script.includes('export ENTRY_FILE="${ENTRY_FILE:-.astryx/entry.js}"\n'), script);
+  assert.doesNotMatch(script, /STATIC_HERMES|static-hermes|LinkFileList/);
+  assert.doesNotMatch(text(ios, 'ArtifactRnAstryx.xcodeproj/project.pbxproj'), /AstryxStaticHermes/, 'no Static Hermes link list in any configuration');
 });
 
 test('iOS launch screen: the default is the storyboard (UILaunchStoryboardName, no UILaunchScreen); ios.launchScreen writes the UILaunchScreen dictionary instead — the colour set, the optional image set — and both sets must be among the app\'s own', async () => {
@@ -424,7 +405,7 @@ test('Android: the template project with the manifest, the launch meta-data, the
   assert.match(manifest, /<data android:scheme="artifactsrnastryx" \/>\n\s*<data android:host="open" \/>/);
   assert.match(manifest, /android:name="android.permission.CAMERA"/);
   assert.match(manifest, /android:configChanges="[^"]*\|fontScale"/);
-  assert.doesNotMatch(manifest, /networkSecurityConfig/); // no preview capability listed
+  assert.doesNotMatch(manifest, /networkSecurityConfig/); // no embedder capability listed
   // No android:defaultLocale (AST-082 FR5/FR5b: on the emulator it made results depend on the order screens ran in and
   // emptied the locale list, so plural calls threw); the generator never writes it and the manifest has no key for it.
   assert.doesNotMatch(manifest, /defaultLocale/);
@@ -924,38 +905,6 @@ test('generation is deterministic and --check is clean after a write, reports an
   assert.ok(!fs.existsSync(path.join(root, 'android/app/src/main/java/Extra.kt')));
 });
 
-test('a privacy manifest pod install aggregated (React Native\'s entry order, a reason an RN pod adds) neither differs nor is rewritten; a dropped reason or a changed tracking statement does', {skip: NO_PREVIEW}, async () => {
-  const root = fixture({...MANIFEST, capabilities: ['preview']});
-  await shell.write(root);
-  const file = path.join(root, 'ios/ArtifactRnAstryx/PrivacyInfo.xcprivacy');
-  const generated = fs.readFileSync(file, 'utf8');
-  assert.equal((await shell.check(root)).isClean, true);
-  // What React Native 0.88's `pod install` leaves: the same families and reasons, in its own order, with its own
-  // whitespace (two-space indents, the dict keys as the aggregator writes them), plus a reason one of its pods declares.
-  const {parsePlist} = require('./format');
-  const data = parsePlist(generated);
-  const entries = data.NSPrivacyAccessedAPITypes;
-  assert.equal(entries.length, 4, 'file timestamp, boot time, disk space, user defaults');
-  const reordered = [entries[2], entries[3], entries[1], entries[0]].map(entry => entry.NSPrivacyAccessedAPIType === 'NSPrivacyAccessedAPICategoryUserDefaults' ? {...entry, NSPrivacyAccessedAPITypeReasons: [...entry.NSPrivacyAccessedAPITypeReasons, '1C8F.1']} : entry);
-  const aggregated = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n  <key>NSPrivacyAccessedAPITypes</key>\n  <array>\n${reordered.map(entry => `    <dict>\n      <key>NSPrivacyAccessedAPIType</key>\n      <string>${entry.NSPrivacyAccessedAPIType}</string>\n      <key>NSPrivacyAccessedAPITypeReasons</key>\n      <array>\n${entry.NSPrivacyAccessedAPITypeReasons.map(reason => `        <string>${reason}</string>`).join('\n')}\n      </array>\n    </dict>`).join('\n')}\n  </array>\n  <key>NSPrivacyCollectedDataTypes</key>\n  <array/>\n  <key>NSPrivacyTracking</key>\n  <false/>\n</dict>\n</plist>\n`;
-  fs.writeFileSync(file, aggregated);
-  assert.notEqual(aggregated, generated);
-  const result = await shell.check(root);
-  assert.equal(result.isClean, true, JSON.stringify(result.platforms.ios));
-  // A write leaves the aggregated file as pod install left it (rewriting would only invite the next pod install to reorder it again).
-  const again = await shell.write(root);
-  assert.equal(again.platforms.ios.written, 0);
-  assert.equal(fs.readFileSync(file, 'utf8'), aggregated);
-  // A family or reason of ours missing, or the tracking statement changed, is reported and rewritten.
-  fs.writeFileSync(file, aggregated.replace('        <string>E174.1</string>\n', ''));
-  assert.deepEqual((await shell.check(root)).platforms.ios.changed, ['ArtifactRnAstryx/PrivacyInfo.xcprivacy']);
-  fs.writeFileSync(file, aggregated.replace('<false/>', '<true/>'));
-  assert.deepEqual((await shell.check(root)).platforms.ios.changed, ['ArtifactRnAstryx/PrivacyInfo.xcprivacy']);
-  fs.writeFileSync(file, 'not a plist');
-  assert.deepEqual((await shell.check(root)).platforms.ios.changed, ['ArtifactRnAstryx/PrivacyInfo.xcprivacy']);
-  await shell.write(root);
-  assert.equal(fs.readFileSync(file, 'utf8'), generated);
-});
 
 test('a project pod install has touched (its tool-managed settings) neither differs nor is rewritten; an identity edit does', async () => {
   const root = fixture();
@@ -1006,16 +955,24 @@ test('a project pod install has touched (its tool-managed settings) neither diff
   assert.deepEqual(result.platforms.ios.changed, ['ArtifactRnAstryx.xcodeproj/project.pbxproj']);
 });
 
-test('React Native\'s core choice is the plugin\'s astryx.ios.prebuiltCore: the generated Podfile carries the opt-in prebuilt_core: true from it, and the shell key names it', async () => {
+test('React Native\'s core choice is the plugin\'s astryx.ios.prebuiltCore: the generated Podfile carries it as its own line, only when set, and the shell key names it', async () => {
   const root = fixture();
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const podfileLine = async () => text((await shell.generate(root, {platforms: ['ios']})).ios, 'Podfile').split('\n').find(line => line.includes('astryx_capabilities('));
-  assert.doesNotMatch(await podfileLine(), /prebuilt_core/, 'nothing given: the helper\'s default (React\'s core built from source)');
-  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({...pkg, astryx: {...pkg.astryx, ios: {prebuiltCore: true}}}, null, 2));
-  assert.match(await podfileLine(), /^\s*astryx_capabilities\(%w\[[a-z ]*\], prebuilt_core: true\) # @astryxdesign\/react-native capabilities$/);
+  const podfile = async () => text((await shell.generate(root, {platforms: ['ios']})).ios, 'Podfile');
+  const unset = {...pkg, astryx: {...pkg.astryx}};
+  if (unset.astryx.ios) delete unset.astryx.ios.prebuiltCore;
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify(unset, null, 2));
+  assert.doesNotMatch(await podfile(), /astryx_react_native_core|prebuilt_core/, 'nothing given: React Native\'s default');
+  for (const prebuiltCore of [true, false]) {
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({...pkg, astryx: {...pkg.astryx, ios: {prebuiltCore}}}, null, 2));
+    const lines = (await podfile()).split('\n');
+    const core = lines.findIndex(line => line.includes('astryx_react_native_core('));
+    assert.match(lines[core], new RegExp(`^\\s*astryx_react_native_core\\(prebuilt: ${prebuiltCore}\\) # @astryxdesign\\/react-native capabilities$`));
+    assert.match(lines[core + 1], /^\s*astryx_capabilities\(%w\[[a-z ]*\]\) # /);
+  }
   // Under the shell by mistake: the error names the plugin key.
-  assert.throws(() => normalizeShell({...MANIFEST.shell, ios: {...MANIFEST.shell.ios, prebuiltCore: false}}), /astryx\.shell\.ios\.prebuiltCore is not a shell key: set astryx\.ios\.prebuiltCore .*`prebuilt_core: false`/);
-  assert.throws(() => normalizeShell({...MANIFEST.shell, ios: {...MANIFEST.shell.ios, prebuiltCore: true}}), /`prebuilt_core: true`/);
+  assert.throws(() => normalizeShell({...MANIFEST.shell, ios: {...MANIFEST.shell.ios, prebuiltCore: false}}), /astryx\.shell\.ios\.prebuiltCore is not a shell key: set astryx\.ios\.prebuiltCore .*astryx_react_native_core\(prebuilt: false\)/);
+  assert.throws(() => normalizeShell({...MANIFEST.shell, ios: {...MANIFEST.shell.ios, prebuiltCore: true}}), /astryx_react_native_core\(prebuilt: true\)/);
 });
 
 const WITH_RESOURCES = {...MANIFEST, shell: {...MANIFEST.shell, resources: [{path: 'assets/viewer'}]}};

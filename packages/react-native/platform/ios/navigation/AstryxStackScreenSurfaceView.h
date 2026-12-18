@@ -62,6 +62,11 @@ typedef UIFont *_Nonnull (^AstryxStackTitleFontResolver)(UIFont *base, NSString 
 @property (nonatomic, strong, nullable) UIColor *headerBackgroundUIColor;
 @property (nonatomic, strong, nullable) UIColor *titleUIColor;
 @property (nonatomic, strong, nullable) UIColor *largeTitleUIColor;
+/** The native search field's colours (`headerSearchBarOptions` textColor, placeholderColor, tintColor, fieldColor). */
+@property (nonatomic, strong, nullable) UIColor *searchTextUIColor;
+@property (nonatomic, strong, nullable) UIColor *searchPlaceholderUIColor;
+@property (nonatomic, strong, nullable) UIColor *searchTintUIColor;
+@property (nonatomic, strong, nullable) UIColor *searchFieldUIColor;
 
 /** The route is in the router's state (`active`). */
 @property (nonatomic, readonly) BOOL isActive;

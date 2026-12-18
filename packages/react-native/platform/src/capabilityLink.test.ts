@@ -124,7 +124,8 @@ it('navigation links where the binary lists it; its entry is internal (no capabi
     ios: {privacy: {accessedApiTypes: unknown[]}} & Record<string, unknown>;
     android: Record<string, unknown[]>;
   };
-  expect(declaration.status ?? 'shipped').toBe('shipped');
+  // Part of core: every app links it, so a binary without it predates the package (the probe stays the same).
+  expect(declaration.status).toBe('core');
   // Lane L2 shipped the tabs host: its views are declared by their specs, so nothing is held for a later lane.
   expect(declaration.reserved).toBeUndefined();
   const fs = require('node:fs') as typeof import('node:fs');
@@ -154,8 +155,8 @@ it('navigation links where the binary lists it; its entry is internal (no capabi
       ),
     ]).toEqual([name, true]);
   }
-  // It asks iOS for nothing (the privacy block declares no required-reason API either); on Android it links the
-  // libraries its hosts build on (Material 3 bars, fragments for the stack, AndroidX transitions) and declares no
+  // It declares nothing of its own (the privacy block declares no required-reason API either): the libraries its hosts
+  // build on (Material 3 bars, fragments for the stack, AndroidX transitions) are core's, and it declares no
   // permission, component or feature.
   const {privacy, ...iosLists} = declaration.ios;
   expect(
@@ -164,15 +165,21 @@ it('navigation links where the binary lists it; its entry is internal (no capabi
     ),
   ).toBe(true);
   expect(privacy.accessedApiTypes).toEqual([]);
-  expect(declaration.android.libraries).toEqual([
+  expect(
+    Object.values(declaration.android).every(list => list.length === 0),
+  ).toBe(true);
+  const core = require('../declarations/core.json') as {
+    android: {libraries: string[]};
+  };
+  for (const library of [
     'com.google.android.material:material',
     'androidx.fragment:fragment-ktx',
     'androidx.transition:transition',
-  ]);
-  expect(
-    Object.entries(declaration.android)
-      .filter(([key]) => key !== 'libraries')
-      .every(([, list]) => list.length === 0),
-  ).toBe(true);
+  ]) {
+    expect([library, core.android.libraries.includes(library)]).toEqual([
+      library,
+      true,
+    ]);
+  }
   expect(RESERVED_CAPABILITIES).toEqual([]);
 });

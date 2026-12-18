@@ -21,7 +21,7 @@
 //   platform did not write, with no edit to the app's own activity or application; the meta-data
 //   `org.astryx.platform.appLifecycle` = `disabled` opts out.
 //
-// The Preview capability's own initializer (AstryxPreviewInitializer, its source set's manifest fragment, a lower
+// The embedder capability's own initializer (its source set's manifest fragment, a lower
 // initOrder so it runs after this one) sets up the app's image pipeline; core names no capability.
 package org.astryx.platform
 

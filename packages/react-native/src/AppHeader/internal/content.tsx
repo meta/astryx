@@ -235,6 +235,7 @@ function menuItem(
     isExpanded: false,
     isDisabled: props.isDisabled === true,
     accessibilityState: {expanded: false, disabled: props.isDisabled === true},
+    accessibilityHint: '',
   });
   const drawnTrigger = React.isValidElement(drawn) ? drawn : props.button;
   // A trigger with a badge around it (`renderTrigger` drawing `<Badge isDot><IconButton … /></Badge>`).
@@ -644,9 +645,9 @@ export function resolveHeaderProps(
 }
 
 /**
- * Whether a header is written with the data props (item data, a search description, the large / inline variants,
- * a scroll source or offset, the title menu's separate title) or names where it draws (`placement`): it then draws in
- * place, with a large title by default.
+ * Whether a header is written with the data props (item data, a search description, a scroll source or offset, the
+ * title menu's separate title) or names where it draws (`placement`): it then draws in place, with a large title by
+ * default.
  */
 export function usesDeprecatedProps(props: AppHeaderInternalProps): boolean {
   if (

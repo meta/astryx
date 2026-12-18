@@ -45,7 +45,7 @@ static AstryxSystemMenuSurfaceView *SurfaceOf(AstryxSystemMenu *menu)
   return [menu valueForKey:@"_surface"];
 }
 
-/** The Social feed More menu (the doc app's social-feed PostMenu, place 'more'), as src/menu/toNative.ts sends it. */
+/** The Social feed More menu (the example app's social-feed PostMenu, place 'more'), as src/menu/toNative.ts sends it. */
 static NSString *AstryxFoldMenuJSON(NSString *suffix)
 {
   NSDictionary *(^action)(NSString *, NSString *, NSString *) = ^NSDictionary *(NSString *identifier, NSString *title, NSString *symbol) {

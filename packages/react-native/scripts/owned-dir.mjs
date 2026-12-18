@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Guarded deletes for the repository's Node scripts. A script deletes or empties a folder only when the folder is empty
-// or carries the marker file the script wrote into it when it created it. The convention is the platform CLI's own
-// (`preview bundle --out`, packages/react-native/platform/cli/verbs/preview.js): a dot-file named `.astryx-<tool>` in
+// or carries the marker file the script wrote into it when it created it. The convention is the platform CLI's own: a
+// dot-file named `.astryx-<tool>` in
 // the folder, written first, holding one "written by" line. packages/react-native/scripts/owned-dir.sh is the same guard for shell
 // scripts; packages/react-native/scripts/owned-dir.test.mjs tests both and every script route that uses them.
 //

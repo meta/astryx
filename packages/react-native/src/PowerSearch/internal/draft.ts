@@ -4,7 +4,7 @@
  * @file src/PowerSearch/internal/draft.ts
  * @input The field's filters at Done, and the edits a sheet session recorded on its draft
  * @output `applyEdits` (the onChange calls Done makes) and `sameFilters` (whether a draft equals the filters at open)
- * @position PowerSearch's sheet presentation (core main d34fe915). Done replays the recorded
+ * @position PowerSearch's sheet presentation. Done replays the recorded
  *   edits, in order, onto the field's latest filters: an add appends its filter; an edit replaces the first filter that
  *   matches the one it edited; a removal drops the first filter matching the one it removed; Clear all drops the filters
  *   it cleared, each matched once, and keeps the rest: read-only ones and any the parent added meanwhile, reported

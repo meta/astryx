@@ -1,19 +1,19 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Lab code: not a support claim. The app's own Fresco configuration, with one guard for Preview projects — and its
-// set-up, from core: an app's generated shell (AstryxReactApplication.onCreate) or the Preview capability's
-// process-start initializer calls `setUp`; an app that configures Fresco itself takes `config`. Core, not Preview, so
-// an app's MainApplication never imports Preview code (the generated shell links core only); the guard is inert without
-// the Preview capability (every caller context is the app's).
+// Lab code: not a support claim. The app's own Fresco configuration, with one guard for namespaced runtimes — and its
+// set-up, from core: an app's generated shell (AstryxReactApplication.onCreate) or the embedder capability's
+// process-start initializer calls `setUp`; an app that configures Fresco itself takes `config`. Core, not the embedder, so
+// an app's MainApplication never imports embedder code (the generated shell links core only); the guard is inert without
+// the embedder capability (every caller context is the app's).
 //
 // React Native initialises Fresco once per process: the app's runtime does it first (FrescoModule), and every other
-// runtime — a Preview project's included — finds it initialised. Fresco's process pipeline fetches over the app's
+// runtime — a namespaced runtime's included — finds it initialised. Fresco's process pipeline fetches over the app's
 // OkHttp client and cookie jar. A project's <Image>, ImageBackground and ImageLoader use the project's own pipeline
-// (AstryxProjectImages.kt), but other native code in a project's runtime may still call Fresco's process pipeline:
+// (AstryxProjectImages.kt), but other native code in a namespaced runtime may still call Fresco's process pipeline:
 // react-native-screens loads header and tab bar icons with `Fresco.getImagePipeline().fetchDecodedImage(request,
 // <the view's context>)`. This configuration is React Native's default one (FrescoModule.getDefaultConfigBuilder: the
 // app's client with the ForwardingCookieHandler jar, React Native's network fetcher, downsampling, binary XML) with two
-// changes for a caller context that belongs to a Preview project's runtime (storage/StorageNamespace.kt):
+// changes for a caller context that belongs to a namespaced runtime (storage/StorageNamespace.kt):
 //
 // - Cache keys (ProjectCacheKeyFactory): its bitmap, encoded and disk cache keys carry the project's namespace, so an
 //   image the app already has in memory or on disk is never served to the project (and the project's never to the app
@@ -28,7 +28,7 @@
 // and wait for Fresco's eviction.
 //
 // Set up: `AstryxImagePipeline.setUp(context)` before React Native creates its FrescoModule (Application.onCreate is in
-// time; the Preview initializer, a ContentProvider, runs even earlier) — SoLoader with React Native's merged-library
+// time; the embedder's initializer, a ContentProvider, runs even earlier) — SoLoader with React Native's merged-library
 // mapping first (Fresco's native code would otherwise initialize SoLoader without it), `Fresco.initialize` with this
 // configuration, then one FrescoModule constructed with its `hasBeenInitializedExternally` flag (FrescoModule initializes
 // Fresco unless ITS OWN flag says so — not Fresco.hasBeenInitialized; a second Fresco.initialize would replace this
@@ -67,24 +67,28 @@ import org.astryx.platform.network.AstryxAppCaches
 import org.astryx.platform.network.AstryxProjectNetworking
 import org.astryx.platform.storage.StorageNamespace
 
-/** Public for [config] and [setUp] (README "Install hooks"): the generated shell's base class and the Preview initializer call `setUp`; an app configuring Fresco itself takes `config`. */
+/** Public for [config] and [setUp] (README "Install hooks"): the generated shell's base class and the embedder's initializer call `setUp`; an app configuring Fresco itself takes `config`. */
 public object AstryxImagePipeline {
   private const val TAG = "AstryxPlatform"
 
   /** The app's manifest meta-data that opts out of the set-up (`disabled`); absent means on. */
   public const val META_DATA: String = "org.astryx.platform.imagePipeline"
 
-  /** The key before the set-up moved to core, read for one minor (the 0.x rename rule; CHANGELOG): `disabled` opts out too. */
-  internal val previousMetaData: String = listOf("org.astryx.platform", "preview", "imagePipeline").joinToString(".")
 
-  /** Whether `setUp` sets up the pipeline, for the app's manifest meta-data (null when a key is absent): `disabled` under either key opts out. */
+  /** The meta-data keys whose `disabled` opts out of the set-up. */
+  private val optOutKeys: List<String> =
+      listOf(
+          META_DATA,
+      )
+
+  /** Whether `setUp` sets up the pipeline, for the app's manifest meta-data (null when a key is absent): `disabled` under any opt-out key opts out. */
   @JvmStatic
-  public fun setsUp(metaData: (String) -> String?): Boolean = metaData(META_DATA)?.trim()?.lowercase() != "disabled" && metaData(previousMetaData)?.trim()?.lowercase() != "disabled"
+  public fun setsUp(metaData: (String) -> String?): Boolean = optOutKeys.none { metaData(it)?.trim()?.lowercase() == "disabled" }
 
   /**
    * Sets up the app's image pipeline with this configuration, once per process: SoLoader (React Native's merged mapping),
    * Fresco, the FrescoModule flag. A no-op when React Native's FrescoModule already initialized Fresco, when the app's
-   * manifest opts out, or on a second call — an app with the Preview capability calls it twice by design (its initializer
+   * manifest opts out, or on a second call — an app with the embedder capability calls it twice by design (its initializer
    * before Application.onCreate, then AstryxReactApplication.onCreate), and both call sites stay. Main thread, before
    * React Native creates its modules.
    */
@@ -170,7 +174,7 @@ public object AstryxImagePipeline {
   }
 
   /**
-   * A project's host stopped (AstryxPreviewHostView teardown): drop the disk keys remembered for it. Its runtime adds no
+   * A project's host stopped (the embedder view's teardown): drop the disk keys remembered for it. Its runtime adds no
    * more, and a later purge still makes those entries unreadable through the new generation; only their early removal
    * from disk is given up.
    */

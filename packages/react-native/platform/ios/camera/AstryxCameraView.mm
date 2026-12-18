@@ -28,8 +28,8 @@
 // - Permission: when the view enters a window it looks for a camera first (no device: `unavailable`, and no prompt);
 //   then `AVCaptureDevice authorizationStatusForMediaType:` — not determined asks once (the app's
 //   NSCameraUsageDescription), denied or restricted reports `denied`.
-//   In a Preview project the policy's `camera` consent comes first (W2b; README § Preview boundary): refused or blocked
-//   reports `denied` with the view dark, and the host fires `onPreviewCapabilityDenied`.
+//   In a namespaced runtime the policy's `camera` consent comes first (W2b; README § project boundary): refused or blocked
+//   reports `denied` with the view dark, and the host fires its capability-denied event.
 // - Photo: `takePhoto(requestId)` captures a JPEG (HEVC is not asked for, so any viewer opens it), oriented for the
 //   interface orientation (iOS 17's rotation coordinator, else the portrait video orientation), front photos mirrored as
 //   the preview shows them (as Android saves them), written to
@@ -51,7 +51,7 @@
 //   app opted video's sound in (Info.plist `AstryxCameraVideoAudio`, which the config plugin writes with
 //   NSMicrophoneUsageDescription for the camera capability's `camera.videoAudio`; without it every take is muted, never
 //   `microphone-required`), declares NSMicrophoneUsageDescription, the microphone is authorized (the view never asks)
-//   and the view is the app's own (a Preview project's runtime never records sound). `startRecording(requestId, maxDurationMs,
+//   and the view is the app's own (a namespaced runtime never records sound). `startRecording(requestId, maxDurationMs,
 //   maxFileSizeBytes)` records to NSTemporaryDirectory() as astryx-camera-<uuid>.mov (H.264/HEVC as the output picks,
 //   rotated like photos, front mirrored), limits from the arguments (0 = none); `onRecording` reports `started`, then
 //   `finished` (the file, its duration, displayed size, whether it has sound, and what stopped it: `stop`, or the limit
@@ -81,7 +81,7 @@
 #import <react/renderer/components/AstryxPlatformSpec/Props.h>
 #import <react/renderer/components/AstryxPlatformSpec/RCTComponentViewHelpers.h>
 
-/** The Preview project namespace this view belongs to (the Preview package's resolver in core's registry), or nil. */
+/** The runtime namespace this view belongs to (the namespace resolver in core's registry), or nil. */
 static NSString *_Nullable AstryxProjectNamespaceOfView(UIView *view)
 {
   AstryxNamespaceForView resolve = AstryxPlatformRegistry.shared.namespaceForView;
@@ -1013,7 +1013,7 @@ static CGFloat AstryxCameraWideFactor(AVCaptureDevice *device)
     return;
   }
   if (_isStarting) return;
-  // W2b: in a Preview project the camera is a consent capability — the policy's sheet names the project before anything
+  // W2b: in a namespaced runtime the camera is a consent capability — the policy's sheet names the project before anything
   // else (the person decides whether this project may use the camera, whatever this device has), then the system's own
   // camera prompt; a refusal (or the app's block) reports `denied` and the view stays dark. Decided when the session
   // would start, never at mount. The app's own views keep the order they had (no camera: `unavailable`, nothing asked).
@@ -1032,7 +1032,7 @@ static CGFloat AstryxCameraWideFactor(AVCaptureDevice *device)
       if (strongSelf == nil) return;
       if (!allowed) {
         strongSelf->_isStarting = NO;
-        [strongSelf emitState:@"denied" message:@"the camera was not allowed for this Preview project"];
+        [strongSelf emitState:@"denied" message:@"the camera was not allowed for this runtime"];
         return;
       }
       [strongSelf startAuthorizedSession];
@@ -1042,7 +1042,7 @@ static CGFloat AstryxCameraWideFactor(AVCaptureDevice *device)
   [self startAuthorizedSession];
 }
 
-/** A camera to show, the system's camera authorization, then the session (after the Preview policy, for a project). */
+/** A camera to show, the system's camera authorization, then the session (after the project policy, for a project). */
 - (void)startAuthorizedSession
 {
   if (!_isActive || self.window == nil) {

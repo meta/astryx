@@ -75,7 +75,7 @@ case "$leg" in
     actual="$(sha256sum "$wrapper/gradle-wrapper.jar" | cut -d' ' -f1)"
     [[ "$actual" == "$expected" ]] ||
       { echo "react-native.sh: gradle-wrapper.jar is not Gradle $version's published wrapper ($actual)" >&2; exit 1; }
-    (cd "$dir/android" && ./gradlew --no-daemon assembleDebug testDebugUnitTest)
+    (cd "$dir/android" && sh ./gradlew --no-daemon assembleDebug testDebugUnitTest)
     ;;
   *)
     echo "usage: react-native.sh js|ios|android" >&2

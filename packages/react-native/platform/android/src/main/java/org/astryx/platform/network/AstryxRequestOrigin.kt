@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Lab code: not a support claim. What a Preview project's requests say and see about origins and cookies
+// Lab code: not a support claim. What a namespaced runtime's requests say and see about origins and cookies
 // (src/network/origin.ts), kept free of Android types so JVM tests cover it:
 // - `Origin` is the platform's: `X-Astryx-Origin: project` picks the project's recorded trust origin (its bundle URL's
-//   origin, recorded by the project host; no Origin when there is none), `self` the request URL's own http(s) origin,
+//   origin, recorded by the embedder; no Origin when there is none), `self` the request URL's own http(s) origin,
 //   and no mode no Origin for fetch/XMLHttpRequest (React Native's own behaviour) while a WebSocket
 //   handshake defaults to `self`. A hand-set `Origin` and the internal header are removed first. Applied per hop.
 // - `Set-Cookie` / `Set-Cookie2` never reach the project's JavaScript: the client's jar has stored them already (OkHttp's
@@ -35,7 +35,7 @@ internal object AstryxRequestOrigin {
     return if (defaultPort) "$s://$shown" else "$s://$shown:$port"
   }
 
-  /** The project host records the project's trust origin with its namespace (before the project runs). */
+  /** The embedder records the project's trust origin with its namespace (before the project runs). */
   fun record(namespace: String, bundleUrl: String) {
     val uri = runCatching { URI(bundleUrl) }.getOrNull() ?: return
     val origin = originOf(uri.scheme, uri.host, uri.port) ?: return

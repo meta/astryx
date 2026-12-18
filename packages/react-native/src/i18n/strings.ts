@@ -300,7 +300,7 @@ export interface Strings {
   readonly copy: string;
   readonly copyCode: string;
   readonly copied: string;
-  /** PasteButton's words where the system's paste control is not used (Android, iOS before 16, a Preview project). */
+  /** PasteButton's words where the system's paste control is not used (Android, iOS before 16, a namespaced runtime). */
   readonly paste: string;
   /** ChatMessageActions (library addition): the row's name and its preset actions (Good/Bad are feedback toggles). */
   readonly messageActions: string;
@@ -311,7 +311,7 @@ export interface Strings {
   /** ChatMessageList (library addition): announced when a streamed reply ends and its words are not readable. */
   readonly responseComplete: string;
   // --- TOKENIZER-MAIN ---
-  /** Tokenizer sheet (core main d34fe915, `@astryx.tokenizer.*`): the toolbar's commit action and the search placeholder. */
+  /** Tokenizer sheet (core's `@astryx.tokenizer.*` strings): the toolbar's commit action and the search placeholder. */
   readonly save: string;
   readonly searchPlaceholder: string;
   /** Tokenizer's create row, in the inline menu and the sheet (core `@astryx.tokenizer.create`, straight quotes). */

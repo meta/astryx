@@ -325,8 +325,12 @@ test('native answers are read defensively', () => {
     }),
   ).toMatchObject({ok: false, reason: 'error'});
   expect(
-    accessResult({status: 'error', reason: 'not-allowed', message: 'Preview'}),
-  ).toEqual({ok: false, reason: 'not-allowed', message: 'Preview'});
+    accessResult({
+      status: 'error',
+      reason: 'not-allowed',
+      message: 'blocked by the host',
+    }),
+  ).toEqual({ok: false, reason: 'not-allowed', message: 'blocked by the host'});
   expect(
     accessResult({status: 'error', reason: 'gremlins', message: ''}),
   ).toEqual({ok: false, reason: 'error'});

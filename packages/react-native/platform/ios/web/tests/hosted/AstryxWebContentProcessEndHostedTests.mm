@@ -3,7 +3,7 @@
 // Content process end (AstryxWebView revision 13): a view answering WebKit's "web content process ended" reports
 // onWebContentProcessEnded (`terminated`, `willReload`, the page's URL) and reloads only with `reloadsOnContentProcessEnd`
 // (the default); opted out, it loads nothing until the `reload` command, which loads the page afresh. Real WKWebViews in
-// the host app's window. The delegate method is called directly (endContentProcessForTesting): ending a real content
+// the test host's window. The delegate method is called directly (endContentProcessForTesting): ending a real content
 // process needs WebKit's private API, and a page that exhausts memory is neither reliable nor safe on a shared machine.
 #import <XCTest/XCTest.h>
 #import <WebKit/WebKit.h>

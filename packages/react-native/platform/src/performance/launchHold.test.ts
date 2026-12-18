@@ -3,7 +3,7 @@
 /**
  * The launch hold's JavaScript side (launchHold.ts): reportFirstContent tells the Android shell once per runtime (the
  * router's first focused layout or markFirstFrame, whichever is first), platformInitialURL reads the launch URL
- * synchronously; both are no-ops without the module (iOS, an older binary) and in a Preview project's runtime.
+ * synchronously; both are no-ops without the module (iOS, an older binary) and in a namespaced runtime.
  */
 import {
   claimFirstContentReport,
@@ -14,6 +14,7 @@ import {
 } from './launchHold';
 import {launchModule} from './module';
 import {recordFirstFrame} from './launch';
+import {setHostPreludeForTesting} from '../hostPrelude';
 
 type LaunchMock = {
   firstContent?: jest.Mock;
@@ -27,7 +28,6 @@ const use = (module: LaunchMock | null) => {
   setLaunchModuleForTesting(module);
 };
 
-const globals = globalThis as {__astryxPreviewPrelude?: unknown};
 beforeEach(() => {
   resetLaunchHoldForTesting();
   use({
@@ -37,7 +37,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
-  delete globals.__astryxPreviewPrelude;
+  setHostPreludeForTesting(undefined);
   resetLaunchHoldForTesting();
 });
 
@@ -76,8 +76,8 @@ describe('reportFirstContent', () => {
     expect(() => reportFirstContent()).not.toThrow();
   });
 
-  it("does nothing in a Preview project's runtime (the launch window is the app's)", () => {
-    globals.__astryxPreviewPrelude = {version: 1};
+  it("does nothing in a namespaced runtime (the launch window is the app's)", () => {
+    setHostPreludeForTesting({version: 1});
     reportFirstContent();
     expect(launch.module!.firstContent).not.toHaveBeenCalled();
   });
@@ -104,7 +104,7 @@ describe('platformInitialURL', () => {
     });
     expect(platformInitialURL()).toBeUndefined();
     use({initialURL: jest.fn(() => 'astryx://x')});
-    globals.__astryxPreviewPrelude = {version: 1};
+    setHostPreludeForTesting({version: 1});
     expect(platformInitialURL()).toBeUndefined();
     expect(launch.module!.initialURL).not.toHaveBeenCalled();
   });
@@ -132,8 +132,8 @@ describe('claimFirstContentReport', () => {
     expect(() => claimFirstContentReport()).not.toThrow();
   });
 
-  it("does nothing in a Preview project's runtime", () => {
-    globals.__astryxPreviewPrelude = {version: 1};
+  it('does nothing in a namespaced runtime', () => {
+    setHostPreludeForTesting({version: 1});
     claimFirstContentReport();
     expect(launch.module!.holdUntilFirstContent).not.toHaveBeenCalled();
   });

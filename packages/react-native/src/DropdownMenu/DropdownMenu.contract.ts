@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The component's contract: core's documentation (packages/core/src/DropdownMenu/DropdownMenu.doc.mjs) with this library's additions (./DropdownMenu.additions.ts).
-// upstream commit 01b75141fcfb7a0e3c8dfa4dcc8c66b5eba38746 (core 0.7.17)
+// Written against core 0.7.17.
 // web-only, not offered here:
 //   menuWidth (a union of different kinds has no Swift or Kotlin form)
 // diverges from upstream:
@@ -78,7 +78,7 @@ export interface DropdownMenuOption {
 export interface DropdownMenuCoreProps extends AstryxSharedBaseProps {
   /** Props for the trigger button (Button props except onClick). Mutually exclusive with `renderTrigger`. */
   button?: DropdownMenuButtonProps;
-  /** Draws the control the menu hangs off (an IconButton, a chip, an avatar, a list row) instead of the built-in Button. It receives {onClick, isExpanded, isDisabled, accessibilityState}: give onClick to the control's press, isDisabled to its disabled prop, and accessibilityState ({expanded, disabled}) to a control that takes it (an RN Pressable). The control's own label names the trigger. DropdownMenu `isDisabled` disables it (onClick then does nothing). Mutually exclusive with `button`. */
+  /** Draws the control the menu hangs off (an IconButton, a chip, an avatar, a list row) instead of the built-in Button. It receives {onClick, isExpanded, isDisabled, accessibilityState, accessibilityHint}: give onClick to the control's press, isDisabled to its disabled prop, and the menu's open state and the menu word to the control so a screen reader says them: IconButton and Button take isExpanded and accessibilityHint; a React Native Pressable takes accessibilityState ({expanded, disabled}) and accessibilityHint, and on iOS says no closed state (React Native's iOS view says nothing for expanded false). accessibilityHint is the menu word for an anchored or system menu, and an empty string (no hint) for a menu that opens as a dialog: a bottom sheet, or a drawn menu whose header or footer renders something. Avatar, Token and list rows take no expanded state, so as a trigger they do not say whether the menu is open. The control's own label names the trigger. DropdownMenu `isDisabled` disables it (onClick then does nothing). Mutually exclusive with `button`. */
   renderTrigger?: DropdownMenuTriggerRenderer;
   /** Array of menu entries. Each entry is one of: an action item `{label, onClick?, href?, target?, rel?, icon?, description?, endContent?, isDisabled?, variant?, hasCloseOnSelect?, id?}` (`href` makes the row a real link, so a modified click keeps the browser's meaning; variant `"destructive"` renders it in the error color; `endContent` holds trailing content such as a keyboard-shortcut hint; `id` is the row's stable React key, needed only when the array reorders or filters), a divider `{type: "divider"}`, or a section `{type: "section", title?, id?, items: [...action items]}`. */
   items: ReadonlyArray<DropdownMenuOption>;

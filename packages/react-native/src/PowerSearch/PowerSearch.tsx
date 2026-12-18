@@ -9,7 +9,7 @@
  * @output popover presentation: the field (label, B07 control box: start icon, one PowerSearchToken per filter, the
  *   query input, the result count, clear-all, end content; status); a panel anchored under it that lists matching
  *   fields, then the PowerSearchFilterEditor for the chosen field or pressed token. Sheet presentation
- *   (core main d34fe915): a trigger and one BottomSheet with Filters, Add filter and value
+ *   (as core's PowerSearchBottomSheet): a trigger and one BottomSheet with Filters, Add filter and value
  *   steps. `adaptive` (core's default) picks the sheet on a compact touch screen (useSearchPresentation). Clear all removes the editable filters and keeps read-only ones (as core)
  * @position above tables and lists that combine several criteria
  * RN/system control: React Native `TextInput` for the query; no system filter bar exists. Tokens are B08 Token, the

@@ -2,7 +2,7 @@
 
 /**
  * The library's own examples that own a scroll view own their chrome scroll source too: rendered inside a host's
- * ChromeScrollProvider (the doc app's route, Storybook, the web docs), an example never adopts that outer source. Its list
+ * ChromeScrollProvider (the example app's route, Storybook, the web docs), an example never adopts that outer source. Its list
  * does not feed the outer source, its header does not read or subscribe to it, and a scroll of either side leaves the
  * other alone. A bare AppHeader in the same provider (which does follow the provided source) is the control.
  */

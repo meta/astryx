@@ -3,7 +3,7 @@
 // View-controller boundaries (AstryxViewControllerBoundary.h): parent walks stop at a boundary; a presentation's owner is
 // the runtime that asked (never the controller it is presented from); app-owned marks are never overwritten; the status bar forwarding skips controllers inside a boundary; and a
 // presenter inside one never walks onto something the app presented. Runs in the platform pod's XCTest target
-// (scripts/ios-unit-tests.sh, no host app: the window-dependent case builds its own window).
+// (scripts/ios-unit-tests.sh, no test host: the window-dependent case builds its own window).
 #import <XCTest/XCTest.h>
 
 #import "AstryxPlatformRegistry.h"
@@ -134,7 +134,7 @@
   UIView *strayProjectView = [UIView new];
   UIView *appView = [UIView new];
   registry.namespaceForView = ^NSString *_Nullable(UIView *view) {
-    return view == appView ? @"app" : @"preview-0123456789abcdef";
+    return view == appView ? @"app" : @"ns-0123456789abcdef";
   };
   BOOL refuse = YES;
   XCTAssertEqual(AstryxPresentationOwnerForView(projectView, &refuse), boundary);
@@ -160,7 +160,7 @@
   UINavigationController *projectStack = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
   [boundary addChildViewController:projectStack];
   [boundary.view addSubview:projectStack.view];
-  // A window installs its root controller's view only once shown; the test target has no host app, so put it in place.
+  // A window installs its root controller's view only once shown; the test target has no test host, so put it in place.
   window.hidden = NO;
   if (root.view.window != window) [window addSubview:root.view];
   XCTAssertEqual(projectStack.view.window, window);
@@ -217,9 +217,9 @@
 - (void)testAProjectRuntimeWithoutItsSurfaceNeverGetsTheWindowsTopMostController
 {
   UIViewController *owner = [UIViewController new];
-  XCTAssertNil(AstryxPresenterForSurfaceInNamespace(nil, nil, @"preview-0123456789abcdef", &owner));
+  XCTAssertNil(AstryxPresenterForSurfaceInNamespace(nil, nil, @"ns-0123456789abcdef", &owner));
   XCTAssertNil(owner);
-  XCTAssertNil(AstryxPresenterForSurfaceInNamespace(nil, @0, @"preview-0123456789abcdef", NULL));
+  XCTAssertNil(AstryxPresenterForSurfaceInNamespace(nil, @0, @"ns-0123456789abcdef", NULL));
 }
 
 @end

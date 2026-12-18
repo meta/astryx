@@ -883,7 +883,8 @@ over the reader's page instead of its own mode's.
 Rejected: the neutral theme's page color in the tag's mode as the backdrop; a
 translucent token would then look different in a doc than in the token tables.
 Rejected: an outline in `--color-border-control`; that role is for the edges of
-form controls (`architecture:theme-tokens` INV13).
+form controls (`architecture:theme-tokens`, the `--color-border-control`
+guidance).
 
 ### DEC-13 — A nested namespace can show on a sibling's page
 

@@ -46,7 +46,7 @@ import {useMusicStyles} from '../styles';
  * The row keeps its size at every text size (the host's accessory stays 48), so its words do not grow: a root Text the
  * library Text inside inherits from. iOS caps growth at the standard size (maxFontSizeMultiplier 1). Android turns the
  * system text size off instead: React Native 0.88's Android text (TextAttributeProps.lineHeight) grows the line height
- * with the text size even under maxFontSizeMultiplier, so a capped title still drew two lines tall at 2.0 (b85a1a1f7).
+ * with the text size even under maxFontSizeMultiplier, so a capped title still drew two lines tall at 2.0.
  */
 const FIXED_TYPE =
   Platform.OS === 'android'

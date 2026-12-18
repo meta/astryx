@@ -7,7 +7,7 @@
 // - The view owns no player: `playerId` names one in AstryxAudioModule's registry; the view re-reads it whenever a
 //   player opens or closes. PlayerView.setPlayer moves the picture, so a second view (the library's fullscreen) takes it
 //   and this one shows black until it is attached again. The lookup is per host (AstryxRuntime): the view attaches only
-//   a player its own runtime opened, so a Preview project's view naming the app's player id shows nothing, and the
+//   a player its own runtime opened, so a namespaced runtime's view naming the app's player id shows nothing, and the
 //   process-wide view table below is keyed by host and id.
 // - Picture in picture: Android's is an activity's (the whole window shrinks), so `startPictureInPicture` starts
 //   AstryxPictureInPictureActivity — its own task, one PlayerView — which takes the player from this view, enters picture

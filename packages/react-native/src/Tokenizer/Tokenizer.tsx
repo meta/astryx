@@ -9,7 +9,7 @@
  *   on the text field (the trigger in the sheet presentation)
  * @output popover presentation: the label block; the control box with B08 Tokens (each with its remove button) flowing
  *   before an RN TextInput; the suggestion menu (floating in a LayerProvider, in place without
- *   one). Sheet presentation (core main d34fe915): the field box with a trigger and a
+ *   one). Sheet presentation (as core's TokenizerBottomSheet): the field box with a trigger and a
  *   BottomSheet. `adaptive` (core's default) picks the sheet on a compact touch screen (useSearchPresentation)
  * @position adding people, tags or filters from a data source
  * RN/system control: RN `TextInput` for the query (no system token field is exposed to React Native); B08 Token

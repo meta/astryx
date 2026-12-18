@@ -2,7 +2,7 @@
 
 /**
  * The contract suites (contracts/) against the `/testing` doubles — the first of their two runners (the second is the
- * doc app's on-device runner, against the real modules). Each entry runs twice: over its double (`mock<Entry>Capability`,
+ * example app's on-device runner, against the real modules). Each entry runs twice: over its double (`mock<Entry>Capability`,
  * installed again before every test) and over the absent platform (nothing mocked: every object answers the absent
  * contract). The doubles return the live objects, so the suite's `api` stays valid across restores.
  */

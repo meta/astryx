@@ -2,14 +2,14 @@
 
 // Lab code: not a support claim. AstryxPermissions' work behind its native seam (the generated AstryxPermissionsModule
 // interface), with no engine type: the camera permission's state and its system prompt (shown through the engine's
-// permission prompter, AstryxModuleHost), behind the Preview boundary's `camera` capability. One prompt at a time
+// permission prompter, AstryxModuleHost), behind the project boundary's `camera` capability. One prompt at a time
 // (`busy`); no activity that can ask → `no-activity`; an activity recreated while the prompt is up settles it with the
 // state read on resume (the engine calls `onHostResume`). Nothing runs at creation.
 //
 // `microphone` (named feature `AstryxPermissions.microphone`): android.permission.RECORD_AUDIO with the same states
 // (its own "asked before" flag), `hasHardware` PackageManager.FEATURE_MICROPHONE, `not-declared` without the entry (the
 // config plugin writes it for the camera capability's `camera.videoAudio`, and when the `microphone` capability is opted
-// in). A Preview project's runtime is answered
+// in). A namespaced runtime is answered
 // `not-allowed`: the microphone is the app's (no consent point, as the audio recorder).
 package org.astryx.platform.permissions
 
@@ -21,7 +21,7 @@ import androidx.core.content.ContextCompat
 import org.astryx.platform.AstryxMainThread
 import org.astryx.platform.AstryxModuleHost
 import org.astryx.platform.AstryxPermissionResult
-import org.astryx.platform.PreviewCapability
+import org.astryx.platform.ProjectCapability
 import org.astryx.platform.seam.AstryxPermissionsSeamConstants
 import org.astryx.platform.seam.AstryxPermissionsSeamPermissionRequest
 import org.astryx.platform.seam.AstryxPermissionsSeamPermissionResult
@@ -106,20 +106,20 @@ internal class AstryxPermissionsWork(private val host: AstryxModuleHost) : Permi
       AstryxPermissionsSeamPermissionResult(status = "error", state = "", hasHardware = hasHardware, reason = reason, message = message)
 
   /**
-   * Runs `work` once the Preview boundary allows the camera for this runtime (core's AstryxCapabilityGate over the
-   * registry's capability policy, which the Preview package sets: the table, the project's overrides and trusted
+   * Runs `work` once the project boundary allows the camera for this runtime (core's AstryxCapabilityGate over the
+   * registry's capability policy, which the embedder's package sets: the table, the project's overrides and trusted
    * origins, a remembered answer, else its consent sheet), else resolves `not-allowed`; a refusal is reported to the
-   * project's host (onPreviewCapabilityDenied). The app's own runtime, and every runtime in an app without a policy,
+   * project's host (its capability-denied event). The app's own runtime, and every runtime in an app without a policy,
    * pass straight through (as iOS).
    */
   private fun whenAllowed(kind: AstryxPermissionKind, promise: AstryxSeamPromise<AstryxPermissionsSeamPermissionResult>, work: () -> Unit) {
     if (kind == AstryxPermissionKind.MICROPHONE) {
-      // The microphone is the app's: a Preview project's runtime has no consent point for it.
-      if (!host.isApp) return promise.resolve(error("not-allowed", "A Preview project may not use the microphone", hasHardware = hasHardware(kind)))
+      // The microphone is the app's: a namespaced runtime has no consent point for it.
+      if (!host.isApp) return promise.resolve(error("not-allowed", "A namespaced runtime may not use the microphone", hasHardware = hasHardware(kind)))
       return work()
     }
     host.checkCapability(
-        PreviewCapability.CAMERA,
+        ProjectCapability.CAMERA,
         proceed = work,
         deny = { promise.resolve(error("not-allowed", "This project may not use the camera", hasHardware = hasHardware(kind))) },
     )

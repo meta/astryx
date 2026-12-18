@@ -24,7 +24,7 @@ import {renderPmStep} from '../doc-compiler/doc-syntax.mjs';
  * JavaScript compiler API: TypeScript 6's. Kept in a constant so the type
  * check does not treat the load as a static import of an uninstalled package.
  */
-const TYPESCRIPT_6_API = '@typescript/typescript6';
+export const TYPESCRIPT_6_API = '@typescript/typescript6';
 
 /**
  * Resolve the project's own `typescript`, trying each directory in order;
@@ -113,7 +113,10 @@ export function devInstallFor(dir) {
 }
 
 /**
- * {@link TYPESCRIPT_FIX} with the dev install `install` describes.
+ * What to do when the project's TypeScript is missing or cannot be used, with
+ * the dev install `install` describes: beside TypeScript 7, the TypeScript 6
+ * API package it ships for tools; otherwise a version every check here reads,
+ * 5.0 (the oldest that checks a JavaScript doc) through 6.
  * @param {ReturnType<typeof devInstallFor>} install
  * @returns {string}
  */
@@ -125,22 +128,29 @@ function formatTypeScriptFix(install) {
 }
 
 /**
- * What to do when the project's TypeScript is missing or cannot be used:
- * beside TypeScript 7, the TypeScript 6 API package it ships for tools;
- * otherwise a version every check here reads, 5.0 (the oldest that checks a
- * JavaScript doc) through 6.
- */
-export const TYPESCRIPT_FIX = formatTypeScriptFix(devInstallFor());
-
-/**
- * {@link TYPESCRIPT_FIX} for the project at `dir`, with its package manager's
- * install commands, or none when its package manager is ambiguous
- * (see {@link devInstallFor}).
+ * What to do when the project's TypeScript is missing or cannot be used in
+ * `dir`, with its package manager's install commands, or none when its package
+ * manager is ambiguous (see {@link devInstallFor}).
  * @param {string} [dir]
  * @returns {string}
  */
 export function typescriptFix(dir) {
   return formatTypeScriptFix(devInstallFor(dir));
+}
+
+/**
+ * How to install TypeScript 5.0 through 6 in the project at `dir`, with its
+ * package manager's dev-install command, or without a command when its package
+ * manager is ambiguous (see {@link devInstallFor}).
+ * @param {string} [dir]
+ * @returns {string}
+ */
+export function typescriptInstallStep(dir) {
+  const install = devInstallFor(dir);
+  if ('ambiguous' in install) {
+    return `install \`typescript@6\` (TypeScript 5.0 through 6) as a dev dependency with the project's package manager; ${install.ambiguous}`;
+  }
+  return `run \`${install.command('typescript@6')}\` (TypeScript 5.0 through 6)`;
 }
 
 /**

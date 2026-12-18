@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 /**
  * The router state API: the one public, revisioned view of a root's routes for host-facing UI (an address bar, the
- * navigation inspector, a route list, Preview chrome). It is a serialisable snapshot built from the committed tree
+ * navigation inspector, a route list, host chrome). It is a serialisable snapshot built from the committed tree
  * and published on commits only; nothing of the store, the tree or a navigation object leaks through it. Consumers
  * declare what they read in `contracts/consumers/` and `routerStateConsumers.test.tsx` verifies every declaration.
  *
@@ -96,7 +96,7 @@ export type RouterStateSource = {
   canOpenPath(path: string): boolean;
 };
 
-/** The host bridge host chrome (Preview, the doc app) reads: `globalThis[Symbol.for('astryx.routerState')]`. */
+/** The host bridge host chrome (an embedder, the example app) reads: `globalThis[Symbol.for('astryx.routerState')]`. */
 export type RouterStateBridge = Readonly<{
   revision: typeof RouterStateRevision;
   get: RouterStateSource['getRouterState'];
@@ -457,7 +457,7 @@ export type RouterStateHostOptions = {
 
 /**
  * Host seam: publishes the bridge at `globalThis[Symbol.for('astryx.routerState')]` and returns it. Only a host calls
- * this (Preview chrome, the doc app); an app's mount never publishes. A Preview project runs in its own
+ * this (host chrome, the example app); an app's mount never publishes. A namespaced runtime runs in its own
  * runtime and never reaches this runtime's bridge; within one runtime the bridge follows one root (`root`, else the
  * first outermost root), and roots mounted later never take it over.
  */

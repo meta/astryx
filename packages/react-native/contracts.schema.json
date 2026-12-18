@@ -160,12 +160,12 @@
         },
         "host": {
           "type": "boolean",
-          "description": "A host view: one the library's navigators, presentation or Preview render through (the navigation capability's views, and every view whose name ends in `Host`). An emulator of the native side implements these first."
+          "description": "A host view: one the library's navigators, presentation or an embedder render through (the navigation capability's views, and every view whose name ends in `Host`). An emulator of the native side implements these first."
         },
         "capability": {
           "type": "string",
           "pattern": "^[a-z]+$",
-          "description": "The capability the spec belongs to (`core` for platform/src/specs/*.ts, protocols and runtimes, else the spec's folder: `camera`, `controls`, `media`, `navigation`, `pdf`, `preview`, `web`)."
+          "description": "The capability the spec belongs to (`core` for platform/src/specs/*.ts, protocols and runtimes, else the spec's folder: `camera`, `controls`, `media`, `navigation`, `pdf`, `web`)."
         },
         "spec": {
           "type": "string",
@@ -188,7 +188,7 @@
         "devOnly": {
           "type": "boolean",
           "const": true,
-          "description": "A test-only native piece (its spec header's `Stability: dev-only`): compiled into Debug builds only, never served to a Preview project, never reachable from a Release bundle. An emulator implements it for the behaviour cases that drive it; a release gate ignores it. Absent for every other contract."
+          "description": "A test-only native piece (its spec header's `Stability: dev-only`): compiled into Debug builds only, never served to a namespaced runtime, never reachable from a Release bundle. An emulator implements it for the behaviour cases that drive it; a release gate ignores it. Absent for every other contract."
         },
         "moduleVersion": {
           "type": "integer",

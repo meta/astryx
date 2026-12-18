@@ -444,7 +444,7 @@ export class NavigationStore {
     this.reportedOnce = true;
   }
 
-  // Development inspector (the doc app's dev menu): the tree and the actions dispatched while it is open.
+  // Development inspector (the example app's dev menu): the tree and the actions dispatched while it is open.
 
   openInspector(): () => void {
     this.inspectors += 1;

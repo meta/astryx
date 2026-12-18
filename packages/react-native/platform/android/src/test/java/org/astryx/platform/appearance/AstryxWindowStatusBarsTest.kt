@@ -54,7 +54,7 @@ class AstryxWindowStatusBarsTest {
     assertEquals(WindowBarRequest("light", "shown"), WindowBarRules.hostRequest("light", hide = false))
   }
 
-  // dc2682a0: root insets lag a hide/show until the next dispatch, so a hide then a show in one frame must both be
+  // Root insets lag a hide/show until the next dispatch, so a hide then a show in one frame must both be
   // written: the decision compares with the last written look, never with the insets.
   @Test
   fun visibilityIsWrittenFirstTimeAndOnEveryChangeFromTheLastWrittenLook() {

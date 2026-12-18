@@ -3,15 +3,15 @@
 // TEST PROBES, NOT API. Launch-argument hooks of the app's test harnesses, kept out of a hand-written SceneDelegate; a
 // generated shell has no such file, so they live here, installed by AstryxSceneDelegate when the scene connects. Each is
 // inert without its argument (one dictionary lookup), compiled into every build, documented only here and in the
-// harnesses' READMEs (the doc app's src/dev/…), and may change with the tests. They read no NSUserDefaults (the
+// harnesses' READMEs (the example app's src/dev/…), and may change with the tests. They read no NSUserDefaults (the
 // core's privacy manifest declares no required-reason API for them): the channel is files in the app runtime's
 // AstryxFiles cache directory, which the harness reads and writes through `AstryxFiles` (`readCache`, `writeCache`;
 // `listCache().directory` is the directory's file URL). Platform-private header.
 //
-// - `-astryxForceProjectNamespace preview-<id>`: every component view the registry resolves to the app resolves to that
+// - `-astryxForceProjectNamespace ns-<id>`: every component view the registry resolves to the app resolves to that
 //   project's namespace instead, so the app's own views load their icons, images and pages under a project's rules. It
-//   only ever restricts: a view the Preview pod already gives a project keeps its own project; nothing gains the app's
-//   access. Wired through the registry's own slot (AstryxPlatformRegistry.forcedNamespaceForAppViews), so the Preview
+//   only ever restricts: a view the embedder's pod already gives a project keeps its own project; nothing gains the app's
+//   access. Wired through the registry's own slot (AstryxPlatformRegistry.forcedNamespaceForAppViews), so the embedder
 //   pod's resolver stays in place whenever it registers. The tab-icon check's PNG is the harness's own to write
 //   (`AstryxFiles.writeCache`, in the app's directory, which the forced project may not read — the refusal the check
 //   proves); its `-astryxTabIconProbe 1` argument reaches JavaScript through React Native's Settings.

@@ -2,7 +2,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The showcase templates of `astryx-react-native create --template <name>`: platform/shell/templates/create/<name>/,
-// GENERATED from the doc app's showcase source (its src/showcase/apps/<app>), never copied by hand.
+// GENERATED from the example app's showcase source (its src/showcase/apps/<app>), never copied by hand.
 // `--check` fails when a committed template differs from what this writes (a source change not regenerated, or a hand
 // edit), so the templates follow the app. A template folder is written whole: its App.tsx and README.md
 // (scripts/create-templates/_showcase/, filled from the spec), the showcase app's files under src/showcase/apps/<app>/,
@@ -76,7 +76,7 @@ export function shippedDocRules(file = path.resolve(PACKAGE_ROOT, '..', '..', 's
   });
 }
 const SHIPPED_DOC_DENY = shippedDocRules();
-// The doc app's folder name never reaches a template.
+// The example app's folder name never reaches a template.
 const DOC_APP_NAME = docAppFolder() && path.basename(docAppFolder());
 export const TEMPLATE_DENY = [...(DOC_APP_NAME ? [new RegExp(`\\b${DOC_APP_NAME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`)] : []), /\bdocs\/showcase\b/, /\bpackages\/react-native\b/, /\bsrc\/internal\b/, /\brn-library\.md\b/, /\bStage\b/, /\bowner \d\d-\d\d\b/, /\bbuild \d{2,}\b/, /\bdoc site\b/i];
 const appRequire = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -94,7 +94,7 @@ function ts() {
 
 /**
  * `text` with every `if`/`else`, loop and `do` body that is a single statement wrapped in braces (ESLint `curly`,
- * option `all`): the doc app writes short bodies on one line, and a created app is linted with braces required.
+ * option `all`): the example app writes short bodies on one line, and a created app is linted with braces required.
  * Prettier then lays the braces out. An `else if` keeps its form.
  */
 export function bracedBodies(text, fileName) {
@@ -517,7 +517,7 @@ function cutTemplate(name, spec, root) {
 
 /**
  * The files of each named template: `Map<name, Map<relative path, string | Buffer>>`. The copies are written as the
- * repository's Prettier formats them at their place under templates/create (the showcase sources keep the doc app's own
+ * repository's Prettier formats them at their place under templates/create (the showcase sources keep the example app's own
  * style), all in one batch, and the scan reads the text that ships.
  */
 export function generateTemplates(names = Object.keys(SPECS), {root = rootExports(), specs = SPECS} = {}) {
@@ -555,9 +555,9 @@ export function showcaseIndex(names = Object.keys(SPECS)) {
 function main(argv) {
   const check = argv.includes('--check');
   const quiet = argv.includes('--quiet');
-  // The templates are cut from the doc app's showcase: a checkout without the doc app keeps them as shipped.
+  // The templates are cut from the example app's showcase: a checkout without the example app keeps them as shipped.
   if (check && !fs.existsSync(SHOWCASE)) {
-    if (!quiet) console.log('create-templates: skipped (no doc app showcase in this checkout; the templates are kept as shipped)');
+    if (!quiet) console.log('create-templates: skipped (no example app showcase in this checkout; the templates are kept as shipped)');
     return 0;
   }
   const stale = [];
