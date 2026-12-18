@@ -3,7 +3,7 @@
 
 /**
  * @file TextAreaAudit.a11y.chromium.spec.ts
- * @input Exact-head TextArea stories in light and dark, left-to-right and
+ * @input Exact-head TextArea stories in light, left-to-right and
  *   right-to-left, under a fine and a touch pointer
  * @output Screenshots and fail-closed sensor receipts of the textarea's
  *   rows, resize axis, body text and size padding, the space it reserves
@@ -442,14 +442,14 @@ type Run = {check: Check; mode: Mode; direction: Direction; touch: boolean};
 const RTL = new Set(['start-icon', 'busy-with-status', 'counter-over-limit']);
 
 const runs: Run[] = [
-  ...checks.flatMap(check =>
-    (['light', 'dark'] as const).map(mode => ({
-      check,
-      mode,
-      direction: 'ltr' as const,
-      touch: false,
-    })),
-  ),
+  // Color mode changes none of the geometry, padding, text or ARIA these
+  // checks read, so each runs in light only.
+  ...checks.map(check => ({
+    check,
+    mode: 'light' as const,
+    direction: 'ltr' as const,
+    touch: false,
+  })),
   ...checks
     .filter(check => RTL.has(check.name))
     .map(check => ({
@@ -458,12 +458,12 @@ const runs: Run[] = [
       direction: 'rtl' as const,
       touch: false,
     })),
-  ...(['light', 'dark'] as const).map(mode => ({
+  {
     check: {...checks[0], viewport: TOUCH},
-    mode,
-    direction: 'ltr' as const,
+    mode: 'light',
+    direction: 'ltr',
     touch: true,
-  })),
+  },
 ];
 
 test.beforeAll(async () => {

@@ -685,9 +685,8 @@ export function TextArea({
             autoCapitalize,
             hasAutoCorrect,
           })}
-          // A disabled textarea keeps its place in the tab order:
-          // aria-disabled instead of the native attribute, with readOnly and
-          // the handleChange guard keeping the value from changing.
+          // A disabled textarea keeps its tab stop. readOnly and the
+          // handleChange guard keep its value fixed.
           aria-disabled={isDisabled ? 'true' : undefined}
           readOnly={isReadOnly || isDisabled || undefined}
           spellCheck={hasSpellCheck}

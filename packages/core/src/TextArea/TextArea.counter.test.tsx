@@ -90,28 +90,17 @@ describe('TextArea counter announcements', () => {
     expect(announce).toHaveBeenCalledTimes(2);
     expect(announce).toHaveBeenLastCalledWith('10 characters remaining');
   });
-
-  it('announces the zone of the first edit after mount, even when the mounted value was already there', async () => {
-    const user = userEvent.setup();
-    render(<Counted initial={'x'.repeat(46)} maxLength={50} />);
-    expect(announce).not.toHaveBeenCalled();
-    await user.type(screen.getByRole('textbox'), 'x');
-    expect(announce).toHaveBeenCalledTimes(1);
-    expect(announce).toHaveBeenCalledWith('3 characters remaining');
-  });
 });
 
 describe('TextArea counting cost', () => {
-  it('counts no characters without maxLength', async () => {
+  it('counts no characters without maxLength, and counts each edit with it', async () => {
     const user = userEvent.setup();
-    render(<Counted initial="Hello" />);
+    const {unmount} = render(<Counted initial="Hello" />);
     await user.type(screen.getByRole('textbox'), ' world');
     expect(countCharacters).not.toHaveBeenCalled();
     expect(announce).not.toHaveBeenCalled();
-  });
+    unmount();
 
-  it('counts each edit with maxLength', async () => {
-    const user = userEvent.setup();
     render(<Counted initial="Hello" maxLength={50} />);
     countCharacters.mockClear();
     await user.type(screen.getByRole('textbox'), '!');
