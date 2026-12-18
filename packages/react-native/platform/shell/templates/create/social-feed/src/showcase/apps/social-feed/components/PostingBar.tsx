@@ -11,7 +11,8 @@
  * 16 dp padding inside the card's own inset.
  *
  * In the docked bar the status grows with its words at every text size: they wrap rather than shrink or end in "…",
- * and the bar's row wraps, so View moves under the words when they need its width. The drawn accessories (the iOS
+ * in the width left beside View, which stays at the row's end (the words' column has no basis width of its own, so the
+ * row never needs to wrap View onto a line of its own). The drawn accessories (the iOS
  * chrome capsule, the Android card) grow to the bar, so there the status always stays in the bar. The iOS system
  * accessory (the native tab accessory) is sized by the platform, so there the bar listens to `onOverflowChange`: when
  * its content is taller than that accessory (accessibility text sizes), the slot stays empty and the status shows on
