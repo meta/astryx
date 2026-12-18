@@ -3,7 +3,7 @@
 /**
  * @file src/AppHeader/internal/content.tsx
  * @input AppHeader's content props: `startContent` / `endContent` / `controls` (elements: IconButton, Button, ButtonGroup,
- *   DropdownMenu whose `renderTrigger` draws an IconButton or a Button, or whose `button` has an icon; a dot or count
+ *   DropdownMenu whose `renderTrigger` draws an IconButton with a named icon or a Button, or that has a `button`; a dot or count
  *   badge (Badge in its anchored mode) around an IconButton or such a DropdownMenu; anything else), `search` (a `<TextInput type="search">`
  *   element), `titleMenu` (`{options, value, onChange}`) and `collapseWith`
  * @output The bar's item data (BarButtonItem: the one shape the drawn bar, the floating header and the platform's own bar

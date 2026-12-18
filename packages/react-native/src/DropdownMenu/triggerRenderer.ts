@@ -18,8 +18,7 @@ export interface DropdownMenuTriggerProps {
    */
   readonly 'aria-haspopup': 'menu' | 'dialog';
   /**
-   * Whether the menu is open. IconButton and Button say expanded or collapsed (on iOS the closed state too); a React
-   * Native Pressable takes `aria-expanded` itself but says nothing while closed on iOS.
+   * Whether the menu is open. IconButton and Button say expanded or collapsed (on iOS the closed state too).
    */
   readonly 'aria-expanded': boolean;
   /**
