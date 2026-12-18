@@ -26,6 +26,13 @@ BOOL AstryxReportStaleScrollOffset(UIView *view, CGPoint shadowOffset)
   return YES;
 }
 
+/** One mount transaction while its observers are called: its address, surface and number. */
+struct AstryxTransactionIdentity {
+  const void *address;
+  SurfaceId surface;
+  MountingTransaction::Number number;
+};
+
 /** The scroll view component with `tag` in `window`, else in another window of its scene (a sheet's own window). */
 static UIView *AstryxScrollComponentWithTag(UIWindow *window, NSInteger tag)
 {
@@ -43,11 +50,13 @@ NSInteger AstryxReportStaleInsertedScrollOffsets(const MountingTransaction &tran
 {
   UIWindow *window = host.window;
   if (window == nil) return 0;
-  static SurfaceId lastSurface = -1;
-  static MountingTransaction::Number lastNumber = -1;
-  if (transaction.getSurfaceId() == lastSurface && transaction.getNumber() == lastNumber) return 0;
-  lastSurface = transaction.getSurfaceId();
-  lastNumber = transaction.getNumber();
+  // The transaction being delivered now, by address, surface and number: the hosts that observe it each call this.
+  static AstryxTransactionIdentity AstryxHandledTransaction = {nullptr, -1, -1};
+  if (AstryxHandledTransaction.address == &transaction && AstryxHandledTransaction.surface == transaction.getSurfaceId() &&
+      AstryxHandledTransaction.number == transaction.getNumber()) {
+    return 0;
+  }
+  AstryxHandledTransaction = {&transaction, transaction.getSurfaceId(), transaction.getNumber()};
   NSInteger reported = 0;
   for (const auto &mutation : transaction.getMutations()) {
     if (mutation.type != ShadowViewMutation::Insert) continue;
