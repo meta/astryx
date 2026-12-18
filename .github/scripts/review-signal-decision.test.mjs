@@ -430,6 +430,20 @@ describe('review-app approval for write-access authors', () => {
     });
   });
 
+  it("clears with an engineering owner's exact-head approval over the app's request for changes", () => {
+    for (const reviews of [
+      [appReview(head2, 'CHANGES_REQUESTED'), approval('engineer', head2)],
+      [approval('engineer', head2), appReview(head2, 'CHANGES_REQUESTED')],
+    ]) {
+      expect(resolveWithApp(reviews)).toEqual({
+        codeApproved: true,
+        codeApprovedBy: 'owner',
+        codeWithdrawn: false,
+        designApproved: false,
+      });
+    }
+  });
+
   it('ignores the app when REVIEW_APP is unset or malformed', () => {
     for (const reviewApp of ['', undefined, 'not-a-bot', '  ']) {
       expect(resolveWithApp([appReview(head2)], {reviewApp}).codeApproved).toBe(
