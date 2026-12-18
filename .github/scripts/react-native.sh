@@ -62,7 +62,7 @@ case "$leg" in
     printf 'nodeLinker: hoisted\n' >> "$dir/pnpm-workspace.yaml"
     rm -rf "$dir/node_modules"
     (cd "$dir" && pnpm install)
-    link="$(find "$dir/node_modules" -mindepth 1 -maxdepth 2 -type l -not -path '*/.bin/*' -print -quit)"
+    link="$(find "$dir/node_modules" -mindepth 1 -type l -not -path '*/.bin/*' -print -quit)"
     [[ -z "$link" ]] || { echo "react-native.sh: $link is still a symlink after the hoisted install" >&2; exit 1; }
     (cd "$dir/ios" && pod install)
     workspace="$(ls -d "$dir"/ios/*.xcworkspace | head -n1)"
