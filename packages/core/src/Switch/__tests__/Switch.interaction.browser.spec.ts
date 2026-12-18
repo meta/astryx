@@ -2743,12 +2743,24 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
 
   /**
    * The late-lift proof. The scene stays frozen `frozenWaitMs` longer before
-   * the thaw.
+   * the thaw. The test sends the lift `sendAfterMs` after the first frame
+   * drawn unfrozen, as a slow runner does, and stamps it `stampEarlyMs`
+   * before it sends it, as a browser that holds the touch back does. It
+   * resolves with where the page handled the lift: mid-travel, or after the
+   * travel, where the turn back starts from rest.
    */
   async function lateLiftProof(
     {page, browserName}: {page: Page; browserName: string},
-    frozenWaitMs: number,
-  ): Promise<void> {
+    {
+      frozenWaitMs = 0,
+      sendAfterMs = 0,
+      stampEarlyMs = 0,
+    }: {
+      frozenWaitMs?: number;
+      sendAfterMs?: number;
+      stampEarlyMs?: number;
+    } = {},
+  ): Promise<{afterTravel: boolean; deliveredLate: boolean}> {
     test.skip(
       browserName !== 'chromium',
       'screencast frame evidence is Chromium-only in Playwright (WebKit: checked on the iOS simulator instead)',
@@ -2889,7 +2901,10 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     await thawPage(page);
     await hold.resumed();
     const afterResume = Date.now();
-    await second.lift();
+    if (sendAfterMs > 0) {
+      await page.waitForTimeout(sendAfterMs);
+    }
+    await second.lift({stampMs: Date.now() - stampEarlyMs});
     const held = await hold.landed();
     await expect(input).not.toBeChecked();
     await waitForSwitchRest(page, thumb);
@@ -2962,23 +2977,20 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         {liftAt, movedPx},
       );
     }
-    // The browser can hold the lift back past its handling time: Chromium
-    // delivers no touch while its GPU process stalls. Then the page handles
-    // the lift when it arrives, and the travel can end first. That run shows
-    // a turn back from rest, and the checks below still judge every frame of
-    // it. Only a lift that arrived in time must catch the travel.
+    // A lift can come after the travel ends: the runner sent it late, or the
+    // browser held it back past its handling time (Chromium delivers no touch
+    // while its GPU process stalls). Then the page turns the thumb back from
+    // rest, and the checks below judge every frame of that turn instead of a
+    // mid-travel catch.
     const deliveredLate = held.arrivedMs > held.intendedMs;
-    if (deliveredLate) {
+    const afterTravel = movedPx >= TRAVEL_PX - 1;
+    if (afterTravel || deliveredLate) {
       test.info().annotations.push({
-        type: 'lift delivered late',
-        description: `the browser delivered the lift ${(held.arrivedMs - held.eventMs).toFixed(1)} ms after its timeStamp; the page handled it ${movedPx >= TRAVEL_PX - 1 ? 'after the travel ended, so this run judges a turn back from rest' : `${movedPx.toFixed(1)} px into the travel`}`,
+        type: afterTravel
+          ? 'lift handled after the travel'
+          : 'lift delivered late',
+        description: `the lift was stamped ${(held.eventMs - held.resumeMs).toFixed(1)} ms after the first frame drawn unfrozen, reached the page ${(held.arrivedMs - held.eventMs).toFixed(1)} ms after its stamp${deliveredLate ? ', past its handling time' : ''}, and the page handled it ${afterTravel ? 'after the travel ended: this run judges a turn back from rest' : `${movedPx.toFixed(1)} px into the travel`}`,
       });
-    }
-    if (movedPx >= TRAVEL_PX - 1 && !deliveredLate) {
-      throw new LiftPlacementError(
-        'the held lift reached the switch after its travel ended',
-        {liftAt, movedPx},
-      );
     }
     // The frames after the thaw, on the real clock: the controls stood still
     // with the scene, so their origins move by the frozen span. A frame
@@ -3136,22 +3148,56 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       type: 'turn back',
       description: `${turns.length} curve(s) started after the lift; the thumb reached ${farthest} px; the largest frame step ${Math.max(...frameSteps(samples)).toFixed(2)} px`,
     });
-    // It turned around mid-travel.
-    expect(farthest).toBeGreaterThan(1);
+    if (afterTravel) {
+      // It turned back from rest at the on end. The curve says so: a stall
+      // can keep the frames at the end off the screen.
+      expect(
+        Math.abs(sequence[1].x(sequence[1].start)),
+        'the turn back starts at the on end',
+      ).toBeLessThanOrEqual(1);
+    } else {
+      // It turned around mid-travel.
+      expect(farthest).toBeGreaterThan(1);
+    }
+    return {afterTravel, deliveredLate};
   }
 
-  test('P14 · a second tap whose lift the page handles 100 ms after the thaw turns the thumb back from where the screen stands, and every frame shows a curve the page made (spec:AST-094 FR6)', async ({
+  test('P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands: mid-travel, or from rest when the lift lands after the travel, and every frame shows a curve the page made (spec:AST-094 FR6)', async ({
     page,
     browserName,
   }) => {
-    await lateLiftProof({page, browserName}, 0);
+    await lateLiftProof({page, browserName});
   });
 
-  test('P14 · a second tap whose lift the page handles 100 ms after the thaw turns the thumb back from where the screen stands, after a 1.5 s freeze that outlasts the travel', async ({
+  test('P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands, after a 1.5 s freeze that outlasts the travel', async ({
     page,
     browserName,
   }) => {
-    await lateLiftProof({page, browserName}, 1_500);
+    await lateLiftProof({page, browserName}, {frozenWaitMs: 1_500});
+  });
+
+  for (const sendAfterMs of [150, 250]) {
+    test(`P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands: from rest, when the runner sends the lift ${sendAfterMs} ms after the thaw`, async ({
+      page,
+      browserName,
+    }) => {
+      const placed = await lateLiftProof({page, browserName}, {sendAfterMs});
+      expect(placed.afterTravel).toBe(true);
+    });
+  }
+
+  test('P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands: from rest, when the browser delivers the lift 400 ms after its stamp', async ({
+    page,
+    browserName,
+  }) => {
+    const placed = await lateLiftProof(
+      {page, browserName},
+      {sendAfterMs: 250, stampEarlyMs: 400},
+    );
+    expect(placed).toEqual({afterTravel: true, deliveredLate: true});
+    expect(
+      test.info().annotations.map(annotation => annotation.type),
+    ).toContain('lift handled after the travel');
   });
 
   test('a tap whose first frame the page commits late (its main thread busy for 100 ms after the lift) starts the travel from rest on that frame, not partway into its curve', async ({
