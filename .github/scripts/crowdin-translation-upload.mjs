@@ -15,6 +15,7 @@ import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {setTimeout as delay} from 'node:timers/promises';
 
 export const LOCALES_DIR = 'packages/core/locales';
 export const SOURCE_FILE = `${LOCALES_DIR}/en.json`;
@@ -203,16 +204,18 @@ export function splitByKnownKeys(upload, knownKeys) {
 
 /**
  * Uploads each locale's changed messages as approved translations of the
- * English source file. A locale Crowdin has no language for, and a message
- * whose key Crowdin's source does not have yet, are not sent; after the other
- * uploads, the run fails and names them.
+ * English source file. Waits briefly for changed keys in the Git source catalog
+ * to reach Crowdin. Locales and keys Crowdin still does not have are not sent;
+ * after the other uploads, the run fails and names them.
  */
 export async function uploadTranslations({
   uploads,
+  sourceCatalog = {},
   projectId,
   token,
   fetchImpl = fetch,
   log = console.log,
+  wait = delay,
 }) {
   if (uploads.length === 0) return;
   const project = await crowdin(fetchImpl, token, `/projects/${projectId}`);
@@ -223,7 +226,23 @@ export async function uploadTranslations({
     .filter(upload => !languages.has(upload.locale))
     .map(upload => `Crowdin has no target language for ${named(upload)}.`);
   const fileId = await findSourceFileId(fetchImpl, token, projectId);
-  const knownKeys = await sourceKeys(fetchImpl, token, projectId, fileId);
+  let knownKeys = await sourceKeys(fetchImpl, token, projectId, fileId);
+  const expectedKeys = uploads
+    .filter(upload => languages.has(upload.locale))
+    .flatMap(upload => Object.keys(upload.messages))
+    .filter(key => Object.hasOwn(sourceCatalog, key))
+    .map(bareKey);
+  // GitHub starts the upload independently of Crowdin's English source sync.
+  for (
+    let retry = 0;
+    retry < 6 && expectedKeys.some(key => !knownKeys.has(key));
+    retry++
+  ) {
+    if (retry === 0)
+      log('Waiting for Crowdin to sync the English source keys.');
+    await wait(15_000);
+    knownKeys = await sourceKeys(fetchImpl, token, projectId, fileId);
+  }
   const notInSource = [];
   for (const upload of uploads) {
     if (!languages.has(upload.locale)) continue;
@@ -353,7 +372,8 @@ async function main() {
       'CROWDIN_PROJECT_ID and CROWDIN_PERSONAL_TOKEN must be set.',
     );
   }
-  await uploadTranslations({uploads, projectId, token});
+  const sourceCatalog = JSON.parse(readAt(after, SOURCE_FILE) ?? '{}');
+  await uploadTranslations({uploads, sourceCatalog, projectId, token});
 }
 
 if (
