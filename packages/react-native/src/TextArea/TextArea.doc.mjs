@@ -159,7 +159,7 @@ export default {
     {
       name: "startIcon",
       type: "IconName",
-      description: "Icon component rendered inside the leading edge of the textarea wrapper. See `astryx docs icons` for valid semantic names.",
+      description: "Icon name drawn at the leading edge of the text area. See `astryx docs icons` for valid semantic names.",
     },
     {
       name: "hasAutoFocus",

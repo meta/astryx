@@ -44,7 +44,7 @@ export default {
     {
       name: "indicator",
       type: "'auto' | 'number' | 'none'",
-      description: "What to show as the step indicator. 'auto' shows a number until completed then a check, 'number' always shows a numbered badge, 'none' hides it, or pass any ReactNode (e.g. an Icon) for a fully custom indicator.",
+      description: "What to show as the step indicator. 'auto' shows a number until completed then a check, 'number' always shows a numbered badge, 'none' hides it.",
       default: "'auto'",
     },
     {

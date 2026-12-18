@@ -69,7 +69,7 @@ export default {
     {
       name: "icon",
       type: "IconName",
-      description: "Override the default three-dot icon. Accepts any ReactNode.",
+      description: "Override the default three-dot icon. Takes an icon name.",
     },
     {
       name: "isDisabled",

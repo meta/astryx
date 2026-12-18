@@ -110,7 +110,7 @@ export default {
     {
       name: "icon",
       type: "IconName",
-      description: "Icon element rendered before the label text. An Astryx Icon with no explicit size defaults to sm for sm/md buttons and md for lg buttons.",
+      description: "Icon name drawn before the label text: sm for sm and md buttons, md for lg buttons.",
     },
     {
       name: "width",
@@ -125,7 +125,7 @@ export default {
     {
       name: "onClick",
       type: "() => void",
-      description: "Standard press handler (passed through from ButtonHTMLAttributes).",
+      description: "Press handler.",
     },
     {
       name: "href",

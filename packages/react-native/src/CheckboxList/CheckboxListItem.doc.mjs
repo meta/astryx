@@ -17,7 +17,7 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Primary text label for the item. Rich labels may contain links or buttons, which keep their own behavior without toggling the item. A ReactNode label names the checkbox from its visible text.",
+      description: "Primary text label for the item.",
       required: true,
     },
     {
@@ -28,7 +28,7 @@ export default {
     {
       name: "description",
       type: "string",
-      description: "Secondary content below the label. String or ReactNode. Read as the checkbox's accessibility hint, so assistive technology can tell it is the explanation for that choice.",
+      description: "Secondary content below the label. Read as the checkbox's accessibility hint, so assistive technology can tell it is the explanation for that choice.",
     },
     {
       name: "endContent",

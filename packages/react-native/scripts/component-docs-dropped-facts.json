@@ -18,7 +18,7 @@
     "Pass role=\"alert\" only for an urgent": {
       "fact": "Core's role prop marks an urgent banner for screen readers.",
       "webOnly": true,
-      "reason": "Banner's contract lists role as web-only."
+      "reason": "role is no Banner prop here: the web's role attribute does not apply."
     }
   },
   "BottomSheet": {
@@ -71,15 +71,15 @@
     }
   },
   "CheckboxListItem": {
-    "pass aria-label only when that text is absent": {
-      "fact": "Core's aria-label override for a rich label.",
-      "webOnly": true,
-      "reason": "aria-label is web-only here; label takes plain words."
-    },
     "In collection mode, the toggled item also shows this": {
       "fact": "Core's item shows loading while the list's changeAction is pending.",
       "webOnly": true,
       "reason": "changeAction is a web-only Action prop."
+    },
+    "Rich labels may contain links or buttons": {
+      "fact": "Core's label takes rich content, named from its visible text, with an aria-label override.",
+      "webOnly": true,
+      "reason": "label takes plain words here (the differences say so); aria-label is web-only."
     }
   },
   "ClickableCard": {
@@ -191,6 +191,11 @@
       "fact": "Core's date_absolute values with isDateOnly false keep a time in the zone.",
       "webOnly": true,
       "reason": "isDateOnly belongs to core's filter value shape."
+    },
+    "Date values are written in the InternationalizationProvider calendar": {
+      "fact": "Core's dates follow the InternationalizationProvider calendar.",
+      "webOnly": true,
+      "reason": "The provider's calendar prop is web-only here: dates format in the Gregorian calendar."
     }
   },
   "RadioListItem": {
@@ -414,6 +419,13 @@
       "fact": "Core names an overflowing div or span item as a group.",
       "webOnly": true,
       "reason": "div and span elements and aria-label are web."
+    }
+  },
+  "Timestamp": {
+    "Date-bearing formats": {
+      "fact": "Core's date formats follow the InternationalizationProvider calendar.",
+      "webOnly": true,
+      "reason": "The provider's calendar prop is web-only here: dates format in the Gregorian calendar."
     }
   }
 }

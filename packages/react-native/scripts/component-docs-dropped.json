@@ -34,7 +34,7 @@
       "via": "copy override",
       "fact": "Core's role prop marks an urgent banner for screen readers.",
       "webOnly": true,
-      "reason": "Banner's contract lists role as web-only."
+      "reason": "role is no Banner prop here: the web's role attribute does not apply."
     }
   ],
   "src/BottomSheet/BottomSheet.doc.mjs": [
@@ -162,10 +162,11 @@
       "names": [
         "aria-label"
       ],
-      "sentence": "pass aria-label only when that text is absent, or include all visible label words in the override.",
-      "fact": "Core's aria-label override for a rich label.",
+      "sentence": "Rich labels may contain links or buttons, which keep their own behavior without toggling the item. A ReactNode label names the checkbox from its visible text; pass aria-label only when that text is absent, or include all visible label words in the override.",
+      "via": "copy override",
+      "fact": "Core's label takes rich content, named from its visible text, with an aria-label override.",
       "webOnly": true,
-      "reason": "aria-label is web-only here; label takes plain words."
+      "reason": "label takes plain words here (the differences say so); aria-label is web-only."
     },
     {
       "where": "props.isLoading",
@@ -563,6 +564,16 @@
       "fact": "Core's date_absolute values with isDateOnly false keep a time in the zone.",
       "webOnly": true,
       "reason": "isDateOnly belongs to core's filter value shape."
+    },
+    {
+      "where": "props.timezoneID",
+      "names": [
+        "calendar"
+      ],
+      "sentence": "Date values are written in the InternationalizationProvider calendar, such as calendar=\"persian\"; filter values stay Unix seconds.",
+      "fact": "Core's dates follow the InternationalizationProvider calendar.",
+      "webOnly": true,
+      "reason": "The provider's calendar prop is web-only here: dates format in the Gregorian calendar."
     }
   ],
   "src/RadioList/RadioListItem.doc.mjs": [
@@ -616,13 +627,27 @@
     {
       "where": "props.isScrollable",
       "names": [
-        "aria-label"
+        "aria-label",
+        "div",
+        "span item"
       ],
       "sentence": "While its content overflows, a div or span item is a group named by aria-label, or by a translated \"Content\"; another element keeps its own role.",
       "via": "copy override",
       "fact": "Core names an overflowing div or span item as a group.",
       "webOnly": true,
       "reason": "div and span elements and aria-label are web."
+    }
+  ],
+  "src/Timestamp/Timestamp.doc.mjs": [
+    {
+      "where": "props.format",
+      "names": [
+        "calendar"
+      ],
+      "sentence": "Date-bearing formats ('date', 'date_long', 'date_weekday', 'date_time', and the full date in the hover card and the accessible name) use the InternationalizationProvider calendar, such as calendar=\"persian\"; 'time', the relative formats, 'system_*', and 'unix_seconds' do not change.",
+      "fact": "Core's date formats follow the InternationalizationProvider calendar.",
+      "webOnly": true,
+      "reason": "The provider's calendar prop is web-only here: dates format in the Gregorian calendar."
     }
   ],
   "src/Toast/Toast.doc.mjs": [

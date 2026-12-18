@@ -10,7 +10,7 @@ export default {
   import: "@astryxdesign/react-native",
   group: "PowerSearch",
   usage: {
-    description: "The pill for one PowerSearch filter: field, operator, bold value (core PowerSearchToken).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Values format only the portable types (a string as typed, an enum value by its label); core’s number, date, entity and list formatting is not offered.\n- The token is named by all its words joined with the list separator (\"Status: is, Open\"); core reads the drawn text.\n- At the largest text sizes the words wrap onto more lines and the pill grows; core keeps one line with an ellipsis.",
+    description: "The pill for one PowerSearch filter: field, operator, bold value (core PowerSearchToken).\n\nOn React Native (iOS and Android): this library only: the web has no such component.\n\nNotes:\n- Values format only the portable types (a string as typed, an enum value by its label); core’s number, date, entity and list formatting is not offered.\n- The token is named by all its words joined with the list separator (\"Status: is, Open\"); core reads the drawn text.\n- At the largest text sizes the words wrap onto more lines and the pill grows; core keeps one line with an ellipsis.",
   },
   props: [
     {

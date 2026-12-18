@@ -28,7 +28,7 @@ export default {
     {
       name: "icon",
       type: "IconName",
-      description: "Optional icon element displayed to the left.",
+      description: "Optional icon name drawn at the leading side.",
     },
     {
       name: "href",

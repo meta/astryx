@@ -62,7 +62,7 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Primary text identifying this item. Accepts string (auto-truncated) or ReactNode (for rich content).",
+      description: "Primary text identifying this item. A string, truncated to fit.",
       required: true,
     },
     {

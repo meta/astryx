@@ -11,7 +11,7 @@ export default {
   group: "Tabs",
   category: "Navigation",
   usage: {
-    description: "Individual tab item that renders as a button or an anchor link, with selected-state styling and optional icons.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "Individual tab item that is pressable or opens a link, with selected-state styling and optional icons.\n\nOn React Native (iOS and Android): it matches the web component.",
   },
   props: [
     {
@@ -35,7 +35,7 @@ export default {
     {
       name: "href",
       type: "string",
-      description: "URL to navigate to; when provided, the tab is a link. Ignored in a TabList given an explicit role=\"tablist\".",
+      description: "URL the tab opens through LinkProvider when pressed; the tab stays a tab.",
     },
     {
       name: "icon",

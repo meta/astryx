@@ -119,7 +119,7 @@ export default {
     {
       name: "min",
       type: "string",
-      description: "Minimum selectable date. A YYYY-MM-DD date string (`\\`${number}${number}${number}${number}-${number}${number}-${number}${number}\\``). Pass a string literal like `\"2026-01-28\"`, not a runtime string variable.",
+      description: "Minimum selectable date. A YYYY-MM-DD date string, such as `\"2026-01-28\"`.",
     },
     {
       name: "max",

@@ -35,7 +35,7 @@ export default {
     {
       name: "icon",
       type: "IconName",
-      description: "Icon element displayed before the label.",
+      description: "Icon name drawn before the label.",
     },
     {
       name: "isDisabled",

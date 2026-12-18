@@ -23,7 +23,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {allowedApiNames, contractProps, contractWebOnly, exportedComponents, exportFields, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
+import {allowedApiNames, contractProps, contractWebOnly, exportedComponents, exportFields, typePromises, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -341,8 +341,13 @@ test("no component doc's words name code an app of this package cannot use", asy
     ['Tokenizer', 'The trigger is the control: ref receives the trigger button there, so type a ref as `Ref<HTMLInputElement | HTMLButtonElement>`.', 'HTMLInputElement'],
     ['DateRangeInput', 'Minimum selectable date. `ISODateString` is a template literal type.', 'ISODateString'],
     ['BreadcrumbItem', 'Marks this item as the current page, applying aria-current="page".', 'aria-current'],
+    ['Tab', 'URL to navigate to. Ignored in a TabList given an explicit role="tablist".', 'role'],
+    ['CollapsibleGroup', 'When set, the group renders a wrapper div and items default to balanced density.', 'div'],
+    ['Button', 'Standard press handler (passed through from ButtonHTMLAttributes).', 'ButtonHTMLAttributes'],
   ];
   for (const [component, sentence, name] of cited) assert.ok(unknownCode(sentence, inDoc(component)).includes(name), `${component}: ${name} passes`);
+  // A backticked call and a registry function.
+  assert.deepEqual(unknownCode('Call `fooBarBaz()` first, then registerFooBar() once.', probe).sort(), ['fooBarBaz', 'registerFooBar']);
   assert.deepEqual(unknownCode('Build one with createFooTransform and parseFooAst, add fooSoftBreaksPlugin, set clickAction, type it as FooParseOptions. Use fooBarCount (exported from the package).', probe).sort(), ['FooParseOptions', 'clickAction', 'createFooTransform', 'fooBarCount', 'fooSoftBreaksPlugin', 'parseFooAst'].sort());
   assert.deepEqual(unknownCode('Use Button with useState; set hasSnap and `onLayout`; render <Button label="Save" />. Core’s useSnapPaging is not offered here.', probe), []);
 });
@@ -366,10 +371,10 @@ test('every web-doc sentence a doc leaves out keeps its fact: the names it was l
       continue;
     }
     const notOffered = /Not offered here: ([^\n]*)/.exec(item.doc.usage?.description ?? '')?.[1] ?? '';
-    const differences = (item.doc.usage?.description ?? '').split('Differences from the web component:')[1] ?? '';
+    const differences = (item.doc.usage?.description ?? '').split(/Differences from the web component:|\nNotes:/)[1] ?? '';
     for (const {where, names, sentence} of drops) {
       for (const name of names) {
-        if (internal.has(name) && !allowed.has(name) && !webOnlyAll.has(name)) problems.push(`${file} ${where}: left out for internal ${name}`);
+        if (!/^(?:div|span)$/.test(name) && internal.has(name) && !allowed.has(name) && !webOnlyAll.has(name)) problems.push(`${file} ${where}: left out for internal ${name}`);
         if (!name.includes('.') && !name.startsWith('<') && !notOffered.includes(`\`${name}`) && !differences.includes(name)) problems.push(`${file} ${where}: ${name} is not listed as not offered`);
       }
       const entry = drops.find(item => item.where === where && item.sentence === sentence);
@@ -389,8 +394,42 @@ test('every web-doc sentence a doc leaves out keeps its fact: the names it was l
   assert.match(doc('SelectorOption').usage.description, /^SelectorOption is one option row/);
   assert.match(prop('AstryxProvider', 'tokens'), /^Token values laid over/);
   assert.match(prop('IconButton', 'isInterruptible'), /pressable while isLoading/);
+  assert.match(prop('LayerProvider', 'toast'), /`inset`: the extra distance in dp/);
   // No prop's words are only its name where its source had words.
   for (const [file, {doc: entry}] of docs) for (const item of entry.props ?? []) if (item.description === `${item.name}.`) assert.ok(!(record[file] ?? []).some(drop => drop.where === `props.${item.name}`), `${entry.name}.${item.name} lost its words`);
+});
+
+test("no prop's words promise a value its React Native type rejects", async () => {
+  // An icon-name prop is not an element or an SVG component; a string prop is not a ReactNode or a template-literal
+  // type; a union of string values takes no ReactNode; an array prop takes no single object.
+  const problems = [];
+  for (const {file, doc} of await docsWithContracts()) {
+    for (const prop of doc.props ?? []) {
+      const found = typePromises(prop.type, prop.description ?? '');
+      if (found.length) problems.push(`${file} ${prop.name} (${prop.type}): ${found.join(', ')}`);
+    }
+  }
+  assert.deepEqual(problems, []);
+  // Lines a review found, as probes.
+  assert.deepEqual(typePromises('IconName', 'Semantic icon name or SVG component.'), ['SVG component']);
+  assert.deepEqual(typePromises('IconName', 'Icon element rendered before the label text.'), ['Icon element']);
+  assert.deepEqual(typePromises('string', 'Title text or ReactNode displayed in the header.'), ['ReactNode']);
+  assert.deepEqual(typePromises('string', '`ISODateString` is a template literal type.'), ['template literal type']);
+  assert.deepEqual(typePromises("'auto' | 'number' | 'none'", "'none' hides it, or pass any ReactNode for a custom indicator."), ['any ReactNode']);
+  assert.deepEqual(typePromises('ReadonlyArray<LightboxMediaItem>', 'Pass a single object for one item.'), ['a single object']);
+  assert.deepEqual(typePromises('IconName | React.ReactElement', 'Icon element rendered inside the button.'), []);
+});
+
+test('a doc says it matches or differs from a web component only where the web has that component', async () => {
+  // A component the web docs do not define (a library addition) says "this library only", and its gaps are notes.
+  const webNames = webCatalogNames();
+  const problems = [];
+  for (const {file, doc} of await docsWithContracts()) {
+    const words = doc.usage?.description ?? '';
+    if (webNames.has(doc.name)) continue;
+    if (/: (?:it matches the web component|partial: the differences from the web component)|Differences from the web component:/.test(words)) problems.push(`${file}: ${doc.name} has no web component`);
+  }
+  assert.deepEqual(problems, []);
 });
 
 test('the coverage list keeps components whose second letter is a capital (HStack) and leaves out constants', () => {

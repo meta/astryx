@@ -17,7 +17,7 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Primary content. A plain string gets single-line truncation automatically; a ReactNode renders as given, so child components control their own text behavior.",
+      description: "Primary content. A string, truncated to one line.",
       required: true,
     },
     {

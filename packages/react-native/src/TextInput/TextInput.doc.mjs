@@ -155,7 +155,7 @@ export default {
     {
       name: "startIcon",
       type: "IconName",
-      description: "SVG icon component displayed at the start of the input. See `astryx docs icons` for valid semantic names.",
+      description: "Icon name drawn at the start of the input. See `astryx docs icons` for valid semantic names.",
     },
     {
       name: "status",

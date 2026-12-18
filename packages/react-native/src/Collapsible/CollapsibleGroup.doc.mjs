@@ -38,7 +38,7 @@ export default {
     {
       name: "hasDividers",
       type: "boolean",
-      description: "Whether to draw hairline dividers between the group's items. When set, the group renders a wrapper div and items default to 'balanced' density. Pair with bare Collapsible children; Card-wrapped items provide their own separation.",
+      description: "Whether to draw hairline dividers between the group's items. When set, items default to 'balanced' density. Pair with bare Collapsible children; Card-wrapped items provide their own separation.",
       default: "false",
     },
     {

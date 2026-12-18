@@ -34,7 +34,7 @@ export default {
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether the nav item is disabled. Announces it as disabled, so the item cannot navigate, and prevents interaction.",
+      description: "Whether the nav item is disabled. Announces it as disabled; the item cannot navigate or be pressed.",
       default: "false",
     },
     {

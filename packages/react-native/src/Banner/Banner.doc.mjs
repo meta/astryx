@@ -74,7 +74,7 @@ export default {
     {
       name: "title",
       type: "string",
-      description: "Title text or ReactNode displayed in the header.",
+      description: "Title text displayed in the header.",
       required: true,
     },
     {
@@ -101,7 +101,7 @@ export default {
     {
       name: "dismissLabel",
       type: "string",
-      description: "Accessible name and visible tooltip for the dismiss button (pass it already translated). Defaults to \"Dismiss <title>\" for a string title, so stacked banners are distinguishable; set it when the title is a ReactNode.",
+      description: "Accessible name and visible tooltip for the dismiss button (pass it already translated). Defaults to \"Dismiss <title>\" for a string title, so stacked banners are distinguishable.",
     },
     {
       name: "endContent",

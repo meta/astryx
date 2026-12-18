@@ -23,7 +23,7 @@ export default {
     {
       name: "toast",
       type: "LayerToastConfig",
-      description: "Toast viewport configuration. Controls the toasts' position and how many show at once (maxVisible).",
+      description: "Toast viewport configuration. Controls the toasts' position, how many show at once (maxVisible), and `inset`: the extra distance in dp from each edge of the safe area for the toast stack.",
     },
   ],
   examples: [

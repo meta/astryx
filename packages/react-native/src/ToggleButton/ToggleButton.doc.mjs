@@ -94,7 +94,7 @@ export default {
     {
       name: "icon",
       type: "IconName",
-      description: "Icon element. When provided without children, button becomes icon-only with tooltip from label.",
+      description: "Icon name. When provided without children, button becomes icon-only with tooltip from label.",
     },
     {
       name: "isIconOnly",

@@ -484,7 +484,9 @@ export function codeNames(sentence) {
   for (const match of prose.matchAll(/(?<![\w.$-])([a-z][a-z0-9]*[A-Z][\w$]*)(?![\w$])/g)) out.push({kind: 'bare', name: match[1]});
   for (const match of sentence.matchAll(/(?<![\w.$])([A-Z][a-z0-9]+[A-Z][\w$]*)(?![\w$])/g)) out.push({kind: 'type', name: match[1]});
   // A browser type (`HTMLInputElement`) and a cast (`as ISODateString`) in code.
-  for (const match of sentence.matchAll(/(?<![\w.$])((?:HTML|SVG)[A-Z][\w$]*)/g)) out.push({kind: 'dom', name: match[1]});
+  for (const match of sentence.matchAll(/(?<![\w.$])([A-Z]?[\w$]*(?:HTML|SVG)[A-Z][\w$]*)/g)) out.push({kind: 'dom', name: match[1]});
+  // An HTML element named in prose (`a wrapper div`, `a span`).
+  for (const match of prose.matchAll(/\bdiv\b(?!-)|\b(?:a|an|the|or)\s+span\s+(?:item|element|container)\b|\banchor (?:element|link)\b/g)) out.push({kind: 'element', name: match[0].replace(/^(?:a|an|the|or)\s+/, '')});
   // A type named with a leading acronym (`ISODateString`).
   for (const match of sentence.matchAll(/(?<![\w.$])((?!HTML|SVG)[A-Z]{2,}[A-Z][a-z]{2,}[\w$]*)/g)) out.push({kind: 'acronym', name: match[1]});
   for (const match of sentence.matchAll(/`as\s+([A-Z][\w$]*)`/g)) out.push({kind: 'cast', name: match[1]});
@@ -545,10 +547,18 @@ export function unknownCode(text, context) {
         // web prop of the same name.
         if (vocabulary.has(name) || (!webProp(name) && known(name))) continue;
       } else if (kind === 'member') {
-        // `components.code`, `presentation="adaptive"`: counts where the name is a web prop. `role="…"` and `alt="…"`
-        // explain screen-reader semantics, as an `aria-` attribute does.
+        // `components.code`, `presentation="adaptive"`: counts where the name is a web prop, of this component or of a
+        // component the sentence names (`a TabList given role="tablist"`). `role="…"` and `alt="…"` explain
+        // screen-reader semantics, as an `aria-` attribute does.
+        const namedWebProp = [...webOnlyOf].some(([component, list]) => list.has(name) && new RegExp(`\\b${component}\\b`).test(sentence));
+        if (namedWebProp) {
+          out.add(name);
+          continue;
+        }
         if (!webProp(name)) continue;
         if ((name === 'role' || name === 'alt') && !/\b(?:pass|set|use|add)\b/i.test(sentence)) continue;
+      } else if (kind === 'element') {
+        // an HTML element: never something an app of this package renders
       } else if (kind === 'acronym') {
         // Apple framework names (UIKit, UIDatePicker, UISearchBar) name the platform control a prop maps to.
         if (/^(?:UI|NS|WK|AV|CA|CG)[A-Z][a-z]/.test(name) || allowed.has(name) || types.includes(name) || vocabulary.has(name) || fields.has(name)) continue;
@@ -686,4 +696,26 @@ export function packageIdentifiers() {
 /** A dropped doc sentence that states a default (`Defaults to …`): the fact has to be rewritten, not dropped. */
 export function statesDefault(sentence) {
   return /\bdefaults?\b|\bdefaulted\b/i.test(sentence) && !isAbsence(sentence);
+}
+
+/**
+ * What a prop's words promise that its React Native type rejects: an element, an SVG component or a ReactNode for an
+ * icon-name prop, a ReactNode or a template-literal type for a string prop, any ReactNode for a union of string values,
+ * a single object for an array prop. Returns the phrases found.
+ */
+export function typePromises(type, words) {
+  const compact = String(type).replace(/\s+/g, ' ').trim();
+  const out = [];
+  const find = (pattern) => {
+    for (const match of words.matchAll(pattern)) out.push(match[0]);
+  };
+  const iconOnly = /^IconName$/.test(compact);
+  const stringOnly = /^string$/.test(compact);
+  const literalUnion = /^'[^']*'(?: \| '[^']*')*$/.test(compact);
+  const arrayOnly = /^(?:ReadonlyArray<.*>|.*\[\])$/.test(compact);
+  if (iconOnly) find(/\b(?:ReactNode|SVG(?: icon)? component|icon component|(?:icon )?element|React element)\b/gi);
+  if (stringOnly) find(/\bReactNode\b|\btemplate literal type\b|\brich content\b/gi);
+  if (literalUnion) find(/\bany ReactNode\b|\bReactNode\b/gi);
+  if (arrayOnly) find(/\b(?:a single object|single object)\b/gi);
+  return out;
 }

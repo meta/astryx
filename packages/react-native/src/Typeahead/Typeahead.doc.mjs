@@ -171,7 +171,7 @@ export default {
     {
       name: "emptySearchText",
       type: "string",
-      description: "Content shown when the query matched nothing. Takes a ReactNode, so the dead end can carry a link or a create row. Announced as the text it renders. null counts as not given, like undefined, and falls through to the default; pass an empty string to render nothing.",
+      description: "Content shown when the query matched nothing. Announced as the text it renders. null counts as not given, like undefined, and falls through to the default; pass an empty string to render nothing.",
       default: "'No results found'",
     },
     {
@@ -205,7 +205,7 @@ export default {
     {
       name: "startIcon",
       type: "IconName",
-      description: "SVG icon component displayed at the start of the input.",
+      description: "Icon name drawn at the start of the input.",
     },
   ],
   examples: [

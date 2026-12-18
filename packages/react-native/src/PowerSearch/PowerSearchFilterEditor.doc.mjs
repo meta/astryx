@@ -10,7 +10,7 @@ export default {
   import: "@astryxdesign/react-native",
   group: "PowerSearch",
   usage: {
-    description: "The editor for one PowerSearch filter: operator, value, save and cancel (core PowerSearchFilterEditor).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Value editors exist for the portable value types only: free text (string) and a single choice (enum); core’s number, date, entity and list editors are not offered.\n- Operators and enum values are rows drawn in place, not core’s nested selectors.",
+    description: "The editor for one PowerSearch filter: operator, value, save and cancel (core PowerSearchFilterEditor).\n\nOn React Native (iOS and Android): this library only: the web has no such component.\n\nNotes:\n- Value editors exist for the portable value types only: free text (string) and a single choice (enum); core’s number, date, entity and list editors are not offered.\n- Operators and enum values are rows drawn in place, not core’s nested selectors.",
   },
   props: [
     {
