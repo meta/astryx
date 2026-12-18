@@ -347,9 +347,6 @@ static char AstryxChromeTintedBarKey;
   UIColor *_searchDefaultTextColor;
   UIColor *_searchDefaultPlaceholderColor;
   UIColor *_searchDefaultGlyphTint;
-  UIColor *_searchDefaultFieldColor;
-  /** The fill on the field is one this chrome wrote (cleared back to UIKit's when no fill is sent any more). */
-  BOOL _searchFieldColorWritten;
   BOOL _searchDefaultsKept;
   /** The `text` prop last applied (the field is written only when the prop changes). */
   NSString *_searchTextProp;
@@ -737,12 +734,13 @@ static char AstryxChromeTintedBarKey;
  */
 - (void)reassertSearchColors
 {
-  if (_search == nil || _searchColorsApplied == nil) return;
+  if (_search == nil) return;
+  [self applySearchFill];
+  if (_searchColorsApplied == nil) return;
   UISearchTextField *field = _search.searchBar.searchTextField;
   BOOL text = _searchTextColor != nil && ![field.textColor isEqual:_searchTextColor];
-  BOOL fill = _searchFieldColor != nil && ![field.backgroundColor isEqual:_searchFieldColor];
   BOOL glyph = _searchPlaceholderColor != nil && ![field.leftView.tintColor isEqual:_searchPlaceholderColor];
-  if (!text && !fill && !glyph) return;
+  if (!text && !glyph) return;
   _searchColorsApplied = nil;
   [self applySearchColors];
 }
@@ -1146,6 +1144,7 @@ static UINavigationItemSearchBarPlacement AstryxSearchPlacementIntegrated(void) 
 - (void)applySearchColors
 {
   if (_search == nil) return;
+  [self applySearchFill];
   UISearchBar *bar = _search.searchBar;
   UISearchTextField *field = bar.searchTextField;
   NSString *placeholder = bar.placeholder ?: @"";
@@ -1159,7 +1158,6 @@ static UINavigationItemSearchBarPlacement AstryxSearchPlacementIntegrated(void) 
     _searchDefaultsKept = YES;
     _searchDefaultTextColor = field.textColor;
     _searchDefaultGlyphTint = field.leftView.tintColor;
-    _searchDefaultFieldColor = field.backgroundColor;
     // UIKit's own placeholder colour (a dynamic system colour), read from its placeholder before the first override.
     NSAttributedString *own = field.attributedPlaceholder;
     UIColor *ownPlaceholder = own.length > 0 ? [own attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] : nil;
@@ -1177,15 +1175,31 @@ static UINavigationItemSearchBarPlacement AstryxSearchPlacementIntegrated(void) 
   }
   field.leftView.tintColor = _searchPlaceholderColor ?: _searchDefaultGlyphTint;
   bar.tintColor = _searchTintColor;  // nil: the tint it inherits again
-  // The fill only when one is sent (the theme's fill shows on its page); else UIKit's own fill is left as it is, and a
-  // fill this chrome wrote earlier gives way to UIKit's again.
-  if (_searchFieldColor != nil) {
-    field.backgroundColor = _searchFieldColor;
-    _searchFieldColorWritten = YES;
-  } else if (_searchFieldColorWritten) {
-    field.backgroundColor = _searchDefaultFieldColor;  // nil: UIKit draws its own capsule fill
-    _searchFieldColorWritten = NO;
+}
+
+/** Set on a search field once a fill was written to it: from then on its fill is always written (see applySearchFill). */
+static char AstryxChromeSearchFillWrittenKey;
+
+/**
+ * The field's fill, from the current colours only: the theme's fill when one is sent; else UIKit's own. A field no fill
+ * was ever written to keeps UIKit's untouched drawing. A field that had one gets UIKit's tertiarySystemFillColor written
+ * (dynamic across style and Increase Contrast), never nil: an explicit nil background draws no capsule at all. The mark
+ * sits on the field, so a reused field or controller keeps it. Idempotent; called on every colour or trait change and
+ * when the field lays out or appears, so a quick run of theme switches always ends on the current theme's fill.
+ */
+- (void)applySearchFill
+{
+  if (_search == nil) return;
+  UISearchTextField *field = _search.searchBar.searchTextField;
+  UIColor *fill = _searchFieldColor;
+  if (fill != nil) {
+    objc_setAssociatedObject(field, &AstryxChromeSearchFillWrittenKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  } else if (objc_getAssociatedObject(field, &AstryxChromeSearchFillWrittenKey) != nil) {
+    fill = UIColor.tertiarySystemFillColor;
+  } else {
+    return;
   }
+  if (![field.backgroundColor isEqual:fill]) field.backgroundColor = fill;
 }
 
 - (void)screenDidAppear
