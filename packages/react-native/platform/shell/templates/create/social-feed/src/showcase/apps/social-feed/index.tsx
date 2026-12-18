@@ -231,6 +231,7 @@ function SocialTabs({
           }}
         />
       </Tabs.Navigator>
+      {bar.element}
     </View>
   );
 }
