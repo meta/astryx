@@ -1,12 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file Find temporary project status in spec and architecture records.
+ * @file Find temporary project status in knowledge records.
  * @input A record's Markdown text, or a repository path
  * @output Build-status and sequencing phrases, each at the line where it
- *         starts, also when it wraps across lines; `pnpm check:knowledge`
- *         prints them as warnings and never fails on them
- * @position Advisory record-writing check beside scripts/check-knowledge.mjs
+ *         starts, also when it wraps across lines; the record hygiene check
+ *         fails on one its baseline does not hold
+ * @position Record-writing check beside scripts/check-knowledge.mjs
  */
 
 /**
@@ -33,8 +33,25 @@ export const STATUS_PHRASES = [
   'adopts it first',
   'lands before',
   'phase 1',
+  'pending owner review',
+  'pending engineering-owner review',
+  'implementation pending',
+  'follow-up pull request',
 ];
 
+/**
+ * The status phrases the record hygiene check fails on: records use them only
+ * for project status. The rest of STATUS_PHRASES stay warnings, because the
+ * same words also describe behavior ("lands before focus moves", "if the
+ * animation has not started").
+ */
+export const FAILING_STATUS_PHRASES = [
+  'implementation pending',
+  'pending owner review',
+  'pending engineering-owner review',
+  'follow-up pull request',
+  'follow-up work',
+];
 /**
  * A record may carry one status line: a `Status:` line, or a line that is only
  * an in-progress statement. An in-progress phrase inside a longer sentence,
@@ -57,16 +74,14 @@ export const BEHAVIOR_CONTEXTS = [
   /\bfix\s+lands\s+before\b/gi,
 ];
 
-/** Record roots the check reads. */
-export const CHECKED_ROOTS = ['docs/specs/', 'docs/architecture/'];
-
 /** Paths the check never reads: a plan orders work by design. */
 export const EXCLUDED_PATHS = [/^docs\/specs\/[^/]+\/plan\.md$/];
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// An underscore is a boundary, so an italic written as `_…_` is read.
 const wordPattern = phrase =>
   new RegExp(
-    `(?<![\\w-])${escape(phrase).replace(/ /g, '\\s+')}(?![\\w-])`,
+    `(?<![A-Za-z0-9-])${escape(phrase).replace(/ /g, '\\s+')}(?![A-Za-z0-9-])`,
     'gi',
   );
 const STATUS_PATTERNS = STATUS_PHRASES.map(p => [p, wordPattern(p)]);
@@ -75,7 +90,6 @@ const IN_PROGRESS = wordPattern('in progress');
 
 export function isStatusCheckedPath(filePath) {
   return (
-    CHECKED_ROOTS.some(root => filePath.startsWith(root)) &&
     filePath.endsWith('.md') &&
     !EXCLUDED_PATHS.some(pattern => pattern.test(filePath))
   );
@@ -164,17 +178,41 @@ function isStandaloneInProgress(text) {
 }
 
 /**
- * Status phrases in a record body, one entry per phrase and line.
+ * A record's body lines after its front matter, each with whether it is a
+ * fence mark or inside fenced code. `line` is 1-based.
  * @param {string} content
- * @returns {Array<{line: number, phrase: string, text: string}>}
+ * @returns {Array<{line: number, text: string, fenceMark: boolean, fenced: boolean}>}
  */
-export function findStatusPhrases(content) {
+export function recordBodyLines(content) {
   const lines = String(content ?? '').split(/\r?\n/);
   let start = 0;
   if (lines[0] === '---') {
     const end = lines.indexOf('---', 1);
     if (end > 0) start = end + 1;
   }
+  const out = [];
+  let fence = null;
+  for (let i = start; i < lines.length; i++) {
+    const text = lines[i];
+    const mark = text.match(/^\s*(`{3,}|~{3,})/);
+    if (mark) {
+      if (!fence) fence = mark[1][0];
+      else if (mark[1][0] === fence) fence = null;
+      out.push({line: i + 1, text, fenceMark: true, fenced: false});
+      continue;
+    }
+    out.push({line: i + 1, text, fenceMark: false, fenced: fence !== null});
+  }
+  return out;
+}
+
+/**
+ * Status phrases in a record body, one entry per phrase and line.
+ * @param {string} content
+ * @returns {Array<{line: number, phrase: string, text: string}>}
+ */
+export function findStatusPhrases(content) {
+  const lines = String(content ?? '').split(/\r?\n/);
 
   // Prose paragraphs: runs of lines outside fences, block quotes, and headings.
   const prose = new Map();
@@ -195,18 +233,16 @@ export function findStatusPhrases(content) {
     }
     paragraph = [];
   };
-  let fence = null;
-  for (let i = start; i < lines.length; i++) {
-    const line = lines[i];
-    const fenceMark = line.match(/^\s*(`{3,}|~{3,})/);
-    if (fenceMark) {
-      flush();
-      if (!fence) fence = fenceMark[1][0];
-      else if (fenceMark[1][0] === fence) fence = null;
-      continue;
-    }
+  for (const {
+    line: lineNumber,
+    text: line,
+    fenceMark,
+    fenced,
+  } of recordBodyLines(content)) {
+    const i = lineNumber - 1;
     if (
-      fence ||
+      fenceMark ||
+      fenced ||
       /^\s*>/.test(line) ||
       /^#{1,6}\s/.test(line) ||
       line.trim() === ''
