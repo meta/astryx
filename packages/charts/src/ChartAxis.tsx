@@ -541,9 +541,11 @@ function CategoryTick({
         transition,
       }}>
       {showTicks && tickMark}
-      {lines.length > 0 && (
+      {/* A blank category keeps a label element, which draws nothing; a
+          label with no room has none. */}
+      {(lines.length > 0 || input.fullText === '') && (
         <CategoryText
-          lines={lines}
+          lines={lines.length > 0 ? lines : ['']}
           position={position}
           angle={angle}
           direction={direction}
