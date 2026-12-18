@@ -1159,8 +1159,8 @@ export function loadWebText(root) {
 const flavour = {lines: source => source};
 
 /**
- * A component source as a review is keyed to it: without its flavour-only blocks, spacing and trailing commas, so the
- * internal and the open flavour of one source read the same.
+ * Code as a review is keyed to it: without its flavour-only blocks, spacing and trailing commas, so the internal and the
+ * open flavour of one source read the same.
  */
 export function reviewedSource(source) {
   return flavour.lines(source)
@@ -1168,9 +1168,155 @@ export function reviewedSource(source) {
     .replace(/,([)\]}>])/g, '$1');
 }
 
-/** What a review was written against: the sentence and the component's own source (`reviewedSource`). */
-export function webTextDigest(sentence, source) {
+/** What a review was written against: the sentence and the code it cites (`citedCode`, read as `reviewedSource`). */
+export function webTextDigest(sentence, cited) {
   let hash = 0x811c9dc5;
-  for (const char of `${sentence}\u0000${reviewedSource(source)}`) hash = Math.imul(hash ^ char.codePointAt(0), 0x01000193) >>> 0;
+  for (const char of `${sentence}\u0000${reviewedSource(cited)}`) hash = Math.imul(hash ^ char.codePointAt(0), 0x01000193) >>> 0;
   return hash.toString(16).padStart(8, '0');
+}
+
+// ---------------------------------------------------------------------------------------------
+// The code a review cites
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The node kinds a cited line resolves to: a statement or declaration, or one of these smaller units (a prop's type, its
+ * default, an object field, a JSX attribute or child, an export name). An array element is a unit too (one entry of a
+ * style list).
+ */
+const CITED_UNITS = new Set([
+  ts.SyntaxKind.PropertySignature,
+  ts.SyntaxKind.MethodSignature,
+  ts.SyntaxKind.PropertyAssignment,
+  ts.SyntaxKind.ShorthandPropertyAssignment,
+  ts.SyntaxKind.SpreadAssignment,
+  ts.SyntaxKind.PropertyDeclaration,
+  ts.SyntaxKind.BindingElement,
+  ts.SyntaxKind.Parameter,
+  ts.SyntaxKind.EnumMember,
+  ts.SyntaxKind.ExportSpecifier,
+  ts.SyntaxKind.JsxAttribute,
+  ts.SyntaxKind.JsxSpreadAttribute,
+  ts.SyntaxKind.JsxExpression,
+  ts.SyntaxKind.JsxOpeningElement,
+  ts.SyntaxKind.JsxSelfClosingElement,
+  ts.SyntaxKind.CaseClause,
+  ts.SyntaxKind.DefaultClause,
+]);
+
+const isCitedUnit = node =>
+  CITED_UNITS.has(node.kind) ||
+  (ts.isStatement(node) && !ts.isBlock(node)) ||
+  ts.isClassElement(node) ||
+  ts.isTypeElement(node) ||
+  (ts.isArrayLiteralExpression(node.parent) && node.parent.elements.includes(node));
+
+/** The body of a declaration that has one: a function, a class, an interface, or a `const` bound to a function. */
+function declarationBody(node) {
+  if (ts.isFunctionLike(node) && node.body) return node.body;
+  if (ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node) || ts.isEnumDeclaration(node)) {
+    const open = node.getChildren().find(child => child.kind === ts.SyntaxKind.OpenBraceToken);
+    return open ?? null;
+  }
+  if (ts.isVariableStatement(node) && node.declarationList.declarations.length === 1) {
+    const init = node.declarationList.declarations[0].initializer;
+    if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && ts.isBlock(init.body)) return init.body;
+  }
+  return null;
+}
+
+/**
+ * One file read for citing: its lines and, for each line, the units its tokens resolve to. A token resolves to its
+ * deepest enclosing unit; punctuation resolves to nothing, so `a, b,` cites `a` and `b`, not their whole list.
+ */
+export function citeIndex(file, text) {
+  const kind = /\.[jt]sx$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+  const lines = text.split('\n');
+  const units = lines.map(() => []);
+  const visit = (node, unit) => {
+    // A JSDoc block is a comment: its lines cite themselves.
+    if (node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode) return;
+    const own = node !== sf && isCitedUnit(node) ? node : unit;
+    const children = node.getChildren(sf);
+    if (children.length === 0) {
+      const isPunctuation = node.kind >= ts.SyntaxKind.FirstPunctuation && node.kind <= ts.SyntaxKind.LastPunctuation;
+      if (own && !isPunctuation && node.kind !== ts.SyntaxKind.EndOfFileToken && node.getWidth(sf) > 0) {
+        const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line;
+        if (!units[line].includes(own)) units[line].push(own);
+      }
+      return;
+    }
+    for (const child of children) visit(child, own);
+  };
+  visit(sf, null);
+  return {sf, lines, units};
+}
+
+/**
+ * The code lines `first`–`last` (1-based) cite: each unit a token on them resolves to, whole (a statement, a prop's
+ * type or default, a JSX attribute, an export name), in source order. A unit inside another cited unit adds nothing. A
+ * function, class or interface whose body runs past the cited lines cites its signature, not its body. Lines with no code (a
+ * comment) cite themselves. Null when the lines are not in the file.
+ */
+export function citedCode(index, first, last) {
+  const {sf, lines, units} = index;
+  if (first < 1 || last < first || last > lines.length) return null;
+  const found = [];
+  for (let line = first - 1; line < last; line++) for (const unit of units[line]) if (!found.includes(unit)) found.push(unit);
+  if (found.length === 0) return lines.slice(first - 1, last).join('\n');
+  const lastEnd = sf.getPositionOfLineAndCharacter(last - 1, 0) + lines[last - 1].length;
+  const outer = found.filter(unit => !found.some(other => other !== unit && other.getStart(sf) <= unit.getStart(sf) && other.getEnd() >= unit.getEnd()));
+  return outer
+    .sort((a, b) => a.getStart(sf) - b.getStart(sf))
+    .map(unit => {
+      const body = declarationBody(unit);
+      const start = unit.getStart(sf);
+      return body && body.getEnd() > lastEnd ? sf.text.slice(start, body.getStart(sf)) : unit.getText(sf);
+    })
+    .join('\n');
+}
+
+/** A review's `where` (`src/…:line` or `src/…:first-last`) as a file and lines, or null. */
+export function parseWhere(where) {
+  const match = /^(src\/[\w/.-]+):(\d+)(?:-(\d+))?$/.exec(where ?? '');
+  return match ? {file: match[1], first: Number(match[2]), last: Number(match[3] ?? match[2])} : null;
+}
+
+/**
+ * Where a review stands against the code: `current` (its digest is the sentence and the code `where` cites), `moved`
+ * (the same code is now at other lines of the same file: `where` gives them), or `stale` (the cited code changed, or its
+ * file is gone: review the sentence again). A review with no `where` digests the sentence alone. `read` gives a
+ * package file's text, or null; `cache` keeps each file's reading across reviews.
+ */
+export function reviewStatus(sentence, entry, read = readPackageFile, cache = new Map()) {
+  const at = parseWhere(entry.where);
+  if (!entry.where) return {state: webTextDigest(sentence, '') === entry.digest ? 'current' : 'stale', digest: webTextDigest(sentence, '')};
+  if (!at) return {state: 'stale', digest: null};
+  if (!cache.has(at.file)) {
+    const text = read(at.file);
+    cache.set(at.file, text == null ? null : citeIndex(at.file, text));
+  }
+  const index = cache.get(at.file);
+  if (!index) return {state: 'stale', digest: null};
+  const digestAt = first => {
+    const cited = citedCode(index, first, first + at.last - at.first);
+    return cited == null ? null : webTextDigest(sentence, cited);
+  };
+  const here = digestAt(at.first);
+  if (here === entry.digest) return {state: 'current', where: entry.where, digest: here};
+  // Moved code keeps its review: the nearest lines whose cited code gives the same digest.
+  const span = at.last - at.first;
+  for (let distance = 1; distance < index.lines.length; distance++) {
+    for (const first of [at.first - distance, at.first + distance]) {
+      if (first < 1 || first + span > index.lines.length) continue;
+      if (digestAt(first) === entry.digest) return {state: 'moved', where: `${at.file}:${first}${span ? `-${first + span}` : ''}`, digest: entry.digest};
+    }
+  }
+  return {state: 'stale', where: entry.where, digest: here};
+}
+
+function readPackageFile(file) {
+  const full = path.join(PACKAGE_ROOT, file);
+  return fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : null;
 }

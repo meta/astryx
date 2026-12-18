@@ -23,7 +23,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {allowedApiNames, loadWebText, nativePropTypes, splitSentences, webComparable, webTextDigest, notOfferedForms, notOfferedNames, propTypeReviewProblems, propsWithOtherTypes, reviewedPropTypes, webPropTypes, webPropTypesFromSources, webExports, webExportsFromSources, contractProjections, contractProps, contractWebOnly, defaultFits, nativeDefault, exportedComponents, exportFields, typePromises, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
+import {allowedApiNames, loadWebText, nativePropTypes, splitSentences, webComparable, webTextDigest, citeIndex, citedCode, reviewStatus, notOfferedForms, notOfferedNames, propTypeReviewProblems, propsWithOtherTypes, reviewedPropTypes, webPropTypes, webPropTypesFromSources, webExports, webExportsFromSources, contractProjections, contractProps, contractWebOnly, defaultFits, nativeDefault, exportedComponents, exportFields, typePromises, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -550,7 +550,7 @@ test("no doc calls a form the component's own props type takes not offered or we
 test("every sentence a doc carries word for word from the web doc has a current review saying React Native does it", async () => {
   // The closed list: a sentence of a purpose, a best practice or a prop's words that the component's web doc carries
   // word for word. Each one shipped has a review (scripts/component-docs-web-text-reviewed.json) for its words and the
-  // component's current source, with the code line; every other one is left out and listed in
+  // code it cites, current, with the code line; every other one is left out and listed in
   // scripts/component-docs-web-text-backlog.json. The web docs: the vendored copy in this repository, else
   // @astryxdesign/core's own beside this package (meta/astryx).
   const vendored = path.join(PACKAGE_ROOT, 'upstream/core/src');
@@ -558,11 +558,10 @@ test("every sentence a doc carries word for word from the web doc has a current 
   const reviewed = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-web-text-reviewed.json'), 'utf8')).components;
   const backlog = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-web-text-backlog.json'), 'utf8'));
   const problems = [];
+  const cache = new Map();
   for (const {file, doc} of await docsWithContracts()) {
     const words = webText(doc.name) || webText(path.basename(file, '.doc.mjs'));
     if (!words) continue;
-    const sourceFile = [file.replace(/\.doc\.mjs$/, '.tsx'), file.replace(/\.doc\.mjs$/, '.ts')].map(item => path.join(PACKAGE_ROOT, item)).find(item => fs.existsSync(item));
-    const source = sourceFile ? fs.readFileSync(sourceFile, 'utf8') : '';
     const [purpose] = (doc.usage?.description ?? '').split('\n\nOn React Native (');
     // A prop with no reviewed words left reads as its name: that is not web text.
     const texts = [purpose, ...(doc.usage?.bestPractices ?? []).map(item => item.description), ...(doc.props ?? []).filter(item => item.description !== `${item.name}.`).map(item => item.description)];
@@ -572,7 +571,7 @@ test("every sentence a doc carries word for word from the web doc has a current 
         if (!comparable || !words.includes(comparable) || sentence.trim() === `${doc.displayName}.`) continue;
         const review = reviewed[doc.name]?.[sentence.trim()];
         if (review?.verdict !== 'native') problems.push(`${file}: web text shipped without a review that React Native does it: ${sentence.trim()}`);
-        else if (review.digest !== webTextDigest(sentence.trim(), source)) problems.push(`${file}: stale review: ${sentence.trim()}`);
+        else if (reviewStatus(sentence.trim(), review, undefined, cache).state === 'stale') problems.push(`${file}: stale review (read it again, then run node scripts/component-docs.mjs --update-reviewed-digests): ${sentence.trim()}`);
       }
     }
   }
@@ -583,9 +582,58 @@ test("every sentence a doc carries word for word from the web doc has a current 
   // A review carries the code line, and a stale digest is caught.
   const button = reviewed.Button['Disables the button.'];
   assert.match(button.where, /^src\/Button\/internal\/ButtonFrame\.tsx:\d+$/);
-  assert.notEqual(webTextDigest('Disables the button.', 'other source'), button.digest);
+  assert.equal(reviewStatus('Disables the button.', {...button, digest: '00000000'}).state, 'stale');
   // The digest ignores spacing and trailing commas.
   assert.equal(webTextDigest('x', 'f(a,\n  b,\n);'), webTextDigest('x', 'f(a,b);'));
+});
+
+test('a web-text review digests only the code it cites: other edits leave it current, moved code keeps it, a cited edit makes it stale', () => {
+  const reviewed = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-web-text-reviewed.json'), 'utf8')).components;
+  const sentence = "Don't put long or multi-line content in a toast; it disappears after 5 seconds and the user may not finish reading.";
+  const review = reviewed.Toast[sentence];
+  const [file, line] = review.where.split(':');
+  const original = fs.readFileSync(path.join(PACKAGE_ROOT, file), 'utf8');
+  const lines = original.split('\n');
+  assert.match(lines[Number(line) - 1], /autoHideDuration: \{kind: 'number', required: false, default: 5000\}/);
+  const withFile = text => name => (name === file ? text : fs.readFileSync(path.join(PACKAGE_ROOT, name), 'utf8'));
+  assert.deepEqual(reviewStatus(sentence, review, withFile(original)), {state: 'current', where: review.where, digest: review.digest});
+
+  // An edit to other code in the same file, and to the component's own source, leaves the review current.
+  const otherLine = lines.findIndex(text => /uniqueID: \{kind: 'string', required: false\}/.test(text));
+  assert.notEqual(otherLine, -1);
+  const otherEdit = lines.map((text, index) => (index === otherLine ? text.replace("kind: 'string'", "kind: 'number'") : text)).join('\n');
+  assert.equal(reviewStatus(sentence, review, withFile(`${otherEdit}\nexport const appended = 1;\n`)).state, 'current');
+  const toastSource = fs.readFileSync(path.join(PACKAGE_ROOT, 'src/Toast/Toast.tsx'), 'utf8');
+  const readEditedToast = name => (name === 'src/Toast/Toast.tsx' ? `${toastSource}\nexport const appended = 1;\n` : fs.readFileSync(path.join(PACKAGE_ROOT, name), 'utf8'));
+  for (const [text, entry] of Object.entries(reviewed.Toast)) assert.notEqual(reviewStatus(text, entry, readEditedToast).state, 'stale', text);
+
+  // Moved code keeps the review, at its new line.
+  const moved = reviewStatus(sentence, review, withFile(`// one\n// two\n// three\n${original}`));
+  assert.deepEqual(moved, {state: 'moved', where: `${file}:${Number(line) + 3}`, digest: review.digest});
+
+  // An edit to the cited line makes it stale.
+  const citedEdit = lines.map((text, index) => (index === Number(line) - 1 ? text.replace('5000', '4000') : text)).join('\n');
+  assert.equal(reviewStatus(sentence, review, withFile(citedEdit)).state, 'stale');
+  // So does a cited file that is gone, and a review with no code digests its sentence alone.
+  assert.equal(reviewStatus(sentence, review, () => null).state, 'stale');
+  assert.equal(reviewStatus('x', {digest: webTextDigest('x', ''), verdict: 'removed'}).state, 'current');
+});
+
+test('the code a review cites: the units on its lines, whole, and no more', () => {
+  const cite = (source, first, last = first) => citedCode(citeIndex('probe.tsx', source), first, last);
+  // One element of a list, not the list.
+  assert.equal(cite('function f({\n  a,\n  b = 1,\n}) {\n  return a + b;\n}\n', 3), 'b = 1');
+  // A function cited on its header gives its signature; its body does not count.
+  assert.equal(cite('export function F(p: P) {\n  return p;\n}\n', 1).replace(/\s+/g, ''), 'exportfunctionF(p:P)');
+  // A prop's type, a JSX attribute, an array element (one entry of a style list).
+  assert.equal(cite('type P = {\n  isOn?: boolean;\n  size: number;\n};\n', 2), 'isOn?: boolean;');
+  assert.equal(cite('const x = <View\n  accessible\n  style={[a, b]}\n/>;\n', 3), 'style={[a, b]}');
+  assert.equal(cite('const s = [\n  base,\n  isOn && on,\n];\n', 3), 'isOn && on');
+  // A statement spanning more lines is cited whole.
+  assert.equal(cite('const y =\n  a\n    ? b\n    : c;\nconst z = 1;\n', 3), 'const y =\n  a\n    ? b\n    : c;');
+  // A comment line gives itself, and lines past the end give nothing.
+  assert.equal(cite('/**\n * @output a view\n */\nconst a = 1;\n', 2), ' * @output a view');
+  assert.equal(cite('const a = 1;\n', 5), null);
 });
 
 test("every prop's default is one its React Native type takes", async () => {

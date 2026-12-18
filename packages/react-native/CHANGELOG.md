@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Contributor tooling: a component doc's web-text review is keyed to the code it cites.** Each review in
+  `scripts/component-docs-web-text-reviewed.json` digests its sentence and only the code at its `where` lines (each
+  statement, prop type or default, object field, JSX attribute or child, array element or export name on them, whole),
+  not the component's whole source. An edit to other code leaves the review current, and cited code that only moves
+  keeps its review. Cited code that changes makes the review stale, and the docs test fails until it is read again.
+  `node scripts/component-docs.mjs --update-reviewed-digests` moves `where` to code that moved and writes a new digest
+  for each review whose cited code changed, listing each one to read again. The existing 337 reviews were migrated
+  with no sentence or verdict change. No app change is needed.
+
 - **A toast in a `LayerProvider`'s region stays within the screen's width at large text sizes.** In the region, a card's
   words keep a minimum width that grows with the text size. Above about 2.7 times the default size that minimum was
   wider than the card, so the words ran past the screen's edge (at iOS's largest size, about 55 pt past a 402 pt
