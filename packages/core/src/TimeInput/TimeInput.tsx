@@ -53,15 +53,14 @@ import {
   type ISOTimeString,
   formatISOTime,
   adjustTime,
-  isImeKeyEvent,
   isTimeInRange,
-  mergeProps,
-  getInputARIA,
-} from '../utils';
+} from '../utils/timeParser';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
 import {type TimeInputEntryError, useTypedTime} from './useTypedTime';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
-import {joinAriaIDs} from '../utils/inputAria';
 import {
   useFieldInputStyling,
   type FieldInputBaseProps,
@@ -271,7 +270,9 @@ export interface TimeInputProps extends Omit<
   max?: ISOTimeString;
 
   /**
-   * Whether to include seconds in the time input.
+   * Whether to include seconds in the time input. `presentation="native"`
+   * keeps the browser/OS time control, which takes no seconds, so seconds
+   * cannot be entered there.
    * @default false
    */
   hasSeconds?: boolean;
@@ -367,7 +368,10 @@ export interface TimeInputProps extends Omit<
    * control outside `min` or `max`, the field shows its own error message in
    * place of `status`. An `error` status with a message shows instead, and
    * the rejection is still announced. A `warning` or `success` status never
-   * replaces a rejection.
+   * replaces a rejection. Inside an InputGroup, the field's own error message
+   * shows below the group, as the group's status, unless the group has an `error`
+   * status with a message or an earlier field of the group already shows its
+   * rejection there.
    */
   status?: InputStatus;
 
@@ -880,6 +884,7 @@ function TimeField({
           onRejectedChange={typedTime.setSurfaceRejected}
           onCommit={typedTime.commitSurface}
           alertMessage={typedTime.alertMessage}
+          alertRef={typedTime.alertRef}
           controlProps={{
             ...restControlProps,
             onFocus: onFocusProp,
@@ -948,10 +953,14 @@ function TimeField({
             />
           )}
           {/*
-              Announces the rejection message that the field status does not
-              announce. The field status announces the rest.
+              Announces the rejection message that no status announces. The field
+              status, or the group status of a grouped field, announces the rest.
             */}
-          <VisuallyHidden as="div" role="alert" aria-live="assertive">
+          <VisuallyHidden
+            as="div"
+            role="alert"
+            aria-live="assertive"
+            ref={typedTime.alertRef}>
             {typedTime.alertMessage}
           </VisuallyHidden>
         </>

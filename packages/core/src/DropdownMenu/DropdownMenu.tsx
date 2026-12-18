@@ -122,7 +122,8 @@ import {
   durationVars,
   easeVars,
 } from '../theme/tokens.stylex';
-import {isRenderable, mergeProps} from '../utils';
+import {isRenderable} from '../utils/isRenderable';
+import {mergeProps} from '../utils/mergeProps';
 import {menuDirectionMirror} from './menuDirectionMirror.stylex';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
@@ -484,9 +485,12 @@ interface DropdownMenuBaseProps extends BaseProps {
 
 interface DropdownMenuDataProps extends DropdownMenuBaseProps {
   /**
-   * Surface used to present the actions. Pass a value selected by product
-   * policy (for example, a compact-touch media query) when the presentation
-   * should adapt. Bottom-sheet presentation is intended for short action sets.
+   * Surface used to present the actions. `'adaptive'` applies one fixed rule:
+   * a BottomSheet on a compact touch screen, which has a coarse primary
+   * pointer and a viewport narrower than the theme `md` breakpoint (768px by
+   * default) or shorter than 500px, and the anchored popover elsewhere. For
+   * another device policy, pass `'popover'` or `'bottom-sheet'` yourself.
+   * Bottom-sheet presentation is intended for short action sets.
    * Omitted, the menu is the anchored popover. On every device, a finger or
    * a pen opens it as it presses the trigger, as UIMenu's pull-down button
    * does. The finger that opened it picks once it has moved. `'popover'`

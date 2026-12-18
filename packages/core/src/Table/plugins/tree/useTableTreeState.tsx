@@ -132,7 +132,6 @@ export function useTableTreeState<T extends Record<string, unknown>>(
     ReadonlySet<string>
   >(() => new Set(defaultExpandedIds));
 
-  // Resolve controlled vs uncontrolled
   const isControlled = controlledExpandedIds !== undefined;
   const expandedIds = isControlled
     ? controlledExpandedIds
@@ -164,12 +163,11 @@ export function useTableTreeState<T extends Record<string, unknown>>(
     [isControlled],
   );
 
-  // Flatten: depth-first walk emitting only visible rows, collecting per-row
-  // meta (level, expander, expansion and position) in the same pass. Children
-  // mount only when their parent is expanded, so collapsed subtrees stay
-  // unmounted. A row's position counts its whole sibling group after sorting.
+  // Children mount only when their parent is expanded, so collapsed subtrees
+  // stay unmounted. A row's position counts its whole sibling group after
+  // sorting.
   // When row ids are unique, as idKey requires, the position does not change
-  // when a sibling expands or collapses. Meta is keyed by id.
+  // when a sibling expands or collapses.
   // `path` holds the ids on the current ancestor chain: an edge pointing back
   // at an ancestor is skipped, and is not counted, instead of recursing
   // forever. Sibling arrays are copied before sortSiblings so an in-place
