@@ -154,8 +154,15 @@ they are separately named.
   dedicated to non-shipped tooling; other directory- or extension-wide
   admission is prohibited.
 - **FR7 — Required check names remain stable.** `test`, `build`, `docsite-test`,
-  and `lint` MUST continue to report on every pull request through their existing
-  jobs or join jobs. A specialized lane skips owned steps inside those jobs; it
+  and `lint` MUST continue to report through their existing jobs or join jobs on
+  every pull request whose run runs its suites. A run that does not run them
+  reports each of these jobs under a waiting name, `<name> (<reason>)`: a fork
+  that waits for its `ci:run` label (FR17), a full CI (FR16), a head a newer run
+  supersedes, a deferred push (FR20), or a run the per-author limits hold
+  (FR16, `test` only). The job prints the reason as a notice and fails no step,
+  so the required name has no result at that head. It stays expected, and
+  merging stays blocked. A required context fails only when a step that ran
+  failed. A specialized lane skips owned steps inside those jobs; it
   does not remove historical required contexts. Any owned lane failure MUST fail
   its join. Required lint does not compare main's package declaration with the newest
   stable release; AST-017 assigns prerelease ordering to the canary publisher and keeps
@@ -414,7 +421,9 @@ they are separately named.
   Comments that are not owner commands start no runner, and no scheduled job
   reads approvals.
 - **FR16 — One author's pull requests share the heavy suites.** On a pull
-  request, the heavy browser suites (the interaction proofs and the Build
+  request into `main`, other than a release merge-back, whose change runs a
+  heavy suite (not spec-only, docs-only, Lab-only, docsite-only, tooling-only
+  or React Native-only), the heavy browser suites (the interaction proofs and the Build
   package's browser and fixture-contrast contracts) run only when the pull
   request is among its author's fifteen oldest open non-draft pull requests and
   the author has had at most one hundred heavy runs that UTC day. A heavy run is
@@ -424,13 +433,15 @@ they are separately named.
   as a whole is also held to its five oldest pull requests and forty heavy runs
   a day. Engineering owners listed in `.github/ENGOWNERS`, as the pull request's
   base commit lists them, are exempt from all of these limits, the shared
-  login's included, and so are bot accounts. A held suite's check fails with
-  "Queued behind your 15 oldest PRs: runs at a review-pass run once it is among
-  them, or at the pre-merge re-run.", "Queued behind the shared login's 5 oldest
-  PRs: runs at a review-pass run once it is among them, or at the pre-merge
-  re-run." or "Daily heavy-run cap reached: runs at a review-pass run after the
-  cap resets, or at the pre-merge re-run.", so no pull request
-  passes the required checks without its heavy suites. A review-pass run that a
+  login's included, and so are bot accounts. A run the limits hold skips its
+  heavy browser suites, and `test` reports under its waiting name,
+  `test (held by the heavy-suite cap)` (FR7), with "Queued behind your 15
+  oldest PRs: runs at a review-pass run once it is among them, or at the
+  pre-merge re-run.", "Queued behind the shared login's 5 oldest PRs: runs at a
+  review-pass run once it is among them, or at the pre-merge re-run." or "Daily
+  heavy-run cap reached: runs at a review-pass run after the cap resets, or at
+  the pre-merge re-run.". So no pull request passes the required checks without
+  its heavy suites, and no check fails for a suite that did not run. A review-pass run that a
   cap holds is not started again at that head; its suites run at a later head's
   review-pass run or at the pre-merge re-run. A re-run, which is the
   pre-merge restart, is exempt from both limits, and when the limits cannot be
@@ -471,8 +482,9 @@ they are separately named.
   unfinished CI run of its pull request that was created before it for
   another head; it never cancels a newer run, and a fork's run cancels
   nothing. A superseded run stops before it waits and cancels only itself.
-  `build`, `test` and `docsite-test` read the head again as they report, and
-  fail with the reason when it is no longer the run's head.
+  In a run that runs its suites, `build`, `test` and `docsite-test` read the
+  head again as they report, and fail with the reason when it is no longer the
+  run's head; a run that does not run them reports its waiting names (FR7).
 - **FR17 — A pull request runs CI when it is ready and a maintainer can vouch
   for it.** A draft pull request runs no CI, and marking it ready for review
   starts its pull-request run, which runs the fast checks and defers the heavy
@@ -480,9 +492,10 @@ they are separately named.
   then run what the change reaches (FR13, DEC-6). A pull request runs CI when its head branch lives in this repository,
   which pushing needs write access for, or when it carries the
   maintainer-applied `ci:run` label. Applying or removing a label starts no run by itself; the label takes effect on the next push, a close and reopen, or marking the pull request ready. For a pull
-  request that may not run CI, the required contexts (FR7) report failure with
-  "Waiting for a maintainer's ci:run label", never success, because a skipped
-  required check would count as passing. Events other than a pull request (a
+  request that may not run CI, the required contexts (FR7) report under the
+  waiting name `<name> (waiting for the ci:run label)` with "Waiting for a
+  maintainer's ci:run label", never under their own names: a skipped required
+  check would count as passing, so each job runs and stays expected. Events other than a pull request (a
   push to `main`, a merge-group entry, a dispatch) are unaffected, and a fork's
   code never runs with the repository's secrets. The contributor job of FR29 starts a run the same way: the label plus a draft-and-ready toggle. A fork's run, once admitted with `ci:run`, follows FR20: typecheck until the head's review-pass run, then the heavy suites.
 - **FR18 — Runtime performance has one nightly lane, outside the pull-request
@@ -530,9 +543,10 @@ they are separately named.
 - **FR20 — A push runs the fast checks; the heavy suites run when review
   passes and before merge.** A push to a pull request into `main`, from any author (the shared agent login, engineering owners and forks alike), runs only typecheck in the CI workflow in its run's first attempt; lint keeps its own workflow. This holds unless the push's trusted classification is spec-only, docs-only (FR2), Lab-only (FR26) or React Native-only (FR33). The path-filtered workflows (FR14) are unaffected. Its heavy jobs
   skip, and the required contexts `test`, `build` and `docsite-test` (FR7)
-  report failure with "Heavy CI deferred: runs when review passes and before
-  merge", never success, so nothing merges on that run; the PR report says the
-  same. When the review and spec gates (FR15) pass at a head, that event runs
+  report under the waiting name `<name> (waiting for review)` with "Heavy CI
+  deferred: runs when review passes and before merge", never under their own
+  names. They stay expected, so nothing merges on that run; the PR report says
+  the same. When the review and spec gates (FR15) pass at a head, that event runs
   every suite at that head (the review-pass run). A fork head that a
   maintainer admitted with `ci:run` (FR17) also gets its review-pass run when
   its spec gate passes and the review app approves that exact head. This
@@ -544,7 +558,7 @@ they are separately named.
   head runs them, and a pre-merge re-run at that head still runs every suite. The review-pass run starts the newest CI run at that head again in full, and only when that run is at most six hours old: a run starts again with its own merge of the head into `main`, and an older merge can fail on a contract `main` has since changed. A head whose newest run is older gets a fresh run first: marking the pull request draft and then ready merges the same head with today's `main`, so its gates still hold (a fork head needs its `ci:run` label first), and a push or a merge of `main` does too. A head whose gates pass while it cannot run CI gets its review-pass run when it can first run CI. Such a head is a draft, or a fork head before its `ci:run` takes effect (FR17, FR29). Marking it ready or admitting its run then starts every suite at that head. Any
   later attempt of a run (the pre-merge re-run of all jobs) also runs every
   suite at that head. Otherwise marking the pull request ready, opening it and
-  reopening it start no heavy suite. A pull request labelled `release-critical` (DEC-30) is not deferred: every run of it runs every suite. A release merge-back, a release-branch pull request and the heavy-suite caps (FR16) are unaffected (DEC-14, DEC-32).
+  reopening it start no heavy suite. A pull request labelled `release-critical` (DEC-30) is not deferred: every run of it runs every suite. A release merge-back and a release-branch pull request are unaffected (DEC-14, DEC-32). The heavy-suite caps (FR16) keep their own rule, and hold a review-pass run like a first run.
 
 - **FR21 — Main's full unit run is about hourly and always finishes.** The
   Main workflow runs its unit suites (every Vitest project of every package,
@@ -1191,6 +1205,13 @@ then need a re-run to merge).
 Amended by DEC-32: the deferral covers every author, and the heavy suites run
 at each head's review-pass run (FR20) and at the pre-merge re-run, instead of
 when the pull request is marked ready.
+
+Amended 2026-12-16 (the owner: a red ✗ only for CI that actually failed): a
+deferred required context no longer fails. Its job reports under a waiting
+name, such as `test (waiting for review)` (FR7), so the required name has no
+result at that head. GitHub shows it expected, and merging stays blocked. No
+commit status carries the required name, so the ambiguity that rejected
+"pending" above does not arise.
 
 ### DEC-15 — Main's unit suites run about hourly, in full, to completion
 

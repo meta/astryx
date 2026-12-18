@@ -187,7 +187,7 @@ describe('where runs wait', () => {
     );
   });
 
-  it("fails a fork's run that CI is full for, which cannot cancel itself, in every required context", () => {
+  it("holds a fork's run that CI is full for, which cannot cancel itself, in every required context", () => {
     const ROOM_FULL = "needs.room.outputs.full == 'true'";
     const EITHER_FULL = `${ROOM_FULL} || needs.admission.outputs.full == 'true'`;
     const isStop = (step, condition = ROOM_FULL) =>
@@ -204,17 +204,27 @@ describe('where runs wait', () => {
     expect(last.if).toBe("steps.rest.outputs.full == 'true'");
     expect(last.run).toContain('CI is full: re-run all jobs or push later.');
     expect(last.run.trim().endsWith('exit 1')).toBe(true);
-    // The required contexts run, and fail with the reason before any work,
-    // whichever wait found CI full.
+    // The required contexts run before any work, whichever wait found CI
+    // full, and report under their waiting name: the required check stays
+    // expected, never failed and never passed.
     for (const id of ['build', 'test', 'docsite-test']) {
       const job = ci.jobs[id];
       expect(needsOf(job), id).toEqual(
         expect.arrayContaining(['room', 'admission']),
       );
-      expect(isStop(job.steps[1], EITHER_FULL), id).toBe(true);
-      expect(job.steps[0].name, id).toBe(
-        'Require a branch in this repository or the ci:run label',
+      expect(String(job.name), id).toContain(
+        `(${EITHER_FULL}) && '${id} (CI is full)'`,
       );
+      expect(String(job.env.WITHHELD), id).toContain(
+        `(${EITHER_FULL}) && 'CI is full: re-run all jobs or push later.`,
+      );
+      expect(job.steps[0].name, id).toBe(
+        'Say why this run does not report the check',
+      );
+      expect(
+        job.steps.some(step => step.name === 'Stop when CI is full'),
+        id,
+      ).toBe(false);
     }
     // build runs although the Storybook build it reads skipped.
     expect(String(ci.jobs.build.if)).toContain(

@@ -116,23 +116,26 @@ jobs:
                 ? (await turn.pullsForRun({github, ...context.repo, run: context.payload.workflow_run}))[0]
                 : undefined);
             if (event === 'schedule' || event === 'workflow_dispatch' || number == null) {
-              // Every recent run that failed: a deferred run fails its required
-              // checks, and so does one re-run with "Re-run failed jobs", which
-              // keeps the deferral. Each page holds at most 100 runs.
+              // Every recent run that ended: a deferred run succeeds under its
+              // waiting check names, and one from before that change, or one
+              // re-run with "Re-run failed jobs", failed. startHeavy reads each
+              // run's jobs for the deferral. Each page holds at most 100 runs.
               const since = new Date(Date.now() - 6 * 60 * 60_000).toISOString();
               const failed = [];
-              for (let page = 1; page <= 10; page += 1) {
-                const {data} = await github.rest.actions.listWorkflowRuns({
-                  ...context.repo,
-                  workflow_id: turn.CI_WORKFLOW,
-                  event: 'pull_request',
-                  status: 'failure',
-                  created: `>=${since}`,
-                  per_page: 100,
-                  page,
-                });
-                failed.push(...data.workflow_runs);
-                if (data.workflow_runs.length < 100) break;
+              for (const status of ['success', 'failure']) {
+                for (let page = 1; page <= 10; page += 1) {
+                  const {data} = await github.rest.actions.listWorkflowRuns({
+                    ...context.repo,
+                    workflow_id: turn.CI_WORKFLOW,
+                    event: 'pull_request',
+                    status,
+                    created: `>=${since}`,
+                    per_page: 100,
+                    page,
+                  });
+                  failed.push(...data.workflow_runs);
+                  if (data.workflow_runs.length < 100) break;
+                }
               }
               const numbers = new Set();
               // One failed lookup skips only its own run or pull request.
