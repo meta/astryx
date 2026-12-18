@@ -158,6 +158,6 @@ export const additions: RNAdditions = {
   libraryDefaults: {presentation: 'auto'},
   docOverrides: {
     renderTrigger:
-      "Draws the control the menu hangs off (an IconButton, a chip, an avatar, a list row) instead of the built-in Button. It receives {onClick, isExpanded, isDisabled, accessibilityState}: give onClick to the control's press, isDisabled to its disabled prop, and accessibilityState ({expanded, disabled}) to a control that takes it (an RN Pressable). The control's own label names the trigger. DropdownMenu `isDisabled` disables it (onClick then does nothing). Mutually exclusive with `button`.",
+      "Draws the control the menu hangs off (an IconButton, a chip, an avatar, a list row) instead of the built-in Button. It receives {onClick, isExpanded, isDisabled, accessibilityState, accessibilityHint}: give onClick to the control's press and isDisabled to its disabled prop. A library control (IconButton, Button, Avatar, Token, a list row) says the menu's open state (expanded or collapsed) and the menu word as its hint by itself; give accessibilityState ({expanded, disabled}) and accessibilityHint to a plain React Native Pressable. The control's own label names the trigger. DropdownMenu `isDisabled` disables it (onClick then does nothing). Mutually exclusive with `button`.",
   },
 };

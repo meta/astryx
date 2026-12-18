@@ -12,6 +12,10 @@
  *   trigger and a Button of the same variant and size match. Disabled is drawn by colour; loading blocks presses.
  */
 import React from 'react';
+import {
+  joinAccessibilityValue,
+  useExpandedAccessibility,
+} from '../../internal/expandedTrigger';
 import {Text as RNText, useWindowDimensions, View} from 'react-native';
 import {Pressable} from '../../platform/Pressable';
 import type {AccessibilityActionEvent, HostInstance} from 'react-native';
@@ -135,6 +139,11 @@ export function MenuTrigger({
   );
   const [isFocused, setFocused] = React.useState(false);
   const isBlocked = isDisabled || isLoading;
+  const expanded = useExpandedAccessibility(isExpanded, strings);
+  const accessibilityValue = joinAccessibilityValue(
+    spokenValue !== undefined ? {text: spokenValue} : undefined,
+    expanded.accessibilityValue,
+  );
   const ink = isDisabled
     ? s.disabledWords.color
     : glass !== undefined
@@ -223,21 +232,20 @@ export function MenuTrigger({
       // activate action (a screen reader's double tap opens the menu) and the catalog's menu word as the hint.
       accessibilityRole={isTitle ? 'header' : 'button'}
       accessibilityLabel={composeLabel(strings, [spokenLabel ?? label])}
-      {...(spokenHint !== undefined
-        ? {accessibilityHint: spokenHint}
-        : tooltip !== undefined && tooltip !== label
-          ? {accessibilityHint: tooltipTrigger.accessibilityHint}
-          : isTitle
-            ? {accessibilityHint: strings.menu}
-            : null)}
+      // The hint says what activating opens: the caller's words, the tooltip's when it says more than the label, else
+      // the menu word (web: aria-haspopup="menu").
+      accessibilityHint={
+        spokenHint ??
+        (tooltip !== undefined && tooltip !== label
+          ? tooltipTrigger.accessibilityHint
+          : strings.menu)
+      }
       accessibilityState={{
         disabled: isBlocked,
         busy: isLoading,
-        expanded: isExpanded,
+        ...expanded.accessibilityState,
       }}
-      {...(spokenValue !== undefined
-        ? {accessibilityValue: {text: spokenValue}}
-        : null)}
+      {...(accessibilityValue !== undefined ? {accessibilityValue} : null)}
       {...(largeContentTitle !== undefined
         ? largeContentProps(largeContentTitle)
         : fixedTitle

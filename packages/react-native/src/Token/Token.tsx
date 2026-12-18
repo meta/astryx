@@ -30,6 +30,7 @@ import {useOpenURL} from '../internal/link';
 import {SlotSizeContext} from '../internal/size';
 import {SurroundingText} from '../internal/surroundingText';
 import {useStrings} from '../i18n/strings';
+import {useExpandedAccessibility} from '../internal/expandedTrigger';
 import {useHitSlop} from '../platform/hitTarget';
 import {usePressFeedback} from '../platform/usePressFeedback';
 import {cornerRadiiOf} from '../platform/useRowPressFeedback';
@@ -170,9 +171,16 @@ function PlainToken({
       </SurroundingText>
     </SlotSizeContext.Provider>
   );
+  // As a DropdownMenu's custom trigger it says the menu's open state and, with no description, the menu word.
+  const expanded = useExpandedAccessibility(undefined, strings);
+  const hint = description
+    ? description
+    : isInteractive
+      ? expanded.hint
+      : undefined;
   const a11y = {
     accessibilityLabel: name,
-    ...(description ? {accessibilityHint: description} : null),
+    ...(hint ? {accessibilityHint: hint} : null),
   };
 
   const content = isInteractive ? (
@@ -195,7 +203,13 @@ function PlainToken({
       onBlur={() => setFocused(false)}
       accessibilityRole={link !== undefined && !isDisabled ? 'link' : 'button'}
       {...a11y}
-      accessibilityState={{disabled: isDisabled}}
+      accessibilityState={{
+        disabled: isDisabled,
+        ...expanded.accessibilityState,
+      }}
+      {...(expanded.accessibilityValue !== undefined
+        ? {accessibilityValue: expanded.accessibilityValue}
+        : null)}
       style={[
         s.content,
         s.pressTarget,
@@ -205,7 +219,7 @@ function PlainToken({
       ]}>
       {state => (
         <>
-          {contentChildren}
+          {expanded.hide(contentChildren)}
           {isDisabled
             ? null
             : feedback.overlay(

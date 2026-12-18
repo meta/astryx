@@ -27,6 +27,7 @@ import {ItemLineMarkContext} from '../internal/itemLineMark';
 import {useOpenURL} from '../internal/link';
 import {useTooltipTrigger} from '../internal/tooltip';
 import {useStrings} from '../i18n/strings';
+import {useExpandedAccessibility} from '../internal/expandedTrigger';
 import {useHitSlop} from '../platform/hitTarget';
 import {usePressFeedback} from '../platform/usePressFeedback';
 import type {AvatarCoreProps} from './Avatar.contract';
@@ -213,10 +214,14 @@ export function Avatar({
     isFocused && s.focusRing,
     baseProps.style,
   ];
+  // As a DropdownMenu's custom trigger it says the menu's open state and, with no tooltip words, the menu word.
+  const expanded = useExpandedAccessibility(undefined, strings);
   const hint =
     words && words !== accessibleName
       ? tooltipTrigger.accessibilityHint
-      : undefined;
+      : onClick !== undefined
+        ? expanded.hint
+        : undefined;
 
   if (!isPressTarget) {
     return (
@@ -262,6 +267,14 @@ export function Avatar({
       }
       accessibilityLabel={label}
       {...(hint ? {accessibilityHint: hint} : null)}
+      {...(onClick !== undefined && link === undefined
+        ? {
+            accessibilityState: expanded.accessibilityState,
+            ...(expanded.accessibilityValue !== undefined
+              ? {accessibilityValue: expanded.accessibilityValue}
+              : null),
+          }
+        : null)}
       style={rootStyle}>
       {state => (
         <>

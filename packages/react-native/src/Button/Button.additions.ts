@@ -44,6 +44,8 @@ export const additions: RNAdditions = {
   },
   slots: {icon: 'icon'},
   divergesFromUpstream: {
+    isExpanded:
+      "for a menu or popover trigger: core's Button takes the web's aria-expanded from DropdownMenu's renderTrigger props; React Native has no aria-expanded on a library control, so the state is a prop with the name renderTrigger already hands over",
     onPress: ON_PRESS_REASON,
     icon: 'icon slot declared ahead of upstream, DECISIONS A1',
     presentation:
@@ -59,6 +61,11 @@ export const additions: RNAdditions = {
       "Core Button draws only on its own fill; a labelled control over media (a price or an action on a photo) needs the platform's glass capsule, with IconButton surface's name and meaning",
   },
   libraryProps: {
+    isExpanded: {
+      type: {kind: 'boolean'},
+      optional: true,
+      doc: "Says whether the menu or popover this button opens is showing (the web's aria-expanded): screen readers hear expanded or collapsed. Inside DropdownMenu's `renderTrigger` the button takes the menu's open state and the menu word as its hint by itself; give `isExpanded` for a menu or popover the app opens itself. Leave it undefined for an ordinary button. A trigger with a state always draws the Astryx button (presentation native carries no expanded state).",
+    },
     onPress: ON_PRESS_PROP,
     presentation,
     accessibilityLabel: {

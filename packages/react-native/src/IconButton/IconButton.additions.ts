@@ -40,6 +40,8 @@ export const additions: RNAdditions = {
   },
   slots: {icon: 'icon'},
   divergesFromUpstream: {
+    isExpanded:
+      "for a menu or popover trigger: core's IconButton takes the web's aria-expanded from DropdownMenu's renderTrigger props; React Native has no aria-expanded on a library control, so the state is a prop with the name renderTrigger already hands over",
     onPress: ON_PRESS_REASON,
     icon: 'icon slot declared ahead of upstream, DECISIONS A1; it also takes a React element (core types it ReactNode: an Astryx Icon element or an SVG component)',
     size: "library value `xl`: core's sizes stop at lg (an element-size square with a md glyph); media transport rows need a larger square and glyph",
@@ -66,6 +68,11 @@ export const additions: RNAdditions = {
   libraryValues: {size: ['xl']},
   elementSlots: ['icon', 'pressedIcon'],
   libraryProps: {
+    isExpanded: {
+      type: {kind: 'boolean'},
+      optional: true,
+      doc: "Says whether the menu or popover this button opens is showing (the web's aria-expanded): screen readers hear expanded or collapsed. Inside DropdownMenu's `renderTrigger` the button takes the menu's open state and the menu word as its hint by itself; give `isExpanded` for a menu or popover the app opens itself. Leave it undefined for an ordinary button.",
+    },
     onPress: ON_PRESS_PROP,
     accessibilityLabel: {
       type: {kind: 'string'},

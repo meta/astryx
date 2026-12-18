@@ -22,7 +22,9 @@ import type {HostInstance} from 'react-native';
 import type {RNBaseProps} from '../../contract/base';
 import {useBackDismiss} from '../../Dialog/internal/backDismiss';
 import {useAccessibilityFocusReturn} from '../../internal/a11y';
+import {ExpandedTriggerProvider} from '../../internal/expandedTrigger';
 import {useOpenURL} from '../../internal/link';
+import {useStrings} from '../../i18n/strings';
 import {useSystemMenuHost} from '../../platform/systemMenu';
 import {useLayerContext} from '../../Layer/internal/context';
 import {useAnchor, useOutsideDismiss} from '../../Popover/internal/anchored';
@@ -93,6 +95,7 @@ export function MenuButtonRoot({
   const key = `astryx-menu-${React.useId()}`;
   const state = useMenuOpenState(isOpen, onOpenChange);
   const openURL = useOpenURL();
+  const strings = useStrings();
   const textHeader = typeof header === 'string' ? header : undefined;
   const hasByline = byline !== undefined && byline !== '';
   // The system menu has one title: `title` (the byline) takes it; a plain-text `header` beside it then draws.
@@ -159,6 +162,8 @@ export function MenuButtonRoot({
   const focusOnOpen = useOpenedAfterMount(drawnOpen);
   const triggerRef = React.useRef<HostInstance>(null);
   useAccessibilityFocusReturn(triggerRef, open);
+  // What activating a custom trigger opens: the menu word.
+  const menuHint = strings.menu;
 
   return (
     <View
@@ -174,21 +179,26 @@ export function MenuButtonRoot({
             ref={triggerRef}
             collapsable={false}
             {...(base.id !== undefined ? {testID: base.id} : null)}>
-            {renderTrigger({
-              onClick: () => {
-                if (trigger.isDisabled) {
-                  return;
-                }
-                onClick?.();
-                state.toggle();
-              },
-              isExpanded: open,
-              isDisabled: trigger.isDisabled,
-              accessibilityState: {
-                expanded: open,
-                disabled: trigger.isDisabled,
-              },
-            })}
+            {/* A library control drawn here (IconButton, Button, Avatar, Token, a row) says the open state and the
+                menu word itself; a plain Pressable takes accessibilityState and accessibilityHint. */}
+            <ExpandedTriggerProvider value={{isExpanded: open, hint: menuHint}}>
+              {renderTrigger({
+                onClick: () => {
+                  if (trigger.isDisabled) {
+                    return;
+                  }
+                  onClick?.();
+                  state.toggle();
+                },
+                isExpanded: open,
+                isDisabled: trigger.isDisabled,
+                accessibilityState: {
+                  expanded: open,
+                  disabled: trigger.isDisabled,
+                },
+                accessibilityHint: menuHint,
+              })}
+            </ExpandedTriggerProvider>
           </View>
         ) : (
           <MenuTrigger

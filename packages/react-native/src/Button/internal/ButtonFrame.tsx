@@ -55,6 +55,10 @@ import {
 import {isAcceptedHref} from '../../internal/href';
 import {useOpenURL} from '../../internal/link';
 import {IconFrameContext} from '../../internal/iconFrame';
+import {
+  joinAccessibilityValue,
+  useExpandedAccessibility,
+} from '../../internal/expandedTrigger';
 import {toggleButtonAccessibility} from '../../internal/platformRoles';
 import {SlotSizeContext} from '../../internal/size';
 import {
@@ -159,6 +163,11 @@ export interface ButtonFrameProps extends SharedProps {
   isCountVisible?: boolean;
   /** The accessibility hint, in place of the tooltip-derived one (IconButton `hint`, `accessibilityHint`). */
   hint?: string;
+  /**
+   * Whether the menu or popover the button opens is showing (`isExpanded`); undefined takes the open state of the
+   * DropdownMenu whose custom trigger it is, else says none.
+   */
+  isExpanded?: boolean;
   /** The spoken name, in place of the composed one (`accessibilityLabel`: internal/accessibleNameOverride). */
   name?: string;
   /** iOS: the words the large content viewer shows for a control that keeps one size at every text size (a glass circle). */
@@ -193,6 +202,7 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
     countText,
     isCountVisible = true,
     hint: ownHint,
+    isExpanded,
     name,
     surface,
     largeContentTitle,
@@ -227,8 +237,12 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
   });
   // Inside a catalog Tooltip the wrapper's words are the hint (unless the button has its own tooltip).
   const wrappedHint = useWrappedTooltipHint();
+  // A menu's trigger: the expanded state, and the menu word as the hint when nothing else gives one.
+  const expanded = useExpandedAccessibility(isExpanded, strings);
   const hint =
-    ownHint ?? pressHint(tooltipTrigger.accessibilityHint, wrappedHint, label);
+    ownHint ??
+    pressHint(tooltipTrigger.accessibilityHint, wrappedHint, label) ??
+    expanded.hint;
   useAnnounceOnChange(isLoading ? strings.loading : undefined);
   const [isFocused, setFocused] = React.useState(false);
   // Theme component overrides (DECISIONS I13): after the component's own styles, before the caller's. An icon-only square keeps
@@ -343,6 +357,10 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
     toggle === undefined
       ? null
       : toggleButtonAccessibility({strings: strings, isPressed: isPressed});
+  const accessibilityValue = joinAccessibilityValue(
+    toggleA11y?.accessibilityValue,
+    expanded.accessibilityValue,
+  );
 
   const wordsColor =
     surface !== undefined
@@ -410,12 +428,11 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
         : null)}
       accessibilityState={{
         ...toggleA11y?.accessibilityState,
+        ...expanded.accessibilityState,
         disabled: isBlocked,
         busy: isLoading,
       }}
-      {...(toggleA11y?.accessibilityValue
-        ? {accessibilityValue: toggleA11y.accessibilityValue}
-        : null)}
+      {...(accessibilityValue !== undefined ? {accessibilityValue} : null)}
       style={[
         s.root,
         // Placement before the size: a row's `minWidth: 0` (labels may truncate) must not cancel an icon-only
