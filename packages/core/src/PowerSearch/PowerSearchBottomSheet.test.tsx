@@ -59,6 +59,7 @@ import type {Overrides} from '../i18n/types';
 import {useInternalConfig} from './useInternalConfig';
 import {usePowerSearchSource} from './usePowerSearchSource';
 import {loadValueOnlyMatches} from './valueOnlyMatchLoader';
+import {VALUE_ONLY_SOURCE_DELAY_MS} from './valueOnlyMatches';
 import {
   createSheetSuggestionSource,
   filterSignature,
@@ -5475,60 +5476,73 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
         },
       ],
     };
-    setup({config});
-    typeQuery('fic');
-    expect(await settledNames("More Shelves matching 'fic'")).toEqual([
-      '"fic"',
-      'Mood is any of Fiction',
-      'Mood is any of Fictional Worlds',
-      'Mood is any of Fichte',
-      "More Mood matching 'fic'",
-      'Series is Fiction',
-      'Series is Fictional Worlds',
-      'Series is Fichte',
-      "More Series matching 'fic'",
-      'Shelves has any of Fiction',
-      'Shelves has any of Fictional Worlds',
-      'Shelves has any of Fichte',
-      "More Shelves matching 'fic'",
-    ]);
-    expect(seriesSearch).toHaveBeenCalledTimes(1);
+    // The sources answer after a hold. The hold runs on fake timers, so each
+    // list is read once the sources have answered, however slow the machine.
+    vi.useFakeTimers();
+    try {
+      const answerSources = async () => {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(VALUE_ONLY_SOURCE_DELAY_MS);
+        });
+      };
+      setup({config});
+      typeQuery('fic');
+      await answerSources();
+      expect(resultNames()).toEqual([
+        '"fic"',
+        'Mood is any of Fiction',
+        'Mood is any of Fictional Worlds',
+        'Mood is any of Fichte',
+        "More Mood matching 'fic'",
+        'Series is Fiction',
+        'Series is Fictional Worlds',
+        'Series is Fichte',
+        "More Series matching 'fic'",
+        'Shelves has any of Fiction',
+        'Shelves has any of Fictional Worlds',
+        'Shelves has any of Fichte',
+        "More Shelves matching 'fic'",
+      ]);
+      expect(seriesSearch).toHaveBeenCalledTimes(1);
 
-    // An enum_list value lists in full.
-    tapRow("More Mood matching 'fic'");
-    expect(sheet()).toHaveAttribute('aria-label', 'Mood is any of');
-    for (const label of genres) {
-      expect(within(sheet()).getByRole('checkbox', {name: label})).toBeTruthy();
-    }
-    fireEvent.click(within(sheet()).getByRole('button', {name: 'Cancel'}));
-    settleSheets();
+      // An enum_list value lists in full.
+      tapRow("More Mood matching 'fic'");
+      expect(sheet()).toHaveAttribute('aria-label', 'Mood is any of');
+      for (const label of genres) {
+        expect(
+          within(sheet()).getByRole('checkbox', {name: label}),
+        ).toBeTruthy();
+      }
+      fireEvent.click(within(sheet()).getByRole('button', {name: 'Cancel'}));
+      settleSheets();
 
-    // A string search source's typeahead holds the text and searches it.
-    fireEvent.change(search(), {target: {value: 'fic'}});
-    await settledNames("More Series matching 'fic'");
-    tapRow("More Series matching 'fic'");
-    expect(sheet()).toHaveAttribute('aria-label', 'Series is');
-    const typeahead = within(sheet()).getByRole('combobox');
-    expect(typeahead).toHaveValue('fic');
-    seriesSearch.mockClear();
-    typeahead.focus();
-    await waitFor(() =>
-      expect(seriesSearch).toHaveBeenCalledWith('fic', expect.anything()),
-    );
-    fireEvent.click(within(sheet()).getByRole('button', {name: 'Cancel'}));
-    settleSheets();
+      // A string search source's typeahead holds the text and searches it.
+      fireEvent.change(search(), {target: {value: 'fic'}});
+      await answerSources();
+      tapRow("More Series matching 'fic'");
+      expect(sheet()).toHaveAttribute('aria-label', 'Series is');
+      const typeahead = within(sheet()).getByRole('combobox');
+      expect(typeahead).toHaveValue('fic');
+      seriesSearch.mockClear();
+      typeahead.focus();
+      await answerSources();
+      expect(seriesSearch).toHaveBeenCalledWith('fic', expect.anything());
+      fireEvent.click(within(sheet()).getByRole('button', {name: 'Cancel'}));
+      settleSheets();
 
-    // A string_list value's Tokenizer sheet opens on the text.
-    fireEvent.change(search(), {target: {value: 'fic'}});
-    await settledNames("More Shelves matching 'fic'");
-    tapRow("More Shelves matching 'fic'");
-    expect(sheet()).toHaveAttribute('aria-label', 'Shelves has any of');
-    fireEvent.click(within(sheet()).getByRole('button', {name: /^Shelves/}));
-    await waitFor(() =>
+      // A string_list value's Tokenizer sheet opens on the text.
+      fireEvent.change(search(), {target: {value: 'fic'}});
+      await answerSources();
+      tapRow("More Shelves matching 'fic'");
+      expect(sheet()).toHaveAttribute('aria-label', 'Shelves has any of');
+      fireEvent.click(within(sheet()).getByRole('button', {name: /^Shelves/}));
+      await act(async () => {});
       expect(within(sheet()).getByLabelText('Search Shelves')).toHaveValue(
         'fic',
-      ),
-    );
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('lists no value row without a content-search field', () => {
