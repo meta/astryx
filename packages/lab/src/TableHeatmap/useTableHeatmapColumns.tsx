@@ -61,10 +61,11 @@ export interface UseTableHeatmapColumnsOptions<T> {
 }
 
 /**
- * The first band of each ramp that needs light text. With the default
- * `--color-on-light` and `--color-on-dark`, every band reaches 4.5:1 with the
- * text it takes, in both modes. Only the gray ramp changes in dark mode, and
- * its bands keep the same text.
+ * The first band of each ramp that needs light text. With Core's default
+ * data ramps, `--color-on-light` and `--color-on-dark`, every band reaches
+ * 4.5:1 with the text it takes, in both modes. Only the gray ramp changes in
+ * dark mode, and its bands keep the same text. A theme with its own ramp
+ * colors can need the other text on a band.
  */
 const FIRST_DARK_BAND: Record<TableHeatmapRamp, TableHeatmapBand> = {
   blue: 4,

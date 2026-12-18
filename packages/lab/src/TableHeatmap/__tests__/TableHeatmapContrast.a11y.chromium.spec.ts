@@ -6,7 +6,8 @@
  * @input The built Lab/TableHeatmapColumns stories in real Chromium
  * @output Evidence that every heat cell's text reaches 4.5:1 on the color
  *   the cell shows, in light and dark mode, in a selected row, in a pinned
- *   column and in a windowed table whose cells truncate
+ *   column and in a windowed table whose cells truncate, with Core's default
+ *   tokens (the Storybook theme `none`), the tokens the contrast holds for
  * @position Browser binding for the heat cell contrast. The text color and
  *   the band come from resolved theme tokens, and a pinned cell paints the
  *   row's state on a layer over its base, so only a real engine shows the
@@ -45,7 +46,7 @@ async function openStory(
   globals: string,
 ): Promise<void> {
   await page.goto(
-    `${storybook.origin}/iframe.html?id=lab-tableheatmapcolumns--${story}&viewMode=story&globals=${globals}`,
+    `${storybook.origin}/iframe.html?id=lab-tableheatmapcolumns--${story}&viewMode=story&globals=${globals};astryxTheme:none`,
     {waitUntil: 'load'},
   );
   await page.locator('#storybook-root tbody td').first().waitFor();
