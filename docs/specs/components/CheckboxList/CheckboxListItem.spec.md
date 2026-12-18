@@ -126,6 +126,95 @@ Consumer migration instructions belong in consumer docs and release notes.
 | `onClick`     | fires on the checkbox for direct, keyboard, and row-surface clicks                              | Once per click, including read-only items; the public type names the row element.                                                     | All states.                                                                    | none           | caller and component | shipped; target unsettled              | —                                            |
 | pass-through  | `ref`, `className`, `style`, `xstyle`, data, ARIA except `aria-label`, other events             | Reach the row `<li>`; consumer `xstyle` composes after the checked-row fill.                                                          | All states.                                                                    | none           | component            | shipped; ARIA target unsettled         | component-owned attributes win               |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: CheckboxListItem
+cites:
+  - FR1
+  - FR2
+  - FR4
+  - FR5
+  - FR6
+  - FR7
+  - FR8
+  - AR1
+  - AR4
+  - ORD2
+  - FR13
+  - FR16
+  - FR17
+  - ORD4
+  - PR1
+  - FR10
+  - ORD1
+  - ORD3
+outcome:
+  role: checkbox
+  name: visible-label
+  announces: [loading]
+  reachable: when-enabled
+  sequential: confirm
+  states: [checked, mixed, disabled, busy]
+parts:
+  root: {}
+props:
+  label: {type: content, required: true, doc: Primary text label for the item.}
+  aria-label:
+    type: string
+    doc: Plain-text accessible name for the checkbox, replacing the one derived from label.
+  value: {type: string, doc: Identity key.}
+  description:
+    type: content
+    doc: 'Secondary content below the label: a string shows on one line and the row cuts long text with an ellipsis, so for full text pass a node, for example description={<Text type="supporting">…</Text>}. String or ReactNode. The description is the checkbox''s accessible description through aria-describedby, so assistive technology can tell it is the explanation for that choice.'
+  endContent: {type: content, doc: Content rendered after the label area.}
+  align:
+    type: named(ItemAlign:enum[center,start,first-line])
+    default: center
+    doc: Vertical alignment of the start and end content against the label, passed through to Item unchanged.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Whether this individual item is disabled.
+  isLoading: {type: boolean, default: false, doc: Whether this item is loading.}
+  isChecked:
+    type: runtime(boolean | 'indeterminate')
+    class: web
+    doc: 'Direct checked state in standalone mode: inside List, or inside a CheckboxList without value (for example, a select-all item).'
+  onCheck:
+    type: callback(boolean)
+    doc: 'Direct check handler in standalone mode: inside List, or inside a CheckboxList without value.'
+reads:
+  menu: {closeMenu: close_menu, isCompactTouch: compact_touch, menuSize: size}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  checkbox-item:
+    part: root
+    bind: {}
+```
+
+### Checkbox item module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: checkbox-item
+doc: Checked from pending, membership or isChecked; surface clicks delegate; onClick once.
+ports: {}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                    | Basis                                                                                                                 |

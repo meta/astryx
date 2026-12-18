@@ -101,6 +101,34 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Label            | string, number, or rich node                                                                                                                                     | The visible badge content.                            | Always rendered; required                 | Required  | `component:Badge` | Stable    | An empty string renders an empty label and no `title`.                                                                             |
 | Icon             | present; absent                                                                                                                                                  | Optional caller-supplied node shown before the label. | All badges                                | absent    | `component:Badge` | Stable    | Absent renders no icon and no placeholder.                                                                                         |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Badge
+cites: [FR1, FR2, FR5, FR6, AR1, AR2, AV2, FR3, FR4, FR7, FR8, ORD1, ORD2, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  icon: {}
+  label: {}
+props:
+  variant:
+    type: runtime(BadgeVariant)
+    class: web
+    default: neutral
+    doc: Visual style variant; a status repeated on every item reads quieter as a StatusDot with Text (a `neutral` dot for done states such as Resolved), so keep a solid semantic Badge for the rare item that needs attention. Semantic variants (neutral, info, success, warning, error) use solid backgrounds. Non-semantic color variants use tinted backgrounds with colored text for categorization and tagging.
+  label: {type: content, required: true, doc: Badge text content.}
+  icon: {type: content, doc: Optional leading icon.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Basis                                   |

@@ -105,6 +105,40 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Label           | absent; string; rich node                                                                                            | Visible content below the ring.                                                              | All spinners                                               | absent             | `component:Spinner` | Stable    | `null` and `undefined` mean absent.                                                                     |
 | Theme variables | `--spinner-diameter`, `--spinner-stroke-width`, `--spinner-arc-fraction`, `--spinner-color`, `--spinner-track-color` | Public geometry and color seams a theme sets per `size`, per `shade`, or on the base target. | Declared on whichever element carries the `spinner` target | Per size and shade | `component:Spinner` | Stable    | A themed stroke width of `0` paints no stroke; the arc fraction applies only once the stylesheet loads. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Spinner
+cites: [FR1, FR3, FR7, AR1, AR2, AR4, AV2, FR2, FR8, ORD3, PR1, PR2]
+outcome:
+  role: progress-bar
+  name: visible-label
+  announces: [loading]
+  reachable: never
+  sequential: read-then-actions
+  states: [busy]
+parts:
+  root: {target: spinner}
+  track: {target: spinner}
+  arc: {target: spinner}
+  label text: {filled_by: label, target: spinner}
+props:
+  size: {type: 'enum[sm,md,lg,xl]', default: md, doc: Ring size.}
+  shade:
+    type: enum[default,onMedia,subtle,inherit]
+    default: default
+    doc: Ring colours for its background.
+  label: {type: content, doc: Visible text under the ring; it names the spinner.}
+  aria-label:
+    type: runtime(string)
+    class: web
+    doc: Names the spinner when nothing visible does.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                | Basis                                             |
