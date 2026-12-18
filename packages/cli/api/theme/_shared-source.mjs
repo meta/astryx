@@ -278,7 +278,7 @@ export function extractTgz(packed, dest, arg) {
       target = assertWithin(name, root, {label: 'archive entry'});
     } catch (err) {
       if (err instanceof PathSafetyError && err.unresolvableSymlink) {
-        throw bad(err.message);
+        throw bad(`${name} could not be checked (${err.reason ?? err.message})`);
       }
       throw bad(`${name} would land outside the archive's folder`);
     }
