@@ -84,7 +84,7 @@ describe('callNative', () => {
       reason: 'error',
     });
     expect(failureFrom(null, reasons)).toEqual({ok: false, reason: 'error'});
-    // The common reasons pass without being listed per module: `not-allowed` is the Preview policy's answer anywhere.
+    // The common reasons pass without being listed per module: `not-allowed` is the project policy's answer anywhere.
     expect(
       failureFrom({reason: 'not-allowed', message: 'camera blocked'}, reasons),
     ).toEqual({ok: false, reason: 'not-allowed', message: 'camera blocked'});

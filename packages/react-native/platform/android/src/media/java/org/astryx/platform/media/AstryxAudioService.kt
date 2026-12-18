@@ -5,7 +5,7 @@
 // lock-screen, Bluetooth and headphone commands through the session, and runs as a foreground service of type
 // mediaPlayback while the player plays, so playback continues with the screen off or the app in the background.
 //
-// The modules keep their players (one module per runtime: the app's, and each project Astryx Preview runs); each hands
+// The modules keep their players (one module per runtime: the app's, and each project an embedder runs); each hands
 // the `nowPlaying` player that last started here (`attach`) and takes it back when it frees it (`detach`). The session
 // shows the player that started last among those attached (NowPlayingCandidates): detaching it re-points the session to
 // the next one, so a project's teardown never takes the app's media controls away (iOS:

@@ -110,7 +110,7 @@ NSURL *_Nullable AstryxWebBundleResolveFile(NSURL *root, NSString *checkedPath)
 
 NSURL *_Nullable AstryxWebBundleResolveResource(NSString *_Nullable resource, NSString *ns, NSBundle *bundle)
 {
-  // Only the app's own runtime serves folders of the host app's bundle: a Preview project would otherwise read the
+  // Only the app's own runtime serves folders of the app's bundle: a namespaced runtime would otherwise read the
   // host's own files (its JavaScript bundle, its configuration) into its page.
   if (![ns isEqualToString:@"app"]) return nil;
   if (resource.length == 0 || [resource hasPrefix:@"/"]) return nil;

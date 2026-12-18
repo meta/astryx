@@ -9,7 +9,7 @@
  * scale after the end until its reset token changes, and the token moves on with every end (a state update batched with
  * whatever the caller's `onPinchEnd` sets, so the held scale goes back to 1 in the commit that carries the new layout).
  *
- * Where the view is absent (the web, Jest, an app built without the controls capability, a binary from before the view)
+ * Where the view is absent (the web, Jest, a binary from before the view)
  * the children render in a plain `View` with the same layout and accessibility props and the pinch does nothing; on iOS
  * and Android a caller that asked for the pinch hears one development warning.
  */

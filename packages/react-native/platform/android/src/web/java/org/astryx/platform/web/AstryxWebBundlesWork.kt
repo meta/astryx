@@ -208,7 +208,7 @@ internal object AstryxWebBundleRegistry {
 
   fun lookup(namespace: String, name: String): WebBundleRecord? = synchronized(bundles) { bundles[namespace]?.get(name) }
 
-  /** A cleared namespace (preview/AstryxProjectData) forgets its bundles. */
+  /** A cleared namespace (AstryxProjectData) forgets its bundles. */
   fun clear(namespace: String) {
     synchronized(bundles) { bundles.remove(namespace) }
   }
@@ -231,7 +231,7 @@ internal class AstryxWebBundlesWork(private val host: AstryxModuleHost) : WebBun
     val origin = "${AstryxWebBundleRules.SCHEME}://$name"
     fun fail(reason: String, message: String) = promise.resolve(AstryxWebBundlesSeamWebBundleRegisterResult("error", origin, false, reason, message))
     if (!AstryxWebBundleRules.isName(name)) return fail("invalid-config", "A bundle name is a DNS label (a-z, 0-9, hyphens inside), at most 63 characters.")
-    // Only the app's own runtime serves folders of the host app's assets (a Preview project would read the host's own
+    // Only the app's own runtime serves folders of the app's assets (a namespaced runtime would read the host's own
     // files into its page); a project may get a cache-folder kind later.
     if (namespace != StorageSpace.APP) return fail("invalid-config", "Only the app's runtime registers bundled folders.")
     if (!AstryxWebBundleRules.resourceAllowed(resource)) return fail("invalid-config", "resource names an assets folder: a relative path with no empty, '.', '..' or hidden segment.")

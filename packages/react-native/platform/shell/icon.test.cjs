@@ -195,7 +195,7 @@ test('icon: the source must be 1024×1024 and opaque; an opaque RGBA source is f
   assert.ok(decodePng(fromRgba, 'x').data.every((value, index) => index % 4 !== 3 || value === 255));
 });
 
-test('icon: the doc app\'s own 1024 icon derives (a real exported PNG)', {skip: !require('../../scripts/docApp.cjs').docAppRoot() && 'no doc app in this checkout'}, () => {
+test('icon: the example app\'s own 1024 icon derives (a real exported PNG)', {skip: !require('../../scripts/docApp.cjs').docAppRoot() && 'no example app in this checkout'}, () => {
   const file = path.join(require('../../scripts/docApp.cjs').docAppRoot() ?? '', 'shell/ios/AppIcon.appiconset/AppIcon-1024.png');
   const {ios, android} = deriveIcons(fs.readFileSync(file), {label: 'AppIcon-1024.png', setName: 'AppIcon'});
   assert.equal(decodePng(ios.get('AppIcon-1024.png'), 'app').width, 1024);

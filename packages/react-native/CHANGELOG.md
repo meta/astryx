@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+- **iOS: the native bars, the native header search field and the native text fields follow the theme's chrome
+  appearance.** A stack screen's own `appearance` reaches the native screen as the theme's chrome appearance (dark when
+  the page fill is dark), as the stack and tabs hosts' `colorScheme` already does, so a dark-page theme in light
+  appearance gets dark navigation and tab bars and search field instead of UIKit's light ones over its dark page. The
+  native text field (`TextInput`), the native search field of `SearchInput` and the native date pickers are told the
+  same chrome appearance. The native header search field takes the theme's colours: primary text, secondary text for
+  the placeholder and magnifier, the accent as tint and the muted background as its fill; a theme that asks for the
+  system's own field fill keeps UIKit's colours. Android is unchanged. No app change is needed.
+
+- **Breaking: linking capabilities changes no build setting.** `astryx_capabilities` in the Podfile (which the config
+  plugin and the shell write) adds the listed capabilities' native code and nothing else:
+  - The package no longer compiles JavaScript ahead of time with Static Hermes or replaces React Native's Release
+    Hermes engine: the generated iOS bundle phase is React Native's own, the Podfile helper sets up no compiler or
+    engine, and `platform/scripts/hermes/` is gone (`astryx.executables` lists three files). Release builds bundle
+    and run exactly as React Native (or Expo) does. An app with its own ahead-of-time step adds it to its own project;
+    the scene delegate runs an app's native code on the new runtime before React Native loads the bundle
+    (`+[AstryxSceneDelegate addRuntimeInitializer:]`). `create` no longer adds an engine package.
+  - How React Native's iOS core is built is the app's own setting: `ios.prebuiltCore` in the app's config
+    (`package.json` `astryx`, or the Expo plugin's options) is written as its own Podfile line,
+    `astryx_react_native_core(prebuilt: …)`. Without the key, React Native's default applies (the prebuilt core);
+    before, linking built the core from source. `create` writes `"ios": {"prebuiltCore": false}` into new apps, so
+    tool-made apps keep the source build, which compiles out the prebuilt Release core's assertions (an iOS watchdog
+    stop when a long list unmounts). A developer's `RCT_USE_PREBUILT_RNCORE` for one `pod install` still wins.
+  - Migration: an app that relied on the source build adds `"astryx": {"ios": {"prebuiltCore": false}}` (Expo:
+    `ios: {prebuiltCore: false}` in the plugin options); a hand-written Podfile calls
+    `astryx_react_native_core(prebuilt: false)` before `use_react_native!`. `astryx_capabilities(…)` takes the
+    capability list only: `prebuilt_core:`, `hermes:` and `static_hermes:` are dropped outright (pod install stops on
+    them), so remove them. `ios.hermes` in the options has no effect.
+- **The native controls and the navigation hosts link in every app.** The `controls` capability (native button, text
+  field, date pickers, slider, segmented control, paste control, swipe row, drag snap, zoom pager, pan and zoom
+  surface, pinch source) and the `navigation` capability (the native stack and tab hosts) build with core: on iOS
+  into `AstryxPlatform/Core` (no `AstryxPlatform/Controls` or `AstryxPlatform/Navigation` subspec, and no
+  `AstryxPlatform-Controls` or `AstryxPlatform-Navigation` Swift package product), on Android in the platform
+  module's always-built sources, with Material 3, AndroidX Fragment and AndroidX Transition among core's libraries.
+  `./controls`, `AstryxPlatform.linkState('controls' | 'navigation')` and the linked list keep the names; listing
+  either in a capability list is accepted and links nothing more. The opt-in capabilities are `camera`, `media`,
+  `microphone`, `pdf`, `photos` and `web`. Size: a created release app that listed neither grows by about 3.05 MB
+  (Android APK, arm64, no R8; Material 3 is most of it) and 2.24 MB (iOS executable); an app that listed both is
+  unchanged.
+- The hermetic export helper (`platform/shell/hermetic.js`, `hermetic-ios.sh`, `hermetic-android.sh`) is no longer in
+  the package.
 - First canary in this repository: the components, the router, the theme, the native platform layer for iOS and
   Android, and the `astryx rn` commands. The package is a lab package: it publishes to the `canary` tag only, at the
   version of `@astryxdesign/core` for the same commit.
@@ -20,3 +61,20 @@
   field (was 40, taller than the field).
 - iOS native button: the fitting size rounds up to the device pixel instead of whole points, so the medium button
   reports 34.333 pt at 3x.
+- The default drawn header gives AppHeader a stack screen's `headerLargeTitleEnabled` as `titleDisplayMode` (false:
+  inline, true: large; unset keeps the large default), and `AppHeader.ForNavigation` gives it the chrome's header
+  `large` / `inline` as `titleDisplayMode` (`floating` stays the variant). A drawn stack screen under the default
+  header with `headerLargeTitleEnabled: false`, and `AppHeader.ForNavigation` under an `inline` chrome, draw the inline
+  title.
+- Android: `ListGroupedPage` pads its content's bottom by the same rule as `ScreenScroll`, `useScreenScrollProps` and
+  `useScreenContentStyle`: the screen's bottom inset (the navigation bar where the screen's frame reaches it, a tab bar
+  over that edge) less chrome laid out in flow below the scroll view (a keyboard composer); outside a screen, the
+  window's bottom inset plus the app's chrome over that edge. The last group ends above the navigation bar when scrolled
+  to the end; with 3-button navigation it stopped inside the bar. Inside a router screen, a sheet that stops short of
+  the bottom and a page above a composer get no extra room. The caller's bottom padding in its `contentContainerStyle`
+  (`paddingBottom`, `paddingBlockEnd`, `paddingBlock` or `paddingVertical`, in React Native's order) counts as room it
+  already has: a number is compared (the larger of that number and the page's gap plus room is used); a non-numeric one
+  (a percentage) stays as given, with no room added, and a `padding` shorthand does not set the bottom; a
+  `contentInsetAdjustmentBehavior` of `never` opts out. The screen scroll helpers pad the navigation bar on Android
+  screens with no bottom bar and under chrome reported with `useReportChromeInset` too (before, only under a native or
+  drawn tab bar). iOS is unchanged.

@@ -1506,3 +1506,71 @@ describe('review-signal reads the event head, not the live pull request', () => 
     expect(h.mutations.createCommitStatus).toHaveBeenCalled();
   });
 });
+
+describe('review-signal: tests, fixtures, stories and examples in Core are not a core change', () => {
+  const descriptions = mutations =>
+    mutations.createCommitStatus.mock.calls
+      .filter(([input]) => input.context === 'review-required')
+      .map(([input]) => input.description);
+  const theme = {
+    filename: 'packages/themes/neutral/src/neutralTheme.ts',
+    status: 'modified',
+  };
+
+  it.each([
+    'packages/core/src/Item/__tests__/NeutralSelectedLabels.a11y.chromium.spec.ts',
+    'packages/core/src/Item/Item.a11y.chromium.spec.ts',
+    'packages/core/src/Chat/__tests__/useChatStreamScroll.fixture.tsx',
+    'packages/core/src/Item/__tests__/Item.a11y.states.ts',
+    'packages/core/src/Item/Item.test.tsx',
+    'packages/core/src/Item/Item.stories.tsx',
+    'packages/core/src/Item/examples/Basic.tsx',
+    'packages/core/src/Item/Item.doc.mjs',
+    'packages/core/src/Item/Item.md',
+    'packages/core/src/Field/fieldInputFamily.render-testing.tsx',
+    'packages/core/src/Field/fieldInputFamily.testing.ts',
+    'packages/core/src/Markdown/Markdown.fr23.bench.ts',
+    'packages/core/src/Item/__snapshots__/Item.ts',
+  ])("lets a design owner's theme change with %s self-serve", async file => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'designer', type: 'User'},
+      changedFiles: 2,
+      files: [theme, {filename: file, status: 'added'}],
+    });
+    const gate = descriptions(mutations);
+    expect(gate.length).toBeGreaterThan(0);
+    for (const description of gate) {
+      expect(description).not.toMatch(/core (?:visual )?change/);
+    }
+  });
+
+  it('still gates a Core runtime file', async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'designer', type: 'User'},
+      changedFiles: 2,
+      files: [
+        theme,
+        {
+          filename: 'packages/core/src/DateRangeInput/DateRangePresetList.tsx',
+          status: 'modified',
+        },
+      ],
+    });
+    expect(descriptions(mutations).at(-1)).toMatch(/core (?:visual )?change/);
+  });
+
+  it('still gates a Core runtime file in a folder whose name has .test-', async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'designer', type: 'User'},
+      changedFiles: 2,
+      files: [
+        theme,
+        {filename: 'packages/core/src/Foo.test-utils/Bar.tsx', status: 'added'},
+      ],
+    });
+    expect(descriptions(mutations).at(-1)).toMatch(/core (?:visual )?change/);
+  });
+});

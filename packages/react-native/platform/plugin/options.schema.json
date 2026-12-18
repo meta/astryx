@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "properties": {
     "capabilities": {
-      "description": "The capabilities the app opts in (declarations/<capability>.json; `./declarations` lists them): their native code is linked and their host declarations written. Order and case do not matter; a name listed twice counts once. `preview` is host-only (the host app's project host): another app listing it gets a warning and no compatibility promise.",
+      "description": "The capabilities the app opts in (declarations/<capability>.json; `./declarations` lists them): their native code is linked and their host declarations written. Order and case do not matter; a name listed twice counts once.",
       "type": "array",
       "items": {
         "type": "string"
@@ -55,11 +55,11 @@
       "additionalProperties": false,
       "properties": {
         "prebuiltCore": {
-          "description": "React Native's core: `false` (the default) builds it from source, so a Release build compiles out the prebuilt core's assertions (RCTViewComponentView's O(n²) unmount checks, which the watchdog kills a Release app over when a long list unmounts; README \"Opting in\"); `true` links React Native's prebuilt core for build speed (`astryx_capabilities(…, prebuilt_core: true)` in the Podfile) and keeps those checks in Release. A developer's RCT_USE_PREBUILT_RNCORE set for a pod install wins either way.",
+          "description": "How React Native's core is built, written into the Podfile only when set (`astryx_react_native_core(prebuilt: …)`): `false` builds it from source, so a Release build compiles out the prebuilt core's assertions (RCTViewComponentView's O(n²) unmount checks, which the watchdog kills a Release app over when a long list unmounts; platform README \"React Native's core on iOS\"); `true` links React Native's prebuilt core and keeps those checks in Release. Unset, React Native's own default applies. A developer's RCT_USE_PREBUILT_RNCORE set for a pod install wins either way. Apps made by `create` set it to `false`.",
           "type": "boolean"
         },
         "hermes": {
-          "description": "Hermes for Release builds: `\"tuned\"` (the default) gives Release the same Hermes tag React Native ships, built at -O3 + ThinLTO, when a tuned engine is available (the engine package @astryxdesign/hermes-engine-ios installed in the app, or ASTRYX_HERMES_ENGINE_TARBALL); `\"stock\"` keeps React Native's prebuilt Release engine (`astryx_capabilities(…, hermes: :stock)` in the Podfile). Debug builds always keep React Native's debug engine. `ASTRYX_HERMES=stock|tuned pod install` wins either way.",
+          "description": "Has no effect (accepted so existing app configs keep working): the package does not change the JavaScript engine; the app's own engine settings apply.",
           "enum": ["tuned", "stock"]
         }
       }
@@ -78,7 +78,7 @@
           "type": "boolean"
         },
         "imagePipeline": {
-          "description": "The app's image pipeline with the project guard (core's install hook, set up by the generated shell's AstryxReactApplication or the Preview initializer; on when the package is linked). `false` writes the `<application>` meta-data org.astryx.platform.imagePipeline = disabled (the app then configures Fresco itself, AstryxImagePipeline.config in hand), `true` writes on; unset leaves the app's own entry. `false` is refused when the preview capability is listed: the project host's per-project image cache depends on it.",
+          "description": "The app's image pipeline with the project guard (core's install hook, set up by the generated shell's AstryxReactApplication or the embedder's initializer; on when the package is linked). `false` writes the `<application>` meta-data org.astryx.platform.imagePipeline = disabled (the app then configures Fresco itself, AstryxImagePipeline.config in hand), `true` writes on; unset leaves the app's own entry.",
           "type": "boolean"
         }
       }

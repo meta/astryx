@@ -22,14 +22,7 @@ const SRC = path.resolve(__dirname, '..');
  * `AppRegistry.registerComponent` users that register an app's own root (the root the bars belong to), not a second root
  * drawn over one.
  */
-const APP_ROOTS: Readonly<Record<string, string>> = fs.existsSync(
-  path.join(SRC, 'preview'),
-)
-  ? {
-      'preview/register.tsx':
-        "a Preview project's root registration (its App behind the host check), the root the host mounts",
-    }
-  : {}; // a tree without the Preview code (the open package's export) has no second root
+const APP_ROOTS: Readonly<Record<string, string>> = {};
 
 /** RN `Modal` users: each covers the screen (bars included) as a UIKit presentation. */
 const COVERING_MODALS: Readonly<Record<string, string>> = {
@@ -60,7 +53,7 @@ function sources(dir: string, out: string[] = []): string[] {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       // The legacy React Navigation adapter is its own project and draws nothing over the app; testing/ is test-only
-      // (the behaviour cases' fixture Preview project presents React Native's Modal on purpose, inside its project).
+      // (the behaviour cases' fixture namespaced runtime presents React Native's Modal on purpose, inside its project).
       if (
         entry.name === 'navigation-legacy' ||
         entry.name === '__tests__' ||

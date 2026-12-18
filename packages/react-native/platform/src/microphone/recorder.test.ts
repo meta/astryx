@@ -120,7 +120,7 @@ describe('permission', () => {
     });
   });
 
-  test('a Preview project’s refusal and a throw are results, never rejections', async () => {
+  test('a namespaced runtime’s refusal and a throw are results, never rejections', async () => {
     mockPlatform({
       audioRecorder: {
         permission: async () => ({

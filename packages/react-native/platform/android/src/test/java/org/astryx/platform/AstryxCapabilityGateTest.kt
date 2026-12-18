@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// JVM unit tests of core's Preview boundary seam (AstryxCapabilityGate over AstryxPlatformRegistry's capability
+// JVM unit tests of core's project boundary seam (AstryxCapabilityGate over AstryxPlatformRegistry's capability
 // policy): what the capabilities (permissions, clipboard, identity, networking, web, camera) rely on.
 package org.astryx.platform
 
@@ -35,34 +35,34 @@ class AstryxCapabilityGateTest {
 
   @Test
   fun noPolicyAllowsEverythingAndTheAppIsNeverGated() {
-    assertEquals(true, AstryxCapabilityGate.permitsWithoutAsking("preview-0123456789abcdef", PreviewCapability.CAMERA))
-    assertEquals("not-allowed", AstryxCapabilityGate.blockReason("preview-0123456789abcdef", PreviewCapability.WEB_VIEW))
+    assertEquals(true, AstryxCapabilityGate.permitsWithoutAsking("ns-0123456789abcdef", ProjectCapability.CAMERA))
+    assertEquals("not-allowed", AstryxCapabilityGate.blockReason("ns-0123456789abcdef", ProjectCapability.WEB_VIEW))
     val policy = FakePolicy(CapabilityDecision.DENY)
     registration = AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CAPABILITY_POLICY, policy)
-    assertEquals(true, AstryxCapabilityGate.permitsWithoutAsking("app", PreviewCapability.CAMERA))
-    AstryxCapabilityGate.reportDenied("app", PreviewCapability.CAMERA, PreviewDenial.BLOCKED)
+    assertEquals(true, AstryxCapabilityGate.permitsWithoutAsking("app", ProjectCapability.CAMERA))
+    AstryxCapabilityGate.reportDenied("app", ProjectCapability.CAMERA, ProjectDenial.BLOCKED)
     assertEquals(emptyList<String>(), policy.reported)
   }
 
   @Test
   fun aProjectAsksTheRegisteredPolicy() {
-    val ns = "preview-0123456789abcdef"
+    val ns = "ns-0123456789abcdef"
     val policy = FakePolicy(CapabilityDecision.ASK)
     registration = AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CAPABILITY_POLICY, policy)
     // The default permitsWithoutAsking: only ALLOW passes without a sheet.
-    assertEquals(false, AstryxCapabilityGate.permitsWithoutAsking(ns, PreviewCapability.CAMERA))
-    assertEquals("origin-not-trusted", AstryxCapabilityGate.blockReason(ns, PreviewCapability.WEB_VIEW))
-    AstryxCapabilityGate.reportDenied(ns, PreviewCapability.NETWORK, PreviewDenial.BLOCKED)
-    AstryxCapabilityGate.reportDenied(ns, PreviewCapability.CAMERA, PreviewDenial.CONSENT_REFUSED)
+    assertEquals(false, AstryxCapabilityGate.permitsWithoutAsking(ns, ProjectCapability.CAMERA))
+    assertEquals("origin-not-trusted", AstryxCapabilityGate.blockReason(ns, ProjectCapability.WEB_VIEW))
+    AstryxCapabilityGate.reportDenied(ns, ProjectCapability.NETWORK, ProjectDenial.BLOCKED)
+    AstryxCapabilityGate.reportDenied(ns, ProjectCapability.CAMERA, ProjectDenial.CONSENT_REFUSED)
     assertEquals(listOf("network/$ns/true", "camera/$ns/false"), policy.reported)
     registration?.remove()
     registration = AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CAPABILITY_POLICY, FakePolicy(CapabilityDecision.ALLOW))
-    assertEquals(true, AstryxCapabilityGate.permitsWithoutAsking(ns, PreviewCapability.CAMERA))
+    assertEquals(true, AstryxCapabilityGate.permitsWithoutAsking(ns, ProjectCapability.CAMERA))
   }
 
   @Test
   fun tokensMatchTheOtherPlatforms() {
-    assertEquals(PreviewCapability.WEB_VIEW, PreviewCapability.of("web-view"))
+    assertEquals(ProjectCapability.WEB_VIEW, ProjectCapability.of("web-view"))
     assertEquals("Art ifacts", AstryxCapabilityGate.sheetName("Art\nifacts\""))
   }
 }

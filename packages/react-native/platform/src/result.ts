@@ -9,7 +9,7 @@
  * `not-linked` (the package's native code is there but the app did not opt this capability in; the caller's fallback
  * is the same as for `no-module`), `unsupported` (the binary predates the method or option),
  * `cancelled` (the person backed out: the one failure that is not an error — never logged or shown as one),
- * `not-allowed` (the Preview policy refused this capability for the calling project — blocked by the app or declined
+ * `not-allowed` (the project policy refused this capability for the calling project — blocked by the app or declined
  * by the person; the app runtime never sees it) and `error` (anything else; a token the JavaScript does not know maps
  * here). `message` is the platform's own text for logs: never shown as is, never carrying a URL's query, a cookie, a
  * key or a token.
@@ -34,7 +34,7 @@
  * (the web, Jest, a linked capability whose view class is missing). One contract for every view: a view that wraps
  * content (`MaterialView`, `GlassContainerView`, `NativeGlassView`, `NativeScrollEdgeView`, `SwipeRowView`, `DragSnapView`, `ZoomPagerView`, `GestureOwnerView`,
  * `TouchShieldView`) renders its children in a plain `View`; a leaf view (`SymbolView`, `NativeWebView`, `NativeVideoView`,
- * `PdfView`, `NativeButton`, `NativeTextField`, `PreviewHostView`) renders its `fallback` (nothing by default) and calls
+ * `PdfView`, `NativeButton`, `NativeTextField`) renders its `fallback` (nothing by default) and calls
  * `onError` once per mount — with the common reason `not-linked` (the message naming the opt-in) when core's native code
  * is here and the app left the view's capability out, else `no-native-view`; `CameraView` keeps its simulated camera
  * and reports `not-linked` the same way. `is<View>Available()` is the probe to ask first. Either way the view's
@@ -45,7 +45,7 @@
 /**
  * The reasons every API may answer: `no-module` (no native code here), `not-linked` (the app did not opt the
  * capability in, opted in per app), `unsupported` (an older binary), `cancelled` (the
- * person backed out — not an error), `not-allowed` (the Preview policy refused this capability for the calling
+ * person backed out — not an error), `not-allowed` (the project policy refused this capability for the calling
  * project: blocked by the app or declined by the person; the app runtime never sees it) and `error` (anything else).
  */
 export type AstryxCommonReason =

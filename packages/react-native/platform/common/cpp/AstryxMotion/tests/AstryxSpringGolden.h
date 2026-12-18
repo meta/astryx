@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Golden trajectories recorded from the views' own spring loops BEFORE they shared AstryxSpring.h (integ/platform-api-r1-next
-// 42eb560a): AstryxDragSnap.mm -tick: (lines 731-752; AstryxSwipeRow.mm -step: lines 510-528 is the same maths) and
+// Golden trajectories recorded from the views' own spring loops BEFORE they shared AstryxSpring.h:
+// AstryxDragSnap.mm -tick: (lines 731-752; AstryxSwipeRow.mm -step: lines 510-528 is the same maths) and
 // AstryxZoomPager.mm -tick:'s drag-back (lines 973-990), copied verbatim into a scratch program and run on the frame-time
 // sequences below. Position (pt) after each frame until the loop stopped; the last value is the landing.
 #pragma once

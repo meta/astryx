@@ -104,8 +104,8 @@ export type ScreenInsetsEvent = {
   insets: {top: number; right: number; bottom: number; left: number};
   /**
    * The navigation bar's bottom edge in WINDOW coordinates, 0 with the bar hidden (stack screen revision 4; absent
-   * before). Compare it in window coordinates only: a consumer whose root is not at the window's origin (a Preview
-   * project's surface inside the host app) subtracts its root's window offset first.
+   * before). Compare it in window coordinates only: a consumer whose root is not at the window's origin (a namespaced
+   * runtime's surface inside the app) subtracts its root's window offset first.
    */
   topBarBottom?: number;
   /** Absent from a binary that predates it (read it as `none`; stack screen revision 9, tab screen revision 4). */
@@ -272,6 +272,14 @@ export type NativeSearchBarOptions = {
   selectedScopeIndex?: number;
   /** (StackScreen revision 14) A change re-applies `text`, even when it equals the last value sent. */
   textRevision?: number;
+  /** The typed text's colour (absent: UIKit's own, following the field's interface style). */
+  textColor?: ColorValue;
+  /** The placeholder's and the magnifier glyph's colour. */
+  placeholderColor?: ColorValue;
+  /** The caret, selection and cancel control's colour. */
+  tintColor?: ColorValue;
+  /** The field's fill. */
+  fieldColor?: ColorValue;
 };
 
 /** A header subtree the bar hosts (lane L1b): a child of `AstryxStackScreen`. */

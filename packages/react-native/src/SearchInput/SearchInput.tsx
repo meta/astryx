@@ -48,6 +48,7 @@ import {useInputHandle} from '../TextInput/internal/inputHandle';
 import {useAstryx} from '../theme/useAstryx';
 import type {SearchInputCoreProps} from './SearchInput.contract';
 import {useSearchInputStyles} from './SearchInput.styles';
+import {nativeFieldColorScheme} from '../platform/hosts/appearance';
 
 export type SearchInputProps = SearchInputCoreProps & RNBaseProps;
 
@@ -140,7 +141,7 @@ const NativeSearchInput = React.forwardRef<
         isDisabled={isDisabled}
         autoFocus={hasAutoFocus}
         tint={a.tokens.color.accent}
-        colorScheme={a.mode}
+        colorScheme={nativeFieldColorScheme(a)}
         onFocus={() => {
           setEditing(true);
           onFocus?.();

@@ -13,8 +13,9 @@
  *   3. Provides a single event layer for interaction children
  *
  * Accessibility: the svg is exposed as a named image (role="img"; `title` or a
- * derived default as aria-label), and small datasets are mirrored in a
- * visually hidden data table for screen reader users.
+ * derived default as aria-label). Its description is the subtitle, then each
+ * axis title's entry. Small datasets are mirrored in a visually hidden data
+ * table for screen reader users.
  */
 
 'use client';
@@ -61,6 +62,13 @@ import {formatList} from './formatters';
 import {isUtilityMarkType} from './types';
 import {linkHook, type MarkLinks} from './marks/linkHook';
 import {formatValueText, type ValueTextContext} from './valueText';
+import {
+  addTitleAllowance,
+  AxisTitles,
+  AxisTitleTargets,
+  axisTitleEntries,
+  fitAxisTitles,
+} from './axisTitle';
 
 export interface ChartProps extends BaseProps<HTMLDivElement> {
   /** Ref forwarded to the root chart container. */
@@ -81,7 +89,10 @@ export interface ChartProps extends BaseProps<HTMLDivElement> {
   series: SeriesDef[];
   /** Chart height in CSS pixels. Non-finite and negative values resolve to 0. @default 300 */
   height?: number;
-  /** Partial plot inset override in CSS pixels. */
+  /**
+   * Partial plot inset override in CSS pixels. It is the base inset: an edge
+   * with an axis title adds the title's room outside it.
+   */
   margin?: Partial<ChartMargin>;
   /** How the y-domain is derived when `yDomain` is not set. @default 'auto' */
   yBaseline?: YBaseline;
@@ -108,6 +119,28 @@ export interface ChartProps extends BaseProps<HTMLDivElement> {
   title?: string;
   /** Visible supporting text and accessible description for the SVG image. */
   subtitle?: string;
+  /**
+   * What the bottom axis measures, such as "Month". It draws centered below
+   * the plot, in one line of room that the chart adds outside the bottom
+   * inset, and the chart's accessible description reads it in full after the
+   * subtitle. The chart estimates the title's width: a title longer than the
+   * plot is wide ends in an ellipsis, and a hover or a tap shows it in full in
+   * a tooltip. A keyboard cannot open that tooltip, and a plot too narrow for
+   * one character and the ellipsis draws no title text. An empty string adds
+   * no title.
+   */
+  bottomAxisTitle?: string;
+  /**
+   * What the left axis measures, such as "Revenue (USD)". It draws rotated to
+   * read bottom to top, centered beside the plot, in one line of room that the
+   * chart adds outside the left inset, and the chart's accessible description
+   * reads it in full after the bottom title. The chart estimates the title's
+   * width: a title longer than the plot is tall ends in an ellipsis, and a
+   * hover or a tap shows it in full in a tooltip. A keyboard cannot open that
+   * tooltip, and a plot too short for one character and the ellipsis draws no
+   * title text. An empty string adds no title.
+   */
+  leftAxisTitle?: string;
 }
 
 const DEFAULT_MARGIN: ChartMargin = {top: 24, right: 24, bottom: 32, left: 48};
@@ -133,6 +166,9 @@ const styles = stylex.create({
   },
   reservedHeight: (height: number) => ({
     height,
+  }),
+  plotAnchor: (anchorName: string) => ({
+    anchorName,
   }),
 });
 
@@ -237,6 +273,8 @@ export function Chart({
   children,
   title,
   subtitle,
+  bottomAxisTitle,
+  leftAxisTitle,
   ref,
   xstyle,
   className,
@@ -317,8 +355,12 @@ export function Chart({
   );
 
   const margin = useMemo(
-    () => ({...DEFAULT_MARGIN, ...marginOverride}),
-    [marginOverride],
+    () =>
+      addTitleAllowance(
+        {...DEFAULT_MARGIN, ...marginOverride},
+        {bottom: bottomAxisTitle, left: leftAxisTitle},
+      ),
+    [marginOverride, bottomAxisTitle, leftAxisTitle],
   );
   // Clamp plot dimensions to finite, non-negative values. layout.ts hardens
   // against NaN in the *data*, but a non-finite `height` prop or margin override
@@ -504,6 +546,22 @@ export function Chart({
     tableKeys.length > 0 &&
     data.length * tableKeys.length <= MAX_TABLE_POINTS;
 
+  const axisTitles = {bottom: bottomAxisTitle, left: leftAxisTitle};
+  const hasAxisTitle = Boolean(bottomAxisTitle || leftAxisTitle);
+  const plotAnchorName = `--astryx-chart-plot-${chartId.replace(/[^\w-]/g, '')}`;
+  const axisTitleFit = fitAxisTitles(axisTitles, innerWidth, innerHeight);
+  const titleEntries = axisTitleEntries(axisTitles, (edge, axisTitle) =>
+    edge === 'bottom'
+      ? t('@astryx.chart.bottomAxisTitle', {title: axisTitle})
+      : t('@astryx.chart.leftAxisTitle', {title: axisTitle}),
+  );
+  // The caller's subtitle stays first; each axis title's entry follows it.
+  const describedBy =
+    [
+      ...(subtitle ? [descId] : []),
+      ...titleEntries.map(entry => axisTitleEntryId(entry.edge)),
+    ].join(' ') || undefined;
+
   // ─── Legend ────────────────────────────────────────────────────────────
   const legendElement = legendConfig ? (
     <ChartLegend
@@ -555,13 +613,13 @@ export function Chart({
         <ChartValueTextContext.Provider value={textContext}>
           <ChartPointModeContext.Provider value={pointModeValue}>
             {legendConfig == null ? (
-              renderSvg()
+              renderPlot()
             ) : isLegendHorizontal ? (
               <HStack gap={4}>
                 {legendPosition === 'start' && legendElement}
                 <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
                   {plotAreaWidth > 0 ? (
-                    renderSvg()
+                    renderPlot()
                   ) : (
                     <div {...stylex.props(styles.reservedHeight(safeHeight))} />
                   )}
@@ -571,16 +629,45 @@ export function Chart({
             ) : (
               <VStack gap={4}>
                 {legendPosition === 'top' && legendElement}
-                {renderSvg()}
+                {renderPlot()}
                 {legendPosition === 'bottom' && legendElement}
               </VStack>
             )}
           </ChartPointModeContext.Provider>
         </ChartValueTextContext.Provider>
       </ChartProvider>
+      {titleEntries.map(entry => (
+        <span key={entry.edge} id={axisTitleEntryId(entry.edge)} hidden>
+          {entry.text}
+        </span>
+      ))}
       {renderDataTable()}
     </div>
   );
+
+  function axisTitleEntryId(edge: 'bottom' | 'left') {
+    return `${chartId}-${edge}-axis-title`;
+  }
+
+  // The targets follow the SVG as siblings, so adding or removing a title
+  // keeps the SVG and everything inside it mounted.
+  function renderPlot() {
+    return (
+      <>
+        {renderSvg()}
+        {hasAxisTitle && (
+          <AxisTitleTargets
+            anchorName={plotAnchorName}
+            titles={axisTitles}
+            fit={axisTitleFit}
+            margin={margin}
+            width={innerWidth}
+            height={innerHeight}
+          />
+        )}
+      </>
+    );
+  }
 
   function renderSvg() {
     return (
@@ -590,7 +677,8 @@ export function Chart({
         width="100%"
         height={safeHeight}
         aria-label={accessibleLabel}
-        aria-describedby={subtitle ? descId : undefined}>
+        aria-describedby={describedBy}
+        {...stylex.props(hasAxisTitle && styles.plotAnchor(plotAnchorName))}>
         {title && <title>{title}</title>}
         {subtitle && <desc id={descId}>{subtitle}</desc>}
         <defs>
@@ -621,8 +709,15 @@ export function Chart({
             })}
           </g>
 
-          {/* 3. Axes */}
+          {/* 3. Axes, then the axis titles in their room outside the inset */}
           {axes}
+          <AxisTitles
+            titles={axisTitles}
+            fit={axisTitleFit}
+            margin={margin}
+            width={innerWidth}
+            height={innerHeight}
+          />
 
           {/* 4. Event capture + interactions */}
           <rect

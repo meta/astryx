@@ -2,7 +2,7 @@
 
 // The font reader and the derived registry (platform/shell/fonts.js), on fonts built in memory (fonts.fixtures.cjs): a
 // variable font with named instances, a static bold, an italic, the typographic family, the duplicate rules, the real
-// Figtree file the doc app bundles.
+// Figtree file the example app bundles.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -15,7 +15,7 @@ const {staticFont, variableFont, sfnt, nameTable, os2Table, headTable} = require
 
 const {docAppRoot} = require('../../scripts/docApp.cjs');
 
-// The doc app's bundled fonts, when the checkout has the doc app.
+// The example app's bundled fonts, when the checkout has the example app.
 const APP_FONTS = docAppRoot() && path.join(docAppRoot(), 'assets/fonts');
 
 test('a static font: family, subfamily, PostScript name, weight class and italic from the tables', () => {
@@ -86,7 +86,7 @@ test('a file that is not a font, a collection, or a font without names fails wit
   assert.throws(() => readFont(sfnt({name: nameTable({1: 'Family', 2: 'Regular'}), head: headTable()}), 'NoPS.ttf'), /NoPS.ttf: no PostScript name/);
 });
 
-test('the doc app\'s bundled fonts derive to the table the project host ships', {skip: !APP_FONTS && 'no doc app in this checkout'}, () => {
+test('the example app\'s bundled fonts derive to the table the embedder ships', {skip: !APP_FONTS && 'no example app in this checkout'}, () => {
   const files = fs.readdirSync(APP_FONTS).filter(name => name.endsWith('.ttf') && !/^Figtree-\d00\.ttf$/.test(name)).sort().map(name => ({path: path.join(APP_FONTS, name), buffer: fs.readFileSync(path.join(APP_FONTS, name))}));
   const {faces, warnings} = deriveFontRegistry(files);
   assert.deepEqual(warnings, []);

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// The project's `react-native` CLI, resolved the way Node does — shared by the `preview` and `run` verbs.
+// The project's `react-native` CLI, resolved the way Node does — used by the `run` verb.
 'use strict';
 
 const fs = require('fs');

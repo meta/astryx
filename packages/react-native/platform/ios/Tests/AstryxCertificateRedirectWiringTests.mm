@@ -100,7 +100,7 @@ static AstryxChallengeAnswer *Drive(id<NSURLSessionTaskDelegate> delegate, NSURL
 
 - (void)testTheRequestHandlerPresentsTheIdentityOnlyForTheOriginalHost
 {
-  AstryxProjectHTTPRequestHandler *handler = [[AstryxProjectHTTPRequestHandler alloc] initWithNamespace:@"preview-0123456789abcdef"];
+  AstryxProjectHTTPRequestHandler *handler = [[AstryxProjectHTTPRequestHandler alloc] initWithNamespace:@"ns-0123456789abcdef"];
   id<NSURLSessionTaskDelegate> delegate = (id<NSURLSessionTaskDelegate>)handler;
 
   // Asked for the identity host: the credential.
@@ -127,7 +127,7 @@ static AstryxChallengeAnswer *Drive(id<NSURLSessionTaskDelegate> delegate, NSURL
 
 - (void)testTheRequestHandlerPresentsNothingForAContentChosenURLEvenOnTheIdentityHost
 {
-  AstryxProjectHTTPRequestHandler *handler = [[AstryxProjectHTTPRequestHandler alloc] initWithNamespace:@"preview-0123456789abcdef"];
+  AstryxProjectHTTPRequestHandler *handler = [[AstryxProjectHTTPRequestHandler alloc] initWithNamespace:@"ns-0123456789abcdef"];
   NSURLSessionTask *content = TaskFor([NSString stringWithFormat:@"https://%@/image.png", kIdentityHost], nil);
   [handler astryx_registerTaskForTesting:content noIdentity:YES];
   AstryxChallengeAnswer *answer = Drive((id<NSURLSessionTaskDelegate>)handler, content, ClientCertificateChallengeFrom(kIdentityHost));
@@ -138,7 +138,7 @@ static AstryxChallengeAnswer *Drive(id<NSURLSessionTaskDelegate> delegate, NSURL
 
 - (void)testTheRequestHandlerLeavesOtherChallengesToTheSystem
 {
-  AstryxProjectHTTPRequestHandler *handler = [[AstryxProjectHTTPRequestHandler alloc] initWithNamespace:@"preview-0123456789abcdef"];
+  AstryxProjectHTTPRequestHandler *handler = [[AstryxProjectHTTPRequestHandler alloc] initWithNamespace:@"ns-0123456789abcdef"];
   NSURLProtectionSpace *space = [[NSURLProtectionSpace alloc] initWithHost:kIdentityHost port:443 protocol:NSURLProtectionSpaceHTTPS realm:nil authenticationMethod:NSURLAuthenticationMethodServerTrust];
   NSURLAuthenticationChallenge *trust = [[NSURLAuthenticationChallenge alloc] initWithProtectionSpace:space proposedCredential:nil previousFailureCount:0 failureResponse:nil error:nil sender:(id<NSURLAuthenticationChallengeSender>)[NSNull null]];
   AstryxChallengeAnswer *answer = Drive((id<NSURLSessionTaskDelegate>)handler, TaskFor([NSString stringWithFormat:@"https://%@/", kIdentityHost], nil), trust);
@@ -150,7 +150,7 @@ static AstryxChallengeAnswer *Drive(id<NSURLSessionTaskDelegate> delegate, NSURL
 
 - (void)testFilesDownloadsPresentTheIdentityOnlyForTheOriginalHost
 {
-  NSString *ns = @"preview-0123456789abcdef"; // a project namespace: every namespace presents with the stand-in provider
+  NSString *ns = @"ns-0123456789abcdef"; // a project namespace: every namespace presents with the stand-in provider
   NSURLSessionTask *direct = TaskFor([NSString stringWithFormat:@"https://%@/report.pdf", kIdentityHost], nil);
   id<NSURLSessionTaskDelegate> delegate = AstryxFilesDownloadDelegateForTesting(direct, ns);
   AstryxChallengeAnswer *presented = Drive(delegate, direct, ClientCertificateChallengeFrom(kIdentityHost));
@@ -178,12 +178,12 @@ static AstryxChallengeAnswer *Drive(id<NSURLSessionTaskDelegate> delegate, NSURL
 - (void)testNoProviderPresentsNothingAnywhere
 {
   AstryxPlatformRegistry.shared.clientCertificateProvider = nil;
-  XCTAssertNil(AstryxClientCertificateCredential(@"preview-0123456789abcdef", kIdentityHost));
-  XCTAssertNil(AstryxClientCertificateStreamCertificates(@"preview-0123456789abcdef", kIdentityHost));
-  XCTAssertFalse(AstryxClientCertificatesServeNamespace(@"preview-0123456789abcdef"));
-  AstryxClientCertificatesRemoveAll(@"preview-0123456789abcdef");
+  XCTAssertNil(AstryxClientCertificateCredential(@"ns-0123456789abcdef", kIdentityHost));
+  XCTAssertNil(AstryxClientCertificateStreamCertificates(@"ns-0123456789abcdef", kIdentityHost));
+  XCTAssertFalse(AstryxClientCertificatesServeNamespace(@"ns-0123456789abcdef"));
+  AstryxClientCertificatesRemoveAll(@"ns-0123456789abcdef");
 
-  AstryxProjectHTTPRequestHandler *handler = [[AstryxProjectHTTPRequestHandler alloc] initWithNamespace:@"preview-0123456789abcdef"];
+  AstryxProjectHTTPRequestHandler *handler = [[AstryxProjectHTTPRequestHandler alloc] initWithNamespace:@"ns-0123456789abcdef"];
   NSURLSessionTask *direct = TaskFor([NSString stringWithFormat:@"https://%@/api", kIdentityHost], nil);
   [handler astryx_registerTaskForTesting:direct noIdentity:NO];
   AstryxChallengeAnswer *answer = Drive((id<NSURLSessionTaskDelegate>)handler, direct, ClientCertificateChallengeFrom(kIdentityHost));
@@ -191,7 +191,7 @@ static AstryxChallengeAnswer *Drive(id<NSURLSessionTaskDelegate> delegate, NSURL
   XCTAssertNil(answer.credential);
 
   NSURLSessionTask *download = TaskFor([NSString stringWithFormat:@"https://%@/report.pdf", kIdentityHost], nil);
-  AstryxChallengeAnswer *downloaded = Drive(AstryxFilesDownloadDelegateForTesting(download, @"preview-0123456789abcdef"), download, ClientCertificateChallengeFrom(kIdentityHost));
+  AstryxChallengeAnswer *downloaded = Drive(AstryxFilesDownloadDelegateForTesting(download, @"ns-0123456789abcdef"), download, ClientCertificateChallengeFrom(kIdentityHost));
   XCTAssertEqual(downloaded.disposition, NSURLSessionAuthChallengePerformDefaultHandling);
   XCTAssertNil(downloaded.credential);
 }

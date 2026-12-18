@@ -6,8 +6,8 @@
  * Contracts take no revision bumps: a contract change changes its spec, and a behaviour gained after the revision-1
  * baseline is a named contract feature (below). Every contract of this package is
  * at revision 1 (`"revisionEpoch": 1` in contracts.json), and a binary built from it reports 1 for every module and
- * component (epoch 1). An epoch-0 binary reports the numbers its specs count, and a project
- * host of epoch 0 still runs projects made with this package. So a gate reads:
+ * component (epoch 1). An epoch-0 binary reports the numbers its specs count, and an
+ * embedder of epoch 0 still runs bundles made with this package. So a gate reads:
  *   - an epoch-1 binary: a module or component that is present (revision 1 or more) has every behaviour this
  *     JavaScript uses;
  *   - an epoch-0 binary: its revision must reach the number epoch 0 counts for that behaviour (the
@@ -27,6 +27,7 @@ import type {
 } from './contractFeatures.generated';
 import {platformInfoHandle} from './platformInfo/handle';
 import type {Spec as PlatformInfoSpec} from './specs/NativeAstryxPlatformInfo';
+import {isNamespacedRuntime} from './hostPrelude';
 
 /** This package's revision epoch (contracts.json `revisionEpoch`). */
 export const REVISION_EPOCH = 1;
@@ -163,31 +164,9 @@ export function hasContractFeature<C extends ContractWithFeatures>(
 const warnedFeatures = new Set<string>();
 
 /**
- * Whether this runtime is a project inside the host app's Preview, whose binary the developer does not build: the
- * same signals as src/platform/hosts/previewProject.ts (the project entry's marker, the host's prelude marker, the
- * host's inspector channel), read here so this module keeps no dependency on the library's sources.
- */
-function runsInPreview(): boolean {
-  const scope = globalThis as {
-    __astryxPreviewProject?: unknown;
-    __astryxPreviewPrelude?: unknown;
-    __astryxInspectHost?: unknown;
-  };
-  const marker = scope.__astryxPreviewPrelude as
-    {version?: unknown} | null | undefined;
-  return (
-    scope.__astryxPreviewProject === true ||
-    (typeof marker === 'object' &&
-      marker !== null &&
-      typeof marker.version === 'number') ||
-    typeof scope.__astryxInspectHost === 'function'
-  );
-}
-
-/**
  * One warning per feature and process, in development and in Release: the binary lacks it, what happens instead, and
- * the way to a binary that has it for the host the code runs in (an app the developer builds, or the host app's
- * Preview, which they update instead).
+ * the way to a binary that has it for the host the code runs in (an app the developer builds, or the app of a
+ * namespaced runtime, which they update instead).
  */
 export function warnMissingContractFeature<C extends ContractWithFeatures>(
   contract: C,
@@ -199,8 +178,8 @@ export function warnMissingContractFeature<C extends ContractWithFeatures>(
     return;
   }
   warnedFeatures.add(key);
-  const remedy = runsInPreview()
-    ? 'Update the host app to its current version.'
+  const remedy = isNamespacedRuntime()
+    ? 'Update the app to its current version.'
     : 'Rebuild the app with the current package.';
   console.warn(`[astryx] This binary lacks ${key}: ${instead}. ${remedy}`);
 }

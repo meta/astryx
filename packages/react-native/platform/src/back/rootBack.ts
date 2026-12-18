@@ -4,7 +4,7 @@
  * The root back gate's JavaScript side (Android): the library's BackRegistry publishes whether JavaScript can consume a
  * back press at the root, and the shell activity (AstryxReactActivity revision 2) enables its back callback only then,
  * so with nothing to consume the system plays its back-to-home animation (Android 16 predictive back). No module (iOS,
- * web, Jest, a Preview project's runtime, a binary before the module): nothing happens, and the activity, when there is
+ * web, Jest, a namespaced runtime, a binary before the module): nothing happens, and the activity, when there is
  * one, keeps sending every press to React Native. Internal: the library's registry is the one caller.
  */
 import {backModule} from './module';

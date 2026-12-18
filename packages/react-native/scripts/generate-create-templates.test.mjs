@@ -62,7 +62,7 @@ test('scanFile refuses imports outside the app and the public entries, denied na
   assert.equal(problems.length, 5, problems.join('\n'));
 });
 
-test('every spec generates (its sources exist, its imports are public, nothing denied is left)', {skip: !fs.existsSync(SHOWCASE) && 'no doc app showcase in this checkout'}, () => {
+test('every spec generates (its sources exist, its imports are public, nothing denied is left)', {skip: !fs.existsSync(SHOWCASE) && 'no example app showcase in this checkout'}, () => {
   for (const name of Object.keys(SPECS)) {
     const files = generateTemplate(name);
     assert.ok(files.has('App.tsx') && files.has('README.md'), `${name}: App.tsx and README.md`);

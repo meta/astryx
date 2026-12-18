@@ -135,7 +135,7 @@ export function SelectorBody(props: SelectorBodyProps): React.JSX.Element {
     options.length <= SYSTEM_MENU_MAX_OPTIONS;
   // An iOS menuStyle asks for the system menu; when it cannot be used, development builds say why.
   const asksSystemMenu = menuStyle === 'pullDown' || menuStyle === 'popUp';
-  // Without a host (the preview engine, a doc site without the platform package) the drawn panel is the only menu: no warning.
+  // Without a host (a simulation engine, a doc site without the platform package) the drawn panel is the only menu: no warning.
   const menuFallback =
     !asksSystemMenu || !hasSystemMenu
       ? undefined

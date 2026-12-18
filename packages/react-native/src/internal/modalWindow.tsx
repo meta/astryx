@@ -52,6 +52,7 @@ import {SheetModalWindowScope} from '../BottomSheet/internal/modalHost';
 import {useLayerToastConfig} from '../Layer/internal/context';
 import {LayerProvider} from '../Layer/LayerProvider';
 import {InsetsProvider, useInsets} from '../platform/insets';
+import {ScrollContentBottomProvider} from '../platform/internal/scrollContentBottom';
 import {
   selectPresentation,
   usePresentationHost,
@@ -287,11 +288,14 @@ export function ModalWindow({
     [],
   );
 
+  // The modal covers the screen's bars: its scroll content takes the window's bottom room, not the screen's.
   const content = (
     <InsetsProvider insets={insets} chrome={NO_CHROME}>
-      <LayerProvider toast={toast}>
-        <SheetModalWindowScope>{children}</SheetModalWindowScope>
-      </LayerProvider>
+      <ScrollContentBottomProvider value={null}>
+        <LayerProvider toast={toast}>
+          <SheetModalWindowScope>{children}</SheetModalWindowScope>
+        </LayerProvider>
+      </ScrollContentBottomProvider>
     </InsetsProvider>
   );
 

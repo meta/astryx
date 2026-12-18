@@ -6,7 +6,7 @@
  *
  * - `isAvailable()`: **linked, and every method of this object runs on this binary** (synchronous, cheap, cached where
  *   it probes a view registry). An object whose methods need a later module revision answers false on an older binary
- *   (`AstryxCookies` needs Network 2; `AstryxPreviewHost` needs Storage 2 and the Preview view); an object whose module
+ *   (`AstryxCookies` needs Network 2); an object whose module
  *   is linked but reports itself unsupported on this device (`AstryxClipboard`, `AstryxHaptics` with `isSupported()`
  *   false) answers false too, and its methods answer `unavailable`.
  * - A behaviour added after a capability's first release is a named contract feature, read with

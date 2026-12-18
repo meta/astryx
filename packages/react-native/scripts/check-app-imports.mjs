@@ -16,9 +16,6 @@
 //   native        the generated android/ and ios/ files: a `node_modules/<package>` path the build reads (Gradle,
 //                 CocoaPods, Xcode), and React Native's Gradle plugin defaults (codegen, the Hermes compiler), which
 //                 point into the app's node_modules unless the generated build sets them
-//   preview       the `preview bundle` wrapper entry, the Preview Metro configuration (`preview bundle`, `--single-file`,
-//                 `preview`'s dev server) and the Watchman-off Metro configuration `run` writes when Watchman does not
-//                 answer: all written into the project and resolved from it
 // A package passes when the created app declares it (dependencies or devDependencies), when it is this package
 // itself (a subpath its `exports` names), or a Node built-in; a dependency of a declared package passes only when the
 // text resolves it from that package's folder (`require.resolve('<dep>/…', {paths: [require.resolve('<declared>/
@@ -171,9 +168,6 @@ const NATIVE_FILE = /(\.gradle|Podfile|\.pbxproj|\.xcode\.env|\.properties)$/;
 export async function checkAppImports({templates = null} = {}) {
   const create = require('../platform/cli/verbs/create.js');
   const shell = require('../platform/shell/index.js');
-  // The Preview verb is absent from a tree without the Preview code (the open package's export).
-  const previewVerb = path.join(HERE, '../platform/cli/verbs/preview.js');
-  const preview = fs.existsSync(previewVerb) ? require(previewVerb) : null;
   const run = require('../platform/cli/verbs/run.js');
   const watchman = require('../platform/cli/watchman.js');
   const findings = [];
@@ -209,13 +203,7 @@ export async function checkAppImports({templates = null} = {}) {
           if (file === 'android/app/build.gradle') push(file, gradleDefaultProblems(content, declared).map(finding => ({...finding, line: 1})));
         }
       }
-      // What `preview bundle` writes into the project and Metro resolves from there.
-      if (preview) {
-        push(preview.BUNDLE_ENTRY_FILE, textFindings(preview.BUNDLE_ENTRY_FILE, preview.bundleEntrySource('./index', {singleFile: true}), declared, 'code'));
-        push(preview.BUNDLE_CONFIG_FILE, textFindings(preview.BUNDLE_CONFIG_FILE, preview.previewConfigSource(undefined, {inlineAssets: true, useWatchman: false}), declared, 'code'));
-        push(preview.DEV_SERVER_CONFIG_FILE, textFindings(preview.DEV_SERVER_CONFIG_FILE, preview.previewConfigSource(undefined, {verb: 'dev server'}), declared, 'code'));
-      }
-      // The Watchman-off Metro config `run` (and `preview`) write beside the project when Watchman does not answer.
+      // The Watchman-off Metro config `run` writes beside the project when Watchman does not answer.
       push(run.METRO_CONFIG_FILE, textFindings(run.METRO_CONFIG_FILE, watchman.watchmanOffConfigSource({verb: 'run', pid: 0}), declared, 'code'));
     }
   } finally {

@@ -40,7 +40,7 @@ function fake(
   return {module, pick};
 }
 
-test('without the native module (Jest, web, a host app without the native code): no sources, unavailable, never a rejection', async () => {
+test('without the native module (Jest, web, an app without the native code): no sources, unavailable, never a rejection', async () => {
   setFilePickerModuleForTesting(null);
   expect(filePickerSources()).toEqual([]);
   await expect(pickFiles(REQUEST)).resolves.toEqual({

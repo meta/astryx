@@ -5,7 +5,7 @@
  * @input Tokenizer's props (label, source, value + onChange, maxEntries, hasCreate, search timing, size, status, end
  *   content, …) and the pointer handlers of useSearchPresentation
  * @output The sheet presentation (core `presentation="bottom-sheet"`, and the default `adaptive` on a compact touch
- *   screen), following core main d34fe915 TokenizerBottomSheet: the field keeps the inline field's box and shows the
+ *   screen), following core's TokenizerBottomSheet: the field keeps the inline field's box and shows the
  *   selected tokens wrapping (display-only), with endContent at its end; a tap opens one tall BottomSheet: the bordered
  *   search field fixed above the list, the checkbox rows (stable order while open), a Create row with a trailing Add,
  *   named busy feedback, the compact no-results empty state, and a footer pinned in every state with a confirmed Clear

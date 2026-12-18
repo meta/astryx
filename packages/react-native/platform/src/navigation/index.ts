@@ -6,9 +6,9 @@
  * design §3.6 host contract, rev 7.1): `AstryxStackHost`/`AstryxStackScreen`, `AstryxTabsHost`/`AstryxTabScreen`/
  * `AstryxTabAccessory`. For router authors (the library's `/navigation` navigators); never an app import. Experimental.
  *
- * Lanes L1a/L2: the stack and tabs hosts' views are the codegen components of src/specs/navigation (native code in
- * ios/navigation, the `AstryxPlatform/Navigation` subspec; iOS only so far), each returned only when the binary
- * registers it (the `navigation` capability is linked). Names and the capability
+ * The stack and tabs hosts' views are the codegen components of src/specs/navigation (native code in ios/navigation
+ * and android/src/navigation, linked with core in every app), each returned only when the binary registers it (a
+ * binary built before the package linked them with core does not). Names and the capability
  * hint are in `/host`, the test seam in `/testing`. The props below are the contract the codegen specs
  * implement (the specs carry the same names and defaults).
  *

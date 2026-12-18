@@ -15,7 +15,7 @@ import {
   comparePropDocs,
   comparePropTables,
   PROPS_NOT_DOCUMENTED,
-  TYPESCRIPT_MISSING_REASON,
+  typescriptMissingReason,
 } from './prop-drift.mjs';
 import {unusableTypeScriptReason} from './project-typescript.mjs';
 
@@ -203,6 +203,8 @@ describe('comparePropTables', () => {
   });
 
   it('judges no prop type, and says why, with a TypeScript older than 4.8', async () => {
+    // The install step names the project's package manager.
+    fs.writeFileSync(path.join(pkg, 'pnpm-lock.yaml'), '');
     const dir = path.join(pkg, 'node_modules', 'typescript');
     fs.mkdirSync(dir, {recursive: true});
     fs.writeFileSync(path.join(dir, 'package.json'), '{"version": "4.7.4"}');
@@ -218,7 +220,7 @@ describe('comparePropTables', () => {
       findings: [],
       typesCompared: 0,
       typesSkipped:
-        'TypeScript 4.7.4 is older than 4.8, the oldest the type comparison reads; install TypeScript 5.0 through 6 (`npm install -D typescript@6`), or on TypeScript 7 add `@typescript/typescript6`, to judge them',
+        'TypeScript 4.7.4 is older than 4.8, the oldest the type comparison reads; install TypeScript 5.0 through 6 (`pnpm add -D typescript@6`), or on TypeScript 7 add `@typescript/typescript6`, to judge them',
     });
   });
 
@@ -2681,6 +2683,7 @@ export const Hoc = withName((props: {label?: string}) => null);`;
   });
 
   it('skips with a reason, and compares nothing, without a TypeScript it can use', async () => {
+    fs.writeFileSync(path.join(pkg, 'package-lock.json'), '');
     const badge = component(
       'Badge',
       'export function Badge(props: {label: string}) { return null; }\n',
@@ -2696,8 +2699,9 @@ export const Hoc = withName((props: {label?: string}) => null);`;
       typesNotCompared: [],
     });
 
-    expect(await compare([badge])).toEqual(skipped(TYPESCRIPT_MISSING_REASON));
-    expect(TYPESCRIPT_MISSING_REASON).toContain('npm install -D typescript@6');
+    const missingReason = typescriptMissingReason(pkg);
+    expect(await compare([badge])).toEqual(skipped(missingReason));
+    expect(missingReason).toContain('npm install -D typescript@6');
     // TypeScript 7 has no JavaScript compiler API to load.
     const dir = path.join(pkg, 'node_modules', 'typescript');
     fs.mkdirSync(dir, {recursive: true});
@@ -2717,8 +2721,65 @@ export const Hoc = withName((props: {label?: string}) => null);`;
         unusableTypeScriptReason(
           '7.0.0',
           'documented props were not compared with the code',
+          {dir: pkg},
         ),
       ),
     );
+  });
+
+  it("names the project's package manager when TypeScript is missing or unusable, and no command when lockfiles tie", async () => {
+    const badge = component(
+      'Badge',
+      'export function Badge(props: {label: string}) { return null; }\n',
+      {props: [prop('label', 'number')]},
+    );
+    fs.writeFileSync(
+      path.join(pkg, 'package.json'),
+      JSON.stringify({
+        name: '@acme/widgets',
+        version: '1.0.0',
+        packageManager: 'pnpm@10.0.0',
+      }),
+    );
+    fs.writeFileSync(path.join(pkg, 'pnpm-lock.yaml'), '');
+
+    const missing = await compare([badge]);
+    expect(missing.status).toBe('skipped');
+    expect(missing.reason).toContain('pnpm add -D typescript@6');
+    expect(missing.reason).toContain('pnpm add -D @typescript/typescript6');
+    expect(missing.reason).not.toContain('npm install');
+
+    const dir = path.join(pkg, 'node_modules', 'typescript');
+    fs.mkdirSync(dir, {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        name: 'typescript',
+        version: '7.0.0',
+        exports: {'./package.json': './package.json'},
+      }),
+    );
+    const unusable = await compare([badge]);
+    expect(unusable.status).toBe('skipped');
+    expect(unusable.reason).toContain('pnpm add -D typescript@6');
+    expect(unusable.reason).toContain('pnpm add -D @typescript/typescript6');
+    expect(unusable.reason).not.toContain('npm install');
+  });
+
+  it('names no install command when the lockfiles tie', async () => {
+    const badge = component(
+      'Badge',
+      'export function Badge(props: {label: string}) { return null; }\n',
+      {props: [prop('label', 'number')]},
+    );
+    fs.writeFileSync(path.join(pkg, 'pnpm-lock.yaml'), '');
+    fs.writeFileSync(path.join(pkg, 'yarn.lock'), '');
+    const tie = await compare([badge]);
+    expect(tie.status).toBe('skipped');
+    expect(tie.reason).toMatch(
+      /(pnpm-lock\.yaml and yarn\.lock|yarn\.lock and pnpm-lock\.yaml) both sit in \S+/,
+    );
+    expect(tie.reason).not.toMatch(/(npm install|pnpm add|yarn add) -D/);
+    expect(tie.reason).toContain('TypeScript is not installed');
   });
 });

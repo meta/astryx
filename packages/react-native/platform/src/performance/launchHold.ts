@@ -11,7 +11,7 @@
 // - LAUNCH_CONTENT_NATIVE_ID: the nativeID of the router hosts' screen content containers. The Android shell lets its
 //   launch window go at the first frame in which one is mounted and laid out, without waiting for that layout to reach
 //   JavaScript and come back as reportFirstContent (which stays the report for content outside the router).
-// A Preview project's runtime does neither (the launch window and the launch link are the app's).
+// A namespaced runtime does neither (the launch window and the launch link are the app's).
 import {isProjectRuntime} from '../updates/runtime';
 import {launchModule as platformLaunchModule} from './module';
 import type {Spec as LaunchSpec} from '../specs/NativeAstryxLaunch';
@@ -32,7 +32,7 @@ let claimed = false;
 /**
  * Tells the Android shell, synchronously, that this runtime will report its first content (reportFirstContent), so the
  * launch window waits for it instead of going once the React root's first content appears. The router root calls it in
- * its first render, before that render's views mount. Once per runtime; a no-op on iOS and in a Preview project.
+ * its first render, before that render's views mount. Once per runtime; a no-op on iOS and in a namespaced runtime.
  */
 export function claimFirstContentReport(): void {
   if (claimed) {
@@ -67,7 +67,7 @@ export function reportFirstContent(): void {
 
 /**
  * The launch URL, read synchronously from the platform: a string, null (launched without one), or undefined when the
- * platform cannot say synchronously (iOS, a binary without the module, a Preview project's runtime): read it
+ * platform cannot say synchronously (iOS, a binary without the module, a namespaced runtime): read it
  * asynchronously then, as `Linking.getInitialURL()`.
  */
 export function platformInitialURL(): string | null | undefined {

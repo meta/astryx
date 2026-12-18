@@ -77,7 +77,7 @@ static const double kNone = 1e8;
  * stop: UIKit's sheet there trails the finger by about 20 pt (stops 80-88 pt above the edge; about 6 pt from 145 pt), so
  * its go-back boundary follows where on screen the drag starts, not its direction or stop as such (SheetProbe P1/P2
  * dense grids, 100-200 pt x 400-1000 pt/s x 8, Maps' spacing in two places and 353/314). Measured on a non-modal UISheetPresentationController under the
- * XCUITest finger (the doc app's uitests SheetProbe, iPhone 17 Pro iOS 26.2, InlineSheetDragTests e-n: fraction and
+ * XCUITest finger (the example app's uitests SheetProbe, iPhone 17 Pro iOS 26.2, InlineSheetDragTests e-n: fraction and
  * point grids from every stop and both ways from the middle stop at 50-2500 pt/s with the pan's own release velocity and
  * translation), over stop spacings 353/314, 75/112, 365/325 (Showcase Maps'), 390/342 and 131/81 pt (the doc card):
  * 1,514 of 1,560 releases alike. The release position is the pan's: its translation from where it recognized (the
@@ -888,7 +888,7 @@ typedef struct {
 #if defined(__IPHONE_26_0) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_26_0
   if (@available(iOS 26.0, *)) {
     for (UIResponder *responder = self.nextResponder; responder; responder = responder.nextResponder) {
-      if (AstryxResponderIsViewControllerBoundary(responder)) break; // a Preview project's edge
+      if (AstryxResponderIsViewControllerBoundary(responder)) break; // a namespaced runtime's edge
       if (![responder isKindOfClass:UINavigationController.class]) continue;
       UINavigationController *navigation = (UINavigationController *)responder;
       if ([navigation respondsToSelector:@selector(interactiveContentPopGestureRecognizer)] && navigation.interactiveContentPopGestureRecognizer == other) return YES;

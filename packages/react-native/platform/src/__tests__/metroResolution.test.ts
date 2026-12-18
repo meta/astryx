@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * No source module shares its path with a JSON file (in the library, the platform package and the doc app). An app's Metro bundle resolves an extension-less import with the
+ * No source module shares its path with a JSON file (in the library, the platform package and the example app). An app's Metro bundle resolves an extension-less import with the
  * resolver's `sourceExts` in order, and React Native's default order is js, jsx, json, ts, tsx: an import of `./name`
  * beside both `name.json` and `name.ts` takes the JSON, so every value the TypeScript module exports is undefined in the
  * app — while Jest and tsc, which try .ts first, see nothing wrong. Name the data file differently (`name.data.json`).
@@ -11,7 +11,7 @@ import path from 'path';
 
 const PACKAGE = path.resolve(__dirname, '../../..');
 const REPO = path.resolve(PACKAGE, '../..');
-// The repository's doc app (the folder its root `.doc-app` file names), when the checkout has one.
+// The repository's example app (the folder its root `.doc-app` file names), when the checkout has one.
 const DOC_APP = fs.existsSync(path.join(REPO, '.doc-app'))
   ? (fs
       .readFileSync(path.join(REPO, '.doc-app'), 'utf8')

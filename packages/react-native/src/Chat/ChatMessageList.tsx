@@ -340,7 +340,7 @@ export function ChatMessageList({
   }, []);
   // A page of older messages loading (`scrollToTopAction`, which a fitting thread with a longer history can start —
   // its top is on screen): the compensation is on before the page lands, whatever the rows' fit, so the row the reader
-  // sees keeps its place when the page is put above it (26bed212's review).
+  // sees keeps its place when the page is put above it.
   const [isLoadingOlder, setLoadingOlder] = React.useState(false);
   // … and on past the load: the page lands in the app's own commit, often the same one that would turn the spinner
   // off (the action resolves right after the app scheduled its data), and Fabric reads the prop in effect when the
@@ -592,7 +592,7 @@ export function ChatMessageList({
       }
       const withMotion = withAnimation && animated;
       // Before the first size report nothing is known: the report does the pin (a blind scrollToEnd lands at 0 for a
-      // short thread, which the fits rule below would then never correct; 26bed212's review).
+      // short thread, which the fits rule below would then never correct).
       if (contentHeight.current === null) {
         pinAwaitingSize.current = true;
         return;
@@ -606,7 +606,7 @@ export function ChatMessageList({
         // frame change and its settle, the layout's button) — the scroll view rests where its own adjustment puts it
         // (below a system bar that is −adjustedTop, which a scroll to 0, FlatList's or the native scrollToEnd's answer
         // for short content, would undo and which no scroll command can reach back: the content under the bar and a
-        // gap above the composer; 26bed212's review). Content no taller than the frame but taller than the visible
+        // gap above the composer). Content no taller than the frame but taller than the visible
         // height has its true end at a negative offset React Native's scroll commands clamp away (the set inset, not
         // the adjusted one): left where it is too. Shown once the rest is known (the scroll event UIKit's adjustment
         // sends), or after a short cap where no adjustment applies.
@@ -744,7 +744,7 @@ export function ChatMessageList({
       if (!laidOut.current) {
         // The tail is laid out: to the end (the list's own initial-index scroll lands at the tail's first row; this one
         // lands at the newest); the reveal follows when a scroll event shows the end. Settled at once: a short thread's
-        // first append and its load-older never wait for a size change that may not come (26bed212's review).
+        // first append and its load-older never wait for a size change that may not come.
         laidOut.current = true;
         settled.current = true;
         pinToEnd(false);
@@ -863,7 +863,7 @@ export function ChatMessageList({
     // Rows that fit (judged at their last size report against the container's minimum then, whatever the frame is doing
     // right now): the container's minimum follows the visible height on its own and the scroll view keeps the rest —
     // nothing to scroll (a pin in this transient left a short thread's rows below the shrunken frame, L1a's keyboard-up
-    // row; a scroll to 0 would undo the rest below a system bar, 26bed212's review). Taller content: the end, now and
+    // row; a scroll to 0 would undo the rest below a system bar). Taller content: the end, now and
     // again once the keyboard curve is done (the frame or the dock animates natively after the report, and a pin past
     // the current bounds is clamped; the curve's duration where the keyboard event carried one).
     if (rowsFit.current) {

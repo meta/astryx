@@ -17,7 +17,7 @@ import {Dimensions, Platform, StyleSheet, View} from 'react-native';
 import type {NativeSyntheticEvent} from 'react-native';
 import {AstryxPlatform} from '../platform';
 import type {SafeAreaInsetsChangeEvent} from '../specs/AstryxSafeAreaProviderNativeComponent';
-// The view's spec is imported here, beside its probe (isSafeAreaProviderAvailable): the project host check keeps it optional.
+// The view's spec is imported here, beside its probe (isSafeAreaProviderAvailable): the embedder check keeps it optional.
 import SafeAreaProviderHost from '../specs/AstryxSafeAreaProviderNativeComponent';
 import {AstryxSafeArea} from './safeArea';
 import type {EdgeInsets, Metrics, Rect, SafeAreaProviderProps} from './types';

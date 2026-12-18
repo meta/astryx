@@ -4,7 +4,7 @@
  * Measuring the inspector's registrations (docs/showcase/inspector.md): each live registration's host measured in
  * window coordinates (`measureInWindow`), dropped when it has no size, lies wholly outside the given bounds, sits in
  * a mounted but unfocused screen (an inactive tab, a screen under a pushed one) or under a view with opacity 0. The
- * result is plain data, so an overlay in another JavaScript runtime (Astryx Preview's host) can draw it too.
+ * result is plain data, so an overlay in another JavaScript runtime (an embedder) can draw it too.
  */
 import type {InspectHost, InspectRegistry} from './registry';
 

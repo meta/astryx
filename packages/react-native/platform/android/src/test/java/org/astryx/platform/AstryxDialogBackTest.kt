@@ -60,8 +60,8 @@ class AstryxDialogBackTest {
     assertEquals(KeyOutcome.PASS, AstryxDialogBack.outcome(isBackKey = true, isUp = false, downTime = 1000, handledAt = null))
   }
 
-  // dc2682a0: when React Native's own dialog callback answers (an app Modal whose stack is at its root, or a Preview
-  // project at its root), the press must still be marked, or the key's UP would dispatch it a second time (two
+  // When React Native's own dialog callback answers (an app Modal whose stack is at its root, or a namespaced
+  // runtime at its root), the press must still be marked, or the key's UP would dispatch it a second time (two
   // onRequestClose). The guard sits between React Native's callback and ours: it marks and hands the press on.
   @Test
   fun theGuardMarksAPressReactNativesCallbackAnswersAndHandsItOn() {

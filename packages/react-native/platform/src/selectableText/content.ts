@@ -178,7 +178,7 @@ type ColorInput = string | number | undefined;
 
 /**
  * The wire JSON for `content`. `toColor` turns a React Native colour into a number (processColor on a device; the
- * engine's own parser in the preview engine); a colour it cannot read is dropped (the platform's default applies).
+ * engine's own parser in a simulation engine); a colour it cannot read is dropped (the platform's default applies).
  */
 export function serializeContent(
   blocks: readonly SelectableTextBlock[],

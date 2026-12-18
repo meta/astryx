@@ -14,7 +14,7 @@
  * - `setContentIdentityHosts(hosts)`: the app's opt-in — each entry lets content trigger authenticated GETs to that
  *   host. Exact host names only, lower-cased, no wildcards, no scheme, port or path (the host-table rule; an
  *   entry that is not one is refused and reported). Empty by default. The app's own code
- *   sets it, never content and never a Preview project (the list is this runtime's JavaScript state).
+ *   sets it, never content and never a namespaced runtime (the list is this runtime's JavaScript state).
  *
  * For app authors: each host listed gets the request-forgery primitive back FOR THAT HOST — a content-chosen URL there
  * carries the device identity. List only hosts that SERVE IMAGES or files and whose GETs are side-effect free (an

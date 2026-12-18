@@ -8,7 +8,7 @@
 //   (AstryxLaunchHold).
 // - initialURL(): the launch URL, synchronously (AstryxLaunchUrl: what Linking.getInitialURL() would answer), so the
 //   router builds the first screen's state in its first render instead of rendering nothing until the asynchronous read.
-// Both act for the app's own runtime only (StorageNamespace.isApp): in a Preview project's runtime firstContent does
+// Both act for the app's own runtime only (StorageNamespace.isApp): in a namespaced runtime firstContent does
 // nothing and initialURL answers null (a project never reads the app's launch link; the library ignores the module
 // there anyway).
 package org.astryx.platform

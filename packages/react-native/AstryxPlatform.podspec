@@ -6,8 +6,12 @@ require 'json'
 package = JSON.parse(File.read(File.join(__dir__, 'package.json')))
 # The capabilities, from declarations/<capability>.json (one source; adding a capability is a declarations entry and its
 # folders): name, iOS frameworks.
-# A declaration with `status: "reserved"` (a name held for a later release, no sources) gets no subspec.
-capability_declarations = Dir.glob(File.join(__dir__, 'platform', 'declarations', '*.json')).sort.map { |file| JSON.parse(File.read(file)) }.select { |decl| decl['capability'] && decl['capability'] != 'core' && decl['status'] != 'reserved' }
+# A declaration with `status: "reserved"` (a name held for a later release, no sources) gets no subspec. One with
+# `status: "core"` (the native half of library components: controls, navigation) gets none either: its folder builds
+# into Core, so every app links it.
+all_declarations = Dir.glob(File.join(__dir__, 'platform', 'declarations', '*.json')).sort.map { |file| JSON.parse(File.read(file)) }.select { |decl| decl['capability'] && decl['capability'] != 'core' }
+capability_declarations = all_declarations.reject { |decl| %w[reserved core].include?(decl['status']) }
+core_capabilities = all_declarations.select { |decl| decl['status'] == 'core' }.map { |decl| decl['capability'] }.sort
 
 # Source-only pod linked by React Native autolinking from the app's node_modules (CocoaPods). Package.swift beside it is
 # the same native platform for React Native's Swift Package Manager integration (one target per subspec, additive to
@@ -15,14 +19,14 @@ capability_declarations = Dir.glob(File.join(__dir__, 'platform', 'declarations'
 Pod::Spec.new do |s|
   s.name         = 'AstryxPlatform'
   s.version      = package['version']
-  s.summary      = 'The native platform layer of @astryxdesign/react-native: core (gesture owner and root, system menu, UIKit presentation host, action sheet, haptics, clipboard, file picker, symbols, material, storage, secure storage, files, network, client certificates) AstryxPlatformRegistry, the seam the opt-in capabilities meet through, and the capability subspecs (Camera, Controls, Media, Navigation, Pdf, Photos, Preview, Web).'
+  s.summary      = 'The native platform layer of @astryxdesign/react-native: core (gesture owner and root, system menu, UIKit presentation host, action sheet, haptics, clipboard, file picker, symbols, material, storage, secure storage, files, network, client certificates, the native controls and the navigation hosts) AstryxPlatformRegistry, the seam the opt-in capabilities meet through, and the capability subspecs (Camera, Media, Pdf, Photos, Web).'
   s.license      = package['license']
   s.authors      = 'Meta Platforms, Inc. and affiliates'
   s.homepage     = 'packages/react-native/platform/README.md' # neutral until a public home exists (the platform capability check holds it)
   s.platforms    = { :ios => min_ios_version_supported }
   s.source       = { :path => '.' }
-  # Swift: the file picker's presenter (ios/filePicker/AstryxFilePickerPresenter.swift: PHPicker, UTType) in Core and
-  # the date picker's UIKit half (ios/controls/AstryxDatePickerView.swift) in Controls, written in Swift by choice.
+  # Swift: the file picker's presenter (ios/filePicker/AstryxFilePickerPresenter.swift: PHPicker, UTType) and the date
+  # picker's UIKit half (ios/controls/AstryxDatePickerView.swift), both in Core, written in Swift by choice.
   # Every header stays private, so the Swift half's module (umbrella header) carries no C++ (the LiquidGlass pod's
   # pattern). The Objective-C++ beside each Swift class reaches it by name (NSClassFromString) through a protocol it
   # declares (ios/filePicker/AstryxFilePickerPresenting.h, ios/controls/AstryxDatePickerContent.h), never the generated
@@ -37,7 +41,8 @@ Pod::Spec.new do |s|
   s.default_subspecs = 'Core'
   capabilities = capability_declarations.map { |decl| decl['capability'] }
   capability_dirs = capabilities.map { |cap| "platform/ios/#{cap}" }
-  # Core's folders: every folder under ios/ but the capabilities' and the XCTest sources'.
+  # Core's folders: every folder under ios/ but the opt-in capabilities' and the XCTest sources' (the `status: "core"`
+  # capabilities' folders are core's).
   core_dirs = Dir.children(File.join(__dir__, 'platform', 'ios')).select { |name| File.directory?(File.join(__dir__, 'platform', 'ios', name)) }.reject { |name| capabilities.include?(name) || name == 'Tests' || name == 'HostedTests' }.sort
 
   # Public headers: Objective-C only (no C++), so the Swift module's umbrella stays importable; the capabilities' sources
@@ -164,14 +169,17 @@ Pod::Spec.new do |s|
   common_headers = Dir.glob(File.join(__dir__, 'platform/common/cpp/**/*.h')).map { |f| f.sub("#{__dir__}/", '') }.reject { |f| f.include?('/tests/') }
 
   s.subspec 'Core' do |core|
-    # Everything under ios/ but the capability folders and the XCTest sources. Two Swift files: the file picker's
-    # presenter (ios/filePicker/AstryxFilePickerPresenter.swift: PHPicker, UTType); AstryxFilePicker.mm imports the
-    # generated AstryxPlatform-Swift.h.
+    # Everything under ios/ but the opt-in capability folders and the XCTest sources: with them the native controls
+    # (ios/controls) and the navigation hosts (ios/navigation), the native half of the library's components, whose
+    # `+load` links their names in the registry as before. Swift files: the file picker's presenter
+    # (ios/filePicker/AstryxFilePickerPresenter.swift: PHPicker, UTType; AstryxFilePicker.mm imports the generated
+    # AstryxPlatform-Swift.h) and the date picker's UIKit half (ios/controls/AstryxDatePickerView.swift).
     core.source_files = ['platform/ios/*.{h,m,mm,cpp,swift}'] + core_dirs.map { |dir| "platform/ios/#{dir}/**/*.{h,m,mm,cpp,swift}" } + ['platform/common/cpp/**/*.{h,cpp}']
     core.public_header_files = core_public_headers
     core.private_header_files = core_headers - core_public_headers + common_headers
-    # The edge rule's plain-program tests (scripts/safe-area-test-native-cpp.sh) are not part of the pod.
-    core.exclude_files = 'platform/common/cpp/**/tests/**/*'
+    # The edge rule's plain-program tests (scripts/safe-area-test-native-cpp.sh) are not part of the pod, nor the
+    # core-linked capabilities' own tests (ios/<capability>/tests).
+    core.exclude_files = ['platform/common/cpp/**/tests/**/*'] + core_capabilities.map { |dir| "platform/ios/#{dir}/tests/**/*" }
     # The pod's own privacy manifest (required-reason APIs: file timestamps in the file picker's size read and the cache
     # files' used-at marks, disk space in storage's getInfo; ios/PrivacyInfo.xcprivacy names each use), as React Native's
     # pods ship theirs: a resource bundle named <pod>_privacy; platform/scripts/check-privacy-manifest.mjs (P8) holds it to the
@@ -187,6 +195,7 @@ Pod::Spec.new do |s|
     # every linked framework before main): WebKit (a project's web data stores, ios/network/AstryxProjectNetworking.mm;
     # the web capability links it) and PencilKit (image markup, ios/imageMarkup/AstryxPencilKitBridge.mm). Their headers
     # are not imported and no Swift file imports them: Clang modules and Swift autolink an imported framework.
+    # The core-linked capabilities declare no framework (declarations/<capability>.json: their needs are core's).
     core.frameworks = 'AVFoundation', 'ImageIO', 'PhotosUI', 'UniformTypeIdentifiers', 'Security', 'Accessibility'
     # The app shell (ios/app: AstryxAppDelegate, AstryxSceneDelegate): React Native's factory and the app's generated
     # dependency provider (the pod React Native's codegen writes into the app's build folder; every 0.88 app has it).
@@ -210,10 +219,6 @@ Pod::Spec.new do |s|
       privacy = "platform/ios/#{dir}/PrivacyInfo.xcprivacy"
       cap.resource_bundles = {"AstryxPlatform_#{dir}_privacy" => [privacy]} if File.exist?(File.join(__dir__, privacy))
       cap.dependency 'AstryxPlatform/Core'
-      # The one pod a capability imports beyond install_modules_dependencies' set: the project host's React Native factory
-      # (RCTReactNativeFactory, RCTDefaultReactNativeFactoryDelegate). With React Native's core built from source (the
-      # Podfile helper's default) a pod's headers reach only the targets that depend on it; the prebuilt core carried them all.
-      cap.dependency 'React-RCTAppDelegate' if dir == 'preview'
     end
   end
 
@@ -237,20 +242,16 @@ Pod::Spec.new do |s|
   if File.directory?(File.join(__dir__, 'platform', 'ios', 'Tests'))
   s.test_spec 'Tests' do |test|
     # Core's XCTests (ios/Tests: the security-critical pure functions, and the Swift bridge, which also exercises the
-    # controls capability's Swift class) and the Preview capability's (ios/preview/tests); media's tests are a plain
-    # program (scripts/media-test-native-ios.sh).
-    test.source_files = 'platform/ios/Tests/**/*.{h,m,mm}', 'platform/ios/preview/tests/**/*.{h,m,mm}', 'platform/ios/web/tests/**/*.{h,m,mm}', 'platform/ios/pdf/tests/**/*.{h,m,mm}'
-    # The Preview tests that need a window scene run hosted (HostedTests below).
-    test.exclude_files = 'platform/ios/preview/tests/hosted/**/*', 'platform/ios/web/tests/hosted/**/*', 'platform/ios/pdf/tests/hosted/**/*'
-    test.dependency 'AstryxPlatform/Preview'
-    test.dependency 'AstryxPlatform/Controls'
+    # date picker's Swift class) and the capabilities' (web, pdf); media's tests are a plain program
+    # (scripts/media-test-native-ios.sh). The tests that need a window scene run hosted (HostedTests below).
+    sources = ['platform/ios/Tests/**/*.{h,m,mm}', 'platform/ios/web/tests/**/*.{h,m,mm}', 'platform/ios/pdf/tests/**/*.{h,m,mm}']
+    excluded = ['platform/ios/web/tests/hosted/**/*', 'platform/ios/pdf/tests/hosted/**/*']
+    test.source_files = sources
+    test.exclude_files = excluded
     # The web capability's lifetime rule (ios/web/tests: AstryxWebData's shared-store view count and pending mark).
     test.dependency 'AstryxPlatform/Web'
-    # The navigation hosts' icon loader (ios/Tests/AstryxNavigationIconSecurityTests.mm: the Preview boundary of bar
-    # item and tab icons).
-    test.dependency 'AstryxPlatform/Navigation'
-    # The view-recycling tests (ios/Tests/AstryxViewRecyclingTests.mm) mount the controls capability's swipe row.
-    test.dependency 'AstryxPlatform/Controls'
+    # The navigation hosts' icon loader (ios/Tests/AstryxNavigationIconSecurityTests.mm: the project boundary of bar
+    # item and tab icons) and the view-recycling tests' swipe row (ios/Tests/AstryxViewRecyclingTests.mm) are core's.
     # The pdf capability's page renderer (ios/pdf/tests: AstryxPdfModule's renders, their cancellation and the clear generation).
     test.dependency 'AstryxPlatform/Pdf'
     test.requires_app_host = false
@@ -267,16 +268,13 @@ Pod::Spec.new do |s|
   # XCTests that need a real app window (ios/HostedTests: the modal host's hand-down presents controllers), hosted in
   # CocoaPods' generated app. Built only on request, like `Tests`.
   s.test_spec 'HostedTests' do |test|
-test.source_files = 'platform/ios/HostedTests/**/*.{h,m,mm}', 'platform/ios/preview/tests/hosted/**/*.{h,m,mm}', 'platform/ios/web/tests/hosted/**/*.{h,m,mm}', 'platform/ios/navigation/tests/hosted/**/*.{h,m,mm}', 'platform/ios/controls/tests/hosted/**/*.{h,m,mm}', 'platform/ios/microphone/tests/hosted/**/*.{h,m,mm}', 'platform/ios/photos/tests/hosted/**/*.{h,m,mm}', 'platform/ios/pdf/tests/hosted/**/*.{h,m,mm}', 'platform/ios/camera/tests/hosted/**/*.{h,m,mm}'
-    # The Preview window tests (HostedTests/AstryxSceneWindowsTests.mm, preview/tests/hosted/
-    # AstryxPreviewConsentWindowTests.mm) need a window scene and the Preview capability's consent sheet.
-    test.dependency 'AstryxPlatform/Preview'
+    hosted = ['platform/ios/HostedTests/**/*.{h,m,mm}', 'platform/ios/web/tests/hosted/**/*.{h,m,mm}', 'platform/ios/navigation/tests/hosted/**/*.{h,m,mm}', 'platform/ios/controls/tests/hosted/**/*.{h,m,mm}', 'platform/ios/microphone/tests/hosted/**/*.{h,m,mm}', 'platform/ios/photos/tests/hosted/**/*.{h,m,mm}', 'platform/ios/pdf/tests/hosted/**/*.{h,m,mm}', 'platform/ios/camera/tests/hosted/**/*.{h,m,mm}']
+    test.source_files = hosted
     # The inert page snapshot on real pages (web/tests/hosted/AstryxPageSnapshotsHostedTests.mm: WebKit needs an app process).
     test.dependency 'AstryxPlatform/Web'
-    # The tabs host never rebuilds its tabs inside a mount transaction (navigation/tests/hosted/AstryxTabsMountTransactionTests.mm).
-    test.dependency 'AstryxPlatform/Navigation'
-    # The paste control's size rule in a window (controls/tests/hosted/AstryxPasteControlSizeTests.mm: UIKit validates it on screen).
-    test.dependency 'AstryxPlatform/Controls'
+    # Core's: the tabs host never rebuilds its tabs inside a mount transaction
+    # (navigation/tests/hosted/AstryxTabsMountTransactionTests.mm); the paste control's size rule in a window
+    # (controls/tests/hosted/AstryxPasteControlSizeTests.mm: UIKit validates it on screen).
     # The audio recorder's file writer in an app process (microphone/tests/hosted/AstryxAudioRecorderHostedTests.mm: AAC
     # written and read back; the live input only where the host already holds the record permission).
     test.dependency 'AstryxPlatform/Microphone'

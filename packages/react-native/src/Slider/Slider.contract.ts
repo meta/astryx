@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The component's contract: core's documentation (packages/core/src/Slider/Slider.doc.mjs) with this library's additions (./Slider.additions.ts).
-// upstream commit 01b75141fcfb7a0e3c8dfa4dcc8c66b5eba38746 (core 0.7.17)
+// Written against core 0.7.17.
 // web-only, not offered here:
 //   formatValue (callback returns a value; only void callbacks are portable today)
 //   minStepsBetweenThumbs (range mode only; the RN contract offers the single-thumb form (value typeOverride))

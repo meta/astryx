@@ -69,7 +69,24 @@ export interface TableSortableColumnConfig {
    * @default column.key — if omitted, uses the column's `key` property
    */
   sortKey?: string;
+  /**
+   * `data-*` attributes for this column's Sort button, such as a
+   * `data-testid` a test finds it by. The button keeps its own name,
+   * description, press handling, theme attributes (`data-variant`,
+   * `data-size`, `data-elevation`) and Astryx's reserved attributes.
+   *
+   * @example
+   * ```
+   * {key: 'name', header: 'Name', sortable: {buttonDataAttributes: {'data-testid': 'sort-name'}}}
+   * ```
+   */
+  buttonDataAttributes?: TableSortButtonDataAttributes;
 }
+
+/** `data-*` attributes an app puts on a column's Sort button. */
+export type TableSortButtonDataAttributes = {
+  [key: `data-${string}`]: string | undefined;
+};
 
 // =============================================================================
 // Column Alignment
