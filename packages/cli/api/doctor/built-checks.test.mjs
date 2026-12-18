@@ -136,7 +136,7 @@ describe('built-astryx-styles', () => {
   const CORE_JS =
     'function v(n){return`@layer astryx-base {\\n:root {\\n${n}\\n}\\n}`}var c="--astryx-space-1";';
 
-  it('warns about a build whose Astryx components have no Core stylesheet, with the imports to add', () => {
+  it('fails a build whose Astryx components have no Core stylesheet, with the imports to add', () => {
     write({
       'dist/index.html':
         '<!doctype html><link rel="stylesheet" href="/assets/index.css"><script type="module" src="/assets/index.js"></script>',
@@ -146,12 +146,33 @@ describe('built-astryx-styles', () => {
     const {usage, styles, purity} = check('dist');
     expect(usage?.status).toBe('pass');
     expect(styles).toMatchObject({
-      status: 'warn',
+      status: 'fail',
       message: expect.stringContaining('render unstyled'),
       fix: expect.stringContaining("@import '@astryxdesign/core/astryx.css';"),
     });
     expect(purity?.status).toBe('info');
   });
+
+  it("makes doctor --built exit 1, and passes once the build carries Core's stylesheet", async () => {
+    write({
+      'dist/index.html':
+        '<!doctype html><link rel="stylesheet" href="/assets/index.css"><script type="module" src="/assets/index.js"></script>',
+      'dist/assets/index.css': THEME_CSS,
+      'dist/assets/index.js': CORE_JS,
+    });
+    const stylesCheck = (/** @type {{stdout: string}} */ result) =>
+      JSON.parse(result.stdout).data.checks.find(
+        (/** @type {{id: string}} */ c) => c.id === 'built-astryx-styles',
+      );
+    const unstyled = await runCli(['--json', 'doctor', '--built', 'dist'], dir);
+    expect(stylesCheck(unstyled)?.status).toBe('fail');
+    expect(unstyled.status).toBe(1);
+
+    write({'dist/assets/index.css': THEME_CSS + CORE_CSS});
+    const styled = await runCli(['--json', 'doctor', '--built', 'dist'], dir);
+    expect(stylesCheck(styled)?.status).toBe('pass');
+    expect(styled.status).toBe(0);
+  }, 60_000);
 
   it("passes a build that carries Core's component styles, in a stylesheet or a page", () => {
     write({
@@ -185,7 +206,7 @@ describe('built-astryx-styles', () => {
     write({
       'dist/index.html': `<!doctype html><head><!-- ${link} --></head><script type="module" src="/assets/index.js"></script>`,
     });
-    expect(check('dist').styles?.status).toBe('warn');
+    expect(check('dist').styles?.status).toBe('fail');
   });
 
   it("counts a source file or stylesheet that imports Core's stylesheet before any build", () => {
