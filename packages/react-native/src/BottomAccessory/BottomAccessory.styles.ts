@@ -7,8 +7,7 @@
 // (16 dp in most themes; 24 dp in Matcha and Y2K), as iOS's accessory line does.
 // These heights are minimums: content laid out taller (large text sizes) grows the surface to its own height, as
 // Material 3's text-resizing guidance asks of containers, so nothing is clipped. The bars around it measure it.
-import React from 'react';
-import type {LayoutChangeEvent, ViewStyle} from 'react-native';
+import type {ViewStyle} from 'react-native';
 import {createStyles} from '../styles/createStyles';
 
 export const ACCESSORY_EXPANDED_HEIGHT = 48;
@@ -53,31 +52,3 @@ export const useBottomAccessoryStyles = createStyles(a => {
     } satisfies ViewStyle,
   };
 });
-
-/**
- * The drawn surface's corner as it grows (BottomAccessory and the drawn tabs' accessory, iOS): `'capsule'` while the
- * surface keeps its default height; past it, a fixed radius of half that height, so a surface taller than its default
- * (content laid out at large text sizes) reads as the same surface with more room. A capsule at that height would round
- * its whole short side into a semicircle. The default size keeps `'capsule'` itself, so its paint does not change.
- */
-/** Taller than this past the minimum height counts as grown (sub-point layout rounding does not). */
-const GROWN_TOLERANCE = 0.5;
-
-export function useGrowingAccessoryCorner(minHeight: number): {
-  cornerRadius: number | 'capsule';
-  onLayout: (event: LayoutChangeEvent) => void;
-} {
-  const [isGrown, setIsGrown] = React.useState(false);
-  const measure = React.useCallback(
-    (event: LayoutChangeEvent) => {
-      const next =
-        event.nativeEvent.layout.height > minHeight + GROWN_TOLERANCE;
-      setIsGrown(previous => (previous === next ? previous : next));
-    },
-    [minHeight],
-  );
-  return {
-    cornerRadius: isGrown ? minHeight / 2 : 'capsule',
-    onLayout: measure,
-  };
-}

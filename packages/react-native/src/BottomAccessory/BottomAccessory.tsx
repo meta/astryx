@@ -17,6 +17,7 @@
  */
 import React from 'react';
 import {View} from 'react-native';
+import type {LayoutChangeEvent} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {baseTargetProps} from '../internal/base';
 import {
@@ -32,7 +33,6 @@ import {
   ACCESSORY_EXPANDED_HEIGHT,
   ACCESSORY_INLINE_HEIGHT,
   useBottomAccessoryStyles,
-  useGrowingAccessoryCorner,
 } from './BottomAccessory.styles';
 
 export type BottomAccessoryProps = BottomAccessoryCoreProps & RNBaseProps;
@@ -49,6 +49,29 @@ BottomAccessoryPlacementContext.displayName =
 /** The accessory's placement, for content that lays itself out per placement (a mini player drops its title inline). */
 export function useBottomAccessoryPlacement(): BottomAccessoryPlacement {
   return React.useContext(BottomAccessoryPlacementContext);
+}
+
+/** Taller than this past its default height, the surface counts as grown (sub-point layout rounding does not). */
+const GROWN_TOLERANCE = 0.5;
+
+/**
+ * The glass corner as the surface grows: `'capsule'` at its default height, so the default paint is unchanged; taller
+ * (large text sizes), half the default height, so it keeps the default capsule's radius instead of a semicircle.
+ */
+function useGrowingCorner(minHeight: number): {
+  cornerRadius: number | 'capsule';
+  onLayout: (event: LayoutChangeEvent) => void;
+} {
+  const [isGrown, setIsGrown] = React.useState(false);
+  const onLayout = React.useCallback(
+    (event: LayoutChangeEvent) => {
+      const next =
+        event.nativeEvent.layout.height > minHeight + GROWN_TOLERANCE;
+      setIsGrown(previous => (previous === next ? previous : next));
+    },
+    [minHeight],
+  );
+  return {cornerRadius: isGrown ? minHeight / 2 : 'capsule', onLayout};
 }
 
 let warnedUnnamed = false;
@@ -79,7 +102,7 @@ export function BottomAccessory({
   const paintState = useGlassPaint();
   const baseProps = baseTargetProps(base);
   const id = base.id;
-  const corner = useGrowingAccessoryCorner(
+  const corner = useGrowingCorner(
     placement === 'inline'
       ? ACCESSORY_INLINE_HEIGHT
       : ACCESSORY_EXPANDED_HEIGHT,

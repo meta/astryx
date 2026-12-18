@@ -19,7 +19,7 @@ import {mockNavigationHosts} from '../../platform/src/testing';
 import type {NavigationHostsMock} from '../../platform/src/testing';
 import {themedElement} from '../../test/render';
 import {BottomAccessory} from '../BottomAccessory/BottomAccessory';
-import {SYSTEM_ACCESSORY_SLOT_PROBE_ID} from '../BottomAccessory/internal/dockedBar';
+import {SYSTEM_ACCESSORY_SLOT_PROBE_ID} from './chrome/dockedBar';
 import {GlassSurface} from '../platform/capabilities/GlassSurface';
 import {resetDrawnDefaultWarningsForTesting} from './chrome/drawnDefaults';
 import {NavigationRoot, createTabs, useDockedBar} from './index';

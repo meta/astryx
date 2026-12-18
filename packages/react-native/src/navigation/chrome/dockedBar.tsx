@@ -4,15 +4,14 @@
  * packages/react-native-navigation's AstryxDockedBarBand / useAstryxDockedBar, which stay until the apps migrate).
  * - `useDockedBar({label, render})` returns tab options: the bar as the tabs' `bottomAccessory`. The system tab bar
  *   hosts it as iOS 26's `UITabAccessory` (a docked view below 26 and on Android); drawn tabs place it above their bar.
- *   Either way its height reaches every tab screen's `useScreenInsets().bottom`. Drawn tabs grow the accessory surface
- *   to the bar's height; the system accessory has the height the platform gives it (iOS 26: 48 pt expanded at every
- *   text size), so taller content is clipped there and `onOverflowChange` reports it, for the app to show it another
- *   way.
+ *   Either way its height reaches every tab screen's `useScreenInsets().bottom`. `onOverflowChange` reports a bar
+ *   taller than the system accessory, which the platform sizes (`SystemAccessorySlot`).
  * - `DockedBarBand`: the library's `DockedBar` placed over a screen's bottom edge by hand (above whatever the screen's
  *   insets already clear), reporting its height into that screen.
  */
-import React, {useCallback, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
+import type {LayoutChangeEvent} from 'react-native';
 import {DockedBarView} from '../../BottomAccessory/internal/dockedBar';
 import {isIOS} from '../../platform/constants';
 import {useAstryx} from '../../theme/useAstryx';
@@ -38,6 +37,73 @@ export type DockedBarOptions = {
   testID?: string;
 };
 
+/**
+ * The system tab accessory's measured height (`render="system"`; iOS 26: 48 pt expanded at every text size, the Android
+ * host 48 dp), `null` outside one and before its first layout. The drawn surfaces grow to their content and provide none.
+ */
+const SystemAccessorySlotContext = React.createContext<number | null>(null);
+
+/** The system tabs host wraps its accessory content in this: an empty, absolutely positioned probe measures the slot. */
+export function SystemAccessorySlot({
+  children,
+}: {
+  children: React.ReactNode;
+}): React.JSX.Element {
+  const [height, setHeight] = useState<number | null>(null);
+  const onLayout = useCallback((event: LayoutChangeEvent) => {
+    const next = event.nativeEvent.layout.height;
+    setHeight(previous => (previous === next ? previous : next));
+  }, []);
+  return (
+    <>
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={StyleSheet.absoluteFill}
+        onLayout={onLayout}
+        testID={SYSTEM_ACCESSORY_SLOT_PROBE_ID}
+      />
+      <SystemAccessorySlotContext.Provider value={height}>
+        {children}
+      </SystemAccessorySlotContext.Provider>
+    </>
+  );
+}
+
+/** The probe's test id. */
+export const SYSTEM_ACCESSORY_SLOT_PROBE_ID = 'system-accessory-slot-probe';
+
+/** Taller than the slot by more than this counts as overflowing (sub-point layout rounding does not). */
+const OVERFLOW_TOLERANCE = 0.5;
+
+/**
+ * The docked bar in a tab accessory, reporting a change in whether its laid-out height fits the system slot; silent
+ * until the first overflow. The callback is read when the report fires.
+ */
+function DockedBarInAccessory({
+  onOverflowChange,
+  ...props
+}: React.ComponentProps<typeof DockedBarView> & {
+  onOverflowChange: {current: ((isOverflowing: boolean) => void) | undefined};
+}): React.JSX.Element {
+  const slotHeight = React.useContext(SystemAccessorySlotContext);
+  const [barHeight, setBarHeight] = useState<number | null>(null);
+  const isOverflowing =
+    slotHeight !== null &&
+    barHeight !== null &&
+    barHeight > slotHeight + OVERFLOW_TOLERANCE;
+  const reported = useRef(false);
+  // The bar and the slot are laid out separately (either can change alone), so the report follows both.
+  useEffect(() => {
+    if (isOverflowing !== reported.current) {
+      reported.current = isOverflowing;
+      onOverflowChange.current?.(isOverflowing);
+    }
+  }, [isOverflowing, onOverflowChange]);
+  return <DockedBarView {...props} onHeightChange={setBarHeight} />;
+}
+
 /** The docked bar for a tab navigator, as tab options to spread into its `screenOptions`. */
 export function useDockedBar({
   label,
@@ -50,25 +116,24 @@ export function useDockedBar({
   const latestOverflow = useRef(onOverflowChange);
   latestOverflow.current = onOverflowChange;
   const reportsFit = onOverflowChange !== undefined;
-  const reportOverflow = useCallback(
-    (isOverflowing: boolean) => latestOverflow.current?.(isOverflowing),
-    [],
-  );
   const bottomAccessory = useCallback(
     ({placement}: {placement: 'expanded' | 'inline'}) => {
       const mapped: DockedBarPlacement =
         placement === 'inline' ? 'inline' : 'regular';
-      return (
-        <DockedBarView
-          label={label}
-          placement={mapped}
-          {...(reportsFit ? {onOverflowChange: reportOverflow} : null)}
-          {...(testID !== undefined ? {id: `${testID}-${mapped}`} : null)}>
+      const props = {
+        label,
+        placement: mapped,
+        ...(testID !== undefined ? {id: `${testID}-${mapped}`} : null),
+      };
+      return reportsFit ? (
+        <DockedBarInAccessory {...props} onOverflowChange={latestOverflow}>
           {render(mapped)}
-        </DockedBarView>
+        </DockedBarInAccessory>
+      ) : (
+        <DockedBarView {...props}>{render(mapped)}</DockedBarView>
       );
     },
-    [label, render, testID, reportsFit, reportOverflow],
+    [label, render, testID, reportsFit],
   );
   return useMemo(
     () => ({tabOptions: isHidden ? {} : {bottomAccessory}}),

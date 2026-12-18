@@ -14,12 +14,12 @@
 import React from 'react';
 import {CoreSizeScope} from '../../internal/mobileSizing';
 import {StyleSheet, View} from 'react-native';
+import type {LayoutChangeEvent} from 'react-native';
 import {useBottomAccessoryPlacement} from '../../BottomAccessory/BottomAccessory';
 import {
   ACCESSORY_EXPANDED_HEIGHT,
   ACCESSORY_INLINE_HEIGHT,
   useBottomAccessoryStyles,
-  useGrowingAccessoryCorner,
 } from '../../BottomAccessory/BottomAccessory.styles';
 import {DockedBarFillsSlotContext} from '../../BottomAccessory/internal/dockedBar';
 import {
@@ -37,6 +37,29 @@ export type DrawnTabAccessoryProps = {
 /** The accessory surface's test id (`drawn-tab-accessory`; `drawn-tab-accessory-bare` while its chrome is hidden). */
 export const DRAWN_TAB_ACCESSORY_ID = 'drawn-tab-accessory';
 
+/** Taller than this past its default height, the surface counts as grown (sub-point layout rounding does not). */
+const GROWN_TOLERANCE = 0.5;
+
+/**
+ * The glass corner as the surface grows: `'capsule'` at its default height, so the default paint is unchanged; taller
+ * (large text sizes), half the default height, so it keeps the default capsule's radius instead of a semicircle.
+ */
+function useGrowingCorner(minHeight: number): {
+  cornerRadius: number | 'capsule';
+  onLayout: (event: LayoutChangeEvent) => void;
+} {
+  const [isGrown, setIsGrown] = React.useState(false);
+  const onLayout = React.useCallback(
+    (event: LayoutChangeEvent) => {
+      const next =
+        event.nativeEvent.layout.height > minHeight + GROWN_TOLERANCE;
+      setIsGrown(previous => (previous === next ? previous : next));
+    },
+    [minHeight],
+  );
+  return {cornerRadius: isGrown ? minHeight / 2 : 'capsule', onLayout};
+}
+
 export function DrawnTabAccessory({
   render,
   chromeHidden = false,
@@ -45,7 +68,7 @@ export function DrawnTabAccessory({
   const s = useBottomAccessoryStyles();
   const glass = useGlassPaint();
   const ios = isIOS();
-  const corner = useGrowingAccessoryCorner(
+  const corner = useGrowingCorner(
     placement === 'inline'
       ? ACCESSORY_INLINE_HEIGHT
       : ACCESSORY_EXPANDED_HEIGHT,

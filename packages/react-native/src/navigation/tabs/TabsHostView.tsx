@@ -2,7 +2,7 @@
 /**
  * The tabs navigator over the platform's native tab bar: one `AstryxTabScreen` per tab (only visited
  * tabs render content; visited tabs are never hidden with `<Activity>`), the focused tab's `bottomAccessory` in the
- * `AstryxTabAccessory` (which the platform sizes: its measured height reaches the content, `SystemAccessorySlot`). A native selection arrives as `onTabSelect`: `tabPress` is emitted (a notification), then the
+ * `AstryxTabAccessory`. A native selection arrives as `onTabSelect`: `tabPress` is emitted (a notification), then the
  * router follows the selection; a re-selection lets the tab's stack pop to its root (the stack listens to `tabPress`).
  * A tab without a stack of its own provides `useScreenInsets()` from its host's `onScreenInsetsChange` (the tab bar's
  * estimated height until it arrives); a nested stack's screens report their own. A tab with `tabBarSelectionEnabled:
@@ -19,7 +19,7 @@
  */
 import React, {useLayoutEffect, useState} from 'react';
 import {CoreSizeScope} from '../../internal/mobileSizing';
-import {SystemAccessorySlot} from '../../BottomAccessory/internal/dockedBar';
+import {SystemAccessorySlot} from '../chrome/dockedBar';
 import {StyleSheet} from 'react-native';
 import {isIOS} from '../../platform/constants';
 import type {NativeSyntheticEvent} from 'react-native';
