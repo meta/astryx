@@ -43,6 +43,7 @@ import {
 import {
   useLayerContext,
   useLayerFrame,
+  usePresenterTheme,
   toHost,
 } from '../Layer/internal/context';
 import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
@@ -151,6 +152,7 @@ export function Tooltip({
   useInspectable('Tooltip', inspectBase);
   const styles = useTooltipStyles();
   const layer = useLayerContext();
+  const inPresenterTheme = usePresenterTheme();
   const key = `astryx-tooltip-${React.useId()}`;
   const anchorRef = React.useRef<HostInstance>(null);
   const [own, setOwn] = React.useState(isDefaultOpen === true);
@@ -353,16 +355,18 @@ export function Tooltip({
       return undefined;
     }
     if (visible && windowAnchor) {
-      layer.present(key, () => (
-        <LayerTooltip
-          anchor={windowAnchor}
-          onPlaced={setOnScreen}
-          content={content}
-          placement={placement}
-          alignment={alignment}
-          {...(surfaceTestID !== undefined ? {testID: surfaceTestID} : null)}
-        />
-      ));
+      layer.present(key, () =>
+        inPresenterTheme(
+          <LayerTooltip
+            anchor={windowAnchor}
+            onPlaced={setOnScreen}
+            content={content}
+            placement={placement}
+            alignment={alignment}
+            {...(surfaceTestID !== undefined ? {testID: surfaceTestID} : null)}
+          />,
+        ),
+      );
     } else {
       layer.dismiss(key);
     }
@@ -376,6 +380,7 @@ export function Tooltip({
     placement,
     alignment,
     surfaceTestID,
+    inPresenterTheme,
   ]);
   React.useEffect(() => () => layer?.dismiss(key), [layer, key]);
 

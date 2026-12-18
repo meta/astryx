@@ -41,6 +41,7 @@ import {
   useLayerContext,
   useLayerFrame,
   useNativeBarWarning,
+  usePresenterTheme,
   type LayerContextValue,
 } from '../../Layer/internal/context';
 import {useAnchorSettle} from '../../internal/anchorSettle';
@@ -586,19 +587,23 @@ export function useOutsideDismiss(
   );
 }
 
-/** Presents `render()` in the layer under `key` while `visible`; removes it otherwise and on unmount. */
+/**
+ * Presents `render()` in the layer under `key` while `visible`, in the presenter's theme (usePresenterTheme); removes
+ * it otherwise and on unmount.
+ */
 export function useLayerPresentation(
   layer: LayerContextValue | null,
   key: string,
   visible: boolean,
   render: () => React.ReactNode,
 ): void {
+  const inPresenterTheme = usePresenterTheme();
   React.useEffect(() => {
     if (!layer) {
       return;
     }
     if (visible) {
-      layer.present(key, render);
+      layer.present(key, () => inPresenterTheme(render()));
     } else {
       layer.dismiss(key);
     }
