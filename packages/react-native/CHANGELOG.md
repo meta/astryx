@@ -2,6 +2,60 @@
 
 ## Unreleased
 
+- **iOS: the native search field keeps its fill through quick theme switches.** After a switch from a theme that
+  sends the field a fill to one that does not (or to iOS Default), the field could draw no capsule at all until a
+  relaunch. The field's fill now follows the current theme alone: the theme's fill, else UIKit's own system fill. It is
+  written again when the theme's colours or the interface style change and when the screen lays out or appears. No app
+  change is needed.
+
+- **A prop or option an entry point does not take is a development error.** Passing a name that is not in the
+  entry's types (a typo, or a name the package does not take) was silently ignored where the value is untyped (a
+  cast, a spread, JavaScript). A development build now reports each such name once per entry with `console.error`,
+  naming the entry and the name, checked against the names the entry's types take (`reportUnknownProps` in
+  `platform/src/warnings.ts`, the platform's development-warning seam: `/testing`'s `recordedWarnings()` and
+  `resetWarnings()` see it). A component entry also takes React's `key` and `ref`, the inspector's tag, and the
+  `accessibilityActions` and `onAccessibilityAction` a ContextMenu hands the child it wraps, so those names are not
+  reported there. The components, hooks and imperative calls in `scripts/known-props.json` check their
+  props or options, also where a native view or module is absent; `scripts/generate-known-props.mjs` writes their
+  names to `platform/src/knownProps.generated.ts` from the types (`--check` in `check:generated`). The table loads
+  only in development, so a release bundle carries neither it nor the check. `FileInput` gives the file picker its
+  `accept` rules. `Popover`'s sheet form asks for `closeButton: 'hidden'` (it draws the same sheet).
+- **The tab bottom accessory grows to fit larger text, and the system accessory says when content does not fit.**
+  On drawn tabs and in `BottomAccessory`, the accessory's surface (iOS's glass capsule, Android's card) is now at least
+  its usual height (48 pt above the bar, 44 pt beside a minimized bar, 56 dp on Android) instead of exactly that height.
+  Content that needs more room, such as a status bar at the largest text sizes, makes the surface taller, and the tab
+  bar and the screens' bottom insets make room for it, so its words are no longer cut off. A taller iOS capsule keeps
+  the usual capsule's corner radius. At the default text size nothing changes. iOS's system tab accessory
+  (`render="system"`) keeps the height iOS gives it (48 pt at every text size; Android's system host gives 48 dp), so
+  `useDockedBar` takes a new `onOverflowChange(isOverflowing)` option: it is called with `true` when the bar's content
+  is taller than that accessory and with `false` once it fits again, so an app can show the content another way. No
+  app change is needed.
+
+- **Android: the tab bottom accessory's card sits the theme's `s4` space from the screen edges.** On drawn tabs the
+  card above the tab bar now keeps the theme's `s4` space (16 dp in most themes; 24 dp in Matcha and Y2K) from each
+  side of the screen, the same edge as the bar's floating action button and iOS's accessory line, instead of the
+  theme's `s3` space (12 dp in most themes). The card is narrower by twice the difference. No app change is needed.
+
+- **iOS: a reused scroll view that an update inserts on screen under an Astryx stack or tabs host measures where it is
+  drawn.** When React Native reuses a scroll view that was removed while its screen was still on screen (under a
+  navigation bar with automatic insets), the scroll position it draws could stay unknown to React Native until the
+  person scrolled, so `measure` and `measureInWindow` placed everything in the list off by that distance (for example a
+  floating button stepping aside onto the wrong control). When an update ends, the stack and tabs hosts now tell React
+  Native the real position of each scroll view the update inserted into a window on their surface, while one of those
+  hosts is itself in a window. Such a reused scroll view may get one `onScroll` with its true offset (when its
+  `scrollEventThrottle` allows); one whose position React Native already knows gets none. Limits, until React Native
+  fixes this itself: a scroll view that is in no window when it is inserted (a tab that is not selected, a screen under
+  the top one or one still waiting to be pushed) is not checked; nor is one inside a full-screen presentation (a
+  full-screen `Modal` or a `fullScreenModal` route) that holds no stack or tabs host of its own, because the screens
+  behind it leave the window; and a React Native `ScrollView` on a surface with no Astryx stack or tabs host stays
+  affected. No app change is needed.
+
+- **iOS: the native search field keeps a visible fill in every theme.** The native header search field takes the
+  theme's muted background as its fill only where it shows on the page (its lightness step from the page reaches the drawn
+  search field's edge floor); elsewhere UIKit's own field fill stays. Before, a theme whose muted background is its page
+  colour (Neutral, Matcha) drew no capsule at all, only the magnifier and placeholder. The placeholder stays at 4.5:1 on
+  the field's fill in every published theme. No app change is needed.
+
 - **A docked bar on drawn tabs fills its accessory surface.** On drawn tabs (iOS's glass capsule and Android's card),
   the bar a tab gets from `useDockedBar` now takes the accessory surface's full width. Before, the surface sized the
   bar to its content, so anything in it laid out with `flex: 1` (a title over a progress line, say) got no width at
@@ -18,10 +72,21 @@
   the placeholder and magnifier, the accent as tint and the muted background as its fill; a theme that asks for the
   system's own field fill keeps UIKit's colours. Android is unchanged. No app change is needed.
 
-- **MoreMenu's and DropdownMenu's own trigger give the hint "Menu".** The built-in trigger's hint is its own hint
-  when it has one; else, when it has a `tooltip` different from its label, the tooltip's words; else "Menu", or no hint
-  for a menu that opens as a dialog (a bottom sheet, or a drawn menu whose header or footer renders something). With
-  the menu closed, the trigger also says "collapsed" on iOS.
+- **IconButton and Button take `aria-expanded` and `aria-haspopup`.** `aria-expanded?: boolean` sets
+  `accessibilityState.expanded`; with `aria-expanded={false}` the button also says "collapsed" on iOS.
+  `aria-haspopup?: 'menu' | 'dialog'`: `'menu'` gives the hint "Menu", after the button's own hint (IconButton `hint`
+  or `accessibilityHint`, Button `accessibilityHint`) and before a tooltip's words; `'dialog'` gives no menu word. A
+  Button with either prop draws the Astryx button even with `presentation="native"`. DropdownMenu's `renderTrigger`
+  hands `{onClick, 'aria-haspopup', 'aria-expanded', isDisabled}`, with `'aria-haspopup'` `'dialog'` for a bottom
+  sheet or a drawn menu whose header or footer renders something and `'menu'` otherwise; spread them onto the control:
+  `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}`. It no longer hands
+  `isExpanded` or `accessibilityState`; read `aria-expanded` instead. Outside an AppHeader, an IconButton or Button
+  trigger says the state when it spreads the handed props or sets `aria-expanded` itself, and MoreMenu's and
+  DropdownMenu's own trigger set the expanded state; their hint is their own hint when they have one, else, when they
+  have a `tooltip` different from their label, the tooltip's words, else "Menu", or no hint for a menu that opens as a
+  dialog; with the menu closed, that trigger also says "collapsed" on iOS. Inside an AppHeader, the header decides how
+  a trigger is drawn and what it says; this entry does not cover that. The create templates' menu triggers do not pass
+  the state yet.
 
 - **Breaking: linking capabilities changes no build setting.** `astryx_capabilities` in the Podfile (which the config
   plugin and the shell write) adds the listed capabilities' native code and nothing else:

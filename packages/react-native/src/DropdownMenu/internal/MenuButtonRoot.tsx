@@ -67,7 +67,7 @@ export interface MenuButtonRootProps {
   header?: React.ReactNode;
   footer?: React.ReactNode;
   onClick?: (() => void) | undefined;
-  /** DropdownMenu `renderTrigger`: a caller-drawn control instead of MenuTrigger (it takes onClick and isExpanded). */
+  /** DropdownMenu `renderTrigger`: a caller-drawn control instead of MenuTrigger (it takes the trigger props: onClick, aria-haspopup, aria-expanded, isDisabled). */
   renderTrigger?: DropdownMenuTriggerRenderer | undefined;
   base: RNBaseProps;
   children: React.ReactNode;
@@ -161,9 +161,8 @@ export function MenuButtonRoot({
   const focusOnOpen = useOpenedAfterMount(drawnOpen);
   const triggerRef = React.useRef<HostInstance>(null);
   useAccessibilityFocusReturn(triggerRef, open);
-  // React Native has no aria-haspopup, so the built-in trigger's hint names what opens: the menu word for an anchored or
-  // system menu, none for a menu that opens as a dialog (a bottom sheet, or a drawn menu whose header or footer renders
-  // something).
+  // React Native has no aria-haspopup. The trigger's hint names what opens. A menu that opens as a dialog gives no menu
+  // word.
   const nextKind = useNextSurfaceKind(presentation);
   const hasRegions = isRenderable(header) || isRenderable(footer);
   const opensDialog =
@@ -191,12 +190,9 @@ export function MenuButtonRoot({
                 onClick?.();
                 state.toggle();
               },
-              isExpanded: open,
+              'aria-haspopup': opensDialog ? 'dialog' : 'menu',
+              'aria-expanded': open,
               isDisabled: trigger.isDisabled,
-              accessibilityState: {
-                expanded: open,
-                disabled: trigger.isDisabled,
-              },
             })}
           </View>
         ) : (

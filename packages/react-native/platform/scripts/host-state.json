@@ -622,6 +622,12 @@
       "reason": "An associated-object key (its address is the key): a constant, no host's data."
     },
     {
+      "file": "ios/navigation/AstryxStackScreenChrome.mm",
+      "symbol": "AstryxChromeSearchFillWrittenKey",
+      "scope": "process",
+      "reason": "An associated-object key (its address is the key): a constant, no host's data. The mark it keys sits on each search field."
+    },
+    {
       "file": "android/src/navigation/java/org/astryx/platform/navigation/NavigationIcons.kt",
       "symbol": "refusalLogged",
       "scope": "process",
@@ -1323,6 +1329,12 @@
       "symbol": "evictor",
       "scope": "process",
       "reason": "The media cache's eviction state (see cache): the spans the one cache holds and its limit."
+    },
+    {
+      "file": "ios/scrollView/AstryxScrollOffsetSync.mm",
+      "symbol": "AstryxHandledTransaction",
+      "scope": "process",
+      "reason": "The mount transaction being delivered to its observers right now, by address, surface id and number, so that the stack and tabs hosts that all observe one transaction re-report a stale scroll offset once. It holds no runtime data and is compared on all three fields, so a transaction of another host (another runtime's surface) never matches it."
     }
   ]
 }
