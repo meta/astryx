@@ -64,15 +64,13 @@ export function useFilePicker(): FilePicker {
         request: FilePickerRequest,
         events?: FilePickerEvents,
       ): Promise<PickFilesResult> => {
-        const sent =
-          request.rootTag === undefined && rootTag !== undefined
-            ? {...request, rootTag}
-            : request;
-        // Checked here, under the name the app called; the picker skips the request this hook hands it.
-        reportUnknownPropsHandedOn(
+        // Checked here, under the name the app called; the picker skips the copy this hook hands it.
+        const sent = reportUnknownPropsHandedOn(
           'useFilePicker().pick',
           'AstryxFilePicker.pick',
-          sent,
+          request.rootTag === undefined && rootTag !== undefined
+            ? {...request, rootTag}
+            : request,
         );
         // Only the platform being off is answered here (as if the module were absent); the object answers for itself
         // otherwise (`no-module`, `unsupported-source`, …).

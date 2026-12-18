@@ -78,10 +78,14 @@ export function WebView({
   useInspectable('WebView', base);
   // Before the fallback, so an unknown name reports where no native view draws the page too.
   reportUnknownProps('WebView', base);
-  reportUnknownPropsHandedOn(
-    'WebView session',
-    'NativeWebView session',
-    session,
+  const handedSession = React.useMemo(
+    () =>
+      reportUnknownPropsHandedOn(
+        'WebView session',
+        'NativeWebView session',
+        session,
+      ),
+    [session],
   );
   const s = useWebViewStyles();
   const a = useAstryx();
@@ -175,7 +179,7 @@ export function WebView({
         textScale={a.textScale}
         isScrollEnabled={isScrollEnabled}
         layerTypeAndroid={layerTypeAndroid}
-        {...(session !== undefined ? {session} : null)}
+        {...(handedSession !== undefined ? {session: handedSession} : null)}
         {...(applicationNameForUserAgent !== undefined
           ? {applicationNameForUserAgent}
           : null)}

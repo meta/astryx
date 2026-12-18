@@ -62,9 +62,10 @@ type KnownProps = Readonly<Record<string, readonly string[] | null>>;
 
 const knownNames = new Map<string, ReadonlySet<string> | null>();
 /**
- * The values a library entry has checked and hands on to another entry (the file picker hook to the picker, WebView's
- * session to the platform web view), by the inner entry they go to: that entry skips them, so each name reports once,
- * under the entry the app called. Any other entry checks the same value as usual.
+ * The library's own copies of the app's values that one entry has checked and hands on to another (the file picker
+ * hook's request to the picker, WebView's session to the platform web view), by the inner entry: that entry skips
+ * them, so each name reports once, under the entry the app called. The app never holds a copy, so the same value
+ * passed by the app to any entry, the inner one included, is checked as usual.
  */
 let handedOn = new WeakMap<object, string>();
 
@@ -116,20 +117,31 @@ export function reportUnknownProps(entry: string, value: unknown): void {
 }
 
 /**
- * Checks `value` under `entry` (the entry the app called), then marks it for `inner`, the library entry it is handed on
- * to, so `inner` does not report the same names again under its own name.
+ * Checks `value` under `entry` (the entry the app called) and answers the copy to hand on to `inner`, the library entry
+ * it goes to, which skips that copy. In a release build it answers `value` itself.
  *
- *   reportUnknownPropsHandedOn('WebView session', 'NativeWebView session', session);
+ *   const handed = reportUnknownPropsHandedOn('WebView session', 'NativeWebView session', session);
  */
-export function reportUnknownPropsHandedOn(
+export function reportUnknownPropsHandedOn<T extends object>(
   entry: string,
   inner: string,
-  value: unknown,
-): void {
-  if (__DEV__) {
-    reportUnknownProps(entry, value);
-    if (value !== null && typeof value === 'object') {
-      handedOn.set(value, inner);
-    }
+  value: T,
+): T;
+export function reportUnknownPropsHandedOn<T extends object>(
+  entry: string,
+  inner: string,
+  value: T | undefined,
+): T | undefined;
+export function reportUnknownPropsHandedOn<T extends object>(
+  entry: string,
+  inner: string,
+  value: T | undefined,
+): T | undefined {
+  if (!__DEV__ || value === undefined || value === null) {
+    return value;
   }
+  reportUnknownProps(entry, value);
+  const copy = {...value};
+  handedOn.set(copy, inner);
+  return copy;
 }

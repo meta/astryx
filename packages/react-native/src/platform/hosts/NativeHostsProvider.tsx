@@ -60,6 +60,16 @@ export function NativeHostsProvider(
   props: NativeHostsProviderProps,
 ): React.JSX.Element {
   reportUnknownProps('NativeHostsProvider', props);
+  return NativeHostsProviderContent(props);
+}
+
+/**
+ * @internal NativeHostsProvider without the unknown-props check: for AstryxAppRoot, which checks its `nativeHosts`
+ * under its own name first.
+ */
+export function NativeHostsProviderContent(
+  props: NativeHostsProviderProps,
+): React.JSX.Element {
   const {
     isPlatformEnabled,
     isHapticsEnabled,

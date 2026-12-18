@@ -94,6 +94,13 @@ export function iosMajorVersion(): number {
  */
 export function SymbolView(props: SymbolViewProps): React.JSX.Element | null {
   reportUnknownProps('SymbolView', props);
+  return SymbolViewContent(props);
+}
+
+/** @internal SymbolView without the unknown-props check: for a library entry that checked its own props first. */
+export function SymbolViewContent(
+  props: SymbolViewProps,
+): React.JSX.Element | null {
   const {
     symbolName,
     size,

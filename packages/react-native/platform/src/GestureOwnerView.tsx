@@ -36,7 +36,15 @@ export function isGestureOwnerAvailable(): boolean {
 
 export interface GestureOwnerViewProps extends OwnerViewProps {}
 
-export function GestureOwnerView({
+export function GestureOwnerView(
+  props: GestureOwnerViewProps,
+): React.JSX.Element {
+  reportUnknownProps('GestureOwnerView', props);
+  return GestureOwnerViewContent(props);
+}
+
+/** @internal GestureOwnerView without the unknown-props check: for a library entry that checked its own props first. */
+export function GestureOwnerViewContent({
   owns,
   releasesScroll,
   ownsEdge,
@@ -46,8 +54,6 @@ export function GestureOwnerView({
   children,
   ...props
 }: GestureOwnerViewProps): React.JSX.Element {
-  // A name the props type does not carry lands in the rest.
-  reportUnknownProps('GestureOwnerView', props);
   if (!isGestureOwnerAvailable()) {
     return (
       <View ref={ref} {...props}>

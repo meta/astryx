@@ -31,7 +31,7 @@ import type {ModePreference} from '../theme/internal/state';
 import type {IconAssetRegistry, NativeTheme} from '../icons/registry';
 import {HostServicesProvider, type HostServicesInput} from './hostServices';
 import {
-  NativeHostsProvider,
+  NativeHostsProviderContent,
   type NativeHostsProviderProps,
 } from './hosts/NativeHostsProvider';
 import {InsetsProvider, useInsets, type Insets4} from './insets';
@@ -79,6 +79,8 @@ export interface AstryxAppRootProps {
 
 export function AstryxAppRoot(props: AstryxAppRootProps): React.JSX.Element {
   reportUnknownProps('AstryxAppRoot', props);
+  // Checked under the root's name; the hosts provider it renders skips the check.
+  reportUnknownProps('AstryxAppRoot nativeHosts', props.nativeHosts);
   const {
     theme,
     nativeTheme,
@@ -125,7 +127,9 @@ export function AstryxAppRoot(props: AstryxAppRootProps): React.JSX.Element {
   const hosted = ownHosts ? (
     tree
   ) : (
-    <NativeHostsProvider {...(nativeHosts ?? {})}>{tree}</NativeHostsProvider>
+    <NativeHostsProviderContent {...(nativeHosts ?? {})}>
+      {tree}
+    </NativeHostsProviderContent>
   );
   let rooted = hosted;
   return rooted;

@@ -11,6 +11,7 @@ import path from 'path';
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {Text, View} from 'react-native';
+import {BackGestureView} from '../../platform/src/BackGestureView';
 import {GestureOwnerView} from '../../platform/src/GestureOwnerView';
 import {CameraView} from '../../platform/src/camera/CameraView';
 import {DragSnapView} from '../../platform/src/controls/NativeDragSnap';
@@ -49,6 +50,7 @@ import {TokenGroupView} from '../Token/internal/tokenGroup';
 import {WebView} from '../WebView/WebView';
 import {AstryxAppRoot} from '../platform/AppRoot';
 import {AstryxCapabilitiesProvider} from '../platform/capabilities/context';
+import {PlatformSymbol} from '../platform/capabilities/PlatformSymbol';
 import {useFilePicker} from '../platform/capabilities/useFilePicker';
 import {useDragOwner} from '../platform/dragOwner';
 import {NativeGestureOwnerProvider} from '../platform/hosts/NativeGestureOwnerProvider';
@@ -98,6 +100,11 @@ const ENTRIES: Record<string, Drive> = {
   'AstryxAudio.open': extra => {
     AstryxAudio.open(SOURCE, extra as never);
   },
+  'AstryxAppRoot nativeHosts': extra =>
+    render(AstryxAppRoot, {children: <Text>x</Text>, nativeHosts: extra}),
+  BackGestureView: extra =>
+    render(BackGestureView, {children: <View />, ...extra}),
+  PlatformSymbol: extra => render(PlatformSymbol, {icon: 'star', ...extra}),
   AstryxCapabilitiesProvider: extra =>
     render(AstryxCapabilitiesProvider, {children: null, ...extra}),
   'AstryxFilePicker.pick': async extra => {
@@ -249,7 +256,7 @@ function calledEntries(): Set<string> {
       ) {
         const text = fs.readFileSync(file, 'utf8');
         for (const call of text.matchAll(
-          /reportUnknownProps(?:HandedOn)?\(([^;]*?),\s*[\w.]+,?\s*\)/g,
+          /reportUnknownProps(?:HandedOn)?\(([^;]*?)\);/g,
         )) {
           // A literal compared with `===` picks the entry; it is not one.
           const argument = call[1]!.replace(/===\s*'[^']*'/g, '');
@@ -266,6 +273,8 @@ function calledEntries(): Set<string> {
 }
 
 let error: jest.SpyInstance;
+/** Every console.error message so far. */
+const messages = (): string[] => error.mock.calls.map(call => String(call[0]));
 let warn: jest.SpyInstance;
 beforeEach(() => {
   resetWarningsForTesting();
@@ -358,38 +367,13 @@ test('mockPlatform throws on a key it has no module for, and says nothing is ign
   expect(error).not.toHaveBeenCalled();
 });
 
-test('a value handed on to another entry reports once, under the entry the app called', async () => {
-  const session = {isEphemeral: true, notAProp: true};
-  reportUnknownPropsHandedOn(
-    'WebView session',
-    'NativeWebView session',
-    session,
-  );
-  reportUnknownProps('NativeWebView session', session);
-  let picker!: ReturnType<typeof useFilePicker>;
-  let tree: renderer.ReactTestRenderer | undefined;
-  function Probe(): null {
-    picker = useFilePicker();
-    return null;
-  }
-  act(() => {
-    tree = renderer.create(<Probe />);
-  });
-  await picker.pick({source: 'files', notAProp: true} as never);
-  act(() => tree!.unmount());
-  expect(error.mock.calls.map(call => String(call[0]))).toEqual([
-    'Astryx: WebView session takes no `notAProp`; it is ignored.',
-    'Astryx: useFilePicker().pick takes no `notAProp`; it is ignored.',
-  ]);
-});
-
 test('one value passed to two unrelated entries reports at each, and again after resetWarnings()', () => {
   const options = {isLooping: true, hasVideo: false, notAProp: true};
   reportUnknownProps('useAudioPlayer', options);
   reportUnknownProps('useVideoPlayer', options);
   resetWarningsForTesting();
   reportUnknownProps('useAudioPlayer', options);
-  expect(error.mock.calls.map(call => String(call[0]))).toEqual([
+  expect(messages()).toEqual([
     'Astryx: useAudioPlayer takes no `notAProp`; it is ignored.',
     'Astryx: useVideoPlayer takes no `hasVideo`; it is ignored.',
     'Astryx: useVideoPlayer takes no `notAProp`; it is ignored.',
@@ -397,21 +381,92 @@ test('one value passed to two unrelated entries reports at each, and again after
   ]);
 });
 
-test('a value handed on is skipped only by the entry it is handed to', () => {
-  const request = {source: 'files', notAProp: true};
-  reportUnknownPropsHandedOn(
-    'useFilePicker().pick',
-    'AstryxFilePicker.pick',
-    request,
+test("a handed-on copy is skipped by its inner entry only; the app's own value is checked by every entry", () => {
+  const session = {isEphemeral: true, notAProp: true};
+  const handed = reportUnknownPropsHandedOn(
+    'WebView session',
+    'NativeWebView session',
+    session,
   );
-  reportUnknownProps('AstryxFilePicker.pick', request);
-  reportUnknownProps('AstryxAudio.open', request);
-  expect(error.mock.calls.map(call => String(call[0]))).toEqual([
-    'Astryx: useFilePicker().pick takes no `notAProp`; it is ignored.',
-    'Astryx: AstryxAudio.open takes no `source`; it is ignored.',
+  expect(handed).not.toBe(session);
+  expect(handed).toEqual(session);
+  reportUnknownProps('NativeWebView session', handed);
+  reportUnknownProps('NativeWebView session', session);
+  reportUnknownProps('AstryxAudio.open', handed);
+  expect(messages()).toEqual([
+    'Astryx: WebView session takes no `notAProp`; it is ignored.',
+    'Astryx: NativeWebView session takes no `notAProp`; it is ignored.',
+    'Astryx: AstryxAudio.open takes no `isEphemeral`; it is ignored.',
     'Astryx: AstryxAudio.open takes no `notAProp`; it is ignored.',
   ]);
 });
+
+/**
+ * Every place a library entry hands an app's value on to another reported entry (the PR description lists the same):
+ * each reports once, under the entry the app called.
+ */
+const HAND_OFFS: ReadonlyArray<{
+  readonly from: string;
+  readonly to: string;
+  readonly run: (extra: Loose) => void | Promise<void>;
+}> = [
+  {
+    from: 'AstryxAppRoot nativeHosts',
+    to: 'NativeHostsProvider',
+    run: extra => ENTRIES['AstryxAppRoot nativeHosts']!(extra),
+  },
+  {
+    from: 'BackGestureView',
+    to: 'GestureOwnerView',
+    run: extra => ENTRIES.BackGestureView!(extra),
+  },
+  {
+    from: 'PlatformSymbol',
+    to: 'SymbolView',
+    run: extra => ENTRIES.PlatformSymbol!(extra),
+  },
+  {
+    from: 'useFilePicker().pick',
+    to: 'AstryxFilePicker.pick',
+    run: async extra => {
+      // The platform on: the hook hands the request to the picker.
+      let picker!: ReturnType<typeof useFilePicker>;
+      let tree: renderer.ReactTestRenderer | undefined;
+      function Probe(): null {
+        picker = useFilePicker();
+        return null;
+      }
+      act(() => {
+        tree = renderer.create(<Probe />);
+      });
+      await picker.pick({source: 'files', ...extra} as never);
+      act(() => tree!.unmount());
+    },
+  },
+  {
+    from: 'WebView session',
+    to: 'NativeWebView session',
+    run: extra => {
+      // WebView hands its session on: the copy it passes is what the platform web view checks.
+      const handed = reportUnknownPropsHandedOn(
+        'WebView session',
+        'NativeWebView session',
+        {isEphemeral: true, ...extra},
+      );
+      reportUnknownProps('NativeWebView session', handed);
+    },
+  },
+];
+
+test.each(HAND_OFFS)(
+  '$from hands on to $to: one report, under $from',
+  async ({from, run}) => {
+    await run({notAProp: true});
+    expect(messages()).toEqual([
+      `Astryx: ${from} takes no \`notAProp\`; it is ignored.`,
+    ]);
+  },
+);
 
 test('a ContextMenu child keeps the screen-reader action, and an entry child reports nothing for it', () => {
   reportUnknownProps('Item', {
