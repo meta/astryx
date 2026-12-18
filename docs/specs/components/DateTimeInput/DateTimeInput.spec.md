@@ -12,7 +12,9 @@ owners: [cixzhang]
 review_triggers: [public-api, behavior, layout, theming, accessibility]
 verified_by:
   [
+    packages/core/src/DateRangeInput/DateRangeInput.invalidValue.test.tsx,
     packages/core/src/DateTimeInput/DateTimeInput.test.tsx,
+    packages/core/src/DateTimeInput/DateTimeInput.invalidValue.test.tsx,
     packages/core/src/DateInput/TouchDateToday.ssr.test.tsx,
     packages/core/src/DateTimeInput/DateTimeInputTouch.test.tsx,
     packages/core/src/DateTimeInput/NativePickerSegments.test.tsx,
@@ -357,7 +359,15 @@ No component-local decision. Cross-component picker decisions live in
 
 ## Open questions
 
-None.
+- **OQ1 — A caller value that is not a date-time.** A `value` whose date does
+  not exist (`2026-02-30T14:30`, `2026-13-01T10:00`) shows as no value, the
+  same as `undefined`, in every presentation, and the field does not throw;
+  such a `min` or `max` string is no bound. A string whose date part is not
+  `YYYY-MM-DD`, such as a five-digit year, reads the same way. A `value` whose
+  date exists and whose time does not parse (`2026-01-01T25:00`) shows its
+  date and no time. Open:
+  whether Astryx also exports a validating constructor for
+  `ISODateTimeString`, or this reading is the whole answer.
 
 ## Content boundary
 

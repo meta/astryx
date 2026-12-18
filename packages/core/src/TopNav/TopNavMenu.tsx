@@ -77,7 +77,7 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-element'],
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
-    fontWeight: fontWeightVars['--font-weight-medium'],
+    fontWeight: fontWeightVars['--font-weight-normal'],
     color: colorVars['--color-text-secondary'],
     textDecoration: 'none',
     cursor: {

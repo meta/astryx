@@ -1,0 +1,151 @@
+# @astryxdesign/react-native
+
+## Unreleased
+
+- **A prop or option an entry point does not take is a development error.** Passing a name that is not in the
+  entry's types (a typo, or a name the package does not take) was silently ignored where the value is untyped (a
+  cast, a spread, JavaScript). A development build now reports each such name once per entry with `console.error`,
+  naming the entry and the name, checked against the names the entry's types take (`reportUnknownProps` in
+  `platform/src/warnings.ts`, the platform's development-warning seam: `/testing`'s `recordedWarnings()` and
+  `resetWarnings()` see it). A component entry also takes React's `key` and `ref`, the inspector's tag, and the
+  `accessibilityActions` and `onAccessibilityAction` a ContextMenu hands the child it wraps, so those names are not
+  reported there. The components, hooks and imperative calls in `scripts/known-props.json` check their
+  props or options, also where a native view or module is absent; `scripts/generate-known-props.mjs` writes their
+  names to `platform/src/knownProps.generated.ts` from the types (`--check` in `check:generated`). The table loads
+  only in development, so a release bundle carries neither it nor the check. `FileInput` gives the file picker its
+  `accept` rules. `Popover`'s sheet form asks for `closeButton: 'hidden'` (it draws the same sheet).
+- **The tab bottom accessory grows to fit larger text, and the system accessory says when content does not fit.**
+  On drawn tabs and in `BottomAccessory`, the accessory's surface (iOS's glass capsule, Android's card) is now at least
+  its usual height (48 pt above the bar, 44 pt beside a minimized bar, 56 dp on Android) instead of exactly that height.
+  Content that needs more room, such as a status bar at the largest text sizes, makes the surface taller, and the tab
+  bar and the screens' bottom insets make room for it, so its words are no longer cut off. A taller iOS capsule keeps
+  the usual capsule's corner radius. At the default text size nothing changes. iOS's system tab accessory
+  (`render="system"`) keeps the height iOS gives it (48 pt at every text size; Android's system host gives 48 dp), so
+  `useDockedBar` takes a new `onOverflowChange(isOverflowing)` option: it is called with `true` when the bar's content
+  is taller than that accessory and with `false` once it fits again, so an app can show the content another way. No
+  app change is needed.
+
+- **Android: the tab bottom accessory's card sits the theme's `s4` space from the screen edges.** On drawn tabs the
+  card above the tab bar now keeps the theme's `s4` space (16 dp in most themes; 24 dp in Matcha and Y2K) from each
+  side of the screen, the same edge as the bar's floating action button and iOS's accessory line, instead of the
+  theme's `s3` space (12 dp in most themes). The card is narrower by twice the difference. No app change is needed.
+
+- **iOS: a reused scroll view that an update inserts on screen under an Astryx stack or tabs host measures where it is
+  drawn.** When React Native reuses a scroll view that was removed while its screen was still on screen (under a
+  navigation bar with automatic insets), the scroll position it draws could stay unknown to React Native until the
+  person scrolled, so `measure` and `measureInWindow` placed everything in the list off by that distance (for example a
+  floating button stepping aside onto the wrong control). When an update ends, the stack and tabs hosts now tell React
+  Native the real position of each scroll view the update inserted into a window on their surface, while one of those
+  hosts is itself in a window. Such a reused scroll view may get one `onScroll` with its true offset (when its
+  `scrollEventThrottle` allows); one whose position React Native already knows gets none. Limits, until React Native
+  fixes this itself: a scroll view that is in no window when it is inserted (a tab that is not selected, a screen under
+  the top one or one still waiting to be pushed) is not checked; nor is one inside a full-screen presentation (a
+  full-screen `Modal` or a `fullScreenModal` route) that holds no stack or tabs host of its own, because the screens
+  behind it leave the window; and a React Native `ScrollView` on a surface with no Astryx stack or tabs host stays
+  affected. No app change is needed.
+
+- **iOS: the native search field keeps a visible fill in every theme.** The native header search field takes the
+  theme's muted background as its fill only where it shows on the page (its lightness step from the page reaches the drawn
+  search field's edge floor); elsewhere UIKit's own field fill stays. Before, a theme whose muted background is its page
+  colour (Neutral, Matcha) drew no capsule at all, only the magnifier and placeholder. The placeholder stays at 4.5:1 on
+  the field's fill in every published theme. No app change is needed.
+
+- **A docked bar on drawn tabs fills its accessory surface.** On drawn tabs (iOS's glass capsule and Android's card),
+  the bar a tab gets from `useDockedBar` now takes the accessory surface's full width. Before, the surface sized the
+  bar to its content, so anything in it laid out with `flex: 1` (a title over a progress line, say) got no width at
+  all: the surface drew empty and its text was missing for screen readers too. iOS's system tab accessory, the
+  floating `DockedBarBand` and other accessory content keep their layout. An app that set a width on its bar content
+  to work around this can drop it.
+
+- **iOS: the native bars, the native header search field and the native text fields follow the theme's chrome
+  appearance.** A stack screen's own `appearance` reaches the native screen as the theme's chrome appearance (dark when
+  the page fill is dark), as the stack and tabs hosts' `colorScheme` already does, so a dark-page theme in light
+  appearance gets dark navigation and tab bars and search field instead of UIKit's light ones over its dark page. The
+  native text field (`TextInput`), the native search field of `SearchInput` and the native date pickers are told the
+  same chrome appearance. The native header search field takes the theme's colours: primary text, secondary text for
+  the placeholder and magnifier, the accent as tint and the muted background as its fill; a theme that asks for the
+  system's own field fill keeps UIKit's colours. Android is unchanged. No app change is needed.
+
+- **IconButton and Button take `aria-expanded` and `aria-haspopup`.** `aria-expanded?: boolean` sets
+  `accessibilityState.expanded`; with `aria-expanded={false}` the button also says "collapsed" on iOS.
+  `aria-haspopup?: 'menu' | 'dialog'`: `'menu'` gives the hint "Menu", after the button's own hint (IconButton `hint`
+  or `accessibilityHint`, Button `accessibilityHint`) and before a tooltip's words; `'dialog'` gives no menu word. A
+  Button with either prop draws the Astryx button even with `presentation="native"`. DropdownMenu's `renderTrigger`
+  hands `{onClick, 'aria-haspopup', 'aria-expanded', isDisabled}`, with `'aria-haspopup'` `'dialog'` for a bottom
+  sheet or a drawn menu whose header or footer renders something and `'menu'` otherwise; spread them onto the control:
+  `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}`. It no longer hands
+  `isExpanded` or `accessibilityState`; read `aria-expanded` instead. Outside an AppHeader, an IconButton or Button
+  trigger says the state when it spreads the handed props or sets `aria-expanded` itself, and MoreMenu's and
+  DropdownMenu's own trigger set the expanded state; their hint is their own hint when they have one, else, when they
+  have a `tooltip` different from their label, the tooltip's words, else "Menu", or no hint for a menu that opens as a
+  dialog; with the menu closed, that trigger also says "collapsed" on iOS. Inside an AppHeader, the header decides how
+  a trigger is drawn and what it says; this entry does not cover that. The create templates' menu triggers do not pass
+  the state yet.
+
+- **Breaking: linking capabilities changes no build setting.** `astryx_capabilities` in the Podfile (which the config
+  plugin and the shell write) adds the listed capabilities' native code and nothing else:
+  - The package no longer compiles JavaScript ahead of time with Static Hermes or replaces React Native's Release
+    Hermes engine: the generated iOS bundle phase is React Native's own, the Podfile helper sets up no compiler or
+    engine, and `platform/scripts/hermes/` is gone (`astryx.executables` lists three files). Release builds bundle
+    and run exactly as React Native (or Expo) does. An app with its own ahead-of-time step adds it to its own project;
+    the scene delegate runs an app's native code on the new runtime before React Native loads the bundle
+    (`+[AstryxSceneDelegate addRuntimeInitializer:]`). `create` no longer adds an engine package.
+  - How React Native's iOS core is built is the app's own setting: `ios.prebuiltCore` in the app's config
+    (`package.json` `astryx`, or the Expo plugin's options) is written as its own Podfile line,
+    `astryx_react_native_core(prebuilt: …)`. Without the key, React Native's default applies (the prebuilt core);
+    before, linking built the core from source. `create` writes `"ios": {"prebuiltCore": false}` into new apps, so
+    tool-made apps keep the source build, which compiles out the prebuilt Release core's assertions (an iOS watchdog
+    stop when a long list unmounts). A developer's `RCT_USE_PREBUILT_RNCORE` for one `pod install` still wins.
+  - Migration: an app that relied on the source build adds `"astryx": {"ios": {"prebuiltCore": false}}` (Expo:
+    `ios: {prebuiltCore: false}` in the plugin options); a hand-written Podfile calls
+    `astryx_react_native_core(prebuilt: false)` before `use_react_native!`. `astryx_capabilities(…)` takes the
+    capability list only: `prebuilt_core:`, `hermes:` and `static_hermes:` are dropped outright (pod install stops on
+    them), so remove them. `ios.hermes` in the options has no effect.
+- **The native controls and the navigation hosts link in every app.** The `controls` capability (native button, text
+  field, date pickers, slider, segmented control, paste control, swipe row, drag snap, zoom pager, pan and zoom
+  surface, pinch source) and the `navigation` capability (the native stack and tab hosts) build with core: on iOS
+  into `AstryxPlatform/Core` (no `AstryxPlatform/Controls` or `AstryxPlatform/Navigation` subspec, and no
+  `AstryxPlatform-Controls` or `AstryxPlatform-Navigation` Swift package product), on Android in the platform
+  module's always-built sources, with Material 3, AndroidX Fragment and AndroidX Transition among core's libraries.
+  `./controls`, `AstryxPlatform.linkState('controls' | 'navigation')` and the linked list keep the names; listing
+  either in a capability list is accepted and links nothing more. The opt-in capabilities are `camera`, `media`,
+  `microphone`, `pdf`, `photos` and `web`. Size: a created release app that listed neither grows by about 3.05 MB
+  (Android APK, arm64, no R8; Material 3 is most of it) and 2.24 MB (iOS executable); an app that listed both is
+  unchanged.
+- The hermetic export helper (`platform/shell/hermetic.js`, `hermetic-ios.sh`, `hermetic-android.sh`) is no longer in
+  the package.
+- First canary in this repository: the components, the router, the theme, the native platform layer for iOS and
+  Android, and the `astryx rn` commands. The package is a lab package: it publishes to the `canary` tag only, at the
+  version of `@astryxdesign/core` for the same commit.
+- The stack navigator (`createStack`, its options and option helpers, `StackHeader` and its parts, the screen scroll
+  helpers, `StackActions`, `stackRouter` and the stack types) ships in `./navigation` with the rest of the router: the
+  package is in lab as a whole, so it has no `./unstable/*` entries.
+- Neutral on iOS and Android: every text role (headings 1 to 6, large, body, label, supporting, code) takes the size and
+  line height of Neutral's touch text at every width, and `size.elementSm/Md/Lg` are 28 / 36 / 44 on both platforms;
+  inside the header and tab bars Neutral's controls keep their bar sizes.
+- Neutral on iOS: a md Button that the library draws (the default presentation) is 34.333 tall, from the new optional
+  token `size.buttonMd` (custom property `--size-button-md`); Android keeps 40. A glass Button (`surface="glass"`)
+  keeps its touch-target capsule (44 on iOS, 48 on Android), and inside the header and tab bars Neutral's controls keep
+  their bar sizes. Other md controls keep `size.elementMd`; a theme that sets no `size.buttonMd` draws Button md at
+  `size.elementMd` on iOS and 40 on Android. In a connected group (ButtonGroup, InputGroup) a md Button takes the
+  group's control height, `size.elementMd`, in every theme: on Android it is 32 in Stone and the other themes with a 32
+  field (was 40, taller than the field).
+- iOS native button: the fitting size rounds up to the device pixel instead of whole points, so the medium button
+  reports 34.333 pt at 3x.
+- The default drawn header gives AppHeader a stack screen's `headerLargeTitleEnabled` as `titleDisplayMode` (false:
+  inline, true: large; unset keeps the large default), and `AppHeader.ForNavigation` gives it the chrome's header
+  `large` / `inline` as `titleDisplayMode` (`floating` stays the variant). A drawn stack screen under the default
+  header with `headerLargeTitleEnabled: false`, and `AppHeader.ForNavigation` under an `inline` chrome, draw the inline
+  title.
+- Android: `ListGroupedPage` pads its content's bottom by the same rule as `ScreenScroll`, `useScreenScrollProps` and
+  `useScreenContentStyle`: the screen's bottom inset (the navigation bar where the screen's frame reaches it, a tab bar
+  over that edge) less chrome laid out in flow below the scroll view (a keyboard composer); outside a screen, the
+  window's bottom inset plus the app's chrome over that edge. The last group ends above the navigation bar when scrolled
+  to the end; with 3-button navigation it stopped inside the bar. Inside a router screen, a sheet that stops short of
+  the bottom and a page above a composer get no extra room. The caller's bottom padding in its `contentContainerStyle`
+  (`paddingBottom`, `paddingBlockEnd`, `paddingBlock` or `paddingVertical`, in React Native's order) counts as room it
+  already has: a number is compared (the larger of that number and the page's gap plus room is used); a non-numeric one
+  (a percentage) stays as given, with no room added, and a `padding` shorthand does not set the bottom; a
+  `contentInsetAdjustmentBehavior` of `never` opts out. The screen scroll helpers pad the navigation bar on Android
+  screens with no bottom bar and under chrome reported with `useReportChromeInset` too (before, only under a native or
+  drawn tab bar). iOS is unchanged.

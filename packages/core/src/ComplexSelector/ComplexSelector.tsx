@@ -187,11 +187,11 @@ const styles = stylex.create({
       // A mouse press; under a coarse pointer the touch press model writes
       // `data-astryx-press` instead (see interactionOverlay.stylex.ts).
       [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
       },
       [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        'scale(var(--_astryx-press-scale, 0.98))',
+        reducedMotionTransform.pressScale,
     },
   },
   // Keep the input-family width contract while reusing ghost's borderless paint
@@ -217,11 +217,11 @@ const styles = stylex.create({
     transform: {
       default: 'scale(1)',
       [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
       },
       [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        'scale(var(--_astryx-press-scale, 0.98))',
+        reducedMotionTransform.pressScale,
     },
   },
   triggerGhostDisabled: {

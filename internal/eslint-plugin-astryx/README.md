@@ -84,6 +84,8 @@ Approved implementations:
   formatted and parsed back
 - `packages/core/src/i18n/useCollator.ts`
 - `packages/charts/src/formatters.ts`
+- `packages/charts/src/internal/wordSegments.ts` — word boundaries for
+  wrapping category axis labels, for the provider locale
 
 Named test oracles:
 

@@ -31,7 +31,7 @@ export const doc = {
   examples: [
     {
       label: 'Add a built theme to the app',
-      cli: 'astryx theme add ocean',
+      cli: 'astryx theme add stone',
     },
     {
       label: 'Add a theme someone shared as an archive',
