@@ -10,9 +10,15 @@
  * on Android. React Navigation's `usePreventRemove` holds the sheet: it is a navigation `formSheet` route, so
  * BottomSheet's `onDismissAttempt` does not apply (gap ledger); a discard replays the held navigation action. Post closes the
  * sheet; the post appears at the top of Home and the "Posting…" bar shows above the tab bar.
+ *
+ * The header bar never lets the title touch a button at any text size: Cancel and Post sit in slots of one measured
+ * width (the wider of the two), so the title between them stays centred on the bar, and keeps a gap to each slot. When
+ * the title's one-line width no longer fits between the slots (large text sizes, narrow sheets), it moves to its own
+ * line below the bar, centred and free to wrap between words; the buttons keep their size and tap targets.
  */
 import React, {useEffect, useRef, useState} from 'react';
 import {ScrollView, View} from 'react-native';
+import type {LayoutChangeEvent} from 'react-native';
 import {
   AlertDialog,
   Avatar,
@@ -26,6 +32,7 @@ import {
   Selector,
   Text,
   TextArea,
+  useAstryx,
 } from '@astryxdesign/react-native';
 import {PlaceholderArt} from '../../../../local-components/PlaceholderArt';
 import {formatMessage} from '@astryxdesign/react-native/i18n';
@@ -51,14 +58,29 @@ const useComposerStyles = createStyles(a => {
   const {space, color} = a.tokens;
   return {
     root: {flex: 1, backgroundColor: color.backgroundSurface},
-    titleFrame: {
+    // The bar's middle: the title between the two equal slots, a gap from each.
+    titleInline: {
+      flex: 1,
+      minWidth: 0,
+      marginHorizontal: space.s2,
+      alignItems: 'center',
+    },
+    // With the title below, the bar's middle is only space between the buttons.
+    titleSpacer: {flex: 1},
+    // At large text the title takes its own line under the bar.
+    titleBelow: {
+      paddingHorizontal: space.s4,
+      paddingBottom: space.s2,
+      alignItems: 'center',
+    },
+    // The title's one-line width, measured off-screen (never drawn, never read by a screen reader).
+    titleMeasure: {
       position: 'absolute',
+      top: 0,
       start: 0,
       end: 0,
-      top: space.s3,
-      bottom: space.s2,
-      alignItems: 'center',
-      justifyContent: 'center',
+      alignItems: 'flex-start',
+      opacity: 0,
     },
     content: {padding: space.s4, gap: space.s4},
     who: {flexDirection: 'row', alignItems: 'center', gap: space.s3},
@@ -69,6 +91,32 @@ const useComposerStyles = createStyles(a => {
   };
 });
 
+/** The header bar's measured widths (0 until measured). */
+export interface ComposerBarWidths {
+  /** The whole bar, its inline padding included. */
+  bar: number;
+  /** Cancel and Post at their own widths. */
+  cancel: number;
+  post: number;
+  /** The title on one line. */
+  title: number;
+}
+
+/**
+ * Where the title goes: both button slots take the wider button's width (so the title stays centred on the bar); the
+ * title stays in the bar while its one-line width fits between the slots with `gap` on each side, else it moves below.
+ */
+export function composerTitlePlacement(
+  widths: ComposerBarWidths,
+  padding: number,
+  gap: number,
+): {slot: number; isBelow: boolean} {
+  const slot = Math.max(widths.cancel, widths.post);
+  const room = widths.bar - 2 * padding - 2 * slot - 2 * gap;
+  const isMeasured = widths.bar > 0 && widths.title > 0;
+  return {slot, isBelow: isMeasured && widths.title > room};
+}
+
 export function composedText(text: string, feeling: boolean): string {
   return feeling ? `${text.trim()}${STRINGS.feelingSuffix}` : text.trim();
 }
@@ -78,6 +126,27 @@ export function ComposerSheet({
   route,
 }: StackScreenProps<SocialRootParams, 'Composer'>): React.JSX.Element {
   const s = useComposerStyles();
+  const [widths, setWidths] = useState<ComposerBarWidths>({
+    bar: 0,
+    cancel: 0,
+    post: 0,
+    title: 0,
+  });
+  const measured =
+    (key: keyof ComposerBarWidths) => (event: LayoutChangeEvent) => {
+      const width = Math.ceil(event.nativeEvent.layout.width);
+      setWidths(current =>
+        current[key] === width ? current : {...current, [key]: width},
+      );
+    };
+  const {space} = useAstryx().tokens;
+  const {slot, isBelow} = composerTitlePlacement(widths, space.s2, space.s2);
+  const slotStyle = slot > 0 ? {minWidth: slot} : null;
+  const title = (
+    <Heading level={4} accessibilityLevel={1} justify="center">
+      {STRINGS.composerTitle}
+    </Heading>
+  );
   const {dispatch} = useSocialStore();
   const [text, setText] = useState('');
   const [audience, setAudience] = useState<Audience>('friends');
@@ -126,33 +195,67 @@ export function ComposerSheet({
 
   return (
     <View style={s.root} testID="social-composer">
-      {/* A library stack centres Post on Cancel: outside one, a content-width Button sits at the row's top. */}
-      <HStack
-        hAlign="between"
-        vAlign="center"
-        paddingInline={2}
-        paddingBlockStart={3}
-        paddingBlockEnd={2}>
-        <View style={s.titleFrame} pointerEvents="none">
-          <Heading level={4} accessibilityLevel={1}>
-            {STRINGS.composerTitle}
-          </Heading>
+      {/* Each button sits in a library stack (which it follows) inside a slot of the shared measured width. */}
+      <View onLayout={measured('bar')} testID="social-composer-bar">
+        <HStack
+          vAlign="center"
+          paddingInline={2}
+          paddingBlockStart={3}
+          paddingBlockEnd={2}>
+          <View style={slotStyle} testID="social-composer-cancel-slot">
+            <HStack hAlign="start" vAlign="center">
+              <View onLayout={measured('cancel')}>
+                <HStack vAlign="center">
+                  <Button
+                    label={STRINGS.composerCancel}
+                    variant="ghost"
+                    onClick={() => navigation.goBack()}
+                    id="social-composer-cancel"
+                  />
+                </HStack>
+              </View>
+            </HStack>
+          </View>
+          <View
+            style={isBelow ? s.titleSpacer : s.titleInline}
+            testID="social-composer-title-inline">
+            {isBelow ? null : title}
+          </View>
+          <View style={slotStyle} testID="social-composer-post-slot">
+            <HStack hAlign="end" vAlign="center">
+              <View onLayout={measured('post')}>
+                <HStack vAlign="center">
+                  <Button
+                    label={STRINGS.composerPost}
+                    variant="primary"
+                    size="sm"
+                    isDisabled={!canPost}
+                    onClick={post}
+                    id="social-composer-post"
+                  />
+                </HStack>
+              </View>
+            </HStack>
+          </View>
+        </HStack>
+        <View
+          style={s.titleMeasure}
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          testID="social-composer-title-measure">
+          <View onLayout={measured('title')}>
+            <Heading level={4} maxLines={1}>
+              {STRINGS.composerTitle}
+            </Heading>
+          </View>
         </View>
-        <Button
-          label={STRINGS.composerCancel}
-          variant="ghost"
-          onClick={() => navigation.goBack()}
-          id="social-composer-cancel"
-        />
-        <Button
-          label={STRINGS.composerPost}
-          variant="primary"
-          size="sm"
-          isDisabled={!canPost}
-          onClick={post}
-          id="social-composer-post"
-        />
-      </HStack>
+      </View>
+      {isBelow ? (
+        <View style={s.titleBelow} testID="social-composer-title-below">
+          {title}
+        </View>
+      ) : null}
       <ScrollView
         nestedScrollEnabled
         contentContainerStyle={s.content}

@@ -371,7 +371,7 @@ function PersonHeader({
             <IconButton
               icon="moreVertical"
               label={STRINGS.moreOptions}
-              onClick={trigger.onClick}
+              {...trigger}
             />
           )}
         />
