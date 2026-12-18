@@ -1044,6 +1044,10 @@ jobs:
         if: (steps.scope.outputs.spec_only == 'true' || steps.scope.outputs.decided != 'true')
         run: node scripts/check-knowledge.mjs
 
+      - name: Validate contract blocks
+        if: (steps.scope.outputs.spec_only == 'true' || steps.scope.outputs.decided != 'true')
+        run: node scripts/check-contracts.mjs
+
       - name: Build docsite workspace dependencies
         if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         run: |
