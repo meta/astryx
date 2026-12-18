@@ -25,6 +25,7 @@ import {
   BUSY_PROOF_LOOKAROUND_MS,
   type BusyRun,
   BusyWindowTooLateError,
+  type CastFrame,
   castStoryboard,
   CONTROL_RGB,
   countBetween,
@@ -1151,6 +1152,29 @@ async function blockOnceShown(
   );
 }
 
+/**
+ * The cast frames a busy settle proof reads: those within
+ * `BUSY_PROOF_LOOKAROUND_MS` of the block, the last frame before them, and
+ * the cast's last frame, which shows where the settle ends. A loaded runner
+ * takes seconds to decode a whole cast, and the proof reads no other frame.
+ */
+function framesTheProofReads(
+  frames: ReadonlyArray<CastFrame>,
+  block: BlockedWindow,
+): CastFrame[] {
+  const from = block.from - BUSY_PROOF_LOOKAROUND_MS;
+  const to = block.to + BUSY_PROOF_LOOKAROUND_MS;
+  let first = 0;
+  frames.forEach((frame, i) => {
+    if (frame.t <= from) {
+      first = i;
+    }
+  });
+  return frames.filter(
+    (frame, i) => (i >= first && frame.t <= to) || i === frames.length - 1,
+  );
+}
+
 /** The slowed settles a pooled proof judged, and what it read off them. */
 interface PooledSettles {
   readonly proof: ReturnType<typeof pooledBusyProof>;
@@ -1264,9 +1288,11 @@ async function pooledSettleProof(
     });
     const castFrames = await cast.stop();
     // One decode of each frame finds the photo's marker and the control.
-    const [tracked, control] = await trackMarkers(page, castFrames, {
-      colors: [MARKER_RGB, CONTROL_RGB],
-    });
+    const [tracked, control] = await trackMarkers(
+      page,
+      framesTheProofReads(castFrames, block),
+      {colors: [MARKER_RGB, CONTROL_RGB]},
+    );
     runs.push({
       tracked,
       control,
