@@ -2932,4 +2932,60 @@ describe('ChatComposerInput external DOM mutations without input event', () => {
 
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('does not double-emit when observer runs before input (Chrome event order)', async () => {
+    const onChange = vi.fn();
+    render(
+      <ChatComposerInput
+        label="Chat input"
+        value=""
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+    const textbox = screen.getByRole('textbox', {name: 'Chat input'});
+
+    act(() => {
+      textbox.textContent = 'h';
+    });
+    await flushMicrotasks();
+
+    act(() => {
+      fireEvent.input(textbox);
+    });
+    await flushMicrotasks();
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('h');
+  });
+
+  it('emits onChange("") once on Enter submit in an uncontrolled composer', async () => {
+    const onChange = vi.fn();
+    const onSubmit = vi.fn();
+    render(
+      <ChatComposerInput
+        label="Chat input"
+        onChange={onChange}
+        onSubmit={onSubmit}
+        placeholder="Type a message"
+      />,
+    );
+    const textbox = screen.getByRole('textbox', {name: 'Chat input'});
+
+    act(() => {
+      textbox.textContent = 'hello';
+      fireEvent.input(textbox);
+    });
+    await flushMicrotasks();
+    onChange.mockClear();
+
+    act(() => {
+      fireEvent.keyDown(textbox, {key: 'Enter'});
+    });
+    await flushMicrotasks();
+
+    expect(onSubmit).toHaveBeenCalledWith('hello');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('');
+  });
 });

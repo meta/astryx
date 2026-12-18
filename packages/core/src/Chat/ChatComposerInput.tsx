@@ -371,6 +371,14 @@ function serialize(node: Node): string {
   return result;
 }
 
+function draftKey(editable: HTMLDivElement): string {
+  const hasTokens =
+    editable.querySelector(
+      '[data-astryx-token], [data-astryx-dictation-interim]',
+    ) != null;
+  return `${hasTokens ? '1' : '0'}:${serialize(editable)}`;
+}
+
 // =============================================================================
 // Component
 // =============================================================================
@@ -565,7 +573,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   // React attaches the same node with the same callback again on a Suspense
   // or Activity reveal and in a StrictMode replay. Nothing changed then. A
   // sync would write the old value over an uncommitted draft.
-  const lastDraftRef = useRef('');
+  const lastDraftRef = useRef('0:');
   const emitChangeRef = useRef<() => void>(() => {});
   const lastSyncRef = useRef<{
     editable: HTMLDivElement | null;
@@ -599,18 +607,18 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
               placeCaretAtEnd(editable);
             }
             setIsEmpty(controlledValue.length === 0);
-            lastDraftRef.current = serialize(editable);
+            lastDraftRef.current = draftKey(editable);
           } else {
             pendingEchoes.length = 0;
-            lastDraftRef.current = serialize(editable);
+            lastDraftRef.current = draftKey(editable);
           }
         } else if (isNewEditable) {
-          lastDraftRef.current = serialize(editable);
+          lastDraftRef.current = draftKey(editable);
         }
       }
 
       const unsubscribe = observeContent(editable, () => {
-        if (serialize(editable) !== lastDraftRef.current) {
+        if (draftKey(editable) !== lastDraftRef.current) {
           emitChangeRef.current();
         }
       });
@@ -630,13 +638,17 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
       return;
     }
     const text = serialize(editableRef.current);
-    lastDraftRef.current = text;
     // Browsers may leave a trailing <br> when all content is deleted,
     // which serializes to "\n". Treat whitespace-only as empty.
     const hasTokens =
       editableRef.current.querySelector(
         '[data-astryx-token], [data-astryx-dictation-interim]',
       ) != null;
+    const key = `${hasTokens ? '1' : '0'}:${text}`;
+    if (key === lastDraftRef.current) {
+      return;
+    }
+    lastDraftRef.current = key;
     const trimmedEmpty = text.trim().length === 0 && !hasTokens;
     const nextValue = trimmedEmpty ? '' : text;
     queueEcho(nextValue);
@@ -798,6 +810,9 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         triggerMenu.reset();
         onSubmit?.(text);
         restoreValueRef.current('');
+        if (editableRef.current) {
+          lastDraftRef.current = draftKey(editableRef.current);
+        }
         setIsEmpty(true);
         queueEcho('');
         onChange?.('');
