@@ -56,9 +56,11 @@ after code review: `pending`, never red, with `⏳ Waiting for human spec
 approval: …` naming who can approve. ENGOWNERS approve every record kind;
 design and theme records also accept DESIGNOWNERS. Approve with
 `/approve-spec <full-sha>` at the start of a comment (the trigger matches the
-raw body) or a non-author review; `/revoke-spec` withdraws. The gate's details
-give the command to copy and why an approval no longer counts; it posts no
-comments. `spec-owner-approval` records the spec decision the other writers read.
+raw body) or a non-author review. An ENGOWNER author may approve their own pull
+request with the command at its exact head, and that approval is complete
+(`architecture:knowledge-contracts` DEC-27). `/revoke-spec` withdraws. The
+gate's details give the command to copy and why an approval no longer counts;
+it posts no comments. `spec-owner-approval` records the spec decision the other writers read.
 
 The gate never re-decides a merged or closed head. A run that starts after the
 merge publishes nothing, and neither does a run yielding to a newer one.
