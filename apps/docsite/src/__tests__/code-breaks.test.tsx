@@ -4,8 +4,8 @@
  * @file Unit tests for the doc table code pieces.
  *
  * The expected pieces follow the doc table rule: code breaks only at a
- * space and after a hyphen, and a run of hyphens stays with the text after
- * it.
+ * space and after a hyphen that ends a word. A hyphen that starts a word
+ * stays with the text after it.
  *
  * Run: pnpm -F @astryxdesign/docsite test
  */
@@ -39,6 +39,19 @@ describe('breakPieces', () => {
       "colorVars['--color-",
       "text']",
     ]);
+  });
+
+  it('keeps a flag or token that starts with a hyphen whole', () => {
+    expect(breakPieces('npm install -D x')).toEqual([
+      'npm',
+      ' ',
+      'install',
+      ' ',
+      '-D',
+      ' ',
+      'x',
+    ]);
+    expect(breakPieces('--strict --next')).toEqual(['--strict', ' ', '--next']);
   });
 
   it('returns each space as a piece of its own', () => {

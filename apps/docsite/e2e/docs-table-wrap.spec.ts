@@ -22,7 +22,8 @@ const PAGES = [...FITTING_PAGES, '/docs/theme', '/docs/authoring'];
 /**
  * Every line break inside a word in a doc table body cell, as the nearby
  * text with a `|` at the break. Inside one code span, a line may break only
- * at a space or after a hyphen. In other text, a break inside a word falls
+ * at a space or after a hyphen. In code that a doc table renders in pieces,
+ * the hyphen must end a word, not start a flag such as "-D". In other text, a break inside a word falls
  * between two letters or digits, after an opening bracket, or before a
  * closing bracket, within one text node. A break where one element ends and
  * the next begins, such as between two code spans, is between words.
@@ -61,9 +62,15 @@ function midWordBreaks(page: Page) {
         }
         const left = text[i - 1];
         const right = text[i];
-        const inOneCode = codes[i] != null && codes[i] === codes[i - 1];
-        const splitsWord = inOneCode
-          ? !/\s/.test(left + right) && left !== '-'
+        const code =
+          codes[i] != null && codes[i] === codes[i - 1] ? codes[i] : null;
+        // Code that a doc table renders in pieces breaks only after a hyphen
+        // that ends a word. Other code may break after any hyphen.
+        const isPieced = code?.querySelector('span') != null;
+        const afterHyphen =
+          left === '-' && (!isPieced || /[^\s-]/.test(text[i - 2] ?? ' '));
+        const splitsWord = code
+          ? !/\s/.test(left + right) && !afterHyphen
           : !nodeStarts.has(i) &&
             !/\s/.test(left + right) &&
             ((/[\p{L}\p{N}_]/u.test(left) && /[\p{L}\p{N}_]/u.test(right)) ||
