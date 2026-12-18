@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **The tab bottom accessory grows to fit larger text, and the system accessory says when content does not fit.**
+  On drawn tabs and in `BottomAccessory`, the accessory's surface (iOS's glass capsule, Android's card) is now at least
+  its usual height (48 pt above the bar, 44 pt beside a minimized bar, 56 dp on Android) instead of exactly that height.
+  Content that needs more room, such as a status bar at the largest text sizes, makes the surface taller, and the tab
+  bar and the screens' bottom insets make room for it, so its words are no longer cut off. A taller iOS capsule keeps
+  the usual capsule's corner radius. At the default text size nothing changes. iOS's system tab accessory
+  (`render="system"`) keeps the height iOS gives it (48 pt at every text size; Android's system host gives 48 dp), so
+  `useDockedBar` takes a new `onOverflowChange(isOverflowing)` option: it is called with `true` when the bar's content
+  is taller than that accessory and with `false` once it fits again, so an app can show the content another way. No
+  app change is needed.
+
+- **Android: the tab bottom accessory's card sits the theme's `s4` space from the screen edges.** On drawn tabs the
+  card above the tab bar now keeps the theme's `s4` space (16 dp in most themes; 24 dp in Matcha and Y2K) from each
+  side of the screen, the same edge as the bar's floating action button and iOS's accessory line, instead of the
+  theme's `s3` space (12 dp in most themes). The card is narrower by twice the difference. No app change is needed.
+
 - **iOS: a reused scroll view that an update inserts on screen under an Astryx stack or tabs host measures where it is
   drawn.** When React Native reuses a scroll view that was removed while its screen was still on screen (under a
   navigation bar with automatic insets), the scroll position it draws could stay unknown to React Native until the

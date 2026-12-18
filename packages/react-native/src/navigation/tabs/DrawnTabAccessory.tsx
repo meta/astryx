@@ -8,12 +8,19 @@
  * frame (it lays out its own padding), and is told the placement the bar gives it (`useBottomAccessoryPlacement`).
  * `chromeHidden` (`bottomAccessoryChromeHidden`) draws the content alone, at the same size and place, with no surface.
  * The surface is a row on both platforms, and the router's docked bar (`useDockedBar`) fills its width.
+ * Those heights are minimums: content laid out taller (large text sizes) grows the surface to its own height (iOS: with
+ * the default capsule's corner radius), and the bar or the docked frame around it measures it into the screens' insets.
  */
 import React from 'react';
 import {CoreSizeScope} from '../../internal/mobileSizing';
 import {StyleSheet, View} from 'react-native';
 import {useBottomAccessoryPlacement} from '../../BottomAccessory/BottomAccessory';
-import {useBottomAccessoryStyles} from '../../BottomAccessory/BottomAccessory.styles';
+import {
+  ACCESSORY_EXPANDED_HEIGHT,
+  ACCESSORY_INLINE_HEIGHT,
+  useBottomAccessoryStyles,
+  useGrowingAccessoryCorner,
+} from '../../BottomAccessory/BottomAccessory.styles';
 import {DockedBarFillsSlotContext} from '../../BottomAccessory/internal/dockedBar';
 import {
   GlassSurface,
@@ -38,6 +45,11 @@ export function DrawnTabAccessory({
   const s = useBottomAccessoryStyles();
   const glass = useGlassPaint();
   const ios = isIOS();
+  const corner = useGrowingAccessoryCorner(
+    placement === 'inline'
+      ? ACCESSORY_INLINE_HEIGHT
+      : ACCESSORY_EXPANDED_HEIGHT,
+  );
   // What the bar holds keeps the theme's sizes and type without the platform layers (internal/mobileSizing).
   // The surface is a row. A row sizes a child from its content. The docked bar fills the surface, so its `flex: 1`
   // content gets width.
@@ -72,7 +84,8 @@ export function DrawnTabAccessory({
     <GlassSurface
       paintState={glass}
       isInteractive
-      cornerRadius="capsule"
+      cornerRadius={corner.cornerRadius}
+      onLayout={corner.onLayout}
       style={[s.root, frame, styles.edgeToEdge]}
       testID={DRAWN_TAB_ACCESSORY_ID}>
       {content}
