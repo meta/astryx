@@ -146,7 +146,7 @@ test('internalUses flags an @internal import, namespace read, JSX prop or option
   assert.equal(problems.length, 8, problems.join('\n'));
   assert.match(problems[0], /^src\/a\.ts:1: '@astryxdesign\/react-native' export resetForTesting is @internal \(lib\)/);
   assert.match(problems[2], /^src\/a\.ts:3: option bigTitle is @internal \(lib \(HeaderOwn\)\)/);
-  // Through a namespace import of the package, and as a JSX prop.
+  // Through a namespace import of the package (a read, a string index, a destructured key, a type), and as a JSX prop.
   const badTsx = [
     "import * as rootEntry from '@astryxdesign/react-native';",
     "import * as nav from '@astryxdesign/react-native/navigation';",
@@ -154,13 +154,19 @@ test('internalUses flags an @internal import, namespace read, JSX prop or option
     "const reset = nav['resetForTesting'];",
     'const screen = <Screen bigTitle title="x" />;',
     'const fine = rootEntry.Button;',
+    'const {resetForTesting: reset2, Button} = rootEntry;',
+    'type Reset = typeof rootEntry.resetForTesting;',
+    'type Own = nav.resetForTesting;',
     '',
   ].join('\n');
   const tsxProblems = internalUses('src/c.tsx', badTsx, api);
-  assert.equal(tsxProblems.length, 3, tsxProblems.join('\n'));
+  assert.equal(tsxProblems.length, 6, tsxProblems.join('\n'));
   assert.match(tsxProblems[0], /^src\/c\.tsx:3: '@astryxdesign\/react-native' export resetForTesting is @internal \(lib\)/);
   assert.match(tsxProblems[1], /^src\/c\.tsx:4: '@astryxdesign\/react-native\/navigation' export resetForTesting is @internal \(lib\)/);
   assert.match(tsxProblems[2], /^src\/c\.tsx:5: option bigTitle is @internal \(lib \(HeaderOwn\)\)/);
+  assert.match(tsxProblems[3], /^src\/c\.tsx:7: '@astryxdesign\/react-native' export resetForTesting is @internal \(lib\)/);
+  assert.match(tsxProblems[4], /^src\/c\.tsx:8: '@astryxdesign\/react-native' export resetForTesting is @internal \(lib\)/);
+  assert.match(tsxProblems[5], /^src\/c\.tsx:9: '@astryxdesign\/react-native\/navigation' export resetForTesting is @internal \(lib\)/);
   // A namespace of a local module is not the package's.
   assert.deepEqual(internalUses('src/d.ts', "import * as local from './local';\nlocal.resetForTesting();\n", api), []);
   const good = "import {Button} from '@astryxdesign/react-native';\nimport {resetForTesting} from './local';\nconst title = 'bigTitle';\nconst options = {title: 'x'};\n";

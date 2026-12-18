@@ -479,9 +479,9 @@ export function internalApi(roots = internalApiRoots()) {
 
 /**
  * Where a template file uses the library's @internal API (`api`: internalApi()): an import of an @internal name from the
- * package (any entry), a read of one through a namespace import of the package (`entry.name`, `entry['name']`), or an
- * @internal member named as a property (an object literal's key, a JSX prop, a type member, a property read, a
- * destructured key or a string index).
+ * package (any entry), a read of one through a namespace import of the package (`entry.name`, `entry['name']`,
+ * `const {name} = entry`, `entry.Name` or `typeof entry.name` in a type), or an @internal member named as a property
+ * (an object literal's key, a JSX prop, a type member, a property read, a destructured key or a string index).
  */
 export function internalUses(relative, text, api) {
   if (!/\.tsx?$/.test(relative)) return [];
@@ -525,7 +525,13 @@ export function internalUses(relative, text, api) {
     } else if (t.isElementAccessExpression(node)) {
       if (!namespaceExport(node.expression, node.argumentExpression)) member(node.argumentExpression);
     } else if (t.isBindingElement(node) && t.isObjectBindingPattern(node.parent)) {
-      member(node.propertyName ?? node.name);
+      // A key destructured from a namespace import (`const {name} = entry`) names an export; any other names a member.
+      const declaration = node.parent.parent;
+      const fromNamespace = t.isVariableDeclaration(declaration) && declaration.initializer !== undefined && namespaceExport(declaration.initializer, node.propertyName ?? node.name);
+      if (!fromNamespace) member(node.propertyName ?? node.name);
+    } else if (t.isQualifiedName(node)) {
+      // A type read through a namespace import (`entry.Name`, `typeof entry.name`).
+      namespaceExport(node.left, node.right);
     }
     t.forEachChild(node, visit);
   };
