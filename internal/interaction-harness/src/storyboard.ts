@@ -70,8 +70,9 @@ export class Storyboard {
   ) {}
 
   /**
-   * Photographs the clip now and records `data` with it. A capture that
-   * fails throws the engine's error.
+   * Photographs the clip now and records `data` with it. Before the first
+   * photograph, the page presents two frames. A capture that fails throws
+   * the engine's error.
    */
   async capture(
     label: string,
@@ -79,6 +80,14 @@ export class Storyboard {
     data: Readonly<Record<string, unknown>> = {},
   ): Promise<void> {
     const clip = await this.resolveClip();
+    if (this.frames.length === 0) {
+      // Chromium copies the photograph from the page's compositor surface.
+      // Right after a navigation, the GPU process can still be without that
+      // surface, and the copy then fails ("Unable to capture screenshot").
+      // The page runs a frame callback only when the GPU process sends it
+      // frames, so after two of them the surface exists.
+      await frames(this.page, 2);
+    }
     const png = await this.page.screenshot({
       clip,
       scale: 'css',
