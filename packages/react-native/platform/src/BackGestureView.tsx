@@ -21,7 +21,8 @@
  */
 import React from 'react';
 import type {View, ViewProps} from 'react-native';
-import {GestureOwnerView} from './GestureOwnerView';
+import {GestureOwnerViewContent} from './GestureOwnerView';
+import {reportUnknownProps} from './warnings';
 import type {BackGesture, GestureOwns} from './gestureOwner/types';
 
 export interface BackGestureViewProps extends ViewProps {
@@ -34,14 +35,16 @@ export interface BackGestureViewProps extends ViewProps {
 /** The view owns no drag itself: it only declares (the native owner recognizer stays off). */
 const OWNS_NOTHING: GestureOwns = Object.freeze({});
 
-export function BackGestureView({
-  backGesture = 'atLeadingEdge',
-  children,
-  ...props
-}: BackGestureViewProps): React.JSX.Element {
-  return (
-    <GestureOwnerView {...props} owns={OWNS_NOTHING} backGesture={backGesture}>
-      {children}
-    </GestureOwnerView>
-  );
+export function BackGestureView(
+  allProps: BackGestureViewProps,
+): React.JSX.Element {
+  // Checked under this view's name; the gesture owner view it renders skips the check.
+  reportUnknownProps('BackGestureView', allProps);
+  const {backGesture = 'atLeadingEdge', children, ...props} = allProps;
+  return GestureOwnerViewContent({
+    ...props,
+    owns: OWNS_NOTHING,
+    backGesture,
+    children,
+  });
 }

@@ -19,9 +19,6 @@
  * Nestable: a nested provider inherits every prop it does not set, so a screen can turn haptics off or switch the icon
  * source for its subtree. Without a provider: platform on, haptics on, theme icons, opaque surfaces, each control's own
  * presentation default.
- *
- * `capabilities` (the engine set of the first build) is accepted for one build: `null` means `isPlatformEnabled={false}`;
- * an object is ignored with one development warning (the library calls the platform's objects itself now).
  */
 import React from 'react';
 import {
@@ -36,6 +33,7 @@ import type {
   IconSourcePreference,
   SurfaceMaterial,
 } from './types';
+import {reportUnknownProps} from '../../../platform/src/warnings';
 
 export interface CapabilitiesState {
   /** `false`: every component takes its JavaScript fallback; the platform's objects are not called. */
@@ -96,15 +94,19 @@ export function resetCapabilitiesWarning(): void {
   warnedCapabilities = false;
 }
 
-export function AstryxCapabilitiesProvider({
-  isPlatformEnabled,
-  isHapticsEnabled,
-  iconSource,
-  surfaceMaterial,
-  nativePresentation,
-  onHaptic,
-  children,
-}: AstryxCapabilitiesProviderProps): React.JSX.Element {
+export function AstryxCapabilitiesProvider(
+  props: AstryxCapabilitiesProviderProps,
+): React.JSX.Element {
+  reportUnknownProps('AstryxCapabilitiesProvider', props);
+  const {
+    isPlatformEnabled,
+    isHapticsEnabled,
+    iconSource,
+    surfaceMaterial,
+    nativePresentation,
+    onHaptic,
+    children,
+  } = props;
   const parent = React.useContext(CapabilitiesContext);
   let hapticsEnabled = isHapticsEnabled;
   // A map literal is a new object each render; its content is what matters.

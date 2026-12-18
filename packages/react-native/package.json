@@ -221,8 +221,8 @@
     "typescript": "^6.0.3"
   },
   "scripts": {
-    "generate": "node scripts/generate-index.mjs && node scripts/generate-contracts.mjs && node scripts/generate-component-capabilities.mjs && node scripts/generate-public-exports.mjs",
-    "check:generated": "node scripts/generate-index.mjs --check && node scripts/generate-contracts.mjs --check && node --test scripts/contracts-normalize.test.mjs && node --test scripts/same-code.test.mjs && node --test scripts/native-seam.test.mjs && node --test scripts/generate-component-capabilities.test.mjs && node scripts/generate-component-capabilities.mjs --check && node scripts/generate-public-exports.mjs --check",
+    "generate": "node scripts/generate-index.mjs && node scripts/generate-contracts.mjs && node scripts/generate-known-props.mjs && node scripts/generate-component-capabilities.mjs && node scripts/generate-public-exports.mjs",
+    "check:generated": "node scripts/generate-index.mjs --check && node scripts/generate-contracts.mjs --check && node --test scripts/contracts-normalize.test.mjs && node --test scripts/same-code.test.mjs && node --test scripts/native-seam.test.mjs && node --test scripts/generate-component-capabilities.test.mjs && node scripts/generate-component-capabilities.mjs --check && node scripts/generate-public-exports.mjs --check && node scripts/generate-known-props.mjs --check",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.ios.json --noEmit && tsc -p tsconfig.android.json --noEmit",
     "lint": "eslint --no-eslintrc -c .eslintrc.cjs --ext .js,.mjs,.cjs,.ts,.tsx src test scripts babel jest.config.cjs",
     "format": "node scripts/format.mjs",

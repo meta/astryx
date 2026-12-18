@@ -17,6 +17,7 @@ import type {ColorValue, ViewProps} from 'react-native';
 import {useNativeAppearance, type ColorScheme} from '../appearance';
 import {AstryxPlatform} from '../platform';
 import {handles} from '../nativeHandles';
+import {reportUnknownProps} from '../warnings';
 
 export const MATERIAL_VIEW_NAME = 'AstryxMaterialView';
 
@@ -60,16 +61,18 @@ function supportsVariant(_variant: MaterialVariant): boolean {
  * render in a plain `View` with the same layout props — never dropped (the absent-view contract, src/result.ts); the
  * caller paints its own translucent fill there (`isMaterialViewAvailable()` says which).
  */
-export function MaterialView({
-  tint,
-  variant = 'glass',
-  intensity = 'regular',
-  colorScheme,
-  interactive,
-  cornerRadius,
-  children,
-  ...rest
-}: MaterialViewProps): React.JSX.Element {
+export function MaterialView(props: MaterialViewProps): React.JSX.Element {
+  reportUnknownProps('MaterialView', props);
+  const {
+    tint,
+    variant = 'glass',
+    intensity = 'regular',
+    colorScheme,
+    interactive,
+    cornerRadius,
+    children,
+    ...rest
+  } = props;
   const Host = handles().MaterialView;
   let scheme = colorScheme;
   // `colorScheme` (else the provider's scheme) as the wire carries it: '' is `system`.
