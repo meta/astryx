@@ -52,7 +52,7 @@ export function gated(condition, gate = PR_CI_GATE) {
 
 /**
  * The job's own condition, without the gate in front, nor the heavy-suite
- * deferral a heavy job adds after it (spec:AST-030 FR20).
+ * guard a heavy job adds after it (spec:AST-030 FR16).
  */
 export function ungated(condition) {
   let expression = condition.replace(/^\$\{\{\s*|\s*\}\}$/g, '');
@@ -74,16 +74,6 @@ export function ungated(condition) {
 }
 
 /**
- * A run that defers the heavy suites (spec:AST-030 FR20, DEC-32): a
- * pull-request run into `main`, from any author, in its first attempt (a push,
- * or the pull request opened, reopened or marked ready). A release merge-back
- * is never deferred. The `heavy-ci` job runs only then, and defers unless the
- * change is spec-only or Lab-only, or a release-critical label that someone
- * with write access applied last counts (DEC-30).
- * The heavy suites run when review passes (ci-review-pass.yml re-runs the
- * run in full) and in merge-guard's pre-merge re-run.
- */
-/**
  * The shared agent logins. The heavy-suite caps
  * (.github/actions/heavy-caps) list the same logins, and a test holds the two
  * lists equal.
@@ -97,7 +87,7 @@ export const HEAVY_CANDIDATE =
 /**
  * A review-pass run: a later attempt the workflow token started
  * (ci-review-pass.yml). `heavy-ci` runs for it only to apply the per-author
- * caps (.github/actions/heavy-caps); a later attempt never defers.
+ * caps (.github/actions/heavy-caps).
  */
 export const REVIEW_PASS_RUN =
   "(github.event_name == 'pull_request' && github.run_attempt != '1' && " +
@@ -113,15 +103,11 @@ export const HEAVY_HELD = "needs.heavy-ci.outputs.held == 'true'";
  */
 export const HEAVY_NOT_HELD = "needs.heavy-ci.outputs.held != 'true'";
 
-/** `heavy-ci` decided to defer this push's heavy suites. */
-export const HEAVY_DEFERRED = "needs.heavy-ci.outputs.deferred == 'true'";
-
 /**
- * A heavy job's condition after the gate. `heavy-ci` skips for every push it
- * does not decide, so the job runs then too (`!cancelled()`, not success()).
+ * A heavy job's condition after the gate. `heavy-ci` skips for every run it
+ * does not cap, so the job runs then too (`!cancelled()`, not success()).
  */
-export const HEAVY_RUNS =
-  "!cancelled() && needs.heavy-ci.outputs.deferred != 'true'";
+export const HEAVY_RUNS = '!cancelled()';
 
 /**
  * `!cancelled()` above also drops Actions' implicit success check, so a heavy
@@ -130,7 +116,3 @@ export const HEAVY_RUNS =
  * (spec:AST-030 FR16).
  */
 export const HEAVY_ADMITTED = "needs.admission.result == 'success'";
-
-/** What a deferred required check and the PR report say. */
-export const HEAVY_DEFERRED_MESSAGE =
-  'Heavy CI deferred: runs when review passes and before merge';
