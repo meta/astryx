@@ -21,12 +21,12 @@
 - **IconButton and Button menu triggers can say whether their menu is open.** IconButton and Button take the web's
   `aria-expanded` and `aria-haspopup`. DropdownMenu's custom trigger now hands the web's `onClick`, `aria-haspopup` and
   `aria-expanded` (plus DropdownMenu's own `isDisabled`), and a custom trigger spreads them onto its control, as on the
-  web, instead of reading `isExpanded`: `renderTrigger={props => <IconButton icon="more" label="More" {...props} />}`.
+  web, instead of reading `isExpanded`: `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}`.
   The trigger no longer hands `isExpanded`, `accessibilityState` or `accessibilityHint`. With `aria-expanded`,
   `accessibilityState.expanded` follows the state (TalkBack reads expanded or collapsed; on iOS VoiceOver also hears
-  "collapsed" while closed, which React Native's view does not say), and a Button with it draws the Astryx button even
-  with `presentation="native"` (the OS button carries no expanded state). `aria-haspopup="menu"` gives the hint "Menu"
-  unless the button has its own hint; `"dialog"` gives none. The trigger hands `"menu"` for an anchored or system menu
+  "collapsed" while closed, which React Native's view does not say), and a Button with it (or with `aria-haspopup`) draws the
+  Astryx button even with `presentation="native"` (the OS button carries no expanded state or popup hint). `aria-haspopup="menu"` gives the hint "Menu"
+  unless the button has its own hint ("Menu" comes before a tooltip's words); `"dialog"` gives none. The trigger hands `"menu"` for an anchored or system menu
   and `"dialog"` for a menu that opens as a dialog: a bottom sheet, or a drawn menu whose header or footer renders
   something. `aria-controls` is web-only. MoreMenu's and DropdownMenu's own trigger say the state and follow the same
   hint rule (before, only the title look gave the menu word). Gaps: a trigger says the state only when its caller

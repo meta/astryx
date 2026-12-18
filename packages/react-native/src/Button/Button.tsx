@@ -113,12 +113,13 @@ function ButtonBody({
     },
   );
   // A toggle draws the Astryx button (the OS button has no pressed state), and so do glass (the OS button has none) and
-  // a menu's trigger (the OS button carries no expanded state).
+  // a menu's trigger (the OS button carries no expanded state or popup hint).
   if (
     resolvedPresentation === 'native' &&
     Native !== null &&
     isPressed === undefined &&
     ariaExpanded === undefined &&
+    ariaHasPopup === undefined &&
     glass === undefined
   ) {
     return (

@@ -238,11 +238,11 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
   });
   // Inside a catalog Tooltip the wrapper's words are the hint (unless the button has its own tooltip).
   const wrappedHint = useWrappedTooltipHint();
-  // React Native has no aria-haspopup, so a menu trigger's hint names what opens when nothing else gives one.
+  // React Native has no aria-haspopup, so a menu trigger's hint names what opens, ahead of its tooltip's words.
   const hint =
     ownHint ??
-    pressHint(tooltipTrigger.accessibilityHint, wrappedHint, label) ??
-    (popup === 'menu' ? strings.menu : undefined);
+    (popup === 'menu' ? strings.menu : undefined) ??
+    pressHint(tooltipTrigger.accessibilityHint, wrappedHint, label);
   useAnnounceOnChange(isLoading ? strings.loading : undefined);
   const [isFocused, setFocused] = React.useState(false);
   // Theme component overrides (DECISIONS I13): after the component's own styles, before the caller's. An icon-only square keeps

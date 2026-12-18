@@ -450,6 +450,25 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
     expect(spoken(control(tree.root, 'Own')).hint).toBe('Opens sharing');
   });
 
+  it('a trigger with a tooltip says the menu word, as before (its own hint still wins)', () => {
+    const tree = mount(
+      <DropdownMenu
+        id="tip"
+        presentation="popover"
+        items={ITEMS}
+        renderTrigger={t => (
+          <IconButton
+            label="More"
+            icon="moreHorizontal"
+            tooltip="More options"
+            {...t}
+          />
+        )}
+      />,
+    );
+    expect(spoken(control(tree.root, 'More')).hint).toBe('Menu');
+  });
+
   it('a toggle with a state keeps its pressed words and adds the closed state on iOS', () => {
     const tree = mount(
       <>

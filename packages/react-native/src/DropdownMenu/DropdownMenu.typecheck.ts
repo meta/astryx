@@ -3,9 +3,20 @@
 // Type-level assertions for DropdownMenu (rn-library.md section 4). No runtime.
 import React from 'react';
 import type {DropdownMenuProps} from './DropdownMenu';
+import {IconButton} from '../IconButton/IconButton';
 
 export const accepted: DropdownMenuProps[] = [
   {items: []},
+  // The web's spread, as the docs show it.
+  {
+    items: [],
+    renderTrigger: props =>
+      React.createElement(IconButton, {
+        icon: 'moreHorizontal',
+        label: 'More',
+        ...props,
+      }),
+  },
   {
     button: {
       label: 'Actions',

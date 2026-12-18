@@ -86,6 +86,26 @@ const button = (props: Partial<ButtonProps> = {}) => (
 );
 
 describe('Button native presentation', () => {
+  it('a native Button with aria-haspopup alone draws the Astryx button and says the menu word', () => {
+    const tree = mount(
+      <Button
+        id="share"
+        label="Share"
+        presentation="native"
+        aria-haspopup="menu"
+        onClick={() => {}}
+      />,
+    );
+    expect(nativeHosts(tree)).toHaveLength(0);
+    const node = tree.root.findAll(
+      n =>
+        typeof n.type === 'string' &&
+        n.props.testID === 'share' &&
+        n.props.accessibilityRole === 'button',
+    )[0]!;
+    expect(node.props.accessibilityHint).toBe('Menu');
+  });
+
   it('a menu trigger given aria-expanded draws the Astryx button, which says the state', () => {
     const tree = mount(
       <DropdownMenu

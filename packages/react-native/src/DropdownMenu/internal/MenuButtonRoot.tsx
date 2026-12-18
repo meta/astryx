@@ -67,7 +67,7 @@ export interface MenuButtonRootProps {
   header?: React.ReactNode;
   footer?: React.ReactNode;
   onClick?: (() => void) | undefined;
-  /** DropdownMenu `renderTrigger`: a caller-drawn control instead of MenuTrigger (it takes onClick and isExpanded). */
+  /** DropdownMenu `renderTrigger`: a caller-drawn control instead of MenuTrigger (it takes the trigger props: onClick, aria-haspopup, aria-expanded, isDisabled). */
   renderTrigger?: DropdownMenuTriggerRenderer | undefined;
   base: RNBaseProps;
   children: React.ReactNode;
