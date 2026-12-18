@@ -101,6 +101,131 @@ BaseTypeahead and TypeaheadItem keep their own records. `menu`, `handleRef`
 (`open()` and `close()`) and `onOpenChange` are BaseTypeahead's
 (`component:BaseTypeahead` FR13–FR16), forwarded unchanged.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Typeahead
+cites: [FR7, AR1, FR11, FR8, FR12, ORD1, AR2]
+outcome:
+  role: list-box
+  name: visible-label
+  reachable: when-enabled
+  sequential: choices
+  states: [expanded, disabled, busy, required, invalid]
+parts:
+  field: {}
+  input: {}
+  token: {}
+  clear: {filled_by: hasClear}
+  typeahead-popup: {}
+  option: {}
+  empty: {}
+props:
+  label: {type: text, required: true, doc: Accessible name of the combobox.}
+  searchSource:
+    type: runtime(SearchSource<T>)
+    class: web
+    required: true
+    doc: Where results come from.
+  value: {type: host-data, doc: The selected item (controlled).}
+  onChange: {type: callback(host-data), doc: Called when the selection changes.}
+  placeholder: {type: text, doc: Input placeholder text.}
+  hasEntriesOnFocus:
+    type: boolean
+    default: false
+    doc: Show bootstrap results on focus before typing.
+  hasClear:
+    type: boolean
+    default: true
+    doc: 'Show clear button to deselect the current value. It also sets what Backspace or Delete does on the selected token: clear the value when true, start editing when false.'
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  maxMenuItems:
+    type: integer
+    default: 10
+    doc: Maximum number of dropdown items to display.
+  minQueryLength:
+    type: integer
+    default: 1
+    doc: Minimum query length before the search source is queried. Below it no search runs and the menu stays closed.
+  statusVariant:
+    type: enum[attached,detached,tooltip]
+    default: attached
+    doc: How the status message is placed relative to the input. attached overlaps directly below the input (bordered treatment); detached floats below as a separate element with spacing; tooltip reveals the message in an info-tip button.
+  renderItem:
+    type: function(host-data->content)
+    doc: Custom render function for dropdown items. Default renders TypeaheadItem.
+  labelTooltip: {type: text, doc: Tooltip text shown on the label.}
+  emptySearchText:
+    type: content
+    doc: Content shown when the query matched nothing. Takes a ReactNode, so the dead end can carry a link or a create row. Announced in a polite live region as the text it renders, read from the DOM; aria-hidden parts stay out of both, and content that renders no text announces nothing. null counts as not given, like undefined, and falls through to the default; pass an empty string to render nothing.
+  hasAutoFocus: {type: boolean, default: false, doc: Auto-focus the input on mount.}
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: Control size; inherits the nearest size, else md.
+  debounceMs:
+    type: number
+    default: 150
+    doc: Debounce delay in ms before triggering search. Set to 0 for synchronous sources, and for a source that shows local matches through `context.update` and delays its own server request.
+  onChangeQuery:
+    type: callback(string)
+    doc: Callback fired when the search query text changes.
+  startIcon:
+    type: icon
+    doc: Icon displayed at the start of the input; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
+  onOpenChange:
+    type: callback(boolean)
+    doc: The layer asks to open or close; the owner decides (overlay-dismissal FR7).
+  _use: field
+offers:
+  text-entry:
+    - physical-keys
+    - scan-keyboard
+    - touch-keyboard
+    - dictation
+    - character-wheel
+    - handwriting
+    - grid-keyboard
+    - handoff
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+  presentation: [anchored-popover, bottom-sheet, lens-card, full-screen-focus, spoken]
+  dismissal: [back-input, outside-press, close-control]
+  focus-scope: [menu-scope, focus-region, conversation-turn]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  listbox:
+    part: typeahead-popup
+    bind: {onChange: prop.onChange, open: view.open}
+  token-edit:
+    part: token
+    bind:
+      hasValue: prop.value
+      clearable: prop.hasClear
+      disabled: prop.isDisabled
+  reason-tip:
+    part: field
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+```
+
+### Token edit module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: token-edit
+doc: A selected value shows as a Token; pressing it edits; Escape and blur restore it.
+ports:
+  hasValue: {type: boolean, doc: The hasValue the component binds.}
+  clearable: {type: boolean, doc: The clearable the component binds.}
+  disabled: {type: boolean, doc: The disabled the component binds.}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Basis                                                                     |

@@ -107,6 +107,129 @@ Consumer migration instructions belong in consumer docs and release notes.
 | visibility control      | trigger actions; content `close`; imperative `open`/`close`/`toggle`; observation callback | Keeps one component-owned visibility state and reports every transition                               | all paths                                                                                                                                                                                                                                        | closed                                                   | `component:ComplexSelector`  | stable    | disabled guards opening; closing an already closed popup is a no-op                                                          |
 | caller DOM/style inputs | inherited BaseProps supplied or omitted; `container*` and `control*` part styles           | DOM, data, ARIA, and event inputs accepted by ComplexSelector, plus named part styling                | BaseProps reach the primary semantic control on both paths; part styles apply on the built-in path                                                                                                                                               | omitted                                                  | `family:input-fields`        | stable    | root `xstyle`/`className`/`style` are a type error; part styles under `renderTrigger` have no effect and warn in development |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ComplexSelector
+cites:
+  - FR1
+  - FR13
+  - AR4
+  - AR5
+  - AV1
+  - AV2
+  - AV3
+  - FR4
+  - ORD2
+  - ORD6
+  - PR1
+  - PR2
+  - FR5
+  - FR7
+  - FR6
+  - ORD4
+outcome:
+  role: list-box
+  name: visible-label
+  reachable: when-enabled
+  sequential: choices
+  states: [expanded, disabled, required, invalid]
+parts:
+  root: {}
+  field: {}
+  trigger: {}
+  icon-rendered start icon: {}
+  caller-rendered start content: {}
+  indicator icon: {}
+  popup: {}
+props:
+  label:
+    type: string
+    required: true
+    doc: Label text for accessibility and the field label.
+  value:
+    type: runtime(Value)
+    class: web
+    required: true
+    doc: Current controlled value.
+  onChange:
+    type: 'runtime((value: Value) => void)'
+    class: web
+    doc: Called when custom content commits a new value.
+  changeAction:
+    type: 'runtime((value: Value) => void | Promise<void>)'
+    class: web
+    doc: Async action after onChange.
+  children:
+    type: 'runtime(( value: Value, onChange: (value: Value) => void, close: () => void, state: ComplexSelectorRenderState, ) => ReactNode)'
+    class: web
+    required: true
+    doc: Custom dialog content.
+  triggerLabel: {type: content, doc: Label/content shown in the closed trigger.}
+  placeholder:
+    type: content
+    default: Select...
+    doc: Placeholder shown when triggerLabel is omitted.
+  labelTooltip: {type: string, doc: Tooltip text displayed next to the label.}
+  isDisabled: {type: boolean, doc: Disables the selector.}
+  isLoading: {type: boolean, doc: Shows loading state on the trigger.}
+  statusVariant:
+    type: runtime(FieldStatusPlacement)
+    class: web
+    default: '''attached'' for input selectors; ''detached'' for secondary and ghost selectors'
+    doc: How the status message is placed relative to the input.
+  size:
+    type: named(ComplexSelectorSize:enum[sm,md,lg])
+    default: md
+    doc: 'Exact trigger height: sm 28px, md 32px, or lg 36px.'
+  variant:
+    type: named(ComplexSelectorVariant:enum[input,secondary,ghost])
+    default: input
+    doc: Visual trigger style.
+  startIcon:
+    type: icon
+    doc: Icon displayed at the start of the trigger; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
+  placement:
+    type: named(LayerPlacement:enum[above,below,start,end])
+    default: below
+    doc: Popup placement.
+  alignment:
+    type: named(LayerAlignment:enum[start,center,end])
+    default: start
+    doc: Popup alignment along the placement axis.
+  renderTrigger:
+    type: 'runtime((props: ComplexSelectorRenderTriggerProps) => ReactNode)'
+    class: web
+    doc: Render the control the popup hangs off — a glyph in a list row, a chip, an icon button — instead of the selector's own field and button.
+  onOpenChange:
+    type: callback(boolean)
+    doc: Called whenever the surface opens or closes, however it happened — trigger, keyboard, light dismiss, Escape, close(), or the imperative handle.
+  contentXstyle:
+    type: runtime(StyleXStyles)
+    class: web
+    doc: StyleX styles for the popup content container.
+  onClick: {type: callback( preventable), doc: Click handler on the trigger.}
+  onKeyDown:
+    type: runtime(React.KeyboardEventHandler<HTMLElement>)
+    class: web
+    doc: Key handler on the trigger.
+  _use: field
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  listbox:
+    part: popup
+    bind: {}
+  async-action:
+    part: trigger
+    bind: {}
+  reason-tip:
+    part: root
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Basis                                                                                   |
