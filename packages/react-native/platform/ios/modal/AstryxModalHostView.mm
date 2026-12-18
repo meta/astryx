@@ -9,7 +9,7 @@
 // content then renders at the first sheet's place and reads its providers. Presenting from the top (AstryxTopPresenter:
 // the page's controller, then each controller it presents, skipping one being dismissed) makes sibling windows legal: each
 // sheet keeps its own window at its own place in the tree. The walk starts at the page's own controller, so it never
-// leaves a Preview container (a project's windows present inside it).
+// leaves an embedder's container (a project's windows present inside it).
 //
 // Everything else is React Native's: this class overrides only the two methods RCTModalHostViewComponentView documents
 // for subclasses (present/dismiss), and its shadow node reuses React Native's C++ props, event emitter and state types

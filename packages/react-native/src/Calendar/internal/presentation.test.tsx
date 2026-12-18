@@ -761,6 +761,33 @@ describe('host props (core names and ISO values kept)', () => {
     });
   });
 
+  it('iOS: a dark-page theme in light appearance tells the picker its chrome appearance (dark); Android: the mode', () => {
+    hosting(true);
+    const schemeIn = (theme: 'gothic' | 'neutral', mode: 'light' | 'dark') =>
+      hostProps(
+        pickers(
+          renderWithTheme(
+            <DateInput
+              label="Due"
+              value=""
+              onChange={noop}
+              presentation="adaptive-native"
+            />,
+            {theme, mode},
+          ).root,
+        )[0]!,
+      ).colorScheme;
+    withOS('ios', () => {
+      expect(schemeIn('gothic', 'light')).toBe('dark');
+      expect(schemeIn('gothic', 'dark')).toBe('dark');
+      expect(schemeIn('neutral', 'light')).toBe('light');
+      expect(schemeIn('neutral', 'dark')).toBe('dark');
+    });
+    withOS('android', () => {
+      expect(schemeIn('gothic', 'light')).toBe('light');
+    });
+  });
+
   it('TimeInput: mode time, minuteInterval from increment, hourCycle from hourFormat', () => {
     withOS('ios', () => {
       const [picker] = pickers(

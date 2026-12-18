@@ -75,6 +75,7 @@ import type {
 } from '../specs/media/NativeAstryxAudio';
 import {missingReason} from '../capabilityLink';
 import {hasContractFeature} from '../revisionEpoch';
+import {reportUnknownProps} from '../warnings';
 
 const STATUSES: ReadonlySet<string> = new Set<MediaStatus>([
   'idle',
@@ -192,7 +193,7 @@ let routed: Spec | null = null;
 let nextId = 0;
 /**
  * Player ids are unique per process, not per runtime: the native side keeps one table of players for the whole app, and
- * a Preview project's runtime and the app's own both open players. A per-module-load random prefix keeps a project's
+ * a namespaced runtime and the app's own both open players. A per-module-load random prefix keeps a project's
  * `audio-…-1` from driving the app's (a per-namespace native table is the longer-term fix).
  */
 const RUNTIME_PREFIX = Math.random().toString(36).slice(2, 8);
@@ -306,6 +307,10 @@ export function openAudio(
   onState?: (state: MediaState) => void,
   audio: Spec | null = module(),
 ): OpenAudioResult {
+  // Before any early answer, so an unknown option reports without the module too.
+  if (__DEV__) {
+    reportUnknownProps('AstryxAudio.open', options);
+  }
   if (!audio || !isAudioAvailable(audio)) {
     return fail(missingReason('media'));
   }

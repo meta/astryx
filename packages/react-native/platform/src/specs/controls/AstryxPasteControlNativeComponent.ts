@@ -20,7 +20,7 @@
  * - `enabled`: false hides the system control's tap (UIKit's disabled look); no paste is delivered.
  * - Accessibility: the UIPasteControl is the element and its spoken name is the system's ("Paste", so a VoiceOver user
  *   knows what the tap grants; no label override); `axHint` sets its hint. The host view is not an element.
- * - Preview boundary: the view is not served to Preview projects (the library renders its clipboard-reading fallback
+ * - Project boundary: the view is not served to namespaced runtimes (the library renders its clipboard-reading fallback
  *   there, which asks for `clipboard-read` consent); inside a project's window it would deliver nothing (fail-closed).
  * - Image files: `astryx-paste/` under the temporary folder is emptied on the first image paste of each launch, so a
  *   file stays valid until the app's next launch; an app copies what it keeps.

@@ -15,7 +15,7 @@ import {
   Text,
   useHaptics,
 } from '@astryxdesign/react-native';
-import {SearchInput} from '../../../../sdk-transition/root';
+import {SearchInput} from '@astryxdesign/react-native';
 import {formatMessage} from '@astryxdesign/react-native/i18n';
 import {useCopy} from '@astryxdesign/react-native';
 import {createStyles} from '@astryxdesign/react-native/styles';

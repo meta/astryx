@@ -133,6 +133,7 @@ function harness(
           return {data: files};
         },
         listReviews: methods.listReviews,
+        dismissReview: async input => calls.push({type: 'dismiss', input}),
       },
       repos: {
         getCommit: async () => ({
@@ -612,6 +613,70 @@ describe('review-clear review-app approval for write-access authors', () => {
     expect(statusesOf(h.calls)).toEqual([
       expect.objectContaining({state: 'pending'}),
     ]);
+  });
+});
+
+describe("review-clear dismisses the review app's requests for changes after an engineering owner's exact-head approval", () => {
+  const LATER = '2026-11-20T12:00:00Z';
+  const dismissals = calls => calls.filter(call => call?.type === 'dismiss');
+
+  it("dismisses the app's requests for changes, and clears the gate on the owner's approval", async () => {
+    const h = harness(
+      [
+        {id: 41, ...appReview('CHANGES_REQUESTED', head1)},
+        {id: 42, ...appReview('CHANGES_REQUESTED')},
+        {id: 43, ...review('APPROVED'), submitted_at: LATER},
+      ],
+      {reviewApp: APP},
+    );
+
+    await run(h);
+
+    expect(dismissals(h.calls).map(call => call.input)).toEqual(
+      [41, 42].map(review_id => ({
+        owner: 'meta',
+        repo: 'astryx',
+        pull_number: 17,
+        review_id,
+        message: 'Dismissed: an engineering owner approved this version.',
+      })),
+    );
+    expect(h.calls).toContainEqual({
+      type: 'status',
+      input: expect.objectContaining({
+        context: 'review-required',
+        state: 'success',
+      }),
+    });
+  });
+
+  it("dismisses nothing while the owner's newer request for changes stands", async () => {
+    const h = harness(
+      [
+        {id: 41, ...appReview('CHANGES_REQUESTED')},
+        {id: 43, ...review('APPROVED')},
+        {id: 44, ...review('CHANGES_REQUESTED'), submitted_at: LATER},
+      ],
+      {reviewApp: APP},
+    );
+
+    await run(h);
+
+    expect(dismissals(h.calls)).toEqual([]);
+  });
+
+  it('dismisses nothing once the head moves', async () => {
+    const h = harness(
+      [
+        {id: 41, ...appReview('CHANGES_REQUESTED')},
+        {id: 43, ...review('APPROVED'), submitted_at: LATER},
+      ],
+      {reviewApp: APP, moveAfterFirstRead: true},
+    );
+
+    await run(h);
+
+    expect(dismissals(h.calls)).toEqual([]);
   });
 });
 

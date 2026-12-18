@@ -222,6 +222,7 @@ import {
 } from '../internal/sheetTitle';
 import {OverMaterialContext} from '../internal/overMaterial';
 import {SheetFooterRow} from './internal/footerRow';
+import {reportUnknownProps} from '../../platform/src/warnings';
 
 /** The sheet's body drag directions. */
 const SHEET_BODY_OWNS = Object.freeze({up: true, down: true});
@@ -272,6 +273,9 @@ export function BottomSheetBody({
   ...props
 }: BottomSheetBodyProps & DrawnSheetInternals): React.JSX.Element | null {
   useInspectable('BottomSheet', props);
+  if (__DEV__) {
+    reportUnknownProps('BottomSheet', props);
+  }
   const host = usePresentationHost();
   const chosen = selectPresentation(presentation, 'sheet', host);
   if (

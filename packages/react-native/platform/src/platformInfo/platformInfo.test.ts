@@ -36,7 +36,7 @@ test('get() reads the info once and keeps it; supports() reads a feature (null w
   const getInfo = jest.fn(async () => ({
     status: 'ok',
     platform: 'android',
-    namespace: 'preview-0123456789abcdef',
+    namespace: 'ns-0123456789abcdef',
     components: [{name: 'AstryxWebView', revision: 4}],
     features: [
       {
@@ -68,7 +68,7 @@ test('get() reads the info once and keeps it; supports() reads a feature (null w
     ok: true,
     info: {
       platform: 'android',
-      namespace: 'preview-0123456789abcdef',
+      namespace: 'ns-0123456789abcdef',
       components: {AstryxWebView: 4},
     },
   });
@@ -203,7 +203,7 @@ test('get() keeps the namespace the binary names: an empty one stays empty (neve
   });
 });
 
-test('launch (version 5) is the process start the binary reports; null on an older binary, in a Preview project, or when unknown', () => {
+test('launch (version 5) is the process start the binary reports; null on an older binary, in a namespaced runtime, or when unknown', () => {
   setPlatformInfoModuleForTesting({
     getConstants: () => ({
       version: 5,
@@ -226,7 +226,7 @@ test('launch (version 5) is the process start the binary reports; null on an old
     processStartedAt: 1_794_466_760_123,
     isPrewarmed: false,
   });
-  // A revision-4 binary, a Preview project's runtime (no `launch`), a start the kernel did not give (0), constants that throw.
+  // A revision-4 binary, a namespaced runtime (no `launch`), a start the kernel did not give (0), constants that throw.
   setPlatformInfoModuleForTesting({
     getConstants: () => ({
       version: 4,

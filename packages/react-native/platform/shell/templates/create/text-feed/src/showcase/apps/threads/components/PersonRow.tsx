@@ -14,6 +14,7 @@ import type {Person} from '../data';
 import {useTextFeedNav} from '../routes';
 import {useTextFeedStore} from '../store';
 import {STRINGS} from '../strings';
+import {FULL_WIDTH_ROW} from '../../../shared/rows';
 
 export function PersonRow({
   who,
@@ -28,6 +29,7 @@ export function PersonRow({
   const avatar = <Avatar name={who.name} size="md" tooltip={false} />;
   return (
     <Item
+      {...FULL_WIDTH_ROW}
       id={testID}
       label={who.name}
       description={formatMessage(STRINGS.personLine, {

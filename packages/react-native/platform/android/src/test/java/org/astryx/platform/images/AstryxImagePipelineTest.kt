@@ -17,10 +17,4 @@ class AstryxImagePipelineTest {
     assertFalse(AstryxImagePipeline.setsUp { key -> if (key == AstryxImagePipeline.META_DATA) " Disabled " else null })
   }
 
-  @Test
-  fun theKeyBeforeTheMoveOptsOutForOneMinor() {
-    assertEquals("org.astryx.platform.preview.imagePipeline", AstryxImagePipeline.previousMetaData)
-    assertFalse(AstryxImagePipeline.setsUp { key -> if (key == AstryxImagePipeline.previousMetaData) "disabled" else null })
-    assertTrue(AstryxImagePipeline.setsUp { key -> if (key == AstryxImagePipeline.previousMetaData) "on" else null })
-  }
 }

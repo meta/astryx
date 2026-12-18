@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The component's contract: core's documentation (packages/core/src/IconButton/IconButton.doc.mjs) with this library's additions (./IconButton.additions.ts).
-// upstream commit 01b75141fcfb7a0e3c8dfa4dcc8c66b5eba38746 (core 0.7.17)
+// Written against core 0.7.17.
 // web-only, not offered here:
 //   clickAction (callback returns a value; only void callbacks are portable today)
 //   type (HTML form submission type)
@@ -12,6 +12,8 @@
 //   target (HTML link target)
 //   rel (HTML link relationship)
 // diverges from upstream:
+//   aria-expanded (core's own attribute name: the web IconButton takes aria-expanded as a standard HTML attribute (DropdownMenu's renderTrigger hands it), and core's doc does not list attributes. React Native takes aria-expanded as a boolean and aria-haspopup as 'menu' or 'dialog' (the web also takes true and false, as booleans or strings, and listbox, tree and grid, which no React Native control here opens))
+//   aria-haspopup (core's own attribute name: the web IconButton takes aria-haspopup as a standard HTML attribute (DropdownMenu's renderTrigger hands it), and core's doc does not list attributes. React Native takes aria-expanded as a boolean and aria-haspopup as 'menu' or 'dialog' (the web also takes true and false, as booleans or strings, and listbox, tree and grid, which no React Native control here opens))
 //   onPress (React Native's name for core's onClick, a full equivalent; when both are given onPress runs)
 //   icon (icon slot declared ahead of upstream, DECISIONS A1; it also takes a React element (core types it ReactNode: an Astryx Icon element or an SVG component))
 //   size (library value `xl`: core's sizes stop at lg (an element-size square with a md glyph); media transport rows need a larger square and glyph)
@@ -28,7 +30,7 @@
 // library values added after core’s:
 //   size (xl)
 // icon slots that also take a React element (core's slot is ReactNode): icon, pressedIcon
-// library additions (core does not document them; offered on iOS and Android): onPress, accessibilityLabel, accessibilityHint, isPressed, onPressedChange, pressedIcon, count, countLabel, surface, isCountVisible, hint
+// library additions (core does not document them; offered on iOS and Android): aria-expanded, aria-haspopup, onPress, accessibilityLabel, accessibilityHint, isPressed, onPressedChange, pressedIcon, count, countLabel, surface, isCountVisible, hint
 // type overrides: none
 // checkContract warnings: none
 // forwarded handle: none
@@ -63,6 +65,10 @@ export interface IconButtonCoreProps extends AstryxSharedBaseProps {
   width?: 'content' | 'fill';
   /** When provided, renders the button as a link element (<a> or custom link component). A disabled IconButton still renders a <button>. */
   href?: string;
+  /** The web's aria-expanded: whether the menu or popover this button opens is showing. Screen readers hear expanded or collapsed (on iOS the button also says collapsed while closed, which React Native's view does not say). DropdownMenu's renderTrigger hands it, so `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}` says the menu's state; for a menu or popover the app opens itself, pass its open state. Leave it undefined for an ordinary button. Inside an AppHeader, the header decides how the button is drawn and what it says. */
+  'aria-expanded'?: boolean;
+  /** The web's aria-haspopup: what pressing opens. 'menu' gives the hint "Menu" (React Native has no popup attribute, so the hint says it) unless the button has its own hint (the menu word comes before a tooltip's words); 'dialog' gives none. DropdownMenu's renderTrigger hands it. Inside an AppHeader, the header decides how the button is drawn and what it says. */
+  'aria-haspopup'?: 'menu' | 'dialog';
   /** Called on a press: React Native's name for `onClick`, which it equals (use either). When both are given, `onPress` runs and `onClick` does not. */
   onPress?: () => void;
   /** The spoken name, in place of the label (React Native's accessibilityLabel): VoiceOver and TalkBack read it instead. Use it to tell apart buttons with the same visible words (two Approve buttons: "Approve Ana's request"). Voice Control users say the words they see, so keep the visible label in it, at its start (WCAG 2.5.3, Label in Name); a development warning names one that leaves them out. */
@@ -118,6 +124,12 @@ export const ICON_BUTTON_CONTRACT: ContractData = {
     isInterruptible: {kind: 'boolean', required: false, default: false},
     width: {kind: 'enum', required: false, values: ['content', 'fill']},
     href: {kind: 'string', required: false},
+    'aria-expanded': {kind: 'boolean', required: false},
+    'aria-haspopup': {
+      kind: 'enum',
+      required: false,
+      values: ['menu', 'dialog'],
+    },
     onPress: {kind: 'fn', required: false},
     accessibilityLabel: {kind: 'string', required: false},
     accessibilityHint: {kind: 'string', required: false},
@@ -147,6 +159,8 @@ export const ICON_BUTTON_CONTRACT: ContractData = {
     'rel',
   ],
   divergesFromUpstream: [
+    'aria-expanded',
+    'aria-haspopup',
     'onPress',
     'icon',
     'size',

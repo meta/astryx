@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The component's contract: core's documentation (packages/core/src/Item/Item.doc.mjs) with this library's additions (./Item.additions.ts).
-// upstream commit 01b75141fcfb7a0e3c8dfa4dcc8c66b5eba38746 (core 0.7.17)
+// Written against core 0.7.17.
 // web-only, not offered here:
 //   as (web element choice)
 //   interactiveRef (web element reference)
@@ -93,7 +93,7 @@ export interface ItemCoreProps extends AstryxSharedBaseProps {
   onLongPress?: () => void;
   /** Spoken-only state read after the row's name, never drawn (for example "Now playing" beside a playing-bars glyph): the element's accessibility value on a pressable row, otherwise hidden words after the text. */
   stateLabel?: string;
-  /** When the back gesture may begin on a drag that starts on a row with swipe actions. Unset: the row keeps the drag toward a side with entries (the content-wide back swipe yields, as in Mail). 'always' or 'atLeadingEdge' give a drag toward the back direction to the back gesture (the other side still swipes open); 'never' keeps the back direction even without entries on that side. An open row closes first under every value: a drag toward the back direction closes it, and only a closed row gives that direction away. The leading entries stay reachable through the row's accessibility actions. The native swipe row (an iOS opt-in) honours it from its revision 2; on an older binary a row that sets it is drawn. Under every value the leading screen-edge strip still goes back on iOS. */
+  /** When the back gesture may begin on a drag that starts on a row with swipe actions. Unset: the row keeps the drag toward a side with entries (the content-wide back swipe yields, as in Mail). 'always' or 'atLeadingEdge' give a drag toward the back direction to the back gesture (the other side still swipes open); 'never' keeps the back direction even without entries on that side. An open row closes first under every value: a drag toward the back direction closes it, and only a closed row gives that direction away. The leading entries stay reachable through the row's accessibility actions. The native swipe row honours it from its revision 2; on an older binary a row that sets it is drawn. Under every value the leading screen-edge strip still goes back on iOS. */
   backGesture?: 'always' | 'atLeadingEdge' | 'never';
   /** Content drawn right after the label, before the description (an inline Beta badge after a feature's name, as an iOS sheet row's title accessory). It follows the label on its line and moves to the next line when the label fills it, at every text size, so the label is never cut for it; the slot gap separates them. A pressable row reads its words right after the label. */
   labelEndContent?: React.ReactNode;

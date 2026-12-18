@@ -10,11 +10,11 @@
 //   (AstryxAppClientFactory: React Native's own client configuration plus `interceptor`, and the app identity when
 //   declared), so the app's fetch and XMLHttpRequest, WebSocket handshakes and the app's Fresco
 //   image pipeline refuse a plain-http request to an internet host.
-// - A Preview project's client and the host's bundle download add `interceptor` themselves
-//   (AstryxProjectNetworking.kt, preview/AstryxPreviewHostView.kt). Web views check a page's URL with `allows`
+// - A namespaced runtime's client and the host's bundle download add `interceptor` themselves
+//   (AstryxProjectNetworking.kt, the embedder view). Web views check a page's URL with `allows`
 //   (web/AstryxWebViewManager.kt).
 //
-// Local, as the doc site's Preview link policy (its `networkOf`): `localhost`, IPv4
+// Local, as the doc site's project link policy (its `networkOf`): `localhost`, IPv4
 // loopback, 10/8, 172.16/12, 192.168/16 and 169.254/16, IPv6 loopback, link-local and unique-local, and `.local`
 // names. Redirects are checked too: it is a network interceptor, which sees each hop OkHttp follows (an application
 // interceptor sees only the first request, so a local URL redirecting to an internet `http` one would pass).

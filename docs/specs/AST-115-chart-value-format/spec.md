@@ -149,8 +149,11 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   `String(value)` for present values.
 - **FR10 — Formatting is display only.** Formats never change scales, domains,
   layout, hover selection, colors, or the raw values that render callbacks
-  receive. A format that throws propagates its error to the caller, as
-  `ChartAxis` `formatTick` does. Its string output is rendered as text, never
+  receive. One exception: on a category axis, the tick text that
+  `formatTick` gives decides how its labels fit and the inset they take
+  (`module:ChartAxis/labelFit`); value formats never change layout. A format
+  that throws propagates its error to the caller, as `ChartAxis`
+  `formatTick` does. Its string output is rendered as text, never
   as markup.
 - **FR11 — `currency()` uses the supplied locale.** The function that
   `currency(symbol, locale?)` returns takes the value and an optional
@@ -164,7 +167,8 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   `undefined` input, so the chart shows its default text (FR8). An empty value never reads `0`,
   `0%`, `$0`, `null`, or `undefined`. For a present value, each built-in
   returns a string with its existing output, except that a value that reads
-  as zero has no minus sign (FR18).
+  as zero has no minus sign (FR18) and that the number built-ins defer a
+  blank string or a boolean (FR20).
 
 - **FR13 — One default text for ticks, tooltip, and table.** A `ChartAxis`
   without `formatTick` shows each continuous-scale tick value as
@@ -185,7 +189,8 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   optional `formatTick: ChartValueFormat` for its tick text. It is called with
   the tick value and the locale and calendar that FR4 describes. A result of
   `null` or `undefined` shows the default tick text (FR13), and a returned
-  string is shown as given, before `truncate` applies. Every value format,
+  string is shown as given, before `truncate` and, on a category axis, the
+  label fit of `module:ChartAxis/labelFit` apply. Every value format,
   the built-in formatters included, works as a `formatTick` without a wrapper,
   and a function of `(value) => string` stays a valid `formatTick`.
 - **FR16 — `fullNumber()` shows a number without compact notation.**
@@ -204,7 +209,8 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   `minimumFractionDigits: 2` reads `1,234.568`. The returned function takes
   the locale as a required argument and has no host-locale fallback
   (`architecture:internationalization` INV9); Chart supplies the locale
-  (FR4). The function converts a present value with `Number()`. A finite
+  (FR4). The function converts a present value with `Number()`, except a
+  blank string or a boolean (FR20). A finite
   result is formatted, and any other result shows `String(value)`. An
   exception that the conversion throws propagates (FR10).
 - **FR18 — A value that reads as zero has no minus sign.** `compactNumber`,
@@ -232,9 +238,28 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   `1234.5` as `$1,234.50`. Without `compact: false`, an amount whose
   converted absolute value is at least 1,000 before display rounding reads in
   compact form, such as `$1.2M` or `-$1.2M`, and any other amount reads in
-  standard notation, so every existing call keeps its text. FR12 and FR18
+  standard notation, so calls without the option keep the text that FR12,
+  FR18, and FR20 give. FR12 and FR18
   apply to the full form too, and a present value converts as FR16
   describes.
+- **FR20 — The number built-ins defer a blank string or a boolean.**
+  `compactNumber`, `percent`, and the functions that `currency()` and
+  `fullNumber()` return treat a blank string and a primitive boolean as they
+  treat `null` and `undefined` (FR12): they return `undefined`, and Chart
+  then shows its default text in the tooltip and the data table (FR8). A
+  blank string is a primitive string that `String.prototype.trim` reduces to
+  `''`, such as `''`, a space, a tab, or a no-break space. These are the
+  values that `module:Chart/xPlacement` calls a missing x. On an axis, only a
+  band tick with a blank category reaches this rule, and it shows its
+  category (FR13, FR15). In `en-US`, `''`, `' '`, `false`, and `true` read
+  "No data" in the tooltip and the data table with each number built-in,
+  never `0`, `1`, `0%`, `100%`, `$0`, or `$1`. The check reads the raw value,
+  so a boxed value, an array, and a non-blank string convert as FR16
+  describes: `'1234'` reads `1.2K` with `compactNumber`. A `BigInt` converts
+  with `Number()` too. FR20 limit: that conversion can lose precision beyond
+  the safe integer range, so `12345678901234567890n` reads
+  `12,345,678,901,234,567,000` with `fullNumber()`. `shortDate` and
+  `monthYear` show a blank string as given and a boolean as `String(value)`.
 
 ### Platform support
 
@@ -267,6 +292,8 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   empty-value example.
 - `currency()` takes `compact: false` and the fraction-digit options of
   `fullNumber()` (FR19).
+- The number built-ins defer a blank string or a boolean to the chart's
+  default text (FR20).
 
 ## Verification
 
@@ -279,13 +306,14 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
 | FR8, FR9 | Focused tests for both surfaces, with the expected phrase read from the catalog                                                                                                                                                                                  | `null` and `undefined` with and without a format, for series and x values; formats that return `null`, `undefined`, and `''`; `fr` locale; `NaN` and `Infinity`; present values without a format                                                                                                                                                                                                                                                                                | a format is skipped for an empty value, a nullish result or an unformatted empty value shows text other than the catalog phrase, `''` is replaced, or present unformatted output differs from `String(value)`                                                                                                                                                              |
 | FR10     | Layout and pointer tests with a format that returns long text, and one that throws                                                                                                                                                                               | formatted and unformatted renders of the same data; a throwing format                                                                                                                                                                                                                                                                                                                                                                                                           | scales, hover selection, or render-callback arguments change; a thrown error is swallowed; markup in the output is parsed                                                                                                                                                                                                                                                  |
 | FR11     | `currency()` unit tests with expected strings from platform `Intl`                                                                                                                                                                                               | factory locale only; call-time locale only; both, with different locales; a one-argument call with a factory locale                                                                                                                                                                                                                                                                                                                                                             | a call-time locale beats the factory locale, a call-time locale is ignored, or a one-argument call with a factory locale changes output                                                                                                                                                                                                                                    |
-| FR12     | Built-in formatter unit tests                                                                                                                                                                                                                                    | `null` and `undefined` into each built-in and the `currency()` and `fullNumber()` functions; present values                                                                                                                                                                                                                                                                                                                                                                     | a built-in returns a string for an empty value, or its output for a present value changes outside FR18                                                                                                                                                                                                                                                                     |
+| FR12     | Built-in formatter unit tests                                                                                                                                                                                                                                    | `null` and `undefined` into each built-in and the `currency()` and `fullNumber()` functions; present values                                                                                                                                                                                                                                                                                                                                                                     | a built-in returns a string for an empty value, or its output for a present value changes outside FR18 and FR20                                                                                                                                                                                                                                                            |
 | FR13     | `ChartAxis` tests; expected strings are `String(tick)` of the scale's d3 ticks                                                                                                                                                                                   | a year domain (2019–2025), a large domain (0–1,500,000), a negative domain (−20,000–20,000), a small-decimal domain (0–0.7), a band axis, an explicit `formatTick`                                                                                                                                                                                                                                                                                                              | a tick shows digit grouping, a typographic minus, or padded precision, differs from the tooltip text for the same value, a band label changes, or an explicit `formatTick` loses                                                                                                                                                                                           |
 | FR14     | `ChartTooltip` and `Chart` accessibility tests                                                                                                                                                                                                                   | a `heatmapGL` chart; a `streamGL` chart; each beside a `bar` series                                                                                                                                                                                                                                                                                                                                                                                                             | the series without a value key adds a tooltip row or a table column, or a row reads the default text                                                                                                                                                                                                                                                                       |
 | FR15     | `ChartAxis` tests and type tests, with expected strings from platform `Intl`                                                                                                                                                                                     | `formatTick` set to each built-in and to a custom `(value) => string`; `fr` locale; a format that returns `null`; with `truncate`                                                                                                                                                                                                                                                                                                                                               | a built-in fails to type-check or receives no locale, a nullish result shows text other than the default tick text, or `truncate` runs before the format                                                                                                                                                                                                                   |
 | FR16     | `fullNumber()` unit tests with literal `en-US` text and expected strings from platform `Intl`; type tests; a `Chart` test under an `InternationalizationProvider`                                                                                                | `en-US`, `de-DE`, and `fr-FR`; `1234567`, `1234.5`, `1234.5678`, and a negative value; each fraction-digit option alone and both, `1234.5678` with `minimumFractionDigits: 2` included; options that `Intl.NumberFormat` rejects, at the factory call; `NaN`, `Infinity`, `-Infinity`, non-numeric text, and a numeric string; a call without a locale; one `fullNumber()` result as `formatValue`, `formatXValue`, and `formatTick`, before and after a provider locale change | output in compact notation, a lost group separator, a fraction rounded other than the options say, a call-time locale ignored or stale after a provider change, rejected options accepted or rejected only at format time, a non-finite or non-numeric value changed, a call without a locale that type-checks, or the returned function failing to type-check as a format |
 | FR18     | `compactNumber`, `percent`, `currency()`, and `fullNumber()` unit tests with literal `en-US` text and expected strings from platform `Intl` with `signDisplay: 'negative'`; a `Chart` test that reads one value in the tooltip, the data table, and an axis tick | `-0`; for each built-in, a negative value that rounds to zero and the negative value nearest it that keeps a non-zero digit; `fullNumber()` with `minimumFractionDigits: 2`; `currency()` with a factory locale and a call-time locale; `en-US`, `de-DE`, and `ar-EG`; `0` and a positive value                                                                                                                                                                                 | a value that reads as zero shows a minus sign or a locale minus mark, a value with a non-zero shown digit loses its sign, or the text of `0` or a positive value changes                                                                                                                                                                                                   |
 | FR19     | `currency()` unit tests with literal `en-US` text and expected strings from platform `Intl`; type tests; a `Chart` test with a full-amount `formatValue` beside a compact `formatTick`                                                                           | `1234567`, `1234.5`, `-1234.5`, `999.9996`, and an amount that rounds to zero; each fraction-digit option alone and both; options that `Intl.NumberFormat` rejects, at the factory call; `de-DE` and `fr-FR` call-time locales; no options, a locale string, and `compact` set to `true`; `null`, `NaN`, and non-numeric text                                                                                                                                                   | the full form shows compact notation, loses a group separator, rounds other than the options say, or puts the sign after the symbol; rejected options pass or fail only at format time; the compact default or a locale string call changes output; or an unsupported option key, or a fraction-digit option without `compact: false`, type-checks                         |
+| FR20     | Built-in formatter unit tests with literal `en-US` text; a `Chart` test with the expected phrase read from the catalog                                                                                                                                           | `''`, `' '`, a tab, a non-breaking space, `true`, and `false` into `compactNumber`, `percent`, `currency('$')`, and `fullNumber()`; `0`, `'0'`, `'1234'`, `new Boolean(true)`, `[5]`, and a `BigInt` beyond `Number.MAX_SAFE_INTEGER`; `shortDate` and `monthYear` with `''` and `true`; a chart row with a blank and a boolean value under a built-in format, in the tooltip and the data table                                                                                | a blank string or a boolean reads digits; `0`, `'0'`, a non-blank string, a boxed value, or an array reads the default text; or the output of `shortDate` or `monthYear` changes                                                                                                                                                                                           |
 
 ## Decision log
 
@@ -459,10 +487,34 @@ calls keep their text, and `compact: false` gives the full amount.
 The fraction-digit options are those of `fullNumber()` (DEC-9), so the two
 built-ins round a full amount alike. The options take the place of the
 factory locale, because Chart supplies the locale at call time (FR4, FR11).
-Compatibility: the change adds an option and changes no existing output.
+Compatibility: calls without the option keep the output that FR12, FR18,
+and FR20 give.
 
 Rejected: a separate full-amount currency built-in, because one currency
 format then has two names.
+
+### DEC-13 — A blank string or a boolean is not a number to show
+
+**Reference:** `spec:AST-115/DEC-13`
+**Decider:** `marie-lucas`, `2026-12-16`
+
+Data exported from a spreadsheet or a form often holds a missing cell as an
+empty string, and a flag column holds booleans. Converted with `Number()`,
+these read `0` or `1`, so a gap or a flag reads as a measured value, while an
+unstacked mark beside it draws no point. The number built-ins defer these
+values to the chart's default text, which names the gap the same way on both
+surfaces (DEC-4), and they use the set of missing values that x placement
+uses (`module:Chart/xPlacement`), so a value that x placement treats as
+missing also reads as missing in the tooltip and the table. Compatibility:
+the text changes from digits to the default text for these values only. In
+the types, a boolean argument gives `undefined` and a string argument gives
+`string | undefined`, so a typed caller that assigns the result of a string
+argument to a `string` handles `undefined`. The charts package is private, so
+the change is outside the published compatibility promise (`spec:AST-017`
+FR2).
+
+Rejected: making these values empty for every chart (FR8), because that also
+changes charts that use no built-in format.
 
 ## Open questions
 

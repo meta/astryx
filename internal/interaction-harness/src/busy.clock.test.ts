@@ -7,12 +7,13 @@
  *   time across turns and gaps, whatever the stamps say, also for frames
  *   stamped late and put out of order. A frame near a turn, or one that
  *   repeats the position before it, gets no reading. Includes the cases of
- *   the animator spec's former clock.
- * @position Unit test of ./busy's controlClock
+ *   the animator spec's former clock. With the control ahead, a frame
+ *   stamped late after a stall is dated on its own leg.
+ * @position Unit test of ./busy's controlClock and pageTimesOnControls
  */
 
 import {describe, expect, it} from 'vitest';
-import {controlClock} from './busy';
+import {controlClock, pageTimesOnControls} from './busy';
 import {inPresentationOrder, type TrackedFrame} from './frames';
 
 const FRAME = 1000 / 60;
@@ -157,5 +158,40 @@ describe('controlClock', () => {
       50,
       6,
     );
+  });
+});
+
+describe('pageTimesOnControls', () => {
+  it('dates a frame stamped late after a stall on the leg the control ahead shows', () => {
+    // The frame drawn at 1050 ms comes after a stall, stamped 300 ms late.
+    // The first control is then 250 ms into its cycle, on its way out. On its
+    // way back it shows the same place at 550 ms, nearer the stamp. The
+    // control ahead, 200 ms ahead, is near its far end only on the way out.
+    const start = 5000;
+    const drawn = [
+      ...frameTimes(600, 1040),
+      1050,
+      ...frameTimes(1350 + FRAME, 1800),
+    ];
+    const stampOf = (ms: number) => start + ms + (ms === 1050 ? 300 : 0);
+    const box = (x: number) => ({x, y: 0, width: 12, height: 12});
+    const first = drawn.map(ms => ({
+      t: stampOf(ms),
+      box: box(xAt(ms)),
+      pixels: 144,
+    }));
+    const ahead = drawn.map(ms => ({
+      t: stampOf(ms),
+      box: box(xAt(ms + 200)),
+      pixels: 144,
+    }));
+    const times = pageTimesOnControls(first, {
+      ahead,
+      controlStarts: [start, start - 200],
+    });
+    expect(times.get(stampOf(1050))).toBeCloseTo(start + 1050, 6);
+    for (const ms of drawn) {
+      expect(times.get(stampOf(ms)) ?? start + ms).toBeCloseTo(start + ms, 6);
+    }
   });
 });

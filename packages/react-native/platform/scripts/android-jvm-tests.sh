@@ -2,7 +2,7 @@
 # Copyright (c) Meta Platforms, Inc. and affiliates.
 
 # The platform's Android JVM unit tests (platform/android/src/**/test: host binding rules, the public API surface, the
-# web, identity, network and media logic), run through the doc app's Android shell as Gradle's
+# web, identity, network and media logic), run through the example app's Android shell as Gradle's
 # :astryxdesign_react-native:testDebugUnitTest — the same task the Linux runner's `android-tests` gate step runs. The
 # shell is generated when the app has none yet (platform/shell/cli.js --platform android), Gradle runs with no lasting
 # daemon and in-process Kotlin (nothing outlives the run), and the JUnit XML under
@@ -11,14 +11,14 @@
 #   Tests: 286 passed, 0 failed, 0 skipped (53 suites)
 #
 # Exit 0 only when tests ran and none failed; 1 on a failing or erroring test, or on a Gradle failure; 2 when Gradle left
-# no results (never a pass). Needs JDK 17 and an Android SDK (ANDROID_HOME, or the doc app's android/local.properties);
+# no results (never a pass). Needs JDK 17 and an Android SDK (ANDROID_HOME, or the example app's android/local.properties);
 # ASTRYX_GRADLE_ARGS adds Gradle arguments (`--offline` on a seeded worker). `npm run platform:test:android` runs it.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
-# The repository's doc app (the folder the root `.doc-app` file names) hosts the tests.
+# The repository's example app (the folder the root `.doc-app` file names) hosts the tests.
 app=../../$(head -n1 ../../.doc-app 2>/dev/null)
-[ -f ../../.doc-app ] || { echo "android-jvm-tests: no doc app in this checkout (.doc-app)"; exit 2; }
-if [ ! -x "$app/android/gradlew" ]; then
+[ -f ../../.doc-app ] || { echo "android-jvm-tests: no example app in this checkout (.doc-app)"; exit 2; }
+if [ ! -f "$app/android/gradlew" ]; then
   node platform/shell/cli.js --platform android --app "$app" || { echo "android-jvm-tests: FAIL (generating the Android shell failed)"; exit 1; }
 fi
 # The module's Gradle project name is React Native autolinking's: the package name without its @, / as _. The results
@@ -31,7 +31,7 @@ results=$app/node_modules/$pkg/platform/android/build/test-results/testDebugUnit
 rm -rf "$results"
 rc=0
 # shellcheck disable=SC2086  # ASTRYX_GRADLE_ARGS is a list of Gradle arguments
-(cd "$app/android" && ./gradlew --no-daemon --no-build-cache --console=plain -Pkotlin.compiler.execution.strategy=in-process ${ASTRYX_GRADLE_ARGS:-} ":$mod:testDebugUnitTest") || rc=$?
+(cd "$app/android" && sh ./gradlew --no-daemon --no-build-cache --console=plain -Pkotlin.compiler.execution.strategy=in-process ${ASTRYX_GRADLE_ARGS:-} ":$mod:testDebugUnitTest") || rc=$?
 python3 - "$results" <<'PY' || exit $?
 import os, sys, xml.etree.ElementTree as ET
 root = sys.argv[1]

@@ -72,7 +72,7 @@ export const additions: RNAdditions = {
   },
   slots: {startIcon: 'icon', endContent: 'content'},
   /**
-   * `presentation` is core's stable prop with core's default, 'adaptive' (main d34fe915): the touch sheet on a compact
+   * `presentation` is core's stable prop with core's default, 'adaptive': the touch sheet on a compact
    * touch screen, the anchored popover with a mouse or trackpad pointer or on a wide window.
    */
 };

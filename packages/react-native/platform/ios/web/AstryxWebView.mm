@@ -4,7 +4,7 @@
 // contract). The behaviour lives in the engine-neutral AstryxWebContentView (AstryxWebContentView.mm describes it); this
 // view keeps React Native's glue:
 // - It makes the content view (filling it), names itself as the view the platform registry knows the content view by
-//   (`namespaceView`: the Preview package's resolver finds component views by registry membership) and follows its
+//   (`namespaceView`: the namespace resolver finds component views by registry membership) and follows its
 //   layout direction.
 // - Props: each update writes the props that changed since the last one through AstryxWebViewHost, in the spec's
 //   order, then calls didUpdateProps once.

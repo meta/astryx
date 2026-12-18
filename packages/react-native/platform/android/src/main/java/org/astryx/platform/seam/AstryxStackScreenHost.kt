@@ -223,6 +223,14 @@ public data class AstryxStackScreenSeamHeaderSearchBarOptions(
   public val selectedScopeIndex: Int,
   /** Default: 0. */
   public val textRevision: Int,
+  /** Colour as 0xRRGGBBAA bits; null when unset. */
+  public val textColor: Int? = null,
+  /** Colour as 0xRRGGBBAA bits; null when unset. */
+  public val placeholderColor: Int? = null,
+  /** Colour as 0xRRGGBBAA bits; null when unset. */
+  public val tintColor: Int? = null,
+  /** Colour as 0xRRGGBBAA bits; null when unset. */
+  public val fieldColor: Int? = null,
 )
 
 /** A value record (immutable). */

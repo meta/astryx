@@ -222,11 +222,11 @@ static NSString *AstryxStorageReason(NSError *error)
   NSDictionary *secrets = @{(__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword, (__bridge id)kSecAttrService : AstryxStoreIdentifier([@"secure." stringByAppendingString:ns])};
   SecItemDelete((__bridge CFDictionaryRef)secrets);
   AstryxClientCertificatesRemoveAll(ns);
-  // Every other package's stores for the namespace (the Preview package's caches and remembered consent answers, …),
+  // Every other package's stores for the namespace (the embedder's caches and remembered consent answers, …),
   // through core's registry.
   [AstryxPlatformRegistry.shared clearNamespace:ns];
   // Everything synchronous is gone; the web view data store goes asynchronously (WebKit, main queue): the promise
-  // resolves from its completion, or after 5 s (Android's cap, preview/AstryxProjectData.kt), whichever comes first —
+  // resolves from its completion, or after 5 s (Android's cap, AstryxProjectData.kt), whichever comes first —
   // never from this queue at once, so "delete, then open the same project" does not race the removal. The
   // result stays `ok` (the project's files are gone); `isWebDataCleared` is NO when WebKit refused
   // (a web view of the project still alive) or the wait timed out — the typed partial outcome, `message` stays the

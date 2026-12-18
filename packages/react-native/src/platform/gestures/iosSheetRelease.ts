@@ -18,7 +18,7 @@
  *   from Showcase Maps' lowest stop goes back in UIKit). Dense SheetProbe grids (InlineSheetDragTests P1/P2: 100-200 pt
  *   x 400-1000 pt/s, eight runs per cell, at Maps' spacing in two places on screen and at 353/314) show the go-back
  *   boundary set by where on screen the drag starts, not by its direction or stop as such.
- * Measured on a non-modal UISheetPresentationController under the XCUITest finger (the doc app's UI test SheetProbe,
+ * Measured on a non-modal UISheetPresentationController under the XCUITest finger (the example app's UI test SheetProbe,
  * iPhone 17 Pro iOS 26.2, InlineSheetDragTests): fraction and point grids from every stop and both ways from the middle
  * stop at 50-2500 pt/s, with the pan's own release velocity and translation read from the probe, over five stop
  * spacings (353/314, 75/112, 365/325 = Showcase Maps', 390/342 and the doc card's 131/81 pt): 1,514 of 1,560

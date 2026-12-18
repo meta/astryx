@@ -24,7 +24,7 @@
 - (void)setUp
 {
   [super setUp];
-  // Two windows, as two scenes (or a project host beside the app) would have; neither is anyone's key window. Shown
+  // Two windows, as two scenes (or an embedder beside the app) would have; neither is anyone's key window. Shown
   // (not key): a hidden window holds no view, its root controller's view included.
   _first = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 390, 844)];
   _first.rootViewController = [UIViewController new];

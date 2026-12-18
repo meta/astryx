@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // AstryxCapabilityGate: see the header. Pure dispatch over AstryxPlatformRegistry.capabilityPolicy; the decisions,
-// the sheet and the remembered answers are the policy's (the Preview pod's AstryxPreviewPolicy).
+// the sheet and the remembered answers are the policy's (the embedder's policy).
 #import "AstryxCapabilityGate.h"
 
 #import "AstryxPlatformRegistry.h"
@@ -39,7 +39,7 @@ void AstryxCapabilityRequestScoped(NSString *capability, NSString *ns, NSString 
     });
     return;
   }
-  // A namespace is never empty (AstryxStorageNamespace answers `app` or `preview-…`): an empty one fails closed.
+  // A namespace is never empty (AstryxStorageNamespace answers `app` or `ns-…`): an empty one fails closed.
   AstryxCapabilityDecision decision = ns.length == 0 ? AstryxCapabilityDecisionDeny : [policy decideCapability:capability namespace:ns];
   if (decision == AstryxCapabilityDecisionAllow) {
     AstryxOnMain(^{

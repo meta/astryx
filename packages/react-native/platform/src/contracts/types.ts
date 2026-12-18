@@ -5,7 +5,7 @@
  * `describeContract(api, harness?)` — the behaviour every implementation of the subpath's public interfaces
  * (`Astryx<Noun>Api`) answers, written against those interfaces alone. The same suite runs twice: against the
  * `/testing` doubles under Jest (`contracts.test.ts`, part of `npm run platform:verify`) and against the real native
- * modules on a device (the doc app's contract runner, which reports a `ContractReport`). A suite asserts shapes
+ * modules on a device (the example app's contract runner, which reports a `ContractReport`). A suite asserts shapes
  * and behaviour that hold wherever the module is linked — a round trip, a closed reason set, idempotence, the
  * `AstryxResult` shape — never a device-specific value (free space, the network type, a hardware answer), and leaves
  * what it touched as it found it (its keys and files under `CONTRACT_PREFIX`). Where the module is not linked

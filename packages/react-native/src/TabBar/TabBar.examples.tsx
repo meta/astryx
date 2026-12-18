@@ -227,7 +227,7 @@ export const examples = defineExamples<TabBarProps>({
       title: 'Tabs and a Create circle',
       props: {},
       source: [
-        "const [tab, setTab] = React.useState('library');",
+        "const [tab, setTab] = useState('library');",
         '<TabBar label="Tabs" value={tab} onChange={setTab} accessory={<IconButton icon="plus" label="Create" onClick={create} />}>',
         '  <TabBarItem value="library" label="Library" icon={<Icon icon="grid" />} />',
         '  <TabBarItem value="activity" label="Activity" icon={<Icon icon="bell" />} badge="dot" badgeLabel="Unread" />',
@@ -285,8 +285,10 @@ export const examples = defineExamples<TabBarProps>({
       props: {},
       source: [
         "const chrome = defineChrome({render: 'drawn', tabBar: {accessory: {icon: 'plus', label: 'Create'}}});",
-        "const Tabs = createTabs({render: 'drawn'});",
-        "<Tabs.Navigator tabBar={props => <TabBar.ForNavigation {...props} label=\"Tabs\" chrome={chrome} tabs={{Library: {icon: 'grid'}, Activity: {icon: 'bell'}}} onAccessory={create} />}>",
+        'const Tabs = createTabs();',
+        '<Tabs.Navigator render="drawn" tabBar={props => <TabBar.ForNavigation {...props} label="Tabs" chrome={chrome} tabs={{Library: {icon: \'grid\'}, Activity: {icon: \'bell\'}}} onAccessory={create} />}>',
+        '  {/* a Tabs.Screen for Library and for Activity */}',
+        '</Tabs.Navigator>',
       ].join('\n'),
       render: () => <NavigatorDemo />,
     },

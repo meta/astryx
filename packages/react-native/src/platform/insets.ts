@@ -11,10 +11,9 @@
  * change (the status bar hidden on a device without a notch, the call bar) is not followed by this default; an app root
  * (AstryxAppRoot, or an InsetsProvider fed from SafeAreaProvider) follows it live.
  *
- * Inside an Astryx Preview project (the project's runtime: its entry imports `@astryxdesign/react-native/preview`, or the
- * Project host's prelude marked the runtime before its bundle) the default stays zero: the platform's window metrics there are the HOST app's key window, not the project's area, so a
+ * Inside a namespaced runtime (the namespaced runtime: the embedder's prelude marked the runtime before its bundle) the default stays zero: the platform's window metrics there are the app's key window, not the project's area, so a
  * project's surfaces must take insets from what it is fed (its own AstryxAppRoot's SafeAreaProvider measures inside the
- * Preview's boundary). Follow-up (L8): the safe-area module answering a project runtime with the boundary's metrics.
+ * embedder's boundary). Follow-up (L8): the safe-area module answering a project runtime with the boundary's metrics.
  *
  * `chrome` is the app's own chrome floating over a window edge beyond the safe area — a navigator's tab bar or a
  * bottom toolbar — which the library cannot see either. Non-modal layers that float above the app (the toast
@@ -38,7 +37,7 @@ import {Dimensions} from 'react-native';
 import {SafeAreaInsetsContext} from '../../platform/src/safeArea/SafeAreaProvider';
 import {AstryxSafeArea} from '../../platform/src/safeArea/safeArea';
 import type {EdgeInsets} from '../../platform/src/safeArea/types';
-import {isPreviewProject} from './hosts/previewProject';
+import {isNamespacedRuntime} from '../../platform/src/hostPrelude';
 
 export interface Insets4 {
   readonly top: number;
@@ -153,13 +152,15 @@ function subscribeMeasured(listener: () => void): () => void {
 const measuredVersion = (): number => version;
 
 /**
- * The platform's window safe area now (zero without the module, and zero inside a Preview project, whose window metrics
+ * The platform's window safe area now (zero without the module, and zero inside a namespaced runtime, whose window metrics
  * are the host's), cached until the window changes.
  */
 export function measuredWindowInsets(): Insets4 {
   watchWindow();
   if (measured === undefined) {
-    const metrics = isPreviewProject() ? null : AstryxSafeArea.windowMetrics();
+    const metrics = isNamespacedRuntime()
+      ? null
+      : AstryxSafeArea.windowMetrics();
     measured = metrics
       ? {
           top: metrics.insets.top,

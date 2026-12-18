@@ -469,8 +469,7 @@ export function FileInput(props: FileInputProps): React.JSX.Element {
       isMultiple,
       limit: isMultiple ? (room ?? 0) : 1,
       media: plan.media ?? 'all',
-      mimeTypes: plan.mimeTypes,
-      extensions: plan.extensions,
+      ...(accept !== undefined ? {accept} : null),
     } as const;
     picker
       .pick(request, {onLoading: () => mounted.current && setCopying(true)})

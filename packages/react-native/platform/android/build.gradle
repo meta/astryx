@@ -2,8 +2,9 @@
 
 // The lab Android module of @astryxdesign/react-native/native (one package, native capabilities
 // opted in per app). Core (src/main: haptics, clipboard, the file picker, storage, secure storage, files, network and
-// cookies, client certificates, the gesture owner and touch shield, AstryxPlatformRegistry) is always built. Each
-// capability (camera, media, web, pdf, controls, preview) is a source set under src/<capability>/ that builds only when
+// cookies, client certificates, the gesture owner and touch shield, AstryxPlatformRegistry; and the native half of the
+// library's components, src/controls and src/navigation) is always built. Each other
+// capability (camera, media, web, pdf, photos, microphone) is a source set under src/<capability>/ that builds only when
 // the app lists it in the Gradle property `astryxCapabilities` (gradle.properties, e.g.
 // `astryxCapabilities=camera,pdf`; the config plugin writes it; absent = core only): its Kotlin, resources,
 // manifest fragment (components, queries and `uses-feature required=false`, never a permission — the app declares those)
@@ -39,6 +40,9 @@ def rootExt(String name, fallback) {
 def astryxDeclarationFiles = file('../declarations').listFiles().findAll { it.name.endsWith('.json') && !(it.name in ['schema.json', 'index.json', 'core.json']) }
 // A declaration with `status: "reserved"` (a name held for a later release, no sources): the name is accepted and links nothing.
 def astryxReservedCapabilities = astryxDeclarationFiles.findAll { new groovy.json.JsonSlurper().parse(it).status == 'reserved' }.collect { it.name - '.json' }.sort()
+// A declaration with `status: "core"` (controls, navigation: the native half of the library's components): its source
+// set builds in every app, listed or not.
+def astryxCoreCapabilities = astryxDeclarationFiles.findAll { new groovy.json.JsonSlurper().parse(it).status == 'core' }.collect { it.name - '.json' }.sort()
 def astryxAllCapabilities = astryxDeclarationFiles.collect { it.name - '.json' }.sort() - astryxReservedCapabilities
 def astryxCapabilitiesRaw = (rootProject.findProperty('astryxCapabilities') ?: findProperty('astryxCapabilities') ?: '').toString()
 def astryxListed = astryxCapabilitiesRaw.split(',').collect { it.trim().toLowerCase() }.findAll { !it.isEmpty() }.unique().sort()
@@ -46,15 +50,17 @@ def astryxUnknown = astryxListed - astryxAllCapabilities - astryxReservedCapabil
 if (!astryxUnknown.isEmpty()) {
     throw new GradleException("astryxCapabilities names ${astryxUnknown.join(', ')}; the capabilities are ${astryxAllCapabilities.join(', ')}")
 }
-def astryxCapabilities = astryxListed - astryxReservedCapabilities
+def astryxOptedIn = astryxListed - astryxReservedCapabilities - astryxCoreCapabilities
+// What this build links: the core-linked capabilities and the opted-in ones (their source sets, packages and libraries).
+def astryxCapabilities = (astryxCoreCapabilities + astryxOptedIn).unique().sort()
 ext.astryxCapabilities = astryxCapabilities
-logger.lifecycle("[astryx] capabilities: ${astryxCapabilities.isEmpty() ? '(core only)' : astryxCapabilities.join(', ')}${(astryxListed - astryxCapabilities).isEmpty() ? '' : ' (reserved, nothing linked: ' + (astryxListed - astryxCapabilities).join(', ') + ')'}")
+logger.lifecycle("[astryx] capabilities: ${astryxOptedIn.isEmpty() ? '(core only)' : astryxOptedIn.join(', ')}${(astryxListed - astryxOptedIn - astryxCoreCapabilities).isEmpty() ? '' : ' (reserved, nothing linked: ' + (astryxListed - astryxOptedIn - astryxCoreCapabilities).join(', ') + ')'}")
 
 def astryxGenerated = layout.buildDirectory.dir('generated/astryx').get().asFile
 def astryxManifest = new File(astryxGenerated, 'AndroidManifest.xml')
 def astryxRegistrations = new File(astryxGenerated, 'java/org/astryx/platform/AstryxCapabilityRegistrations.java')
 
-// The opted-in capabilities' ReactPackages, for core's AstryxPlatformPackage, and their names, for AstryxPlatformInfo.
+// The linked capabilities' ReactPackages (core-linked and opted-in), for core's AstryxPlatformPackage, and their names, for AstryxPlatformInfo.
 // By convention: org.astryx.platform.<capability>.AstryxPlatform<Capability>Package.
 def astryxPackageClass = astryxAllCapabilities.collectEntries { [(it): "org.astryx.platform.${it}.AstryxPlatform${it.capitalize()}Package"] }
 
@@ -80,7 +86,7 @@ def astryxStaleEntries = {
 /**
  * Writes the two generated files (only when their content changes) and removes anything else under the generated
  * directory (a stale file from an earlier build): the manifest the module builds with — core's
- * (src/main) plus each opted-in capability's fragment (src/<capability>/; AGP takes one manifest per source set;
+ * (src/main) plus each linked capability's fragment (src/<capability>/; AGP takes one manifest per source set;
  * fragments add components, queries and uses-feature and never a permission, as the platform capability check holds) —
  * and AstryxCapabilityRegistrations.java. Run by the `generateAstryxCapabilities` task before every build (preBuild,
  * which an IDE sync's source generation runs too), never at configuration time: the configuration cache then keys on
@@ -201,7 +207,7 @@ android {
         // The public suffix table (resources/public-suffix.txt) as a Java resource: network/AstryxPublicSuffix.kt
         // reads it with getResourceAsStream, in the app and in the JVM tests alike.
         resources.srcDirs += ["${projectDir}/../resources"]
-        // The opted-in capabilities' sources and resources, the generated registrations and the merged manifest.
+        // The linked capabilities' sources and resources (core-linked and opted-in), the generated registrations and the merged manifest.
         java.srcDirs += astryxCapabilities.collect { "src/${it}/java" } + ["${astryxGenerated}/java"]
         res.srcDirs += astryxCapabilities.collect { "src/${it}/res" }.findAll { file(it).exists() }
         manifest.srcFile astryxManifest
@@ -223,8 +229,8 @@ android {
 // Explicit API mode: every public Kotlin declaration in the AAR carries `public` and is deliberate — the host contract
 // (the packages, the manifest components, the modules and view managers React Native creates, AstryxPlatform,
 // AstryxPlatformRegistry and its types, the install hooks); everything else is `internal`. The surface is listed in
-// api/public-api.txt and checked by src/test/…/PublicApiSurfaceTest.kt (a new public symbol is a reviewed line there;
-// under the package's 0.x rule a released one keeps working for one minor, with notice, before it goes). Tests are exempt.
+// api/public-api.txt and checked by src/test/…/PublicApiSurfaceTest.kt (a new public symbol is a reviewed line there,
+// and so is a removed one; the package is in lab, so its API may change in any release). Tests are exempt.
 if (!builtInKotlin) {
     kotlin { explicitApi() }
 } else {
@@ -256,11 +262,20 @@ dependencies {
     // AstryxFiles' share path (storage/AstryxFileProvider.kt): androidx.core's FileProvider. Already on the classpath
     // through appcompat; named because the module subclasses it directly.
     implementation 'androidx.core:core:1.13.1'
-    // Per-namespace cookie stores (network/AstryxProjectNetworking.kt), and the web and Preview capabilities' profiles:
+    // Per-namespace cookie stores (network/AstryxProjectNetworking.kt), and the web and embedder capability's profiles:
     // AndroidX WebKit's ProfileStore, where the installed WebView supports multiple profiles.
     implementation 'androidx.webkit:webkit:1.12.1'
     // Selectable text (selectableText/AstryxSelectableText.kt): ExploreByTouchHelper for its per-block accessibility nodes.
     implementation 'androidx.customview:customview:1.1.0'
+    // Material 3 (the native controls, src/controls: button, text field, date pickers; the navigation hosts,
+    // src/navigation: the top app bar, search, the navigation bar/rail and the shared-axis transition — MaterialSharedAxis
+    // is seekable from 1.12 on androidx.transition 1.5+, so predictive back can scrub it).
+    implementation 'com.google.android.material:material:1.14.0'
+    // The stack host (src/navigation): screens are fragments on a FragmentManager back stack (predictive back from
+    // fragment 1.7+) with seekable AndroidX transitions (1.5+). A normal dependency (an app may resolve a newer
+    // fragment): the predictive-back bridge (AstryxFragmentBackBridge) falls back to a plain pop if one lacks its calls.
+    implementation 'androidx.fragment:fragment-ktx:1.8.9'
+    implementation 'androidx.transition:transition:1.7.2'
 
     // Each opted-in capability's libraries (a core-only app pulls none of them).
     if (astryxCapabilities.contains('camera')) {
@@ -281,18 +296,5 @@ dependencies {
         implementation "androidx.media3:media3-ui:${media3Version}"
         // HLS (adaptive streaming): Media3's own HLS module, same version.
         implementation "androidx.media3:media3-exoplayer-hls:${media3Version}"
-    }
-    if (astryxCapabilities.contains('controls') || astryxCapabilities.contains('preview') || astryxCapabilities.contains('navigation')) {
-        // Material 3 (controls: button, text field, date pickers; preview: its consent sheet; navigation: the top app
-        // bar, search, the navigation bar/rail and the shared-axis transition — MaterialSharedAxis is seekable from 1.12 on
-        // androidx.transition 1.5+, so predictive back can scrub it).
-        implementation 'com.google.android.material:material:1.14.0'
-    }
-    if (astryxCapabilities.contains('navigation')) {
-        // The stack host: screens are fragments on a FragmentManager back stack (predictive back from
-        // fragment 1.7+) with seekable AndroidX transitions (1.5+). A normal dependency (an app may resolve a newer
-        // fragment): the predictive-back bridge (AstryxFragmentBackBridge) falls back to a plain pop if one lacks its calls.
-        implementation 'androidx.fragment:fragment-ktx:1.8.9'
-        implementation 'androidx.transition:transition:1.7.2'
     }
 }

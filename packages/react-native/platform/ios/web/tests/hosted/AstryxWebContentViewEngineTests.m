@@ -3,7 +3,7 @@
 // The web view's engine-neutral half (AstryxWebContentView) driven as an engine other than React Native drives it: this
 // file is plain Objective-C (no C++), imports only UIKit, XCTest and the view's own header — so it also proves that
 // header builds without React Native's — and goes through AstryxWebViewHost alone: props set, didUpdateProps, events to
-// its own sink, the postMessage and reload commands. Real WKWebView in the host app's window.
+// its own sink, the postMessage and reload commands. Real WKWebView in the test host's window.
 #import <UIKit/UIKit.h>
 #import <XCTest/XCTest.h>
 

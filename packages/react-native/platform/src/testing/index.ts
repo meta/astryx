@@ -152,7 +152,6 @@ import {
   NATIVE_ZOOM_PAGER_NAME,
   NATIVE_PAN_ZOOM_VIEW_NAME,
   NATIVE_PINCH_SCALE_VIEW_NAME,
-  PREVIEW_HOST_COMPONENT_NAME,
 } from '../controls/names';
 import {NATIVE_WEB_VIEW_NAME} from '../web/types';
 import {NATIVE_VIDEO_VIEW_NAME} from '../media/types';
@@ -413,7 +412,6 @@ export {
   SYSTEM_MENU_COMPONENT_NAME,
   NATIVE_PRESENTATION_COMPONENT_NAME,
   CAMERA_VIEW_COMPONENT_NAME,
-  PREVIEW_HOST_COMPONENT_NAME,
   PDF_VIEW_COMPONENT_NAME,
   PHOTO_THUMBNAIL_VIEW_COMPONENT_NAME,
   SYMBOL_VIEW_NAME,
@@ -911,7 +909,7 @@ export type ModuleKey = Exclude<
 >;
 
 export type {LinkableCapabilityName} from '../capabilityLink';
-/** Every capability a binary can link, sorted as the constant is (`camera,controls,media,microphone,pdf,photos,preview,web`). */
+/** Every capability a binary can link, sorted as the constant is (`camera,controls,media,microphone,pdf,photos,web`). */
 export const LINKABLE_CAPABILITIES: readonly LinkableCapabilityName[] = [
   'camera',
   'controls',
@@ -919,7 +917,6 @@ export const LINKABLE_CAPABILITIES: readonly LinkableCapabilityName[] = [
   'microphone',
   'pdf',
   'photos',
-  'preview',
   'web',
 ];
 
@@ -1012,7 +1009,6 @@ const VIEW_NAMES: Readonly<Record<string, string>> = {
   PhotoThumbnail: PHOTO_THUMBNAIL_VIEW_COMPONENT_NAME,
   NativeWebView: NATIVE_WEB_VIEW_NAME,
   NativeVideoView: NATIVE_VIDEO_VIEW_NAME,
-  PreviewHostView: PREVIEW_HOST_COMPONENT_NAME,
   NativeButton: NATIVE_BUTTON_NAME,
   NativeSlider: NATIVE_SLIDER_NAME,
   NativePasteControl: NATIVE_PASTE_CONTROL_NAME,
@@ -1263,13 +1259,6 @@ function storeFake(): StorageSpec {
         0,
       ),
       availableBytes: 1024 * 1024 * 1024,
-      reason: '',
-      message: '',
-    }),
-    clearProjectData: async ({bundleUrl}) => ({
-      status: 'ok',
-      namespace: `preview-${bundleUrl.length.toString(16).padStart(16, '0')}`,
-      isWebDataCleared: true,
       reason: '',
       message: '',
     }),

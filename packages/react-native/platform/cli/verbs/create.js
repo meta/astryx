@@ -2,7 +2,7 @@
 
 // `astryx-react-native create <name> [--template …]`: a new app folder from a template (platform/shell/templates/create/
 // common plus the template's folder), its dependencies installed, its ios/ and android/ shells written by `shell`. The
-// core templates (starter, tabs, artifacts-lite) and the showcase templates (the doc app's showcase apps, listed in
+// core templates (starter, tabs, artifacts-lite) and the showcase templates (the showcase apps, listed in
 // the generated create-showcase.json) all ship in this package, so `create --template <name>` needs no other package
 // and no network for the template (resolveTemplate). Template files are plain text with `{{placeholder}}` substitutions (PLACEHOLDERS
 // below); a file stored under another name (RENAMES: `_package.json`, `_gitignore`, which npm or a nested package.json
@@ -51,15 +51,6 @@ const templates = once(() => {
 const RENAMES = {'_package.json': 'package.json', '_gitignore': '.gitignore', '_watchmanconfig': '.watchmanconfig', '_bundle/config': '.bundle/config', 'tests/App.test.tsx.txt': '__tests__/App.test.tsx'};
 /** The release tarball's base name (`npm pack`: the scope without @, a dash, the name). */
 const TARBALL_BASE = `${PACKAGE.replace(/^@/, '').replace('/', '-')}-`;
-/**
- * The tuned iOS Hermes engine package (the -O3 + ThinLTO build of React Native's own Hermes tag; packages/hermes-engine-ios
- * in the source repository): an optional dependency of every created app, pinned to versions.json's `hermesEngineIos`,
- * so the Podfile helper gives the app's Release builds the tuned engine. Written in the same form as this package's
- * dependency (hermesEngineSpec); none when there is no such form (a plain version: the public registry does not carry
- * it). Optional: an install that cannot fetch it still succeeds, and Release then keeps React Native's stock engine.
- */
-const HERMES_ENGINE_PACKAGE = '@astryxdesign/hermes-engine-ios';
-const HERMES_ENGINE_TARBALL_BASE = `${HERMES_ENGINE_PACKAGE.replace(/^@/, '').replace('/', '-')}-`;
 /** The folder name as given: a package name's characters (npm lower-cases it) starting with a letter. */
 const NAME = /^[A-Za-z][A-Za-z0-9._-]*$/;
 /** A display name goes into JSX text, a string literal and a plist: plain words. */
@@ -92,7 +83,7 @@ const usage = once(() => {
                     com.example.<name>: set yours in package.json (astryx.shell.ios / .android) before a store build.
   --template        ${list(TEMPLATES)} (default ${DEFAULT_TEMPLATE}): starter is a two-screen native stack,
                     artifacts-lite tabs inside a stack opening Markdown, tabs two drawn tabs and no stack (starter and tabs
-                    run on iOS and Android); the doc app's showcase apps, on the package's public API:
+                    run on iOS and Android); the showcase apps, on the package's public API:
                     ${SHOWCASE_TEMPLATES.join(', ')}
   --package-manager npm (default), pnpm or yarn — the install, and the commands the app's README names (each one runs
                     in the release tests). pnpm: create writes pnpm-workspace.yaml with minimumReleaseAgeExclude for
@@ -105,10 +96,7 @@ const usage = once(() => {
   --package         what package.json depends on for ${PACKAGE}: a version or a tarball path, read from where you
                     run this and written relative to the new app (default: the tarball \`npx --package\` ran this
                     from, else a ${TARBALL_BASE}<version>.tgz release tarball beside the new folder, else this
-                    version — a prerelease with no tarball stops here: it is not on the registry). The app also gets
-                    the tuned iOS Hermes engine (@astryxdesign/hermes-engine-ios) as an optional dependency in the same
-                    form (the registry alias's scope, or its tarball beside this package's); astryx.ios.hermes "stock"
-                    in package.json opts Release out of it
+                    version — a prerelease with no tarball stops here: it is not on the registry)
   --no-install      write the files only (implies --no-shell: the generator needs the installed dependencies)
   --no-shell        install, but do not write ios/ and android/ (run \`shell\` in the app later)
   --dir             the parent folder (default: the working directory)
@@ -343,30 +331,6 @@ function resolvePackageSpec(spec, cwd, appDir) {
   return `file:${relative}`;
 }
 
-/**
- * The created app's dependency spec for the tuned Hermes engine package, matching how it depends on this package:
- * a registry alias (`npm:@scope/astryx-react-native@…`, a company registry's published name) → the engine's alias in the
- * same scope (`npm:@scope/astryx-hermes-engine-ios@<pin>`; the app's .npmrc already routes that scope); a release tarball
- * (`file:…/astryxdesign-react-native-<v>.tgz`) → the engine's tarball beside it when there is one; anything else → null
- * (no dependency written). `appDir`: the new app's folder (file: specs are relative to it).
- */
-function hermesEngineSpec(packageSpec, appDir, pins = versions()) {
-  const pin = pins.hermesEngineIos;
-  if (typeof pin !== 'string' || !pin || typeof packageSpec !== 'string') return null;
-  const alias = /^npm:(@[^/@]+)\/astryx-react-native@/.exec(packageSpec);
-  if (alias) return `npm:${alias[1]}/astryx-hermes-engine-ios@${pin}`;
-  const file = /^file:(.+\.(?:tgz|tar\.gz))$/i.exec(packageSpec);
-  if (file && appDir) {
-    const tarball = path.join(path.dirname(path.resolve(appDir, file[1])), `${HERMES_ENGINE_TARBALL_BASE}${pin}.tgz`);
-    if (fs.existsSync(tarball)) {
-      let relative = path.relative(appDir, tarball).split(path.sep).join('/');
-      if (!relative.startsWith('.')) relative = `./${relative}`;
-      return `file:${relative}`;
-    }
-  }
-  return null;
-}
-
 /** The placeholder values for one app. `cwd`: where `--package` paths are read from (the person's working directory). */
 function values({name, displayName = null, packageManager = DEFAULT_PACKAGE_MANAGER, packageSpec = null, parent, cwd = null, env = process.env, own = ownPackage()}) {
   if (typeof parent !== 'string') throw new Error('values needs the parent folder');
@@ -376,7 +340,6 @@ function values({name, displayName = null, packageManager = DEFAULT_PACKAGE_MANA
   return {
     ...derived,
     packageSpec: spec,
-    hermesEngineSpec: hermesEngineSpec(spec, appDir),
     own,
     packageVersion: require(path.join(PACKAGE_ROOT, 'package.json')).version,
     react: versions().react,
@@ -456,8 +419,11 @@ function generateApp(template, vars, dir = null) {
     if (relative === 'package.json') {
       const json = JSON.parse(text);
       json.devDependencies = {...json.devDependencies, ...versions().devDependencies};
-      // The tuned iOS Hermes engine (HERMES_ENGINE_PACKAGE), optional: Release builds use it when it is installed.
-      if (vars.hermesEngineSpec) json.optionalDependencies = {...json.optionalDependencies, [HERMES_ENGINE_PACKAGE]: vars.hermesEngineSpec};
+      // React Native's core from source, written into the app's own config so the choice is visible there: React
+      // Native 0.88's prebuilt Release core keeps assertions that walk every subview on each mount and unmount, and the
+      // iOS watchdog kills a Release app that closes a long list (platform README, "React Native's core on iOS").
+      // The app's config wins when a template sets it.
+      json.astryx = {...json.astryx, ios: {prebuiltCore: false, ...(json.astryx && json.astryx.ios)}};
       text = `${JSON.stringify(json, null, 2)}\n`;
     }
     out.set(relative, text);
@@ -580,7 +546,7 @@ module.exports = {
   name: 'create',
   summary: 'a new app in ./<name> from a shipped template, its dependencies installed and its shells written',
   run,
-  create, parseCreate, commands, MANAGER_FILES, managerFiles, releaseAgeExcludes, inheritedRegistry, mergeRegistry, PUBLIC_REGISTRY, PACKAGE_MANAGERS, RENAMES, TARBALL_BASE, HERMES_ENGINE_PACKAGE, hermesEngineSpec, generateApp, templateFiles, resolveTemplate, SHOWCASE_INDEX, render, placeholdersIn, values, derive, defaultPackageSpec, npxDistTag, npxPackageTarball, npxRegistrySpec, ownPackage, registryDependencySpec, resolvePackageSpec, npmrcLine, mergeNpmrc, PLACEHOLDERS, DEFAULT_TEMPLATE, TEMPLATES_DIR};
+  create, parseCreate, commands, MANAGER_FILES, managerFiles, releaseAgeExcludes, inheritedRegistry, mergeRegistry, PUBLIC_REGISTRY, PACKAGE_MANAGERS, RENAMES, TARBALL_BASE, generateApp, templateFiles, resolveTemplate, SHOWCASE_INDEX, render, placeholdersIn, values, derive, defaultPackageSpec, npxDistTag, npxPackageTarball, npxRegistrySpec, ownPackage, registryDependencySpec, resolvePackageSpec, npmrcLine, mergeNpmrc, PLACEHOLDERS, DEFAULT_TEMPLATE, TEMPLATES_DIR};
 // Read on first use (nothing reads a template folder when the module loads).
 Object.defineProperties(module.exports, {
   usage: {enumerable: true, get: usage},

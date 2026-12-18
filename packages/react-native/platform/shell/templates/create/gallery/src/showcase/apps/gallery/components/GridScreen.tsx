@@ -82,8 +82,8 @@ const useScreenStyles = createStyles(a => {
 export type SourceChoice = 'device' | 'sample' | 'manage' | 'settings';
 
 /**
- * The Library source menu's rows, or none when the person's photos cannot show here (no photos capability, a Preview
- * project, restricted): Your photos, Sample library, and Manage selection with limited access where the system's
+ * The Library source menu's rows, or none when the person's photos cannot show here (no photos capability, a namespaced
+ * runtime, restricted): Your photos, Sample library, and Manage selection with limited access where the system's
  * picker exists; none while access is denied (the access row is the way back). Pure; exported for tests.
  */
 export function sourceMenu(
@@ -247,7 +247,7 @@ export function GridScreen({
               icon="photo"
               label={STRINGS.librarySource}
               accessibilityHint={STRINGS.librarySourceHint}
-              onClick={trigger.onClick}
+              {...trigger}
             />
           )}
         />
@@ -355,7 +355,7 @@ export function GridScreen({
                     <IconButton
                       icon="grid"
                       label={STRINGS.thumbSize}
-                      onClick={trigger.onClick}
+                      {...trigger}
                     />
                   )}
                 />,

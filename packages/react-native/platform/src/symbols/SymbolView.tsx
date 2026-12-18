@@ -14,6 +14,7 @@ import type {ColorValue, StyleProp, ViewProps, ViewStyle} from 'react-native';
 import {AstryxPlatform} from '../platform';
 import {handles} from '../nativeHandles';
 import {useReportNoNativeView, type AbsentViewProps} from '../absentView';
+import {reportUnknownProps} from '../warnings';
 
 export const SYMBOL_VIEW_NAME = 'AstryxSymbolView';
 
@@ -91,17 +92,28 @@ export function iosMajorVersion(): number {
  * The symbol. Where the view is absent (Android, the web, Jest, an app without the pod) it renders `fallback` (nothing by
  * default) and reports `onError({reason: 'no-native-view'})` once (the absent-view contract, src/result.ts).
  */
-export function SymbolView({
-  symbolName,
-  size,
-  color,
-  weight = 'regular',
-  effect,
-  mirrored: mirroredProp,
-  fallback,
-  onError,
-  ...rest
-}: SymbolViewProps): React.JSX.Element | null {
+export function SymbolView(props: SymbolViewProps): React.JSX.Element | null {
+  if (__DEV__) {
+    reportUnknownProps('SymbolView', props);
+  }
+  return SymbolViewContent(props);
+}
+
+/** @internal SymbolView without the unknown-props check: for a library entry that checked its own props first. */
+export function SymbolViewContent(
+  props: SymbolViewProps,
+): React.JSX.Element | null {
+  const {
+    symbolName,
+    size,
+    color,
+    weight = 'regular',
+    effect,
+    mirrored: mirroredProp,
+    fallback,
+    onError,
+    ...rest
+  } = props;
   let mirrored = mirroredProp;
   const count = useTriggerCount(effect?.trigger);
   const Host = handles().SymbolView;

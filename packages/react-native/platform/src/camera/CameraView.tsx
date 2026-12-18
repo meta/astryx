@@ -22,7 +22,7 @@
  *   `onError({reason: 'denied'})`; the app explains and offers Settings (`Linking.openSettings()`), as the system camera
  *   apps do. Either way the view draws the simulated scenery dimmed under the app's explanation, and re-reads when the
  *   app returns to the foreground. Only `granted` mounts the native view: a permission that cannot be read (`busy`, an
- *   error) reports status `error` and waits the same way; a Preview project the app did not let use the camera
+ *   error) reports status `error` and waits the same way; a namespaced runtime the app did not let use the camera
  *   (`not-allowed`) reports `denied`. An iOS binary without the permissions module keeps the older behaviour: the native
  *   view asks once (NSCameraUsageDescription) when it first has a camera to show.
  *
@@ -106,6 +106,7 @@ import type {
   CameraTapEvent,
   CameraZoomEvent,
 } from '../specs/camera/AstryxCameraViewNativeComponent';
+import {reportUnknownProps} from '../warnings';
 
 const NO_CODES: readonly CodeType[] = [];
 const NO_SIMULATED_CODES: readonly SimulatedCode[] = [];
@@ -157,8 +158,11 @@ const STATES: ReadonlySet<string> = new Set([
 type Mode = 'native' | 'simulated' | 'checking' | 'waiting';
 
 export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
-  function Camera(
-    {
+  function Camera(props, ref) {
+    if (__DEV__) {
+      reportUnknownProps('CameraView', props);
+    }
+    const {
       facing = 'back',
       zoom = 1,
       flash = 'auto',
@@ -180,9 +184,7 @@ export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
       style,
       testID,
       children,
-    },
-    ref,
-  ) {
+    } = props;
     let isTorchOn = givenTorch;
     isTorchOn ??= false;
     const isSimulated = simulation.isEnabled === true;
@@ -308,7 +310,7 @@ export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
           return;
         }
         if (!result.ok) {
-          // Only a granted permission mounts the native view. A Preview project the app did not let use the camera is a
+          // Only a granted permission mounts the native view. A namespaced runtime the app did not let use the camera is a
           // denial; any other failure (busy, no activity, an older module, an error) is reported and the view waits,
           // dimmed, for a later read (a request elsewhere, a return to the foreground).
           setMode('waiting');

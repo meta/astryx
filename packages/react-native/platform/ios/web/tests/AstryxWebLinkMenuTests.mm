@@ -3,7 +3,7 @@
 // The link long-press menu's rules on iOS (AstryxWebLinkMenu, AstryxWebView revision 10): the same cases as
 // src/web/linkMenu.test.tsx — how a link is read, which schemes can get a menu at all, the matcher (schemes, hosts with
 // `*.` subdomains never over a public suffix, whole-segment path prefixes), the parse of the prop's JSON (malformed
-// entries left out, a malformed match fits nothing) and the order of the actions; and the Preview-project gate the view
+// entries left out, a malformed match fits nothing) and the order of the actions; and the hosted-project gate the view
 // applies at every use (AstryxViewBelongsToProject, fail closed: a web view in a project's window offers no link menu
 // even when the namespace resolver has no answer). The menu itself (a long press on a link in a WKWebView) is the
 // simulator's check.
@@ -17,7 +17,7 @@
 #import "AstryxWebView.h"
 #import <react/renderer/components/AstryxPlatformSpec/Props.h>
 
-static NSString *const kLinkMenuProject = @"preview-project-a";
+static NSString *const kLinkMenuProject = @"ns-project-a";
 
 @interface AstryxWebLinkMenuTests : XCTestCase
 @end
@@ -148,18 +148,12 @@ static NSString *const kLinkMenuProject = @"preview-project-a";
   XCTAssertFalse(AstryxViewBelongsToProject(plain));
   AstryxPlatformRegistry.shared.namespaceForView = ^NSString *_Nullable(UIView *view) { return kLinkMenuProject; };
   XCTAssertTrue(AstryxViewBelongsToProject(plain));
-  // The resolver has no answer: the window, the boundary or a project host decides.
+  // The resolver has no answer: the window, the boundary or an embedder decides.
   AstryxPlatformRegistry.shared.namespaceForView = ^NSString *_Nullable(UIView *view) { return nil; };
   AstryxProjectWindow *projectWindow = [[AstryxProjectWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
   UIView *inProject = [UIView new];
   [projectWindow addSubview:inProject];
   XCTAssertTrue(AstryxViewBelongsToProject(inProject), @"fail closed in a project window");
-  Class previewHost = NSClassFromString(@"AstryxPreviewHostView");
-  XCTAssertNotNil(previewHost);
-  UIView *host = [[previewHost alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
-  UIView *inHost = [UIView new];
-  [host addSubview:inHost];
-  XCTAssertTrue(AstryxViewBelongsToProject(inHost), @"fail closed inside a project host view");
   UIWindow *appWindow = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
   UIView *inApp = [UIView new];
   [appWindow addSubview:inApp];

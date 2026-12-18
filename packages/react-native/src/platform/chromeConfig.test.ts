@@ -96,7 +96,7 @@ describe('chromeToSystemBars (the Astryx router’s stack host contract: navigat
     {id: 'edit', label: 'Edit', onClick: noop},
     {id: 'fixed', type: 'spacer', width: 12},
   ];
-  // The router's BarItem fields, by kind (L1b's committed contract, feat/natstack-l1b-chrome 6c775ebd on cbfd673c).
+  // The router's BarItem fields, by kind (its stack host contract, navigation/stack/options.ts).
   const BUTTON_KEYS = [
     'type',
     'id',

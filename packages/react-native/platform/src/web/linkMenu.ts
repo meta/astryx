@@ -109,7 +109,7 @@ export function isLinkMenuLink(href: string): boolean {
 
 /**
  * Whether a domain is a public suffix (`com`, `co.uk`, `github.io`). The native side answers from its bundled Public
- * Suffix List (ICANN section); a JavaScript caller that decides menus itself (a drawn twin, the preview engine) passes
+ * Suffix List (ICANN section); a JavaScript caller that decides menus itself (a drawn twin, a simulation engine) passes
  * the same list's answer, so `*.github.io` reads alike everywhere. Required: there is no list in the JavaScript bundle.
  */
 export type IsPublicSuffix = (domain: string) => boolean;
@@ -241,7 +241,7 @@ export interface LinkMenuHostJSON {
     title: string;
     /** The SF Symbol to draw (iOS). */
     image?: string;
-    /** The icon name as given (Android's twin and the preview engine map it themselves). */
+    /** The icon name as given (Android's twin and a simulation engine map it themselves). */
     icon?: string;
     destructive?: true;
     match?: {schemes?: string[]; hosts?: string[]; pathPrefix?: string};

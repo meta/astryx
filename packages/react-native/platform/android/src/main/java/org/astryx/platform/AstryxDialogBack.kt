@@ -4,9 +4,9 @@
 //
 // React Native's Modal is a ComponentDialog with two back paths: an OnBackPressedCallback on the dialog's dispatcher and
 // an OnKeyListener that answers the back key's ACTION_UP with `onRequestClose` (ReactModalHostView, RN 0.88). On API 33+
-// the window's OnBackInvoked path delivers a back key to the dispatcher (our stack hosts and the project host are newer
+// the window's OnBackInvoked path delivers a back key to the dispatcher (our stack hosts and the embedder are newer
 // there than React Native's callback, so they take it), and the key itself still reaches the dialog's key listener, its
-// DOWN and its UP (the R2 emulator runs, API 36): one press both popped a Preview project's page and closed the doc
+// DOWN and its UP (the R2 emulator runs, API 36): one press both popped a namespaced runtime's page and closed the doc
 // site's sheet around it.
 //
 // `adopt(view)`, once per dialog, gives the dialog a view of ours sits in:
@@ -24,7 +24,7 @@
 //   having taken the press while the window's insets still show it at the UP, or when it went down at or after the key's
 //   down time (a per-dialog layout watch).
 // React Native builds a new dialog on some prop changes (its listener and callback come back with it): the stack and
-// Project hosts adopt again whenever they attach or re-register.
+// Embedders adopt again whenever they attach or re-register.
 //
 // Main thread only. Process-wide state: `adopted`, the dialogs adopted (weak keys) — platform/scripts/host-state.json.
 package org.astryx.platform

@@ -579,10 +579,16 @@ function readControlClock(control: readonly TrackedFrame[]): {
 /**
  * Each control frame's time on the page clock, epoch ms, by its cast stamp. It
  * is read from the busy controls' positions: the first control's clock, else
- * the one `ahead`. The stamp only picks the control's cycle, so a stamp that
- * runs late moves no reading. Each control counts from its start
- * (`controlStarts`), or else from the origin that most of its frames' stamps
- * agree with (`controlClock`). A frame with no reading has no time here.
+ * the one `ahead`. In a frame that shows one control, the stamp picks the
+ * control's 800 ms cycle and also the leg in it, so a late stamp can move the
+ * reading to the other leg. Where a frame shows both controls, each one picks
+ * the other's leg (`phaseOnLeg`) and the stamp picks only the cycle, so there
+ * a stamp less than 400 ms late moves no reading. There, a stamp 400 ms late
+ * or more picks a later cycle, and its frame reads whole cycles late: one
+ * cycle up to 1,199 ms, and one more for each further 800 ms. Each control
+ * counts from its start (`controlStarts`), or else from the origin that most
+ * of its frames' stamps agree with (`controlClock`). A frame with no reading
+ * has no time here.
  * Frames tracked from the same screencast share its stamps, so a spec looks
  * their times up here. The busy proofs date their frames from these times.
  *
@@ -617,6 +623,50 @@ export interface ControlTimesOptions {
   readonly vernierAhead?: readonly TrackedFrame[];
 }
 
+/** Each frame's control position, by its stamp. */
+function controlPositions(
+  control: readonly TrackedFrame[],
+): Map<number, number> {
+  return new Map(
+    control.flatMap(frame =>
+      frame.box == null ? [] : [[frame.t, frame.box.x] as const],
+    ),
+  );
+}
+
+/** A control's position at `ms` into its cycle, px. */
+function controlXAt(ms: number): number {
+  const cycle = 2 * CONTROL_LEG_MS;
+  const phase = ((ms % cycle) + cycle) % cycle;
+  const along = phase <= CONTROL_LEG_MS ? phase : cycle - phase;
+  return (along / CONTROL_LEG_MS) * CONTROL_TRAVEL;
+}
+
+/**
+ * A control's time in its cycle, ms, from its clock's `reading`. A position
+ * gives one time on each leg, and the clock takes the leg nearer the frame's
+ * stamp. A frame drawn before a stall and presented after it carries a stamp
+ * late by the stall, which can pass the time on the other leg. So when the
+ * frame also shows the other control (`otherX`, `otherAheadMs` ahead), the
+ * leg comes from that control instead: the leg that puts it nearer where the
+ * frame shows it. The stamp still picks the cycle, so this holds for a stamp
+ * less than 400 ms late.
+ */
+function phaseOnLeg(
+  reading: number,
+  otherX: number | undefined,
+  otherAheadMs: number,
+): number {
+  const cycle = 2 * CONTROL_LEG_MS;
+  const phase = ((reading % cycle) + cycle) % cycle;
+  if (otherX == null) {
+    return phase;
+  }
+  const otherLeg = cycle - phase;
+  const miss = (ms: number) => Math.abs(controlXAt(ms + otherAheadMs) - otherX);
+  return miss(otherLeg) < miss(phase) ? otherLeg : phase;
+}
+
 /** `pageTimesOnControls`, with `fine`: the stamps each vernier dated. */
 function controlTimes(
   control: readonly TrackedFrame[],
@@ -624,23 +674,38 @@ function controlTimes(
 ): {times: Map<number, number>; fine: Map<number, VernierDating>} {
   const cycle = 2 * CONTROL_LEG_MS;
   const firstClock = readControlClock(control);
+  const firstAt = controlPositions(control);
+  const aheadAt = controlPositions(ahead ?? []);
   const readers = [
-    {...firstClock, start: controlStarts?.[0]},
+    {
+      ...firstClock,
+      start: controlStarts?.[0],
+      other: aheadAt,
+      otherAheadMs: AHEAD_MS,
+    },
     ...(ahead == null
       ? []
-      : [{...readControlClock(ahead), start: controlStarts?.[1]}]),
-  ].flatMap(({readings, origin, start}) => {
+      : [
+          {
+            ...readControlClock(ahead),
+            start: controlStarts?.[1],
+            other: firstAt,
+            otherAheadMs: -AHEAD_MS,
+          },
+        ]),
+  ].flatMap(({readings, origin, start, other, otherAheadMs}) => {
     const from = start ?? origin;
-    return from == null ? [] : [{readings, from}];
+    return from == null ? [] : [{readings, from, other, otherAheadMs}];
   });
   const times = new Map<number, number>();
   for (const {t: stamp} of [...control, ...(ahead ?? [])]) {
     if (times.has(stamp)) {
       continue;
     }
-    for (const {readings, from} of readers) {
-      const ms = readings.get(stamp);
-      if (ms != null) {
+    for (const {readings, from, other, otherAheadMs} of readers) {
+      const reading = readings.get(stamp);
+      if (reading != null) {
+        const ms = phaseOnLeg(reading, other.get(stamp), otherAheadMs);
         times.set(
           stamp,
           from + ms + Math.round((stamp - from - ms) / cycle) * cycle,

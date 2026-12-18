@@ -286,7 +286,7 @@ describe('React Native routing', () => {
     expect(android.indexOf('wrapper.jar.sha256')).toBeGreaterThan(-1);
     expect(android.indexOf('distributionSha256Sum')).toBeGreaterThan(-1);
     expect(android.indexOf('wrapper.jar.sha256')).toBeLessThan(
-      android.indexOf('./gradlew'),
+      android.indexOf('sh ./gradlew'),
     );
   });
 });

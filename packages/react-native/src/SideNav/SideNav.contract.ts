@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The component's contract: core's documentation (packages/core/src/SideNav/SideNav.doc.mjs) with this library's additions (./SideNav.additions.ts).
-// upstream commit 01b75141fcfb7a0e3c8dfa4dcc8c66b5eba38746 (core 0.7.17)
+// Written against core 0.7.17.
 // web-only, not offered here:
 //   resizable (a pointer drag handle with localStorage persistence; the width follows the container on a phone)
 //   handleRef (deprecated imperative handle; refs are not forwarded (DECISIONS A6), hand both the same collapsible config instead)
