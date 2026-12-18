@@ -19,21 +19,25 @@
   system's own field fill keeps UIKit's colours. Android is unchanged. No app change is needed.
 
 - **IconButton and Button menu triggers can say whether their menu is open.** IconButton and Button take the web's
-  `aria-expanded` and `aria-haspopup`. DropdownMenu's custom trigger now hands the web's `onClick`, `aria-haspopup` and
-  `aria-expanded` (plus DropdownMenu's own `isDisabled`), and a custom trigger spreads them onto its control, as on the
-  web, instead of reading `isExpanded`: `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}`.
-  The trigger no longer hands `isExpanded`, `accessibilityState` or `accessibilityHint`. With `aria-expanded`,
-  `accessibilityState.expanded` follows the state (TalkBack reads expanded or collapsed; on iOS VoiceOver also hears
-  "collapsed" while closed, which React Native's view does not say), and a Button with it (or with `aria-haspopup`) draws the
-  Astryx button even with `presentation="native"` (the OS button carries no expanded state or popup hint). `aria-haspopup="menu"` gives the hint "Menu"
-  unless the button has its own hint ("Menu" comes before a tooltip's words); `"dialog"` gives none. The trigger hands `"menu"` for an anchored or system menu
-  and `"dialog"` for a menu that opens as a dialog: a bottom sheet, or a drawn menu whose header or footer renders
-  something. `aria-controls` is web-only. MoreMenu's and DropdownMenu's own trigger say the state and give the menu word as
-  the hint (none for a dialog-style menu) unless they have their own hint; a built-in trigger whose tooltip says more
-  than its label says the tooltip's words instead. Gaps: a trigger says the state only when its caller
-  spreads the props; Avatar, Token, list rows, Link, ClickableCard and Thumbnail take no expanded state, so as a custom
-  trigger they stay silent; a React Native Pressable given `aria-expanded` says no closed state on iOS and has no popup
-  attribute; the create templates' menu triggers pass the state in a follow-up.
+  attribute names `aria-expanded` (a boolean) and `aria-haspopup` (`'menu'` or `'dialog'`; the web also takes
+  `'true'`/`'false'` strings and listbox, tree and grid, which no React Native control here opens). DropdownMenu's
+  custom trigger now hands the web's `onClick`, `aria-haspopup` and `aria-expanded` (plus DropdownMenu's own
+  `isDisabled`), and a custom trigger spreads them onto its control, as on the web, instead of reading `isExpanded`:
+  `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}`. The trigger no longer hands
+  `isExpanded`, `accessibilityState` or `accessibilityHint`. With `aria-expanded`, `accessibilityState.expanded`
+  follows the state (TalkBack reads expanded or collapsed; on iOS VoiceOver also hears "collapsed" while closed, which
+  React Native's view does not say), and a Button with it (or with `aria-haspopup`) draws the Astryx button even with
+  `presentation="native"` (the OS button carries no expanded state or popup hint). `aria-haspopup="menu"` gives the
+  hint "Menu" unless the button has its own hint ("Menu" comes before a tooltip's words); `"dialog"` gives none. The
+  trigger hands `"menu"` for an anchored or system menu and `"dialog"` for a menu that opens as a dialog: a bottom
+  sheet, or a drawn menu whose header or footer renders something. `aria-controls` is web-only. MoreMenu's and
+  DropdownMenu's own trigger say the state and give the menu word as the hint (none for a dialog-style menu) unless
+  they have their own hint; a built-in trigger whose tooltip says more than its label says the tooltip's words
+  instead. Gaps: a trigger says the state only when its caller spreads the props; Avatar, Token, list rows, Link,
+  ClickableCard and Thumbnail take no expanded state, so as a custom trigger they stay silent; a React Native
+  Pressable given `aria-expanded` says no closed state on iOS and has no popup attribute; the create templates' menu
+  triggers pass the state in a follow-up.
+
 - **Breaking: linking capabilities changes no build setting.** `astryx_capabilities` in the Podfile (which the config
   plugin and the shell write) adds the listed capabilities' native code and nothing else:
   - The package no longer compiles JavaScript ahead of time with Static Hermes or replaces React Native's Release

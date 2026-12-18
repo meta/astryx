@@ -15,8 +15,8 @@
 //   target (HTML link target)
 //   rel (HTML link relationship)
 // diverges from upstream:
-//   aria-expanded (core's own attribute: the web Button takes aria-expanded as a standard HTML attribute (DropdownMenu's renderTrigger hands it); core's doc does not list attributes, so it is declared here with the web's name and shape)
-//   aria-haspopup (core's own attribute: the web Button takes aria-haspopup as a standard HTML attribute (DropdownMenu's renderTrigger hands it); core's doc does not list attributes, so it is declared here with the web's name and shape)
+//   aria-expanded (core's own attribute name: the web Button takes aria-expanded as a standard HTML attribute (DropdownMenu's renderTrigger hands it), and core's doc does not list attributes. React Native takes aria-expanded as a boolean and aria-haspopup as 'menu' or 'dialog' (the web also takes 'true'/'false' strings and listbox, tree and grid, which no React Native control here opens))
+//   aria-haspopup (core's own attribute name: the web Button takes aria-haspopup as a standard HTML attribute (DropdownMenu's renderTrigger hands it), and core's doc does not list attributes. React Native takes aria-expanded as a boolean and aria-haspopup as 'menu' or 'dialog' (the web also takes 'true'/'false' strings and listbox, tree and grid, which no React Native control here opens))
 //   onPress (React Native's name for core's onClick, a full equivalent; when both are given onPress runs)
 //   icon (icon slot declared ahead of upstream, DECISIONS A1)
 //   presentation (Core's Button has no presentation; the values are core's date-input presentation vocabulary (default, native, adaptive-native))

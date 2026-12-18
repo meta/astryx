@@ -4,7 +4,7 @@
 import type * as React from 'react';
 
 /**
- * What the menu hands a custom trigger, named as on the web so the web's spread works unchanged:
+ * What the menu hands a custom trigger, with the web's attribute names, so the web's spread is written the same way:
  * `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}`. The web's `aria-controls` (and its
  * ref, id and pointer and key handlers) are web-only: React Native has no relation from a control to the view it opens.
  */

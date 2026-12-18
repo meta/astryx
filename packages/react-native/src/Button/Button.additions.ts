@@ -45,9 +45,9 @@ export const additions: RNAdditions = {
   slots: {icon: 'icon'},
   divergesFromUpstream: {
     'aria-expanded':
-      "core's own attribute: the web Button takes aria-expanded as a standard HTML attribute (DropdownMenu's renderTrigger hands it); core's doc does not list attributes, so it is declared here with the web's name and shape",
+      "core's own attribute name: the web Button takes aria-expanded as a standard HTML attribute (DropdownMenu's renderTrigger hands it), and core's doc does not list attributes. React Native takes aria-expanded as a boolean and aria-haspopup as 'menu' or 'dialog' (the web also takes 'true'/'false' strings and listbox, tree and grid, which no React Native control here opens)",
     'aria-haspopup':
-      "core's own attribute: the web Button takes aria-haspopup as a standard HTML attribute (DropdownMenu's renderTrigger hands it); core's doc does not list attributes, so it is declared here with the web's name and shape",
+      "core's own attribute name: the web Button takes aria-haspopup as a standard HTML attribute (DropdownMenu's renderTrigger hands it), and core's doc does not list attributes. React Native takes aria-expanded as a boolean and aria-haspopup as 'menu' or 'dialog' (the web also takes 'true'/'false' strings and listbox, tree and grid, which no React Native control here opens)",
     onPress: ON_PRESS_REASON,
     icon: 'icon slot declared ahead of upstream, DECISIONS A1',
     presentation:
