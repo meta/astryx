@@ -23,16 +23,17 @@
   `aria-haspopup?: 'menu' | 'dialog'`: `'menu'` gives the hint "Menu", after the button's own hint (IconButton `hint`
   or `accessibilityHint`, Button `accessibilityHint`) and before a tooltip's words; `'dialog'` gives no menu word. A
   Button with either prop draws the Astryx button even with `presentation="native"`. DropdownMenu's `renderTrigger`
-  hands `{onClick, 'aria-haspopup', 'aria-expanded', isDisabled}`, with `'aria-haspopup'` `'dialog'` for a bottom
-  sheet or a drawn menu whose header or footer renders something and `'menu'` otherwise; spread them onto the control:
-  `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}`. `isExpanded` is removed;
-  use `aria-expanded`. MoreMenu's and DropdownMenu's own trigger set the expanded state; their hint is their own hint
-  when they have one, else, when they have a `tooltip` different from their label, the tooltip's words, else "Menu",
-  or no hint for a menu that opens as a dialog. Gaps: an IconButton or Button trigger says the state when it spreads
-  the handed props or sets `aria-expanded` itself; other library controls used as a trigger (Avatar, Token, Item,
-  ListItem, Link, ClickableCard, Thumbnail, BreadcrumbItem, AvatarGroupOverflow) take no `aria-expanded` and say no
-  state; a React Native Pressable given `aria-expanded` says no closed state on iOS and takes no `aria-haspopup`; the
-  create templates' menu triggers do not pass the state yet.
+  hands `{onClick, 'aria-haspopup', 'aria-expanded', isDisabled}`, with `'aria-haspopup'` `'dialog'` for a bottom sheet
+  or a drawn menu whose header or footer renders something and `'menu'` otherwise; spread them onto the control:
+  `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}`. It no longer hands
+  `isExpanded` or `accessibilityState`; read `aria-expanded` instead. MoreMenu's and DropdownMenu's own trigger set the
+  expanded state; their hint is their own hint when they have one, else, when they have a `tooltip` different from
+  their label, the tooltip's words, else "Menu", or no hint for a menu that opens as a dialog. With the menu closed,
+  the built-in trigger also says "collapsed" on iOS. Gaps: an IconButton or Button trigger says the state when it
+  spreads the handed props or sets `aria-expanded` itself; other library controls used as a trigger (Avatar, Token,
+  Item, ListItem, Link, ClickableCard, Thumbnail, BreadcrumbItem, AvatarGroupOverflow) take no `aria-expanded` and say
+  no state; a React Native Pressable given `aria-expanded` says no closed state on iOS and takes no `aria-haspopup`;
+  the create templates' menu triggers do not pass the state yet.
 
 - **Breaking: linking capabilities changes no build setting.** `astryx_capabilities` in the Podfile (which the config
   plugin and the shell write) adds the listed capabilities' native code and nothing else:

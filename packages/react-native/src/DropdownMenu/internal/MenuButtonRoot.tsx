@@ -161,8 +161,8 @@ export function MenuButtonRoot({
   const focusOnOpen = useOpenedAfterMount(drawnOpen);
   const triggerRef = React.useRef<HostInstance>(null);
   useAccessibilityFocusReturn(triggerRef, open);
-  // React Native has no aria-haspopup, so the hint names what opens: the menu word for an anchored or system menu, none
-  // for a menu that opens as a dialog (a bottom sheet, or a drawn menu whose header or footer renders something).
+  // React Native has no aria-haspopup. The trigger's hint names what opens. A menu that opens as a dialog gives no menu
+  // word.
   const nextKind = useNextSurfaceKind(presentation);
   const hasRegions = isRenderable(header) || isRenderable(footer);
   const opensDialog =

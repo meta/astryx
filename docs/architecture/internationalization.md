@@ -435,6 +435,8 @@ inferred from an implementation pull request.
   `packages/core/src/hooks/useStreamingText.ts` — locale-independent grapheme
   segmentation; this does not admit locale-sensitive word/sentence segmentation
   without the provider-locale helper contract.
+- `packages/charts/src/internal/wordSegments.ts` — word boundaries for the
+  provider locale, which category axis labels wrap at.
 - `packages/core/src/utils/typeaheadMatch.ts` — the shared fold that
   type-to-select matching uses (INV17): it ignores marks and folds stroked
   letters and dotless or dotted i, and changes no sorting, filtering, or
