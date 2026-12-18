@@ -7,7 +7,6 @@ import type * as React from 'react';
  * What the menu hands a custom trigger, with the web's attribute names, so the web's spread is written the same way:
  * `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}`. The web's `aria-controls` (and its
  * ref, id and pointer and key handlers) are web-only: React Native has no relation from a control to the view it opens.
- * Inside an AppHeader, the header decides how the trigger is drawn and what it says.
  */
 export interface DropdownMenuTriggerProps {
   /** Opens or closes the menu: the control's press (IconButton/Button `onClick`). */
