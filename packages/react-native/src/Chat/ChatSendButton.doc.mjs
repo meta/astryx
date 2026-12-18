@@ -43,7 +43,7 @@ export default {
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether the send button is disabled. Defaults to !canSend from context.",
+      description: "Whether the send button is disabled.",
     },
     {
       name: "onSend",

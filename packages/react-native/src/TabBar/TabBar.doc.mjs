@@ -96,7 +96,7 @@ export default {
     {
       name: "onLongPress",
       type: "(value: string) => void",
-      description: "Called with a tab's value when it is held (a router's `tabLongPress`: a menu of the tab's recent places).",
+      description: "onLongPress.",
     },
     {
       name: "dot",

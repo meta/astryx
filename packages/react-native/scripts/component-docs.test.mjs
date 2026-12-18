@@ -23,7 +23,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {allowedApiNames, contractProps, contractWebOnly, exportedComponents, hostProps, packageWords, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
+import {allowedApiNames, contractProps, contractWebOnly, exportedComponents, exportFields, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -302,10 +302,20 @@ test("no component doc's words name code an app of this package cannot use", asy
   const docs = await docsWithContracts();
   const propsOf = new Map(docs.map(({doc}) => [doc.name, new Set((doc.props ?? []).map(prop => prop.name))]));
   const webOnlyOf = new Map(docs.map(({file, doc}) => [doc.name, contractWebOnly(path.join(PACKAGE_ROOT, path.dirname(file), `${doc.name}.contract.ts`))]));
-  const shared = {allowed: allowedApiNames(), webNames: webCatalogNames(), host: hostProps(), sourceWords: packageWords(), propsOf, webOnlyOf};
+  const vocabularyOf = new Map(docs.map(({file, doc}) => [doc.name, propVocabulary(doc.name, path.join(PACKAGE_ROOT, path.dirname(file), `${doc.name}.tsx`))]));
+  const shared = {allowed: allowedApiNames(), webNames: webCatalogNames(), host: hostProps(), propsOf, webOnlyOf, vocabularyOf, fields: exportFields()};
+  const contextOf = ({doc}) => ({
+    ...shared,
+    props: [...propsOf.get(doc.name)],
+    literals: typeLiterals(doc),
+    types: (doc.props ?? []).map(prop => prop.type).join(' '),
+    webOnly: webOnlyOf.get(doc.name),
+    vocabulary: vocabularyOf.get(doc.name),
+  });
   const problems = [];
-  for (const {file, doc} of docs) {
-    const context = {...shared, props: [...propsOf.get(doc.name)], literals: typeLiterals(doc), types: (doc.props ?? []).map(prop => prop.type).join(' '), webOnly: webOnlyOf.get(doc.name)};
+  for (const item of docs) {
+    const {file, doc} = item;
+    const context = contextOf(item);
     const names = [...new Set(readerTexts(doc).flatMap(text => unknownCode(text, context)))];
     if (names.length) problems.push(`${file}: ${names.join(', ')}`);
   }
@@ -317,6 +327,17 @@ test("no component doc's words name code an app of this package cannot use", asy
   assert.deepEqual(unknownCode('Use useToast() or defineTheme(); pass xstyle; wrap it in InfoTip; set `fooBarBaz`; render <Button fooBarBaz>.', probe).sort(), ['Button.fooBarBaz', 'InfoTip', 'defineTheme', 'fooBarBaz', 'useToast', 'xstyle'].sort());
   // Bare names too: a factory or parser function, a plugin, a web-only prop, a type no entry exports, and a name a
   // sentence calls exported that no entry exports.
+  // Sentences a review found in these docs, each reported in its component's own context.
+  const inDoc = name => contextOf(docs.find(({doc}) => doc.name === name));
+  const cited = [
+    ['Markdown', 'Use createMarkdownTextTransform for prose matching; it preserves code, links, images, citations, math, and accepted extension syntax as protected contexts.', 'createMarkdownTextTransform'],
+    ['TextArea', 'Consumers validating the limit should count with characterCount (exported from the package) so enforcement matches the displayed count.', 'characterCount'],
+    ['Selector', 'Use presentation="adaptive" when the selector should become a bottom sheet on compact touch screens.', 'presentation'],
+    ['IconButton', 'Keep the button pressable while a clickAction is pending: the spinner and aria-busy still show, but the button is not disabled.', 'clickAction'],
+    ['Breadcrumbs', 'An arrow glyph such as → and any Icon separator are not, so those do need rtlStyles.mirror.', 'rtlStyles'],
+    ['InternationalizationProvider', 'Cast custom catalog maps to `any`; the i18n package exports `ProviderMessagesByLocale` and `RuntimeCatalog` for local catalog types.', 'ProviderMessagesByLocale'],
+  ];
+  for (const [component, sentence, name] of cited) assert.ok(unknownCode(sentence, inDoc(component)).includes(name), `${component}: ${name} passes`);
   assert.deepEqual(unknownCode('Build one with createFooTransform and parseFooAst, add fooSoftBreaksPlugin, set clickAction, type it as FooParseOptions. Use fooBarCount (exported from the package).', probe).sort(), ['FooParseOptions', 'clickAction', 'createFooTransform', 'fooBarCount', 'fooSoftBreaksPlugin', 'parseFooAst'].sort());
   assert.deepEqual(unknownCode('Use Button with useState; set hasSnap and `onLayout`; render <Button label="Save" />. Core’s useSnapPaging is not offered here.', probe), []);
 });

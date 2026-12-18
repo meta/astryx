@@ -121,13 +121,13 @@ export default {
     {
       name: "isStreaming",
       type: "boolean",
-      description: "Enables streaming mode; it uses incremental parsing and a smooth fade-in animation for chunk-by-chunk text delivery.",
+      description: "Enables streaming mode for chunk-by-chunk text delivery: each change re-parses the source, and a block that arrives later fades in.",
       default: "false",
     },
     {
       name: "onLinkClick",
       type: "(href: string) => void",
-      description: "Handler for link presses. Return false to prevent the default navigation behavior. Link destinations in the markdown follow the shared navigation rule described on the Link `href` prop, and Markdown also rejects every data: URL in a link or an image: a rejected destination renders as plain text and never reaches this handler or a custom link renderer. A custom link renderer replaces the default link and does not receive this handler.",
+      description: "Handler for link presses. It receives the href and runs before the link opens. Link destinations in the markdown follow the shared navigation rule described on the Link `href` prop, and Markdown also rejects every data: URL in a link or an image: a rejected destination renders as plain text and never reaches this handler.",
     },
     {
       name: "contentWidth",

@@ -139,7 +139,7 @@ export default {
     {
       name: "selection",
       type: "TableSelection",
-      description: "Row selection: core's useTableSelection config (getIsItemSelected, onSelectItem, onSelectAll, getIsAllSelected, getIsIndeterminate?, getIsItemSelectable?, getIsItemEnabled?, getRowLabel?), which useTableSelectionState() returns as `selectionConfig`; rows are identified by the item, so a selection follows its row through a sort or a filter. `mode`: 'multiple' (default) adds a checkbox column at the start with a select-all heading (checked, mixed or unchecked; rows getIsItemSelectable rules out have no checkbox, getIsItemEnabled false disables one); 'single' selects a row when it is pressed (beside onRowClick), no checkbox column. Selected rows take the muted accent wash and the selected state. A pressable row in a multiple selection carries the checked state and a \"Select row\" accessibility action, since its checkbox is not reachable from the row element.",
+      description: "`mode`: 'multiple' (default) adds a checkbox column at the start with a select-all heading (checked, mixed or unchecked; rows getIsItemSelectable rules out have no checkbox, getIsItemEnabled false disables one); 'single' selects a row when it is pressed (beside onRowClick), no checkbox column. Selected rows take the muted accent wash and the selected state. A pressable row in a multiple selection carries the checked state and a \"Select row\" accessibility action, since its checkbox is not reachable from the row element.",
     },
     {
       name: "onRowClick",

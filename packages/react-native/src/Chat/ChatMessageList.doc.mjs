@@ -60,7 +60,7 @@ export default {
     {
       name: "renderScrollComponent",
       type: "ChatScrollComponent",
-      description: "Renders the transcript's scroll view from the props the list gives it (React Native FlatList's `renderScrollComponent`); the list clones the returned element with its ref and cells, so return a ScrollView or a component that hands them to one. For a navigation tier's wrapper that makes the list the screen's scroll target (the Astryx router's `useScreenScrollProps`; the legacy tier's `astryxChatScrollComponent`). The list is not inverted: a wrapper must not flip it or pad its top for the bar.",
+      description: "Renders the transcript's scroll view from the props the list gives it (React Native FlatList's `renderScrollComponent`); the list clones the returned element with its ref and cells, so return a ScrollView or a component that hands them to one. The list is not inverted: a wrapper must not flip it or pad its top for the bar.",
     },
     {
       name: "keyboardDismissMode",

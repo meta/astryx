@@ -342,6 +342,51 @@ export function sourceProps(name, file) {
     .map(({at, ...prop}) => prop);
 }
 
+/**
+ * What an app can write into a component's props, read through the TypeScript checker from its public props type: the
+ * fields of each prop's value (an object's keys, a callback's event fields, a selection's getters, an array's items),
+ * three levels deep, and every string value those types take. Declarations outside the package (React Native's own
+ * types) are left to `hostProps`.
+ */
+export function propVocabulary(name, file) {
+  const out = new Set();
+  const program = packageProgram();
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(file);
+  if (!source) return out;
+  const symbol = checker.getExportsOfModule(checker.getSymbolAtLocation(source)).find(item => item.name === name);
+  if (!symbol) return out;
+  const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+  const declaration = target.valueDeclaration ?? target.declarations?.[0];
+  if (!declaration) return out;
+  const parameter = checker.getTypeOfSymbolAtLocation(target, declaration).getCallSignatures()[0]?.getParameters()[0];
+  if (!parameter) return out;
+  const root = PACKAGE_ROOT + path.sep;
+  const own = property => property.declarations?.some(item => item.getSourceFile().fileName.startsWith(root) && !item.getSourceFile().fileName.includes(`${path.sep}node_modules${path.sep}`));
+  const seen = new Set();
+  const visit = (type, depth) => {
+    if (!type || depth < 0 || seen.has(type)) return;
+    seen.add(type);
+    if (type.isStringLiteral()) out.add(type.value);
+    if (type.isUnion() || type.isIntersection()) for (const member of type.types) visit(member, depth);
+    for (const argument of checker.getTypeArguments?.(type) ?? []) visit(argument, depth - 1);
+    for (const signature of type.getCallSignatures()) {
+      for (const item of signature.getParameters()) {
+        out.add(item.name);
+        visit(checker.getTypeOfSymbolAtLocation(item, declaration), depth - 1);
+      }
+      visit(signature.getReturnType(), depth - 1);
+    }
+    for (const property of type.getProperties()) {
+      if (!own(property)) continue;
+      out.add(property.name);
+      visit(checker.getTypeOfSymbolAtLocation(property, declaration), depth - 1);
+    }
+  };
+  visit(checker.getTypeOfSymbolAtLocation(parameter, declaration), 4);
+  return out;
+}
+
 // ---------------------------------------------------------------------------------------------
 // APIs a doc's words may name
 // ---------------------------------------------------------------------------------------------
@@ -360,6 +405,35 @@ function probeTypeProperties(text) {
   const source = program.getSourceFile(probe);
   const alias = source.statements.find(statement => ts.isTypeAliasDeclaration(statement) && statement.name.text === 'T');
   return alias ? checker.getTypeAtLocation(alias.name).getProperties().map(item => item.name) : [];
+}
+
+/**
+ * The keys of the package root's exported plain-object values (`syntaxThemes.oneDarkPro`, an icon map's names): what an
+ * app reads from an export.
+ */
+export function exportFields() {
+  const probe = path.join(PACKAGE_ROOT, '__component_docs_api_probe__.ts');
+  const text = "import * as M from './src/index';\nexport {M};\n";
+  const options = {noEmit: true, skipLibCheck: true, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, types: [], customConditions: ['react-native'], moduleSuffixes: ['.ios', '.native', '']};
+  const host = ts.createCompilerHost(options);
+  const {getSourceFile, fileExists, readFile} = host;
+  host.fileExists = file => file === probe || fileExists.call(host, file);
+  host.readFile = file => (file === probe ? text : readFile.call(host, file));
+  host.getSourceFile = (file, language, ...rest) => (file === probe ? ts.createSourceFile(file, text, language) : getSourceFile.call(host, file, language, ...rest));
+  const program = ts.createProgram([probe], options, host);
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(probe);
+  const module = checker.getSymbolAtLocation(source.statements[0].importClause.namedBindings.name);
+  const out = new Set();
+  if (!module) return out;
+  for (const symbol of checker.getExportsOfModule(checker.getAliasedSymbol(module))) {
+    const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+    if (!(target.flags & ts.SymbolFlags.Variable)) continue;
+    const type = checker.getTypeOfSymbolAtLocation(target, source);
+    if (type.getCallSignatures().length || type.getConstructSignatures().length) continue;
+    for (const property of type.getProperties()) out.add(property.name);
+  }
+  return out;
 }
 
 /** A module's value exports as TypeScript sees them from this package (React's hooks, React Native's components and APIs). */
@@ -426,33 +500,38 @@ export function codeNames(sentence) {
  * context: `allowed` (every public entry's exports and React's and React Native's value exports), `props` (the
  * component's own props), `propsOf` (each documented component's props), `host` (React Native host component props),
  * `literals` (the string values the component's prop types take), `types` (its prop types' text), `webOnly` (its
- * contract's web-only props), `webOnlyOf` (each contract's), `sourceWords` (the identifiers in the package's code,
- * comments left out: event fields, option values, methods of a prop's value) and `webNames` (the web docs' names; a capitalised
+ * contract's web-only props), `webOnlyOf` (each contract's), `vocabulary` (`propVocabulary`: the fields and string
+ * values of its public props' types), `vocabularyOf` (each documented component's), `fields` (`exportFields`) and
+ * `webNames` (the web docs' names; a capitalised
  * name counts only when the web has it).
  */
 export function unknownCode(text, context) {
-  const {allowed, props = [], propsOf = new Map(), host = new Set(), literals = new Set(), sourceWords = new Set(), webNames} = context;
-  const {webOnly = new Set(), webOnlyOf = new Map(), types = ''} = context;
+  const {allowed, props = [], propsOf = new Map(), host = new Set(), literals = new Set(), vocabulary = new Set(), webNames} = context;
+  const {webOnly = new Set(), webOnlyOf = new Map(), types = '', vocabularyOf = new Map(), fields = new Set()} = context;
   const own = new Set(props);
   const anyProp = name => [...propsOf.values()].some(list => list.has(name));
   // A web prop the contracts list as not taken here (`webOnly`): this component's, or another's no component takes.
   const webProp = name => !own.has(name) && (webOnly.has(name) || ([...webOnlyOf.values()].some(list => list.has(name)) && !anyProp(name)));
-  const known = name => allowed.has(name) || own.has(name) || anyProp(name) || host.has(name) || literals.has(name) || sourceWords.has(name) || PLATFORM_NAMES.has(name);
+  const anyVocabulary = name => [...vocabularyOf.values()].some(list => list.has(name));
+  const known = name => allowed.has(name) || own.has(name) || anyProp(name) || host.has(name) || literals.has(name) || vocabulary.has(name) || anyVocabulary(name) || fields.has(name) || PLATFORM_NAMES.has(name);
   const out = new Set();
   for (const {sentence} of splitSentences(text)) {
     if (isAbsence(sentence)) continue;
     // A sentence that says something is exported names only exports.
     if (/\bexported\b/.test(sentence)) for (const {kind, name} of codeNames(sentence)) if ((kind === 'word' || kind === 'bare') && !allowed.has(name) && !own.has(name)) out.add(name);
     // A name the sentence attributes to the web package ("core’s useTableSortable") compares, it does not instruct.
-    const attributed = sentence.replace(/\b(?:core|the web)['’]s\s+`?[A-Za-z_$][\w$]*(?:\(\))?`?/g, 'core’s API');
+    const attributed = sentence
+      .replace(/\b(?:core|the web)['’]s\s+`?[A-Za-z_$][\w$]*(?:\(\))?`?/g, 'core’s API')
+      // JavaScript's own globals (`Intl.Locale.getTextInfo()`).
+      .replace(/\b(?:Intl|Math|Date|Array|Object|JSON|String|Number|Promise)(?:\.[A-Za-z_$][\w$]*)+(?:\(\))?/g, 'a JavaScript built-in');
     for (const {kind, name} of codeNames(attributed)) {
       if (kind === 'api') {
         if (allowed.has(name) || own.has(name)) continue;
-        // A getter a prop's value carries (TableSelection's getIsItemSelected) is the package's own vocabulary.
-        if (/^get[A-Z]/.test(name) && sourceWords.has(name)) continue;
+        // A getter a prop's value carries (TableSelection's getIsItemSelected) is something an app writes.
+        if (/^get[A-Z]/.test(name) && vocabulary.has(name)) continue;
         if (/^[A-Z]/.test(name) && !webNames.has(name)) continue;
       } else if (kind === 'call') {
-        if (allowed.has(name) || own.has(name) || host.has(name) || sourceWords.has(name)) continue;
+        if (allowed.has(name) || own.has(name) || host.has(name) || vocabulary.has(name)) continue;
       } else if (kind === 'word' || kind === 'bare') {
         if (!webProp(name) && known(name)) continue;
       } else if (kind === 'member') {
@@ -469,7 +548,7 @@ export function unknownCode(text, context) {
         if (!/\b(?:import|imports|typed? (?:it )?as|cast|pass|use)\b/i.test(sentence)) continue;
         if (allowed.has(name) || own.has(name) || types.includes(name) || PRODUCT_NAMES.has(name) || /^My[A-Z]/.test(name)) continue;
         if (/s$/.test(name) && allowed.has(name.slice(0, -1))) continue;
-        if (sourceWords.has(name)) continue;
+        if (vocabulary.has(name)) continue;
       } else if (kind === 'jsx') {
         if (allowed.has(name.split('.')[0]) || propsOf.has(name)) continue;
         if (!webNames.has(name.split('.')[0])) continue;
@@ -547,8 +626,8 @@ export function webCatalogNames() {
   return names;
 }
 
-/** Native platform API names the docs cite beside the prop that maps to them (UIKit, WKWebView). */
-const PLATFORM_NAMES = new Set(['showsCancelButton', 'allowedExternalSchemes']);
+/** Platform names, and native API names the docs cite beside the prop that maps to them (UIKit, WKWebView). */
+const PLATFORM_NAMES = new Set(['showsCancelButton', 'allowedExternalSchemes', 'selectedDetentIdentifier', 'iOS', 'iPadOS', 'macOS', 'tvOS', 'watchOS', 'visionOS', 'iPhone', 'iPad']);
 
 /** Product and format names the docs cite that are not code (`type` names with two capitals). */
 const PRODUCT_NAMES = new Set(['CommonMark', 'CoreGraphics', 'GitHub', 'JavaScript', 'TypeScript', 'PostScript', 'SwiftUI', 'TalkBack', 'VoiceOver', 'WebGL', 'WebP', 'StyleX']);
@@ -560,18 +639,6 @@ export function contractWebOnly(file) {
   return new Set(list ? [...list[1].matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1]) : []);
 }
 
-/** The identifiers in the package's TypeScript code under src/ and platform/src (comments and tests left out). */
-export function packageWords() {
-  const words = new Set();
-  for (const root of ['src', 'platform/src']) {
-    for (const file of filesUnder(path.join(PACKAGE_ROOT, root))) {
-      if (!/\.(ts|tsx)$/.test(file) || /\.(test|typecheck)\.tsx?$/.test(file) || file.includes(`${path.sep}__tests__${path.sep}`)) continue;
-      const code = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
-      for (const match of code.matchAll(/[A-Za-z_$][\w$]*/g)) words.add(match[0]);
-    }
-  }
-  return words;
-}
 
 /** The string literal values in a doc's prop types (`'popUp' | 'pullDown'`). */
 export function typeLiterals(doc) {

@@ -84,8 +84,9 @@
   code each doc's words name, by shape: hooks; theme, registry, factory and parser functions; plugins; backticked calls;
   camelCase names, backticked or not; the web props each contract lists, also as `prop.key` or `prop="…"`; types a
   sentence tells the reader to use; names a sentence calls exported; and JSX with its props. Each must be something an
-  app of this package can use. The iOS Default theme's words move to `iosDefaultTheme.words.mjs`, outside the
-  component docs.
+  app can use: an export of a public entry, React or React Native; a prop of the component's public type, or a field or
+  string value of a prop's type; a key of an exported object; or a React Native host prop or style key. The iOS
+  Default theme's words move to `iosDefaultTheme.words.mjs`, outside the component docs.
 - `ChromeRoute` (TabBar.ForNavigation's navigator state): a nested route's `key` is optional. A nested navigator's
   partial state (a deep link's, before that navigator mounts) leaves its routes' keys out, so a tab navigator's
   `tabBar` render prop passes its props straight to `TabBar.ForNavigation`. Code that reads

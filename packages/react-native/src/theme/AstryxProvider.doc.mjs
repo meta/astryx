@@ -21,7 +21,7 @@ export default {
     {
       name: "tokens",
       type: "ThemeTokenOverrides",
-      description: "LIBRARY ADDITION: token values laid over `theme` (or the inherited theme) per mode, at runtime: an accent, radii or\nany colour (theme/tokenOverrides.ts; `tokenOverridesFromCssVariables` reads core custom-property names).",
+      description: "tokens.",
     },
     {
       name: "nativeTheme",
@@ -51,7 +51,7 @@ export default {
     {
       name: "textScaleOverride",
       type: "number",
-      description: "Test and doc-site only: forces the text scale `scaled()` metrics use instead of reading useWindowDimensions().fontScale,\nand multiplies type in `textStyle()` (`typeScale`), compounding with the system size React Native applies; no caps.",
+      description: "textScaleOverride.",
     },
     {
       name: "children",
