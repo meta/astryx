@@ -378,19 +378,8 @@ describe('neutral theme palette mappings', () => {
 // A wash of `color` at `alpha` (0-255) over `background`, as the browser
 // composites `--color-neutral`, the hover tint.
 function composite(color: string, alpha: number, background: string): string {
-  const channel = (hex: string, offset: number) =>
-    Number.parseInt(hex.slice(offset + 1, offset + 3), 16);
-  return `#${[0, 2, 4]
-    .map(offset =>
-      Math.round(
-        (channel(color, offset) * alpha +
-          channel(background, offset) * (255 - alpha)) /
-          255,
-      )
-        .toString(16)
-        .padStart(2, '0'),
-    )
-    .join('')}`;
+  const {r, g, b} = over({...rgba(color), a: alpha / 255}, rgba(background));
+  return formatHex(r, g, b);
 }
 
 describe('neutral selected fill', () => {
@@ -422,13 +411,15 @@ describe('neutral selected fill', () => {
   it.each(modes)(
     'stands apart from the surface, the body and their hover tints in $name mode',
     ({fill, surface, body, tint, alpha}) => {
-      for (const background of [
-        surface,
-        body,
-        composite(tint, alpha, surface),
-        composite(tint, alpha, body),
-      ]) {
-        expect(contrastRatio(fill, background)).toBeGreaterThanOrEqual(1.15);
+      // The selected row as painted on each surface, against that surface at
+      // rest and with the hover tint over it.
+      for (const under of [surface, body]) {
+        const painted = flatten(fill, under);
+        for (const background of [under, composite(tint, alpha, under)]) {
+          expect(contrastRatio(painted, background)).toBeGreaterThanOrEqual(
+            1.15,
+          );
+        }
       }
     },
   );
