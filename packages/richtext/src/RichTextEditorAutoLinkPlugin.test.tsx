@@ -17,7 +17,11 @@ import {act, render, waitFor} from '@testing-library/react';
 import {useEffect, type ReactNode} from 'react';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 import {$isCodeNode, type CodeNode} from '@lexical/code';
-import {$isAutoLinkNode, createLinkMatcherWithRegExp} from '@lexical/link';
+import {
+  $isAutoLinkNode,
+  type AutoLinkNode,
+  createLinkMatcherWithRegExp,
+} from '@lexical/link';
 import {
   $getRoot,
   $getSelection,
@@ -87,6 +91,14 @@ function $codeBlock(): CodeNode {
     throw new Error('The editor holds no code block');
   }
   return code;
+}
+
+/** The auto-links that still act as links, in document order. */
+function $liveAutoLinks(node: LexicalNode): AutoLinkNode[] {
+  if ($isAutoLinkNode(node)) {
+    return node.getIsUnlinked() ? [] : [node];
+  }
+  return $isElementNode(node) ? node.getChildren().flatMap($liveAutoLinks) : [];
 }
 
 function $autoLinks(node: LexicalNode): number {
@@ -203,6 +215,30 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
     expect(editor.read(() => $linkUrls($getRoot()))).toEqual([
       'https://tasks.example.com/T123',
     ]);
+  });
+
+  it('keeps a caller match with a refused target as text, without a transform loop', async () => {
+    const noteMatcher = createLinkMatcherWithRegExp(
+      /\bnote-\d+\b/,
+      note => `data:text/plain,${note}`,
+    );
+    const editor = await renderEditor(
+      'Start\n',
+      <RichTextEditorAutoLinkPlugin matchers={[noteMatcher, ticketMatcher]} />,
+    );
+    typeAtEnd(editor, ' see note-1 and T123 today');
+    expect(editor.read(() => $getRoot().getTextContent())).toContain(
+      'see note-1 and T123 today',
+    );
+    expect(
+      editor.read(() => $liveAutoLinks($getRoot()).map(link => link.getURL())),
+    ).toEqual(['https://tasks.example.com/T123']);
+    const root = editor.getRootElement();
+    expect(
+      [...(root?.querySelectorAll('a') ?? [])].map(anchor =>
+        anchor.getAttribute('href'),
+      ),
+    ).toEqual(['https://tasks.example.com/T123']);
   });
 
   it('keeps the default links when the caller spreads DEFAULT_LINK_MATCHERS', async () => {
