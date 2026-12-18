@@ -110,6 +110,7 @@ import type {
 import {
   formatTokenLabel,
   formatTokenText,
+  formatNumberAsToken,
   formatTokenValueText,
   tokenTextKeepsParts,
 } from './formatTokenValue';
@@ -977,19 +978,21 @@ export function PowerSearch({
         field?.label ?? filter.field,
         resolvedOp,
       );
-      const valueStr = operator
-        ? formatFilterValueForRender(
-            config,
-            operator.value,
-            filter.value,
-            maxTokenLength,
-            t,
-            locale,
-            timezoneID,
-            calendar,
-            !isHydrating,
-          )
-        : '';
+      const valueStr = !operator
+        ? ''
+        : filter.value.type === 'integer' || filter.value.type === 'float'
+          ? formatNumberAsToken(filter.value.value, locale)
+          : formatFilterValueForRender(
+              config,
+              operator.value,
+              filter.value,
+              maxTokenLength,
+              t,
+              locale,
+              timezoneID,
+              calendar,
+              !isHydrating,
+            );
 
       const displayLabel = valueStr
         ? formatTokenText(t, label, valueStr)
