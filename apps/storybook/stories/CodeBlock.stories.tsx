@@ -108,9 +108,9 @@ export const WithHighlightedLines: Story = {
  * The diff layer over a language: `+` lines sit on a success-tinted row and
  * `-` lines on an error-tinted row, the `@@` header is a quiet row, and the
  * rest of every line keeps the language's syntax highlighting. The glyph has
- * its own column, so the code's indentation lines up on every row, and copy
- * returns the exact source with its glyphs. Markdown gets this from a
- * ```diff-tsx fence.
+ * its own column, so the code's indentation lines up on every row, and the
+ * Copy button returns the exact source with its glyphs. Markdown gets this
+ * from a ```diff-tsx fence.
  */
 export const Diff: Story = {
   args: {
