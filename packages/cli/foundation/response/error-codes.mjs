@@ -216,7 +216,7 @@ export const ERROR_CODES = Object.freeze({
   ERR_FILE_NOT_FOUND: 'ERR_FILE_NOT_FOUND',
   /** Refused to overwrite an existing file. */
   ERR_FILE_EXISTS: 'ERR_FILE_EXISTS',
-  /** A path escaped its allowed root, or a name contained traversal markers. */
+  /** A path escaped its allowed root or its location cannot be checked, or a name contained traversal markers. */
   ERR_PATH_TRAVERSAL: 'ERR_PATH_TRAVERSAL',
   /** Writing output files failed (and was rolled back). */
   ERR_WRITE_FAILED: 'ERR_WRITE_FAILED',

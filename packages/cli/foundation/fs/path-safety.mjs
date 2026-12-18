@@ -69,8 +69,9 @@ export class PathSafetyError extends Error {
  * @param {string} [options.label='path'] - Human-readable name of the arg
  *   being checked (used in error messages, e.g. 'output directory').
  * @returns {string} Absolute resolved path inside `rootDir`.
- * @throws {PathSafetyError} An escape carries the registered
- *   `ERR_PATH_TRAVERSAL`, so it reaches an envelope correctly even uncaught.
+ * @throws {PathSafetyError} An escape, or a location it cannot check, carries
+ *   the registered `ERR_PATH_TRAVERSAL`, so it reaches an envelope correctly
+ *   even uncaught.
  */
 export function assertWithin(targetPath, rootDir, options = {}) {
   const {allowAbsolute = false, label = 'path'} = options;
