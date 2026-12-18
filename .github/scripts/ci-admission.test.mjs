@@ -362,6 +362,7 @@ describe('where runs wait', () => {
     ).toEqual([
       expect.objectContaining({name: 'Stop when CI is full'}),
       expect.objectContaining({uses: 'actions/checkout@v7'}),
+      expect.objectContaining({name: 'Use the successful admission checkout'}),
       expect.objectContaining({name: WIDE_STEP}),
       expect.objectContaining({
         name: 'Stop when CI is full at the longest wait',

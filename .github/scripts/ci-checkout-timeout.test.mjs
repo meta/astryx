@@ -10,7 +10,9 @@
  * second try. The bounds are for the tool alone: they lower no test budget.
  */
 
+import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
@@ -112,7 +114,12 @@ describe('ci.yml checkout steps', () => {
           step['continue-on-error'] === true &&
           again?.id === `${id}_again` &&
           again.uses === step.uses &&
-          JSON.stringify(again.with) === JSON.stringify(step.with) &&
+          JSON.stringify(again.with) ===
+            JSON.stringify(
+              job === 'admission'
+                ? {...step.with, path: '.ci-admission-retry'}
+                : step.with,
+            ) &&
           again['continue-on-error'] === true &&
           again['timeout-minutes'] === step['timeout-minutes'] &&
           String(again.if).endsWith(
@@ -131,6 +138,45 @@ describe('ci.yml checkout steps', () => {
     }
     expect(wrong).toEqual([]);
   });
+
+  it.each(['primary', 'retry'])(
+    'uses the %s admission checkout without reusing the other attempt’s files',
+    attempt => {
+      const steps = ci.jobs.admission.steps;
+      expect(steps.find(step => step.id === 'checkout').with.path).toBe(
+        '.ci-admission-primary',
+      );
+      const select = steps.find(
+        step => step.name === 'Use the successful admission checkout',
+      );
+      expect(select.if).toBe(
+        "steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success'",
+      );
+      expect(select.env.CHECKOUT_PATH).toBe(
+        "${{ steps.checkout.outcome == 'success' && '.ci-admission-primary' || '.ci-admission-retry' }}",
+      );
+
+      const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-admission-'));
+      try {
+        for (const source of ['primary', 'retry']) {
+          const checkout = path.join(cwd, `.ci-admission-${source}`);
+          fs.mkdirSync(checkout);
+          fs.writeFileSync(path.join(checkout, 'marker'), source);
+        }
+        const result = spawnSync('bash', ['-ec', select.run], {
+          cwd,
+          env: {...process.env, CHECKOUT_PATH: `.ci-admission-${attempt}`},
+          encoding: 'utf8',
+        });
+        expect(result.status, result.stderr).toBe(0);
+        expect(
+          fs.readFileSync(path.join(cwd, '.ci-admission/marker'), 'utf8'),
+        ).toBe(attempt);
+      } finally {
+        fs.rmSync(cwd, {recursive: true, force: true});
+      }
+    },
+  );
 
   it('end both tries before their job does', () => {
     const late = checkouts

@@ -343,7 +343,7 @@ jobs:
           sparse-checkout: |
             .github/actions/ci-admission
             .github/scripts/lib
-          path: .ci-admission
+          path: .ci-admission-primary
           persist-credentials: false
 
       - name: Check out the admission action (second try)
@@ -356,7 +356,8 @@ jobs:
           sparse-checkout: |
             .github/actions/ci-admission
             .github/scripts/lib
-          path: .ci-admission
+          # A timed-out checkout can leave its index or cleanup in flight.
+          path: .ci-admission-retry
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
@@ -364,6 +365,12 @@ jobs:
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
+
+      - name: Use the successful admission checkout
+        if: steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success'
+        env:
+          CHECKOUT_PATH: ${{ steps.checkout.outcome == 'success' && '.ci-admission-primary' || '.ci-admission-retry' }}
+        run: ln -s "$CHECKOUT_PATH" .ci-admission
 
       - name: Wait for room under the CI ceiling
         id: rest
