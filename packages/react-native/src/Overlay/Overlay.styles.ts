@@ -73,7 +73,6 @@ export const useOverlayStyles = createStyles(a => {
         borderColor: color.textPrimary,
       },
       actionText: {color: color.textPrimary},
-      caption: {color: color.textPrimary},
     },
   };
 });

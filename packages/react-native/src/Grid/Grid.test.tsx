@@ -6,7 +6,7 @@
  */
 import React from 'react';
 import {StyleSheet} from 'react-native';
-import type {ReactTestInstance} from 'react-test-renderer';
+import {act, type ReactTestInstance} from 'react-test-renderer';
 import {renderEveryExample, storyCount} from '../../test/renderEveryExample';
 import {expectTwoThemes} from '../../test/themes';
 import {findByTestID, findByText} from '../../test/tree';
@@ -204,5 +204,25 @@ describe('Grid auto-fit columns (demo-board gap)', () => {
     expect(autoColumns(1000, 8, {minWidth: 140, max: 4}, 10)).toBe(4);
     expect(autoColumns(1000, 8, {minWidth: 140, repeat: 'fit'}, 3)).toBe(3);
     expect(autoColumns(100, 8, {minWidth: 140}, 3)).toBe(1);
+  });
+
+  it('columns={{minWidth, max}} renders: the measured width sets the track count, capped at max', () => {
+    const {host} = render(
+      <Grid id="x" columns={{minWidth: 140, max: 4}}>
+        {items(8)}
+      </Grid>,
+    );
+    act(() => {
+      host().props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 320, height: 100}},
+      });
+    });
+    expect(flat(cellsOf(host())[0] as ReactTestInstance).width).toBe('50%');
+    act(() => {
+      host().props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 1000, height: 100}},
+      });
+    });
+    expect(flat(cellsOf(host())[0] as ReactTestInstance).width).toBe('25%');
   });
 });
