@@ -6,8 +6,11 @@
  * screens' scroll views read). It shows an indeterminate library ProgressBar while the post uploads (simulated), then
  * "Your post is shared" with View, plays the success haptic (a significant action, rulebook R39) and leaves after a
  * few seconds; the post itself is already first in Home, so the bar is never the only way to reach it (R38).
+ * Under a drawn tab bar (Android) the bar draws its own card in the accessory slot (the slot's chrome hidden): the slot
+ * lays its content out as a row sized to the content, so the card fills it, centres the bar and keeps the app's 16 dp
+ * gutter (the slot sits `space.s3` in from the screen edges and keeps its hidden hairline's width).
  */
-import React, {useCallback, useEffect} from 'react';
+import React, {useCallback, useEffect, useMemo} from 'react';
 import {View} from 'react-native';
 import {
   Button,
@@ -20,7 +23,7 @@ import {PlaceholderArt} from '../../../../local-components/PlaceholderArt';
 import {createStyles} from '@astryxdesign/react-native/styles';
 import {useSocialStore} from '../store';
 import {STRINGS} from '../strings';
-import {useDockedBar} from '../../../../nav';
+import {APP_CHROME_RENDER, useDockedBar} from '../../../../nav';
 import type {DockedBarPlacement} from '../../../../nav';
 
 /**
@@ -34,8 +37,19 @@ export type PostingBar = {tabOptions: object; element?: React.ReactNode};
 export const POSTED_HOLD_MS = 4000;
 
 const useBarStyles = createStyles(a => {
-  const {space, size} = a.tokens;
+  const {space, size, radius} = a.tokens;
   return {
+    card: {
+      flexGrow: 1,
+      alignSelf: 'stretch',
+      justifyContent: 'center',
+      marginHorizontal: space.s4 - space.s3 - size.borderWidth,
+      borderRadius: radius.container,
+      borderWidth: size.borderWidth,
+      borderColor: a.border(),
+      backgroundColor: a.tokens.color.backgroundSurface,
+      overflow: 'hidden',
+    },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -138,10 +152,39 @@ export function usePostingBar(onView: () => void): PostingBar {
     ),
     [onView],
   );
-  return useDockedBar({
+  const docked = useDockedBar({
     label: STRINGS.postingLabel,
     render,
     isHidden: state.posting === null,
     testID: 'social-posting-bar',
   });
+  return useMemo(
+    () => (APP_CHROME_RENDER === 'system' ? docked : onDrawnCard(docked)),
+    [docked],
+  );
+}
+
+/** The docked bar's tab options for a drawn tab bar: the bar on the app's own card, the slot's chrome hidden. */
+function onDrawnCard(docked: ReturnType<typeof useDockedBar>): PostingBar {
+  const accessory = docked.tabOptions.bottomAccessory;
+  if (accessory === undefined) {
+    return docked;
+  }
+  return {
+    tabOptions: {
+      bottomAccessory: (props: Parameters<typeof accessory>[0]) => (
+        <DrawnCard>{accessory(props)}</DrawnCard>
+      ),
+      bottomAccessoryChromeHidden: true,
+    },
+  };
+}
+
+function DrawnCard({children}: {children: React.ReactNode}): React.JSX.Element {
+  const s = useBarStyles();
+  return (
+    <View style={s.card} testID="social-posting-card">
+      {children}
+    </View>
+  );
 }
