@@ -312,9 +312,14 @@ describe('nativeScreenAppearance and searchFieldColors (pure)', () => {
 
 /**
  * UIKit's own search field fill (tertiarySystemFillColor) per interface style, as the iOS 26.5 simulator draws it on a
- * page: #767680 at 12 % in light, 24 % in dark (measured: #e2e2e3 on #f1f1f1, #313133 on #1b1b1b, #282b2e on #101314).
+ * page: #767680 at 12 % in light, 24 % in dark (measured: #e2e2e3 on #f1f1f1, #313133 on #1b1b1b, #282b2e on #101314);
+ * with Increase Contrast on, 20 % and 32 % (UIKit's published values for the setting).
  */
 const UIKIT_FIELD_FILL = {light: '#7676801f', dark: '#7676803d'} as const;
+const UIKIT_FIELD_FILL_CONTRAST = {
+  light: '#76768033',
+  dark: '#76768052',
+} as const;
 
 describe("the native field's fill is visible on its page in every theme and appearance", () => {
   for (const {name, theme} of THEMES) {
@@ -343,16 +348,24 @@ describe("the native field's fill is visible on its page in every theme and appe
           mode,
           lightnessStep(fill, page) >= AUTO_EDGE_BELOW[chrome],
         ]).toEqual([name, mode, true]);
-        for (const [what, ink] of [
-          ['placeholder', colors.placeholderColor],
-          ['text', colors.textColor],
-        ] as const) {
-          expect([
-            name,
-            mode,
-            what,
-            (contrastOf(ink, fill) ?? 0) >= TEXT_CONTRAST,
-          ]).toEqual([name, mode, what, true]);
+        // The ink reads on the fill in the default and the Increase Contrast setting (UIKit's fill is stronger there).
+        const fills =
+          sent === null
+            ? [fill, opaqueOver(UIKIT_FIELD_FILL_CONTRAST[chrome], page)!]
+            : [fill];
+        for (const shown of fills) {
+          for (const [what, ink] of [
+            ['placeholder', colors.placeholderColor],
+            ['text', colors.textColor],
+          ] as const) {
+            expect([
+              name,
+              mode,
+              shown,
+              what,
+              (contrastOf(ink, shown) ?? 0) >= TEXT_CONTRAST,
+            ]).toEqual([name, mode, shown, what, true]);
+          }
         }
       });
     }

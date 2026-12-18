@@ -34,7 +34,7 @@ import {chromeAppearance} from '../chrome/color';
 import {lightnessStep, opaqueOver} from '../../internal/paint';
 import {AUTO_EDGE_BELOW} from '../../SearchField/internal/fill';
 import {stepToContrast, TEXT_CONTRAST} from '../../theme/contrast';
-import {IOS_SEARCH_FIELD_FILL} from '../../platform/internal/systemSearchField';
+import {iosDefaultTheme} from '../../theme/generated/themes';
 import type {ThemeNativeDefaults} from '../../theme/themeNative';
 
 export function itemId(item: BarItem, index: number, side: string): string {
@@ -530,19 +530,35 @@ export function searchFieldColors(
   const page = c.backgroundBody;
   const ownFill =
     lightnessStep(c.backgroundMuted, page) >= AUTO_EDGE_BELOW[style];
-  const fill = opaqueOver(
-    ownFill ? c.backgroundMuted : IOS_SEARCH_FIELD_FILL[style],
-    page,
-  );
+  const fills = (ownFill ? [c.backgroundMuted] : uikitFieldFills(style))
+    .map(fill => opaqueOver(fill, page))
+    .filter((fill): fill is string => fill !== null);
   return {
     textColor: c.textPrimary,
     placeholderColor:
-      fill === null
+      fills.length === 0
         ? c.textSecondary
-        : stepToContrast(c.textSecondary, [fill], TEXT_CONTRAST, c.textPrimary),
+        : stepToContrast(c.textSecondary, fills, TEXT_CONTRAST, c.textPrimary),
     tintColor: c.accent,
     ...(ownFill ? {fieldColor: c.backgroundMuted} : null),
   };
+}
+
+/**
+ * UIKit's own search field fill (tertiarySystemFillColor) in an interface style, in the default and the Increase
+ * Contrast setting: the iOS Default theme's `overlayPressed`, which maps that system colour.
+ */
+function uikitFieldFills(style: 'light' | 'dark'): ColorValue[] {
+  const fills: ColorValue[] = [];
+  for (const fill of [
+    iosDefaultTheme[style].color?.overlayPressed,
+    iosDefaultTheme.increasedContrast?.[style]?.color?.overlayPressed,
+  ]) {
+    if (fill !== undefined) {
+      fills.push(fill);
+    }
+  }
+  return fills;
 }
 
 /**
