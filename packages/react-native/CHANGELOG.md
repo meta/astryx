@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **iOS: the native search field keeps a visible fill in every theme.** The native header search field takes the
+  theme's muted background as its fill only where it shows on the page (its lightness step from the page reaches the drawn
+  search field's edge floor); elsewhere UIKit's own field fill stays. Before, a theme whose muted background is its page
+  colour (Neutral, Matcha) drew no capsule at all, only the magnifier and placeholder. The placeholder stays at 4.5:1 on
+  the field's fill in every published theme. No app change is needed.
+
 - **A docked bar on drawn tabs fills its accessory surface.** On drawn tabs (iOS's glass capsule and Android's card),
   the bar a tab gets from `useDockedBar` now takes the accessory surface's full width. Before, the surface sized the
   bar to its content, so anything in it laid out with `flex: 1` (a title over a progress line, say) got no width at
