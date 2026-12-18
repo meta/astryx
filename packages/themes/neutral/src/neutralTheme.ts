@@ -183,6 +183,7 @@ export const neutralTheme = defineTheme({
     '--color-background-error-inverted': [red.light[40], red.dark[50]],
 
     '--color-accent': [neutral.light[10], neutral.dark[95]],
+    // The selected fill is translucent. It takes the colour of the surface under it.
     '--color-accent-muted': [
       withAlpha(neutral.light[0], '0E'),
       withAlpha(neutral.dark[100], '0C'),
