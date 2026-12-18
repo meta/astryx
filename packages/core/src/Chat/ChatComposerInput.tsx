@@ -40,7 +40,8 @@ import {
   type DragEvent,
 } from 'react';
 import {createPortal} from 'react-dom';
-import {useCommittedRefInto} from '../hooks/useCommittedRef';
+import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
+import {observeContent} from '../utils/sharedMutationObserver';
 import type {BaseProps} from '../BaseProps';
 import type {SearchableItem, SearchSource} from '../Typeahead/types';
 import * as stylex from '@stylexjs/stylex';
@@ -427,6 +428,9 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   );
 
   const editableRef = useRef<HTMLDivElement>(null);
+  // The serialized draft as the input last emitted or wrote it. Text that
+  // differs from it arrived with no input event.
+  const observedValueRef = useRef<string | null>(null);
   const selfRef = useRef<ChatComposerInputHandle>(null);
   const [isEmpty, setIsEmpty] = useState(true);
   const historyRef = useRef<string[]>([]);
@@ -600,9 +604,11 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         if (wasFocused) {
           placeCaretAtEnd(editable);
         }
+        observedValueRef.current = serialize(editable);
         setIsEmpty(controlledValue.length === 0);
       } else {
         pendingEchoes.length = 0;
+        observedValueRef.current = controlledValue;
       }
     },
     [controlledValue],
@@ -616,6 +622,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
       return;
     }
     const text = serialize(editableRef.current);
+    observedValueRef.current = text;
     // Browsers may leave a trailing <br> when all content is deleted,
     // which serializes to "\n". Treat whitespace-only as empty.
     const hasTokens =
@@ -721,6 +728,36 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     triggerMenu.handleInput();
   }, [isDisabled, emitChange, triggerMenu]);
 
+  // Text can reach the editable with no input event: an assistive technology
+  // that sets the field's value (macOS AXValue) does that in Chromium. The
+  // observer treats such text as typed. Text the input emitted or wrote
+  // itself matches the observed value, so it emits nothing more.
+  const emitChangeRef = useCommittedRef(emitChange);
+  const stopObservingRef = useRef<(() => void) | null>(null);
+  const observeEditable = useCallback(
+    (editable: HTMLDivElement | null) => {
+      stopObservingRef.current?.();
+      stopObservingRef.current = null;
+      if (editable == null) {
+        return;
+      }
+      observedValueRef.current ??= serialize(editable);
+      stopObservingRef.current = observeContent(editable, () => {
+        if (serialize(editable) !== observedValueRef.current) {
+          emitChangeRef.current();
+        }
+      });
+    },
+    [emitChangeRef],
+  );
+  const attachEditable = useCallback(
+    (editable: HTMLDivElement | null) => {
+      editableCallbackRef(editable);
+      observeEditable(editable);
+    },
+    [editableCallbackRef, observeEditable],
+  );
+
   // A click inside the editor keeps the menu open, but it can move the caret
   // out of the query; the trigger is checked again at the new caret.
   const handleEditorClick = useCallback(() => {
@@ -782,6 +819,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         triggerMenu.reset();
         onSubmit?.(text);
         restoreValueRef.current('');
+        observedValueRef.current = serialize(editableRef.current);
         setIsEmpty(true);
         queueEcho('');
         onChange?.('');
@@ -970,7 +1008,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         </div>
       )}
       <div
-        ref={editableCallbackRef}
+        ref={attachEditable}
         aria-label={label}
         aria-describedby={rest['aria-describedby']}
         // Explicit in both states: losing editability must not lose focus.

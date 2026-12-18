@@ -103,6 +103,69 @@ describe('useChatComposerTokens', () => {
 });
 
 describe('ChatComposerInput', () => {
+  // An assistive technology that sets the field's value (macOS AXValue)
+  // changes the DOM with no input event in Chromium.
+  describe('text that arrives without an input event', () => {
+    function ControlledComposer({onChange}: {onChange: (v: string) => void}) {
+      const [value, setValue] = useState('');
+      return (
+        <ChatComposerInput
+          value={value}
+          placeholder="Write a message"
+          onChange={next => {
+            onChange(next);
+            setValue(next);
+          }}
+        />
+      );
+    }
+
+    it('hides the placeholder and emits the text, as typed text does', async () => {
+      const onChange = vi.fn();
+      render(<ControlledComposer onChange={onChange} />);
+      const textbox = screen.getByRole('textbox');
+
+      act(() => {
+        textbox.textContent = 'Hello from assistive tech';
+      });
+
+      await waitFor(() =>
+        expect(onChange).toHaveBeenLastCalledWith('Hello from assistive tech'),
+      );
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('Write a message')).not.toBeInTheDocument();
+      expect(textbox.textContent).toBe('Hello from assistive tech');
+    });
+
+    it('emits typed text once', async () => {
+      const onChange = vi.fn();
+      render(<ControlledComposer onChange={onChange} />);
+      const textbox = screen.getByRole('textbox');
+
+      textbox.textContent = 'hi';
+      fireEvent.input(textbox);
+      await act(async () => {});
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenLastCalledWith('hi');
+    });
+
+    it('emits nothing when the parent sets the value', async () => {
+      const onChange = vi.fn();
+      const {rerender} = render(
+        <ChatComposerInput value="" onChange={onChange} />,
+      );
+
+      rerender(
+        <ChatComposerInput value="from the parent" onChange={onChange} />,
+      );
+      await act(async () => {});
+
+      expect(screen.getByRole('textbox').textContent).toBe('from the parent');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+  });
+
   describe('basic rendering', () => {
     it('renders with placeholder', () => {
       render(<ChatComposerInput placeholder="Type here..." />);
