@@ -42,5 +42,5 @@ export function TokenGroup(props: TokenGroupProps): React.JSX.Element {
   const {...base} = props;
   useInspectable('TokenGroup', base, undefined, base.size);
   reportUnknownProps('TokenGroup', props);
-  return <TokenGroupView inspectName="TokenGroup" {...base} />;
+  return <TokenGroupView {...base} inspectName="TokenGroup" />;
 }

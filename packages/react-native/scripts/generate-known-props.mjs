@@ -3,7 +3,7 @@
 /**
  * Writes platform/src/knownProps.generated.ts: for each entry point in scripts/known-props.json, the names its types
  * take today (every member of each type, through intersections, `extends` and mapped types; for a union, every
- * member's names; less any `omit` name). `reportUnknownProps` (platform/src/warnings.ts) reads the table and reports, in development, a prop or option an app
+ * member's names; less any `omit` name; a component entry also takes COMPONENT_KEYS). `reportUnknownProps` (platform/src/warnings.ts) reads the table and reports, in development, a prop or option an app
  * passes that is not in it. An entry whose type takes any string key is `null` (nothing to check).
  *
  *   node scripts/generate-known-props.mjs           # write the table
@@ -18,6 +18,11 @@ const PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(path.join(PACKAGE, 'package.json'));
 export const CONFIG = 'scripts/known-props.json';
 export const OUTPUT = 'platform/src/knownProps.generated.ts';
+/**
+ * What every component entry takes beside its props: React's `key` and `ref`, the tag the inspector puts on a
+ * component's base props, and the screen-reader action a ContextMenu hands the single child it wraps.
+ */
+export const COMPONENT_KEYS = ['key', 'ref', '__astryxInspect', 'accessibilityActions', 'onAccessibilityAction'];
 
 /** The entries of scripts/known-props.json. */
 export function readEntries() {
@@ -68,6 +73,7 @@ export function knownProps(entries = readEntries()) {
     }
     // The entry's own signature leaves these out (one flavour's types may not have them at all).
     for (const member of entry.omit ?? []) names.delete(member);
+    if (entry.component) for (const member of COMPONENT_KEYS) names.add(member);
     table[name] = anyKey ? null : [...names].sort();
   }
   return table;

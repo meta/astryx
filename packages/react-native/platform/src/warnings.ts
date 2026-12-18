@@ -57,18 +57,6 @@ export function errorOnce(key: string, message: string): boolean {
   return true;
 }
 
-/**
- * Keys every entry takes: React's own; the tag the inspector puts on a component's base props; and the screen-reader
- * action a ContextMenu hands the child it wraps.
- */
-const TAKEN_BY_ALL: ReadonlySet<string> = new Set([
-  'key',
-  'ref',
-  '__astryxInspect',
-  'accessibilityActions',
-  'onAccessibilityAction',
-]);
-
 type KnownProps = Readonly<Record<string, readonly string[] | null>>;
 
 const knownNames = new Map<string, ReadonlySet<string> | null>();
@@ -106,7 +94,7 @@ export function reportUnknownProps(entry: string, value: unknown): void {
       return;
     }
     for (const [key, given] of Object.entries(value)) {
-      if (given !== undefined && !names.has(key) && !TAKEN_BY_ALL.has(key)) {
+      if (given !== undefined && !names.has(key)) {
         errorOnce(
           `unknown-prop:${entry}:${key}`,
           `Astryx: ${entry} takes no \`${key}\`; it is ignored.`,

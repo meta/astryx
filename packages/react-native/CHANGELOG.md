@@ -7,7 +7,9 @@
   cast, a spread, JavaScript). A development build now reports each such name once per entry with `console.error`,
   naming the entry and the name, checked against the names the entry's types take (`reportUnknownProps` in
   `platform/src/warnings.ts`, the platform's development-warning seam: `/testing`'s `recordedWarnings()` and
-  `resetWarnings()` see it). The components, hooks and imperative calls in `scripts/known-props.json` check their
+  `resetWarnings()` see it). A component entry also takes React's `key` and `ref`, the inspector's tag, and the
+  `accessibilityActions` and `onAccessibilityAction` a ContextMenu hands the child it wraps, so those names are not
+  reported there. The components, hooks and imperative calls in `scripts/known-props.json` check their
   props or options, also where a native view or module is absent; `scripts/generate-known-props.mjs` writes their
   names to `platform/src/knownProps.generated.ts` from the types (`--check` in `check:generated`). The table loads
   only in development, so a release bundle carries neither it nor the check. `FileInput` gives the file picker its

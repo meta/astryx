@@ -44,6 +44,7 @@ import {useResizable} from '../Resizable/useResizable';
 import {Slider} from '../Slider/Slider';
 import {Toast} from '../Toast/Toast';
 import {TokenGroup} from '../Token/TokenGroup';
+import {TokenGroupView} from '../Token/internal/tokenGroup';
 import {WebView} from '../WebView/WebView';
 import {AstryxAppRoot} from '../platform/AppRoot';
 import {AstryxCapabilitiesProvider} from '../platform/capabilities/context';
@@ -316,6 +317,37 @@ test('a report goes through the development-warning seam: recorded once, under i
       message: 'Astryx: AstryxAppRoot takes no `notAProp`; it is ignored.',
     },
   ]);
+});
+
+test("only a component takes React keys and the ContextMenu action: a hook's or call's options report them", () => {
+  reportUnknownProps('useAudioPlayer', {key: 'k', accessibilityActions: []});
+  reportUnknownProps('Carousel', {key: 'k', accessibilityActions: []});
+  expect(error.mock.calls.map(call => String(call[0]))).toEqual([
+    'Astryx: useAudioPlayer takes no `key`; it is ignored.',
+    'Astryx: useAudioPlayer takes no `accessibilityActions`; it is ignored.',
+  ]);
+});
+
+test('Calendar takes what its view applies: isAutoFocus reports nothing', () => {
+  ENTRIES.Calendar!({isAutoFocus: true});
+  expect(error).not.toHaveBeenCalled();
+});
+
+test('TokenGroup keeps its inspector name over an untyped inspectName', () => {
+  let tree: renderer.ReactTestRenderer | undefined;
+  act(() => {
+    tree = renderer.create(
+      themedElement(
+        <TokenGroup label="G" {...({inspectName: 'Other'} as object)}>
+          {null}
+        </TokenGroup>,
+      ),
+    );
+  });
+  expect(tree!.root.findByType(TokenGroupView).props.inspectName).toBe(
+    'TokenGroup',
+  );
+  act(() => tree!.unmount());
 });
 
 test('a ContextMenu child keeps the screen-reader action, and an entry child reports nothing for it', () => {
