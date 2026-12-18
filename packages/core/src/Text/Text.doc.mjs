@@ -157,6 +157,11 @@ export const docs = {
       description: 'HTML id attribute.',
     },
     {
+      name: 'ref',
+      type: 'Ref<HTMLElement>',
+      description: 'Ref to the rendered element, the one `as` selects.',
+    },
+    {
       name: 'xstyle',
       type: 'StyleXStyles',
       description:
