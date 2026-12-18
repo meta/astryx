@@ -7,13 +7,18 @@
  * @input Uses React, React DOM flushSync, StyleX, Core's internal
  *   useClipboardCopy, IconButton,
  *   Button, Tooltip, ToggleButton, OverflowList, DropdownMenu, Popover, Text
- * @output Exports CommentActions (a comment's header actions), ReactionSummary
- *   (its reaction toggles), and the action-lookup helpers rows use for focus
- *   hand-offs
- * @position Internal parts of a comment row in the Comments family
+ * @output Exports CommentActions (a comment's header actions, with the
+ *   product's own actions as children), ReactionSummary (its reaction
+ *   toggles), and the action-lookup helpers parts use for focus hand-offs
+ * @position Parts of a Comment in the Comments family
+ *
+ * SYNC: When modified, update these files to stay in sync:
+ * - /packages/lab/src/Comments/index.ts (exports)
+ * - /packages/lab/src/Comments/CommentActions.doc.mjs
  */
 
 import {
+  use,
   useCallback,
   useRef,
   useState,
@@ -22,6 +27,7 @@ import {
 } from 'react';
 import {flushSync} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
+import type {BaseProps} from '@astryxdesign/core';
 import {Button} from '@astryxdesign/core/Button';
 import {
   DropdownMenu,
@@ -30,7 +36,7 @@ import {
 import {Icon} from '@astryxdesign/core/Icon';
 import {useClipboardCopy} from '@astryxdesign/core/internal/clipboard-copy';
 import {IconButton} from '@astryxdesign/core/IconButton';
-import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {HStack, StackItem, VStack} from '@astryxdesign/core/Layout';
 import {OverflowList, type OverflowItem} from '@astryxdesign/core/OverflowList';
 import {Popover} from '@astryxdesign/core/Popover';
 import {Text} from '@astryxdesign/core/Text';
@@ -38,12 +44,21 @@ import {ToggleButton} from '@astryxdesign/core/ToggleButton';
 import {Tooltip} from '@astryxdesign/core/Tooltip';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {useLocale, useTranslator} from '@astryxdesign/core/i18n';
+import {mergeProps, themeProps} from '@astryxdesign/core/utils';
+import {UnreadBadge} from './CommentParts';
+import {CommentPartContext} from './CommentPartContext';
+import {useCommentsContext} from './CommentsScope';
 import {reactionDescription} from './i18n';
 import {CommentIcon} from './icons';
 import {commentAnchorId, type AnyComment} from './utils';
 import type {CommentReaction, CommentReactionOption} from './types';
 
 const MORE_MENU_MIN_WIDTH = `calc(${spacingVars['--spacing-8']} * 5)`;
+/** One avatar tall (StyleX resolves only same-file constants). */
+const HEADER_HEIGHT = `calc(${spacingVars['--spacing-6']} + ${spacingVars['--spacing-1']})`;
+
+// The header actions reveal instantly, with no fade or dwell.
+const INSTANT_REVEAL_STYLE = {transition: 'none'} as const;
 
 const styles = stylex.create({
   actionsList: {
@@ -52,6 +67,29 @@ const styles = stylex.create({
     flexBasis: 0,
     minWidth: 0,
     justifyContent: 'flex-end',
+  },
+  // The header line: the actions take whatever room the author line leaves,
+  // and the line is one avatar tall so revealing the buttons never changes
+  // the comment's height. Its bottom margin cancels the gap the line break
+  // below adds, so the content sits one gap under the line.
+  headerActions: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    minWidth: 0,
+    height: HEADER_HEIGHT,
+    marginBlockEnd: `calc(-1 * ${spacingVars['--spacing-1']})`,
+  },
+  actionsReveal: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    minWidth: 0,
+  },
+  // Ends the header line, so what follows starts under it.
+  lineBreak: {
+    flexBasis: '100%',
+    height: 0,
   },
   // Every reaction-row control carries one spacing step of inline padding.
   reactionToggle: {
@@ -110,7 +148,7 @@ function ReactionTooltipContent({reaction}: {reaction: CommentReaction}) {
     <VStack gap={0.5} align="start">
       <HStack gap={1} align="center">
         <Text as="span" type="body" color="inherit">
-          {reaction.label}
+          {reaction.emoji}
         </Text>
         <Text as="span" type="body" color="inherit">
           {reaction.count}
@@ -154,7 +192,7 @@ export function ReactionSummary({
               count: reaction.count,
             })}
             size="sm"
-            isPressed={reaction.reactedByViewer === true}
+            isPressed={reaction.isSelected === true}
             isDisabled={!canReact}
             data-comment-reaction={reaction.key}
             xstyle={styles.reactionToggle}
@@ -165,7 +203,7 @@ export function ReactionSummary({
             }}>
             <HStack gap={1} align="center">
               <Text as="span" type="body" color="primary" weight="normal">
-                {reaction.label}
+                {reaction.emoji}
               </Text>
               <Text as="span" type="body" color="primary" weight="normal">
                 {reaction.count}
@@ -199,7 +237,7 @@ function ReactionPicker({
           data-reaction-option={option.key}
           icon={
             <Text as="span" type="large">
-              {option.label}
+              {option.emoji}
             </Text>
           }
           isDisabled={isBusy}
@@ -230,12 +268,12 @@ function commentActionOf(item: OverflowItem): CommentActionId | null {
 }
 
 /**
- * A comment's actions, in its header's top-end corner: Mark as resolved or
- * Reopen, Add reaction, Reply, and Copy link as icon buttons, then the more
- * menu. When the header runs out of room the buttons collapse into the more
- * menu, Copy link first, beside Edit and Delete where the viewer may use them.
+ * A comment's built-in actions: Mark as resolved or Reopen, Add reaction,
+ * Reply, and Copy link as icon buttons, then the more menu. When the header
+ * runs out of room the buttons collapse into the more menu, Copy link first,
+ * beside Edit and Delete where the viewer may use them.
  */
-export function CommentActions({
+function CommentActionCluster({
   additionalActions,
   canCopyLink,
   canReact,
@@ -371,7 +409,7 @@ export function CommentActions({
         label: reactionDescription(t, option),
         icon: (
           <Text as="span" type="body">
-            {option.label}
+            {option.emoji}
           </Text>
         ),
         isDisabled: isBusy,
@@ -540,3 +578,88 @@ export function CommentActions({
     </Popover>
   );
 }
+
+export interface CommentActionsProps extends BaseProps<HTMLElement> {
+  /**
+   * Your own actions, such as a Flag button, after the built-in buttons and
+   * before the more menu. Keep each one a small ghost button.
+   */
+  children?: ReactNode;
+}
+
+/**
+ * A comment's actions, in its header's top-end corner, revealed while the
+ * pointer or focus is on the thread. A `Comment` with no children shows them
+ * on its own; a `Comment` with children takes them as its first child, with
+ * your own actions inside.
+ *
+ * @example
+ * ```
+ * <Comment comment={comment}>
+ *   <CommentActions>
+ *     <IconButton label="Flag" icon={<Icon icon="flag" />} variant="ghost" size="sm" />
+ *   </CommentActions>
+ * </Comment>
+ * ```
+ */
+export function CommentActions({
+  children,
+  xstyle,
+  className,
+  style,
+  ...rest
+}: CommentActionsProps) {
+  const t = useTranslator();
+  const scope = useCommentsContext();
+  const part = use(CommentPartContext);
+  if (part == null) {
+    throw new Error('Render CommentActions inside a Comment.');
+  }
+  return (
+    <>
+      <HStack
+        gap={1}
+        align="center"
+        {...rest}
+        {...mergeProps(
+          themeProps('comment-actions'),
+          stylex.props(styles.headerActions, xstyle),
+          className,
+          style,
+        )}>
+        {part.hasActions ? (
+          <HStack
+            align="center"
+            xstyle={styles.actionsReveal}
+            className={part.revealProps.className}
+            style={{...part.revealProps.style, ...INSTANT_REVEAL_STYLE}}
+            data-comment-actions-reveal="hover-focus">
+            <CommentActionCluster
+              comment={part.comment}
+              canReact={part.canReact}
+              canReply={part.canReply}
+              canCopyLink={part.canCopyLink}
+              resolveAction={part.resolveAction}
+              isBusy={part.isBusy}
+              menuItems={part.menuItems}
+              menuLabel={t('@astryx.comments.actionsLabel', {
+                name: part.comment.author.name,
+              })}
+              options={scope.reactionOptions}
+              onReact={scope.react}
+              onReply={part.onReply}
+              onOpenChange={part.onMenuOpenChange}
+              additionalActions={children}
+            />
+          </HStack>
+        ) : (
+          <StackItem size="fill">{null}</StackItem>
+        )}
+        {part.isUnread && <UnreadBadge />}
+      </HStack>
+      <span {...stylex.props(styles.lineBreak)} aria-hidden="true" />
+    </>
+  );
+}
+
+CommentActions.displayName = 'CommentActions';

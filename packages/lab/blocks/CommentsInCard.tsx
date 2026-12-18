@@ -4,15 +4,20 @@
 
 /**
  * @input Controlled comments and a post callback
- * @output A compact Comments panel filling a Card, its threads divider-bounded
+ * @output A compact comment list filling a Card, its threads divider-bounded
  *   Sections so cards never nest
- * @position Copyable Lab Comments example
+ * @position Copyable Lab CommentList example
  */
 
 import {useState} from 'react';
 import {Card} from '@astryxdesign/core/Card';
 import {
-  Comments,
+  CommentComposer,
+  CommentComposerEmojiButton,
+  CommentComposerFooter,
+  CommentList,
+  EmojiPicker,
+  useCommentComposer,
   type CommentThreadData,
   type CommentUser,
 } from '@astryxdesign/lab';
@@ -43,6 +48,11 @@ const INITIAL_COMMENTS: readonly CommentThreadData[] = [
   },
 ];
 
+function Picker() {
+  const {insertText} = useCommentComposer();
+  return <EmojiPicker onSelect={insertText} />;
+}
+
 export default function CommentsInCard() {
   const [comments, setComments] = useState(INITIAL_COMMENTS);
   const post = (body: string, parentId?: string) => {
@@ -65,13 +75,21 @@ export default function CommentsInCard() {
 
   return (
     <Card padding={0} width={380} height={460}>
-      <Comments
+      <CommentList
         label="Rollout plan"
         comments={comments}
         currentUser={VIEWER}
-        container="card"
         density="compact"
         onSubmit={post}
+        composer={
+          <CommentComposer>
+            <CommentComposerFooter>
+              <CommentComposerEmojiButton>
+                <Picker />
+              </CommentComposerEmojiButton>
+            </CommentComposerFooter>
+          </CommentComposer>
+        }
       />
     </Card>
   );

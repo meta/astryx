@@ -17,10 +17,10 @@ export const docs = {
     'annotation',
   ],
   description:
-    'One comment thread on its own: its first comment, one level of replies, reactions, edit history, controlled typing and seen metadata, and a reply composer. For a margin comment beside a document, a popover under a highlight, or any surface that shows a single thread.',
+    'One comment thread on its own: its first comment, one level of replies, reactions, edit history, and a reply composer, built from Comment parts you can arrange yourself. For a margin comment beside a document, a popover under a highlight, or any surface that shows a single thread.',
   usage: {
     description:
-      'A comment thread shows one conversation: its first comment and the replies under it. Use it where a surface shows a single thread, such as a margin card beside a document or a popover opened from a highlight. To show many threads with a composer for new ones, use Comments.',
+      'A comment thread shows one conversation: its first comment and the replies under it. Use it where a surface shows a single thread, such as a margin card beside a document or a popover opened from a highlight. To show many threads with a composer for new ones, use CommentList.',
     anatomy: [
       {
         name: 'Surface',
@@ -50,7 +50,7 @@ export const docs = {
         name: 'Live state',
         required: false,
         description:
-          'Controlled typing state follows the conversation while the thread is open, with its pulsing dots in the avatar column and its label on the comment-text line. Controlled `seenBy` metadata remains available to comment render callbacks but has no default presentation.',
+          'A typing line you place in the thread, from the people `useCommentThread` gives, follows the conversation: a ChatTypingIndicator lines its dots up with the avatars and its label with the comment text.',
       },
       {
         name: 'Reply composer',
@@ -63,7 +63,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Inside a card or popover, set `container="card"` and give the card no padding: the thread supplies its own insets and draws no outer rules.',
+          'Inside a Card, Dialog, BottomSheet, or Popover with no padding, the thread is a Section that supplies its own insets and draws no outer rules.',
       },
       {
         guidance: true,
@@ -78,12 +78,12 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Map your collaboration state to `typingUsers` and `seenBy`, then publish local reply and edit activity with `onComposerDraftChange`. `seenBy` stays hidden unless a comment render callback presents it. The thread never opens a connection or expires participants.',
+          'Map your collaboration state to `typingUsers`, place a typing line from `useCommentThread`, then publish local reply and edit activity with `onComposerDraftChange`. The thread never opens a connection or expires participants.',
       },
       {
         guidance: false,
         description:
-          'Stack several CommentThreads with a composer to build a discussion. Use Comments, which keeps one thread open at a time and orders threads with activity.',
+          'Stack several CommentThreads with a composer to build a discussion. Use CommentList, which keeps one thread open at a time and orders threads with activity.',
       },
       {
         guidance: false,
@@ -125,7 +125,13 @@ export const docs = {
       type: 'CommentThreadData',
       required: true,
       description:
-        'The thread: its first comment, carrying its replies, reactions, optional anchor, transient `typingUsers`, and per-comment `seenBy` metadata. `seenBy` is not rendered by default but remains available to comment render callbacks.',
+        'The thread: its first comment, carrying its replies, reactions, optional anchor, and transient `typingUsers`.',
+    },
+    {
+      name: 'children',
+      type: 'ReactNode',
+      description:
+        'The thread’s comments and pieces, in place of its default Comment for the first comment and each reply and its reply CommentComposer. Place a Comment for each, your own pieces, such as a typing line from `useCommentThread`, then a CommentComposer for replies.',
     },
     {
       name: 'isSelected',
@@ -153,14 +159,7 @@ export const docs = {
       name: 'mode',
       type: "'interactive' | 'non-editable' | 'read-only'",
       default: "'interactive'",
-      description: 'Which actions show, as on Comments.',
-    },
-    {
-      name: 'container',
-      type: "'section' | 'card'",
-      default: "'section'",
-      description:
-        'The parent surface: an outlined Card on a page, or a Section without outer rules inside a card or popover.',
+      description: 'Which actions show, as on CommentList.',
     },
     {
       name: 'onSubmit',
@@ -208,8 +207,9 @@ export const docs = {
     },
     {
       name: 'loadVersions',
-      type: '(commentId: string) => Promise<readonly CommentVersion[]>',
-      description: 'Loads a comment’s edit history, newest first.',
+      type: '(commentId: string) => readonly CommentVersion[] | Promise<readonly CommentVersion[]>',
+      description:
+        'Returns a comment’s full edit history, newest first, current version included, at once or as a Promise.',
     },
     {
       name: 'onUploadImages',
@@ -269,38 +269,6 @@ export const docs = {
       type: '(author: CommentUser) => string | undefined',
       description: 'Seeds a reply to a reply with a mention of its author.',
     },
-    {
-      name: 'hasEmojiPicker',
-      type: 'boolean',
-      default: 'true',
-      description: 'Whether the reply composer offers the emoji picker.',
-    },
-    {
-      name: 'renderAnchor',
-      type: '(comment: CommentThreadData, defaultAnchor: ReactNode) => ReactNode',
-      description: 'Replaces the thread’s quoted passage.',
-    },
-    {
-      name: 'renderBody',
-      type: '(comment: CommentData) => ReactNode',
-      description: 'Replaces a comment’s Markdown body.',
-    },
-    {
-      name: 'renderVersionBody',
-      type: '(version: CommentVersion) => ReactNode',
-      description: 'Replaces the body of a version in the edit history.',
-    },
-    {
-      name: 'renderAdditionalActions',
-      type: '(comment: CommentData) => ReactNode',
-      description: 'Adds product actions to a comment’s header.',
-    },
-    {
-      name: 'renderComposer',
-      type: '(props: CommentComposerRenderProps) => ReactNode',
-      description:
-        'Replaces the reply composer’s input while the thread keeps its draft and state.',
-    },
   ],
   examples: [
     {
@@ -318,7 +286,6 @@ import {CommentThread} from '@astryxdesign/lab';
       anchor: {quote: 'The final cohort completes rollout in two days.'},
     }}
     currentUser={{id: 'avery', name: 'Avery Kim'}}
-    container="card"
     onSubmit={(body, parentId) => postReply(parentId, body)}
   />
 </Card>`,
@@ -352,7 +319,6 @@ function CommentPopover({
         <CommentThread
           comment={thread}
           currentUser={viewer}
-          container="card"
           isSelected
           onSubmit={(body, parentId) => postReply(parentId, body)}
           onDismiss={() => setIsOpen(false)}
@@ -369,15 +335,15 @@ function CommentPopover({
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsZh = {
   description:
-    '单独呈现的一个评论线程：首条评论、一级回复、表情回应、编辑历史、受控的输入中与已读元数据，以及回复输入框。适用于文档旁的边注、高亮下方的弹出层，或任何只显示单个线程的界面。',
+    '单独呈现的一个评论线程：首条评论、一级回复、表情回应、编辑历史以及回复输入框，由可自行排布的 Comment 部件组成。适用于文档旁的边注、高亮下方的弹出层，或任何只显示单个线程的界面。',
   usage: {
     description:
-      '评论线程展示一段对话：首条评论及其下的回复。用于只显示单个线程的界面，例如文档旁的边注卡片，或从高亮处打开的弹出层。要显示多个线程并提供新评论输入框，请使用 Comments。',
+      '评论线程展示一段对话：首条评论及其下的回复。用于只显示单个线程的界面，例如文档旁的边注卡片，或从高亮处打开的弹出层。要显示多个线程并提供新评论输入框，请使用 CommentList。',
     bestPractices: [
       {
         guidance: true,
         description:
-          '放在卡片或弹出层中时，设置 `container="card"` 并去掉卡片的内边距：线程自带内边距，且不绘制外框线。',
+          '放在无内边距的 Card、Dialog、BottomSheet 或 Popover 中时，线程是一个自带内边距、不绘制外框线的 Section。',
       },
       {
         guidance: true,
@@ -392,12 +358,12 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          '将协作状态映射到 `typingUsers` 和 `seenBy`，再通过 `onComposerDraftChange` 发布本地的回复和编辑动态。`seenBy` 默认不显示，除非评论渲染回调展示它。线程从不建立连接，也不会让参与者过期。',
+          '将协作状态映射到 `typingUsers`，用 `useCommentThread` 放置输入中提示，再通过 `onComposerDraftChange` 发布本地的回复和编辑动态。线程从不建立连接，也不会让参与者过期。',
       },
       {
         guidance: false,
         description:
-          '把多个 CommentThread 与输入框堆叠成讨论区。请使用 Comments，它一次只展开一个线程，并按动态排序线程。',
+          '把多个 CommentThread 与输入框堆叠成讨论区。请使用 CommentList，它一次只展开一个线程，并按动态排序线程。',
       },
       {
         guidance: false,
@@ -435,16 +401,16 @@ export const docsZh = {
   },
   propDescriptions: {
     comment:
-      '线程：首条评论，携带其回复、表情回应、可选锚点、临时的 `typingUsers`，以及每条评论的 `seenBy` 元数据。`seenBy` 默认不渲染，但评论渲染回调可以使用。',
+      '线程：首条评论，携带其回复、表情回应、可选锚点和临时的 `typingUsers`。',
+    children:
+      '线程的评论和部件，替代默认的首条评论、各条回复的 Comment 以及回复用的 CommentComposer。为每条评论放置一个 Comment，再放置自己的部件（例如用 `useCommentThread` 生成的输入中提示），最后放置回复用的 CommentComposer。',
     isSelected:
       '线程是否展开（受控）：正文不截断并显示回复。省略时由线程自行管理选中。宿主控制的选中从不移动焦点或打开回复输入框；查看者点击“回复”才会。',
     onSelectedChange: '查看者展开或收起线程时调用。',
     onDismiss:
       '把锚定宿主的轻触关闭交给线程处理。在线程外按下，或线程内没有图层处理的 Escape，都会调用它。若回复或编辑中有未保存的文字，第一次请求改为抖动线程、把焦点移回草稿并播报；紧接着的下一次请求才会关闭，输入或在线程内按下会重新启用提示。请在宿主 Popover 上同时设置 `hasLightDismiss={false}` 和 `hasEscapeDismiss={false}`。省略时线程不会关闭任何东西。',
     currentUser: '查看者，用于本人评论的操作和回复头像。',
-    mode: '显示哪些操作，与 Comments 相同。',
-    container:
-      '父级界面：页面上的描边 Card，或卡片、弹出层中不带外框线的 Section。',
+    mode: '显示哪些操作，与 CommentList 相同。',
     onSubmit:
       '发布回复，父级始终是线程的首条评论。被拒绝的 Promise 会恢复草稿，并显示带“重试”的错误。',
     onComposerDraftChange:
@@ -455,7 +421,8 @@ export const docsZh = {
     onRetryComment: '为 `status` 为 `error` 的评论添加“重试”。',
     onResolveThread: '为未解决的线程添加“标记为已解决”。',
     onReopenThread: '为已解决的线程添加“重新打开”。',
-    loadVersions: '加载评论的编辑历史，最新的在前。',
+    loadVersions:
+      '返回评论的完整编辑历史（最新的在前，包含当前版本），可直接返回或返回 Promise。',
     onUploadImages:
       '上传在回复输入框中附加、粘贴或拖入的图片，并以 Markdown 图片追加。',
     isSubmitting: '宿主控制的回复输入框等待状态。',
@@ -467,27 +434,21 @@ export const docsZh = {
     markdownPlugins: '评论正文的块级 Markdown 插件。',
     markdownInlinePlugins: '评论正文的行内 Markdown 插件，例如提及。',
     getReplyMention: '回复某条回复时，用提及其作者的内容预填。',
-    hasEmojiPicker: '回复输入框是否提供表情选择器。',
-    renderAnchor: '替换线程引用的段落。',
-    renderBody: '替换评论的 Markdown 正文。',
-    renderVersionBody: '替换编辑历史中某个版本的正文。',
-    renderAdditionalActions: '向评论标题栏添加产品操作。',
-    renderComposer: '替换回复输入框的输入区域，线程仍保留其草稿和状态。',
   },
 };
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
   description:
-    'One comment thread alone: first comment, one reply level, reactions, edit history, controlled typing/seen metadata, reply composer. For margin comments, highlight popovers, any single-thread surface.',
+    'One comment thread alone: first comment, one reply level, reactions, edit history, reply composer; built from Comment parts. For margin comments, highlight popovers, any single-thread surface.',
   usage: {
     description:
-      'One conversation: first comment plus replies. For margin cards or highlight popovers. Many threads with a new-comment composer: use Comments.',
+      'One conversation: first comment plus replies. For margin cards or highlight popovers. Many threads with a new-comment composer: use CommentList.',
     bestPractices: [
       {
         guidance: true,
         description:
-          'In a card or popover: `container="card"`, card padding 0. Thread owns insets, draws no outer rules.',
+          'In a Card, Dialog, BottomSheet, or Popover with padding 0: a Section with its own insets, no outer rules.',
       },
       {
         guidance: true,
@@ -502,12 +463,12 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Map collaboration state to `typingUsers`/`seenBy`; publish local drafts via `onComposerDraftChange`. `seenBy` hidden unless a render callback shows it. No connections, no participant expiry.',
+          'Map collaboration state to `typingUsers`; place a typing line from `useCommentThread`; publish local drafts via `onComposerDraftChange`. No connections, no participant expiry.',
       },
       {
         guidance: false,
         description:
-          'Stack CommentThreads plus a composer as a discussion. Use Comments.',
+          'Stack CommentThreads plus a composer as a discussion. Use CommentList.',
       },
       {
         guidance: false,
@@ -545,16 +506,16 @@ export const docsDense = {
   },
   propDescriptions: {
     comment:
-      'The thread: first comment with replies, reactions, optional anchor, transient `typingUsers`, per-comment `seenBy` (not rendered by default).',
+      'The thread: first comment with replies, reactions, optional anchor, transient `typingUsers`.',
+    children:
+      'Comments and pieces in place of the default Comments and reply composer: a Comment each, your pieces (a typing line from `useCommentThread`), then a CommentComposer.',
     isSelected:
       'Controlled open state. Omit for uncontrolled. Never moves focus or opens the composer.',
     onSelectedChange: 'Viewer opened or closed the thread.',
     onDismiss:
       'Thread owns its anchored host’s light dismissal: outside press or unhandled Escape calls it. Over an unsaved reply/edit, the first request shakes, refocuses the draft, announces; the next consecutive one dismisses. Typing or pressing inside re-arms. Pair with host `hasLightDismiss={false}` and `hasEscapeDismiss={false}`.',
     currentUser: 'Viewer: own-comment actions, reply avatar.',
-    mode: 'Which actions show, as on Comments.',
-    container:
-      'Parent surface: outlined Card on a page, or rule-less Section in a card/popover.',
+    mode: 'Which actions show, as on CommentList.',
     onSubmit:
       'Posts a reply; parent is always the first comment. Rejection restores the draft with Retry.',
     onComposerDraftChange:
@@ -565,7 +526,8 @@ export const docsDense = {
     onRetryComment: 'Adds Retry to `status: error` comments.',
     onResolveThread: 'Adds Mark as resolved to an open thread.',
     onReopenThread: 'Adds Reopen to a resolved thread.',
-    loadVersions: 'Loads edit history, newest first.',
+    loadVersions:
+      'Returns edit history, newest first, current included; sync or Promise.',
     onUploadImages: 'Uploads composer images; appends Markdown images.',
     isSubmitting: 'Host pending state for the reply composer.',
     composerPlaceholder:
@@ -577,11 +539,5 @@ export const docsDense = {
     markdownPlugins: 'Block Markdown plugins for bodies.',
     markdownInlinePlugins: 'Inline Markdown plugins for bodies, e.g. mentions.',
     getReplyMention: 'Seeds a reply-to-reply with an author mention.',
-    hasEmojiPicker: 'Whether the reply composer offers the emoji picker.',
-    renderAnchor: 'Replaces the quoted passage.',
-    renderBody: 'Replaces a comment’s Markdown body.',
-    renderVersionBody: 'Replaces a history version’s body.',
-    renderAdditionalActions: 'Adds product actions to a comment header.',
-    renderComposer: 'Replaces the reply input; thread keeps draft and state.',
   },
 };

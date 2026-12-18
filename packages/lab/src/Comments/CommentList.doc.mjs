@@ -4,8 +4,8 @@
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export const docs = {
-  name: 'Comments',
-  displayName: 'Comments',
+  name: 'CommentList',
+  displayName: 'Comment List',
   group: 'Comments',
   category: 'Chat',
   keywords: [
@@ -23,16 +23,16 @@ export const docs = {
     'conversation',
   ],
   description:
-    'The comments on one item: comment threads with one level of replies, reactions, edit history, controlled typing and seen metadata, inline-comment quotes, and activity events in time order, with a composer for new comments. Controlled: your app owns the data and every mutation; the panel owns presentation, selection, and focus.',
+    'The comments on one item: comment threads with one level of replies, reactions, edit history, inline-comment quotes, and activity events in time order, in a labelled log, with a composer for new comments. Built from parts you can arrange yourself. Controlled: your app owns the data and every mutation; the list owns presentation, selection, and focus.',
   usage: {
     description:
-      'The Comments panel shows the conversation about a document, task, or record: its comment threads and activity, with a composer for new comments. Use it as a side panel or section that fills a sized container, or embedded at its content height inside a card or popover. Render a single thread with CommentThread and a standalone composer with CommentComposer.',
+      'A comment list shows the conversation about a document, task, or record: its comment threads and activity, with a composer for new comments. Use it as a side panel or section that fills a sized container, or embedded at its content height inside a card or popover. It renders a CommentThread for each thread and a CommentEvent for each event; place your own parts as its children to arrange it yourself. Render a single thread with CommentThread, a single comment with Comment, and a standalone composer with CommentComposer.',
     anatomy: [
       {
         name: 'Thread',
         required: true,
         description:
-          'An outlined Card on a section parent, or an edge-to-edge Section with 1px dividers on a card parent. Selecting it opens the thread: the body unclamps, replies show, and the reply composer opens, taking focus on a pointer press.',
+          'A CommentThread: an outlined Card on the page, or an edge-to-edge Section with 1px dividers inside a Card, Dialog, BottomSheet, or Popover. Selecting it opens the thread: the body unclamps, replies show, and the reply composer opens, taking focus on a pointer press.',
       },
       {
         name: 'Avatar',
@@ -74,19 +74,19 @@ export const docs = {
         name: 'Live state',
         required: false,
         description:
-          'Controlled typing state appears at the end of an open thread, with its pulsing dots in the avatar column and its label on the comment-text line. Controlled `seenBy` metadata is available to comment render callbacks but has no default presentation.',
+          'A typing line you place in a thread, from the people `useCommentThread` gives, follows the conversation: a ChatTypingIndicator lines its dots up with the avatars and its label with the comment text.',
       },
       {
         name: 'Activity event',
         required: false,
         description:
-          'A timeline row for a status change or other event, interleaved with threads by time.',
+          'A CommentEvent: a timeline row for a status change or other event, interleaved with threads by time.',
       },
       {
         name: 'Composer',
         required: false,
         description:
-          'A two-row CommentComposer docked at the bottom (or top): the input above attach and emoji buttons and Post.',
+          'The CommentComposer you pass as `composer`: a pane docks it below the threads, and an embedded list shows it after them.',
       },
     ],
     bestPractices: [
@@ -98,7 +98,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Match the surface: give a pane a definite height, use `layout="embedded"` inside a card or popover, and set `container="card"` on a card parent so cards never nest.',
+          'Match the surface: give a pane a definite height, and use `layout="embedded"` inside a card or popover. Inside a Card, Dialog, BottomSheet, or Popover, threads become divider-bounded Sections so cards never nest.',
       },
       {
         guidance: true,
@@ -108,12 +108,12 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Keep live state controlled and transport-neutral: map your collaboration layer to `typingUsers` and `seenBy`, and use `onComposerDraftChange` to publish local activity. `seenBy` stays hidden unless a comment render callback presents it. Debounce and expire transient activity in your app.',
+          'Keep live state controlled and transport-neutral: map your collaboration layer to `typingUsers`, place a typing line in each thread from `useCommentThread`, and use `onComposerDraftChange` to publish local activity. Debounce and expire transient activity in your app.',
       },
       {
         guidance: false,
         description:
-          'Put data fetching, authorization, or telemetry in render slots. Keep them in your app and pass the results as data.',
+          'Put data fetching, authorization, or telemetry in the parts you place. Keep them in your app and pass the results as data.',
       },
       {
         guidance: false,
@@ -131,14 +131,14 @@ export const docs = {
         name: 'Comment list',
         category: 'Semantics',
         description:
-          'The threads sit in a log named after the region, such as "Threads in Launch plan", so screen readers hear new comments politely. Each comment is an article named by its author, and the region reports busy while comments load.',
+          'The threads sit in a log named after the region, such as "Threads in Launch plan", so screen readers hear new comments politely. Each comment is an article named by its author and its creation time, to the minute, and the region reports busy while comments load.',
       },
       {
         name: 'Live updates',
         category: 'Content',
         criterion: '4.1.3 Status Messages',
         description:
-          'Typing is a polite status message with reduced-motion-safe dots. `seenBy` metadata has no default presentation and introduces no additional live region.',
+          'A typing line placed in a thread inside the list is delivered by the list’s log, once per change in who is typing; the line itself carries no live role.',
       },
       {
         name: 'Thread toggle',
@@ -178,7 +178,7 @@ export const docs = {
   theming: {
     targets: [
       {
-        className: 'astryx-comments',
+        className: 'astryx-comment-list',
         visualProps: ['layout', 'density', 'container'],
       },
       {
@@ -192,23 +192,34 @@ export const docs = {
   },
   components: [
     {
-      name: 'Comments',
-      displayName: 'Comments',
+      name: 'CommentList',
+      displayName: 'Comment List',
       description:
-        'Comment threads and activity events in time order, with a composer for new comments and the dialogs threads open.',
+        'Comment threads and activity events in time order, in a labelled log, with a composer for new comments and the dialogs threads open.',
       props: [
         {
           name: 'comments',
           type: 'readonly CommentThreadData[]',
-          required: true,
           description:
-            'The threads: each thread’s first comment, carrying `replies` (one level), `reactions`, transient `typingUsers`, hidden per-comment `seenBy` metadata, `anchor` for inline comments, `isResolved`, `status`, `progress`, and per-comment permissions. `seenBy` remains available to comment render callbacks. Shown in time order with `events`.',
+            'The threads: each thread’s first comment, carrying `replies` (one level), `reactions`, transient `typingUsers`, `anchor` for inline comments, `isResolved`, `status`, `progress`, and per-comment permissions. Shown in time order with `events` as a CommentThread each; with children, it still tells an embedded list on a card its first and last thread.',
         },
         {
           name: 'events',
           type: 'readonly CommentActivityEvent[]',
           description:
-            'Activity on the item, interleaved with the threads by `createdAt` as compact timeline rows.',
+            'Activity on the item, interleaved with the threads by `createdAt` as CommentEvent rows.',
+        },
+        {
+          name: 'children',
+          type: 'ReactNode',
+          description:
+            'The list’s content, in place of a CommentThread for each thread and a CommentEvent for each event: your threads, with the pieces you place in them, your activity rows, and your own content when there are no threads.',
+        },
+        {
+          name: 'composer',
+          type: 'ReactNode',
+          description:
+            'The composer for new comments, usually a CommentComposer: a pane docks it below the scrolling threads, and an embedded list shows it after them. Without it, the list has no new-comment composer.',
         },
         {
           name: 'currentUser',
@@ -227,26 +238,13 @@ export const docs = {
           name: 'label',
           type: 'string',
           description:
-            'Accessible name of the Comments region. Defaults to the localized "Comments".',
-        },
-        {
-          name: 'composerPosition',
-          type: "'top' | 'bottom' | 'none'",
-          default: "'bottom'",
-          description: 'Where the composer for new comments renders.',
+            'Accessible name of the list’s region. Defaults to the localized "Comments".',
         },
         {
           name: 'density',
           type: "'compact' | 'balanced'",
           default: "'balanced'",
           description: 'Spacing between threads and around the list.',
-        },
-        {
-          name: 'container',
-          type: "'section' | 'card'",
-          default: "'section'",
-          description:
-            'The parent surface. `section` renders each thread as an outlined Card; `card` renders divider-bounded Sections whose dividers overlap into single lines.',
         },
         {
           name: 'layout',
@@ -272,24 +270,6 @@ export const docs = {
           type: '(threadId: string | null) => void',
           description:
             'Called when the viewer opens a thread or closes the open one.',
-        },
-        {
-          name: 'composerAnchor',
-          type: 'CommentAnchor',
-          description:
-            'The passage a new comment will attach to, quoted in the composer. An anchor that arrives while the panel is on screen moves focus to the composer.',
-        },
-        {
-          name: 'onComposerAnchorDismiss',
-          type: '() => void',
-          description:
-            'Adds Remove quoted text to the composer’s quote; clear `composerAnchor` when it is called.',
-        },
-        {
-          name: 'composerControls',
-          type: 'ReactNode',
-          description:
-            'Product-owned controls in the new-comment composer’s footer, after its attach and emoji buttons.',
         },
         {
           name: 'highlightColor',
@@ -347,13 +327,7 @@ export const docs = {
           name: 'onComposerDraftChange',
           type: '(value: string, context: CommentComposerContext) => void',
           description:
-            'Reports drafts owned inside Comments: new comments, replies, and edits. It includes programmatic seeds and reports an empty value after submit, cancel, or a target switch. Route each update by `context`; debounce and expire typing in your app.',
-        },
-        {
-          name: 'composerError',
-          type: 'string',
-          description:
-            'Host-controlled error above the new-comment composer. A rejected `onSubmit` shows its own error with Retry.',
+            'Reports the drafts the list owns: new comments, replies, and edits. It includes programmatic seeds and reports an empty value after submit, cancel, or a target switch. Route each update by `context`; debounce and expire typing in your app.',
         },
         {
           name: 'reactionOptions',
@@ -444,54 +418,19 @@ export const docs = {
           description:
             'Seeds a reply to a reply with a mention of its author in your mention format.',
         },
-        {
-          name: 'hasEmojiPicker',
-          type: 'boolean',
-          default: 'true',
-          description: 'Whether composers offer the emoji picker.',
-        },
-        {
-          name: 'emptyState',
-          type: 'ReactNode',
-          description: 'Replaces the default no-comments state.',
-        },
-        {
-          name: 'renderAnchor',
-          type: '(comment: CommentThreadData, defaultAnchor: ReactNode) => ReactNode',
-          description:
-            'Replaces a thread’s quoted passage, for example to link it back to the document.',
-        },
-        {
-          name: 'renderBody',
-          type: '(comment: CommentData) => ReactNode',
-          description: 'Replaces a comment’s Markdown body.',
-        },
-        {
-          name: 'renderVersionBody',
-          type: '(version: CommentVersion) => ReactNode',
-          description: 'Replaces the body of a version in the edit history.',
-        },
-        {
-          name: 'renderEvent',
-          type: '(event: CommentActivityEvent) => ReactNode',
-          description: 'Replaces an activity event’s timeline row.',
-        },
-        {
-          name: 'renderAdditionalActions',
-          type: '(comment: CommentData) => ReactNode',
-          description:
-            'Adds product actions to a comment’s header, after the built-in ones.',
-        },
-        {
-          name: 'renderComposer',
-          type: '(props: CommentComposerRenderProps) => ReactNode',
-          description:
-            'Replaces every composer’s input while the panel keeps its draft, pending, error, and context state. Your composer owns its own focus and keyboard handling.',
-        },
       ],
     },
+    {name: 'CommentsProvider'},
     {name: 'CommentThread'},
+    {name: 'Comment'},
+    {name: 'CommentActions'},
+    {name: 'CommentQuote'},
+    {name: 'CommentEvent'},
+    {name: 'CommentHistoryVersion'},
+    {name: 'CommentAvatarColumn'},
     {name: 'CommentComposer'},
+    {name: 'CommentComposerFooter'},
+    {name: 'CommentComposerEmojiButton'},
   ],
   playground: {
     defaults: {
@@ -504,9 +443,9 @@ export const docs = {
           reactions: [
             {
               key: 'like',
-              label: '👍',
+              emoji: '👍',
               count: 2,
-              reactedByViewer: true,
+              isSelected: true,
             },
           ],
           replies: [
@@ -529,7 +468,6 @@ export const docs = {
       currentUser: {id: 'avery', name: 'Avery Kim'},
       mode: 'read-only',
       density: 'compact',
-      container: 'section',
     },
   },
   examples: [
@@ -537,7 +475,7 @@ export const docs = {
       label: 'Comments panel',
       code: `import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/Layout';
-import {Comments, type CommentThreadData} from '@astryxdesign/lab';
+import {CommentComposer, CommentList, type CommentThreadData} from '@astryxdesign/lab';
 
 const viewer = {id: 'avery', name: 'Avery Kim'};
 
@@ -569,11 +507,12 @@ export default function Example() {
   };
   return (
     <VStack width={560} height={420}>
-      <Comments
+      <CommentList
         comments={comments}
         currentUser={viewer}
         density="compact"
         onSubmit={post}
+        composer={<CommentComposer />}
       />
     </VStack>
   );
@@ -582,23 +521,23 @@ export default function Example() {
     {
       label: 'Inside a card',
       code: `import {Card} from '@astryxdesign/core/Card';
-import {Comments} from '@astryxdesign/lab';
+import {CommentComposer, CommentList} from '@astryxdesign/lab';
 
 <Card padding={0} width={360} height={440}>
-  <Comments
+  <CommentList
     comments={comments}
     currentUser={viewer}
-    container="card"
     density="compact"
     onSubmit={post}
+    composer={<CommentComposer />}
   />
 </Card>`,
     },
     {
       label: 'Inline comments',
-      code: `import {Comments} from '@astryxdesign/lab';
+      code: `import {CommentComposer, CommentList} from '@astryxdesign/lab';
 
-<Comments
+<CommentList
   comments={[
     {
       id: 'inline',
@@ -611,42 +550,71 @@ import {Comments} from '@astryxdesign/lab';
   currentUser={viewer}
   selectedThreadId={selectedThreadId}
   onSelectedThreadChange={setSelectedThreadId}
-  composerAnchor={selection}
-  onComposerAnchorDismiss={() => setSelection(undefined)}
   onSubmit={post}
+  composer={
+    <CommentComposer
+      anchor={selection}
+      onAnchorDismiss={() => setSelection(undefined)}
+    />
+  }
 />`,
     },
     {
       label: 'Live collaboration state',
-      code: `import {Comments, type CommentThreadData} from '@astryxdesign/lab';
+      code: `import {
+  ChatTypingIndicator,
+  Comment,
+  CommentComposer,
+  CommentList,
+  CommentThread,
+  useCommentThread,
+  type CommentThreadData,
+} from '@astryxdesign/lab';
 
-<Comments
-  comments={comments.map((thread: CommentThreadData) => ({
-    ...thread,
-    typingUsers: typingUsersByThread[thread.id] ?? [],
-    seenBy: seenByComment[thread.id] ?? [],
-    replies: thread.replies?.map(reply => ({
-      ...reply,
-      seenBy: seenByComment[reply.id] ?? [],
-    })),
-  }))}
+function TypingLine() {
+  const {isOpen, typingUsers} = useCommentThread();
+  return isOpen && typingUsers.length > 0 ? (
+    <ChatTypingIndicator names={typingUsers.map(user => user.name)} />
+  ) : null;
+}
+
+<CommentList
+  comments={threads}
   currentUser={viewer}
   onSubmit={post}
   onComposerDraftChange={(value, context) =>
     publishTyping({context, isTyping: value.trim() !== ''})
   }
-/>`,
+  composer={<CommentComposer />}>
+  {threads.map((thread: CommentThreadData) => (
+    <CommentThread
+      key={thread.id}
+      comment={{...thread, typingUsers: typingUsersByThread[thread.id] ?? []}}>
+      <Comment comment={thread} />
+      {thread.replies?.map(reply => (
+        <Comment key={reply.id} comment={reply} />
+      ))}
+      <TypingLine />
+      <CommentComposer />
+    </CommentThread>
+  ))}
+</CommentList>`,
     },
     {
       label: 'Resolved threads',
-      code: `import {Comments, type CommentThreadData} from '@astryxdesign/lab';
+      code: `import {
+  CommentComposer,
+  CommentList,
+  type CommentThreadData,
+} from '@astryxdesign/lab';
 
-<Comments
+<CommentList
   comments={showResolved ? comments : comments.filter((c: CommentThreadData) => !c.isResolved)}
   currentUser={viewer}
   onSubmit={post}
   onResolveThread={id => setResolved(id, true)}
   onReopenThread={id => setResolved(id, false)}
+  composer={<CommentComposer />}
 />`,
     },
   ],

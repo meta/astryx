@@ -6,8 +6,8 @@
  * @output Exports the Comments family's pure helpers: element ids, Markdown
  *   serialization of images, draft appends, timeline ordering, and focus
  *   bookkeeping
- * @position Internal helpers shared by Comments, CommentThread, and
- *   CommentComposer; not exported from the package
+ * @position Internal helpers shared by the Comments family's parts; not
+ *   exported from the package
  */
 
 import type {
@@ -27,6 +27,11 @@ export function commentAnchorId(commentId: string): string {
 /** The element id of a thread's reply composer. */
 export function replyComposerId(parentId: string): string {
   return `${commentAnchorId(parentId)}-reply-composer`;
+}
+
+/** The thread surface an element sits in, or null outside any thread. */
+export function threadSurfaceOf(element: Element | null): HTMLElement | null {
+  return element?.closest<HTMLElement>('[data-thread-id]') ?? null;
 }
 
 /** The element id of an activity event row. */

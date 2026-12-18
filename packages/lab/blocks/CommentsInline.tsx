@@ -6,8 +6,9 @@
  * @input A Markdown-like document, its anchored threads, and controlled
  *   document/thread selection
  * @output A realistic document review: highlighted passages stay synchronized
- *   with a Comments side panel, and a selected passage starts a quoted thread
- * @position Copyable Lab Comments inline-comments example
+ *   with a comment list beside them, and a selected passage starts a quoted
+ *   thread
+ * @position Copyable Lab CommentList inline-comments example
  */
 
 import {useRef, useState} from 'react';
@@ -24,7 +25,12 @@ import {
   spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
 import {
-  Comments,
+  CommentComposer,
+  CommentComposerEmojiButton,
+  CommentComposerFooter,
+  CommentList,
+  EmojiPicker,
+  useCommentComposer,
   type CommentAnchor,
   type CommentData,
   type CommentThreadData,
@@ -32,6 +38,11 @@ import {
 } from '@astryxdesign/lab';
 
 const VIEWER: CommentUser = {id: 'avery', name: 'Avery Kim'};
+
+function Picker() {
+  const {insertText} = useCommentComposer();
+  return <EmojiPicker onSelect={insertText} />;
+}
 const MAYA: CommentUser = {id: 'maya', name: 'Maya Chen'};
 const JORDAN: CommentUser = {id: 'jordan', name: 'Jordan Lee'};
 
@@ -261,17 +272,25 @@ export default function CommentsInline() {
       </Card>
 
       <Card width={360} height={620} padding={0}>
-        <Comments
+        <CommentList
           label="Comments on Launch plan"
           comments={comments}
           currentUser={VIEWER}
-          container="card"
           density="compact"
           selectedThreadId={selectedThreadId}
           onSelectedThreadChange={setSelectedThreadId}
-          composerAnchor={composerAnchor}
-          onComposerAnchorDismiss={() => setComposerAnchor(undefined)}
           onSubmit={post}
+          composer={
+            <CommentComposer
+              anchor={composerAnchor}
+              onAnchorDismiss={() => setComposerAnchor(undefined)}>
+              <CommentComposerFooter>
+                <CommentComposerEmojiButton>
+                  <Picker />
+                </CommentComposerEmojiButton>
+              </CommentComposerFooter>
+            </CommentComposer>
+          }
           onResolveThread={commentId =>
             setComments(current =>
               updateComment(current, commentId, comment => ({
