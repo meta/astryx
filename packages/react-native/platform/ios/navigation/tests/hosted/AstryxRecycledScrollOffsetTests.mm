@@ -4,9 +4,8 @@
 // contentInsetAdjustmentBehavior automatic: the shadow tree must hold the content offset UIKit draws, with no scroll.
 //
 // React Native 0.88 (RCTScrollViewComponentView.mm): prepareForRecycle drops the view's state, then resets its offset
-// and sets the inset behaviour to never. When the recycled view is still in the window under the bar (a descendant of a
-// departing screen: Fabric deletes it without a remove of its own, and a native host keeps that screen on screen for
-// its transition; React Native's view registry asserts against a parented recycled view in debug builds only),
+// and sets the inset behaviour to never. When the recycled view is still in the window under the bar (the state these
+// tests set up directly; React Native's view registry asserts against recycling a parented view in debug builds only),
 // switching the inset off moves the offset again (the bar's large title: 0 → 52 pt), and that change reaches no state.
 // On reuse, updateState: restores only a non-zero state offset, so the new state keeps 0 while UIKit keeps drawing 52:
 // every measure in the list is off by 52 pt until the person scrolls. The stack and tabs hosts re-report such an offset
