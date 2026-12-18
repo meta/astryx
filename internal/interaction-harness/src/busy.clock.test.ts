@@ -194,4 +194,41 @@ describe('pageTimesOnControls', () => {
       expect(times.get(stampOf(ms)) ?? start + ms).toBeCloseTo(start + ms, 6);
     }
   });
+
+  it('dates a frame drawn before a capture gap and presented after it between its neighbours, not a cycle off', () => {
+    // The cast stops for 1.5 s. Its first frame after that was drawn 17 ms
+    // after the last frame before it, and carries the stamp of its
+    // presentation, 1.5 s late. Fresh frames follow.
+    const start = 5000;
+    const box = (x: number) => ({x, y: 0, width: 12, height: 12});
+    const shots = [
+      ...frameTimes(600, 1040).map(ms => ({at: ms, stamp: ms})),
+      {at: 1050, stamp: 2550},
+      ...frameTimes(2560, 2800).map(ms => ({at: ms, stamp: ms})),
+    ];
+    const first = shots.map(({at, stamp}) => ({
+      t: start + stamp,
+      box: box(xAt(at)),
+      pixels: 144,
+    }));
+    const ahead = shots.map(({at, stamp}) => ({
+      t: start + stamp,
+      box: box(xAt(at + 200)),
+      pixels: 144,
+    }));
+    const times = pageTimesOnControls(first, {
+      ahead,
+      controlStarts: [start, start - 200],
+    });
+    const late = times.get(start + 2550);
+    expect(late == null || Math.abs(late - (start + 1050)) < 1e-6).toBe(true);
+    for (const {at, stamp} of shots) {
+      if (stamp !== 2550) {
+        expect(times.get(start + stamp) ?? start + at).toBeCloseTo(
+          start + at,
+          6,
+        );
+      }
+    }
+  });
 });

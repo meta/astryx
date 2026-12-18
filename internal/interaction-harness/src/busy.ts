@@ -581,7 +581,9 @@ function readControlClock(control: readonly TrackedFrame[]): {
  * is read from the busy controls' positions: the first control's clock, else
  * the one `ahead`. The stamp only picks the control's 800 ms cycle, so a
  * stamp less than 400 ms late moves no reading. A stamp 400 ms late or more
- * picks the next cycle, and its frame reads a whole cycle late. Each control
+ * picks the next cycle, and its frame reads a whole cycle late, unless it is
+ * the first frame after a capture gap: its neighbours date that one
+ * (`placeAfterCaptureGaps`). Each control
  * counts from its start (`controlStarts`), or else from the origin that most
  * of its frames' stamps agree with (`controlClock`). Where a frame shows both
  * controls, each one picks the other's leg (`phaseOnLeg`), so a stamp less
@@ -665,6 +667,61 @@ function phaseOnLeg(
   return miss(otherLeg) < miss(phase) ? otherLeg : phase;
 }
 
+/**
+ * Dates the first frame after each capture gap of half a cycle or more from
+ * its neighbours, not from its stamp. That frame can be one drawn before the
+ * gap and presented after it, as after a stall of the whole page. Its stamp is
+ * then late by the gap, and the stamp picks the wrong cycle. The cast delivers
+ * frames in the order they were drawn, so the frame's time lies between the
+ * times of the frames on each side. The one cycle that puts it there dates
+ * it. When more than one cycle does, the frame gets no time. A frame with no
+ * dated frame after it keeps its stamp's cycle.
+ */
+function placeAfterCaptureGaps(
+  times: Map<number, number>,
+  stamps: readonly number[],
+): void {
+  const cycle = 2 * CONTROL_LEG_MS;
+  const order = [...new Set(stamps)].sort((a, b) => a - b);
+  const timeBefore = (index: number) => {
+    for (let i = index - 1; i >= 0; i--) {
+      const time = times.get(order[i]);
+      if (time != null) {
+        return time;
+      }
+    }
+    return null;
+  };
+  const timeAfter = (index: number) => {
+    for (let i = index + 1; i < order.length; i++) {
+      const time = times.get(order[i]);
+      if (time != null) {
+        return time;
+      }
+    }
+    return null;
+  };
+  for (let i = 1; i < order.length; i++) {
+    const time = times.get(order[i]);
+    if (time == null || order[i] - order[i - 1] < cycle / 2) {
+      continue;
+    }
+    const before = timeBefore(i);
+    const after = timeAfter(i);
+    if (before == null || after == null) {
+      continue;
+    }
+    const fits = [-3, -2, -1, 0, 1, 2, 3]
+      .map(k => time + k * cycle)
+      .filter(at => at > before && at < after);
+    if (fits.length === 1) {
+      times.set(order[i], fits[0]);
+    } else {
+      times.delete(order[i]);
+    }
+  }
+}
+
 /** `pageTimesOnControls`, with `fine`: the stamps each vernier dated. */
 function controlTimes(
   control: readonly TrackedFrame[],
@@ -712,6 +769,10 @@ function controlTimes(
       }
     }
   }
+  placeAfterCaptureGaps(
+    times,
+    [...control, ...(ahead ?? [])].map(frame => frame.t),
+  );
   const fine = new Map<number, VernierDating>();
   const vernierStart = controlStarts?.[0] ?? firstClock.origin;
   if (vernierStart == null) {
