@@ -24,7 +24,8 @@ export const useAssistantStyles = createStyles(a => {
       justifyContent: 'flex-end',
       paddingBottom: space.s3,
     },
-    greetingScroll: {flex: 1, alignSelf: 'stretch'},
+    // Clipped to its frame: a greeting taller than its space scrolls, never draws on under the suggestions below it.
+    greetingScroll: {flex: 1, alignSelf: 'stretch', overflow: 'hidden'},
     // flexGrow, not flex: 1: centred in the free space while it fits, scrolled from its top when it does not (AX5).
     greetingWords: {
       flexGrow: 1,
@@ -33,7 +34,16 @@ export const useAssistantStyles = createStyles(a => {
       gap: space.s2,
       paddingHorizontal: space.s6,
     },
+    // Accessibility text sizes: the greeting from the top, then the suggestions after its last line (one scroll).
+    greetingWordsStacked: {
+      alignItems: 'center',
+      gap: space.s2,
+      paddingHorizontal: space.s6,
+      paddingTop: space.s4,
+    },
     suggestions: {paddingStart: space.s2},
+    // In the stacked greeting: the full width of the scroll view's content (the greeting's gutter), chips wrapping.
+    suggestionsInline: {alignSelf: 'stretch', marginTop: space.s4},
     // Messages
     userLane: {alignSelf: 'stretch', alignItems: 'flex-end', gap: space.s1},
     userAttachments: {

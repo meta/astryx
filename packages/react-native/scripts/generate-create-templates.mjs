@@ -242,7 +242,19 @@ export const SPECS = {
     title: 'Maps',
     summary: 'a stylised full-bleed map (no map service) with one sheet over it for search, results, a place card and directions, floating map controls, pins that follow the sheet, a route preview and a navigating view',
     components: '`RadioList`, `Popover`, `MaterialBackdrop`, `PlaceholderArt`',
-    extract: TONES,
+    // Maps reads only where the host's floating control rests (useHostControl), none of the scroll-room helpers.
+    extract: {
+      ...TONES,
+      'hostControl.ts': {
+        imports: ["import React from 'react';"],
+        take: [
+          {file: 'hostControl.ts', name: 'HostControlFrame'},
+          {file: 'hostControl.ts', name: 'HostControl'},
+          {file: 'hostControl.ts', name: 'HostControlContext'},
+          {file: 'hostControl.ts', name: 'useHostControl'},
+        ],
+      },
+    },
   },
   music: {
     app: 'music',
@@ -318,7 +330,8 @@ export function extractDeclaration(text, name, where) {
   const start = lines.findIndex(line => new RegExp(`^export (?:type|interface|function|const) ${name}\\b`).test(line));
   if (start < 0) throw new Error(`${where}: no top-level \`export … ${name}\` to extract`);
   let end = start;
-  if (/^export type /.test(lines[start]) && lines[start].trimEnd().endsWith(';')) end = start;
+  // A one-line type or const (`export const Context = React.createContext<T | null>(null);`) is that line.
+  if (/^export (?:type|const) /.test(lines[start]) && lines[start].trimEnd().endsWith(';')) end = start;
   else {
     end = lines.findIndex((line, index) => index > start && /^}/.test(line));
     if (end < 0) throw new Error(`${where}: \`${name}\` has no closing brace at column 0`);
@@ -485,8 +498,9 @@ export function internalApi(roots = internalApiRoots()) {
  *   access (`entry['name']`), a key destructured in a declaration, a parameter default or an assignment
  *   (`{name} = entry`), a qualified type name (`entry.Name`, `typeof entry.name`) or an indexed access type
  *   (`(typeof entry)['name']`). The namespace may sit in parentheses or behind `as`, `satisfies` or `!`;
- * - an @internal member named as a key: an object literal's property, shorthand, method or accessor, a class member,
- *   a type member, a JSX prop, a property read, an element access, a destructured key or an indexed access type.
+ * - an @internal member named as a key: an object literal's property, shorthand, method or accessor, a class
+ *   property, method or accessor, a constructor parameter property, a type member, a JSX prop, a property read, an
+ *   element access, a destructured key or an indexed access type.
  * A name is an identifier, a string literal, or a computed key or index that is a string literal. A name built at
  * run time is not read.
  */
@@ -549,6 +563,9 @@ export function internalUses(relative, text, api) {
     } else if (t.isPropertyAssignment(node) || t.isShorthandPropertyAssignment(node) || t.isMethodDeclaration(node) || t.isGetAccessorDeclaration(node) || t.isSetAccessorDeclaration(node)) {
       read(t.isObjectLiteralExpression(node.parent) ? assignedFrom(node.parent) : undefined, node.name);
     } else if (t.isPropertySignature(node) || t.isMethodSignature(node) || t.isPropertyDeclaration(node)) {
+      member(node.name);
+    } else if (t.isParameter(node) && t.isConstructorDeclaration(node.parent) && t.isIdentifier(node.name) && node.modifiers?.some(modifier => t.isParameterPropertyModifier(modifier.kind))) {
+      // A constructor parameter with `public`, `private`, `protected` or `readonly` declares a class member.
       member(node.name);
     } else if (t.isJsxAttribute(node)) {
       // A JSX prop is an option the element's props type declares, as an object literal's key is.

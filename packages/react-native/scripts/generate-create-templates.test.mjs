@@ -35,7 +35,16 @@ test('extractDeclaration takes a one-line type, or a function to its closing bra
   const text = "import x from 'y';\n\n/** A tone. */\nexport type Tone = 'a' | 'b';\n\n/** Colours. */\nexport function colours(t: Tone): string {\n  if (t) {\n    return 'a';\n  }\n  return 'b';\n}\n\nexport const other = 1;\n";
   assert.equal(extractDeclaration(text, 'Tone', 'f'), "/** A tone. */\nexport type Tone = 'a' | 'b';");
   assert.equal(extractDeclaration(text, 'colours', 'f'), "/** Colours. */\nexport function colours(t: Tone): string {\n  if (t) {\n    return 'a';\n  }\n  return 'b';\n}");
+  assert.equal(extractDeclaration(text, 'other', 'f'), 'export const other = 1;', 'a one-line const is that line');
   assert.throws(() => extractDeclaration(text, 'missing', 'f'), /no top-level `export … missing`/);
+});
+
+test("the maps template takes only the host control's frame from showcase/hostControl.ts, none of the scroll-room helpers", {skip: !fs.existsSync(SHOWCASE) && 'no example app showcase in this checkout'}, () => {
+  const text = generateTemplate('maps').get('src/showcase/hostControl.ts');
+  for (const name of ['HostControlFrame', 'HostControl', 'HostControlContext', 'useHostControl']) assert.match(text, new RegExp(`^export (?:interface|const|function) ${name}\\b`, 'm'));
+  for (const name of ['hostControlBottomClearance', 'useHostControlBottomClearance', 'usePlainScrollContentStyle', 'withHostClearance', 'withBottomInset', 'bottomPadding', 'HOST_CONTROL_END_BAND']) assert.doesNotMatch(text, new RegExp(`\\b${name}\\b`));
+  // The templates whose screens pad for the control keep the whole module.
+  for (const name of ['calendar', 'video']) assert.match(generateTemplate(name).get('src/showcase/hostControl.ts'), /export function withHostClearance\b/);
 });
 
 test('dropRegistryEntry removes the ShowcaseApp import and the entry record, and refuses a file without them', () => {
@@ -185,22 +194,30 @@ test('internalUses flags an @internal import, namespace read, JSX prop or option
   const namespaceProblems = internalUses('src/e.ts', namespaceForms, api);
   assert.deepEqual(namespaceProblems.map(problem => Number(problem.match(/^src\/e\.ts:(\d+):/)[1])), [2, 3, 4, 5, 6, 7, 8, 9], namespaceProblems.join('\n'));
   assert.ok(namespaceProblems.every(problem => /'@astryxdesign\/react-native' export resetForTesting is @internal/.test(problem)), namespaceProblems.join('\n'));
-  // The remaining member forms: a computed key, a getter, a setter, a method, a class member, an element access with a
-  // template literal, a computed destructured key and an indexed access type.
+  // The remaining member forms: a computed key, a getter, a setter, a method, a class property, constructor parameter
+  // properties, a class getter, setter and method, a type's method, an element access with a template literal, a computed destructured key and an indexed
+  // access type. A plain constructor parameter declares no member.
   const memberForms = [
     "const a = {['bigTitle']: true};",
     'const b = {get bigTitle() { return true; }};',
     'const c = {set bigTitle(value: boolean) {}};',
     'const d = {bigTitle() { return true; }};',
     'class E { bigTitle = true; }',
+    'class E2 { constructor(private bigTitle: boolean) {} }',
+    'class E3 { constructor(public readonly bigTitle: boolean) {} }',
+    'class E4 { get bigTitle() { return true; } }',
+    'class E5 { set bigTitle(value: boolean) {} }',
+    'class E6 { bigTitle() { return true; } }',
+    'interface I { bigTitle(): void }',
     'const f2 = options[`bigTitle`];',
     "const {['bigTitle']: g2} = options;",
     "type H = Options['bigTitle'];",
     "const fine3 = {[`title`]: 1, get title() { return 'x'; }};",
+    'class Fine4 { constructor(bigTitle: boolean) {} }',
     '',
   ].join('\n');
   const memberProblems = internalUses('src/f.ts', memberForms, api);
-  assert.deepEqual(memberProblems.map(problem => Number(problem.match(/^src\/f\.ts:(\d+):/)[1])), [1, 2, 3, 4, 5, 6, 7, 8], memberProblems.join('\n'));
+  assert.deepEqual(memberProblems.map(problem => Number(problem.match(/^src\/f\.ts:(\d+):/)[1])), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], memberProblems.join('\n'));
   assert.ok(memberProblems.every(problem => /option bigTitle is @internal \(lib \(HeaderOwn\)\)/.test(problem)), memberProblems.join('\n'));
   // A namespace of a local module is not the package's.
   assert.deepEqual(internalUses('src/d.ts', "import * as local from './local';\nlocal.resetForTesting();\n", api), []);
