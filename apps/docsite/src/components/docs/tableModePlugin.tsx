@@ -6,9 +6,10 @@
  * @file tableModePlugin.tsx
  * @input A doc table's mode columns, found by tableModes.ts, and the width
  *   the other columns start from.
- * @output A Table plugin that sets each mode column's width: half the room
- *   the other columns leave in the table's frame, from 110px to 144px. The
- *   styles for a mode column's header cell and its swatch tags.
+ * @output A Table plugin that sets each mode column's starting width: half
+ *   the room the other columns leave in the table's frame, from 110px to
+ *   144px. A wider cell widens its column. The styles for a mode column's
+ *   header cell and its swatch tags.
  * @position TableBlock.tsx adds the plugin to a table that has mode columns
  *   and styles those columns' cells.
  */
@@ -33,7 +34,7 @@ const styles = stylex.create({
   frame: {
     containerType: 'inline-size',
   },
-  // Each mode column takes half the room the other columns leave in the
+  // Each mode column starts at half the room the other columns leave in the
   // frame, between the narrow and the wide width.
   modeColumns: (otherColumns: string) => ({
     '--docs-color-mode-column': `clamp(${NARROW_MODE_COLUMN}px, (100cqi - ${otherColumns}) / 2, ${WIDE_MODE_COLUMN}px)`,

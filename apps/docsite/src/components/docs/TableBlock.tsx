@@ -22,7 +22,7 @@ import {renderInlineMarkdown, renderTableCellMarkdown} from './inlineMarkdown';
 import {findTableModes} from './tableModes';
 import {modeColumnStyles, modeOf, tableModePlugin} from './tableModePlugin';
 
-/** The `Name` column is a fixed reference column. */
+/** The narrowest the `Name` reference column gets. */
 const NAME_COLUMN = 220;
 
 const styles = stylex.create({
@@ -63,8 +63,8 @@ function renderCellContent(value: string, header: string, isMode: boolean) {
 
 /**
  * A doc table is a children-mode Table, so each column takes its width from
- * its content: no word or code piece is narrower than its column, and a
- * table wider than its frame scrolls sideways in it.
+ * its content: no word or code piece is narrower than its column. A table
+ * wider than its frame scrolls sideways in it.
  */
 export function TableBlock({
   headers,
@@ -94,7 +94,7 @@ export function TableBlock({
         dividers="rows"
         hasHover>
         <TableHeader>
-          <TableRow>
+          <TableRow isHeaderRow>
             {headers.map((header, index) => {
               const mode = modeOf(modes, index);
               // A header cell can hold a swatch tag, as a body cell can.
@@ -104,6 +104,7 @@ export function TableBlock({
               return (
                 <TableHeaderCell
                   key={index}
+                  scope="col"
                   xstyle={[
                     header === 'Name' && styles.nameColumn,
                     mode != null && modeColumnStyles.header,
