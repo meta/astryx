@@ -54,7 +54,10 @@ import {
 } from '../../Tooltip/internal/place';
 import {fitPanel} from './fit';
 import {hangFromAnchor} from './hang';
-import {AstryxContext} from '../../theme/internal/state';
+import {
+  AstryxContext,
+  type AstryxContextValue,
+} from '../../theme/internal/state';
 import {useAstryx} from '../../theme/useAstryx';
 import {usePopoverStyles} from '../Popover.styles';
 import {
@@ -588,10 +591,26 @@ export function useOutsideDismiss(
 }
 
 /**
- * Presents `render()` in the layer under `key` while `visible`; removes it otherwise and on unmount. What it presents
- * draws in the presenter's theme: the AstryxContext where the surface opens (a MediaTheme, a nested theme or another
- * theme scope around the trigger). Core's layers keep the theme of the place they open from; the layer host's own
- * context is the provider's, so a panel styled here would otherwise get contents styled in another theme.
+ * `node` in the presenter's theme: `theme` is the AstryxContext read where the surface opens (a MediaTheme, a nested
+ * theme or another theme scope around the trigger). Core's layers keep the theme of the place they open from; the
+ * layer host's own context is the provider's, so a panel styled by the presenter would otherwise get contents styled
+ * in another theme. Every floating surface wraps what it presents with this: useLayerPresentation below, and Tooltip
+ * and the Tokenizer list, which present into the layer themselves.
+ */
+export function inPresenterTheme(
+  theme: AstryxContextValue | null,
+  node: React.ReactNode,
+): React.ReactNode {
+  return theme === null ? (
+    node
+  ) : (
+    <AstryxContext.Provider value={theme}>{node}</AstryxContext.Provider>
+  );
+}
+
+/**
+ * Presents `render()` in the layer under `key` while `visible`, in the presenter's theme (`inPresenterTheme`); removes
+ * it otherwise and on unmount.
  */
 export function useLayerPresentation(
   layer: LayerContextValue | null,
@@ -605,15 +624,7 @@ export function useLayerPresentation(
       return;
     }
     if (visible) {
-      layer.present(key, () =>
-        theme === null ? (
-          render()
-        ) : (
-          <AstryxContext.Provider value={theme}>
-            {render()}
-          </AstryxContext.Provider>
-        ),
-      );
+      layer.present(key, () => inPresenterTheme(theme, render()));
     } else {
       layer.dismiss(key);
     }
