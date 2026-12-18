@@ -3,8 +3,8 @@
 
 /**
  * @file TextAreaAudit.a11y.chromium.spec.ts
- * @input Exact-head TextArea stories in light, left-to-right and
- *   right-to-left, under a fine and a touch pointer
+ * @input Exact-head TextArea stories in light (and dark for the counter),
+ *   left-to-right and right-to-left, under a fine and a touch pointer
  * @output Screenshots and fail-closed sensor receipts of the textarea's
  *   rows, resize axis, body text and size padding, the space it reserves
  *   for the start icon, the busy and status icons and the counter, the
@@ -343,10 +343,21 @@ const checks: Check[] = [
       }
       same(
         fail,
-        'sm and md share the block inset',
+        'sm and md share the block-start inset',
         sm.blockStart,
         md.blockStart,
       );
+      same(
+        fail,
+        'sm and md share the block-end inset',
+        sm.blockEnd,
+        md.blockEnd,
+      );
+      if (!(parseFloat(lg.blockEnd) > parseFloat(md.blockEnd))) {
+        fail(
+          `lg block-end padding ${lg.blockEnd} is not above md ${md.blockEnd}`,
+        );
+      }
       if (!(parseFloat(lg.blockStart) > parseFloat(md.blockStart))) {
         fail(
           `lg block padding ${lg.blockStart} is not above md ${md.blockStart}`,
@@ -443,13 +454,19 @@ const RTL = new Set(['start-icon', 'busy-with-status', 'counter-over-limit']);
 
 const runs: Run[] = [
   // Color mode changes none of the geometry, padding, text or ARIA these
-  // checks read, so each runs in light only.
-  ...checks.map(check => ({
-    check,
-    mode: 'light' as const,
-    direction: 'ltr' as const,
-    touch: false,
-  })),
+  // checks read, so each runs in light; the counter checks, which compare
+  // the counter color with the theme's own, run in dark too.
+  ...checks.flatMap(check =>
+    (check.name.startsWith('counter-')
+      ? (['light', 'dark'] as const)
+      : (['light'] as const)
+    ).map(mode => ({
+      check,
+      mode,
+      direction: 'ltr' as const,
+      touch: false,
+    })),
+  ),
   ...checks
     .filter(check => RTL.has(check.name))
     .map(check => ({
