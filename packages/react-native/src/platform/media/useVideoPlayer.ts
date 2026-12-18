@@ -81,7 +81,9 @@ export function useVideoPlayer(
   options: Omit<MediaPlayerOptions, 'hasVideo' | 'video'> = {},
 ): VideoPlayerControls {
   // Before useMediaPlayer rebuilds the options from the names it reads.
-  reportUnknownProps('useVideoPlayer', options);
+  if (__DEV__) {
+    reportUnknownProps('useVideoPlayer', options);
+  }
   const NativeView = useNativeVideoView();
   // A video needs both the player and the view: without the view there is no picture, so nothing opens.
   const audio = React.useMemo(

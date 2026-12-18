@@ -88,7 +88,9 @@ function firstMetrics(
 export function SafeAreaProvider(
   props: SafeAreaProviderProps,
 ): React.JSX.Element {
-  reportUnknownProps('SafeAreaProvider', props);
+  if (__DEV__) {
+    reportUnknownProps('SafeAreaProvider', props);
+  }
   const {children, initialMetrics, onMetricsChange, style, ...rest} = props;
   const parentInsets = React.useContext(SafeAreaInsetsContext);
   const parentFrame = React.useContext(SafeAreaFrameContext);

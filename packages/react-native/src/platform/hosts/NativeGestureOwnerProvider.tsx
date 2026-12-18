@@ -20,7 +20,9 @@ export interface NativeGestureOwnerProviderProps {
 export function NativeGestureOwnerProvider(
   props: NativeGestureOwnerProviderProps,
 ): React.JSX.Element {
-  reportUnknownProps('NativeGestureOwnerProvider', props);
+  if (__DEV__) {
+    reportUnknownProps('NativeGestureOwnerProvider', props);
+  }
   const {children} = props;
   let owner = (
     <GestureOwnerViewProvider component={GestureOwnerView}>

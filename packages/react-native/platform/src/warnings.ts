@@ -12,7 +12,8 @@
  *
  * `reportUnknownProps(entry, value)` says, the same way, each prop or option an entry point does not take
  * (knownProps.generated.ts holds the names each entry's types take; scripts/known-props.json names the entries). The
- * table loads only in development: a release build folds the `__DEV__` branch away, and Metro bundles no table.
+ * table loads only in development: a release build folds the `__DEV__` branch away, and Metro bundles no table. Every
+ * call site sits inside `if (__DEV__)` too, so a release build carries none of these calls.
  */
 import React from 'react';
 
@@ -81,7 +82,9 @@ function knownNamesOf(
  * Says, once per entry and key in development, each key of `value` with a defined value that `entry` does not take:
  * a name outside the entry's types (a typo, a cast, a spread) would otherwise be ignored without a word.
  *
- *   reportUnknownProps('DragSnapView', props);   // where the entry reads its props or options
+ *   if (__DEV__) {
+ *     reportUnknownProps('DragSnapView', props);   // where the entry reads its props or options
+ *   }
  */
 export function reportUnknownProps(entry: string, value: unknown): void {
   // The table is required inside this branch, so a release build (`__DEV__` false) ships neither the check nor it.
@@ -111,7 +114,9 @@ export function reportUnknownProps(entry: string, value: unknown): void {
  * Runs `run` with `inner`'s check skipped for its synchronous part: a library entry checked the app's value under its
  * own name and hands it to the inner entry `inner` (the file picker hook to the picker).
  *
- *   reportUnknownProps('useFilePicker().pick', request);
+ *   if (__DEV__) {
+ *     reportUnknownProps('useFilePicker().pick', request);
+ *   }
  *   return withoutCheck('AstryxFilePicker.pick', () => AstryxFilePicker.pick(request));
  */
 export function withoutCheck<R>(inner: string, run: () => R): R {

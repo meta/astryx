@@ -93,7 +93,9 @@ export function iosMajorVersion(): number {
  * default) and reports `onError({reason: 'no-native-view'})` once (the absent-view contract, src/result.ts).
  */
 export function SymbolView(props: SymbolViewProps): React.JSX.Element | null {
-  reportUnknownProps('SymbolView', props);
+  if (__DEV__) {
+    reportUnknownProps('SymbolView', props);
+  }
   return SymbolViewContent(props);
 }
 
