@@ -34,10 +34,15 @@ const checkouts = Object.entries(ci.jobs).flatMap(([job, spec]) =>
 );
 
 // Full-history checkouts take longer: release-bump took up to 143 s in recent
-// runs, and release-merge-back fetches the same history. release-authority
+// runs, and release-merge-back and release-first-load-report fetch the same
+// history. release-authority
 // keeps no step bound: the release lanes read its failure as a refused
 // authority, while its job time already bounds a stalled checkout.
-const BOUND = {'release-bump': 10, 'release-merge-back': 10};
+const BOUND = {
+  'release-bump': 10,
+  'release-merge-back': 10,
+  'release-first-load-report': 10,
+};
 const UNBOUNDED = new Set(['release-authority']);
 
 /** A job whose own time is 8 minutes or less. */
