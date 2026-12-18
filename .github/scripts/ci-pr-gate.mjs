@@ -7,8 +7,8 @@
  * Every other event (a push to main, a merge-group entry, a dispatch) passes.
  *
  * Jobs that report a required context keep only the draft skip: for a pull
- * request CI does not run, their first step fails with the reason, because a
- * skipped required check counts as passing.
+ * request CI does not run, they report under a waiting name and their first
+ * step says why, because a skipped required check counts as passing.
  */
 
 const TRUSTED =
@@ -22,8 +22,25 @@ export const PR_CI_GATE = `(github.event_name != 'pull_request' || !github.event
 export const PR_REPORT_GATE =
   "(github.event_name != 'pull_request' || !github.event.pull_request.draft)";
 
-/** The condition of a required job's first step, which fails with the reason. */
+/** A pull request CI does not run: its required jobs report under a waiting name. */
 export const PR_HELD = `github.event_name == 'pull_request' && !${TRUSTED}`;
+
+/**
+ * The gate on each step of a required context's job after its notice: the
+ * step runs only in a run that reports the required check under its own
+ * name (the job's `WITHHELD` env is empty).
+ */
+export const REPORTED = "env.WITHHELD == ''";
+
+/** A step condition without the REPORTED gate in front. */
+export function withoutReportGate(condition) {
+  const expression = String(condition ?? '');
+  if (expression === REPORTED) return '';
+  const prefix = `${REPORTED} && (`;
+  return expression.startsWith(prefix) && expression.endsWith(')')
+    ? expression.slice(prefix.length, -1)
+    : expression;
+}
 
 /** A job condition with a gate in front: `${{ GATE && (condition) }}`. */
 export function gated(condition, gate = PR_CI_GATE) {
@@ -46,7 +63,10 @@ export function ungated(condition) {
       break;
     }
   }
-  if (expression.startsWith(`${HEAVY_RUNS} && (`))
+  const notHeld = `${HEAVY_RUNS} && ${HEAVY_NOT_HELD} && (`;
+  if (expression.startsWith(notHeld))
+    expression = expression.slice(notHeld.length, -1);
+  else if (expression.startsWith(`${HEAVY_RUNS} && (`))
     expression = expression.slice(HEAVY_RUNS.length + 5, -1);
   if (expression.startsWith(`${HEAVY_ADMITTED} && (`))
     expression = expression.slice(HEAVY_ADMITTED.length + 5, -1);
@@ -73,6 +93,25 @@ export const SHARED_AGENT_LOGINS = ['cixzhang'];
 export const HEAVY_CANDIDATE =
   "(github.event_name == 'pull_request' && github.run_attempt == '1' && " +
   "github.base_ref == 'main' && !startsWith(github.head_ref, 'chore/merge-v'))";
+
+/**
+ * A review-pass run: a later attempt the workflow token started
+ * (ci-review-pass.yml). `heavy-ci` runs for it only to apply the per-author
+ * caps (.github/actions/heavy-caps); a later attempt never defers.
+ */
+export const REVIEW_PASS_RUN =
+  "(github.event_name == 'pull_request' && github.run_attempt != '1' && " +
+  "github.triggering_actor == 'github-actions[bot]' && " +
+  "github.base_ref == 'main' && !startsWith(github.head_ref, 'chore/merge-v'))";
+
+/** The per-author caps hold this run's heavy suites. */
+export const HEAVY_HELD = "needs.heavy-ci.outputs.held == 'true'";
+
+/**
+ * A capped heavy job's guard after HEAVY_RUNS (pr-interaction,
+ * pr-interaction-webkit, test-build): it skips while the caps hold the run.
+ */
+export const HEAVY_NOT_HELD = "needs.heavy-ci.outputs.held != 'true'";
 
 /** `heavy-ci` decided to defer this push's heavy suites. */
 export const HEAVY_DEFERRED = "needs.heavy-ci.outputs.deferred == 'true'";

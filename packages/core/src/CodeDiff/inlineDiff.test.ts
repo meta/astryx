@@ -19,6 +19,29 @@ describe('diffInlineRanges', () => {
     expect(changed(b, result.new)).toEqual(['quantity']);
   });
 
+  it('marks nothing past 10,000 token edits, also when one side only adds', () => {
+    const items = (count: number) =>
+      Array.from({length: count}, (_, i) => i + 1).join(', ');
+    // 8 tokens against 12,008: 12,000 insertions, 96,064 token pairs.
+    const result = diffInlineRanges(
+      'x = [1];',
+      `x = [${items(4001)}];`,
+      'word',
+    );
+    expect(result).toEqual({old: [], new: []});
+    expect(
+      diffInlineRanges(`x = [${items(4001)}];`, 'x = [1];', 'word'),
+    ).toEqual({old: [], new: []});
+  });
+
+  it('still marks a one-sided change within 10,000 token edits', () => {
+    const items = Array.from({length: 3001}, (_, i) => i + 1).join(', ');
+    const b = `x = [${items}];`;
+    const result = diffInlineRanges('x = [1];', b, 'word');
+    expect(result.old).toEqual([]);
+    expect(changed(b, result.new)).toEqual([items.slice(1)]);
+  });
+
   it('reports a pure insertion only on the new side', () => {
     const a = 'f(a, b)';
     const b = 'f(a, b, c)';

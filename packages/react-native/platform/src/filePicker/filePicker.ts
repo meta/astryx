@@ -132,7 +132,9 @@ async function pickWith(
   request: FilePickerRequest,
   events: FilePickerEvents = {},
 ): Promise<PickFilesResult> {
-  reportUnknownProps('AstryxFilePicker.pick', request);
+  if (__DEV__) {
+    reportUnknownProps('AstryxFilePicker.pick', request);
+  }
   if (!picker) {
     return fail<FilePickerReason>('no-module');
   }

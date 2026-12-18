@@ -18,7 +18,7 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 
-import {ungated} from './ci-pr-gate.mjs';
+import {ungated, withoutReportGate} from './ci-pr-gate.mjs';
 import {isCheckoutRetry} from './lib/checkout-retries.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -529,7 +529,7 @@ describe('Node-tooling CI routing', () => {
     // A release-branch pull request is spec-only, but its join still runs to
     // require the release bump's own validation; so does a change only to the
     // recorded Node test times, which the Node leg plan's check gates.
-    expect(testJoin.if).toBe(
+    expect(withoutReportGate(testJoin.if)).toBe(
       "steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'",
     );
     expect(testJoin.env).toMatchObject({

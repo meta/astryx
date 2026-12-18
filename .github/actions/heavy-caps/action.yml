@@ -1,9 +1,11 @@
 # Copyright (c) Meta Platforms, Inc. and affiliates.
 
-# Holds a heavy suite back when its pull request's author is over a limit
-# (spec:AST-030 FR16). A heavy job runs this right after its checkout and a
-# "Heavy suite runs" step right after it; a held job fails here with the
-# reason, so it never passes a required join untested.
+# Holds a run's heavy suites back when its pull request's author is over a
+# limit (spec:AST-030 FR16). `heavy-ci` runs this once per run and passes
+# `held` and `reason` on: the capped heavy jobs skip, and `test` reports
+# under its waiting name with the reason, so a held run never turns a check
+# red and never passes a required join untested. Each capped job keeps a
+# "Heavy suite runs" step, which the daily cap counts.
 #
 # - One author's suites run for their fifteen oldest open non-draft pull
 #   requests, and for at most a hundred heavy runs a UTC day.
@@ -23,12 +25,20 @@
 # Each limit is one entry in `limits`, checked in order.
 
 name: Heavy-suite caps
-description: Fails a heavy job whose pull request's author is over a limit.
+description: Holds a run's heavy suites when its pull request's author is over a limit.
+outputs:
+  held:
+    description: "'true' when a limit holds the heavy suites."
+    value: ${{ steps.caps.outputs.held }}
+  reason:
+    description: Why the heavy suites are held, and when they run.
+    value: ${{ steps.caps.outputs.reason }}
 
 runs:
   using: composite
   steps:
-    - uses: actions/github-script@v9
+    - id: caps
+      uses: actions/github-script@v9
       env:
         RUN_LABELS_MODULE: ${{ github.action_path }}/../../scripts/run-labels.cjs
       with:
@@ -141,7 +151,9 @@ runs:
             for (const limit of limits) {
               const held = await limit();
               if (held) {
-                core.setFailed(held);
+                core.setOutput('held', 'true');
+                core.setOutput('reason', held);
+                core.notice(held, {title: 'Held by the heavy-suite cap'});
                 return;
               }
             }

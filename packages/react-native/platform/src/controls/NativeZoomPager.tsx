@@ -233,7 +233,9 @@ export function isZoomPagerViewAvailable(): boolean {
  * result.ts); `isZoomPagerViewAvailable()` says which, so the caller runs its drawn pager instead.
  */
 export function ZoomPagerView(props: NativeZoomPagerProps): React.JSX.Element {
-  reportUnknownProps('ZoomPagerView', props);
+  if (__DEV__) {
+    reportUnknownProps('ZoomPagerView', props);
+  }
   if (ready === undefined) {
     const Host = controlsHandles().ZoomPager ?? null;
     const commands = controlsHandles().ZoomPagerCommands ?? null;
