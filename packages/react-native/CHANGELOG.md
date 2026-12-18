@@ -2,15 +2,15 @@
 
 ## Unreleased
 
-- **iOS: a reused scroll view under a stack or tab screen measures where it is drawn.** When React Native reuses a
-  scroll view that was removed while its screen was still on screen (under a navigation bar with automatic insets), the
-  scroll position it draws could stay unknown to React Native until the person scrolled, so `measure` and
-  `measureInWindow` placed everything in the list off by that distance (for example a floating button stepping aside
-  onto the wrong control). The stack and tabs hosts now tell React Native the scroll view's real position when the
-  update that shows it ends. A scroll view under a stack or tab screen may get one `onScroll` with its true offset after
-  it is reused (when its `scrollEventThrottle` allows); one whose position React Native already knows gets none. Limit:
-  a React Native `ScrollView` outside an Astryx stack or tab screen stays affected until React Native fixes this itself.
-  No app change is needed.
+- **iOS: a reused scroll view on a screen with an Astryx stack or tabs navigator measures where it is drawn.** When
+  React Native reuses a scroll view that was removed while its screen was still on screen (under a navigation bar with
+  automatic insets), the scroll position it draws could stay unknown to React Native until the person scrolled, so
+  `measure` and `measureInWindow` placed everything in the list off by that distance (for example a floating button
+  stepping aside onto the wrong control). The stack and tabs hosts now tell React Native the real position of every
+  scroll view an update inserts on their surface, when that update ends. A reused scroll view anywhere on such a surface
+  may get one `onScroll` with its true offset (when its `scrollEventThrottle` allows); one whose position React Native
+  already knows gets none. Limit: a React Native `ScrollView` on a surface with no Astryx stack or tabs host stays
+  affected until React Native fixes this itself. No app change is needed.
 
 - **A docked bar on drawn tabs fills its accessory surface.** On drawn tabs (iOS's glass capsule and Android's card),
   the bar a tab gets from `useDockedBar` now takes the accessory surface's full width. Before, the surface sized the

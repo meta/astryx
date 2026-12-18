@@ -10,11 +10,12 @@
 // and every `measure`/`measureInWindow` inside the list is off by the difference.
 //
 // The stack and tabs hosts call `AstryxReportStaleInsertedScrollOffsets` when a mount transaction ends: for each
-// ScrollView the transaction inserted whose drawn offset differs from the offset its inserted state holds, the scroll
-// view reports its offset again through its own `scrollViewDidScroll:`, which writes the offset to its state and sends
-// onScroll with the true offset when the scroll view's `scrollEventThrottle` allows it. A scroll view whose offset
-// matches is left alone. Remove this file and its two calls once React Native's `updateState:oldState:`
-// reports a native offset that differs from a fresh state's (the upstream fix this works around).
+// ScrollView the transaction inserted anywhere on their surface whose drawn offset differs from the offset its inserted
+// state holds, the scroll view reports its offset again through its own `scrollViewDidScroll:`, which writes the offset
+// to its state and sends onScroll with the true offset when the scroll view's `scrollEventThrottle` allows it. A scroll
+// view whose offset matches is left alone. Remove this file and its two calls once React Native's
+// `updateState:oldState:` reports a native offset that differs from a fresh state's (the upstream fix this works
+// around).
 #import <UIKit/UIKit.h>
 
 #ifdef __cplusplus
