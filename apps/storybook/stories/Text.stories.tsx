@@ -21,6 +21,22 @@ const meta: Meta<typeof Text> = {
         'display-3',
         'inherit',
       ],
+      // A named enum lets a story URL set the type; the inferred union type
+      // drops it.
+      type: {
+        name: 'enum',
+        value: [
+          'body',
+          'large',
+          'label',
+          'supporting',
+          'code',
+          'display-1',
+          'display-2',
+          'display-3',
+          'inherit',
+        ],
+      },
       description: 'Semantic text type',
     },
     size: {
@@ -91,6 +107,10 @@ const meta: Meta<typeof Text> = {
     hasTruncateTooltip: {
       control: 'select',
       options: [true, false, 'above', 'below', 'start', 'end'],
+      type: {
+        name: 'other',
+        value: "boolean | 'above' | 'below' | 'start' | 'end'",
+      },
       description: 'Truncation tooltip: on, off, or a placement',
     },
     justify: {
