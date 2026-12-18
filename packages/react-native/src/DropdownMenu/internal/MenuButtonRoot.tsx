@@ -44,6 +44,7 @@ import type {DropdownMenuTriggerRenderer} from '../triggerRenderer';
 import {useSystemMenuBinding} from './systemMenuBinding';
 import {
   useMenuOpenState,
+  useNextSurfaceKind,
   useOpenedAfterMount,
   useSurfaceKind,
   type MenuPresentation,
@@ -52,7 +53,7 @@ import {
 export interface MenuButtonRootProps {
   trigger: Omit<
     MenuTriggerProps,
-    'isExpanded' | 'onActivate' | 'base' | 'triggerRef'
+    'isExpanded' | 'opensDialog' | 'onActivate' | 'base' | 'triggerRef'
   >;
   title: string;
   presentation: MenuPresentation;
@@ -161,8 +162,15 @@ export function MenuButtonRoot({
   const focusOnOpen = useOpenedAfterMount(drawnOpen);
   const triggerRef = React.useRef<HostInstance>(null);
   useAccessibilityFocusReturn(triggerRef, open);
-  // What activating a custom trigger opens: the menu word.
-  const menuHint = strings.menu;
+  // React Native has no aria-haspopup, so the hint names what opens: the menu word for an anchored or system menu, none
+  // for a menu that opens as a dialog (a bottom sheet, or a drawn menu with a header or footer).
+  const nextKind = useNextSurfaceKind(presentation);
+  const hasRegions =
+    (header !== undefined && header !== null) ||
+    (footer !== undefined && footer !== null);
+  const opensDialog =
+    resolution.kind === 'drawn' && (hasRegions || nextKind === 'sheet');
+  const menuHint = opensDialog ? '' : strings.menu;
 
   return (
     <View
@@ -178,8 +186,6 @@ export function MenuButtonRoot({
             ref={triggerRef}
             collapsable={false}
             {...(base.id !== undefined ? {testID: base.id} : null)}>
-            {/* The caller gives the open state and the menu word to the control it draws: IconButton and Button take
-                isExpanded and accessibilityHint; a Pressable takes accessibilityState and accessibilityHint. */}
             {renderTrigger({
               onClick: () => {
                 if (trigger.isDisabled) {
@@ -201,6 +207,7 @@ export function MenuButtonRoot({
           <MenuTrigger
             {...trigger}
             isExpanded={open}
+            opensDialog={opensDialog}
             triggerRef={triggerRef}
             base={base}
             onActivate={() => {

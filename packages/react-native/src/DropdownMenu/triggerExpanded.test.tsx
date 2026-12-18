@@ -251,6 +251,76 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
     }
   });
 
+  it('a menu that opens as a dialog (bottom sheet, header or footer) gives no menu word; the state still flips', () => {
+    const seen: string[] = [];
+    const tree = mount(
+      <>
+        <DropdownMenu
+          id="sheet-custom"
+          presentation="bottom-sheet"
+          items={ITEMS}
+          renderTrigger={t => {
+            seen.push(t.accessibilityHint);
+            return (
+              <IconButton
+                label="Sheet"
+                icon="plus"
+                onClick={t.onClick}
+                isExpanded={t.isExpanded}
+                accessibilityHint={t.accessibilityHint}
+              />
+            );
+          }}
+        />
+        <DropdownMenu
+          id="sheet-built-in"
+          presentation="bottom-sheet"
+          button={{label: 'Sort'}}
+          items={ITEMS}
+        />
+        <MoreMenu id="sheet-more" presentation="bottom-sheet" items={ITEMS} />
+        <DropdownMenu
+          id="header"
+          presentation="popover"
+          button={{label: 'Filter'}}
+          header={<View />}
+          items={ITEMS}
+        />
+        <DropdownMenu
+          id="footer"
+          presentation="popover"
+          items={ITEMS}
+          footer={<View />}
+          renderTrigger={t => {
+            seen.push(t.accessibilityHint);
+            return (
+              <IconButton label="Footer" icon="plus" onClick={t.onClick} />
+            );
+          }}
+        />
+      </>,
+    );
+    expect(seen.every(hint => hint === '')).toBe(true);
+    expect(spoken(control(tree.root, 'Sheet'))).toEqual({
+      expanded: false,
+      value: collapsedWords,
+      hint: undefined,
+    });
+    for (const id of ['sheet-built-in', 'sheet-more', 'header']) {
+      expect(spoken(findByTestID(tree.root, id))).toEqual({
+        expanded: false,
+        value: collapsedWords,
+        hint: undefined,
+      });
+    }
+    press(control(tree.root, 'Sheet'));
+    expect(spoken(control(tree.root, 'Sheet'))).toEqual({
+      expanded: true,
+      value: undefined,
+      hint: undefined,
+    });
+  });
+
   it('isExpanded says the state of a menu the app opens itself; undefined says none', () => {
     const tree = mount(
       <>

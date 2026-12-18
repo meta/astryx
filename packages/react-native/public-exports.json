@@ -2418,6 +2418,7 @@
       "DropLocation": {},
       "DropOperation": {},
       "DropPerform": {},
+      "ExpandedStateOptions": {},
       "FocusTarget": {},
       "FormInteraction": {},
       "FormInteractionContext": {},
@@ -2619,6 +2620,7 @@
       "useWantsItemTextInset": {},
       "useWrappedTooltipHint": {},
       "warnIfNameHidesVisibleWords": {},
+      "withExpandedState": {},
       "withPositions": {},
       "withoutPlatformAdaptations": {}
     },

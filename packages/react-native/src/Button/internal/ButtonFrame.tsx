@@ -55,7 +55,10 @@ import {
 import {isAcceptedHref} from '../../internal/href';
 import {useOpenURL} from '../../internal/link';
 import {IconFrameContext} from '../../internal/iconFrame';
-import {toggleButtonAccessibility} from '../../internal/platformRoles';
+import {
+  toggleButtonAccessibility,
+  withExpandedState,
+} from '../../internal/platformRoles';
 import {SlotSizeContext} from '../../internal/size';
 import {
   pressHint,
@@ -66,7 +69,6 @@ import {useStrings} from '../../i18n/strings';
 import type {IconName} from '../../icons/registry';
 import {useHaptics} from '../../platform/haptics';
 import {useHitSlop} from '../../platform/hitTarget';
-import {isIOS} from '../../platform/constants';
 import {usePressFeedback} from '../../platform/usePressFeedback';
 import {cornerRadiiOf} from '../../platform/useRowPressFeedback';
 import {AnimatedPressable} from '../../platform/Pressable';
@@ -349,18 +351,10 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
     toggle === undefined
       ? null
       : toggleButtonAccessibility({strings: strings, isPressed: isPressed});
-  // A menu or popover trigger (`isExpanded`): React Native's iOS view says "expanded" and nothing while closed, so the
-  // closed state is said as the value there; Android's view says both states itself.
-  const collapsedValue =
-    isExpanded === false && isIOS() ? strings.collapsed : undefined;
-  const accessibilityValue =
-    collapsedValue === undefined
-      ? toggleA11y?.accessibilityValue
-      : {
-          text: [toggleA11y?.accessibilityValue?.text, collapsedValue]
-            .filter(words => words !== undefined && words !== '')
-            .join(', '),
-        };
+  const accessibilityValue = withExpandedState(toggleA11y?.accessibilityValue, {
+    isExpanded,
+    strings,
+  });
 
   const wordsColor =
     surface !== undefined

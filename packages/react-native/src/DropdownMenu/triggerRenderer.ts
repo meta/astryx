@@ -11,14 +11,19 @@ export interface DropdownMenuTriggerProps {
   readonly isExpanded: boolean;
   /** DropdownMenu `isDisabled`: draw the control disabled (onClick does nothing meanwhile). */
   readonly isDisabled: boolean;
-  /** For a control that takes React Native accessibility state (a Pressable): the menu's expanded and disabled state. */
+  /**
+   * For a control that takes React Native accessibility state (a Pressable): the menu's expanded and disabled state.
+   * React Native's iOS view says nothing for `expanded: false`, so on iOS a Pressable given only this says no closed
+   * state; IconButton and Button given `isExpanded` say "collapsed".
+   */
   readonly accessibilityState: {
     readonly expanded: boolean;
     readonly disabled: boolean;
   };
   /**
-   * What activating the control opens (the menu word), for the control's accessibility hint: IconButton/Button
-   * `accessibilityHint`, a Pressable's `accessibilityHint`.
+   * What activating the control opens, for the control's accessibility hint (IconButton/Button `accessibilityHint`, a
+   * Pressable's `accessibilityHint`): the menu word for an anchored or system menu; an empty string, which gives no
+   * hint, for a menu that opens as a dialog (a bottom sheet, or a drawn menu with a header or footer).
    */
   readonly accessibilityHint: string;
 }

@@ -7,11 +7,11 @@
  * @output The button a menu hangs off: role button with the expanded state, B03 Button's look, a trailing chevron
  * @position DropdownMenu (labelled, chevron) and MoreMenu (icon-only, label as tooltip). Not exported.
  * RN/system control: React Native `Pressable`. B03's Button/IconButton were considered and not used: their contracts
- *   have no trailing chevron and no expanded state, and a component exposes no ref (DECISIONS A6) to measure the
- *   anchor or return focus to. The look reads Button's own tables (useButtonStyles / useIconButtonStyles), so a
+ *   have no trailing chevron, and a component exposes no ref (DECISIONS A6) to measure the anchor or return focus to. The look reads Button's own tables (useButtonStyles / useIconButtonStyles), so a
  *   trigger and a Button of the same variant and size match. Disabled is drawn by colour; loading blocks presses.
  */
 import React from 'react';
+import {withExpandedState} from '../../internal/platformRoles';
 import {Text as RNText, useWindowDimensions, View} from 'react-native';
 import {Pressable} from '../../platform/Pressable';
 import type {AccessibilityActionEvent, HostInstance} from 'react-native';
@@ -78,6 +78,8 @@ export interface MenuTriggerProps {
   /** Draws the frame at least the platform's touch target (44 pt iOS, 48 dp Android), for a trigger in a media control row. */
   isTargetSized?: boolean | undefined;
   isExpanded: boolean;
+  /** The menu opens as a dialog (a bottom sheet, or a drawn menu with a header or footer): no menu word as the hint. */
+  opensDialog: boolean;
   /** `title-inline` / `title-large`: TitleMenu's navigation-title look (DropdownMenu.styles `titleTrigger`) instead of Button's. */
   look?: 'button' | 'title-inline' | 'title-large';
   onActivate: () => void;
@@ -105,6 +107,7 @@ export function MenuTrigger({
   largeContentTitle,
   isTargetSized = false,
   isExpanded,
+  opensDialog,
   look = 'button',
   onActivate,
   base,
@@ -135,14 +138,17 @@ export function MenuTrigger({
   );
   const [isFocused, setFocused] = React.useState(false);
   const isBlocked = isDisabled || isLoading;
-  // React Native's iOS view says "expanded" and nothing while closed, so the closed state is said as the value there;
-  // Android's view says both states itself.
-  const valueWords = [
-    spokenValue,
-    !isExpanded && isIOS() ? strings.collapsed : undefined,
-  ].filter(words => words !== undefined && words !== '');
-  const accessibilityValue =
-    valueWords.length > 0 ? {text: valueWords.join(', ')} : undefined;
+  const accessibilityValue = withExpandedState(
+    spokenValue !== undefined ? {text: spokenValue} : undefined,
+    {isExpanded, strings},
+  );
+  const hint =
+    spokenHint ??
+    (tooltip !== undefined && tooltip !== label
+      ? tooltipTrigger.accessibilityHint
+      : opensDialog
+        ? undefined
+        : strings.menu);
   const ink = isDisabled
     ? s.disabledWords.color
     : glass !== undefined
@@ -228,17 +234,11 @@ export function MenuTrigger({
       {...(isBlocked ? null : {android_ripple: feedback.androidRipple})}
       // A title look is the screen's heading (VoiceOver's headings rotor, TalkBack's headings navigation): React Native
       // gives an element one role, so it is the header role, and the rest of a button stays — the expanded state, the
-      // activate action (a screen reader's double tap opens the menu) and the catalog's menu word as the hint.
+      // activate action (a screen reader's double tap opens the menu) and the hint.
       accessibilityRole={isTitle ? 'header' : 'button'}
       accessibilityLabel={composeLabel(strings, [spokenLabel ?? label])}
-      // The hint says what activating opens: the caller's words, the tooltip's when it says more than the label, else
-      // the menu word (web: aria-haspopup="menu").
-      accessibilityHint={
-        spokenHint ??
-        (tooltip !== undefined && tooltip !== label
-          ? tooltipTrigger.accessibilityHint
-          : strings.menu)
-      }
+      // React Native has no aria-haspopup, so the hint names what opens; a menu that opens as a dialog gives none.
+      {...(hint !== undefined ? {accessibilityHint: hint} : null)}
       accessibilityState={{
         disabled: isBlocked,
         busy: isLoading,
