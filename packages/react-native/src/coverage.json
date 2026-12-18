@@ -7476,7 +7476,7 @@
       ],
       "gaps": [
         "renderSelectionLabel is web-only (a render function): the count words come from the strings catalog’s selectedCount template",
-        "no useTableSelectionState hook: the Table selection plugin is web-only, so the caller builds the selection object"
+        "core’s useTableSelection plugin is web-only: the Table takes useTableSelectionState’s selectionConfig in its `selection` prop instead"
       ],
       "gapKinds": [
         "missing",

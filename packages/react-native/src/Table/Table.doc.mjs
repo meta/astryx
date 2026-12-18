@@ -69,7 +69,7 @@ export default {
     {
       name: "idKey",
       type: "string",
-      description: "Canonical row identity: a property name projects valid strings and finite numbers to strings; a function retains string/number type. Optional legacy tables fall back to index. Virtualization requires explicit unique valid keys.",
+      description: "Canonical row identity: the name of a row property whose string or number value identifies the row. Optional legacy tables fall back to index. Virtualization requires explicit unique valid keys.",
     },
     {
       name: "density",
@@ -135,7 +135,7 @@ export default {
     {
       name: "selection",
       type: "TableSelection",
-      description: "Row selection: a config of getIsItemSelected, onSelectItem, onSelectAll and getIsAllSelected, with getIsIndeterminate, getIsItemSelectable, getIsItemEnabled and getRowLabel optional; rows are identified by the item, so a selection follows its row through a sort or a filter. `mode`: 'multiple' (default) adds a checkbox column at the start with a select-all heading (checked, mixed or unchecked; rows getIsItemSelectable rules out have no checkbox, getIsItemEnabled false disables one); 'single' selects a row when it is pressed (beside onRowClick), no checkbox column. Selected rows take the muted accent wash and the selected state. A pressable row in a multiple selection carries the checked state and a \"Select row\" accessibility action, since its checkbox is not reachable from the row element.",
+      description: "Row selection: a config of getIsItemSelected, onSelectItem, onSelectAll and getIsAllSelected, with getIsIndeterminate, getIsItemSelectable, getIsItemEnabled and getRowLabel optional, which useTableSelectionState() returns as `selectionConfig`; rows are identified by the item, so a selection follows its row through a sort or a filter. `mode`: 'multiple' (default) adds a checkbox column at the start with a select-all heading (checked, mixed or unchecked; rows getIsItemSelectable rules out have no checkbox, getIsItemEnabled false disables one); 'single' selects a row when it is pressed (beside onRowClick), no checkbox column. Selected rows take the muted accent wash and the selected state. A pressable row in a multiple selection carries the checked state and a \"Select row\" accessibility action, since its checkbox is not reachable from the row element.",
     },
     {
       name: "onRowClick",

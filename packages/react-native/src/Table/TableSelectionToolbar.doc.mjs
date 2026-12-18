@@ -11,11 +11,11 @@ export default {
   group: "Table",
   category: "Table & List",
   usage: {
-    description: "Pass the selection object your screen builds to TableSelectionToolbar (core’s useTableSelectionState and useTableSelection are web-only). An app that keeps its own selection, such as every row matching a query across server pages, passes its own config and state instead. Render product actions through startContent. Keep fixed or floating placement in the surrounding layout.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- renderSelectionLabel is web-only (a render function): the count words come from the strings catalog’s selectedCount template\n- no useTableSelectionState hook: the Table selection plugin is web-only, so the caller builds the selection object",
+    description: "Pass useTableSelectionState's selectionConfig to the Table's `selection` and its selectionState to TableSelectionToolbar (core’s useTableSelection is web-only). An app that keeps its own selection, such as every row matching a query across server pages, passes its own config and state instead. Render product actions through startContent. Keep fixed or floating placement in the surrounding layout.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- renderSelectionLabel is web-only (a render function): the count words come from the strings catalog’s selectedCount template\n- core’s useTableSelection plugin is web-only: the Table takes useTableSelectionState’s selectionConfig in its `selection` prop instead",
     bestPractices: [
       {
         guidance: true,
-        description: "Build the selection object from your own row selection (core’s useTableSelectionState hook is not offered here) so the count and clear action stay synchronized with it.",
+        description: "Pass selectionState from useTableSelectionState so the count and clear action stay synchronized with row selection, unless the app keeps its own selection across server pages.",
       },
       {
         guidance: true,

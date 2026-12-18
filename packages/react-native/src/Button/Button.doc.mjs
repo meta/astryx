@@ -115,7 +115,7 @@ export default {
     {
       name: "width",
       type: "'content' | 'fill'",
-      description: "Width of the button. Numbers are treated as pixels, strings are used as-is (e.g., '100%' for a full-width button). By default the button sizes to its content, never grows past its container, and truncates its label with an ellipsis when a row is too narrow, showing the full label in a tooltip on keyboard focus; icon-only buttons stay square. Native values: `content` is the web's `\"auto\"`, `fill` is the web's `\"100%\"`.",
+      description: "Width of the button. 'fill' takes the container's width. By default the button sizes to its content, never grows past its container, and truncates its label with an ellipsis when a row is too narrow, showing the full label in a tooltip on keyboard focus; icon-only buttons stay square. Native values: `content` is the web's `\"auto\"`, `fill` is the web's `\"100%\"`.",
     },
     {
       name: "tooltip",

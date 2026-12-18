@@ -408,8 +408,8 @@ function probeTypeProperties(text) {
 }
 
 /**
- * The keys of the package root's exported plain-object values (`syntaxThemes.oneDarkPro`, an icon map's names): what an
- * app reads from an export.
+ * The keys of the package root's exported plain-object values (`syntaxThemes.oneDarkPro`, an icon map's names) and the
+ * result fields of its exported hooks (`useTableSelectionState`'s `selectionConfig`): what an app reads from an export.
  */
 export function exportFields() {
   const probe = path.join(PACKAGE_ROOT, '__component_docs_api_probe__.ts');
@@ -428,8 +428,10 @@ export function exportFields() {
   if (!module) return out;
   for (const symbol of checker.getExportsOfModule(checker.getAliasedSymbol(module))) {
     const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-    if (!(target.flags & ts.SymbolFlags.Variable)) continue;
+    if (!(target.flags & (ts.SymbolFlags.Variable | ts.SymbolFlags.Function))) continue;
     const type = checker.getTypeOfSymbolAtLocation(target, source);
+    // A hook's result fields (useTableSelectionState's selectionConfig and selectionState).
+    if (/^use[A-Z]/.test(symbol.name)) for (const signature of type.getCallSignatures()) for (const property of signature.getReturnType().getProperties()) out.add(property.name);
     if (type.getCallSignatures().length || type.getConstructSignatures().length) continue;
     for (const property of type.getProperties()) out.add(property.name);
   }
@@ -721,6 +723,8 @@ export function typePromises(type, words) {
   if (numberUnion) find(/\bthree-letter\b|\bday name\b|\ba string\b/gi);
   if (literalUnion) find(/\b(?:number|string) = /gi);
   if (stringOnly) find(/\b(?:when|if) (?:it is )?a number\b/gi);
+  if (stringOnly) find(/\ba function (?:receives|retains|returns)\b|\bnull\b|\bnumeric zero\b|\bbooleans\b|\brich labels?\b|\bstring or number label\b/gi);
+  if (literalUnion) find(/\bnumbers? (?:are|is) treated as\b|\bstrings are used as-is\b/gi);
   return out;
 }
 
@@ -812,6 +816,8 @@ export function notOfferedNames(description) {
         .replace(/\([^)]*\)/g, '')
         .split(/[:;—]|\s-\s/)
         .pop();
+      // A list led by core's (`core’s number, date, entity, list and nested values`) names core's forms throughout.
+      if (/^\s*core['’]s\b/i.test(subject)) continue;
       for (const item of subject.split(/,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+/)) {
         const bare = item.trim().replace(/^(?:the|its)\s+/, '');
         if (/\bcore\b/i.test(bare)) continue;

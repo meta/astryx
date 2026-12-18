@@ -427,6 +427,10 @@ test("no prop's words promise a value its React Native type rejects", async () =
   assert.deepEqual(typePromises('0 | 1 | 2 | 3 | 4 | 5 | 6', 'Accepts a number (0=Sunday) or a three-letter day name.'), ['three-letter', 'day name']);
   assert.deepEqual(typePromises("'fill'", 'Width of the bubble (number = pixels, string = used as-is).'), ['number = ', 'string = ']);
   assert.deepEqual(typePromises('string', 'When a number, formatted as N results.'), ['When a number']);
+  assert.deepEqual(typePromises("'content' | 'fill'", 'Width of the button. Numbers are treated as pixels, strings are used as-is.'), ['Numbers are treated as', 'strings are used as-is']);
+  assert.deepEqual(typePromises('string', 'A function receives the ISO value and returns a custom string.'), ['A function receives']);
+  assert.deepEqual(typePromises('string', 'Numeric zero is preserved; null, booleans, and empty strings render no label.'), ['Numeric zero', 'null', 'booleans']);
+  assert.deepEqual(typePromises('string', 'Rich labels may contain links or buttons.'), ['Rich labels']);
 });
 
 test('a doc says "this library only" exactly where neither core nor lab exports the component', async () => {
@@ -451,11 +455,14 @@ test('a doc says "this library only" exactly where neither core nor lab exports 
   assert.ok(web.has('InputClearButton') && web.has('TabBar') && !web.has('Image'));
 });
 
-test("no doc calls a prop of its component web-only or not offered", async () => {
+test("no doc calls a prop of its component, or a package export, web-only or not offered", async () => {
+  // Checked against the component's own props and every name a public entry exports (TableSelectionToolbar once called
+  // the exported useTableSelectionState web-only).
+  const exported = allowedApiNames();
   const problems = [];
   for (const {file, doc} of await docsWithContracts()) {
     const props = new Set((doc.props ?? []).map(prop => prop.name));
-    const named = notOfferedNames(doc.usage?.description ?? '').filter(name => props.has(name));
+    const named = notOfferedNames(doc.usage?.description ?? '').filter(name => props.has(name) || (exported.has(name) && /^[a-z]/.test(name)));
     if (named.length) problems.push(`${file}: ${named.join(', ')}`);
   }
   assert.deepEqual(problems, []);
@@ -463,6 +470,8 @@ test("no doc calls a prop of its component web-only or not offered", async () =>
   assert.deepEqual(notOfferedNames('x\n\nDifferences from the web component:\n- renderTrigger is web-only (a render function returning web UI): the trigger is always the built-in button.'), ['renderTrigger']);
   assert.deepEqual(notOfferedNames('x\n\nDifferences from the web component:\n- overflowRenderer is web-only (a render function returning web UI).'), ['overflowRenderer']);
   assert.deepEqual(notOfferedNames('x\n\nDifferences from the web component:\n- Not offered here: `useToast`, `defineTheme()` (web only).'), ['useToast', 'defineTheme']);
+  assert.ok(exported.has('useTableSelectionState'));
+  assert.deepEqual(notOfferedNames('x\n\nDifferences from the web component:\n- Not offered here: `useTableSelectionState` (web only).'), ['useTableSelectionState']);
 });
 
 test("every prop's default is one its React Native type takes", async () => {

@@ -105,14 +105,14 @@
   own source under `src/`: the catalog components, the library additions, the providers, surfaces and Pressable (not
   `./internal` or the native views under `platform/`). Each doc names its import: the package root, or the entry that
   exports the component. A component neither `@astryxdesign/core` nor `@astryxdesign/lab` exports says "this library
-  only" and lists notes rather than differences. The ContextMenu and Breadcrumbs docs name the menu parts exported
+  only" and lists notes, if any, rather than differences. The ContextMenu and Breadcrumbs docs name the menu parts exported
   there under a second name (ContextMenuItem, BreadcrumbMenuItem and their siblings) and the DropdownMenu part each is.
   A web-doc sentence that names web code this package does not have is left out and recorded in
   `scripts/component-docs-dropped.json`, with the fact it carried, reviewed by hand (restated in the doc, or web-only
   with a reason), and the web names it used are listed under the doc's differences as not offered. A test checks that
   each such component has a doc, that each doc's import is an entry that exports the component, that each doc's props
   and defaults match the component's contract (or its source) in React Native terms, that no prop's words or default
-  promise a value its React Native type rejects, that no difference calls a prop of the component web-only, that only a
+  promise a value its React Native type rejects, that no difference calls a prop of the component or a package export web-only, that only a
   component core or lab exports says it matches or differs from it, and that each doc example compiles against the
   package's types on every platform it is for. It checks these code names in each doc's words: hooks; theme, registry,
   factory and parser functions; plugins; backticked calls; camelCase names; the web props each contract lists, as a

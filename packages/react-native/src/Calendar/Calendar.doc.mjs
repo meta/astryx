@@ -57,7 +57,7 @@ export default {
     {
       name: "value",
       type: "string",
-      description: "Controlled selected value. Use null for no selection; omit value or pass undefined for uncontrolled mode.",
+      description: "Controlled selected value. Omit it for uncontrolled mode.",
     },
     {
       name: "defaultValue",

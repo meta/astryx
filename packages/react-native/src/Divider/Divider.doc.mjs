@@ -46,7 +46,7 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Optional label centered on the divider. Numeric zero is preserved; null, booleans, and empty strings render no label.",
+      description: "Optional label centered on the divider. An empty string renders no label.",
     },
     {
       name: "variant",

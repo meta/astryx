@@ -105,7 +105,7 @@ export default {
     {
       name: "width",
       type: "'content' | 'fill'",
-      description: "Width of the button. Numbers are treated as pixels, strings are used as-is. Without it the button keeps its icon-only aspect, square by default; with it the button takes that width. Native values: `content` is the web's `\"auto\"`, `fill` is the web's `\"100%\"`.",
+      description: "Width of the button. 'fill' takes the container's width. Without it the button keeps its icon-only aspect, square by default; with it the button takes that width. Native values: `content` is the web's `\"auto\"`, `fill` is the web's `\"100%\"`.",
     },
     {
       name: "href",
