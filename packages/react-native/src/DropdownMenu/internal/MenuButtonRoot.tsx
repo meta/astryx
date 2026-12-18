@@ -17,6 +17,7 @@
  *   drawn surface stays closed. A plain-text `header` becomes the system menu's title. Anything else draws.
  */
 import React from 'react';
+import {isRenderable} from '../../internal/isRenderable';
 import {View} from 'react-native';
 import type {HostInstance} from 'react-native';
 import type {RNBaseProps} from '../../contract/base';
@@ -43,6 +44,7 @@ import type {DropdownMenuTriggerRenderer} from '../triggerRenderer';
 import {useSystemMenuBinding} from './systemMenuBinding';
 import {
   useMenuOpenState,
+  useNextSurfaceKind,
   useOpenedAfterMount,
   useSurfaceKind,
   type MenuPresentation,
@@ -51,7 +53,7 @@ import {
 export interface MenuButtonRootProps {
   trigger: Omit<
     MenuTriggerProps,
-    'isExpanded' | 'onActivate' | 'base' | 'triggerRef'
+    'isExpanded' | 'opensDialog' | 'onActivate' | 'base' | 'triggerRef'
   >;
   title: string;
   presentation: MenuPresentation;
@@ -159,6 +161,13 @@ export function MenuButtonRoot({
   const focusOnOpen = useOpenedAfterMount(drawnOpen);
   const triggerRef = React.useRef<HostInstance>(null);
   useAccessibilityFocusReturn(triggerRef, open);
+  // React Native has no aria-haspopup, so the built-in trigger's hint names what opens: the menu word for an anchored or
+  // system menu, none for a menu that opens as a dialog (a bottom sheet, or a drawn menu whose header or footer renders
+  // something).
+  const nextKind = useNextSurfaceKind(presentation);
+  const hasRegions = isRenderable(header) || isRenderable(footer);
+  const opensDialog =
+    resolution.kind === 'drawn' && (hasRegions || nextKind === 'sheet');
 
   return (
     <View
@@ -194,6 +203,7 @@ export function MenuButtonRoot({
           <MenuTrigger
             {...trigger}
             isExpanded={open}
+            opensDialog={opensDialog}
             triggerRef={triggerRef}
             base={base}
             onActivate={() => {

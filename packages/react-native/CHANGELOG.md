@@ -14,6 +14,12 @@
   names to `platform/src/knownProps.generated.ts` from the types (`--check` in `check:generated`). The table loads
   only in development, so a release bundle carries neither it nor the check. `FileInput` gives the file picker its
   `accept` rules. `Popover`'s sheet form asks for `closeButton: 'hidden'` (it draws the same sheet).
+- **iOS: the native search field keeps a visible fill in every theme.** The native header search field takes the
+  theme's muted background as its fill only where it shows on the page (its lightness step from the page reaches the drawn
+  search field's edge floor); elsewhere UIKit's own field fill stays. Before, a theme whose muted background is its page
+  colour (Neutral, Matcha) drew no capsule at all, only the magnifier and placeholder. The placeholder stays at 4.5:1 on
+  the field's fill in every published theme. No app change is needed.
+
 - **A docked bar on drawn tabs fills its accessory surface.** On drawn tabs (iOS's glass capsule and Android's card),
   the bar a tab gets from `useDockedBar` now takes the accessory surface's full width. Before, the surface sized the
   bar to its content, so anything in it laid out with `flex: 1` (a title over a progress line, say) got no width at
@@ -29,6 +35,11 @@
   same chrome appearance. The native header search field takes the theme's colours: primary text, secondary text for
   the placeholder and magnifier, the accent as tint and the muted background as its fill; a theme that asks for the
   system's own field fill keeps UIKit's colours. Android is unchanged. No app change is needed.
+
+- **MoreMenu's and DropdownMenu's own trigger give the hint "Menu".** The built-in trigger's hint is its own hint
+  when it has one; else, when it has a `tooltip` different from its label, the tooltip's words; else "Menu", or no hint
+  for a menu that opens as a dialog (a bottom sheet, or a drawn menu whose header or footer renders something). With
+  the menu closed, the trigger also says "collapsed" on iOS.
 
 - **Breaking: linking capabilities changes no build setting.** `astryx_capabilities` in the Podfile (which the config
   plugin and the shell write) adds the listed capabilities' native code and nothing else:
