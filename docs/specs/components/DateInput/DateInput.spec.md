@@ -194,6 +194,145 @@ Consumer migration instructions belong in consumer docs and release notes.
 | clear affordance        | absent or present while a committed value exists                                | Emits `undefined` and preserves the field interaction path | Every surface when `hasClear` and a value are present; hidden while disabled or busy                                                                 | absent                                                                | `component:DateInput` with `component:Field`    | stable               | No control renders when there is no value                                                                                                                                                       |
 | field shell             | standalone Field or admitted InputGroup child                                   | Ownership of label, status, and outer geometry             | Pointer surface supports both; other surfaces preserve the same public field semantics                                                               | standalone                                                            | `family:input-fields`                           | stable               | InputGroup context selects grouped adaptation                                                                                                                                                   |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: DateInput
+cites:
+  - FR1
+  - FR5
+  - FR6
+  - FR8
+  - FR9
+  - FR11
+  - FR12
+  - FR20
+  - AR1
+  - AR2
+  - AR3
+  - AR4
+  - AV2
+  - ORD4
+outcome:
+  role: combobox
+  name: visible-label
+  announces: [status]
+  sequential: choices
+  states: [required, invalid, busy]
+parts:
+  label: {}
+  text input:
+    role: combobox
+    primary: true
+    reflects:
+      expanded: {set: view.open}
+      disabled: {set: prop.isLoading}
+  calendar icon: {}
+  calendar popover: {role: dialog}
+  clear button: {filled_by: hasClear}
+  status message: {}
+props:
+  label: {type: text, required: true, doc: Label text.}
+  value: {type: text, doc: ISO date (controlled).}
+  onChange:
+    type: callback(string)
+    doc: Callback invoked when the selected date changes.
+  changeAction:
+    type: callback(string awaitable)
+    doc: Async action fired after onChange. Drives optimistic UI updates via useTransition.
+  isLoading:
+    type: boolean
+    default: false
+    doc: Whether the input is in a loading state. The field stays focusable and exposes `aria-busy` with a spinner; typing, picking, and clearing are blocked until loading ends.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  min: {type: text, doc: Minimum selectable date (YYYY-MM-DD).}
+  max: {type: text, doc: Maximum selectable date (YYYY-MM-DD).}
+  dateConstraints:
+    type: 'runtime(ReadonlyArray<(date: Date) => boolean>)'
+    doc: Array of custom constraint functions. Each function returns true for an allowed date; a date is disabled when any function returns false.
+  placeholder:
+    type: text
+    default: Select a date
+    doc: Placeholder text shown in the text input. A caller placeholder replaces the calendar format hint.
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: Control size; inherits the nearest size, else md.
+  onEntryErrorChange:
+    type: callback(runtime(DateEntryError | null))
+    doc: Called each time the field's rejection of typed text changes, and with null when the rejection ends. kind is 'unreadable', 'incomplete' (part of a date that Enter or blur cannot finish), 'nonexistent' (a date the calendar does not have), 'outOfRange' (before min or after max), or 'unavailable' (a day dateConstraints rules out); text is the typed text; date is the Gregorian ISO date the text names, for 'outOfRange' and 'unavailable'. It also runs when a new min, max, dateConstraints, or value, a calendar pick, disabling the field, or Enter or blur changes the rejection, and never twice for the same rejection; it reports null when the typed field leaves while its rejection stands, as when a presentation or pointer change shows the native or touch picker. With it, an error status with a message replaces the field's own message, and a rejection that starts under an unchanged error message announces that message once. The native and touch pickers take no typed text, so it never reports a rejection there.
+  entryErrorBehavior:
+    type: enum[complete,blur-or-enter]
+    doc: 'When the field shows its own entry error: a typed date it rejects, as onEntryErrorChange reports it. It sets when the error shows, not when validation runs, so it is not React Aria''s validationBehavior (native versus ARIA validation), and it never changes a caller status. ''complete'' shows a date the calendar does not have, or one outside min, max, or dateConstraints, as soon as the typed date is complete, and unreadable or unfinished text at Enter or blur. ''blur-or-enter'' holds every rejection until Enter or blur: the message, aria-invalid, the invalid styling, the announcement, and the onEntryErrorChange report then appear together. Under both values, an edit that makes the text a date or empties it clears the error at once; under ''blur-or-enter'', an edit that leaves the text wrong keeps the shown error until the next Enter or blur. A date the native control refuses shows at Enter or blur under both values. The field''s own value wins over the nearest FormLayout''s defaultEntryErrorBehavior.'
+  statusVariant:
+    type: enum[attached,detached,tooltip]
+    default: attached
+    doc: How the status message is placed relative to the input. attached overlaps directly below the input (bordered treatment); detached floats below as a separate element with spacing; tooltip hides the message box and surfaces it in a tooltip on the status icon.
+  labelTooltip:
+    type: text
+    doc: Tooltip text displayed via an info icon at the end of the label.
+  hasClear:
+    type: boolean
+    default: false
+    doc: Shows a clear (×) button when a date value is set. Clicking it clears the value and returns focus to the input, except on the browser/OS picker, where focus stays put so the OS picker does not reopen.
+  numberOfMonths:
+    type: enum[1,2]
+    default: 1
+    doc: Number of months displayed simultaneously in the calendar popover.
+  weekStartsOn:
+    type: enum[0,1,2,3,4,5,6,sun,mon,tue,wed,thu,fri,sat]
+    default: 0
+    doc: First day of week in Astryx calendar surfaces. A number (0 = Sunday to 6 = Saturday) or a three-letter day name; native pickers remain browser/OS-owned.
+  format:
+    type: 'runtime(''date'' | ''date_long'' | ''date_weekday'' | ''system_date'' | ((value: ISODateString) => string))'
+    doc: 'How the committed date value is displayed. Named values are reused from Timestamp''s format vocabulary: ''date'' shows ''Mar 21, 2026'', ''date_long'' shows ''March 21, 2026'', ''date_weekday'' shows ''Sat, Mar 21, 2026'', ''system_date'' shows ''2026-03-21''. ''date'', ''date_long'', and ''date_weekday'' write the date in the field''s calendar; ''system_date'' stays the Gregorian ISO date. A function receives the ISO value and returns a custom string; the field cannot re-commit text it cannot read back. Applies only to the committed value, never to text being typed.'
+  calendar:
+    type: enum[gregory,iso8601,buddhist,roc,japanese,persian,indian,hebrew,chinese,dangi,coptic,ethiopic,ethioaa,islamic-civil,islamic-tbla,islamic-umalqura]
+    doc: 'The calendar the text field reads and writes dates in, and the calendar its popover and bottom sheet show. value, onChange, min, and max stay Gregorian ISO dates. People type a date the way the locale writes it in this calendar, in any decimal digits; the field reports a date only once it is complete, and names a date the calendar does not have. Years are years of this calendar: a Buddhist field reads 2026 as Buddhist year 2026, so set min and max on Buddhist and Minguo calendar fields to catch a Gregorian year typed by mistake. Calendars other than gregory, iso8601, buddhist, roc, and japanese need Temporal, native or a polyfill the application loads; without it the field shows Gregorian dates. With a calendar other than gregory or iso8601, a presentation that would show the native date control shows the popover on a fine pointer and the bottom sheet on a coarse pointer, because the native control is Gregorian; the bottom sheet shows the months, leap months, and era years of the calendar. A year in which the era changes is labeled with the era of the shown month, such as 平成31 in January 2019 and 令和元 in July.'
+  presentation:
+    type: enum[popover,bottom-sheet,native,adaptive-bottom-sheet,adaptive-native]
+    default: adaptive-native
+    doc: Which surface draws the date picker. 'adaptive-native' (the default) uses Astryx's calendar popover on a fine pointer and the browser/OS picker (input type=date) on a coarse pointer; 'native' always uses the browser/OS picker with no fallback; 'adaptive-bottom-sheet' uses the popover on a fine pointer and Astryx's bottom-sheet picker on a coarse pointer; 'popover' and 'bottom-sheet' force that Astryx surface on every pointer. Every value opens a picker; a typed-only field is TimeInput's alone. Use a non-native presentation for a field that needs weekStartsOn, numberOfMonths or dateConstraints, none of which a native picker can express. With a calendar other than gregory or iso8601, 'native' and 'adaptive-native' use the popover on a fine pointer and the bottom sheet on a coarse pointer, and an explicit 'native' warns in development.
+  nativePicker:
+    type: enum[touch,always,never]
+    doc: 'Deprecated: presentation outranks it (FR3).'
+  _use: field
+offers:
+  text-entry:
+    - physical-keys
+    - scan-keyboard
+    - touch-keyboard
+    - dictation
+    - character-wheel
+    - handwriting
+    - grid-keyboard
+    - handoff
+  date-pick:
+    - date-scan
+    - date-point
+    - date-rotary
+    - date-spoken
+    - date-grid-keys
+    - date-choices
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  layer:
+    part: calendar popover
+    bind: {open: view.open}
+  entry-error-mode:
+    part: text input
+    bind: {}
+  reason-tip:
+    part: text input
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Basis                                                                                                          |
