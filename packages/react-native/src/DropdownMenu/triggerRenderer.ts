@@ -7,14 +7,16 @@ import type * as React from 'react';
  * What the menu hands a custom trigger, with the web's attribute names, so the web's spread is written the same way:
  * `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}`. The web's `aria-controls` (and its
  * ref, id and pointer and key handlers) are web-only: React Native has no relation from a control to the view it opens.
+ * Inside an AppHeader, the header decides how the trigger is drawn and what it says.
  */
 export interface DropdownMenuTriggerProps {
   /** Opens or closes the menu: the control's press (IconButton/Button `onClick`). */
   readonly onClick: () => void;
   /**
    * What pressing opens: 'menu' for an anchored or system menu; 'dialog' for a menu that opens as a dialog (a bottom
-   * sheet, or a drawn menu whose header or footer renders something). IconButton and Button say 'menu' as the hint
-   * "Menu" and give none for 'dialog'; React Native's own views have no popup attribute.
+   * sheet, or a drawn menu whose header or footer renders something). For 'menu', IconButton and Button give the hint
+   * "Menu" unless they have their own hint, and before a tooltip's words; for 'dialog' they give no menu word. React
+   * Native's own views have no popup attribute.
    */
   readonly 'aria-haspopup': 'menu' | 'dialog';
   /**
