@@ -2,7 +2,7 @@
 
 /**
  * DropdownMenu `renderTrigger` (core prop, offered here returning React Native content): a caller-drawn
- * control opens the menu through onClick and reads isExpanded. View-tree facts only.
+ * control opens the menu through onClick and reads aria-expanded. View-tree facts only.
  */
 import React from 'react';
 import {act} from 'react-test-renderer';
@@ -17,15 +17,15 @@ const mounted: ReactTestRenderer[] = [];
 afterEach(() => act(() => mounted.splice(0).forEach(tree => tree.unmount())));
 
 describe('DropdownMenu renderTrigger', () => {
-  it('an IconButton trigger opens and closes the drawn menu and sees isExpanded', () => {
+  it('an IconButton trigger opens and closes the drawn menu and sees aria-expanded', () => {
     const seen: boolean[] = [];
     const tree = renderWithTheme(
       <DropdownMenu
         id="m"
         presentation="popover"
         items={[{label: 'Edit'}, {label: 'Delete', variant: 'destructive'}]}
-        renderTrigger={({onClick, isExpanded}) => {
-          seen.push(isExpanded);
+        renderTrigger={({onClick, 'aria-expanded': expanded}) => {
+          seen.push(expanded);
           return (
             <IconButton
               id="more"
@@ -51,8 +51,11 @@ describe('DropdownMenu renderTrigger', () => {
         presentation="popover"
         isDisabled
         items={[{label: 'Sign out'}]}
-        renderTrigger={({onClick, isDisabled, accessibilityState}) => {
-          expect(accessibilityState).toEqual({expanded: false, disabled: true});
+        renderTrigger={({onClick, isDisabled, 'aria-expanded': expanded}) => {
+          expect({expanded, isDisabled}).toEqual({
+            expanded: false,
+            isDisabled: true,
+          });
           return (
             <IconButton
               id="acct"

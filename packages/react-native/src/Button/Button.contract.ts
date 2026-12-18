@@ -15,7 +15,8 @@
 //   target (HTML link target)
 //   rel (HTML link relationship)
 // diverges from upstream:
-//   isExpanded (for a menu or popover trigger: core's Button takes the web's aria-expanded from DropdownMenu's renderTrigger props; React Native has no aria-expanded on a library control, so the state is a prop named as the renderTrigger argument that carries it)
+//   aria-expanded (core's own attribute: the web Button takes aria-expanded as a standard HTML attribute (DropdownMenu's renderTrigger hands it); core's doc does not list attributes, so it is declared here with the web's name and shape)
+//   aria-haspopup (core's own attribute: the web Button takes aria-haspopup as a standard HTML attribute (DropdownMenu's renderTrigger hands it); core's doc does not list attributes, so it is declared here with the web's name and shape)
 //   onPress (React Native's name for core's onClick, a full equivalent; when both are given onPress runs)
 //   icon (icon slot declared ahead of upstream, DECISIONS A1)
 //   presentation (Core's Button has no presentation; the values are core's date-input presentation vocabulary (default, native, adaptive-native))
@@ -24,7 +25,7 @@
 //   isPressed (for a Like toggle with words: core's Button has no pressed state (the web passes aria-pressed); the name, meaning and accessibility are core ToggleButton's, as IconButton's)
 //   onPressedChange (Core ToggleButton's change callback beside isPressed)
 //   surface (Core Button draws only on its own fill; a labelled control over media (a price or an action on a photo) needs the platform's glass capsule, with IconButton surface's name and meaning)
-// library additions (core does not document them; offered on iOS and Android): isExpanded, onPress, presentation, accessibilityLabel, accessibilityHint, isPressed, surface, onPressedChange
+// library additions (core does not document them; offered on iOS and Android): aria-expanded, aria-haspopup, onPress, presentation, accessibilityLabel, accessibilityHint, isPressed, surface, onPressedChange
 // type overrides: none
 // checkContract warnings: none
 // forwarded handle: none
@@ -58,8 +59,10 @@ export interface ButtonCoreProps extends AstryxSharedBaseProps {
   onClick?: () => void;
   /** When provided, renders the button as a link element (<a> or custom link component). The destination follows the shared navigation rule described on the Link `href` prop. */
   href?: string;
-  /** Says whether the menu or popover this button opens is showing (the web's aria-expanded): screen readers hear expanded or collapsed. As a DropdownMenu `renderTrigger` control, pass the trigger's `isExpanded` and its `accessibilityHint` (the menu word); for a menu or popover the app opens itself, pass its open state. Leave it undefined for an ordinary button. A trigger with a state always draws the Astryx button (presentation native carries no expanded state). */
-  isExpanded?: boolean;
+  /** The web's aria-expanded: whether the menu or popover this button opens is showing. Screen readers hear expanded or collapsed (on iOS the button also says collapsed while closed, which React Native's view does not say). DropdownMenu's renderTrigger hands it, so `renderTrigger={props => <IconButton icon="more" label="More" {...props} />}` says the menu's state; for a menu or popover the app opens itself, pass its open state. Leave it undefined for an ordinary button. A trigger with aria-expanded always draws the Astryx button (presentation native carries no expanded state). */
+  'aria-expanded'?: boolean;
+  /** The web's aria-haspopup: what pressing opens. 'menu' gives the hint "Menu" (React Native has no popup attribute, so the hint says it) unless the button has its own hint; 'dialog' gives none. DropdownMenu's renderTrigger hands it. */
+  'aria-haspopup'?: 'menu' | 'dialog';
   /** Called on a press: React Native's name for `onClick`, which it equals (use either). When both are given, `onPress` runs and `onClick` does not. */
   onPress?: () => void;
   /** Which control draws the button. 'default': the Astryx button. 'native': the operating system's button (UIButton with a system configuration on iOS, a Material 3 button on Android), falling back to the Astryx button with a development warning where no native host is available. 'adaptive-native': the system button where the platform host is present, else the Astryx button. Omitted: the provider's nativePresentation decides, else 'default'. The props keep their meaning; the system button draws them its own way, without tooltips, theme component overrides or group seams. */
@@ -107,7 +110,12 @@ export const BUTTON_CONTRACT: ContractData = {
     tooltip: {kind: 'string', required: false},
     onClick: {kind: 'fn', required: false},
     href: {kind: 'string', required: false},
-    isExpanded: {kind: 'boolean', required: false},
+    'aria-expanded': {kind: 'boolean', required: false},
+    'aria-haspopup': {
+      kind: 'enum',
+      required: false,
+      values: ['menu', 'dialog'],
+    },
     onPress: {kind: 'fn', required: false},
     presentation: {
       kind: 'enum',
@@ -136,7 +144,8 @@ export const BUTTON_CONTRACT: ContractData = {
     'rel',
   ],
   divergesFromUpstream: [
-    'isExpanded',
+    'aria-expanded',
+    'aria-haspopup',
     'onPress',
     'icon',
     'presentation',

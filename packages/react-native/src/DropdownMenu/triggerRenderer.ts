@@ -3,29 +3,30 @@
 // DropdownMenu's `renderTrigger` type (core prop, offered here returning React Native content).
 import type * as React from 'react';
 
-/** What the menu hands a custom trigger: `onClick` for the control's press, the rest for controls that show or say them. */
+/**
+ * What the menu hands a custom trigger, named as on the web so the web's spread works unchanged:
+ * `renderTrigger={props => <IconButton icon="more" label="More" {...props} />}`. The web's `aria-controls` (and its
+ * ref, id and pointer and key handlers) are web-only: React Native has no relation from a control to the view it opens.
+ */
 export interface DropdownMenuTriggerProps {
-  /** Opens or closes the menu (give it to the control's press: IconButton/Button `onClick`, a row's `onClick`). */
+  /** Opens or closes the menu: the control's press (IconButton/Button `onClick`). */
   readonly onClick: () => void;
-  /** Whether the menu is open: give it to the control's expanded state (IconButton/Button `isExpanded`), so it says it. */
-  readonly isExpanded: boolean;
-  /** DropdownMenu `isDisabled`: draw the control disabled (onClick does nothing meanwhile). */
+  /**
+   * What pressing opens: 'menu' for an anchored or system menu; 'dialog' for a menu that opens as a dialog (a bottom
+   * sheet, or a drawn menu whose header or footer renders something). IconButton and Button say 'menu' as the hint
+   * "Menu" and give none for 'dialog'; React Native's own views have no popup attribute.
+   */
+  readonly 'aria-haspopup': 'menu' | 'dialog';
+  /**
+   * Whether the menu is open. IconButton and Button say expanded or collapsed (on iOS the closed state too); a React
+   * Native Pressable takes `aria-expanded` itself but says nothing while closed on iOS.
+   */
+  readonly 'aria-expanded': boolean;
+  /**
+   * DropdownMenu `isDisabled` (a library prop the web has not): IconButton and Button draw disabled through the spread;
+   * onClick does nothing meanwhile.
+   */
   readonly isDisabled: boolean;
-  /**
-   * For a control that takes React Native accessibility state (a Pressable): the menu's expanded and disabled state.
-   * React Native's iOS view says nothing for `expanded: false`, so on iOS a Pressable given only this says no closed
-   * state; IconButton and Button given `isExpanded` say "collapsed".
-   */
-  readonly accessibilityState: {
-    readonly expanded: boolean;
-    readonly disabled: boolean;
-  };
-  /**
-   * What activating the control opens, for the control's accessibility hint (IconButton/Button `accessibilityHint`, a
-   * Pressable's `accessibilityHint`): the menu word for an anchored or system menu; an empty string, which gives no
-   * hint, for a menu that opens as a dialog (a bottom sheet, or a drawn menu whose header or footer renders something).
-   */
-  readonly accessibilityHint: string;
 }
 
 /** Draws the control the menu hangs off (an icon button, a chip, an avatar, a list row) instead of the built-in Button. */

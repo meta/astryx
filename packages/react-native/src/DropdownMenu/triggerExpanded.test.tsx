@@ -3,7 +3,7 @@
 /**
  * A menu trigger says whether its menu is open (web: aria-expanded with aria-haspopup="menu"). DropdownMenu's
  * `renderTrigger` hands the open state and the menu word to the control it draws; IconButton and Button say them when
- * given `isExpanded` and `accessibilityHint`. MoreMenu's and DropdownMenu's own trigger say them by themselves. On iOS a
+ * given the trigger's `aria-expanded` and `aria-haspopup` (the web's spread). MoreMenu's and DropdownMenu's own trigger say them by themselves. On iOS a
  * closed trigger says "collapsed" (React Native's iOS view says only "expanded"). View-tree facts only: what VoiceOver
  * and TalkBack read is checked on a simulator and an emulator.
  */
@@ -80,23 +80,14 @@ const CONTROLS: ReadonlyArray<{
         icon="plus"
         variant="ghost"
         surface="glass"
-        onClick={t.onClick}
-        isExpanded={t.isExpanded}
-        accessibilityHint={t.accessibilityHint}
+        {...t}
       />
     ),
   },
   {
     component: 'Button',
     name: 'Sort',
-    draw: t => (
-      <Button
-        label="Sort"
-        onClick={t.onClick}
-        isExpanded={t.isExpanded}
-        accessibilityHint={t.accessibilityHint}
-      />
-    ),
+    draw: t => <Button label="Sort" {...t} />,
   },
 ];
 
@@ -133,38 +124,36 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
     },
   );
 
-  it('the render-prop arguments carry isExpanded, accessibilityState and the menu word, and follow the menu', () => {
-    const seen: Array<
-      Pick<
-        DropdownMenuTriggerProps,
-        'isExpanded' | 'accessibilityState' | 'accessibilityHint'
-      >
-    > = [];
+  it("the render-prop arguments are the web's (onClick, aria-haspopup, aria-expanded) plus isDisabled, and follow the menu", () => {
+    const seen: Array<Omit<DropdownMenuTriggerProps, 'onClick'>> = [];
     const tree = mount(
       <DropdownMenu
         id="p"
         presentation="popover"
         items={ITEMS}
         renderTrigger={t => {
-          seen.push({
-            isExpanded: t.isExpanded,
-            accessibilityState: t.accessibilityState,
-            accessibilityHint: t.accessibilityHint,
-          });
-          return <IconButton label="Go" icon="plus" onClick={t.onClick} />;
+          const {onClick, ...rest} = t;
+          expect(Object.keys(t).sort()).toEqual([
+            'aria-expanded',
+            'aria-haspopup',
+            'isDisabled',
+            'onClick',
+          ]);
+          seen.push(rest);
+          return <IconButton label="Go" icon="plus" onClick={onClick} />;
         }}
       />,
     );
     expect(seen[seen.length - 1]).toEqual({
-      isExpanded: false,
-      accessibilityState: {expanded: false, disabled: false},
-      accessibilityHint: 'Menu',
+      'aria-haspopup': 'menu',
+      'aria-expanded': false,
+      isDisabled: false,
     });
     press(control(tree.root, 'Go'));
     expect(seen[seen.length - 1]).toEqual({
-      isExpanded: true,
-      accessibilityState: {expanded: true, disabled: false},
-      accessibilityHint: 'Menu',
+      'aria-haspopup': 'menu',
+      'aria-expanded': true,
+      isDisabled: false,
     });
   });
 
@@ -176,13 +165,7 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
         items={ITEMS}
         renderTrigger={t => (
           <View style={{flexDirection: 'row'}}>
-            <IconButton
-              label="Create"
-              icon="plus"
-              onClick={t.onClick}
-              isExpanded={t.isExpanded}
-              accessibilityHint={t.accessibilityHint}
-            />
+            <IconButton label="Create" icon="plus" {...t} />
             <IconButton label="Info" icon="info" onClick={() => {}} />
           </View>
         )}
@@ -265,14 +248,7 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
           presentation="bottom-sheet"
           items={ITEMS}
           renderTrigger={t => (
-            <IconButton
-              id="dialog-trigger"
-              label="Sheet"
-              icon="plus"
-              onClick={t.onClick}
-              isExpanded={t.isExpanded}
-              accessibilityHint={t.accessibilityHint}
-            />
+            <IconButton id="dialog-trigger" label="Sheet" icon="plus" {...t} />
           )}
         />
       ),
@@ -323,14 +299,7 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
           items={ITEMS}
           footer={<View />}
           renderTrigger={t => (
-            <IconButton
-              id="dialog-trigger"
-              label="Footer"
-              icon="plus"
-              onClick={t.onClick}
-              isExpanded={t.isExpanded}
-              accessibilityHint={t.accessibilityHint}
-            />
+            <IconButton id="dialog-trigger" label="Footer" icon="plus" {...t} />
           )}
         />
       ),
@@ -368,7 +337,7 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
     },
   );
 
-  it('a custom trigger of a dialog menu is handed an empty accessibilityHint', () => {
+  it("a custom trigger of a dialog menu is handed aria-haspopup 'dialog'", () => {
     const seen: string[] = [];
     mount(
       <DropdownMenu
@@ -376,13 +345,13 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
         presentation="bottom-sheet"
         items={ITEMS}
         renderTrigger={t => {
-          seen.push(t.accessibilityHint);
+          seen.push(t['aria-haspopup']);
           return <IconButton label="Go" icon="plus" onClick={t.onClick} />;
         }}
       />,
     );
     expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every(hint => hint === '')).toBe(true);
+    expect(seen.every(popup => popup === 'dialog')).toBe(true);
   });
 
   it.each([
@@ -411,28 +380,28 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
             items={ITEMS}
             {...regions}
             renderTrigger={t => {
-              seen.push(t.accessibilityHint);
+              seen.push(t['aria-haspopup']);
               return <IconButton label="Go" icon="plus" onClick={t.onClick} />;
             }}
           />
         </>,
       );
       expect(spoken(findByTestID(tree.root, 'anchored')).hint).toBe('Menu');
-      expect(seen[seen.length - 1]).toBe('Menu');
+      expect(seen[seen.length - 1]).toBe('menu');
     },
   );
 
-  it('isExpanded says the state of a menu the app opens itself; undefined says none', () => {
+  it('aria-expanded says the state of a menu the app opens itself; undefined says none', () => {
     const tree = mount(
       <>
-        <IconButton label="Open" icon="plus" isExpanded onClick={() => {}} />
+        <IconButton label="Open" icon="plus" aria-expanded onClick={() => {}} />
         <IconButton
           label="Closed"
           icon="plus"
-          isExpanded={false}
+          aria-expanded={false}
           onClick={() => {}}
         />
-        <Button label="Shut" isExpanded={false} onClick={() => {}} />
+        <Button label="Shut" aria-expanded={false} onClick={() => {}} />
         <IconButton label="Plain" icon="plus" onClick={() => {}} />
       </>,
     );
@@ -457,6 +426,30 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
     });
   });
 
+  it("aria-haspopup alone: 'menu' gives the hint Menu unless the button has its own; 'dialog' gives none", () => {
+    const tree = mount(
+      <>
+        <IconButton
+          label="M"
+          icon="plus"
+          aria-haspopup="menu"
+          onClick={() => {}}
+        />
+        <Button label="D" aria-haspopup="dialog" onClick={() => {}} />
+        <IconButton
+          label="Own"
+          icon="plus"
+          aria-haspopup="menu"
+          accessibilityHint="Opens sharing"
+          onClick={() => {}}
+        />
+      </>,
+    );
+    expect(spoken(control(tree.root, 'M')).hint).toBe('Menu');
+    expect(spoken(control(tree.root, 'D')).hint).toBeUndefined();
+    expect(spoken(control(tree.root, 'Own')).hint).toBe('Opens sharing');
+  });
+
   it('a toggle with a state keeps its pressed words and adds the closed state on iOS', () => {
     const tree = mount(
       <>
@@ -464,7 +457,7 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
           label="Like"
           icon="heart"
           isPressed={false}
-          isExpanded={false}
+          aria-expanded={false}
           onClick={() => {}}
         />
         <IconButton

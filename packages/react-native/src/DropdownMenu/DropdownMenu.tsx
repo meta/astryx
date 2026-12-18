@@ -2,8 +2,8 @@
 
 /**
  * DropdownMenu — an action menu hanging off a trigger button (core DropdownMenu).
- * @input button or renderTrigger (a caller-drawn control: {onClick, isExpanded, isDisabled, accessibilityState,
- *   accessibilityHint}), items
+ * @input button or renderTrigger (a caller-drawn control: the web's {onClick, aria-haspopup, aria-expanded} and
+ *   isDisabled), items
  *   (data mode) or children (compound mode), presentation, isMenuOpen, onOpenChange, menuMaxHeight, header, footer,
  *   placement, alignment, onClick, hasChevron, triggerLook, isDisabled, title (the menu's visible title,
  *   UIMenu's `title` on iOS, a header line when drawn); id/isHidden

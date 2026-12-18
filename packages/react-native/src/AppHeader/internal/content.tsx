@@ -232,10 +232,9 @@ function menuItem(
   // The trigger: the control `renderTrigger` draws (an IconButton or a Button: read, not drawn), else `button`.
   const drawn = props.renderTrigger?.({
     onClick: noop,
-    isExpanded: false,
+    'aria-haspopup': 'menu',
+    'aria-expanded': false,
     isDisabled: props.isDisabled === true,
-    accessibilityState: {expanded: false, disabled: props.isDisabled === true},
-    accessibilityHint: '',
   });
   const drawnTrigger = React.isValidElement(drawn) ? drawn : props.button;
   // A trigger with a badge around it (`renderTrigger` drawing `<Badge isDot><IconButton … /></Badge>`).

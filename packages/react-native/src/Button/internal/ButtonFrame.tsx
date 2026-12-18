@@ -163,9 +163,11 @@ export interface ButtonFrameProps extends SharedProps {
   /** The accessibility hint, in place of the tooltip-derived one (IconButton `hint`, `accessibilityHint`). */
   hint?: string;
   /**
-   * Whether the menu or popover the button opens is showing (`isExpanded`); undefined says no expanded state.
+   * Whether the menu or popover the button opens is showing (`aria-expanded`); undefined says no expanded state.
    */
-  isExpanded?: boolean;
+  expanded?: boolean;
+  /** What pressing opens (`aria-haspopup`): 'menu' gives the menu word as the hint when nothing else gives one. */
+  popup?: 'menu' | 'dialog';
   /** The spoken name, in place of the composed one (`accessibilityLabel`: internal/accessibleNameOverride). */
   name?: string;
   /** iOS: the words the large content viewer shows for a control that keeps one size at every text size (a glass circle). */
@@ -200,7 +202,8 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
     countText,
     isCountVisible = true,
     hint: ownHint,
-    isExpanded,
+    expanded,
+    popup,
     name,
     surface,
     largeContentTitle,
@@ -235,8 +238,11 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
   });
   // Inside a catalog Tooltip the wrapper's words are the hint (unless the button has its own tooltip).
   const wrappedHint = useWrappedTooltipHint();
+  // React Native has no aria-haspopup, so a menu trigger's hint names what opens when nothing else gives one.
   const hint =
-    ownHint ?? pressHint(tooltipTrigger.accessibilityHint, wrappedHint, label);
+    ownHint ??
+    pressHint(tooltipTrigger.accessibilityHint, wrappedHint, label) ??
+    (popup === 'menu' ? strings.menu : undefined);
   useAnnounceOnChange(isLoading ? strings.loading : undefined);
   const [isFocused, setFocused] = React.useState(false);
   // Theme component overrides (DECISIONS I13): after the component's own styles, before the caller's. An icon-only square keeps
@@ -352,7 +358,7 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
       ? null
       : toggleButtonAccessibility({strings: strings, isPressed: isPressed});
   const accessibilityValue = withExpandedState(toggleA11y?.accessibilityValue, {
-    isExpanded,
+    expanded,
     strings,
   });
 
@@ -422,7 +428,7 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
         : null)}
       accessibilityState={{
         ...toggleA11y?.accessibilityState,
-        ...(isExpanded !== undefined ? {expanded: isExpanded} : null),
+        ...(expanded !== undefined ? {expanded} : null),
         disabled: isBlocked,
         busy: isLoading,
       }}

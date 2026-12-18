@@ -169,7 +169,6 @@ export function MenuButtonRoot({
   const hasRegions = isRenderable(header) || isRenderable(footer);
   const opensDialog =
     resolution.kind === 'drawn' && (hasRegions || nextKind === 'sheet');
-  const menuHint = opensDialog ? '' : strings.menu;
 
   return (
     <View
@@ -193,13 +192,9 @@ export function MenuButtonRoot({
                 onClick?.();
                 state.toggle();
               },
-              isExpanded: open,
+              'aria-haspopup': opensDialog ? 'dialog' : 'menu',
+              'aria-expanded': open,
               isDisabled: trigger.isDisabled,
-              accessibilityState: {
-                expanded: open,
-                disabled: trigger.isDisabled,
-              },
-              accessibilityHint: menuHint,
             })}
           </View>
         ) : (

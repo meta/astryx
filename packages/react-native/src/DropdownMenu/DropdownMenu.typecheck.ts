@@ -57,7 +57,7 @@ export const rejected: DropdownMenuProps[] = [
   // @ts-expect-error items is required
   {button: {label: 'x'}},
   // prettier-ignore
-  // @ts-expect-error renderTrigger receives {onClick: () => void, isExpanded, …}
+  // @ts-expect-error renderTrigger receives {onClick: () => void, 'aria-expanded', …}
   {items: [], renderTrigger: (_props: {onClick: string}) => null},
   // prettier-ignore
   // @ts-expect-error menuWidth is web-only (a number/CSS-length union)

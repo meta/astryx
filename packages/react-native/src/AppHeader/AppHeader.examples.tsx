@@ -41,11 +41,7 @@ const END = [
     key="more"
     items={SORT}
     renderTrigger={trigger => (
-      <IconButton
-        icon="moreHorizontal"
-        label="More"
-        onClick={trigger.onClick}
-      />
+      <IconButton icon="moreHorizontal" label="More" {...trigger} />
     )}
   />,
 ];
@@ -297,7 +293,7 @@ export const examples = defineExamples<AppHeaderProps>({
         '  titleDisplayMode="large"',
         '  endContent={<>',
         '    <IconButton icon="checkDouble" label="Select" onClick={select} />',
-        '    <DropdownMenu items={sortOptions} renderTrigger={trigger => <IconButton icon="moreHorizontal" label="More" onClick={trigger.onClick} />} />',
+        '    <DropdownMenu items={sortOptions} renderTrigger={trigger => <IconButton icon="moreHorizontal" label="More" {...trigger} />} />',
         '  </>}',
         '  search={<SearchInput label="Search files" placeholder="Search files" value={query} onChange={setQuery} />}',
         '/>',

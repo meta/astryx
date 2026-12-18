@@ -86,21 +86,14 @@ const button = (props: Partial<ButtonProps> = {}) => (
 );
 
 describe('Button native presentation', () => {
-  it('a menu trigger given isExpanded draws the Astryx button, which says the state', () => {
+  it('a menu trigger given aria-expanded draws the Astryx button, which says the state', () => {
     const tree = mount(
       <DropdownMenu
         id="m"
         presentation="popover"
         items={[{label: 'Name'}, {label: 'Date'}]}
         renderTrigger={t => (
-          <Button
-            id="sort"
-            label="Sort"
-            presentation="native"
-            onClick={t.onClick}
-            isExpanded={t.isExpanded}
-            accessibilityHint={t.accessibilityHint}
-          />
+          <Button id="sort" label="Sort" presentation="native" {...t} />
         )}
       />,
     );
@@ -116,7 +109,9 @@ describe('Button native presentation', () => {
     press(pressable());
     expect(pressable().props.accessibilityState.expanded).toBe(true);
     expect(
-      nativeHosts(mount(button({presentation: 'native', isExpanded: false}))),
+      nativeHosts(
+        mount(button({presentation: 'native', 'aria-expanded': false})),
+      ),
     ).toHaveLength(0);
     expect(nativeHosts(mount(button({presentation: 'native'})))).toHaveLength(
       1,

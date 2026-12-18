@@ -140,7 +140,7 @@ export function MenuTrigger({
   const isBlocked = isDisabled || isLoading;
   const accessibilityValue = withExpandedState(
     spokenValue !== undefined ? {text: spokenValue} : undefined,
-    {isExpanded, strings},
+    {expanded: isExpanded, strings},
   );
   const hint =
     spokenHint ??
