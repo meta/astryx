@@ -17,14 +17,14 @@
  * Triggers (HIG › Offering help): a mouse/pen pointer and focus show it after `delay`; leaving hides it
  *   after `hideDelay`. Touch opens nothing — no hold, and no tap under `touchTrigger` `auto` or `none` — so the
  *   trigger keeps its own tap and hold, and the words reach touch users as its accessibility hint; only
- *   `touchTrigger="tap"` (a trigger whose only job is the tooltip) toggles it with a still tap.
+ *   `touchTrigger="always"` (a trigger whose only job is the tooltip) toggles it with a still tap.
  * Dismissal: an open tooltip holds the LayerProvider's dismiss shield, so a touch outside closes it and reaches nothing
  *   under it, when it opened by focus, a tap, `isDefaultOpen` or `isOpen`. One a pointer's hover opened
  *   holds none: on iOS the hover is hit-tested like a touch (RCTSurfacePointerHandler), so a full-window shield under
  *   the pointer took the hover from the trigger, which then heard a pointer leave and hid it on the next move (found
  *   by the engine's iPad hover work). It closes when the pointer leaves, and any touch still closes it (the layer's
  *   touch listener) without being swallowed: a click goes to what it lands on, the trigger included, as on the web.
- * Composition: raw touch events on the wrapper (only for `tap`), so children need no change.
+ * Composition: raw touch events on the wrapper (only for `always`), so children need no change.
  */
 import React from 'react';
 import {View} from 'react-native';
@@ -135,8 +135,8 @@ export function Tooltip({
   alignment = 'center',
   delay = DEFAULT_DELAY,
   hideDelay = DEFAULT_HIDE_DELAY,
-  focusTrigger = 'auto',
-  touchTrigger = 'auto',
+  focusTrigger: focusTriggerProp = 'auto',
+  touchTrigger: touchTriggerProp = 'auto',
   isEnabled = true,
   onOpenChange,
   isDefaultOpen,
@@ -144,6 +144,9 @@ export function Tooltip({
   id,
   isHidden,
 }: TooltipProps): React.JSX.Element {
+  // The deprecated `never` and `tap` mean `none` and `always`.
+  const focusTrigger = focusTriggerProp === 'never' ? 'none' : focusTriggerProp;
+  const touchTrigger = touchTriggerProp === 'tap' ? 'always' : touchTriggerProp;
   const inspectBase = {
     ...(id !== undefined ? {id} : null),
     ...(isHidden !== undefined ? {isHidden} : null),
@@ -245,10 +248,10 @@ export function Tooltip({
 
   // Touch (rules.md R9; HIG › Offering help: tooltips appear on pointer hover and keyboard focus): no touch opens a
   // tooltip — not a hold, and not a tap under `auto` — so a hold on the trigger is the trigger's own (a Button child
-  // fires on release, R3) and the words reach touch users as the trigger's accessibility hint. Only `touchTrigger="tap"`
+  // fires on release, R3) and the words reach touch users as the trigger's accessibility hint. Only `touchTrigger="always"`
   // (a trigger whose only job is the tooltip) toggles it with a still, short tap.
   const touch = React.useRef({x: 0, y: 0, moved: false, wasOpen: false});
-  const tapEnabled = isEnabled && touchTrigger === 'tap';
+  const tapEnabled = isEnabled && touchTrigger === 'always';
   const onTouchStart = (event: GestureResponderEvent) => {
     const t = touch.current;
     t.moved = (event.nativeEvent.touches?.length ?? 1) > 1;
@@ -385,7 +388,7 @@ export function Tooltip({
         onPointerEnter: (event: PointerEvent) =>
           isPointer(event) && show(delay, true),
         onPointerLeave: (event: PointerEvent) => isPointer(event) && hide(),
-        ...(focusTrigger !== 'never'
+        ...(focusTrigger !== 'none'
           ? {onFocus: () => show(delay), onBlur: hide}
           : null),
         ...(tapEnabled

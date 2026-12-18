@@ -146,14 +146,14 @@ describe('HoverCard', () => {
   });
 
   it('touchTrigger tap opens on any tap; none has no touch handlers', () => {
-    const tree = mount({touchTrigger: 'tap'});
+    const tree = mount({touchTrigger: 'always'});
     tap(tree, false);
     expect(card(tree)).not.toBeNull();
     expect(
       wrapper(mount({touchTrigger: 'none'})).props.onTouchEnd,
     ).toBeUndefined();
     expect(
-      wrapper(mount({touchTrigger: 'tap'})).props.onStartShouldSetResponder,
+      wrapper(mount({touchTrigger: 'always'})).props.onStartShouldSetResponder,
     ).toBeUndefined();
   });
 
@@ -188,7 +188,7 @@ describe('HoverCard', () => {
     advance(200);
     expect(card(tree)).toBeNull();
     expect(
-      wrapper(mount({focusTrigger: 'never'})).props.onFocus,
+      wrapper(mount({focusTrigger: 'none'})).props.onFocus,
     ).toBeUndefined();
   });
 

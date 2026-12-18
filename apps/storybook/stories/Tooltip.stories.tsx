@@ -35,9 +35,9 @@ const meta: Meta<typeof Tooltip> = {
     },
     touchTrigger: {
       control: 'select',
-      options: ['auto', 'tap', 'none'],
+      options: ['auto', 'always', 'none'],
       description:
-        'What a tap does where there is no hover: auto (tap unless the trigger acts), tap, or none',
+        'What a tap does where there is no hover: auto (tap unless the trigger acts), always, or none',
     },
   },
 };
@@ -402,11 +402,11 @@ export const TouchTriggers: Story = {
         <Tooltip content="Tooltip on inline text!" placement="above">
           hover-able term
         </Tooltip>
-        {/* A button whose only job is the tooltip — say so with `tap`. */}
+        {/* A button whose only job is the tooltip — say so with `always`. */}
         <Tooltip
           content="Rows are ranked by how many places import the icon"
           placement="above"
-          touchTrigger="tap">
+          touchTrigger="always">
           <Button label="What is this?" variant="secondary">
             ?
           </Button>

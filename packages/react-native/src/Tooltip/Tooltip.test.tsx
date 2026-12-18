@@ -236,7 +236,7 @@ describe('Tooltip', () => {
     });
 
     it('a touch that moves past the slop is a scroll: no long press, no tap', () => {
-      const tree = mount({touchTrigger: 'tap'});
+      const tree = mount({touchTrigger: 'always'});
       touchStart(wrapper(tree));
       touchMove(wrapper(tree), 40, 10);
       advance(TOOLTIP_LONG_PRESS_MS);
@@ -255,7 +255,7 @@ describe('Tooltip', () => {
     });
 
     it('tap: a tap opens it even when the trigger takes the touch', () => {
-      const tree = mount({touchTrigger: 'tap'});
+      const tree = mount({touchTrigger: 'always'});
       expect(wrapper(tree).props.onStartShouldSetResponder).toBeUndefined();
       tap(wrapper(tree), {granted: false});
       expect(surface(tree)).not.toBeNull();
@@ -268,7 +268,7 @@ describe('Tooltip', () => {
     });
 
     it('a tap-opened tooltip closes on the next touch anywhere under the LayerProvider', () => {
-      const tree = mount({touchTrigger: 'tap'}, {layer: true});
+      const tree = mount({touchTrigger: 'always'}, {layer: true});
       stubMeasure(wrapper(tree), 50, 300, 80, 44);
       tap(wrapper(tree), {granted: false});
       expect(surface(tree)).not.toBeNull();
@@ -444,10 +444,28 @@ describe('Tooltip', () => {
       },
     );
 
-    it('focusTrigger=never: focus does not show it', () => {
+    it('focusTrigger=none: focus does not show it', () => {
       expect(
-        wrapper(mount({focusTrigger: 'never'})).props.onFocus,
+        wrapper(mount({focusTrigger: 'none'})).props.onFocus,
       ).toBeUndefined();
+    });
+
+    it('the deprecated focusTrigger=never and touchTrigger=tap still act as none and always, with no runtime warning', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        expect(
+          wrapper(mount({focusTrigger: 'never'})).props.onFocus,
+        ).toBeUndefined();
+        expect(
+          wrapper(mount({touchTrigger: 'tap'})).props.onTouchStart,
+        ).toBeDefined();
+        expect(
+          wrapper(mount({touchTrigger: 'always'})).props.onTouchStart,
+        ).toBeDefined();
+        expect(warn).not.toHaveBeenCalled();
+      } finally {
+        warn.mockRestore();
+      }
     });
   });
 

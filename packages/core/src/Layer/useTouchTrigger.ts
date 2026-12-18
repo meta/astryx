@@ -26,7 +26,7 @@
  * about a control the user just operated is noise. A trigger that performs no
  * action — an info icon, an abbreviation, a truncated label — has nothing to
  * lose, so the tap opens the layer and the next tap outside dismisses it. That
- * is `auto`; `tap` and `none` state the choice outright, which is what an
+ * is `auto`; `always` and `none` state the choice outright, which is what an
  * icon-button whose only job is to reveal the layer needs. An `aria-disabled`
  * control performs no action: a tap that lands in one, or on a label for a
  * disabled control, opens the layer, so its reason has a touch path. (A
@@ -71,10 +71,30 @@ import {
  * How a hover layer behaves on a touch pointer.
  *
  * - `auto`: tap-to-open, unless the trigger performs an action of its own
- * - `tap`: always tap-to-open, even on a trigger that performs an action
+ * - `always`: always tap-to-open, even on a trigger that performs an action
  * - `none`: never open on touch
  */
-export type LayerTouchTrigger = 'auto' | 'tap' | 'none';
+export type LayerTouchTrigger =
+  | 'auto'
+  | 'always'
+  | 'none'
+  /** @deprecated Use `'always'`. `astryx upgrade` rewrites it. */
+  | 'tap';
+
+/** A touch trigger value with its deprecated alias resolved. */
+export type ResolvedTouchTrigger = Exclude<LayerTouchTrigger, 'tap'>;
+
+/**
+ * The current value for `touchTrigger`: the deprecated `tap` is `always`. A
+ * deprecated value warns only through its type, never at runtime.
+ *
+ * @internal
+ */
+export function resolveTouchTrigger(
+  touchTrigger: LayerTouchTrigger,
+): ResolvedTouchTrigger {
+  return touchTrigger === 'tap' ? 'always' : touchTrigger;
+}
 
 export function useTapStop(event: 'click'): {
   onPointerDown: (event: ReactPointerEvent<Element>) => void;
@@ -216,7 +236,11 @@ function isEditable(element: HTMLElement): boolean {
 }
 
 export interface UseTouchTriggerOptions {
-  /** How the layer should behave on a touch pointer. */
+  /**
+   * How the layer should behave on a touch pointer: `auto`, `always` or
+   * `none`. The deprecated `tap` does the same as `always`.
+   * `astryx upgrade` rewrites it.
+   */
   touchTrigger: LayerTouchTrigger;
 
   /** Whether the layer's triggers are live at all. */
@@ -352,17 +376,10 @@ export function useTouchTriggerInternal(
    */
   isTextEntryTapIgnored = false,
 ): UseTouchTriggerInternalReturn {
-  const {
-    touchTrigger,
-    isEnabled,
-    isControlled,
-    isOpen,
-    layerId,
-    triggerRef,
-    show,
-    hide,
-  } = options;
+  const {isEnabled, isControlled, isOpen, layerId, triggerRef, show, hide} =
+    options;
 
+  const touchTrigger = resolveTouchTrigger(options.touchTrigger);
   const isTouchPointerRef = useRef(false);
 
   // The committed values for the document listener, which outlives the render
@@ -495,10 +512,10 @@ export function useTouchTriggerInternal(
     const mode =
       touchTrigger === 'auto'
         ? tapped != null && tapLandsOnDisabledControl(tapped)
-          ? 'tap'
+          ? 'always'
           : trigger != null && isActionTrigger(trigger)
             ? 'none'
-            : 'tap'
+            : 'always'
         : touchTrigger;
 
     if (mode === 'none' || !isEnabled) {
