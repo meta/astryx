@@ -3,10 +3,10 @@
 /**
  * Notifications: the native large title with a More menu (Mark All as Read, Notification Settings…), the library's
  * filter TokenGroup (All · Unread), then New and Earlier as library Items — the person's avatar with the library's
- * Badge carrying what happened (a reaction, a comment, a request…), the words, how long ago, unread rows
- * highlighted, and a per-row More menu (Mark as Read, Remove Notification, Turn Off Notifications Like This). A tap
- * reads the row and opens what it is about (the post's sheet, the group, Friends, the profile). Visiting the tab clears
- * its badge; rows stay highlighted until read.
+ * Badge carrying what happened (a reaction, a comment, a request…; the avatar alone at a large text size), the words,
+ * how long ago, unread rows highlighted, and a per-row More menu (Mark as Read, Remove Notification, Turn Off
+ * Notifications Like This). A tap reads the row and opens what it is about (the post's sheet, the group, Friends, the
+ * profile). Visiting the tab clears its badge; rows stay highlighted until read.
  */
 import React, {useEffect, useMemo, useState} from 'react';
 import {Platform, ScrollView, View} from 'react-native';
@@ -21,7 +21,6 @@ import {
   Text,
   Token,
   TokenGroup,
-  useAstryx,
   useStackAtLargeText,
 } from '@astryxdesign/react-native';
 import type {IconName} from '@astryxdesign/react-native';
@@ -144,28 +143,10 @@ function NotificationsHeader(): React.JSX.Element | null {
   );
 }
 
-/** The avatar sizes a row can take, smallest first: the default, then the next listed Avatar sizes. */
-const ROW_AVATAR_SIZES = [48, 60, 64, 72, 96, 128] as const;
-
-/**
- * The row's avatar size. The corner badge grows with the text size (one supporting line plus its ring) and the avatar
- * does not, so at a large text size the avatar grows by the same factor. The badge then covers the same share of the
- * avatar as at the default size.
- */
-function useRowAvatarSize(): (typeof ROW_AVATAR_SIZES)[number] {
-  const a = useAstryx();
-  const ring = a.tokens.size.borderWidth * 4;
-  const growth =
-    (a.scaled(a.tokens.space.s4) + ring) / (a.tokens.space.s4 + ring);
-  return (
-    ROW_AVATAR_SIZES.find(size => size >= ROW_AVATAR_SIZES[0] * growth) ??
-    ROW_AVATAR_SIZES[ROW_AVATAR_SIZES.length - 1]
-  );
-}
-
 function NotificationRow({item}: {item: Notification}): React.JSX.Element {
-  const avatarSize = useRowAvatarSize();
-  // At a large text size the larger avatar narrows the label, so the label takes every line it needs.
+  // At a large text size the corner badge grows with the text and the avatar does not, so the badge would cover the
+  // avatar. The sentence already names what happened: the row shows the avatar alone, and the label takes every line it
+  // needs.
   const isLargeText = useStackAtLargeText();
   const nav = useSocialNav();
   const notify = useNotify();
@@ -194,12 +175,16 @@ function NotificationRow({item}: {item: Notification}): React.JSX.Element {
       description={shortAgo(item.minutesAgo)}
       stateLabel={isUnread ? STRINGS.notificationUnread : undefined}
       startContent={
-        <Badge
-          glyph={badge.glyph}
-          variant={badge.variant}
-          placement="bottom-end">
-          <Avatar name={who.name} size={avatarSize} tooltip={false} />
-        </Badge>
+        isLargeText ? (
+          <Avatar name={who.name} size={48} tooltip={false} />
+        ) : (
+          <Badge
+            glyph={badge.glyph}
+            variant={badge.variant}
+            placement="bottom-end">
+            <Avatar name={who.name} size={48} tooltip={false} />
+          </Badge>
+        )
       }
       endContent={
         <MoreMenu
