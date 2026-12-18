@@ -26,15 +26,13 @@
   hands `{onClick, 'aria-haspopup', 'aria-expanded', isDisabled}`, with `'aria-haspopup'` `'dialog'` for a bottom
   sheet or a drawn menu whose header or footer renders something and `'menu'` otherwise; spread them onto the control:
   `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}`. It no longer hands
-  `isExpanded` or `accessibilityState`; read `aria-expanded` instead. Outside an AppHeader, MoreMenu's and
+  `isExpanded` or `accessibilityState`; read `aria-expanded` instead. Outside an AppHeader, an IconButton or Button
+  trigger says the state when it spreads the handed props or sets `aria-expanded` itself, and MoreMenu's and
   DropdownMenu's own trigger set the expanded state; their hint is their own hint when they have one, else, when they
   have a `tooltip` different from their label, the tooltip's words, else "Menu", or no hint for a menu that opens as a
-  dialog. With the menu closed, that trigger also says "collapsed" on iOS. Gaps: outside an AppHeader, an IconButton
-  or Button trigger says the state when it spreads the handed props or sets `aria-expanded` itself; other library
-  controls used as a trigger take no `aria-expanded` prop. Inside an AppHeader, the header can redraw a trigger as its
-  own bar button or bar menu; a redrawn trigger gives no "Menu" hint and no iOS "collapsed" value, and which triggers
-  it redraws is AppHeader's rule (see AppHeader's docs). The create templates' menu triggers do not pass the state
-  yet.
+  dialog; with the menu closed, that trigger also says "collapsed" on iOS. Inside an AppHeader, the header decides how
+  a trigger is drawn and what it says; this entry does not cover that. The create templates' menu triggers do not pass
+  the state yet.
 
 - **Breaking: linking capabilities changes no build setting.** `astryx_capabilities` in the Podfile (which the config
   plugin and the shell write) adds the listed capabilities' native code and nothing else:
