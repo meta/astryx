@@ -199,6 +199,52 @@ function buildDiverging(
   };
 }
 
+function buildWhiteFade(
+  count: number,
+  low: Anchor,
+  middle: Anchor,
+  high: Anchor,
+  mode: (typeof modes)[number],
+) {
+  const half = (count - 1) / 2;
+  const stops = Array.from(
+    {length: half + 1},
+    (_, index) => 35 + (index * 50) / half,
+  );
+  const white = findAnchor('Gray 100')[mode];
+  const arm = (endpoint: Anchor) => {
+    const result = generateTonalPalette({
+      recipe,
+      modeStrategy: mode === 'dark' ? 'dark-only' : 'light-only',
+      families: [
+        {
+          id: 'orders',
+          seed: endpoint[mode],
+          anchors: [
+            {mode, stop: 35, color: endpoint[mode], policy: 'exact'},
+            {mode, stop: 85, color: white, policy: 'exact'},
+          ],
+        },
+      ],
+      stops,
+    });
+    const shades = result.palette.orders[mode];
+    if (!shades) {
+      throw new Error('The surface fade requires a ramp in the selected mode.');
+    }
+    return result.stops.slice(0, -1).map(stop => shades[stop]);
+  };
+  try {
+    // White guides the generated shades; the chosen gray still marks exact zero.
+    return {
+      colors: [...arm(low), middle[mode], ...arm(high).reverse()],
+      anchorIndices: [0, half, count - 1],
+    };
+  } catch {
+    return null;
+  }
+}
+
 function bandFor(count: number, stops: number) {
   return Math.min(stops - 1, Math.floor((count * stops) / 100));
 }
@@ -299,6 +345,7 @@ function PaletteCard({
   const direction = diverging
     ? 'Darkens away from zero'
     : 'Darkens at every step';
+  const warning = `Warning: this ramp does not reliably darken ${diverging ? 'away from zero' : 'as values increase'}`;
   return (
     <article
       aria-label={title}
@@ -314,10 +361,7 @@ function PaletteCard({
         {distinct === colors.length
           ? `${distinct} distinct colors`
           : `${colors.length - distinct} repeated ${colors.length - distinct === 1 ? 'color' : 'colors'}`}{' '}
-        ·{' '}
-        {ordered
-          ? direction
-          : `Warning: this ramp does not reliably darken ${diverging ? 'away from zero' : 'as values increase'}`}
+        · {ordered ? direction : warning}
       </p>
       <div style={{overflowX: 'auto'}}>
         <VegaChart
@@ -394,14 +438,35 @@ function Preview() {
     () => (diverging ? null : tryRamp(count, low, high)),
     [diverging, count, low, high],
   );
+  const hasGrayMidpoint = diverging && middle?.family === 'neutral';
   const three = useMemo(() => {
     if (!middle || count < 3) {
       return null;
     }
-    return diverging
-      ? buildDiverging(count, low, middle, high)
-      : tryRamp(count, low, high, middle);
-  }, [diverging, count, low, high, middle]);
+    if (!diverging) {
+      return tryRamp(count, low, high, middle);
+    }
+    if (!hasGrayMidpoint) {
+      return buildDiverging(count, low, middle, high);
+    }
+    const light = buildWhiteFade(count, low, middle, high, 'light');
+    const dark = buildWhiteFade(count, low, middle, high, 'dark');
+    if (!light || !dark) {
+      return {
+        ramp: null,
+        error:
+          'Couldn’t generate the white fade for these settings. Try different endpoints or fewer stops.',
+      };
+    }
+    return {
+      ramp: {
+        light: light.colors,
+        dark: dark.colors,
+        anchorIndices: light.anchorIndices,
+      },
+      error: null,
+    };
+  }, [diverging, hasGrayMidpoint, count, low, high, middle]);
   const [copyFeedback, setCopyFeedback] = useState('');
   const selected = middle ? three?.ramp : two?.ramp;
   const exportText = selected
@@ -411,7 +476,11 @@ function Preview() {
           scale,
           count,
           ...(diverging
-            ? {midpoint: 0, domain: [-targetRange, targetRange]}
+            ? {
+                midpoint: 0,
+                domain: [-targetRange, targetRange],
+                fadeToward: hasGrayMidpoint ? 'white' : 'midpoint',
+              }
             : {}),
           anchors: (middle ? [low, middle, high] : [low, high]).map(
             ({family, stop, light, dark}) => ({family, stop, light, dark}),
@@ -580,6 +649,12 @@ function Preview() {
                   gridTemplateColumns:
                     'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
                 }}>
+                {hasGrayMidpoint && (
+                  <p style={{gridColumn: '1 / -1', margin: 0, fontSize: 13}}>
+                    Gray marks exact zero. The generated shades on either side
+                    fade toward white as values approach zero in both modes.
+                  </p>
+                )}
                 {two &&
                   (two.ramp ? (
                     <PaletteCard
@@ -595,7 +670,9 @@ function Preview() {
                     <PaletteCard
                       title={
                         diverging
-                          ? 'Orders above and below target'
+                          ? hasGrayMidpoint
+                            ? 'Fade toward white, gray at zero'
+                            : 'Orders above and below target'
                           : `Three anchors · ${low.label} → ${middle.label} → ${high.label}`
                       }
                       colors={three.ramp[mode]}
