@@ -87,6 +87,47 @@ slot targets, and adds one slot-targeted compensation override.
 For this slot-targeted prop, `inline` means the slot's logical inline-end edge,
 `block` means both block edges, and `all` combines them.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: DialogHeader
+cites: [FR1, FR2, FR3, FR4, FR5, FR9, FR10, FR8]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  header row: {}
+  start content: {}
+  title block:
+    filled_by: title
+    labels_provider: layer
+    target: dialog-header-title-block
+  end content: {}
+  close icon: {}
+props:
+  title:
+    type: content
+    doc: Dialog title, rendered inside the focusable h2 (receives focus on open; its text content labels the dialog via aria-labelledby unless the Dialog has an explicit aria-label/aria-labelledby). Keep it inline, non-interactive, and non-empty.
+  subtitle: {type: content, doc: Subtitle below the title.}
+  onOpenChange:
+    type: callback(boolean)
+    doc: Close button callback (no button if omitted).
+  startContent: {type: content, doc: 'Content before the title (e.g., a back button).'}
+  endContent: {type: content, doc: 'Content after the title, before close button.'}
+  endContentEdgeCompensation:
+    type: enum[inline,block,all]
+    doc: Selects compensation axes for the end-content slot.
+  hasDivider: {type: boolean, default: true, doc: Adds border at the bottom edge.}
+reads: {layer: true}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                   | Basis                                            | Review state |
