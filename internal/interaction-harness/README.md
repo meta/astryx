@@ -692,9 +692,16 @@ arrival. Under load, that round trip is what makes a hold late. The page lets
 the input through at its time, or at its arrival if that came later within the
 frame. On a starved runner it can be later still, by as long as its main thread
 did not run: `landed()` gives that as `stalledMs`. Chromium also delivers no
-touch while its GPU process stalls, so a stall that starts after the input is
-sent holds the input back until it ends. Such an input arrives late and fails
-by name.
+touch while its GPU process stalls a running animation, so a stall that starts
+after the input is sent holds the input back until it ends. Such an input
+arrives late and fails by name.
+
+`holdInputUntil(page, {afterEventMs})` counts from the input's own `timeStamp`
+instead, the moment the event reports, which a busy page reads late but never
+moves. The page handles the input `afterEventMs` after that moment. An input
+that arrives later than that is already that late, so the page handles it on
+arrival, and `landed()` does not reject it. `landed()` gives `eventMs` beside
+`arrivedMs`, so a proof can tell an input the browser held back.
 
 `navigator.scheduling.isInputPending()` cannot gate a lift. In Playwright's
 Chromium 149 it reports a queued mouse press or key at once, but never a touch

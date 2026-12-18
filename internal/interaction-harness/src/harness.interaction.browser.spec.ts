@@ -8275,6 +8275,45 @@ test.describe('page freeze', () => {
     ).toBeGreaterThan(1000 / 60);
   });
 
+  test('with afterEventMs a lift is handled that long after its own timeStamp, and one that arrives later goes through at once', async ({
+    page,
+  }) => {
+    await installPageFreeze(page);
+    await freezeFixture(page);
+    await installTimerGate(page);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchEnd', stampMs: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchStart' ? [{x: 20, y: 60}] : [],
+        timestamp: stampMs / 1000,
+      });
+    // A lift stamped as it is sent: the page handles it 150 ms after its
+    // stamp.
+    await freezePage(page);
+    const hold = await holdInputUntil(page, {afterEventMs: 150});
+    await thawPage(page);
+    await hold.resumed();
+    await touch('touchStart', Date.now());
+    await touch('touchEnd', Date.now());
+    const held = await hold.landed();
+    expect(held.intendedMs).toBeCloseTo(held.eventMs + 150, 6);
+    expect(held.arrivedMs).toBeLessThan(held.intendedMs);
+    expect(held.releasedMs).toBeGreaterThanOrEqual(held.intendedMs);
+    // A lift that the browser delivers 300 ms after its stamp, as after a
+    // stall, is already past its time: the page handles it on arrival, and
+    // the hold does not reject it.
+    await freezePage(page);
+    const late = await holdInputUntil(page, {afterEventMs: 150});
+    await thawPage(page);
+    await late.resumed();
+    await touch('touchStart', Date.now());
+    await touch('touchEnd', Date.now() - 300);
+    const delivered = await late.landed();
+    expect(delivered.arrivedMs).toBeGreaterThan(delivered.intendedMs);
+    expect(delivered.releasedMs - delivered.arrivedMs).toBeLessThan(5);
+  });
+
   test('a lift that reaches the page before its first frame after the thaw fails by name', async ({
     page,
   }) => {
