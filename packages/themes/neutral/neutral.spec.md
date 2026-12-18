@@ -157,12 +157,13 @@ its edge keeps `neutral.light[55]` / `neutral.dark[50]` (`#848484` /
 `#777777`).
 
 A field with a success, warning, or error status keeps its status border on
-focus, so its inset focus ring is the only focus cue. On every text-entry and
-selector field (`text-input`, `text-area`, `number-input`, `date-input`,
-`date-range-input`, the `date-time-input` date and time segments,
-`time-input`, `typeahead`, `tokenizer`, `selector`, and `multi-selector`),
-Neutral draws that ring in `neutral.light[55]` / `neutral.dark[50]`, which
-reaches 3:1 on the field and on the page in both modes.
+focus, so its inset focus ring is the only focus cue. On `text-input`,
+`text-area`, `number-input`, `date-input`, `date-range-input`, the
+`date-time-input` date and time segments, `time-input`, `typeahead`,
+`tokenizer`, `selector`, and `multi-selector`, Neutral draws that ring in
+`neutral.light[55]` / `neutral.dark[50]`, which reaches 3:1 on the field and
+on the page in both modes. The status field of a PowerSearch shown as a bottom
+sheet has no theme target, so Neutral does not reach its ring.
 
 Neutral's `--color-accent-muted` is a translucent tint: `neutral.light[0]`
 with alpha `0e` (`#0000000e`) and `neutral.dark[100]` with alpha `0c`
