@@ -631,6 +631,12 @@ test('a web-text review digests only the code it cites: other edits leave it cur
   assert.equal(reviewStatus('s', stamped, readProbe(twice.replace('size: 1,', 'size: 2,'))).state, 'stale');
   assert.deepEqual(reviewStatus('s', stamped, readProbe(`// moved\n${twice}`)), {state: 'moved', where: 'src/probe.ts:3', digest: stamped.digest});
   assert.equal(reviewStatus('s', stamped, readProbe(`${twice}const c = {\n  size: 1,\n};\n`)).state, 'stale');
+  // A change that keeps the count still reads as one: the cited copy edited and a copy added, or the other copy edited
+  // and a copy added. Lines added between the copies count too.
+  const third = 'const unrelated = 0;\nconst c = {\n  size: 1,\n};\n';
+  assert.equal(reviewStatus('s', stamped, readProbe(`${twice.replace('size: 1,', 'size: 2,')}${third}`)).state, 'stale');
+  assert.equal(reviewStatus('s', stamped, readProbe(`${twice.replace(/size: 1,(?![\s\S]*size: 1,)/, 'size: 2,')}${third}`)).state, 'stale');
+  assert.equal(reviewStatus('s', stamped, readProbe(twice.replace('};\nconst b', '};\n// between\nconst b'))).state, 'stale');
   const once = {where: 'src/probe.ts:2', digest: citedDigest('s', citeIndex('src/probe.ts', 'const a = {\n  size: 1,\n};\n'), 2, 2)};
   assert.equal(reviewStatus('s', once, readProbe('const a = {\n  size: 1,\n};\nconst b = {\n  size: 1,\n};\n')).state, 'stale');
   // So does a cited file that is gone, and a review with no code digests its sentence alone.
@@ -666,6 +672,10 @@ test('the code a review cites: the units on its lines, whole, and no more', () =
   // A `case` clause is a unit; a line of a JSX child element cites that element, not the statement around it.
   assert.equal(cite('switch (k) {\n  case 1:\n    go();\n    break;\n  default:\n    stop();\n}\n', 2), 'case 1:\n    go();\n    break;');
   assert.equal(cite('const x = (\n  <View>\n    <Text>\n      Hello\n    </Text>\n  </View>\n);\n', 4), '<Text>\n      Hello\n    </Text>');
+  // A line of punctuation only adds nothing, also in JSX; a token spanning lines counts on each of them.
+  assert.equal(cite('const x = <View\n  accessible\n  style={s}\n/>;\n', 2, 4), 'accessible\nstyle={s}');
+  assert.equal(cite('const x = (\n  <Text>\n    Hello\n    world\n  </Text>\n);\n', 4), '<Text>\n    Hello\n    world\n  </Text>');
+  assert.equal(cite('const t = `a\nb`;\nconst z = 1;\n', 2), 'const t = `a\nb`;');
   // A comment line beside code gives itself too; a punctuation-only line adds nothing.
   assert.equal(cite('const a = {\n  // why\n  size: 1,\n};\n', 2, 4), '  // why\nsize: 1');
   // A comment line gives itself, and lines past the end give nothing.

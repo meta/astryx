@@ -6,12 +6,12 @@
 //
 // Each review digests its sentence and only the code its `where` cites (component-docs-contract.mjs `citedDigest`): each
 // unit a code token on those lines belongs to, whole, except that a cited function, class, interface or enum header, or
-// a `const` bound to a function (also through `forwardRef` or `memo`), counts as its signature only; a line with no code
-// token cites its own text unless it is blank or punctuation only. For each review the command:
+// a `const` bound to a function (also through `forwardRef` or `memo`), counts as its signature only; a line with no
+// token at all cites its own text, and a line of punctuation only adds nothing. For each review the command:
 //   - leaves a current review as it is;
-//   - moves `where` to the new lines when the cited code only moved (code that repeats in its file digests with its
-//     number of copies, so an edit to one copy is a change, not a move);
-//   - writes a new digest when the cited code, or the number of its copies in the file, changed, and lists the review:
+//   - moves `where` to the new lines when the cited code only moved (code that repeats in its file also digests the code
+//     between it and its other copies, so an edit to one copy is a change, not a move);
+//   - writes a new digest when the cited code, or the layout of its copies in the file, changed, and lists the review:
 //     read its sentence against the code at `where` again before you commit, and fix the sentence, the verdict or
 //     `where` when they no longer hold.
 // It exits 1, and writes nothing, when a review cites a file or lines that are not there.

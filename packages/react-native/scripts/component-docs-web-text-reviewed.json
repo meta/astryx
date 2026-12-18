@@ -1,5 +1,5 @@
 {
-  "$comment": "Hand reviews of the sentences the React Native component docs carry word for word from the web component's doc, keyed by component, then the exact sentence. digest: the generator's webTextDigest of the sentence and only the code its where cites (component-docs-contract.mjs citedCode: each unit a code token on those lines belongs to, whole: a statement or declaration, a case clause, a prop's type or default, an object field, a JSX attribute, child expression, element or opening tag, an array element or an export name; a cited function, class, interface or enum header, or a const bound to a function (also through forwardRef or memo), counts only as its signature, so an edit to its body leaves the review current; a line with no code token cites its own text (a comment) unless it is blank or punctuation only; spacing and trailing commas do not count; cited code that appears more than once in its file also digests its number of copies); a review with no where digests the sentence alone. A review stays current while its sentence, the code it cites and the number of copies of that code in its file are unchanged, also when that code moves; an edit to the cited code, or to another copy of it, and an added or removed copy make it stale. verdict: 'native' (React Native does it; where names the code line), 'removed' (left out, with the reason) or 'rewritten' (a copy override rewrites it). The docs test checks every review. After you change cited code, read the review again and run node scripts/component-docs.mjs --update-reviewed-digests. Unreviewed web sentences are left out and listed in component-docs-web-text-backlog.json.",
+  "$comment": "Hand reviews of the sentences the React Native component docs carry word for word from the web component's doc, keyed by component, then the exact sentence. digest: the generator's webTextDigest of the sentence and only the code its where cites (component-docs-contract.mjs citedCode: each unit a code token on those lines belongs to, whole, on every line the token spans: a statement or declaration, a case clause, a prop's type or default, an object field, a JSX attribute, child expression, element or opening tag, an array element or an export name; a cited function, class, interface or enum header, or a const bound to a function (also through forwardRef or memo), counts only as its signature, so an edit to its body leaves the review current; a line with no token at all cites its own text (a comment), and a line of punctuation only adds nothing; spacing and trailing commas do not count; cited code that appears more than once in its file also digests the length of the code between it and its other copies); a review with no where digests the sentence alone. A review stays current while its sentence and the code it cites are unchanged and, for repeated code, the code between it and its other copies is unchanged too, also when the code (with all its copies) moves; an edit to the cited code or to another copy, an added or removed copy, or code or comments added or removed between copies make it stale. verdict: 'native' (React Native does it; where names the code line), 'removed' (left out, with the reason) or 'rewritten' (a copy override rewrites it). The docs test checks every review. After you change cited code, read the review again and run node scripts/component-docs.mjs --update-reviewed-digests. Unreviewed web sentences are left out and listed in component-docs-web-text-backlog.json.",
   "components": {
     "Avatar": {
       "AvatarStatusDot reports its `label` to the avatar, which composes it into the accessible name (e.g. \"Jane Doe, Online\") so screen readers announce the status.": {
@@ -1653,7 +1653,7 @@
         "where": "src/TextInput/TextInput.shared.tsx:282"
       },
       "Description text displayed between the label and input.": {
-        "digest": "87ecc911",
+        "digest": "a66a30ba",
         "verdict": "native",
         "reason": "description under the label.",
         "where": "src/TextInput/TextInput.shared.tsx:394"
@@ -1688,13 +1688,13 @@
         "reason": "Here the placeholder is a drawn Text that hides once there is a value, not on focus; the reason given does not hold."
       },
       "Don't wrap a disabled TextInput in Tooltip to explain why it's disabled.": {
-        "digest": "aeb2b972",
+        "digest": "14a8838f",
         "verdict": "native",
         "reason": "disabledMessage is the field hint.",
         "where": "src/TextInput/TextInput.shared.tsx:125"
       },
       "Explains why the input is disabled.": {
-        "digest": "6a4ab366",
+        "digest": "e3ef54e3",
         "verdict": "native",
         "reason": "disabledMessage.",
         "where": "src/TextInput/TextInput.shared.tsx:125"
@@ -1735,7 +1735,7 @@
         "where": "src/TextInput/TextInput.shared.tsx:191"
       },
       "Only hide the label when surrounding context makes it obvious, like a search bar with a magnifying-glass icon.": {
-        "digest": "d4bc6ba9",
+        "digest": "d0831492",
         "verdict": "native",
         "reason": "isLabelHidden keeps the name.",
         "where": "src/TextInput/TextInput.shared.tsx:389"
@@ -1789,7 +1789,7 @@
         "where": "src/TextInput/TextInput.shared.tsx:238"
       },
       "Tooltip text displayed in an info icon at the end of the label.": {
-        "digest": "cefc5a38",
+        "digest": "db6e305d",
         "verdict": "native",
         "reason": "The info icon opens it on a tap.",
         "where": "src/TextInput/TextInput.shared.tsx:393"
@@ -1806,13 +1806,13 @@
         "where": "src/TextInput/TextInput.shared.tsx:238"
       },
       "Use the disabledMessage prop, which attaches the reason to the field itself.": {
-        "digest": "1ef6d04b",
+        "digest": "1d1fcb70",
         "verdict": "native",
         "reason": "disabledMessage is the field hint and a long press.",
         "where": "src/TextInput/TextInput.shared.tsx:125"
       },
       "Use this instead of wrapping a disabled TextInput in Tooltip, so the reason is attached to the field itself.": {
-        "digest": "3d82403f",
+        "digest": "d609cb14",
         "verdict": "native",
         "reason": "The reason is the field hint.",
         "where": "src/TextInput/TextInput.shared.tsx:125"
@@ -1830,7 +1830,7 @@
         "where": "src/TextInput/TextInput.shared.tsx:312"
       },
       "Visually hides the label while keeping it accessible to screen readers.": {
-        "digest": "1067342c",
+        "digest": "2a6f95b9",
         "verdict": "native",
         "reason": "isLabelHidden.",
         "where": "src/TextInput/TextInput.shared.tsx:389"
@@ -1855,7 +1855,7 @@
     },
     "Toast": {
       "Add a short undo action in the endContent slot for reversible operations.": {
-        "digest": "69d15dfe",
+        "digest": "ecab1a28",
         "verdict": "native",
         "reason": "endContent.",
         "where": "src/Toast/Toast.tsx:89"
@@ -1879,7 +1879,7 @@
         "where": "src/Toast/Toast.tsx:124"
       },
       "Content rendered at the trailing end (e.g. Undo button, link).": {
-        "digest": "652d0d9c",
+        "digest": "bd0a0656",
         "verdict": "native",
         "reason": "endContent.",
         "where": "src/Toast/Toast.tsx:89"
@@ -1921,7 +1921,7 @@
         "where": "src/Toast/Toast.tsx:147"
       },
       "Keep action labels short.": {
-        "digest": "19ac771c",
+        "digest": "367687d6",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Toast/Toast.tsx:89"
@@ -1933,7 +1933,7 @@
         "where": "src/Toast/Toast.tsx:147"
       },
       "Primary message content.": {
-        "digest": "c8686326",
+        "digest": "0efe1ba4",
         "verdict": "native",
         "reason": "body.",
         "where": "src/Toast/Toast.tsx:85"
