@@ -78,6 +78,7 @@ import {
 } from './keyboardSurface';
 import {themeProps} from '../utils/themeProps';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
+import {observeContent} from '../utils/sharedMutationObserver';
 import type {EnterKeyHint} from '../Field/textEntryTraits';
 import {
   registerEnglishFallback,
@@ -86,17 +87,6 @@ import {
 import english from '../i18n/generated-english/Chat/ChatComposerInput.generated';
 
 registerEnglishFallback(english);
-
-const EDITABLE_OBSERVER_OPTIONS: MutationObserverInit = {
-  childList: true,
-  subtree: true,
-  characterData: true,
-};
-
-type EditableSnapshot = {
-  value: string;
-  isEmpty: boolean;
-};
 
 // =============================================================================
 // Types
@@ -381,19 +371,6 @@ function serialize(node: Node): string {
   return result;
 }
 
-function readEditableSnapshot(editable: HTMLDivElement): EditableSnapshot {
-  const text = serialize(editable);
-  const hasTokens =
-    editable.querySelector(
-      '[data-astryx-token], [data-astryx-dictation-interim]',
-    ) != null;
-  const isEmpty = text.trim().length === 0 && !hasTokens;
-  return {
-    value: isEmpty ? '' : text,
-    isEmpty,
-  };
-}
-
 // =============================================================================
 // Component
 // =============================================================================
@@ -588,18 +565,8 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   // React attaches the same node with the same callback again on a Suspense
   // or Activity reveal and in a StrictMode replay. Nothing changed then. A
   // sync would write the old value over an uncommitted draft.
-  const mutationObserverRef = useRef<MutationObserver | null>(null);
-  const isComposingRef = useRef(false);
-  const hasDroppedMutationsRef = useRef(false);
-  const lastExternalCompositionSnapshotRef = useRef<EditableSnapshot | null>(
-    null,
-  );
-  const lastSnapshotRef = useRef<EditableSnapshot>({
-    value: '',
-    isEmpty: true,
-  });
-  const syncExternalMutationRef = useRef<() => boolean>(() => false);
-
+  const lastDraftRef = useRef('');
+  const emitChangeRef = useRef<() => void>(() => {});
   const lastSyncRef = useRef<{
     editable: HTMLDivElement | null;
     callback: unknown;
@@ -616,11 +583,6 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         lastSync.callback !== editableCallbackRef
       ) {
         const isNewEditable = lastSync.editable !== editable;
-        if (isNewEditable) {
-          isComposingRef.current = false;
-          hasDroppedMutationsRef.current = false;
-          lastExternalCompositionSnapshotRef.current = null;
-        }
         lastSyncRef.current = {editable, callback: editableCallbackRef};
         if (controlledValue !== undefined) {
           const pendingEchoes = pendingEchoesRef.current;
@@ -628,8 +590,6 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
             pendingEchoes.shift();
           } else if (serialize(editable) !== controlledValue) {
             pendingEchoes.length = 0;
-            isComposingRef.current = false;
-            lastExternalCompositionSnapshotRef.current = null;
             const wasFocused = document.activeElement === editable;
             restoreValueRef.current(controlledValue);
             // Replacing the children moves any caret in the editable to offset 0.
@@ -639,44 +599,23 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
               placeCaretAtEnd(editable);
             }
             setIsEmpty(controlledValue.length === 0);
-            lastSnapshotRef.current = readEditableSnapshot(editable);
-            hasDroppedMutationsRef.current = false;
+            lastDraftRef.current = serialize(editable);
           } else {
             pendingEchoes.length = 0;
-            lastSnapshotRef.current = readEditableSnapshot(editable);
+            lastDraftRef.current = serialize(editable);
           }
         } else if (isNewEditable) {
-          lastSnapshotRef.current = readEditableSnapshot(editable);
+          lastDraftRef.current = serialize(editable);
         }
       }
 
-      if (typeof MutationObserver === 'undefined') {
-        return () => {
-          editableRef.current = null;
-        };
-      }
-
-      let observer = mutationObserverRef.current;
-      if (observer == null) {
-        observer = new MutationObserver(() => {
-          syncExternalMutationRef.current();
-        });
-        mutationObserverRef.current = observer;
-      }
-      observer.observe(editable, EDITABLE_OBSERVER_OPTIONS);
-
-      if (hasDroppedMutationsRef.current) {
-        hasDroppedMutationsRef.current = false;
-        queueMicrotask(() => {
-          syncExternalMutationRef.current();
-        });
-      }
-
+      const unsubscribe = observeContent(editable, () => {
+        if (serialize(editable) !== lastDraftRef.current) {
+          emitChangeRef.current();
+        }
+      });
       return () => {
-        if (observer.takeRecords().length > 0) {
-          hasDroppedMutationsRef.current = true;
-        }
-        observer.disconnect();
+        unsubscribe();
         editableRef.current = null;
       };
     },
@@ -690,16 +629,21 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     if (isDisabled || !editableRef.current) {
       return;
     }
-    lastExternalCompositionSnapshotRef.current = null;
-    const snapshot = readEditableSnapshot(editableRef.current);
-    lastSnapshotRef.current = snapshot;
-    queueEcho(snapshot.value);
-    setIsEmpty(snapshot.isEmpty);
+    const text = serialize(editableRef.current);
+    lastDraftRef.current = text;
+    // Browsers may leave a trailing <br> when all content is deleted,
+    // which serializes to "\n". Treat whitespace-only as empty.
+    const hasTokens =
+      editableRef.current.querySelector(
+        '[data-astryx-token], [data-astryx-dictation-interim]',
+      ) != null;
+    const trimmedEmpty = text.trim().length === 0 && !hasTokens;
+    const nextValue = trimmedEmpty ? '' : text;
+    queueEcho(nextValue);
+    setIsEmpty(trimmedEmpty);
     emitChangeVersionRef.current += 1;
-    mutationObserverRef.current?.takeRecords();
-    onChange?.(snapshot.value);
+    onChange?.(nextValue);
     cleanupPortalsRef.current?.();
-    mutationObserverRef.current?.takeRecords();
   }, [isDisabled, onChange, queueEcho]);
 
   // --- Token management (via hook) ---
@@ -710,6 +654,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   cleanupPortalsRef.current = tokens.cleanupPortals;
   const handleTokenKeyDown = tokens.handleKeyDown;
   useCommittedRefInto(controlledValueRef, controlledValue);
+  useCommittedRefInto(emitChangeRef, emitChange);
   useCommittedRefInto(restoreValueRef, (value: string) =>
     tokens.restoreValue(value, triggers),
   );
@@ -788,63 +733,9 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     if (isDisabled) {
       return;
     }
-    const externalCompSnapshot = lastExternalCompositionSnapshotRef.current;
-    lastExternalCompositionSnapshotRef.current = null;
-    if (externalCompSnapshot && editableRef.current) {
-      const snapshot = readEditableSnapshot(editableRef.current);
-      if (
-        snapshot.value === externalCompSnapshot.value &&
-        snapshot.isEmpty === externalCompSnapshot.isEmpty
-      ) {
-        triggerMenu.handleInput();
-        return;
-      }
-    }
     emitChange();
     triggerMenu.handleInput();
   }, [isDisabled, emitChange, triggerMenu]);
-
-  const syncExternalMutation = useCallback((): boolean => {
-    const editable = editableRef.current;
-    if (editable == null || isComposingRef.current) {
-      return false;
-    }
-    const snapshot = readEditableSnapshot(editable);
-    if (isDisabled) {
-      lastSnapshotRef.current = snapshot;
-      return false;
-    }
-    const prev = lastSnapshotRef.current;
-    if (snapshot.value === prev.value) {
-      if (snapshot.isEmpty !== prev.isEmpty) {
-        lastSnapshotRef.current = snapshot;
-        setIsEmpty(snapshot.isEmpty);
-      }
-      return false;
-    }
-    emitChange();
-    if (document.activeElement === editable) {
-      triggerMenu.handleInput();
-    }
-    return true;
-  }, [emitChange, isDisabled, triggerMenu]);
-  useCommittedRefInto(syncExternalMutationRef, syncExternalMutation);
-
-  const handleCompositionStart = useCallback(() => {
-    isComposingRef.current = true;
-    lastExternalCompositionSnapshotRef.current = null;
-  }, []);
-
-  const handleCompositionEnd = useCallback(() => {
-    isComposingRef.current = false;
-    queueMicrotask(() => {
-      if (isComposingRef.current || isDisabled || editableRef.current == null) {
-        return;
-      }
-      syncExternalMutationRef.current();
-      lastExternalCompositionSnapshotRef.current = lastSnapshotRef.current;
-    });
-  }, [isDisabled]);
 
   // A click inside the editor keeps the menu open, but it can move the caret
   // out of the query; the trigger is checked again at the new caret.
@@ -1104,8 +995,6 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         enterKeyHint={enterKeyHint}
         suppressContentEditableWarning
         onInput={handleInput}
-        onCompositionStart={handleCompositionStart}
-        onCompositionEnd={handleCompositionEnd}
         onClick={handleEditorClick}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
