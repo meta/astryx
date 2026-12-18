@@ -137,37 +137,37 @@ props:
     type: string
     needs: style-escapes
     forwards: class on the field box
-    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, MultiSelector, Typeahead]
+    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, MultiSelector, ComplexSelector, Typeahead, Tokenizer]
     doc: A CSS class on the field box.
   containerStyle:
     type: runtime(CSSProperties)
     needs: style-escapes
     forwards: style on the field box
-    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, MultiSelector, Typeahead]
+    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, MultiSelector, ComplexSelector, Typeahead, Tokenizer]
     doc: Inline CSS on the field box.
   containerXstyle:
     type: runtime(StyleXStyles)
     needs: style-escapes
     forwards: stylex.props on the field box
-    components: [TextArea, NumberInput, DateInput, Selector, MultiSelector, Typeahead]
+    components: [TextArea, NumberInput, DateInput, Selector, MultiSelector, ComplexSelector, Typeahead, Tokenizer]
     doc: StyleX styles on the field box.
   controlClassName:
     type: string
     needs: style-escapes
     forwards: class on the control
-    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, MultiSelector, Typeahead]
+    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, MultiSelector, ComplexSelector, Typeahead, Tokenizer]
     doc: A CSS class on the control.
   controlStyle:
     type: runtime(CSSProperties)
     needs: style-escapes
     forwards: style on the control
-    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, MultiSelector, Typeahead]
+    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, MultiSelector, ComplexSelector, Typeahead, Tokenizer]
     doc: Inline CSS on the control.
   controlXstyle:
     type: runtime(StyleXStyles)
     needs: style-escapes
     forwards: stylex.props on the control
-    components: [TextArea, NumberInput, DateInput, Selector, MultiSelector, Typeahead]
+    components: [TextArea, NumberInput, DateInput, Selector, MultiSelector, ComplexSelector, Typeahead, Tokenizer]
     doc: StyleX styles on the control.
   autoComplete:
     type: string
@@ -179,7 +179,7 @@ props:
     type: runtime(Ref<Handle>)
     needs: element-refs
     forwards: the typeahead's imperative handle
-    components: [Typeahead, MultiSelector]
+    components: [Typeahead, MultiSelector, ComplexSelector, Tokenizer]
     doc: The caller's handle on the field's input and menu.
 
 types:
