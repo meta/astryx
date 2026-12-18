@@ -244,29 +244,6 @@ function same(
 
 const textSelector = '#storybook-root .astryx-text';
 
-/** The role Chromium's accessibility tree gives the first element matching `selector`. */
-async function axRole(page: Page, selector: string): Promise<string | null> {
-  const cdp = await page.context().newCDPSession(page);
-  try {
-    const {root} = await cdp.send('DOM.getDocument', {depth: 0});
-    const {nodeId} = await cdp.send('DOM.querySelector', {
-      nodeId: root.nodeId,
-      selector,
-    });
-    const {nodes} = await cdp.send('Accessibility.getPartialAXTree', {
-      nodeId,
-      fetchRelatives: false,
-    });
-    const node = nodes[0];
-    if (node == null) {
-      return null;
-    }
-    return node.ignored ? 'none' : String(node.role?.value ?? null);
-  } finally {
-    await cdp.detach();
-  }
-}
-
 const checks: Check[] = [
   ...BUILT_IN_TYPES.map((type): Check => ({
     name: `type-${type}`,
@@ -471,11 +448,11 @@ const checks: Check[] = [
       }
     },
     interact: async (page, _target, fail) => {
-      const role = await axRole(page, textSelector);
-      if (role !== 'generic' && role !== 'none') {
-        fail(`span has the role ${role} in the accessibility tree`);
+      const snapshot = await page.locator('#storybook-root').ariaSnapshot();
+      if (!snapshot.trimStart().startsWith('- text:')) {
+        fail(`span exposes a role in the ARIA snapshot: ${snapshot}`);
       }
-      return {axRole: role};
+      return {ariaSnapshot: snapshot};
     },
   },
   {
@@ -489,11 +466,11 @@ const checks: Check[] = [
       }
     },
     interact: async (page, _target, fail) => {
-      const role = await axRole(page, textSelector);
-      if (role !== 'paragraph') {
-        fail(`p has the role ${role} in the accessibility tree`);
+      const snapshot = await page.locator('#storybook-root').ariaSnapshot();
+      if (!snapshot.trimStart().startsWith('- paragraph:')) {
+        fail(`p is not a paragraph in the ARIA snapshot: ${snapshot}`);
       }
-      return {axRole: role};
+      return {ariaSnapshot: snapshot};
     },
   },
   ...(['above', 'below'] as const).map((placement): Check => ({
