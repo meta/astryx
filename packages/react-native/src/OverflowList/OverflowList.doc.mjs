@@ -22,11 +22,11 @@ export default {
     "responsive",
   ],
   usage: {
-    description: "A horizontal list that automatically hides items when they exceed the available width. Use OverflowList for breadcrumbs, toolbars, tag lists, or any row that needs to collapse gracefully at smaller sizes.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- overflowRenderer is web-only (a render function returning web UI): the indicator is always a MoreMenu named \"<n> more\".\n- The indicator’s rows are built from each collapsed child’s label, icon, onClick, href and isDisabled props; a child without a string label is listed as \"1 more\".\n- Widths are read from an invisible copy of the items, so each item is rendered twice; until the first layout every item up to maxVisibleItems is shown.\n- maxRows assumes rows of equal height (as core does); items are not re-measured when only their height changes.",
+    description: "A horizontal list that automatically hides items when they exceed the available width. Use OverflowList for breadcrumbs, toolbars, tag lists, or any row that needs to collapse gracefully at smaller sizes.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- overflowRenderer returns React Native content (a \"+N\" badge, a custom menu), drawn in place of the default indicator, a MoreMenu named \"<n> more\", and measured the same way; core’s returns web UI.\n- The indicator’s rows are built from each collapsed child’s label, icon, onClick, href and isDisabled props; a child without a string label is listed as \"1 more\".\n- Widths are read from an invisible copy of the items, so each item is rendered twice; until the first layout every item up to maxVisibleItems is shown.\n- maxRows assumes rows of equal height (as core does); items are not re-measured when only their height changes.",
     bestPractices: [
       {
         guidance: true,
-        description: "The overflow indicator is always a MoreMenu named \"<n> more\" here: core’s overflowRenderer is web-only.",
+        description: "Provide a meaningful overflowRenderer when the default indicator (a MoreMenu named \"<n> more\") does not fit: a \"+N\" badge or a custom menu.",
       },
       {
         guidance: true,

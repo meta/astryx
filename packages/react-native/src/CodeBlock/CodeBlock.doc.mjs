@@ -124,7 +124,7 @@ export default {
       name: "width",
       type: "'content' | 'fill'",
       description: "Width of the code block: 'content' (default) shrinks to the longest line; 'fill' fills the parent width. Native values: `content` is the web's `\"fit-content\"`, `fill` is the web's `\"100%\"`.",
-      default: "'fit-content'",
+      default: "'content'",
     },
     {
       name: "container",

@@ -10,7 +10,7 @@ export default {
   import: "@astryxdesign/react-native",
   group: "Field",
   usage: {
-    description: "The clear (×) action every input with `hasClear` draws (core InputClearButton).\n\nOn React Native (iOS and Android): this library only: the web has no such component.",
+    description: "The clear (×) action every input with `hasClear` draws (core InputClearButton).\n\nOn React Native (iOS and Android): it matches the web component.",
   },
   props: [
     {

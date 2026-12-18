@@ -3172,7 +3172,7 @@
         "bottom-sheet-many-open"
       ],
       "gaps": [
-        "renderTrigger is web-only (a render function returning web UI): the trigger is always the built-in button; MoreMenu is the icon-only form.",
+        "renderTrigger returns React Native content and receives {onClick, isExpanded}: give onClick to the control’s press (core’s returns web UI). Without it the trigger is the built-in button; MoreMenu is the icon-only form.",
         "menuWidth is web-only (a number or CSS-length union): the anchored menu is at least as wide as its trigger and grows with its rows up to the safe area.",
         "Press-drag-release is not built in the drawn menu: a tap opens it and a second tap picks a row (core also lets a held finger or mouse drag into the menu and act on release; the iOS system menu does this itself).",
         "iOS system menu (an app that provides SystemMenuProvider with the platform package’s nativeSystemMenu): only a menu whose rows are data goes native. endContent, a React header or footer, a submenu inside a submenu, a DropdownMenuSubMenu with onOpenChange (UIKit reports no submenu opening) or a row that is not a menu part (a wrapper or custom component) keep the drawn menu, since React content cannot go inside UIMenu. A plain-text header becomes the menu title.",
@@ -5494,7 +5494,7 @@
         "unlabelled-items"
       ],
       "gaps": [
-        "overflowRenderer is web-only (a render function returning web UI): the indicator is always a MoreMenu named \"<n> more\".",
+        "overflowRenderer returns React Native content (a \"+N\" badge, a custom menu), drawn in place of the default indicator, a MoreMenu named \"<n> more\", and measured the same way; core’s returns web UI.",
         "The indicator’s rows are built from each collapsed child’s label, icon, onClick, href and isDisabled props; a child without a string label is listed as \"1 more\".",
         "Widths are read from an invisible copy of the items, so each item is rendered twice; until the first layout every item up to maxVisibleItems is shown.",
         "maxRows assumes rows of equal height (as core does); items are not re-measured when only their height changes."

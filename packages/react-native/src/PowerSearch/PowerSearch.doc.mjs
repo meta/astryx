@@ -165,7 +165,7 @@ export default {
     {
       name: "resultCount",
       type: "string",
-      description: "Number of results matching the current filters. When a number, formatted as \"N results\". When a string, displayed as-is. Changes are announced to screen readers via a polite live region.",
+      description: "Number of results matching the current filters. Shown as given (for example \"12 results\"). Changes are announced to screen readers via a polite live region.",
     },
     {
       name: "size",

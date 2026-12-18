@@ -75,25 +75,26 @@
   `astryx component <Name>` answers for a React Native app. That covers every component the package exports with its
   own source under `src/`: the catalog components, the library additions, the providers, surfaces and Pressable (not
   `./internal` or the native views under `platform/`). Each doc names its import: the package root, or the entry that
-  exports the component. A library addition the web has no component for says "this library only" and lists notes
-  rather than differences. The ContextMenu and Breadcrumbs docs name the menu parts exported there under a second name
-  (ContextMenuItem, BreadcrumbMenuItem and their siblings) and the DropdownMenu part each is. A web-doc sentence that
-  names web code this package does not have is left out and recorded in `scripts/component-docs-dropped.json`, with
-  the fact it carried, reviewed by hand (restated in the doc, or web-only with a reason), and the web names it used
-  are listed under the doc's differences as not offered. A test checks that each such component has a doc, that each
-  doc's import is an entry that exports the component, that each doc's props match the component's contract (or its
-  source), that no prop's words promise a value its React Native type rejects (an element for an icon name, a
-  ReactNode for a string), that only a component the web has says it matches or differs from it, and that each doc
-  example compiles against the package's types on every platform it is for. It checks these code names in each doc's
-  words: hooks; theme, registry, factory and parser functions; plugins; backticked calls; camelCase names; the web
-  props each contract lists, as a camelCase name, `prop.key`, `prop="…"` (also of a component the sentence names), or
-  a word right after pass, provide, supply, set or add; types with two capitals where a sentence says to import, type,
-  cast, pass or use them; types with a leading acronym; `as` casts; browser types (any name with HTML or SVG in it);
-  ARIA attributes; HTML elements in prose (div, a span item, an anchor element); names a sentence calls exported; and
-  JSX with its props. Each must be something an app can use: an export of a public entry, React or React Native; a
-  prop of a documented component's public type, or a field or string value of a prop's type; a key of an exported
-  object; or a React Native host prop or style key. It also checks each recorded sentence: every name is listed as not
-  offered, none is an internal name, and each carries its reviewed fact. The iOS Default theme's words move to
+  exports the component. A component neither `@astryxdesign/core` nor `@astryxdesign/lab` exports says "this library
+  only" and lists notes rather than differences. The ContextMenu and Breadcrumbs docs name the menu parts exported
+  there under a second name (ContextMenuItem, BreadcrumbMenuItem and their siblings) and the DropdownMenu part each is.
+  A web-doc sentence that names web code this package does not have is left out and recorded in
+  `scripts/component-docs-dropped.json`, with the fact it carried, reviewed by hand (restated in the doc, or web-only
+  with a reason), and the web names it used are listed under the doc's differences as not offered. A test checks that
+  each such component has a doc, that each doc's import is an entry that exports the component, that each doc's props
+  and defaults match the component's contract (or its source) in React Native terms, that no prop's words or default
+  promise a value its React Native type rejects, that no difference calls a prop of the component web-only, that only a
+  component core or lab exports says it matches or differs from it, and that each doc example compiles against the
+  package's types on every platform it is for. It checks these code names in each doc's words: hooks; theme, registry,
+  factory and parser functions; plugins; backticked calls; camelCase names; the web props each contract lists, as a
+  camelCase name, `prop.key`, `prop="…"` (also of a component the sentence names), or a word right after pass,
+  provide, supply, set or add; types with two capitals where a sentence says to import, type, cast, pass or use them;
+  types with a leading acronym; `as` casts; browser types (any name with HTML or SVG in it); ARIA attributes; HTML
+  elements in prose (div, a span item, an anchor element); names a sentence calls exported; and JSX with its props.
+  Each must be something an app can use: an export of a public entry, React or React Native; a prop of a documented
+  component's public type, or a field or string value of a prop's type; a key of an exported object; or a React
+  Native host prop or style key. It also checks each recorded sentence: every name is listed as not offered, none is an
+  internal name, and each carries its reviewed fact. The iOS Default theme's words move to
   `iosDefaultTheme.words.mjs`, outside the component docs.
 - `ChromeRoute` (TabBar.ForNavigation's navigator state): a nested route's `key` is optional. A nested navigator's
   partial state (a deep link's, before that navigator mounts) leaves its routes' keys out, so a tab navigator's

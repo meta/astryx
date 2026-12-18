@@ -23,7 +23,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {allowedApiNames, contractProps, contractWebOnly, exportedComponents, exportFields, typePromises, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
+import {allowedApiNames, notOfferedNames, webExports, webExportsFromSources, contractProjections, contractProps, contractWebOnly, defaultFits, nativeDefault, exportedComponents, exportFields, typePromises, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -409,6 +409,12 @@ test("no prop's words promise a value its React Native type rejects", async () =
       if (found.length) problems.push(`${file} ${prop.name} (${prop.type}): ${found.join(', ')}`);
     }
   }
+  // A purpose may not offer SVG components where no prop takes one (Icon: "Supports both direct SVG components").
+  for (const {file, doc} of await docsWithContracts()) {
+    const [purpose] = (doc.usage?.description ?? '').split('\n\nOn React Native (');
+    const takesComponent = (doc.props ?? []).some(prop => /ReactElement|ReactNode|ComponentType/.test(String(prop.type)));
+    if (!takesComponent && /\bSVG (?:icon )?components?\b/i.test(purpose)) problems.push(`${file} purpose: offers SVG components`);
+  }
   assert.deepEqual(problems, []);
   // Lines a review found, as probes.
   assert.deepEqual(typePromises('IconName', 'Semantic icon name or SVG component.'), ['SVG component']);
@@ -418,18 +424,58 @@ test("no prop's words promise a value its React Native type rejects", async () =
   assert.deepEqual(typePromises("'auto' | 'number' | 'none'", "'none' hides it, or pass any ReactNode for a custom indicator."), ['any ReactNode']);
   assert.deepEqual(typePromises('ReadonlyArray<LightboxMediaItem>', 'Pass a single object for one item.'), ['a single object']);
   assert.deepEqual(typePromises('IconName | React.ReactElement', 'Icon element rendered inside the button.'), []);
+  assert.deepEqual(typePromises('0 | 1 | 2 | 3 | 4 | 5 | 6', 'Accepts a number (0=Sunday) or a three-letter day name.'), ['three-letter', 'day name']);
+  assert.deepEqual(typePromises("'fill'", 'Width of the bubble (number = pixels, string = used as-is).'), ['number = ', 'string = ']);
+  assert.deepEqual(typePromises('string', 'When a number, formatted as N results.'), ['When a number']);
 });
 
-test('a doc says it matches or differs from a web component only where the web has that component', async () => {
-  // A component the web docs do not define (a library addition) says "this library only", and its gaps are notes.
-  const webNames = webCatalogNames();
+test('a doc says "this library only" exactly where neither core nor lab exports the component', async () => {
+  // Decided by the web packages' exports (scripts/component-docs-web-exports.json, checked against packages/core and
+  // packages/lab where they sit beside this package), not by whether a web doc exists.
+  const fromSources = webExportsFromSources();
+  if (fromSources) {
+    const snapshot = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-web-exports.json'), 'utf8'));
+    assert.deepEqual({core: snapshot.core, lab: snapshot.lab}, fromSources, 'scripts/component-docs-web-exports.json is stale');
+  }
+  const web = webExports();
   const problems = [];
   for (const {file, doc} of await docsWithContracts()) {
     const words = doc.usage?.description ?? '';
-    if (webNames.has(doc.name)) continue;
-    if (/: (?:it matches the web component|partial: the differences from the web component)|Differences from the web component:/.test(words)) problems.push(`${file}: ${doc.name} has no web component`);
+    const compares = /: (?:it matches the web component|partial: the differences from the web component)|Differences from the web component:/.test(words);
+    const alone = /: this library only\b/.test(words);
+    if (web.has(doc.name) && alone) problems.push(`${file}: core or lab exports ${doc.name}`);
+    if (!web.has(doc.name) && compares) problems.push(`${file}: neither core nor lab exports ${doc.name}`);
   }
   assert.deepEqual(problems, []);
+  // Docs a review found, as probes: core exports InputClearButton, lab exports TabBar, neither exports Image.
+  assert.ok(web.has('InputClearButton') && web.has('TabBar') && !web.has('Image'));
+});
+
+test("no doc calls a prop of its component web-only or not offered", async () => {
+  const problems = [];
+  for (const {file, doc} of await docsWithContracts()) {
+    const props = new Set((doc.props ?? []).map(prop => prop.name));
+    const named = notOfferedNames(doc.usage?.description ?? '').filter(name => props.has(name));
+    if (named.length) problems.push(`${file}: ${named.join(', ')}`);
+  }
+  assert.deepEqual(problems, []);
+  // Lines a review found, as probes.
+  assert.deepEqual(notOfferedNames('x\n\nDifferences from the web component:\n- renderTrigger is web-only (a render function returning web UI): the trigger is always the built-in button.'), ['renderTrigger']);
+  assert.deepEqual(notOfferedNames('x\n\nDifferences from the web component:\n- overflowRenderer is web-only (a render function returning web UI).'), ['overflowRenderer']);
+  assert.deepEqual(notOfferedNames('x\n\nDifferences from the web component:\n- Not offered here: `useToast`, `defineTheme()` (web only).'), ['useToast', 'defineTheme']);
+});
+
+test("every prop's default is one its React Native type takes", async () => {
+  const problems = [];
+  for (const {file, doc} of await docsWithContracts()) {
+    for (const prop of doc.props ?? []) if (prop.default !== undefined && !defaultFits(prop.type, prop.default)) problems.push(`${file} ${prop.name} (${prop.type}): default ${prop.default}`);
+  }
+  assert.deepEqual(problems, []);
+  // Defaults a review found, as probes.
+  assert.equal(defaultFits("'content' | 'fill'", "'fit-content'"), false);
+  assert.equal(defaultFits('number', "'100%'"), false);
+  assert.equal(defaultFits("'0' | '1' | '2' | '3' | '4' | 'none' | 'rounded'", '3'), false);
+  assert.equal(defaultFits("'content' | 'fill'", "'content'"), true);
 });
 
 test('the coverage list keeps components whose second letter is a capital (HStack) and leaves out constants', () => {
@@ -445,7 +491,9 @@ test("every component doc's props are its contract's (or, with no contract, its 
       if ((doc.props ?? []).length) problems.push(`${file}: no ${source}.contract.ts or exported ${source}.tsx for its props`);
       continue;
     }
-    const props = contract ? contractProps(source, contract) : sourceProps(source, sourceFile);
+    const projections = contract ? contractProjections(contract) : {};
+    // A contract's default reads in native terms (its projections), and one the type cannot take is not documented.
+    const props = (contract ? contractProps(source, contract) : sourceProps(source, sourceFile)).map(prop => ({...prop, default: nativeDefault(prop.type, prop.default, projections[prop.name])}));
     for (const line of propsDrift(doc, props)) problems.push(`${file}: ${line}`);
   }
   assert.deepEqual(problems, []);

@@ -10,7 +10,7 @@ export default {
   import: "@astryxdesign/react-native",
   group: "SizeContext",
   usage: {
-    description: "The size cascade for unsized parts in a subtree (core SizeContext's provider).\n\nOn React Native (iOS and Android): this library only: the web has no such component.",
+    description: "The size cascade for unsized parts in a subtree (core SizeContext's provider).\n\nOn React Native (iOS and Android): it matches the web component.",
   },
   props: [
     {

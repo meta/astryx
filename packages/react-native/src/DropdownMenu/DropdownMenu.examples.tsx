@@ -189,7 +189,7 @@ export const examples = defineExamples<DropdownMenuProps>({
   gaps: [
     {
       kind: 'missing',
-      text: 'renderTrigger is web-only (a render function returning web UI): the trigger is always the built-in button; MoreMenu is the icon-only form.',
+      text: 'renderTrigger returns React Native content and receives {onClick, isExpanded}: give onClick to the control’s press (core’s returns web UI). Without it the trigger is the built-in button; MoreMenu is the icon-only form.',
     },
     {
       kind: 'missing',

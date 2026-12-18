@@ -50,19 +50,17 @@ export default {
       name: "width",
       type: "number",
       description: "Width in dp; omitted fills the parent.",
-      default: "'100%'",
     },
     {
       name: "height",
       type: "number",
       description: "Height in dp.",
-      default: "'100%'",
     },
     {
       name: "radius",
       type: "'0' | '1' | '2' | '3' | '4' | 'none' | 'rounded'",
       description: "Border radius using design token scale. Use none for sharp corners, rounded for fully rounded (avatars, pills, circles). Native values: `0` is the web's `\"0\"`, `1` is the web's `\"1\"`, `2` is the web's `\"2\"`, `3` is the web's `\"3\"`, `4` is the web's `\"4\"`, `none` is the web's `\"none\"`, `rounded` is the web's `\"rounded\"`.",
-      default: "3",
+      default: "'3'",
     },
     {
       name: "index",

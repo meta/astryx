@@ -171,7 +171,7 @@ export default {
     {
       name: "emptySearchText",
       type: "string",
-      description: "Content shown when the query matched nothing. Announced as the text it renders. null counts as not given, like undefined, and falls through to the default; pass an empty string to render nothing.",
+      description: "Words shown, and announced, when the query matches nothing; an empty string shows nothing.",
       default: "'No results found'",
     },
     {

@@ -182,7 +182,7 @@ export default {
     {
       name: "weekStartsOn",
       type: "0 | 1 | 2 | 3 | 4 | 5 | 6",
-      description: "First day of week in Astryx calendar surfaces. A number (0 = Sunday to 6 = Saturday) or a three-letter day name; native pickers remain browser/OS-owned.",
+      description: "First day of week in Astryx calendar surfaces. A number from 0 (Sunday) to 6 (Saturday); the native pickers follow the platform's own first day.",
       default: "0",
     },
     {

@@ -56,7 +56,7 @@ export default {
     {
       name: "isHiddenWhenUnsupported",
       type: "boolean",
-      description: "When true, renders nothing if the browser does not support SpeechRecognition. When false, keeps the button visible but disabled.",
+      description: "When true, renders nothing where dictation is unsupported (always, here). When false, keeps the button visible but disabled.",
       default: "true",
     },
     {

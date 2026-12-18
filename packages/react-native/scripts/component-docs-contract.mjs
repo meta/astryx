@@ -717,5 +717,108 @@ export function typePromises(type, words) {
   if (stringOnly) find(/\bReactNode\b|\btemplate literal type\b|\brich content\b/gi);
   if (literalUnion) find(/\bany ReactNode\b|\bReactNode\b/gi);
   if (arrayOnly) find(/\b(?:a single object|single object)\b/gi);
+  const numberUnion = /^\d+(?: \| \d+)+$/.test(compact);
+  if (numberUnion) find(/\bthree-letter\b|\bday name\b|\ba string\b/gi);
+  if (literalUnion) find(/\b(?:number|string) = /gi);
+  if (stringOnly) find(/\b(?:when|if) (?:it is )?a number\b/gi);
   return out;
+}
+
+/**
+ * A contract's native-to-web value projections (`projections: {width: {content: 'fit-content'}}`), as
+ * `{prop: {webValue: nativeValue}}`, for reading a web default in native terms.
+ */
+export function contractProjections(file) {
+  if (!fs.existsSync(file)) return {};
+  const block = /\bprojections:\s*\{([\s\S]*?)\}\s*,\s*\n/.exec(fs.readFileSync(file, 'utf8'));
+  const out = {};
+  if (!block) return out;
+  for (const match of block[1].matchAll(/(\w+):\s*\{([^}]*)\}/g)) {
+    out[match[1]] = {};
+    for (const pair of match[2].matchAll(/['"]?(\w+)['"]?\s*:\s*['"]([^'"]*)['"]/g)) out[match[1]][pair[2]] = pair[1];
+  }
+  return out;
+}
+
+/**
+ * A default in the prop's React Native terms, or null when its type cannot take it: a web value the contract projects
+ * (`'fit-content'` → `'content'`), a bare number for a quoted member of a string union (`3` → `'3'`), and nothing for
+ * a quoted CSS value on a number prop (`'100%'`).
+ */
+export function nativeDefault(type, value, projection = {}) {
+  if (value === null || value === undefined) return null;
+  const compact = String(type).replace(/\s+/g, ' ').trim();
+  const members = compact.split(' | ').map(item => item.trim());
+  const literal = /^'[^']*'(?: \| '[^']*')*$/.test(compact);
+  const quoted = /^'([^']*)'$/.exec(String(value));
+  if (literal) {
+    if (members.includes(String(value))) return value;
+    if (quoted && projection[quoted[1]] !== undefined) return `'${projection[quoted[1]]}'`;
+    if (members.includes(`'${value}'`)) return `'${value}'`;
+    return null;
+  }
+  if (compact === 'number' && quoted) return null;
+  return value;
+}
+
+/** Whether a default is one the prop's type takes (a literal union's member, a number for a number, and so on). */
+export function defaultFits(type, value) {
+  return nativeDefault(type, value) === value;
+}
+
+/** The core and lab value exports this package's docs compare with (scripts/component-docs-web-exports.json). */
+export function webExports() {
+  const snapshot = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-web-exports.json'), 'utf8'));
+  return new Set([...snapshot.core, ...snapshot.lab]);
+}
+
+/**
+ * The capitalised value names `packages/core` and `packages/lab` export, read through the TypeScript checker from their
+ * `src/index.ts` beside this package, or null where they are not there (outside the meta/astryx repository).
+ */
+export function webExportsFromSources() {
+  const out = {};
+  for (const name of ['core', 'lab']) {
+    const file = path.join(PACKAGE_ROOT, '..', name, 'src/index.ts');
+    if (!fs.existsSync(file)) return null;
+    const program = ts.createProgram([file], {noEmit: true, skipLibCheck: true, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, types: []});
+    const checker = program.getTypeChecker();
+    const values = checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(file))).filter(symbol => {
+      const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+      return target.flags & ts.SymbolFlags.Value && /^[A-Z]/.test(symbol.name);
+    });
+    out[name] = [...new Set(values.map(symbol => symbol.name))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  }
+  return out;
+}
+
+/**
+ * The names a doc's "not offered" statements call absent: the backticked names of its "Not offered here" line, and the
+ * camelCase names a difference line says are web-only or not offered.
+ */
+export function notOfferedNames(description) {
+  const differences = description.split(/Differences from the web component:|\nNotes:/)[1] ?? '';
+  const out = new Set();
+  const line = /Not offered here: ([^\n]*)/.exec(differences)?.[1] ?? '';
+  for (const match of line.matchAll(/`([A-Za-z_$][\w$]*)/g)) out.add(match[1]);
+  for (const gap of differences.split('\n- ')) {
+    for (const {sentence} of splitSentences(gap)) {
+      const claim = /\b(?:is|are) (?:web-only|not offered)\b/.exec(sentence);
+      if (!claim) continue;
+      // The subject: the list right before the claim, after the last colon, semicolon or dash. An item attributed to
+      // core (`core’s rich ReactNode label`) names core's form, not this package's prop.
+      const subject = sentence
+        .slice(0, claim.index)
+        .replace(/\([^)]*\)/g, '')
+        .split(/[:;—]|\s-\s/)
+        .pop();
+      for (const item of subject.split(/,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+/)) {
+        const bare = item.trim().replace(/^(?:the|its)\s+/, '');
+        if (/\bcore\b/i.test(bare)) continue;
+        const name = /^`?([A-Za-z_$][\w$]*)(?:\(\))?`?(?:\s+props?)?$/.exec(bare);
+        if (name) out.add(name[1]);
+      }
+    }
+  }
+  return [...out];
 }

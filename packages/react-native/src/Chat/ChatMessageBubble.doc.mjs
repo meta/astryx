@@ -43,7 +43,7 @@ export default {
     {
       name: "width",
       type: "'fill'",
-      description: "Width of the bubble (number = pixels, string = used as-is). When set, replaces the default max(80%, 280 dp) width cap. Combine with variant=\"ghost\" to let custom content (an artifact card, attachments) span the full message column. Native values: `fill` is the web's `\"100%\"`.",
+      description: "Width of the bubble: 'fill' spans the message column. When set, replaces the default max(80%, 280 dp) width cap. Combine with variant=\"ghost\" to let custom content (an artifact card, attachments) span the full message column. Native values: `fill` is the web's `\"100%\"`.",
     },
     {
       name: "tone",

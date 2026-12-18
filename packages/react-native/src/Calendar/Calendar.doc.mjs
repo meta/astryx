@@ -126,7 +126,7 @@ export default {
     {
       name: "weekStartsOn",
       type: "0 | 1 | 2 | 3 | 4 | 5 | 6",
-      description: "First day of week. Accepts a number (0=Sunday) or a three-letter day name (e.g. \"mon\").",
+      description: "First day of week. A number from 0 (Sunday) to 6 (Saturday).",
       default: "0",
     },
     {
