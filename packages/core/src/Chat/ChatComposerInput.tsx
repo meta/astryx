@@ -626,8 +626,10 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   );
 
   // The content observer is its own ref callback, keyed on `isDisabled`: a
-  // disabled toggle releases the subscription without re-running the
-  // controlled-value sync in `editableCallbackRef` above.
+  // disabled toggle releases the subscription without touching the
+  // controlled-value sync in `editableCallbackRef` above. `useMergedRefs`
+  // re-invokes that callback with the same node and callback identity, so its
+  // `lastSyncRef` guard skips the sync.
   const contentObserverRef = useCallback(
     (editable: HTMLDivElement | null) => {
       if (editable == null || isDisabled) {

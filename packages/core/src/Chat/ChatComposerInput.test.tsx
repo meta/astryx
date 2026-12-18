@@ -3001,19 +3001,103 @@ describe('ChatComposerInput external DOM mutations without input event', () => {
     );
     try {
       const {rerender, unmount} = render(view(false));
-      expect(observe).toHaveBeenCalledTimes(1);
+      const editor = screen.getByRole('textbox');
+      const editableObservers = (): MutationObserver[] => {
+        const instances: MutationObserver[] = [];
+        observe.mock.calls.forEach((args, i) => {
+          if (args[0] === editor) {
+            instances.push(observe.mock.instances[i] as MutationObserver);
+          }
+        });
+        return instances;
+      };
+      expect(editableObservers()).toHaveLength(1);
+      const firstObserver = editableObservers()[0];
 
       rerender(view(true));
-      expect(disconnect).toHaveBeenCalledTimes(1);
+      expect(disconnect.mock.instances).toContain(firstObserver);
+      expect(editableObservers()).toHaveLength(1);
 
       rerender(view(false));
-      expect(observe).toHaveBeenCalledTimes(2);
+      expect(editableObservers()).toHaveLength(2);
+      const secondObserver = editableObservers()[1];
+      expect(secondObserver).not.toBe(firstObserver);
+      expect(disconnect.mock.instances).not.toContain(secondObserver);
 
       unmount();
-      expect(disconnect).toHaveBeenCalledTimes(2);
+      expect(disconnect.mock.instances).toContain(secondObserver);
     } finally {
       disconnect.mockRestore();
       observe.mockRestore();
     }
+  });
+
+  it('does not subscribe the content observer when mounted disabled', () => {
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+    try {
+      const {unmount} = render(
+        <ChatComposerInput isDisabled value="Draft" onChange={() => {}} />,
+      );
+      const editor = screen.getByRole('textbox');
+      expect(
+        observe.mock.calls.filter(([target]) => target === editor),
+      ).toHaveLength(0);
+      unmount();
+    } finally {
+      observe.mockRestore();
+    }
+  });
+
+  it('ignores external mutations while disabled and emits after re-enabling', async () => {
+    const onChange = vi.fn();
+    const view = (isDisabled: boolean) => (
+      <ChatComposerInput
+        isDisabled={isDisabled}
+        value="Draft"
+        onChange={onChange}
+      />
+    );
+    const {rerender} = render(view(false));
+    const editor = screen.getByRole('textbox');
+    rerender(view(true));
+    onChange.mockClear();
+
+    act(() => {
+      editor.textContent = 'Changed while disabled';
+    });
+    await flushMicrotasks();
+    expect(onChange).not.toHaveBeenCalled();
+
+    rerender(view(false));
+    act(() => {
+      editor.textContent = 'Changed while enabled';
+    });
+    await flushMicrotasks();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('Changed while enabled');
+  });
+
+  it('keeps an uncommitted draft across a disable and re-enable toggle', async () => {
+    const onChange = vi.fn();
+    const view = (isDisabled: boolean) => (
+      <ChatComposerInput
+        isDisabled={isDisabled}
+        value="Draft"
+        onChange={onChange}
+      />
+    );
+    const {rerender} = render(view(false));
+    const editor = screen.getByRole('textbox');
+
+    act(() => {
+      editor.textContent = 'Uncommitted';
+    });
+    await flushMicrotasks();
+    expect(onChange).toHaveBeenCalledWith('Uncommitted');
+
+    rerender(view(true));
+    expect(editor).toHaveTextContent('Uncommitted');
+    rerender(view(false));
+    expect(editor).toHaveTextContent('Uncommitted');
   });
 });
