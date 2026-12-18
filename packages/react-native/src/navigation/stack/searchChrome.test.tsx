@@ -15,6 +15,12 @@ import {mockNavigationHosts, mockPlatform} from '../../../platform/src/testing';
 import type {NavigationHostsMock} from '../../../platform/src/testing';
 import {themedElement} from '../../../test/render';
 import {contrastOf, TEXT_CONTRAST} from '../../theme/contrast';
+import {useAstryx} from '../../theme/useAstryx';
+import {useAstryxContextValue} from '../../theme/internal/state';
+import {lightnessStep, opaqueOver} from '../../internal/paint';
+import {splitAlpha} from '../../internal/nativeCapsule';
+import {AUTO_EDGE_BELOW} from '../../SearchField/internal/fill';
+import {chromeAppearance} from '../chrome/color';
 import {ASTRYX_THEMES} from '../../theme/generated/themes';
 import {NavigationRoot, createStack} from '../index';
 import type {StackOptions} from '../index';
@@ -117,6 +123,28 @@ function app(theme: string, mode: Mode, options: RouterStackOptions) {
   );
 }
 
+/** The theme's Astryx value and native defaults in `mode` (read through the provider, as the router reads them). */
+function themeValue(
+  name: string,
+  mode: Mode,
+): {a: Astryx; native: {textFieldFill?: 'theme' | 'system'} | undefined} {
+  let a!: Astryx;
+  let native: {textFieldFill?: 'theme' | 'system'} | undefined;
+  function Probe() {
+    a = useAstryx();
+    native = useAstryxContextValue().inputs.theme.native;
+    return null;
+  }
+  const tree = mount(themedElement(<Probe />, {theme: name as never, mode}));
+  act(() => tree.unmount());
+  return {a, native};
+}
+
+function expectedColors(name: string, mode: Mode) {
+  const {a, native} = themeValue(name, mode);
+  return searchFieldColors(a, native)!;
+}
+
 describe('iOS native chrome per theme and appearance', () => {
   for (const {name, theme} of THEMES) {
     for (const mode of ['light', 'dark'] as const) {
@@ -147,26 +175,18 @@ describe('iOS native chrome per theme and appearance', () => {
           }
           return;
         }
+        // What crosses is the theme's field colours (the fill only where it shows: the visibility suite below), processed.
+        const expected = expectedColors(name, mode);
         expect(search).toMatchObject({
-          textColor: processed(c.textPrimary!),
-          placeholderColor: processed(c.textSecondary!),
+          textColor: processed(String(expected.textColor)),
+          placeholderColor: processed(String(expected.placeholderColor)),
           tintColor: processed(c.accent!),
-          fieldColor: processed(c.backgroundMuted!),
         });
-        const placeholder = contrastOf(c.textSecondary!, c.backgroundMuted!)!;
-        const text = contrastOf(c.textPrimary!, c.backgroundMuted!)!;
-        expect([
-          name,
-          mode,
-          'placeholder',
-          placeholder >= TEXT_CONTRAST,
-        ]).toEqual([name, mode, 'placeholder', true]);
-        expect([name, mode, 'text', text >= TEXT_CONTRAST]).toEqual([
-          name,
-          mode,
-          'text',
-          true,
-        ]);
+        if (expected.fieldColor === undefined) {
+          expect(search).not.toHaveProperty('fieldColor');
+        } else {
+          expect(search.fieldColor).toBe(processed(c.backgroundMuted!));
+        }
         act(() => tree.unmount());
       });
     }
@@ -276,6 +296,11 @@ describe('nativeScreenAppearance and searchFieldColors (pure)', () => {
       tintColor: '#0000ff',
       fieldColor: '#eeeeee',
     });
+    // A muted background that is the page colour would not show: no fill is sent, UIKit's own stays.
+    const flat = astryx('#ffffff');
+    (flat.tokens.color as {backgroundMuted: string}).backgroundMuted =
+      '#ffffff';
+    expect(searchFieldColors(flat)).not.toHaveProperty('fieldColor');
     expect(
       searchFieldColors(astryx('#ffffff'), {textFieldFill: 'system'}),
     ).toBeUndefined();
@@ -283,4 +308,66 @@ describe('nativeScreenAppearance and searchFieldColors (pure)', () => {
       searchFieldColors(astryx('#ffffff'), {textFieldFill: 'theme'}),
     ).toBeDefined();
   });
+});
+
+/**
+ * UIKit's own search field fill (tertiarySystemFillColor) per interface style, as the iOS 26.5 simulator draws it on a
+ * page: #767680 at 12 % in light, 24 % in dark (measured: #e2e2e3 on #f1f1f1, #313133 on #1b1b1b, #282b2e on #101314);
+ * with Increase Contrast on, 20 % and 32 % (UIKit's published values for the setting).
+ */
+const UIKIT_FIELD_FILL = {light: '#7676801f', dark: '#7676803d'} as const;
+const UIKIT_FIELD_FILL_CONTRAST = {
+  light: '#76768033',
+  dark: '#76768052',
+} as const;
+
+describe("the native field's fill is visible on its page in every theme and appearance", () => {
+  for (const {name, theme} of THEMES) {
+    for (const mode of ['light', 'dark'] as const) {
+      if (theme.native?.textFieldFill === 'system') {
+        continue;
+      }
+      it(`${name} ${mode}: a fill with alpha, an L* step from the page at the drawn field's floor, text and placeholder at 4.5:1 on it`, () => {
+        const {a, native} = themeValue(name, mode);
+        const colors = searchFieldColors(a, native)!;
+        const page = String(a.tokens.color.backgroundBody);
+        const chrome = chromeAppearance(a);
+        // The field's fill: the one sent, else UIKit's own in the field's interface style.
+        const sent =
+          colors.fieldColor === undefined ? null : String(colors.fieldColor);
+        if (sent !== null) {
+          expect([name, mode, (splitAlpha(sent)?.alpha ?? 0) > 0]).toEqual([
+            name,
+            mode,
+            true,
+          ]);
+        }
+        const fill = opaqueOver(sent ?? UIKIT_FIELD_FILL[chrome], page)!;
+        expect([
+          name,
+          mode,
+          lightnessStep(fill, page) >= AUTO_EDGE_BELOW[chrome],
+        ]).toEqual([name, mode, true]);
+        // The ink reads on the fill in the default and the Increase Contrast setting (UIKit's fill is stronger there).
+        const fills =
+          sent === null
+            ? [fill, opaqueOver(UIKIT_FIELD_FILL_CONTRAST[chrome], page)!]
+            : [fill];
+        for (const shown of fills) {
+          for (const [what, ink] of [
+            ['placeholder', colors.placeholderColor],
+            ['text', colors.textColor],
+          ] as const) {
+            expect([
+              name,
+              mode,
+              shown,
+              what,
+              (contrastOf(ink, shown) ?? 0) >= TEXT_CONTRAST,
+            ]).toEqual([name, mode, shown, what, true]);
+          }
+        }
+      });
+    }
+  }
 });

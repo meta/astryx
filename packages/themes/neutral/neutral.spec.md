@@ -14,6 +14,7 @@ verified_by:
     scripts/check-segmented-control-label-contrast.test.mjs,
     packages/core/src/SegmentedControl/__tests__/SegmentedControlLabelContrast.a11y.chromium.spec.ts,
     packages/themes/neutral/src/neutralTheme.test.ts,
+    packages/core/src/palette/officialNeutral.test.ts,
   ]
 package: '@astryxdesign/theme-neutral'
 source_theme: packages/themes/neutral/src/neutralTheme.ts
@@ -149,9 +150,19 @@ accent, and Banner and the pale destructive Button use the portable overlay
 and neutral roles; Neutral adds no component override for any of them. Every new mapping needs exact-head theme review and
 rendered light/dark evidence; shared color alone is not enough.
 
-Neutral's selected fill, `--color-accent-muted`, is `neutral.light[85]` /
-`neutral.dark[30]` (`#d4d4d4` / `#474747`). Text on it reads at 4.5:1 or more
-in both modes. In dark mode Neutral lifts `--color-text-secondary` to
+Neutral's shared control border, `--color-border-control`, is
+`neutral.light[85]` / `neutral.dark[35]` (`#d4d4d4` / `#525252`).
+
+Neutral's `--color-accent-muted` is a translucent tint: `neutral.light[0]`
+with alpha `0e` (`#0000000e`) and `neutral.dark[100]` with alpha `0c`
+(`#ffffff0c`). It blends with the underlying surface rather than replacing it
+with an opaque gray. It draws approximately `#f1f1f1` over white and `#262626`
+over the dark page (`#1b1b1b`). These token mappings apply to Neutral, not to
+the fallback stops used when generating a color scale. Normal text on the tint
+must meet 4.5:1 against the composited background. The tint alone does not
+guarantee a visible selection or focus cue.
+
+In dark mode Neutral lifts `--color-text-secondary` to
 `neutral.dark[80]` on a selected `item` or `tree-list-item` (a checked
 CheckboxListItem row reflects `selected` on its `item` target), on a
 `citation` with `variant:number`, on a `file-input` with `mode:dropzone`,
