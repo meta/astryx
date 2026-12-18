@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -10,7 +10,7 @@ export default {
   import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
-    description: "Chat Message Bubble.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- width takes only \"fill\" (core’s \"100%\"): pixel numbers and other CSS lengths have no portable form.\n- String content renders through the library’s Markdown and inherits its gaps (syntax subset, inline links without a hit floor).\n- tone and hasTail are ahead of core (core paints both senders neutral and leaves the per-sender colour to themes; its run shape is corner radii only). The tail is a straight triangle, not the platform’s curved hook, and it reaches `space.s2` past the bubble’s edge, into the list’s inline padding. In the accent tone, Markdown links and code keep their own colours.\n\nNative additions: bubble tail.",
+    description: "The painted container of a chat message's content.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- width takes only \"fill\" (core’s \"100%\"): pixel numbers and other CSS lengths have no portable form.\n- String content renders through the library’s Markdown and inherits its gaps (syntax subset, inline links without a hit floor).\n- tone and hasTail are ahead of core (core paints both senders neutral and leaves the per-sender colour to themes; its run shape is corner radii only). The tail is a straight triangle, not the platform’s curved hook, and it reaches `space.s2` past the bubble’s edge, into the list’s inline padding. In the accent tone, Markdown links and code keep their own colours.\n\nNative additions: bubble tail.",
   },
   props: [
     {

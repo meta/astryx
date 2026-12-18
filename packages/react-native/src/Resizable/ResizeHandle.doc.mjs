@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Resizable",
   category: "Layout",
   usage: {
-    description: "Pill-grip design: fully opaque during drag; isAlwaysVisible shows the grip at rest, which touch screens need.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- resizable is a hand-reduced ResizableProps record (dp sizes, bounds, collapse, snaps and the drag callbacks); the library’s useResizable takes dp numbers only: percent sizes, shrinkOrder cascades and autoSaveId persistence are not offered\n- core’s overlay position mode is not offered (not in the documented props); the handle always sits in the flex row or column\n- there is no double-press to collapse; a collapsible region collapses by dragging below its threshold or with the screen-reader activate action",
+    description: "The separator between two panes that resizes one of them.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- resizable is a hand-reduced ResizableProps record (dp sizes, bounds, collapse, snaps and the drag callbacks); the library’s useResizable takes dp numbers only: percent sizes, shrinkOrder cascades and autoSaveId persistence are not offered\n- core’s overlay position mode is not offered (not in the documented props); the handle always sits in the flex row or column\n- there is no double-press to collapse; a collapsible region collapses by dragging below its threshold or with the screen-reader activate action",
   },
   props: [
     {

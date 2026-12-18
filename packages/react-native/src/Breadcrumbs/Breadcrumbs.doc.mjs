@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -23,7 +23,7 @@ export default {
     "steps",
   ],
   usage: {
-    description: "Breadcrumbs.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Menus on BreadcrumbItem are not offered; the BreadcrumbMenu* names exist for import parity only.\n- No nav landmark or list semantics: the trail’s name is a leading screen-reader-only element, and the current step says “current page” in its name (React Native has no aria-current).\n- A trail wider than its row folds middle steps into a “<n> more” menu (measured from onLayout); core keeps one line and has no fold. A folded step’s row shows its words, icon and link only.\n- Everything shows until the first layout; the fold was not checked on a device or under right-to-left.\n\nExported under a second name here, each the same component as the one in brackets (`astryx component <that name>` documents it): BreadcrumbMenuCheckboxItem (DropdownMenuCheckboxItem), BreadcrumbMenuDivider (DropdownMenuDivider), BreadcrumbMenuGroup (DropdownMenuGroup), BreadcrumbMenuItem (DropdownMenuItem), BreadcrumbMenuRadioGroup (DropdownMenuRadioGroup), BreadcrumbMenuRadioItem (DropdownMenuRadioItem), BreadcrumbMenuSubMenu (DropdownMenuSubMenu).",
+    description: "A trail of steps from the root to the current page.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Menus on BreadcrumbItem are not offered; the BreadcrumbMenu* names exist for import parity only.\n- No nav landmark or list semantics: the trail’s name is a leading screen-reader-only element, and the current step says “current page” in its name (React Native has no aria-current).\n- A trail wider than its row folds middle steps into a “<n> more” menu (measured from onLayout); core keeps one line and has no fold. A folded step’s row shows its words, icon and link only.\n- Everything shows until the first layout; the fold was not checked on a device or under right-to-left.\n\nExported under a second name here, each the same component as the one in brackets (`astryx component <that name>` documents it): BreadcrumbMenuCheckboxItem (DropdownMenuCheckboxItem), BreadcrumbMenuDivider (DropdownMenuDivider), BreadcrumbMenuGroup (DropdownMenuGroup), BreadcrumbMenuItem (DropdownMenuItem), BreadcrumbMenuRadioGroup (DropdownMenuRadioGroup), BreadcrumbMenuRadioItem (DropdownMenuRadioItem), BreadcrumbMenuSubMenu (DropdownMenuSubMenu).",
     bestPractices: [
       {
         guidance: true,
@@ -32,10 +32,6 @@ export default {
       {
         guidance: true,
         description: "Give each trail its own label when a page renders more than one, so a screen reader can tell the trails apart.",
-      },
-      {
-        guidance: true,
-        description: "Icon draws its chevron and arrow glyphs mirrored under right-to-left on its own.",
       },
       {
         guidance: false,

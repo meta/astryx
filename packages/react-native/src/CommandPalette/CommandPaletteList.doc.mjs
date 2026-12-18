@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "CommandPalette",
   category: "Overlay",
   usage: {
-    description: "Renders as a list of options standalone, and inside CommandPalette while selectable results exist.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- React Native has no listbox role: the container is a list named by label and its rows are buttons.\n- Inside an owner’s vertical ScrollView the rows render in flow and do not window (a nested same-orientation FlatList cannot); CommandPalette’s modal panels bound the list so it windows there.",
+    description: "The scrollable results container.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- React Native has no listbox role: the container is a list named by label and its rows are buttons.\n- Inside an owner’s vertical ScrollView the rows render in flow and do not window (a nested same-orientation FlatList cannot); CommandPalette’s modal panels bound the list so it windows there.",
   },
   props: [
     {

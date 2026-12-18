@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -22,7 +22,7 @@ export default {
     "circularprogress",
   ],
   usage: {
-    description: "Spinner.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "An indeterminate loading ring with an optional visible label.\n\nOn React Native (iOS and Android): it matches the web component.",
     bestPractices: [],
   },
   props: [

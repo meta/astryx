@@ -164,7 +164,8 @@
   for word from the web component's doc (a purpose, best-practice or prop sentence; the web doc is
   `@astryxdesign/core`'s in this repository) has a hand review for its words and the component's current source saying
   React Native does what it says, with the code line (`scripts/component-docs-web-text-reviewed.json`). Web sentences
-  not yet reviewed are omitted (a prop with no reviewed words reads as its name) and listed in
+  not yet reviewed are omitted (a prop with no reviewed words reads as its name; a purpose waiting for review reads as the component's own one-line
+  summary, and a best practice with any waiting sentence is left out whole, so none reads in part) and listed in
   `scripts/component-docs-web-text-backlog.json`; they come back in reviewed batches. Reviewed so far: Button,
   IconButton, Text, Heading, TextInput, Card, Dialog, DialogHeader, DropdownMenu, DropdownMenuItem, Table, TabList, Tab
   and Toast. It checks these code names in each doc's words: hooks; theme, registry,
@@ -175,7 +176,10 @@
   elements in prose (div, a span item, an anchor element); names a sentence calls exported; and JSX with its props.
   Each must be something an app can use: an export of a public entry, React or React Native; a prop of a documented
   component's public type, or a field or string value of a prop's type; a key of an exported object; or a React
-  Native host prop or style key. It also checks each recorded sentence: every name is listed as not offered, none is an
+  Native host prop or style key. Three other kinds of words pass too: a sentence that says a name is absent here (not
+  offered, web-only, or has no effect); a platform or product name (iOS, VoiceOver, SwiftUI); and the native API a
+  prop maps to (an Apple framework type such as a `UI…`, `NS…` or `WK…` name, and three native property names a prop
+  is passed to: showsCancelButton, allowedExternalSchemes and selectedDetentIdentifier). It also checks each recorded sentence: every name is listed as not offered, none is an
   internal name, and each carries its reviewed fact. The iOS Default theme's words move to
   `iosDefaultTheme.words.mjs`, outside the component docs.
 - `ChromeRoute` (TabBar.ForNavigation's navigator state): a nested route's `key` is optional. A nested navigator's

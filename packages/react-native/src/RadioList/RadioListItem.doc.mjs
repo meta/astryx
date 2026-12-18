@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Radio",
   category: "Form Controls",
   usage: {
-    description: "An enabled option’s touch target grows toward 44 dp through an invisible hit area.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- label is plain words: core’s rich ReactNode label (with links or buttons inside) and aria-label are web-only; put a Badge or price in endContent.\n- The row is one element, so a control inside startContent or endContent is not reached separately by VoiceOver or TalkBack (touch still reaches it).\n- Outside a RadioList an option is drawn unchosen and does nothing.",
+    description: "One option of a RadioList.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- label is plain words: core’s rich ReactNode label (with links or buttons inside) and aria-label are web-only; put a Badge or price in endContent.\n- The row is one element, so a control inside startContent or endContent is not reached separately by VoiceOver or TalkBack (touch still reaches it).\n- Outside a RadioList an option is drawn unchosen and does nothing.",
   },
   props: [
     {

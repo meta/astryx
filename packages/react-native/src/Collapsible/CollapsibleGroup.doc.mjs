@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Collapsible",
   category: "Container",
   usage: {
-    description: "Here the group always draws its own column view, also without dividers.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- value, defaultValue and onChange are lists in both modes (core’s string-or-list union has no portable form): single mode reads and reports a list of at most one value instead of a string\n- the group always draws its column View (base props land on it), also without hasDividers, where core renders no wrapper",
+    description: "Coordinates its Collapsible items as an accordion.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- value, defaultValue and onChange are lists in both modes (core’s string-or-list union has no portable form): single mode reads and reports a list of at most one value instead of a string\n- the group always draws its column View (base props land on it), also without hasDividers, where core renders no wrapper",
   },
   props: [
     {

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Layout",
   category: "Layout",
   usage: {
-    description: "Grid Span.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- columns='full' is not offered (core's number | 'full' mixes kinds); pass the Grid's column count instead.\n- A span wider than the Grid's columns is clamped to them; core's CSS grid would add implicit tracks.\n- rows reserves row tracks only with a Grid rowHeight, and later items do not flow beside a row span (no two-dimensional placement).",
+    description: "Makes one Grid item span several columns or rows.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- columns='full' is not offered (core's number | 'full' mixes kinds); pass the Grid's column count instead.\n- A span wider than the Grid's columns is clamped to them; core's CSS grid would add implicit tracks.\n- rows reserves row tracks only with a Grid rowHeight, and later items do not flow beside a row span (no two-dimensional placement).",
   },
   props: [
     {

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "CommandPalette",
   category: "Overlay",
   usage: {
-    description: "CommandPalette owns which result is highlighted and chosen; standalone items expose only their explicit visual state and press activation.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- React Native has no option role: the row is a button with the selected state (picker mode); isHighlighted is a fill only and is not announced (no aria-activedescendant).\n- Standalone items expose only their explicit visual state and pointer activation (core); the palette’s keyboard model needs a CommandPalette.",
+    description: "One option in a command palette's results.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- React Native has no option role: the row is a button with the selected state (picker mode); isHighlighted is a fill only and is not announced (no aria-activedescendant).\n- Standalone items expose only their explicit visual state and pointer activation (core); the palette’s keyboard model needs a CommandPalette.",
     bestPractices: [
       {
         guidance: true,

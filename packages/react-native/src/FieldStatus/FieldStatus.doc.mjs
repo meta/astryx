@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Field",
   category: "Form Controls",
   usage: {
-    description: "Field Status.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- A standalone FieldStatus that mounts with its message is not announced (core announces through persistent live regions; useAnnounceOnChange never speaks at mount). Inside a library field the field announces, so conditional status there is read.",
+    description: "Validation feedback under a field or a custom control.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- A standalone FieldStatus that mounts with its message is not announced (core announces through persistent live regions; useAnnounceOnChange never speaks at mount). Inside a library field the field announces, so conditional status there is read.",
     bestPractices: [],
   },
   props: [

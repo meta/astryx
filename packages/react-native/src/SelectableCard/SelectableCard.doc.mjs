@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -19,7 +19,7 @@ export default {
     "selection",
   ],
   usage: {
-    description: "Selectable Card.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- press feedback follows core’s touch press model for cards (useRowPressFeedback: 150 ms onset, a flash for a quick tap, a fade over motion.medium; Android ripple); in light mode `color.overlayPressed` reads lighter than UIKit’s list highlight, and the feel is unverified on a device\n- a screen reader reads the card as one checkbox named by label; press controls nested inside are not separate screen-reader elements\n- disabled content is not dimmed (no opacity): only children that inherit the owner colour draw in the disabled ink\n- a selection ring colour for a theme-added variant (core --selectable-card-ring-color) is not offered: variants are a closed set\n- padding defaults to spacing step 4 under every theme (no theme card-padding token); width, height and maxWidth are web-only",
+    description: "A card that toggles between selected and unselected.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- press feedback follows core’s touch press model for cards (useRowPressFeedback: 150 ms onset, a flash for a quick tap, a fade over motion.medium; Android ripple); in light mode `color.overlayPressed` reads lighter than UIKit’s list highlight, and the feel is unverified on a device\n- a screen reader reads the card as one checkbox named by label; press controls nested inside are not separate screen-reader elements\n- disabled content is not dimmed (no opacity): only children that inherit the owner colour draw in the disabled ink\n- a selection ring colour for a theme-added variant (core --selectable-card-ring-color) is not offered: variants are a closed set\n- padding defaults to spacing step 4 under every theme (no theme card-padding token); width, height and maxWidth are web-only",
     bestPractices: [
       {
         guidance: true,

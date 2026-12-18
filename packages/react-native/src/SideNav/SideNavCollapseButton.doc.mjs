@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Navigation",
   category: "Navigation",
   usage: {
-    description: "Side Nav Collapse Button.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The icon-only and labelled forms (the library’s IconButton and Button) carry no expanded state; their name says which way they go.\n- handleRef is web-only (deprecated; pass collapsible).",
+    description: "The toggle that collapses a SideNav to an icon rail and back.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The icon-only and labelled forms (the library’s IconButton and Button) carry no expanded state; their name says which way they go.\n- handleRef is web-only (deprecated; pass collapsible).",
   },
   props: [
     {

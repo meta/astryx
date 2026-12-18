@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Layout",
   category: "Layout",
   usage: {
-    description: "Layout Panel.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- resizable takes useResizable (dp sizes, or percent() of a measured containerSize); core’s percentage minSize/maxSize, shrinkOrder and autoSaveId are not offered (ResizeHandle’s gaps).\n- role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name.",
+    description: "A side panel of a Layout: navigation, settings, inspector.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- resizable takes useResizable (dp sizes, or percent() of a measured containerSize); core’s percentage minSize/maxSize, shrinkOrder and autoSaveId are not offered (ResizeHandle’s gaps).\n- role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name.",
   },
   props: [
     {

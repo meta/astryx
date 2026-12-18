@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -24,7 +24,7 @@ export default {
     "scrollview",
   ],
   usage: {
-    description: "Scrolling applies only to a requested axis whose content actually overflows.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- overscroll='contain' behaves like 'allow': iOS scroll views never hand a drag to an ancestor at their edge, and on Android React Native exposes no switch that stops the hand-off without stopping the inner scroll.\n- stickyContainment has no effect: the library has no Sticky positioning yet (React Native's stickyHeaderIndices belongs to the scroll view's direct children).\n- role (group/region) is web-only and React Native has no landmark: while the content overflows, label is read as a leading screen-reader-only text, not as the name of a focusable viewport; the viewport is not added to a keyboard focus order.\n- Not offered here: `useScrollableArea` (web only).",
+    description: "A native scroll viewport on one or both logical axes.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- overscroll='contain' behaves like 'allow': iOS scroll views never hand a drag to an ancestor at their edge, and on Android React Native exposes no switch that stops the hand-off without stopping the inner scroll.\n- stickyContainment has no effect: the library has no Sticky positioning yet (React Native's stickyHeaderIndices belongs to the scroll view's direct children).\n- role (group/region) is web-only and React Native has no landmark: while the content overflows, label is read as a leading screen-reader-only text, not as the name of a focusable viewport; the viewport is not added to a keyboard focus order.\n- Not offered here: `useScrollableArea` (web only).",
     bestPractices: [
       {
         guidance: true,

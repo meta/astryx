@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -20,7 +20,7 @@ export default {
     "pagecontrol",
   ],
   usage: {
-    description: "Pagination.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- changeAction is web-only (it returns a promise): no built-in pending state while an async page load runs\n- the region name is leading words, not a navigation landmark\n- Not offered here: `getPageHref()` (web only).",
+    description: "Previous/next controls with page numbers, a range, a page count, dots or a page box.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- changeAction is web-only (it returns a promise): no built-in pending state while an async page load runs\n- the region name is leading words, not a navigation landmark\n- Not offered here: `getPageHref()` (web only).",
     bestPractices: [
       {
         guidance: true,

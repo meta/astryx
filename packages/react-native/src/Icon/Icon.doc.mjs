@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -55,7 +55,7 @@ export default {
     "camera",
   ],
   usage: {
-    description: "Takes semantic icon names that adapt to the active theme.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- color='tertiary' draws color.iconSecondary: the resolved themes define no tertiary icon token\n- Under the core default theme the built-in names draw Neutral's Lucide masks, an approximation of core's own minimal heroicons-style SVG fallbacks, which have no raster here\n- Under a theme with no icon set at all (a custom theme the library has no masks for) a built-in name draws an empty frame of the icon size, not the development error core’s spec asks for: platform symbols (SF Symbols, Material Symbols) are not built in\n- Not offered here: `defineTheme()`, `getIcon()`, `getIconRegistry()`, `registerIcons()`, `useIcon` (web only).",
+    description: "A theme glyph by shared name.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- color='tertiary' draws color.iconSecondary: the resolved themes define no tertiary icon token\n- Under the core default theme the built-in names draw Neutral's Lucide masks, an approximation of core's own minimal heroicons-style SVG fallbacks, which have no raster here\n- Under a theme with no icon set at all (a custom theme the library has no masks for) a built-in name draws an empty frame of the icon size, not the development error core’s spec asks for: platform symbols (SF Symbols, Material Symbols) are not built in\n- Not offered here: `defineTheme()`, `getIcon()`, `getIconRegistry()`, `registerIcons()`, `useIcon` (web only).",
     bestPractices: [
       {
         guidance: true,

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Navigation",
   category: "Navigation",
   usage: {
-    description: "Navigation item that displays a full-width mega menu panel on a press.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Compact form on a phone: a window narrower than 768 dp or shorter than 500 dp opens a bottom sheet with the items in one column and the featured content below (core’s mobile drawer layout); the full-width hover panel is drawn only on wider windows.\n- Opens on a press: touch screens send no hover. Hover opening (delay / hideDelay) follows React Native pointer events and was not observed on a device.\n- The wide panel spans the TopNav bar only inside a LayerProvider (measured when it opens, not re-measured on scroll or rotation); without one it opens below the trigger in one column.\n- No controlled open prop (core has none): the doc site cannot show the panel open without a press, so there is no open state.\n- No initial screen-reader focus is moved into the panel (focus returns to the trigger on close); no arrow-key navigation between items.",
+    description: "A bar item that opens a wide panel of items and featured content.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Compact form on a phone: a window narrower than 768 dp or shorter than 500 dp opens a bottom sheet with the items in one column and the featured content below (core’s mobile drawer layout); the full-width hover panel is drawn only on wider windows.\n- Opens on a press: touch screens send no hover. Hover opening (delay / hideDelay) follows React Native pointer events and was not observed on a device.\n- The wide panel spans the TopNav bar only inside a LayerProvider (measured when it opens, not re-measured on scroll or rotation); without one it opens below the trigger in one column.\n- No controlled open prop (core has none): the doc site cannot show the panel open without a press, so there is no open state.\n- No initial screen-reader focus is moved into the panel (focus returns to the trigger on close); no arrow-key navigation between items.",
   },
   props: [
     {

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Typeahead",
   category: "Form Controls",
   usage: {
-    description: "Composable combobox engine providing a bare input, search, and a styled result dropdown.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Items are SearchableItem records ({id, label, auxiliaryData?}); core’s generic item type T has no portable form.\n- renderItem is web-only (a render function returning web UI): rows show the item label and auxiliaryData.description.\n- anchorRef is web-only: the panel always anchors to the input.\n- No arrow-key highlight or Enter-to-pick (core’s hardware-keyboard model).\n- The input’s name comes only from ariaLabelledBy, which React Native applies on Android; iOS reads the placeholder.\n- Without a LayerProvider the panel is drawn in place under the input and closes only on a pick or Android back.",
+    description: "The bare search input and results panel Typeahead composes.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Items are SearchableItem records ({id, label, auxiliaryData?}); core’s generic item type T has no portable form.\n- renderItem is web-only (a render function returning web UI): rows show the item label and auxiliaryData.description.\n- anchorRef is web-only: the panel always anchors to the input.\n- No arrow-key highlight or Enter-to-pick (core’s hardware-keyboard model).\n- The input’s name comes only from ariaLabelledBy, which React Native applies on Android; iOS reads the placeholder.\n- Without a LayerProvider the panel is drawn in place under the input and closes only on a pick or Android back.",
     bestPractices: [
       {
         guidance: true,
@@ -20,10 +20,6 @@ export default {
       {
         guidance: true,
         description: "The dropdown positions against the input itself: core’s anchorRef, which points it at a custom wrapper, is not offered here.",
-      },
-      {
-        guidance: false,
-        description: "Treat a dismissal (Android back and the VoiceOver escape gesture) as cancellation of pending source work.",
       },
     ],
   },

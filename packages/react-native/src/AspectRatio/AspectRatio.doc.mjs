@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -22,15 +22,11 @@ export default {
     "crop",
   ],
   usage: {
-    description: "Aspect Ratio.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- fit='cover'/'contain' give each child the whole box but cannot crop or letterbox it: React Native has no object-fit and a parent cannot size or restyle its child without cloning, so the child must fill the slot itself (an Image with flex 1 and its own resizeMode).\n- Not offered here: `xstyle` (web only).",
+    description: "Keeps a width-to-height ratio for media and other fixed-proportion content.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- fit='cover'/'contain' give each child the whole box but cannot crop or letterbox it: React Native has no object-fit and a parent cannot size or restyle its child without cloning, so the child must fill the slot itself (an Image with flex 1 and its own resizeMode).\n- Not offered here: `xstyle` (web only).",
     bestPractices: [
       {
         guidance: true,
         description: "For a breakpoint-dependent ratio, pass a different ratio as the window width changes.",
-      },
-      {
-        guidance: false,
-        description: "Place it in a parent that shrinks to fit its content, such as a row item with no width of its own.",
       },
     ],
   },

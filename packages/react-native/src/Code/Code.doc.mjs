@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -15,7 +15,7 @@ export default {
     "monospace",
   ],
   usage: {
-    description: "Code.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Inside a caller's React Native Text the code becomes a span of that text: its fill is drawn, but its padding and rounded corners are not (nested RN text has no box). The library's Text takes words only, so library examples set Code beside Text in a wrapping row.",
+    description: "A short inline code reference.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Inside a caller's React Native Text the code becomes a span of that text: its fill is drawn, but its padding and rounded corners are not (nested RN text has no box). The library's Text takes words only, so library examples set Code beside Text in a wrapping row.",
     bestPractices: [],
   },
   props: [

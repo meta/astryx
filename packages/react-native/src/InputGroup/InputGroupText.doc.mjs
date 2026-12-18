@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,13 +11,8 @@ export default {
   group: "Field",
   category: "Form Controls",
   usage: {
-    description: "Input Group Text.\n\nOn React Native (iOS and Android): it matches the web component.",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Plain text keeps its character order under right-to-left, so “https://” and “.com” read as written.",
-      },
-    ],
+    description: "A static prefix or suffix inside an InputGroup (\"$\", \"kg\", \"https://\").\n\nOn React Native (iOS and Android): it matches the web component.",
+    bestPractices: [],
   },
   props: [
     {

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -20,7 +20,7 @@ export default {
     "tristate",
   ],
   usage: {
-    description: "Checkbox Input.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- disabledMessage shows on a long press of the row and is the accessibility hint; core shows it on hover and keyboard focus.\n- isReadOnly blocks presses and keeps full colour, but React Native has no read-only accessibility state, so screen readers are not told the box is read-only.\n- The row's press feedback is the platform's own (iOS overlay, Android ripple) over the whole row; core's indicator-only press image (`--_indicator-press-image`) is not drawn.\n- Disabled is drawn with token colours (the library’s CheckboxIndicator), not core’s 50 % opacity.",
+    description: "One checkbox that turns a value on or off, with an indeterminate state.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- disabledMessage shows on a long press of the row and is the accessibility hint; core shows it on hover and keyboard focus.\n- isReadOnly blocks presses and keeps full colour, but React Native has no read-only accessibility state, so screen readers are not told the box is read-only.\n- The row's press feedback is the platform's own (iOS overlay, Android ripple) over the whole row; core's indicator-only press image (`--_indicator-press-image`) is not drawn.\n- Disabled is drawn with token colours (the library’s CheckboxIndicator), not core’s 50 % opacity.",
     bestPractices: [],
   },
   props: [

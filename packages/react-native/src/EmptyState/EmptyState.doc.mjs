@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -20,7 +20,7 @@ export default {
     "blankslate",
   ],
   usage: {
-    description: "Empty State.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- headingLevel is not conveyed to screen readers: React Native 0.88 has no heading-level property, so the title is a header element of no level (as Heading's gap).",
+    description: "A placeholder for a content area with no data.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- headingLevel is not conveyed to screen readers: React Native 0.88 has no heading-level property, so the title is a header element of no level (as Heading's gap).",
     bestPractices: [],
   },
   props: [

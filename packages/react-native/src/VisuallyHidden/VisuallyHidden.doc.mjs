@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -20,7 +20,7 @@ export default {
     "assistive technology",
   ],
   usage: {
-    description: "Use for accessible names beside icon-only controls and supplementary screen-reader context (it is not a live region here: announcements go through useAnnounce).\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Inside a parent Text it is a span of that Text: read with the parent’s words rather than as its own element, and laid out at its words’ width (painted transparent), not with zero layout. Place it beside Text, not inside it.\n- Not offered here: `xstyle` (web only).",
+    description: "Words for screen readers that take no space and paint nothing.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Inside a parent Text it is a span of that Text: read with the parent’s words rather than as its own element, and laid out at its words’ width (painted transparent), not with zero layout. Place it beside Text, not inside it.\n- Not offered here: `xstyle` (web only).",
     bestPractices: [
       {
         guidance: true,

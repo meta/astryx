@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Typeahead",
   category: "Form Controls",
   usage: {
-    description: "Typeahead Item.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core places TypeaheadItem through renderItem, which is web-only here (a render function returning web UI); typeahead result rows draw the same Item from the item’s label and auxiliaryData.description, so this part is placed directly.\n- item is a SearchableItem ({id, label, auxiliaryData?}); core’s generic item type has no portable form.",
+    description: "The default content of one typeahead result: icon or avatar, label, description.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core places TypeaheadItem through renderItem, which is web-only here (a render function returning web UI); typeahead result rows draw the same Item from the item’s label and auxiliaryData.description, so this part is placed directly.\n- item is a SearchableItem ({id, label, auxiliaryData?}); core’s generic item type has no portable form.",
   },
   props: [
     {

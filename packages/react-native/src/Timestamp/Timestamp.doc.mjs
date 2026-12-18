@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -21,7 +21,7 @@ export default {
     "relativetime",
   ],
   usage: {
-    description: "Timestamp.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Card copy buttons only with a clipboard engine: React Native core has no clipboard API and the library adds no dependency, so copyable rows show a copy button only under an AstryxCapabilitiesProvider whose clipboard engine is available; otherwise a row with isCopyable is read-only. On touch a still tap on the time opens the card (core opens it on hover and focus); not device-checked.\n- Relative formats need Intl.RelativeTimeFormat; on an engine without it (not measured on the app’s Hermes build) relative and auto show date_time instead.\n- Not offered here: `calendar` (web only).",
+    description: "A date or time as human-readable words.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Card copy buttons only with a clipboard engine: React Native core has no clipboard API and the library adds no dependency, so copyable rows show a copy button only under an AstryxCapabilitiesProvider whose clipboard engine is available; otherwise a row with isCopyable is read-only. On touch a still tap on the time opens the card (core opens it on hover and focus); not device-checked.\n- Relative formats need Intl.RelativeTimeFormat; on an engine without it (not measured on the app’s Hermes build) relative and auto show date_time instead.\n- Not offered here: `calendar` (web only).",
     bestPractices: [
       {
         guidance: true,

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Table",
   category: "Table & List",
   usage: {
-    description: "Pass useTableSelectionState's selectionConfig to the Table's `selection` and its selectionState to TableSelectionToolbar (core’s useTableSelection is web-only).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- renderSelectionLabel is web-only (a render function): the count words come from the strings catalog’s selectedCount template\n- core’s useTableSelection plugin is web-only: the Table takes useTableSelectionState’s selectionConfig in its `selection` prop instead",
+    description: "The bulk-action bar shown while table rows are selected.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- renderSelectionLabel is web-only (a render function): the count words come from the strings catalog’s selectedCount template\n- core’s useTableSelection plugin is web-only: the Table takes useTableSelectionState’s selectionConfig in its `selection` prop instead",
     bestPractices: [
       {
         guidance: true,

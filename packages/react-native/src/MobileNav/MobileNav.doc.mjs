@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -23,7 +23,7 @@ export default {
     "toggle",
   ],
   usage: {
-    description: "Mobile Nav.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- width is not offered: the presenting Drawer sizes the panel by its own rule (400 dp budget, the window less 56 dp below 640 dp) and takes no width; core’s 320 px default and 85vw cap are not applied.\n- side=\"auto\" opens from the window half where MobileNavToggle was last pressed (start when no press is known); another trigger’s position is not read.\n- Children are any navigation content; SideNav parts are not shown here.\n- Drawer’s gaps apply: the library moves no screen-reader focus into the panel (the system Modal does; not measured).",
+    description: "The slide-out navigation drawer for narrow windows.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- width is not offered: the presenting Drawer sizes the panel by its own rule (400 dp budget, the window less 56 dp below 640 dp) and takes no width; core’s 320 px default and 85vw cap are not applied.\n- side=\"auto\" opens from the window half where MobileNavToggle was last pressed (start when no press is known); another trigger’s position is not read.\n- Children are any navigation content; SideNav parts are not shown here.\n- Drawer’s gaps apply: the library moves no screen-reader focus into the panel (the system Modal does; not measured).",
     bestPractices: [],
   },
   props: [

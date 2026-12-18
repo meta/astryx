@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "CommandPalette",
   category: "Overlay",
   usage: {
-    description: "Command Palette Group.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- The group is not named by its heading (React Native has no aria-labelledby): the heading is a header element read before the items.",
+    description: "A run of palette items under a visible heading.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- The group is not named by its heading (React Native has no aria-labelledby): the heading is a header element read before the items.",
   },
   props: [
     {

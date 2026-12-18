@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -21,13 +21,8 @@ export default {
     "control-bar",
   ],
   usage: {
-    description: "Toolbar.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No roving focus or arrow-key movement between members (core’s keyboard model); orientation is web-only. Touch and screen-reader order follow the layout.\n- The name is a leading VisuallyHidden element; it is not also set as the Android pane title.",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Use Toolbar as a card header when the header has interactive actions like filter or add; it gives you slot layout and size cascading.",
-      },
-    ],
+    description: "A row of separately usable controls in start, center and end slots.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No roving focus or arrow-key movement between members (core’s keyboard model); orientation is web-only. Touch and screen-reader order follow the layout.\n- The name is a leading VisuallyHidden element; it is not also set as the Android pane title.",
+    bestPractices: [],
   },
   props: [
     {

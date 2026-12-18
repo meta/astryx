@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -19,7 +19,7 @@ export default {
     "popover",
   ],
   usage: {
-    description: "NavHeadingMenu is the menu container; NavHeadingMenuItem renders individual selectable items.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No arrow-key, Home/End or first-character typeahead navigation, and no press-drag-release across rows: there is no hardware-keyboard focus model here, and touch rows act on release.\n- minWidth takes dp only: core’s CSS-length arm (a string) is not offered (type override).\n- Rows use the library’s menu row metrics per size (element-height rows, block padding s0_5/s1/s1_5), not core’s item padding (s1/s2/s3).",
+    description: "The menu a nav heading presents.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No arrow-key, Home/End or first-character typeahead navigation, and no press-drag-release across rows: there is no hardware-keyboard focus model here, and touch rows act on release.\n- minWidth takes dp only: core’s CSS-length arm (a string) is not offered (type override).\n- Rows use the library’s menu row metrics per size (element-height rows, block padding s0_5/s1/s1_5), not core’s item padding (s1/s2/s3).",
   },
   props: [
     {

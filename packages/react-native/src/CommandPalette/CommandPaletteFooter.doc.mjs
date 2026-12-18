@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "CommandPalette",
   category: "Overlay",
   usage: {
-    description: "Command Palette Footer.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The default key hints (arrows, Enter, Escape) are drawn only when React Native reports a hardware keyboard; React Native 0.88 core reports none, so a footer without children draws nothing on a device.",
+    description: "The palette's footer: default keyboard guidance or the caller's content.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The default key hints (arrows, Enter, Escape) are drawn only when React Native reports a hardware keyboard; React Native 0.88 core reports none, so a footer without children draws nothing on a device.",
   },
   props: [
     {

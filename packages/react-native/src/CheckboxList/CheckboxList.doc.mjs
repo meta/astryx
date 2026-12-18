@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -19,7 +19,7 @@ export default {
     "checklist",
   ],
   usage: {
-    description: "Checkbox List.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- changeAction (optimistic async change with a pending spinner on the toggled item) is web-only: it returns a promise; set isLoading on the item while your own change is pending.\n- disabledMessage shows on a long press of an item and is each item’s accessibility hint; core shows it on hover and keyboard focus.\n- isReadOnly blocks presses and keeps full colour, but React Native has no read-only accessibility state to tell screen readers.\n- The group has no group role: React Native 0.88 has none for a checkbox group, so the label and description are read as text before the items.",
+    description: "A labelled group of checkboxes whose checked items form a list of values.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- changeAction (optimistic async change with a pending spinner on the toggled item) is web-only: it returns a promise; set isLoading on the item while your own change is pending.\n- disabledMessage shows on a long press of an item and is each item’s accessibility hint; core shows it on hover and keyboard focus.\n- isReadOnly blocks presses and keeps full colour, but React Native has no read-only accessibility state to tell screen readers.\n- The group has no group role: React Native 0.88 has none for a checkbox group, so the label and description are read as text before the items.",
     bestPractices: [
       {
         guidance: false,

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -10,7 +10,7 @@ export default {
   import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
-    description: "Chat Layout.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No frosted-glass dock: React Native core has no blur view, so the dock is an opaque body-colour surface.\n- scrollRef is web-only: the ChatMessageList FlatList is always the scroll container (core can delegate scrolling to a parent or the document).\n- The dock follows the keyboard by its overlap from RN Keyboard events, without matching the keyboard’s animation curve.\n\nNative additions: keyboard dock.",
+    description: "The shell of a full chat screen: message area, docked composer, scroll-to-latest.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No frosted-glass dock: React Native core has no blur view, so the dock is an opaque body-colour surface.\n- scrollRef is web-only: the ChatMessageList FlatList is always the scroll container (core can delegate scrolling to a parent or the document).\n- The dock follows the keyboard by its overlap from RN Keyboard events, without matching the keyboard’s animation curve.\n\nNative additions: keyboard dock.",
     bestPractices: [
       {
         guidance: true,
@@ -19,10 +19,6 @@ export default {
       {
         guidance: true,
         description: "Give a full-screen ChatLayout the screen's full height (fillsScreen when it sits in a scrolling page), so the composer docks at the bottom of the screen.",
-      },
-      {
-        guidance: true,
-        description: "To give a reply one right edge, let its Markdown fill the message column.",
       },
     ],
   },

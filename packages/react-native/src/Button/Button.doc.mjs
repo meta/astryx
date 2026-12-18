@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -40,10 +40,6 @@ export default {
       },
       {
         guidance: true,
-        description: "Always provide a label for icon-only buttons so screen readers can announce what the button does.",
-      },
-      {
-        guidance: true,
         description: "For a dedicated icon-only button, use IconButton. It is a separate component.",
       },
       {
@@ -57,10 +53,6 @@ export default {
       {
         guidance: false,
         description: "Use a button for navigation. If it only takes the user to another page, use a link instead. Buttons are for actions like saving, deleting, or submitting.",
-      },
-      {
-        guidance: false,
-        description: "On the web, core paints a touch press on a layer behind Button's content, so styles given to that layer merge into the press while it shows.",
       },
     ],
   },

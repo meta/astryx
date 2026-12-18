@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -26,7 +26,7 @@ export default {
     "cmdk",
   ],
   usage: {
-    description: "Command Palette.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Items are SearchableItem records ({id, label, auxiliaryData?}); core’s generic item type T has no portable form.\n- renderItem is web-only (a render function): result rows show the label and auxiliaryData.description.\n- width and maxHeight are web-only (number | string unions): the dialog is capped at core’s defaults (640 × 480 dp) and 75 % of the window; the phone sheet is 92 % of the window.\n- No arrow-key highlight or hardware Escape: React Native 0.88 core reports neither from a TextInput. The first result is highlighted, Enter (submit) selects it and a hovering pointer moves the highlight; Android back, the VoiceOver escape gesture, a scrim tap or a swipe down on the sheet handle close the palette.\n- React Native has no listbox, option or aria-activedescendant: results are a list of buttons (selected in picker mode) and the highlight is not announced.\n- Screen-reader focus is left to the system Modal and the query field’s autofocus, and is not returned to an opener (the palette holds no trigger ref); not measured.\n- The sheet and dialog rise above the on-screen keyboard from React Native Keyboard events; whether an Android Modal window also resizes is not measured.",
+    description: "A searchable launcher for commands, navigation and actions.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Items are SearchableItem records ({id, label, auxiliaryData?}); core’s generic item type T has no portable form.\n- renderItem is web-only (a render function): result rows show the label and auxiliaryData.description.\n- width and maxHeight are web-only (number | string unions): the dialog is capped at core’s defaults (640 × 480 dp) and 75 % of the window; the phone sheet is 92 % of the window.\n- No arrow-key highlight or hardware Escape: React Native 0.88 core reports neither from a TextInput. The first result is highlighted, Enter (submit) selects it and a hovering pointer moves the highlight; Android back, the VoiceOver escape gesture, a scrim tap or a swipe down on the sheet handle close the palette.\n- React Native has no listbox, option or aria-activedescendant: results are a list of buttons (selected in picker mode) and the highlight is not announced.\n- Screen-reader focus is left to the system Modal and the query field’s autofocus, and is not returned to an opener (the palette holds no trigger ref); not measured.\n- The sheet and dialog rise above the on-screen keyboard from React Native Keyboard events; whether an Android Modal window also resizes is not measured.",
     bestPractices: [
       {
         guidance: true,

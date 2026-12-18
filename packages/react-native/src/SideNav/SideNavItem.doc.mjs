@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Navigation",
   category: "Navigation",
   usage: {
-    description: "Side Nav Item.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- collapsible takes only the config object: `{}` stands for core’s `true` (the boolean arm is not portable).\n- as is web-only (LinkProvider’s opener handles href).\n- The selected item reads as selected, not as the current page (React Native has no aria-current).\n- In a collapsed rail an item with no icon shows its label’s first letter; nested items open in a Popover (a bottom sheet on a compact screen), and a mouse hover does not open it.",
+    description: "One destination in a SideNav, optionally holding nested items.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- collapsible takes only the config object: `{}` stands for core’s `true` (the boolean arm is not portable).\n- as is web-only (LinkProvider’s opener handles href).\n- The selected item reads as selected, not as the current page (React Native has no aria-current).\n- In a collapsed rail an item with no icon shows its label’s first letter; nested items open in a Popover (a bottom sheet on a compact screen), and a mouse hover does not open it.",
   },
   props: [
     {

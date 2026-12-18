@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -21,7 +21,7 @@ export default {
     "language",
   ],
   usage: {
-    description: "Internationalization Provider.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Only the en-US catalog ships; other locales read en-US unless the app passes messages\n- messages and overrides are keyed by the library's Strings members, not core's message ids\n- Not offered here: `ProviderMessagesByLocale`, `RuntimeCatalog` (web only).",
+    description: "Active locale, string catalogs and direction.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Only the en-US catalog ships; other locales read en-US unless the app passes messages\n- messages and overrides are keyed by the library's Strings members, not core's message ids\n- Not offered here: `ProviderMessagesByLocale`, `RuntimeCatalog` (web only).",
     bestPractices: [
       {
         guidance: true,
@@ -30,10 +30,6 @@ export default {
       {
         guidance: true,
         description: "The provider does not change the app’s layout direction: on the web, core reads direction from the document’s `dir` attribute, which the app sets itself. Use `getLocaleDirection(locale)` to derive the direction for the provider.",
-      },
-      {
-        guidance: true,
-        description: "A locale never selects the calendar: dates show in the Gregorian calendar (core’s `calendar` is not offered here).",
       },
     ],
   },

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "DropdownMenu",
   category: "Action",
   usage: {
-    description: "By default (presentation 'adaptive') the row drills in, because a menu here is opened by touch: its rows replace the menu's rows in the same box, led by a Back row named \"Back to <parent>\" that takes focus and returns to the row. With presentation 'flyout' it opens beside the row at the inline end, flipping to stay on screen; opening focuses its first item, and closing returns focus to the row.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- menuWidth is web-only (a number or CSS-length union): a flyout is at least 160 dp wide and grows with its rows.\n- presentation=\"adaptive\" always drills in: a React Native menu is opened by touch, and a mouse or trackpad pointer is not told apart.\n- presentation=\"flyout\" flies out only from an anchored menu inside a LayerProvider; inside a bottom sheet (as core) or without a LayerProvider it drills in. A flyout is not re-placed when an ancestor scrolls.\n- menuDataTestId is web-only: the sub-menu’s own role=\"menu\" view takes `<id>-menu` from the base id instead.\n- Not offered here: `aria-haspopup` (web only).",
+    description: "A menu row that reveals its own rows.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- menuWidth is web-only (a number or CSS-length union): a flyout is at least 160 dp wide and grows with its rows.\n- presentation=\"adaptive\" always drills in: a React Native menu is opened by touch, and a mouse or trackpad pointer is not told apart.\n- presentation=\"flyout\" flies out only from an anchored menu inside a LayerProvider; inside a bottom sheet (as core) or without a LayerProvider it drills in. A flyout is not re-placed when an ancestor scrolls.\n- menuDataTestId is web-only: the sub-menu’s own role=\"menu\" view takes `<id>-menu` from the base id instead.\n- Not offered here: `aria-haspopup` (web only).",
   },
   props: [
     {

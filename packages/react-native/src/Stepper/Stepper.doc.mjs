@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -21,7 +21,7 @@ export default {
     "onboarding",
   ],
   usage: {
-    description: "Stepper.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- advancing one step does not grow the track fill along the covered span: every change applies at once\n- the list is not an ordered list to VoiceOver (React Native has no list semantics on iOS); each step speaks its position, and the list name is leading words\n- the step-connector gap (core --step-connector-gap) is not offered: theme component variables are phase 2",
+    description: "Progress through an ordered sequence of steps.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- advancing one step does not grow the track fill along the covered span: every change applies at once\n- the list is not an ordered list to VoiceOver (React Native has no list semantics on iOS); each step speaks its position, and the list name is leading words\n- the step-connector gap (core --step-connector-gap) is not offered: theme component variables are phase 2",
     bestPractices: [],
   },
   props: [

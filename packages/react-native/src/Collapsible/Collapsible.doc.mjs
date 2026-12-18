@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -22,7 +22,7 @@ export default {
     "expand",
   ],
   usage: {
-    description: "Collapsible.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- animatedLayout is web-only (no portable type): the content after a Collapsible moves with the next layout pass (LayoutAnimation), not on a shared motion role up to a container\n- Not offered here: `useCollapsible` (web only).",
+    description: "A trigger row that shows and hides its content.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- animatedLayout is web-only (no portable type): the content after a Collapsible moves with the next layout pass (LayoutAnimation), not on a shared motion role up to a container\n- Not offered here: `useCollapsible` (web only).",
     bestPractices: [
       {
         guidance: true,

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Tabs",
   category: "Navigation",
   usage: {
-    description: "Tab Menu.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- TabMenuOption carries value and label only (the fields core’s doc shows).\n- The label heading is the menu’s name and the bottom sheet’s title; the anchored menu draws no visible heading divider.\n- No controlled open prop (core has none): the doc site cannot show it open without a press, so there is no open state.\n- The menu is DropdownMenu’s and shares its gaps (press-drag-release, keyboard navigation, light dismiss needs a LayerProvider).",
+    description: "A tab that opens a menu of further tab options.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- TabMenuOption carries value and label only (the fields core’s doc shows).\n- The label heading is the menu’s name and the bottom sheet’s title; the anchored menu draws no visible heading divider.\n- No controlled open prop (core has none): the doc site cannot show it open without a press, so there is no open state.\n- The menu is DropdownMenu’s and shares its gaps (press-drag-release, keyboard navigation, light dismiss needs a LayerProvider).",
   },
   props: [
     {

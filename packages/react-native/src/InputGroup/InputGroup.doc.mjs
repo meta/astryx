@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -20,7 +20,7 @@ export default {
     "input",
   ],
   usage: {
-    description: "Input Group.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- TextInput, NumberInput, TimeInput, DateInput, DateRangeInput, Typeahead, Selector, MultiSelector and ComplexSelector join the group. The selectors and DateRangeInput report focus while their picker is open (their trigger takes no keyboard focus of its own), so the ring follows the open picker, not a keyboard focus on the trigger.",
+    description: "One input with prefix/suffix addons in a single bordered unit.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- TextInput, NumberInput, TimeInput, DateInput, DateRangeInput, Typeahead, Selector, MultiSelector and ComplexSelector join the group. The selectors and DateRangeInput report focus while their picker is open (their trigger takes no keyboard focus of its own), so the ring follows the open picker, not a keyboard focus on the trigger.",
     bestPractices: [],
   },
   props: [

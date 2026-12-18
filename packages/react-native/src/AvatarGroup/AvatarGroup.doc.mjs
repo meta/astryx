@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -22,15 +22,11 @@ export default {
     "team",
   ],
   usage: {
-    description: "Uses a compositional API: pass Avatar children directly so each avatar can carry its own props (status dots, press handlers, etc.).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Interactive avatars in a group are separate focus stops: the web's single Tab stop with arrow keys (roving tabindex) and its keyboard hint have no React Native counterpart here.",
+    description: "Avatars stacked in an overlapping row, optionally ending in an overflow chip.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Interactive avatars in a group are separate focus stops: the web's single Tab stop with arrow keys (roving tabindex) and its keyboard hint have no React Native counterpart here.",
     bestPractices: [
       {
         guidance: true,
         description: "Pass status dots, press handlers, or tooltips directly on each Avatar child.",
-      },
-      {
-        guidance: true,
-        description: "Wrap an Avatar child in HoverCard or Tooltip to show more about it; the avatars still overlap.",
       },
     ],
   },

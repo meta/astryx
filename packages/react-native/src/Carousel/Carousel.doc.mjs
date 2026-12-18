@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -21,7 +21,7 @@ export default {
     "snap",
   ],
   usage: {
-    description: "Carousel.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- hasEdgeFade draws nothing: React Native has no mask, and a gradient would need the colour behind the row; the next item peeking at the trailing edge (itemWidth) is what shows the row continues\n- the region name is the strings catalog’s carousel word, not a caller’s (core’s aria-label is web-only); it is read as leading words, not a landmark\n- the imperative handle (scrollNext, scrollPrev, scrollTo, canScrollNext, canScrollPrev) is web-only (the library forwards refs only on text fields)\n- page actions (increment/decrement) sit on the scroll view, which is not an accessibility element itself, so they may not be offered; with hasPageDots the dots are the adjustable element (\"Page 2 of 5\"), and the Previous/Next buttons also show while a screen reader runs\n- Not offered here: `useSnapPaging` (web only).",
+    description: "A horizontally scrolling row of items with previous/next controls.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- hasEdgeFade draws nothing: React Native has no mask, and a gradient would need the colour behind the row; the next item peeking at the trailing edge (itemWidth) is what shows the row continues\n- the region name is the strings catalog’s carousel word, not a caller’s (core’s aria-label is web-only); it is read as leading words, not a landmark\n- the imperative handle (scrollNext, scrollPrev, scrollTo, canScrollNext, canScrollPrev) is web-only (the library forwards refs only on text fields)\n- page actions (increment/decrement) sit on the scroll view, which is not an accessibility element itself, so they may not be offered; with hasPageDots the dots are the adjustable element (\"Page 2 of 5\"), and the Previous/Next buttons also show while a screen reader runs\n- Not offered here: `useSnapPaging` (web only).",
     bestPractices: [
       {
         guidance: true,
@@ -38,10 +38,6 @@ export default {
       {
         guidance: true,
         description: "Trust the built-in navigation: users swipe horizontally to move through items.",
-      },
-      {
-        guidance: false,
-        description: "A carousel inside a carousel is confusing to swipe through.",
       },
     ],
   },

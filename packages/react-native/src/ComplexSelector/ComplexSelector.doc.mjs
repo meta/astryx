@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -21,7 +21,7 @@ export default {
     "grid",
   ],
   usage: {
-    description: "It is intentionally one component: ComplexSelector owns the field, trigger, popover and focus restore, while the content render prop owns the selector-specific accessible structure.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- children is plain content: core’s render function (value, onChange, close, state) returns web UI, and the package exports no hook that passes value, onChange and close to the content.\n- value is a string: core’s generic Value has no portable form.\n- changeAction is web-only (it returns a promise), so there is no optimistic value or pending state.\n- renderTrigger and handleRef are web-only: the trigger is always the selector’s own field control, opened by a tap or a screen reader’s activation.\n- Screen-reader focus does not move into the panel when it opens (its content is the caller’s); it returns to the trigger on close.\n- Without a LayerProvider the panel is drawn in place under the control: no flip, no clamp, no outside-tap dismissal.\n- Not offered here: `disabledMessage`, `useGridFocus`, `useListFocus`, `useTreeFocus` (web only).",
+    description: "A field trigger that opens a panel of caller content for a custom selection.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- children is plain content: core’s render function (value, onChange, close, state) returns web UI, and the package exports no hook that passes value, onChange and close to the content.\n- value is a string: core’s generic Value has no portable form.\n- changeAction is web-only (it returns a promise), so there is no optimistic value or pending state.\n- renderTrigger and handleRef are web-only: the trigger is always the selector’s own field control, opened by a tap or a screen reader’s activation.\n- Screen-reader focus does not move into the panel when it opens (its content is the caller’s); it returns to the trigger on close.\n- Without a LayerProvider the panel is drawn in place under the control: no flip, no clamp, no outside-tap dismissal.\n- Not offered here: `disabledMessage`, `useGridFocus`, `useListFocus`, `useTreeFocus` (web only).",
     bestPractices: [
       {
         guidance: true,

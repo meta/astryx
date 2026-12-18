@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -24,7 +24,7 @@ export default {
     "picker",
   ],
   usage: {
-    description: "Typeahead.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Items are SearchableItem records ({id, label, auxiliaryData?}); core’s generic item type T has no portable form.\n- The selected item shows as the input’s text (editing it clears the selection); core shows a selected-value token.\n- renderItem and width are web-only: rows show the item label and auxiliaryData.description.\n- No arrow-key highlight or Enter-to-pick (core’s hardware-keyboard model); the touch keyboard props of TextInput are not offered.\n- disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.\n- Without a LayerProvider the panel is drawn in place under the field and closes only on a pick, clearing or Android back.",
+    description: "A search field for picking one item from a large or remote list.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Items are SearchableItem records ({id, label, auxiliaryData?}); core’s generic item type T has no portable form.\n- The selected item shows as the input’s text (editing it clears the selection); core shows a selected-value token.\n- renderItem and width are web-only: rows show the item label and auxiliaryData.description.\n- No arrow-key highlight or Enter-to-pick (core’s hardware-keyboard model); the touch keyboard props of TextInput are not offered.\n- disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.\n- Without a LayerProvider the panel is drawn in place under the field and closes only on a pick, clearing or Android back.",
     bestPractices: [],
   },
   props: [

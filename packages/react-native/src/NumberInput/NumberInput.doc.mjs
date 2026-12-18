@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -21,7 +21,7 @@ export default {
     "numberpicker",
   ],
   usage: {
-    description: "A form input for numeric values with built-in validation, min/max constraints, and stepping by a set increment (a screen reader swipes up or down; core’s stepper buttons are hidden on touch screens).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The field takes role adjustable (value, increment/decrement actions) on top of the platform text field; whether VoiceOver and TalkBack still offer text editing on it is not measured.\n- disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.\n- Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.",
+    description: "A field for numeric values with min/max, step and units.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The field takes role adjustable (value, increment/decrement actions) on top of the platform text field; whether VoiceOver and TalkBack still offer text editing on it is not measured.\n- disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.\n- Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.",
     bestPractices: [
       {
         guidance: true,

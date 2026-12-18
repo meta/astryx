@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -25,7 +25,7 @@ export default {
     "card grid",
   ],
   usage: {
-    description: "A grid layout container for arranging children in rows and columns.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Responsive columns ({minWidth, max, repeat}) are the component's own GridColumns type: the portable contract keeps only the numeric arm (exactly N equal tracks), and Grid also takes core's object, reflowing by its measured width.\n- A child's minimum content does not widen its track (core's 1fr tracks can grow to fit); a cell is exactly its share of the width and its content wraps or overflows inside it.\n- align='stretch' (and unset) stretches each cell to the row height, but only a GridSpan grows with it; any other child keeps its own height, because a parent cannot size its child without cloning.\n- No two-dimensional placement: a GridSpan with rows grows to that many row tracks (with rowHeight) but the items after it do not flow into the space beside it in later rows.",
+    description: "Children in rows of equal columns with token gaps.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Responsive columns ({minWidth, max, repeat}) are the component's own GridColumns type: the portable contract keeps only the numeric arm (exactly N equal tracks), and Grid also takes core's object, reflowing by its measured width.\n- A child's minimum content does not widen its track (core's 1fr tracks can grow to fit); a cell is exactly its share of the width and its content wraps or overflows inside it.\n- align='stretch' (and unset) stretches each cell to the row height, but only a GridSpan grows with it; any other child keeps its own height, because a parent cannot size its child without cloning.\n- No two-dimensional placement: a GridSpan with rows grows to that many row tracks (with rowHeight) but the items after it do not flow into the space beside it in later rows.",
     bestPractices: [
       {
         guidance: true,

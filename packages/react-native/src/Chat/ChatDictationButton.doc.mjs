@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -22,7 +22,7 @@ export default {
     "mic",
   ],
   usage: {
-    description: "In core it pairs with the useChatDictation hook to show a microphone icon when idle and animated frequency bars when listening; that hook is not offered here.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No speech runtime is bound: React Native core has no speech recognition and the library adds no dependency, so the dictation state (useChatDictation / useSpeechRecognition) is web-only and the button always renders core’s unsupported form (hidden by default, or disabled).\n- No listening state, volume bars, interim transcript or start/stop sounds.",
+    description: "The voice-dictation toggle of the chat composer, in its unsupported form.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No speech runtime is bound: React Native core has no speech recognition and the library adds no dependency, so the dictation state (useChatDictation / useSpeechRecognition) is web-only and the button always renders core’s unsupported form (hidden by default, or disabled).\n- No listening state, volume bars, interim transcript or start/stop sounds.",
     bestPractices: [
       {
         guidance: true,
@@ -31,10 +31,6 @@ export default {
       {
         guidance: true,
         description: "Core’s useChatDictation offers hasSounds, audio feedback when dictation starts and stops; that hook is not offered here.",
-      },
-      {
-        guidance: false,
-        description: "The button hides itself by default when speech recognition is unavailable, as it always is here, but you should still design the composer to work without it.",
       },
     ],
   },

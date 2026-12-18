@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -22,7 +22,7 @@ export default {
     "imperative",
   ],
   usage: {
-    description: "On the web, core follows the WAI-ARIA alert dialog pattern: focus moves into the dialog on open and back to the trigger on close, and pressing outside does not dismiss it. The Accessibility & platform notes below say what this library does on iOS and Android.\n\nThe breakpoint follows available width, not the input device.\n\nIn core the two actions are tracked as one group, the way iOS tracks the actions of an alert: the highlight follows the finger from one action to the other and the release runs the action under it. Here each button tracks its own press (see the gaps).\n\nWhile it leaves nothing reaches it: a touch, a press, a key or an assistive-technology activation does nothing, and a toast it raised stays live.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core tracks the two actions as one pointer group (the highlight follows the finger between them and the release runs the action under it); here each button tracks its own press.\n- Cancel takes initial focus by a screen-reader focus event sent after the modal opens (useAccessibilityFocus); whether it lands after the system Modal moves focus itself is not measured on a device. The inline form moves no focus.\n- The dialog is not named or described by its title and description (no aria-labelledby/-describedby in React Native); both are read as elements.\n- Not offered here: `useImperativeAlertDialog` (web only).",
+    description: "A modal question before a destructive or irreversible action, or, with `actions`, the choices that follow an intentional action presented from the bottom of a phone screen (the actions list).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core tracks the two actions as one pointer group (the highlight follows the finger between them and the release runs the action under it); here each button tracks its own press.\n- Cancel takes initial focus by a screen-reader focus event sent after the modal opens (useAccessibilityFocus); whether it lands after the system Modal moves focus itself is not measured on a device. The inline form moves no focus.\n- The dialog is not named or described by its title and description (no aria-labelledby/-describedby in React Native); both are read as elements.\n- Not offered here: `useImperativeAlertDialog` (web only).",
     bestPractices: [],
   },
   props: [

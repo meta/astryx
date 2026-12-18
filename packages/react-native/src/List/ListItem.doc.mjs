@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "List",
   category: "Table & List",
   usage: {
-    description: "List Item.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- isSelected is exposed as the selected state: React Native has no aria-current, which core uses for the current row\n\nNative additions: toggle row.",
+    description: "One List row: label, description, start and end content, press or link.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- isSelected is exposed as the selected state: React Native has no aria-current, which core uses for the current row\n\nNative additions: toggle row.",
   },
   props: [
     {

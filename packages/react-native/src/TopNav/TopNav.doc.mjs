@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -21,7 +21,7 @@ export default {
     "topbar",
   ],
   usage: {
-    description: "Top Nav.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Not a navigation landmark: React Native has no landmark roles, so label is a leading screen-reader-only text.\n- Start items scroll sideways when they do not fit, with a fade at each edge that has items out of view; core keeps one row and leaves overflow to the app (a More menu). The fade is a React Native backgroundImage gradient and was not checked on a device; the items out of view stay elements, and that VoiceOver/TalkBack scroll them into view as they move to them is not measured.\n- centerContent centres by equal start/end sides, not a CSS grid: a side wider than half the rest pushes the centre off centre.",
+    description: "The product's navigation bar.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Not a navigation landmark: React Native has no landmark roles, so label is a leading screen-reader-only text.\n- Start items scroll sideways when they do not fit, with a fade at each edge that has items out of view; core keeps one row and leaves overflow to the app (a More menu). The fade is a React Native backgroundImage gradient and was not checked on a device; the items out of view stay elements, and that VoiceOver/TalkBack scroll them into view as they move to them is not measured.\n- centerContent centres by equal start/end sides, not a CSS grid: a side wider than half the rest pushes the centre off centre.",
     bestPractices: [],
   },
   props: [

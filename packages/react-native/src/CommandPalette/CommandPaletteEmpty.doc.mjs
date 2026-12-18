@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "CommandPalette",
   category: "Overlay",
   usage: {
-    description: "Command Palette Empty.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- iOS has no live regions: a standalone empty state announces a change of its words once (never the words it mounts with); inside a CommandPalette the palette announces each search’s outcome instead. What VoiceOver or TalkBack read is not measured.",
+    description: "The message shown when there are no results.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- iOS has no live regions: a standalone empty state announces a change of its words once (never the words it mounts with); inside a CommandPalette the palette announces each search’s outcome instead. What VoiceOver or TalkBack read is not measured.",
   },
   props: [
     {

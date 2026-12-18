@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -22,13 +22,8 @@ export default {
     "outline",
   ],
   usage: {
-    description: "Use it for file explorers, nested category lists, or any interface that visualizes parent-child relationships.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- animatedLayout is web-only (no portable AnimatedLayout handle): expanding and collapsing replace the rows at once, without a glide\n- nesting level and position in the set are not announced: React Native has no aria-level or aria-posinset for rows\n- no hardware-keyboard tree navigation (arrow keys to move between rows, expand and collapse)\n- a row has no action beyond expanding or collapsing a parent: the doc names no row action and core’s source is not vendored",
-    bestPractices: [
-      {
-        guidance: true,
-        description: "Rely on this rather than nudging indentation with custom styles.",
-      },
-    ],
+    description: "An expandable hierarchy of rows with guide lines.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- animatedLayout is web-only (no portable AnimatedLayout handle): expanding and collapsing replace the rows at once, without a glide\n- nesting level and position in the set are not announced: React Native has no aria-level or aria-posinset for rows\n- no hardware-keyboard tree navigation (arrow keys to move between rows, expand and collapse)\n- a row has no action beyond expanding or collapsing a parent: the doc names no row action and core’s source is not vendored",
+    bestPractices: [],
   },
   props: [
     {

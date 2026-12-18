@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -23,7 +23,7 @@ export default {
     "descriptions",
   ],
   usage: {
-    description: "Metadata List.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- columns as a number (an exact column count) is not offered: the mixed union keeps its 'single' | 'multi' arm (a mixed number-or-name union has no portable form)\n- label.width takes dp only; CSS length strings are not offered\n- the title is not linked to the entries as their name (React Native has no aria-labelledby); it is read first\n- at the largest text sizes labels sit above their values whatever label.position asks (core keeps the start column)",
+    description: "Labelled values (key/value pairs) in one column, several columns or a wrapping row.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- columns as a number (an exact column count) is not offered: the mixed union keeps its 'single' | 'multi' arm (a mixed number-or-name union has no portable form)\n- label.width takes dp only; CSS length strings are not offered\n- the title is not linked to the entries as their name (React Native has no aria-labelledby); it is read first\n- at the largest text sizes labels sit above their values whatever label.position asks (core keeps the start column)",
     bestPractices: [],
   },
   props: [

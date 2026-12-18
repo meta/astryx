@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -10,7 +10,7 @@ export default {
   import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
-    description: "Chat Message List.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No log role or polite live region: React Native has neither for a list, so most new messages are not announced; isStreaming sets busy on the list frame (what VoiceOver/TalkBack do with it is not measured).\n- Finished replies are announced by the list itself (announceOnComplete): once when isStreaming ends, or when an assistant message arrives complete; the words default to the newest message’s text when its props spell it out. Not heard on a device.\n- scrollToTopAction fires from the FlatList’s start-reached callback, which also fires when a short list already shows its top (once the mount settled); core waits for a scroll to the top.\n- The list is not inverted: rows read oldest → newest in document order, and the list scrolls itself to the end on mount, on an append while at the latest, on a stream step and when the frame under it changes. Whether a device reaches the end without a visible jump, and the screen-reader order, are not measured here.\n- Not offered here: `aria-live` (web only).",
+    description: "The scrolling transcript: message rows, density, older-message loading.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No log role or polite live region: React Native has neither for a list, so most new messages are not announced; isStreaming sets busy on the list frame (what VoiceOver/TalkBack do with it is not measured).\n- Finished replies are announced by the list itself (announceOnComplete): once when isStreaming ends, or when an assistant message arrives complete; the words default to the newest message’s text when its props spell it out. Not heard on a device.\n- scrollToTopAction fires from the FlatList’s start-reached callback, which also fires when a short list already shows its top (once the mount settled); core waits for a scroll to the top.\n- The list is not inverted: rows read oldest → newest in document order, and the list scrolls itself to the end on mount, on an append while at the latest, on a stream step and when the frame under it changes. Whether a device reaches the end without a visible jump, and the screen-reader order, are not measured here.\n- Not offered here: `aria-live` (web only).",
   },
   props: [
     {

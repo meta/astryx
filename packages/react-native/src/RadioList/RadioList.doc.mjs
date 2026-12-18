@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -20,7 +20,7 @@ export default {
     "choicelist",
   ],
   usage: {
-    description: "Radio List.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- disabledMessage shows on a long press of an option and is each option’s accessibility hint; core shows it on hover and keyboard focus.\n- No arrow-key roving between options (a single Tab stop): each option is its own screen-reader and keyboard stop.\n- isRequired is shown by the label’s word; React Native 0.88 has no required state for a group, so a field made required only by FormLayout `defaultOptionality` is not announced as required.",
+    description: "A labelled group of options where exactly one is chosen.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- disabledMessage shows on a long press of an option and is each option’s accessibility hint; core shows it on hover and keyboard focus.\n- No arrow-key roving between options (a single Tab stop): each option is its own screen-reader and keyboard stop.\n- isRequired is shown by the label’s word; React Native 0.88 has no required state for a group, so a field made required only by FormLayout `defaultOptionality` is not announced as required.",
     bestPractices: [],
   },
   props: [

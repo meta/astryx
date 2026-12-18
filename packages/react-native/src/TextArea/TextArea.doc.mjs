@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -20,7 +20,7 @@ export default {
     "charlimit",
   ],
   usage: {
-    description: "Text Area.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The counter is read as core words it (\"188 characters remaining\", \"12 characters over the limit\") but announced only while over the limit (each change there); core also announces the remaining count as it nears the limit.\n- An attached status joins the lower edge of the box without sliding under it (the box grows with its rows).\n- Text size: the box grows to maxRows lines at the current text size (the lines grow with it), then scrolls, as Messages’ field does; the system accessibility audit reports that scrolling cap as partial Dynamic Type support.\n- disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.\n- Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.",
+    description: "A multi-line text field.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The counter is read as core words it (\"188 characters remaining\", \"12 characters over the limit\") but announced only while over the limit (each change there); core also announces the remaining count as it nears the limit.\n- An attached status joins the lower edge of the box without sliding under it (the box grows with its rows).\n- Text size: the box grows to maxRows lines at the current text size (the lines grow with it), then scrolls, as Messages’ field does; the system accessibility audit reports that scrolling cap as partial Dynamic Type support.\n- disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.\n- Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.",
     bestPractices: [],
   },
   props: [

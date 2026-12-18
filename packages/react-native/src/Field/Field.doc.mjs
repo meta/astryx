@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -23,7 +23,7 @@ export default {
     "hint",
   ],
   usage: {
-    description: "Field.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Tapping the label does not focus or activate the control: React Native has no label-for relation (`inputID` is web-only); the caller wires accessibilityLabelledBy={labelID} on its own control.\n- An attached status sits directly under the control instead of sliding behind its lower half: the control is the caller's, so Field cannot tell whether it is opaque, bordered and fixed-height (the library inputs do slide it under).",
+    description: "The label, description and status shell around a control that has none of its own.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Tapping the label does not focus or activate the control: React Native has no label-for relation (`inputID` is web-only); the caller wires accessibilityLabelledBy={labelID} on its own control.\n- An attached status sits directly under the control instead of sliding behind its lower half: the control is the caller's, so Field cannot tell whether it is opaque, bordered and fixed-height (the library inputs do slide it under).",
     bestPractices: [
       {
         guidance: true,

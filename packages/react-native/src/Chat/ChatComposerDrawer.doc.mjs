@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -10,7 +10,7 @@ export default {
   import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
-    description: "Chat Composer Drawer.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "The collapsible panel above the composer input: attachments, context chips.\n\nOn React Native (iOS and Android): it matches the web component.",
     bestPractices: [],
   },
   props: [

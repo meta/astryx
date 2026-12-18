@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -21,7 +21,7 @@ export default {
     "preloader",
   ],
   usage: {
-    description: "Skeleton.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- width/height take density-independent pixels only (omitted fills the parent, as core's '100%' default); core's CSS length strings ('50%', '2rem') are not offered.\n- The placeholder pulses its fill in place; core's moving shimmer and its exact delay/stagger constants are not reproduced (the stagger uses the theme's motion durations).",
+    description: "A pulsing placeholder in the shape of content that is loading.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- width/height take density-independent pixels only (omitted fills the parent, as core's '100%' default); core's CSS length strings ('50%', '2rem') are not offered.\n- The placeholder pulses its fill in place; core's moving shimmer and its exact delay/stagger constants are not reproduced (the stagger uses the theme's motion durations).",
     bestPractices: [],
   },
   props: [

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "DropdownMenu",
   category: "Action",
   usage: {
-    description: "The row is the checkable item and carries its checked state; the shared Indicator draws the decorative checkbox.\n\nOn React Native (iOS and Android): it matches the web component.",
+    description: "A menu row that toggles an independent boolean.\n\nOn React Native (iOS and Android): it matches the web component.",
   },
   props: [
     {

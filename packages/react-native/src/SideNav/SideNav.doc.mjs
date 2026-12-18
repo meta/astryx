@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -24,19 +24,11 @@ export default {
     "treeview",
   ],
   usage: {
-    description: "Side Nav.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- collapsible takes only the config object: `{}` stands for core’s `true` (the boolean arm is not portable).\n- resizable is web-only: no drag handle or saved width; the width is core’s 260 dp default (the drawer’s width inside AppShell’s mobile drawer, where it never collapses).\n- handleRef is web-only (deprecated; hand the button the same collapsible config).\n- No navigation landmark (React Native has none); the collapsed rail’s flyouts open on a tap, not on hover.\n- topContent and footer are drawn as given in the collapsed rail (clipped to its width).",
+    description: "The side-bar navigation column of an app.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- collapsible takes only the config object: `{}` stands for core’s `true` (the boolean arm is not portable).\n- resizable is web-only: no drag handle or saved width; the width is core’s 260 dp default (the drawer’s width inside AppShell’s mobile drawer, where it never collapses).\n- handleRef is web-only (deprecated; hand the button the same collapsible config).\n- No navigation landmark (React Native has none); the collapsed rail’s flyouts open on a tap, not on hover.\n- topContent and footer are drawn as given in the collapsed rail (clipped to its width).",
     bestPractices: [
       {
         guidance: true,
         description: "Mark the current page with isSelected: it sets the selected state, so the current destination is announced rather than carried by color alone.",
-      },
-      {
-        guidance: true,
-        description: "A collapsible item’s toggle carries the expanded state, and the group it owns is hidden while collapsed. (On the web, core also renders a navigation landmark and follows the WAI-ARIA disclosure pattern.)",
-      },
-      {
-        guidance: true,
-        description: "It opens on a tap and stays open until it is dismissed.",
       },
     ],
   },

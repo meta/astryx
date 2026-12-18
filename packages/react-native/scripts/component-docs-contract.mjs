@@ -1108,7 +1108,7 @@ export function notOfferedForms(description) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Web-origin words (the generator gates them; the docs test checks the gate)
+// Web-origin words (the docs test checks that each one shipped has a current review)
 // ---------------------------------------------------------------------------------------------
 
 function docFilesUnder(root, into = []) {

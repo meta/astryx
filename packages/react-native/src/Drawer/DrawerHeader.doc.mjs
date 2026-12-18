@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Drawer",
   category: "Overlay",
   usage: {
-    description: "Unlike DialogHeader it does not take focus on open and does not name the drawer (Drawer label does).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- An omitted hasDivider draws the divider: core defaults it to the parent Layout’s defaultHasDividers, which this header does not read.",
+    description: "A drawer's title row: title, optional subtitle, start/end content and a close button.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- An omitted hasDivider draws the divider: core defaults it to the parent Layout’s defaultHasDividers, which this header does not read.",
   },
   props: [
     {

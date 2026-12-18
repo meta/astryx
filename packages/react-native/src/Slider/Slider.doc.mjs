@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -20,7 +20,7 @@ export default {
     "rangeslider",
   ],
   usage: {
-    description: "Under a finger it tracks the thumb: the value follows the finger’s travel, and a tap on the track or a mark sets the value (see the gaps for what differs from core).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Range mode (`value: [number, number]`, minStepsBetweenThumbs) is not offered: core's mixed number | tuple type has no portable form, so the RN contract keeps the single-thumb form (type override).\n- formatValue is web-only (a callback that returns words); valueText takes the current value's words instead (shown and read in place of the number).\n- A release does not coast before onChangeEnd (core tracks UISlider's coast); onChangeEnd fires at the release.\n- Vertical sliders draw no mark labels, and the length of a vertical slider is a fixed token multiple (core sizes it from the container).\n- disabledMessage shows on a long press of the track and is the accessibility hint; core shows it on hover/keyboard focus.",
+    description: "Pick a number in a range by dragging a thumb.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Range mode (`value: [number, number]`, minStepsBetweenThumbs) is not offered: core's mixed number | tuple type has no portable form, so the RN contract keeps the single-thumb form (type override).\n- formatValue is web-only (a callback that returns words); valueText takes the current value's words instead (shown and read in place of the number).\n- A release does not coast before onChangeEnd (core tracks UISlider's coast); onChangeEnd fires at the release.\n- Vertical sliders draw no mark labels, and the length of a vertical slider is a fixed token multiple (core sizes it from the container).\n- disabledMessage shows on a long press of the track and is the accessibility hint; core shows it on hover/keyboard focus.",
     bestPractices: [],
   },
   props: [

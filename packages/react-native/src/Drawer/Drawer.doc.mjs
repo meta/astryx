@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -24,7 +24,7 @@ export default {
     "sidesheet",
   ],
   usage: {
-    description: "A side panel that floats above page content for inspectors and detail views: the \"press a table row, see its details\" pattern. Android back and the VoiceOver escape gesture close the drawer (unless purpose is required) and focus returns to the element that opened it. The entry and exit slide becomes a fade under the system’s Reduce Motion setting. Stacking contract: sibling drawers stack last-opened on top, Android back closes only the topmost, and closing peels innermost-first; render them as siblings, never nested.\n\nDrawer renders no close button of its own, so give every drawer a visible way to close, especially a non-modal one, which has no scrim to press.\n\nTheming: the panel is the single stable target (astryx-drawer).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Screen-reader focus is not moved into the drawer or returned to its opener by the library (the shared focus helpers are not wired: the drawer holds no ref to its opener and its content is the caller’s); the system Modal does that for a modal drawer (not measured), and a non-modal drawer in the layer gets no focus move.\n- No element is focused on open (core’s data-autofocus has no React Native equivalent).",
+    description: "A full-height side panel that floats above the page from the inline start or end edge.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Screen-reader focus is not moved into the drawer or returned to its opener by the library (the shared focus helpers are not wired: the drawer holds no ref to its opener and its content is the caller’s); the system Modal does that for a modal drawer (not measured), and a non-modal drawer in the layer gets no focus move.\n- No element is focused on open (core’s data-autofocus has no React Native equivalent).",
     bestPractices: [
       {
         guidance: true,

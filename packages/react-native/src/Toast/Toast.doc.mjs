@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -20,7 +20,7 @@ export default {
     "status",
   ],
   usage: {
-    description: "Toast shows a brief, non-blocking notification to confirm an action or present temporary information. Use it for scenarios where the user needs feedback but not a decision, such as saving, deleting, or changing a status.\n\nSet `isAutoHide: false` explicitly when an action or message must remain available.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Swipe-to-dismiss is drawn by this library (responder handlers + Animated): its feel, the dp thresholds (core’s px numbers) and the native-driver motion are unverified on a device. The sideways swipe is this library’s addition; core swipes only toward the region’s edge. A screen reader dismisses with the dismiss button.\n- renderContent is web-only (a render function returning web UI), so a custom card layout is not offered.\n- Placements follow the LayerProvider’s toast config (position, maxVisible, inset in dp); the provider-level inset (numbers or CSS lengths) is not offered, so a bar floating over an edge is declared in toast.inset.\n- Auto-hide pauses while a finger is on the card, not on hover or focus (core does both) and not while a screen reader is reading the toast (core leaves timed content to WCAG 2.2.1; set isAutoHide={false} when a message must stay).\n- Not offered here: `ToastViewport`, `useToast` (web only).\n\nNative additions: swipe to dismiss.",
+    description: "A brief, non-blocking notification with an optional action and a dismiss button.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Swipe-to-dismiss is drawn by this library (responder handlers + Animated): its feel, the dp thresholds (core’s px numbers) and the native-driver motion are unverified on a device. The sideways swipe is this library’s addition; core swipes only toward the region’s edge. A screen reader dismisses with the dismiss button.\n- renderContent is web-only (a render function returning web UI), so a custom card layout is not offered.\n- Placements follow the LayerProvider’s toast config (position, maxVisible, inset in dp); the provider-level inset (numbers or CSS lengths) is not offered, so a bar floating over an edge is declared in toast.inset.\n- Auto-hide pauses while a finger is on the card, not on hover or focus (core does both) and not while a screen reader is reading the toast (core leaves timed content to WCAG 2.2.1; set isAutoHide={false} when a message must stay).\n- Not offered here: `ToastViewport`, `useToast` (web only).\n\nNative additions: swipe to dismiss.",
     bestPractices: [
       {
         guidance: true,

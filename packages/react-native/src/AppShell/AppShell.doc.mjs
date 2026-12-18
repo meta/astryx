@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -25,16 +25,8 @@ export default {
     "frame",
   ],
   usage: {
-    description: "App Shell.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- mobileNav's configuration object is the component's own type (the portable contract keeps the content form): isOpen/onOpenChange and content work; hasToggle, breakpoint and defaultIsMobile are accepted and have no effect.\n- The mobile breakpoint is a fixed 768 dp: core resolves md through the Theme’s widthBreakpoints, which the React Native tokens do not carry.\n- Below the breakpoint the generated drawer opens through AppShellContext, which MobileNavToggle reads (the default example puts one in its top nav), or through mobileNav’s isOpen.\n- No skip link and no banner/navigation/main landmarks: React Native has no landmark roles; screen-reader users move by headings and elements.\n- height='auto' keeps the banner and top nav sticky together and lets the side nav scroll with the page (core keeps each nav sticky on its own).",
+    description: "The application frame: banner, top nav, side nav and main content.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- mobileNav's configuration object is the component's own type (the portable contract keeps the content form): isOpen/onOpenChange and content work; hasToggle, breakpoint and defaultIsMobile are accepted and have no effect.\n- The mobile breakpoint is a fixed 768 dp: core resolves md through the Theme’s widthBreakpoints, which the React Native tokens do not carry.\n- Below the breakpoint the generated drawer opens through AppShellContext, which MobileNavToggle reads (the default example puts one in its top nav), or through mobileNav’s isOpen.\n- No skip link and no banner/navigation/main landmarks: React Native has no landmark roles; screen-reader users move by headings and elements.\n- height='auto' keeps the banner and top nav sticky together and lets the side nav scroll with the page (core keeps each nav sticky on its own).",
     bestPractices: [
-      {
-        guidance: true,
-        description: "A screen reader names TopNav and SideNav by their labels. Pass `label` to TopNav; SideNav has a translated default name.",
-      },
-      {
-        guidance: true,
-        description: "AppShell owns the banner and main content areas, but it renders no heading, so the first heading in the content area is the page’s top heading.",
-      },
       {
         guidance: false,
         description: "Wrap the children in a second main content frame. AppShell already provides the content area.",

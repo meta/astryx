@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Navigation",
   category: "Navigation",
   usage: {
-    description: "Top Nav Heading.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No controlled open prop (core has none): the doc site cannot show the menu open without a press, so there is no open state.\n- Links inside a word line are whole lines: superheading, heading and subheading each become one link, not inline spans inside a sentence.\n- as (a custom link element) is web-only: routing goes through LinkProvider’s opener.\n- The menu is DropdownMenu’s surface and shares its gaps (press-drag-release, hardware-keyboard navigation, light dismiss needs a LayerProvider).",
+    description: "The product / suite / account heading in TopNav's heading slot.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No controlled open prop (core has none): the doc site cannot show the menu open without a press, so there is no open state.\n- Links inside a word line are whole lines: superheading, heading and subheading each become one link, not inline spans inside a sentence.\n- as (a custom link element) is web-only: routing goes through LinkProvider’s opener.\n- The menu is DropdownMenu’s surface and shares its gaps (press-drag-release, hardware-keyboard navigation, light dismiss needs a LayerProvider).",
   },
   props: [
     {

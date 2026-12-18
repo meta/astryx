@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -11,7 +11,7 @@ export default {
   group: "Indicator",
   category: "Form Controls",
   usage: {
-    description: "The mark on a chosen option: a checkmark by default, and nothing at all when unchosen, so a list of options shows no empty box beside every row.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Replacement by name (core defineTheme({indicators: {check: RadioIndicator}})) is not available: the library's ThemeDefinition has no indicators entry, so owners always draw this check.",
+    description: "The mark on a chosen option: a check when chosen, nothing when not.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Replacement by name (core defineTheme({indicators: {check: RadioIndicator}})) is not available: the library's ThemeDefinition has no indicators entry, so owners always draw this check.",
   },
   props: [
     {

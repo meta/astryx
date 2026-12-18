@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 // The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
-// contract and compiles its examples for iOS and Android.
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
 export default {
@@ -22,7 +22,7 @@ export default {
     "control",
   ],
   usage: {
-    description: "In core the selection slides to the new segment and follows a drag; here the selection moves at once and a tap selects (see the gaps).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The selection moves at once: core’s sliding selection (and its cross-fade under Reduce Motion) is not animated.\n- Dragging the selected segment to another one does not carry the selection; a tap selects.\n- No arrow-key roving between segments (a single Tab stop): each segment is its own screen-reader and keyboard stop.\n- disabledMessage shows on a long press of a segment and is each segment’s accessibility hint; core shows it on hover and keyboard focus.\n- At the largest text sizes segments that do not fit move to a new row and fill it; core keeps one row and cuts every label.",
+    description: "One choice from a few mutually exclusive segments, all visible at once.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The selection moves at once: core’s sliding selection (and its cross-fade under Reduce Motion) is not animated.\n- Dragging the selected segment to another one does not carry the selection; a tap selects.\n- No arrow-key roving between segments (a single Tab stop): each segment is its own screen-reader and keyboard stop.\n- disabledMessage shows on a long press of a segment and is each segment’s accessibility hint; core shows it on hover and keyboard focus.\n- At the largest text sizes segments that do not fit move to a new row and fill it; core keeps one row and cuts every label.",
     bestPractices: [],
   },
   props: [
