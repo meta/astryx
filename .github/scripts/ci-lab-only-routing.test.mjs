@@ -17,6 +17,7 @@ import path from 'node:path';
 
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
+import {withoutReportGate} from './ci-pr-gate.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
@@ -61,16 +62,16 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     // docsite-test from the docsite build, which both run on a Lab-only change.
     for (const name of ['test']) {
       const notice = step(name, NOTICE);
-      expect(notice?.if, name).toBe(LAB_TRUE);
+      expect(withoutReportGate(notice?.if), name).toBe(LAB_TRUE);
       expect(notice.run, name).toContain(
         '::notice title=Lab-only::Lab-only: Lab tests + Storybook build',
       );
       expect(notice.run, name).not.toMatch(/exit [1-9]/);
     }
-    expect(step('build', NOTICE).if).toBe(
+    expect(withoutReportGate(step('build', NOTICE).if)).toBe(
       "needs.build-storybook.outputs.lab_only == 'true'",
     );
-    expect(step('docsite-test', NOTICE).if).toBe(
+    expect(withoutReportGate(step('docsite-test', NOTICE).if)).toBe(
       "needs.docsite-build.outputs.lab_only == 'true'",
     );
     expect(ci.jobs['docsite-build'].outputs.lab_only).toBe(

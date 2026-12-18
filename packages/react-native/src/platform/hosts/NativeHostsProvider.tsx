@@ -59,7 +59,9 @@ export interface NativeHostsProviderProps {
 export function NativeHostsProvider(
   props: NativeHostsProviderProps,
 ): React.JSX.Element {
-  reportUnknownProps('NativeHostsProvider', props);
+  if (__DEV__) {
+    reportUnknownProps('NativeHostsProvider', props);
+  }
   return NativeHostsProviderContent(props);
 }
 

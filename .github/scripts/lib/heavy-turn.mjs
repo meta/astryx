@@ -48,13 +48,16 @@ export const RERUN_MAX_AGE_MS = 6 * 60 * 60_000;
 
 /**
  * Whether a run's jobs show that it deferred its heavy suites: a required
- * check failed at the deferral step.
+ * check ran its notice step, which succeeds. A run from before that change
+ * failed the same step.
  * @param {Array<{steps?: Array<{name: string, conclusion: string | null}>}>} jobs
  */
 export function deferred(jobs) {
   return jobs.some(job =>
     (job.steps ?? []).some(
-      step => step.name === DEFERRED_STEP && step.conclusion === 'failure',
+      step =>
+        step.name === DEFERRED_STEP &&
+        (step.conclusion === 'success' || step.conclusion === 'failure'),
     ),
   );
 }

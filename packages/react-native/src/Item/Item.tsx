@@ -141,7 +141,9 @@ export function Item({
   ...base
 }: ItemProps): React.JSX.Element {
   useInspectable('Item', base);
-  reportUnknownProps('Item', base);
+  if (__DEV__) {
+    reportUnknownProps('Item', base);
+  }
   const onClick = pressHandler(onPress, onClickProp);
   const s = useItemStyles();
   const a = useAstryx();

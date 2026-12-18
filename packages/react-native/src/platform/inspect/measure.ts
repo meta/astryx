@@ -206,7 +206,9 @@ export async function measureInspectables(
   bounds: InspectBounds,
   options: MeasureOptions = {},
 ): Promise<InspectSnapshotItem[]> {
-  reportUnknownProps('measureInspectables', options);
+  if (__DEV__) {
+    reportUnknownProps('measureInspectables', options);
+  }
   let skip = options.skipHidden;
   skip ??= true;
   const cache: HiddenCache = new Map();

@@ -6,12 +6,21 @@
   `scripts/component-docs-web-text-reviewed.json` digests its sentence and only the code at its `where` lines (each
   statement, prop type or default, object field, JSX attribute or child, array element or export name on them, whole,
   except that a cited function, class, interface or enum header, also one wrapped in `forwardRef` or `memo`, digests
-  only its signature), not the component's whole source. A review stays current while its sentence, the code it cites and the number of
-  copies of that code in its file are unchanged, also when that code moves. An edit to the cited code, or to another
-  copy of it, and an added or removed copy make the review stale, and the docs test fails until it is read again.
-  `node scripts/component-docs.mjs --update-reviewed-digests` moves `where` to code that moved and writes a new digest
-  for each review whose cited code changed, listing each one to read again. The existing 337 reviews were migrated
-  with no sentence or verdict change. No app change is needed.
+  only its signature), not the component's whole source. A review stays current while its sentence, the code it cites
+  and the number of copies of that code in its file are unchanged, also when that code moves. An edit to the cited
+  code, or to another copy of it, and an added or removed copy make the review stale, and the docs test fails until it
+  is read again. `node scripts/component-docs.mjs --update-reviewed-digests` moves `where` to code that moved and
+  writes a new digest for each review whose cited code changed, listing each one to read again. The existing 337
+  reviews were migrated with no sentence or verdict change. No app change is needed.
+
+- **A release build is about 140 KB smaller.** The generated themes' component reports (`componentReport`: the upstream
+  rules a theme declares that React Native cannot draw, takes from literal colours, restates or approximates) restate
+  the same long upstream selectors in many entries; each generated theme module now writes every string its report
+  repeats once, as a report constant, instead of once per entry (a first app with `AstryxAppRoot` and one `Button`, iOS,
+  minified: about 140 KB less). The tokens and component rules stay written out, so the same strings still appear where
+  they use them (41 strings in 576 places across the seven themes) and a module can carry such a string more than once.
+  The themes hold the same values. Development's unknown-prop reports now run only inside `if (__DEV__)` at every call
+  site, so a release build carries none of those calls (a further 2.4 KB). No app change is needed.
 
 - **A toast in a `LayerProvider`'s region stays within the screen's width at large text sizes.** In the region, a card's
   words keep a minimum width that grows with the text size. Above about 2.7 times the default size that minimum was
