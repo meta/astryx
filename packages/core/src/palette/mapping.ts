@@ -411,7 +411,6 @@ export const NEUTRAL_TINTS: Record<
  */
 export const DARK_FILL = 70;
 export const TEXT_STOP = officialStops('--color-text-info');
-export const ACCENT_MUTED = officialStops('--color-accent-muted');
 // A custom scale keeps its existing tint. It cannot assume the stock theme's
 // component styles for the contexts where selection or highlighting uses it.
 const GENERATED_ACCENT_MUTED: [number, number] = [85, 30];

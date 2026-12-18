@@ -425,7 +425,6 @@ export const NEUTRAL_TINTS = ownTable(
  */
 export const DARK_FILL = 70;
 export const TEXT_STOP = officialStops('--color-text-info');
-export const ACCENT_MUTED = officialStops('--color-accent-muted');
 /**
  * @type {[number, number]}
  */

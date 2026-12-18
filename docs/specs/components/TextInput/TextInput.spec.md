@@ -194,15 +194,12 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **AR5 — Focus-zoom floor.** FR11.
 - **AR6 — Search field.** With `type="search"` the native input has the
   searchbox role, so a screen reader announces a search field.
-- **AR7 — What to enter and where to type.** A label or nearby instruction
-  explains what to enter. To assess the typing area, hide only the resting
-  border and check the empty and filled unfocused states separately. An
-  in-field placeholder, icon, prefix, or suffix counts if it clearly marks
-  where to type and meets its own contrast requirement. A clear button that
-  only identifies its own action does not mark the typing area. If no other
-  cue both marks the typing area and meets its contrast requirement, the
-  border needs 3:1 contrast. Assess focus separately.
-  `design:non-text-contrast` governs these checks.
+- **AR7 — What to enter and where to type.** TextInput draws its resting
+  border in `--color-border-control`. A theme sets that color, so the border
+  alone does not meet 3:1 in every theme. TextInput does not check whether a
+  label, instruction, placeholder, icon, prefix, or suffix marks where to
+  type. A clear button marks only its own action. `design:non-text-contrast`
+  governs these cues and the focus state.
 
   A visible label stays after entry; a placeholder does not. `spec:AST-020`
   FR10 covers persistent labels and instructions. A visually hidden label
