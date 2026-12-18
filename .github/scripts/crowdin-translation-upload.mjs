@@ -295,7 +295,14 @@ export async function uploadTranslations({
     if (retry === 0)
       log('Waiting for Crowdin to sync the English source keys.');
     await wait(15_000);
-    knownKeys = await sourceKeys(fetchImpl, token, projectId, fileId);
+    try {
+      knownKeys = await sourceKeys(fetchImpl, token, projectId, fileId);
+    } catch (error) {
+      problems.push(
+        `Crowdin's source keys could not be read again: ${error.message}`,
+      );
+      break;
+    }
     waiting = await uploadKnown(waiting);
   }
   const notInSource = waiting.flatMap(upload =>
