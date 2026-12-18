@@ -2,14 +2,16 @@
 
 ## Unreleased
 
-- **A menu, popover or tooltip in a `LayerProvider` draws in the theme of the place it opens from.** Under a
-  `MediaTheme` or a nested theme, a floating surface's panel and its contents now both use that theme, as core's
-  layers do. This covers `DropdownMenu`, `MoreMenu`, `ContextMenu` and their sub-menus, `Popover`, `HoverCard`,
-  `Tooltip`, the `Selector` and `Tokenizer` lists and `TopNavMegaMenu`. The drawn menus and `HoverCard` took their
-  panel's colours from the nested theme but drew their contents in the `LayerProvider`'s theme: under
-  `<MediaTheme mode="dark">` in a light app, their labels were near-black on a dark panel (about 1.0:1 to 1.8:1). The
-  other surfaces drew wholly in the `LayerProvider`'s theme and now follow the nested theme too. Toasts, `Drawer` and
-  `BottomSheet` keep the `LayerProvider`'s theme. No app change is needed.
+- **A menu, popover or tooltip in a `LayerProvider` draws in the theme of the place it opens from.** The surface's
+  panel and its contents now both use the theme at its trigger, as core's layers do: a `MediaTheme`, a nested `Theme`,
+  a component's token scope (such as a `Card` variant's), a stack screen's `appearance` and a size scope. This covers
+  `DropdownMenu`, `MoreMenu`, `ContextMenu` and their sub-menus, the menus built on them (`TabList`'s overflow menu,
+  `TopNav`'s menus, a drawn `AppHeader`'s menus), `Popover`, `HoverCard`, `Tooltip`, the `Selector` and `Tokenizer`
+  lists and `TopNavMegaMenu`. The drawn menus and `HoverCard` took their panel's colours from the trigger's theme but
+  drew their contents in the `LayerProvider`'s theme: under `<MediaTheme mode="dark">` in a light app, their labels
+  were near-black on a dark panel (about 1.0:1 to 1.8:1). The other surfaces drew wholly in the `LayerProvider`'s theme
+  and now follow the trigger's theme too. This entry does not change toasts, `Drawer` and `BottomSheet`. No app change
+  is needed.
 - **A toast in a `LayerProvider`'s region stays within the screen's width at large text sizes.** In the region, a card's
   words keep a minimum width that grows with the text size. Above about 2.7 times the default size that minimum was
   wider than the card, so the words ran past the screen's edge (at iOS's largest size, about 55 pt past a 402 pt

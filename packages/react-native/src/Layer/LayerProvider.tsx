@@ -20,8 +20,9 @@
  *   system bars. It never covers them on purpose: surfaces that cover the bars present through UIKit (the presentation
  *   host, or RN `Modal`), and the in-page surfaces here place inside the frame's `clear` area — the safe area less the
  *   InsetsProvider `chrome` and the bars the focused screens report (iOS only).
- * Composition: React context; layers render in present() order; a floating surface (menu, popover, tooltip) draws in
- *   its presenter's theme (internal/context usePresenterTheme), other layers in the provider's.
+ * Composition: React context; layers render in present() order; a floating surface (menu, popover, tooltip) wraps
+ *   what it presents in its presenter's theme (Popover/internal/anchored useLayerPresentation, Tooltip, the Tokenizer
+ *   list); other layers present without it.
  */
 import React from 'react';
 import {useWindowDimensions, View} from 'react-native';

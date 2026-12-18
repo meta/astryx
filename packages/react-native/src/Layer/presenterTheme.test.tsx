@@ -1,11 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * A floating surface opened under a nested theme (here a dark MediaTheme in a light app) draws its panel and its
- * contents in that one theme (Layer/internal/context usePresenterTheme), as core's layers keep the theme of the place
- * they open from. Each case opens a surface in a LayerProvider and reads, for every label it draws, the label's colour
- * and the paint behind it (the label's nearest painted ancestors, down to the app's page): the label must reach 4.5:1
- * in every published theme, with the app in light and in dark mode. These tests check the styles the view tree sets, not what a device draws.
+ * A floating surface opened under a nested theme (here a dark MediaTheme) draws its panel and its contents in that one
+ * theme (Popover/internal/anchored useLayerPresentation), as core's layers keep the theme of the place they open from.
+ * Each case opens a surface in a LayerProvider and reads, for every label it draws, the label's colour and the paint
+ * behind it (the label's nearest painted ancestors, down to the app's page): the label must reach 4.5:1 in every
+ * published theme, with the app in light and in dark mode. These tests check the styles the view tree sets, not what a
+ * device draws.
  */
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
@@ -14,6 +15,7 @@ import {composite, contrastOver} from '../../test/contrast';
 import {useMenuLook} from '../../test/platform';
 import {flattenedStyle, themedElement} from '../../test/render';
 import {changeText, findByTestID, findByText, press} from '../../test/tree';
+import {Card} from '../Card/Card';
 import {DropdownMenu} from '../DropdownMenu/DropdownMenu';
 import {HoverCard} from '../HoverCard/HoverCard';
 import {Popover} from '../Popover/Popover';
@@ -67,15 +69,20 @@ afterEach(() => {
   mockWindow.width = 390;
 });
 
-/** Renders `surface` under a dark MediaTheme in an app in `mode` with a LayerProvider, then lays out every view. */
+const darkMedia = (node: React.ReactElement) => (
+  <MediaTheme mode="dark">{node}</MediaTheme>
+);
+
+/** Renders `surface` under a dark MediaTheme (or another theme scope) in an app in `mode` with a LayerProvider, then lays out every view. */
 function open(
   surface: React.ReactElement,
   theme: AstryxThemeName,
   inLayer = true,
   interact?: (tree: ReactTestRenderer) => void,
   mode: 'light' | 'dark' = 'light',
+  scope: (node: React.ReactElement) => React.ReactElement = darkMedia,
 ): ReactTestRenderer {
-  const themed = <MediaTheme mode="dark">{surface}</MediaTheme>;
+  const themed = scope(surface);
   let tree: ReactTestRenderer | undefined;
   act(() => {
     tree = renderer.create(
@@ -374,5 +381,45 @@ describe('a drawn menu in a layer draws as the same menu drawn in place under th
         });
       });
     });
+  }
+});
+
+describe('a drawn menu inside a component token scope (a Card variant) draws as the same menu drawn in place', () => {
+  useMenuLook('android');
+  const VARIANTS = ['default', 'muted', 'blue', 'yellow', 'red'] as const;
+  const inCard =
+    (variant: (typeof VARIANTS)[number]) => (node: React.ReactElement) => (
+      <Card variant={variant}>{node}</Card>
+    );
+
+  for (const variant of VARIANTS) {
+    it.each(THEMES_AND_MODES)(
+      `Card variant ${variant}: panel and label colours (%s, %s app)`,
+      (theme, mode) => {
+        const page = pageOf(theme, mode);
+        const layered = open(
+          MENU,
+          theme,
+          true,
+          undefined,
+          mode,
+          inCard(variant),
+        );
+        expect(inHost(findByTestID(layered.root, 'm-menu-surface'))).toBe(true);
+        const inLayer = inkAndPaint(labelNode(layered, 'Auto'), page);
+        const inPlace = inkAndPaint(
+          labelNode(
+            open(MENU, theme, false, undefined, mode, inCard(variant)),
+            'Auto',
+            false,
+          ),
+          page,
+        );
+        expect({ink: inLayer.ink, panel: inLayer.panel}).toEqual({
+          ink: inPlace.ink,
+          panel: inPlace.panel,
+        });
+      },
+    );
   }
 });

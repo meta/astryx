@@ -19,8 +19,8 @@ import {
   toHost,
   useLayerContext,
   useLayerFrame,
-  usePresenterTheme,
 } from '../../Layer/internal/context';
+import {AstryxContext} from '../../theme/internal/state';
 import {textRamp} from '../../theme/typography';
 import {useAstryx} from '../../theme/useAstryx';
 import {placeTooltip, type Rect} from '../../Tooltip/internal/place';
@@ -138,7 +138,8 @@ export function TokenizerMenu({
 }: TokenizerMenuProps): React.JSX.Element | null {
   const s = useTokenizerStyles();
   const layer = useLayerContext();
-  const inPresenterTheme = usePresenterTheme();
+  // The layer draws the menu in the theme where it opens (as useLayerPresentation does for anchored surfaces).
+  const theme = React.useContext(AstryxContext);
   const key = `astryx-tokenizer-menu-${React.useId()}`;
   const [anchor, setAnchor] = React.useState<Rect | null>(null);
 
@@ -166,15 +167,20 @@ export function TokenizerMenu({
     if (isOpen && anchor) {
       // core: the menu never shrinks below its anchor width.
       const width = Math.max(anchor.width, menuWidth ?? 0);
+      const menu = (
+        <LayerMenu anchor={anchor} width={width} content={content} />
+      );
       layer.present(key, () =>
-        inPresenterTheme(
-          <LayerMenu anchor={anchor} width={width} content={content} />,
+        theme === null ? (
+          menu
+        ) : (
+          <AstryxContext.Provider value={theme}>{menu}</AstryxContext.Provider>
         ),
       );
     } else {
       layer.dismiss(key);
     }
-  }, [layer, key, isOpen, anchor, menuWidth, content, inPresenterTheme]);
+  }, [layer, key, isOpen, anchor, menuWidth, content, theme]);
   React.useEffect(() => () => layer?.dismiss(key), [layer, key]);
 
   if (layer || !isOpen) {

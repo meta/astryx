@@ -41,7 +41,6 @@ import {
   useLayerContext,
   useLayerFrame,
   useNativeBarWarning,
-  usePresenterTheme,
   type LayerContextValue,
 } from '../../Layer/internal/context';
 import {useAnchorSettle} from '../../internal/anchorSettle';
@@ -55,6 +54,7 @@ import {
 } from '../../Tooltip/internal/place';
 import {fitPanel} from './fit';
 import {hangFromAnchor} from './hang';
+import {AstryxContext} from '../../theme/internal/state';
 import {useAstryx} from '../../theme/useAstryx';
 import {usePopoverStyles} from '../Popover.styles';
 import {
@@ -588,8 +588,10 @@ export function useOutsideDismiss(
 }
 
 /**
- * Presents `render()` in the layer under `key` while `visible`, in the presenter's theme (usePresenterTheme); removes
- * it otherwise and on unmount.
+ * Presents `render()` in the layer under `key` while `visible`; removes it otherwise and on unmount. What it presents
+ * draws in the presenter's theme: the AstryxContext where the surface opens (a MediaTheme, a nested theme or another
+ * theme scope around the trigger). Core's layers keep the theme of the place they open from; the layer host's own
+ * context is the provider's, so a panel styled here would otherwise get contents styled in another theme.
  */
 export function useLayerPresentation(
   layer: LayerContextValue | null,
@@ -597,13 +599,21 @@ export function useLayerPresentation(
   visible: boolean,
   render: () => React.ReactNode,
 ): void {
-  const inPresenterTheme = usePresenterTheme();
+  const theme = React.useContext(AstryxContext);
   React.useEffect(() => {
     if (!layer) {
       return;
     }
     if (visible) {
-      layer.present(key, () => inPresenterTheme(render()));
+      layer.present(key, () =>
+        theme === null ? (
+          render()
+        ) : (
+          <AstryxContext.Provider value={theme}>
+            {render()}
+          </AstryxContext.Provider>
+        ),
+      );
     } else {
       layer.dismiss(key);
     }

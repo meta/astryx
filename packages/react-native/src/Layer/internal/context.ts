@@ -19,13 +19,11 @@
  *   natively presented modal route, a modal sheet's window). That provider registers with the one under it while it is
  *   up, and a toast raised under it shows in it (`topmost`): the page beneath is covered, so a toast there would be
  *   invisible. Popovers and menus stay in their trigger's layer. A provider resets it for its own subtree.
- * - usePresenterTheme: carries the presenter's theme into the floating surface it presents (menus, popovers, tooltips).
  */
 import React from 'react';
 import type {GestureResponderEvent} from 'react-native';
 import {isIOS} from '../../platform/constants';
 import type {Insets4} from '../../platform/insets';
-import {AstryxContext} from '../../theme/internal/state';
 import type {LayerToastConfig} from '../LayerProvider.contract';
 import type {Rect} from '../../Tooltip/internal/place';
 
@@ -61,25 +59,6 @@ export interface LayerContextValue extends LayerApi {
 
 export const LayerContext = React.createContext<LayerContextValue | null>(null);
 LayerContext.displayName = 'AstryxLayerContext';
-
-/**
- * Wraps what a floating surface presents in the presenter's theme: the AstryxContext where the surface opens (a
- * MediaTheme or a nested theme around its trigger). The surface's panel style and its contents then come from one
- * theme. Core does the same: a layer keeps the theme of the place it opens from. The layer host's own theme is the
- * provider's, so a surface under a dark MediaTheme in a light app otherwise draws light-mode text on a dark panel.
- */
-export function usePresenterTheme(): (
-  content: React.ReactNode,
-) => React.ReactNode {
-  const theme = React.useContext(AstryxContext);
-  return React.useCallback(
-    (content: React.ReactNode) =>
-      theme === null
-        ? content
-        : React.createElement(AstryxContext.Provider, {value: theme}, content),
-    [theme],
-  );
-}
 
 export interface LayerFrame {
   /** The host's rectangle in window coordinates. */
