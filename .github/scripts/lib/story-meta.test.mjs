@@ -245,6 +245,15 @@ describe("Storybook's ids", () => {
       }
     }
     expect(stories).toBeGreaterThan(1000);
+    for (const title of [
+      'Lab/Café',
+      'Core/Ünïcode Title',
+      'Core/snake_case',
+      'Core/a\tb',
+      "Core/Bob's “Widget”",
+      'Lab/日本語',
+    ])
+      expect(storyIdOf(title), title).toBe(csf.sanitize(title));
     for (const key of [
       'Size2X',
       'A11yCheck',

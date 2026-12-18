@@ -215,15 +215,19 @@ function storyExports(text, mask = codeMask(text)) {
 }
 
 /**
- * Storybook's id for a title or a meta id: lower case, each run of other
- * characters a single `-`, as Storybook's own `sanitize` makes it.
+ * Storybook's id for a title or a meta id, as its own `sanitize` makes it:
+ * lower case, each of its listed punctuation and space characters a `-`, and
+ * each run of `-` one `-`. Any other character stays, so `Lab/Café` is
+ * `lab-café`.
  * @param {string} title
  */
 function storyIdOf(title) {
   return title
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/[ ’–—―′¿'`~!@#$%^&*()_|+\-=?;:'",.<>{}[\]\\/]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+/, '')
+    .replace(/-+$/, '');
 }
 
 /**
@@ -266,11 +270,13 @@ function storyIdFor(fileId, key) {
  * the file has no title or no story: Storybook builds no page for a file
  * without a story.
  *
- * Storybook builds the docs page when any story's tags include `autodocs`,
- * and a story's tags join the preview's, the meta's and its own. This
- * repository's preview sets no tags and its story files tag the meta, so the
- * reader reads the meta's tags only: a story-level `autodocs` tag still gives
- * the first-story page.
+ * Storybook builds the docs page when any story's tags include `autodocs`.
+ * A story's tags join the preview's, the meta's and its own, and a story's
+ * own `!autodocs` removes the tag. This repository's preview sets no tags and
+ * its story files tag the meta, so the reader reads the meta's tags only. It
+ * does not read a story's own tags: a story-level `autodocs` still gives the
+ * first-story page, and a meta tagged `autodocs` gives the docs page even if
+ * every story's own `!autodocs` removes it (no story file here does that).
  * @param {string} text
  * @returns {{title: string | null, page: string | null}}
  */

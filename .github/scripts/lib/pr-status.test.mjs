@@ -224,6 +224,7 @@ describe('buildComponentTable', () => {
       'docs/core-widget--docs\n',
       '../core-widget--docs',
       'docs/core-widget',
+      'docs/lab-café--docs',
       42,
       {},
     ]) {
