@@ -32,7 +32,7 @@
  * Every output a build writes, explicit or beside the theme file, stays inside
  * `cwd` (`ERR_PATH_TRAVERSAL` otherwise). Check mode writes nothing, so it
  * compares outputs outside `cwd` read-only; only a relative `out` path that
- * escapes `cwd` is refused there too.
+ * escapes `cwd`, or whose location cannot be checked, is refused there too.
  *
  * The installed `@astryxdesign/core` is an independently versioned optional
  * peer, so it can be older than the CLI. A theme that uses only baseline
@@ -5948,7 +5948,7 @@ async function themeBuildInternal(
     }
     // A build keeps the explicit output inside the write root, relative or
     // absolute. Check mode writes nothing, so it refuses only a relative path
-    // that escapes cwd.
+    // that escapes cwd or whose location cannot be checked.
     if (!options.check || !path.isAbsolute(options.out)) {
       confineOutput(outPath, writeRoot, OUT_REMEDY, options.out);
     }
