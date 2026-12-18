@@ -281,6 +281,15 @@ export const docs = {
       },
       {className: 'astryx-number-input-stepper', states: ['direction']},
     ],
+    vars: [
+      {
+        name: '--_hit-border-top',
+        description:
+          "Width of the decrement stepper's top border. The stepper's touch hit layer adds it to its offset, so its band starts inside that border. NumberInput sets it on the stepper's own ::after from --border-width, and a theme changes the border through that token.",
+        default: '0px',
+        private: true,
+      },
+    ],
     derived: [
       // `padding` in any spelling — the shorthand, `paddingBlock`, or a lone
       // `paddingBlockStart` — is parsed by the shared container expansion and
@@ -608,6 +617,15 @@ export const docsZh = {
         states: ['disabled', 'readonly'],
       },
       {className: 'astryx-number-input-stepper', states: ['direction']},
+    ],
+    vars: [
+      {
+        name: '--_hit-border-top',
+        description:
+          '递减步进器上边框的宽度。步进器的触摸命中层把它加到偏移量上，因此命中带从该边框内开始。NumberInput 依据 --border-width 在步进器自身的 ::after 上设置它，主题通过该令牌改变边框。',
+        default: '0px',
+        private: true,
+      },
     ],
     derived: [
       // 任何写法的 `padding`（简写、`paddingBlock`，或单独的

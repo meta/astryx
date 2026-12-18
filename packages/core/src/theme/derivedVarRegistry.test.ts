@@ -464,11 +464,13 @@ const VARS_WITHOUT_DERIVED_MAPPING = new Set([
   // content after the marker by it.
   '--_item-marker-room',
   // The border width a host draws where its touch hit layer reaches past,
-  // such as a divided ListItem's divider (0 on the last row).
+  // such as a divided ListItem's divider (0 on the last row) or the top border
+  // of NumberInput's decrement stepper.
   // The ::after layer adds it to its offset, so the band starts past the
   // border. It is the layer's geometry, not a property a theme author sets. A
-  // theme changes the divider through `--border-width`, which this follows.
+  // theme changes the border through `--border-width`, which this follows.
   '--_hit-border-bottom',
+  '--_hit-border-top',
   // The interaction overlay's colour on the ::after layer of the cards:
   // written by the component's own hover and mouse `:active` arms, never a
   // value a theme author sets; the overlay colours themselves are the shared
