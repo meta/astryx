@@ -1,5 +1,40 @@
 # @astryxdesign/core
 
+# 0.7.29
+
+#### Experimental APIs
+
+- Adds two English catalog messages, "Bottom axis: {title}" and "Left axis: {title}", that the canary charts package reads in a chart's accessible description for its axis titles, so a locale can translate them.
+
+#### New Features
+
+- Table: a sortable column can put `data-*` attributes on its Sort button with `sortable: {buttonDataAttributes}`, such as a `data-testid` a test finds it by. The button keeps its own name, press handling and theme attributes.
+
+#### Fixes
+
+- Button: a press on the icon in a Button's leading `icon` slot targets the Button's content box, not the icon's `<svg>`, unless the icon takes pointer events back (the field clear button's glyph does, so it keeps its hover). When a theme maps each icon to its own component and a state change swaps the icon, a click handler or click logging that reads the press target after the swap still finds an element in the page. A theme's `:hover` style on an icon in a Button's leading slot no longer matches, and a handler, native `title` or Tooltip on the icon itself no longer gets the pointer unless the icon sets `pointer-events: auto`; style and handle the Button instead.
+- `TabMenu`: while its menu is open, a press on another tab in the strip that gives that tab focus leaves focus there. Before, the closing menu moved focus back to its trigger, away from the tab the person pressed. In Safari a pressed tab takes no focus, so there focus still returns to the trigger. Escape, choosing an option, and a press on the page that takes no focus still return focus to the trigger, and Tab still moves on from it.
+
+#### Documentation
+
+- The theme template's comment and Core's color-scale generator comment no longer list a 3:1 control edge among their contrast guarantees. Both say the generator tone-bumps `--color-border-control` toward 3:1 today, and that whether a rendered control needs a 3:1 edge is decided per control.
+
+#### Other Changes
+
+- Internal: the header of the `internal/line-clamp` entry says that Charts may import it too. A consumer sees no change.
+- Internal: sync the official Neutral palette table with the installed theme. Generated themes keep their existing border and muted-accent stops.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @marie-lucas
+- @nynexman4464
+- @rubyycheung
+
+---
+
 # 0.7.28
 
 #### Fixes
