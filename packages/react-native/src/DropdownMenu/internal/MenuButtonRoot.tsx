@@ -17,12 +17,14 @@
  *   drawn surface stays closed. A plain-text `header` becomes the system menu's title. Anything else draws.
  */
 import React from 'react';
+import {isRenderable} from '../../internal/isRenderable';
 import {View} from 'react-native';
 import type {HostInstance} from 'react-native';
 import type {RNBaseProps} from '../../contract/base';
 import {useBackDismiss} from '../../Dialog/internal/backDismiss';
 import {useAccessibilityFocusReturn} from '../../internal/a11y';
 import {useOpenURL} from '../../internal/link';
+import {useStrings} from '../../i18n/strings';
 import {useSystemMenuHost} from '../../platform/systemMenu';
 import {useLayerContext} from '../../Layer/internal/context';
 import {useAnchor, useOutsideDismiss} from '../../Popover/internal/anchored';
@@ -43,6 +45,7 @@ import type {DropdownMenuTriggerRenderer} from '../triggerRenderer';
 import {useSystemMenuBinding} from './systemMenuBinding';
 import {
   useMenuOpenState,
+  useNextSurfaceKind,
   useOpenedAfterMount,
   useSurfaceKind,
   type MenuPresentation,
@@ -51,7 +54,7 @@ import {
 export interface MenuButtonRootProps {
   trigger: Omit<
     MenuTriggerProps,
-    'isExpanded' | 'onActivate' | 'base' | 'triggerRef'
+    'isExpanded' | 'opensDialog' | 'onActivate' | 'base' | 'triggerRef'
   >;
   title: string;
   presentation: MenuPresentation;
@@ -93,6 +96,7 @@ export function MenuButtonRoot({
   const key = `astryx-menu-${React.useId()}`;
   const state = useMenuOpenState(isOpen, onOpenChange);
   const openURL = useOpenURL();
+  const strings = useStrings();
   const textHeader = typeof header === 'string' ? header : undefined;
   const hasByline = byline !== undefined && byline !== '';
   // The system menu has one title: `title` (the byline) takes it; a plain-text `header` beside it then draws.
@@ -159,6 +163,13 @@ export function MenuButtonRoot({
   const focusOnOpen = useOpenedAfterMount(drawnOpen);
   const triggerRef = React.useRef<HostInstance>(null);
   useAccessibilityFocusReturn(triggerRef, open);
+  // React Native has no aria-haspopup, so the hint names what opens: the menu word for an anchored or system menu, none
+  // for a menu that opens as a dialog (a bottom sheet, or a drawn menu whose header or footer renders something).
+  const nextKind = useNextSurfaceKind(presentation);
+  const hasRegions = isRenderable(header) || isRenderable(footer);
+  const opensDialog =
+    resolution.kind === 'drawn' && (hasRegions || nextKind === 'sheet');
+  const menuHint = opensDialog ? '' : strings.menu;
 
   return (
     <View
@@ -188,12 +199,14 @@ export function MenuButtonRoot({
                 expanded: open,
                 disabled: trigger.isDisabled,
               },
+              accessibilityHint: menuHint,
             })}
           </View>
         ) : (
           <MenuTrigger
             {...trigger}
             isExpanded={open}
+            opensDialog={opensDialog}
             triggerRef={triggerRef}
             base={base}
             onActivate={() => {

@@ -495,6 +495,14 @@
     "defaultMessage": "Chart of {series} by {xKey}",
     "description": "Generated screen-reader name for a Chart without a consumer-supplied title. `{series}` is a locale-formatted list of series labels; `{xKey}` is the consumer's horizontal data-field name."
   },
+  "@astryx.chart.bottomAxisTitle": {
+    "defaultMessage": "Bottom axis: {title}",
+    "description": "Screen-reader entry in a Chart's accessible description that names what the chart's bottom axis measures. `{title}` is the consumer's full bottom axis title, such as \"Month\"."
+  },
+  "@astryx.chart.leftAxisTitle": {
+    "defaultMessage": "Left axis: {title}",
+    "description": "Screen-reader entry in a Chart's accessible description that names what the chart's left axis measures. `{title}` is the consumer's full left axis title, such as \"Revenue (USD)\"."
+  },
   "@astryx.chart.dataTableCaption": {
     "defaultMessage": "{label} data",
     "description": "Screen-reader-only caption for the small-data table that mirrors a Chart. `{label}` is the Chart's resolved accessible name."

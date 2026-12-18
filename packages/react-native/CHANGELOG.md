@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- **A docked bar on drawn tabs fills its accessory surface.** On drawn tabs (iOS's glass capsule and Android's card),
+  the bar a tab gets from `useDockedBar` now takes the accessory surface's full width. Before, the surface sized the
+  bar to its content, so anything in it laid out with `flex: 1` (a title over a progress line, say) got no width at
+  all: the surface drew empty and its text was missing for screen readers too. iOS's system tab accessory, the
+  floating `DockedBarBand` and other accessory content keep their layout. An app that set a width on its bar content
+  to work around this can drop it.
+
+- **iOS: the native bars, the native header search field and the native text fields follow the theme's chrome
+  appearance.** A stack screen's own `appearance` reaches the native screen as the theme's chrome appearance (dark when
+  the page fill is dark), as the stack and tabs hosts' `colorScheme` already does, so a dark-page theme in light
+  appearance gets dark navigation and tab bars and search field instead of UIKit's light ones over its dark page. The
+  native text field (`TextInput`), the native search field of `SearchInput` and the native date pickers are told the
+  same chrome appearance. The native header search field takes the theme's colours: primary text, secondary text for
+  the placeholder and magnifier, the accent as tint and the muted background as its fill; a theme that asks for the
+  system's own field fill keeps UIKit's colours. Android is unchanged. No app change is needed.
+
+- **IconButton and Button menu triggers can say whether their menu is open.** IconButton and Button take a new
+  `isExpanded`: whether the menu or popover the control opens is showing. With it, `accessibilityState.expanded`
+  follows the state (TalkBack reads expanded or collapsed; on iOS VoiceOver also hears "collapsed" while closed, which
+  React Native's view does not say), and a Button with a state draws the Astryx button even with
+  `presentation="native"` (the OS button carries no expanded state). DropdownMenu's `renderTrigger` now also hands
+  `accessibilityHint` beside `isExpanded`; pass both to the IconButton or Button the trigger draws:
+  `renderTrigger={t => <IconButton … onClick={t.onClick} isExpanded={t.isExpanded} accessibilityHint={t.accessibilityHint} />}`.
+  The hint is the menu word for an anchored or system menu (the web's `aria-haspopup="menu"`), and none for a menu that
+  opens as a dialog: a bottom sheet, or a drawn menu whose header or footer renders something (the web's `aria-haspopup="dialog"`).
+  MoreMenu's and DropdownMenu's own trigger say the state and now follow the same hint rule (before, only the title look
+  gave the menu word). Gaps: a trigger says the state only when its caller passes it; Avatar, Token, list rows, Link,
+  ClickableCard and Thumbnail take no expanded state, so as a custom trigger they stay silent; a Pressable trigger given
+  `accessibilityState` says no closed state on iOS; the create templates' menu triggers pass the state in a follow-up.
 - **Breaking: linking capabilities changes no build setting.** `astryx_capabilities` in the Podfile (which the config
   plugin and the shell write) adds the listed capabilities' native code and nothing else:
   - The package no longer compiles JavaScript ahead of time with Static Hermes or replaces React Native's Release
