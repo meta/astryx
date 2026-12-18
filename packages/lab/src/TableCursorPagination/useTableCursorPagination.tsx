@@ -172,8 +172,10 @@ export function useTableCursorPagination<
     [requestPage],
   );
 
-  // Syncs with the data source: a new resetKey or page size starts again
-  // from the first page, and cleanup aborts the request in flight.
+  // Effect: synchronizes the data source with the query: a new resetKey or
+  // page size starts again from the first page, and cleanup aborts the
+  // request in flight. Not a callback, ref callback or CSS because both
+  // arrive as props, not from an event this hook handles.
   useEffect(() => {
     cursorsRef.current = [null];
     // Only page 1 has a cursor until it loads. Previous and Next stay
