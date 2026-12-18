@@ -1,4 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
+// DO NOT MERGE: iOS evidence run for #15127.
 
 // AstryxCapabilityGate: see the header. Pure dispatch over AstryxPlatformRegistry.capabilityPolicy; the decisions,
 // the sheet and the remembered answers are the policy's (the embedder's policy).
