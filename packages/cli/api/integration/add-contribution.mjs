@@ -46,6 +46,7 @@ import {
   kebabToTitle,
   loadCurrentManifest,
   receipt,
+  missingExportNotes,
   resolvePackage,
   projectPath,
   packageJsonUpdate,
@@ -206,6 +207,10 @@ async function addComponent(name, options) {
     path.basename(manifestFile),
     [{subpath: extensionlessPath, target: sourcePath}],
   );
+  const exportNotes = missingExportNotes(packageFile, {
+    subpath: extensionlessPath,
+    target: sourcePath,
+  });
   if (pkgUpdate != null) {
     plans.push({
       path: packageFile,
@@ -276,6 +281,7 @@ async function addComponent(name, options) {
     manifestPath,
     writtenFiles,
     dryRun,
+    exportNotes,
   );
 }
 
@@ -619,6 +625,10 @@ async function addTemplate(name, options) {
     path.basename(manifestFile),
     [{subpath: extensionlessPath, target: sourcePath}],
   );
+  const exportNotes = missingExportNotes(packageFile, {
+    subpath: extensionlessPath,
+    target: sourcePath,
+  });
   if (pkgUpdate != null) {
     plans.push({
       path: packageFile,
@@ -688,6 +698,7 @@ async function addTemplate(name, options) {
     manifestPath,
     writtenFiles,
     dryRun,
+    exportNotes,
   );
 }
 

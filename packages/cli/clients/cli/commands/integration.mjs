@@ -301,6 +301,9 @@ export function registerIntegration(program) {
         blocks.push(text(`Update ${manifest}.`));
       }
       if (files.length > 0) blocks.push(list(files));
+      blocks.push(
+        ...(result.data.notes ?? []).map(note => text(`[next] ${note}`)),
+      );
       emit(...blocks);
       return NO_RESULT_SET;
     },
