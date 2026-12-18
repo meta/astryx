@@ -1259,11 +1259,20 @@ export function BottomSheetPanel({
     }
   });
   const gestureStyle = {
-    transition: contentProps.style.transition,
     touchAction: contentProps.style.touchAction,
     overscrollBehavior: contentProps.style.overscrollBehavior,
     height: hostHeight,
   };
+  // The drag's suppression goes after the caller's style, in the caller's own
+  // form: the shorthand over a caller's shorthand, else the longhand. It holds
+  // during the drag. After the drag, the caller's style is unchanged.
+  const suppression = contentProps.style.transitionProperty;
+  const dragSuppression =
+    isInteractive && suppression != null
+      ? style?.transition != null
+        ? {transition: suppression}
+        : {transitionProperty: suppression}
+      : {};
   return (
     <div
       {...props}
@@ -1300,6 +1309,7 @@ export function BottomSheetPanel({
               ? {height: hostHeight}
               : {}),
           ...style,
+          ...dragSuppression,
         },
       )}>
       <div
