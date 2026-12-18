@@ -41,8 +41,8 @@ system_specs: [spec:AST-005, spec:AST-009, spec:AST-085]
 | Public contract         | An inline chip with a required string `label`, `size`, theme-extensible `color`, optional `icon` and `endContent`, and optional `onClick`, `href`, and `onRemove` interactions.                               |
 | Behavior                | `href` renders a link, `onClick` (or an enclosing trigger context) renders a container whose inner button wraps the label, and `onRemove` adds a separate remove button beside, never inside, them.           |
 | End-user impact         | Pointer users can activate the whole chip; keyboard and screen-reader users reach the chip's action and its remove action as separate, named controls.                                                        |
-| Builder impact          | None; the record describes shipped behavior.                                                                                                                                                                  |
-| Compatibility/readiness | Released behavior recorded as current; no API, default, or output changes. Three implementation gaps are listed under Current-state impact.                                                                   |
+| Builder impact          | A cut token outside another control gets a full-label tooltip (on focus where it has a stop, on hover if enabled), a cut enabled static one a tab stop, and a clickable Label an ellipsis; no API change.     |
+| Compatibility/readiness | No API or default change. AR8 adds a full-label tooltip to a cut token outside another control (focus where it has a stop; hover if enabled), and a stop to a cut enabled static one. Four gaps are listed.   |
 | Review checks           | Reject a remove button nested in the link or the inner button, a remove target smaller than 24 by 24 CSS pixels, a native `disabled` attribute, or a token that navigates around the shared destination rule. |
 | Governing rules         | `family:navigation-destinations`; `spec:AST-005`; `spec:AST-085/FR1,FR2,FR5`; `architecture:public-component-api/INV5,INV6,INV8`; `architecture:component-theming-surface/INV6,INV14`.                        |
 
@@ -57,10 +57,17 @@ action beside the chip's own action.
 
 ## Compatibility and migration
 
-- Released default preserved: `yes`
+- Released default preserved: `no`. A cut token that is not inside another
+  control shows its full Label in a tooltip on keyboard focus wherever it has a
+  focus stop, and on a pointer hover while it is enabled; a cut enabled static
+  one is a tab stop (`tabindex="0"`) (AR8)
 - Compatibility class: no public prop or default change. The DOM and styling
   output change: a plain-text label with no right-to-left letter gets
-  `dir="ltr"`, and the label isolates its text (`unicode-bidi: isolate`)
+  `dir="ltr"`, and the label isolates its text (`unicode-bidi: isolate`); a cut
+  static token that is enabled and not inside another control gains
+  `tabindex="0"`; and a
+  clickable or link-and-remove Label
+  ends in an ellipsis (FR7)
 - Controlled/uncontrolled behavior: not applicable; Token holds no state
 - Migration decision: none
 
@@ -76,6 +83,11 @@ Consumer migration instructions belong in consumer docs and release notes.
   tokens, keyboard focus on the Remove button draws the token's outline and the
   button's own, where `architecture:interaction-modality` INV3 allows one
   indicator per focus move.
+- **Cut label unreadable (AR8).** A Label the token cuts shows no full text:
+  at 200% text on a 390 px wide page, a static token reads "Quarterly planning
+  revie…" and a clickable one stops at "Quarterly planning review" with no
+  ellipsis. A static token takes no focus, and no token shows its full Label on
+  focus, hover or tap.
 - **Small remove target (AR6).** At `size="sm"` the token's 20px block size and
   clipped overflow cut the Remove button's hit area to 24 by 20 CSS pixels,
   below the 24 by 24 of WCAG 2.2 2.5.8.
@@ -131,7 +143,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | FR4  | With `onClick`, or an enclosing trigger context that resolves the token to a button, the root is a `span` container holding an inner `button` that wraps only the Label and calls `onClick`; a click on the container outside any nested control that Core's shared nested-control list recognizes, or a form control's label, also calls `onClick`, except a click inside an open Tooltip or HoverCard surface (`component:Tooltip` FR11). With an enabled `href` and `onRemove`, the container instead holds an inner link wrapping only the Label; a plain click on the surface outside the Remove button, any nested control that Core's shared nested-control list recognizes, and a form control's label follows that link, and a Cmd/Ctrl-click or middle click on the surface opens it in a new tab. A caller `onMouseUp` on the link-and-remove container runs before its delegation.                                    | Current source and tests |
 | FR5  | A disabled token renders at half opacity with pointer events off and fires neither `onClick` nor `onRemove` from pointer, Enter, or Space; inner and Remove buttons stay focusable with `aria-disabled="true"` and never receive native `disabled`. A disabled control keeps its tab stop and exposes its disabled state (`spec:AST-085` FR1, FR5), and the disabled state is reflected on the owning target (`architecture:component-theming-surface` INV6). A disabled token with `href` and no `onClick` or trigger context renders a focusable link with `aria-disabled="true"` and no `href`; when the shared link component rejects that `href` (`family:navigation-destinations`), the link has no tab stop before or after disablement, because disabling keeps the tab order (`spec:AST-085` FR1); disabled, it stays focusable with `tabIndex={-1}`. Every structure reflects the disabled state on the `token` target. | Current source and tests |
 | FR6  | `onRemove` renders a `type="button"` Remove button holding a close glyph; a click stops propagation before `onRemove` runs, so it never triggers the token's own action or link. The button is a sibling of the inner button or link, never nested in it. A press from any pointer that starts on the Remove button, or on a control in end content, paints no press on the token, since it does not run the token's own action (`architecture:press-feedback` INV7). The Remove button paints its own hover and press on its round box with the momentary-control recipe (`architecture:press-feedback` INV2).                                                                                                                                                                                                                                                                                                                   | Current source and tests |
-| FR7  | The label never wraps: the root is capped at its container's inline size and clips overflow. In the static and link structures the Label ends in an ellipsis; in the clickable and link-and-remove structures the inner control clips the Label without an ellipsis. `isLabelHidden` keeps the Label in the DOM with a visually hidden clip treatment.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Current source and tests |
+| FR7  | The label never wraps: the root is capped at its container's inline size and clips overflow. In the static and link structures the Label ends in an ellipsis; in the clickable and link-and-remove structures the inner control ends the Label in an ellipsis too, so a cut is visible (AR8). Implementation gap: those two structures clip the Label without an ellipsis. `isLabelHidden` keeps the Label in the DOM with a visually hidden clip treatment.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Current source and tests |
 | FR8  | `color` defaults to `default`, painting `--color-neutral` with primary text; every other built-in tone paints its tinted background with its matching colored text. The `token` target reflects the resolved `color` and `size` for every value, including a theme-added color, which receives no component fill or text color until a theme paints it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Current source and tests |
 | FR9  | Clickable and link structures paint the shared hover overlay under a hover-capable pointer and the shared pressed overlay for mouse and touch presses; the static structure paints neither.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Current source           |
 | FR10 | `ref` reaches the root element of every structure. Supported DOM, ARIA, data, and event props reach the root, except that in the clickable structure `aria-labelledby`, `aria-describedby`, `aria-haspopup`, `aria-expanded` and `aria-pressed` reach the inner button, the element that owns the token's action (`architecture:public-component-api` INV5); `data-testid` reaches the root; `xstyle`, `className`, and `style` merge in that order after component styles.                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Current source and tests |
@@ -148,7 +160,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 | State              | Required invariant                                                                                                                                                        | Allowed variation           |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| Static             | `span` root; Token adds no focusable element except a Remove button.                                                                                                      | Tone, size, slots.          |
+| Static             | `span` root; Token adds no focusable element except a Remove button, and one stop on the root while the Label is cut, enabled and outside another control (AR8).          | Tone, size, slots.          |
 | Clickable          | One inner button named by the label, by a caller `aria-labelledby`, or inside PowerSearch by the filter token's full visible text (AR2); container click calls `onClick`. | End content.                |
 | Link               | Root is the link; focus outline on the link itself.                                                                                                                       | Router link component.      |
 | Link and remove    | Container holds a link and a sibling Remove button; surface click activates the link.                                                                                     | Modified and middle clicks. |
@@ -173,7 +185,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **PR1 — Shared press controller.** Every structure installs the shared
   document-level press controller once per mount through its counted
-  installer; Token adds no per-token listener, observer, or timer. Only the
+  installer. Token tells whether its Label is cut through Core's shared size
+  observer (`utils/sharedResizeObserver`), and, only while it is, adds the
+  tooltip's listeners and show delay (AR8); it adds no other per-token listener,
+  observer, or timer. Only the
   link-and-remove container holds refs for click delegation.
 
 ## Accessibility contract
@@ -188,8 +203,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   (a label "Inbox" with a count reads "Inbox 12"). The
   Remove button is named by the translated "Remove {label}" string. Inside
   PowerSearch, whose filter tokens show their value after the Label, a filter
-  token's inner button is named by its full visible text, and its Remove button
-  by the same translated string over that text.
+  token's inner button is named by its full visible text, or by its full text
+  when PowerSearch cuts the value (`component:PowerSearch` FR24), and its
+  Remove button by the same translated string over that text.
 - **AR3 — Hidden label.** With `isLabelHidden`, the Label text stays in the
   accessibility tree and names the token, and no element with the generic role
   carries a name (WAI-ARIA 1.2). The root carries `aria-label` equal to the
@@ -211,6 +227,37 @@ Consumer migration instructions belong in consumer docs and release notes.
   runs the token's own action, in both text directions. Implementation gap: at
   `size="sm"` the 20px-tall root clips the extension, leaving a 24 by 20 target.
 - **AR7 — Description.** `description` sets `aria-description` on the root.
+- **AR8 — Cut label.** While a token that is not inside another control cuts
+  its Label, a Tooltip shows the full Label on keyboard focus wherever the token
+  has a focus stop, enabled or disabled, since a disabled clickable token's
+  buttons and a disabled link with an accepted destination keep their stops
+  (FR5, `spec:AST-085` FR1), and on a pointer hover only while it is enabled; a
+  Label that fits shows none. In the clickable, link and link-and-remove
+  structures the focus of the token's own control shows it, and a tap keeps
+  doing the token's action, so it shows nothing (`component:Tooltip` FR5). An
+  enabled static token, which has no action, also shows it on a completed tap,
+  and is one focus stop while its Label is cut, and only then; that stop has no role and no click behavior, and every pointer press
+  reaches the token's container. A token is inside another control when it is
+  part of a focusable or activatable element's own content, such as a field's
+  trigger, a Button, a link, or a ClickableCard or Item row with an action; it
+  gets no stop of its own there, because an interactive element does not sit
+  inside another (AR1). A static token performs no action, so a tap opens its
+  tooltip (`component:Tooltip` FR5); a container that acts through a role-less
+  `onClick` is a caller fix that needs a role (`component:Tooltip` DEC-1), and
+  with that role the token is inside another control. The tooltip text is the Label, so it adds no
+  description (DEC-1). Implementation
+  gap: no token measures or shows a cut Label, and a static token is never a
+  focus stop (Current-state impact).
+
+  AR8 limit: a disabled token's pointer events are off (FR5), so pointer and
+  touch users see no full label; a disabled static token gains no stop, and a
+  disabled link with a rejected destination has none, so those show none to any
+  input. Their full text stays in the accessibility tree.
+
+  AR8 limit: a cut token inside another control, such as PowerSearch's sheet
+  trigger or Tokenizer's field, gets no focus stop or tooltip of its own, so it
+  shows no full label: a stop there would sit inside that control
+  (`component:PowerSearch` FR11, `component:Tokenizer` FR17).
 
 ## Design relationships
 
@@ -250,6 +297,7 @@ token's text color.
 | FR5, AR5                      | `Token.test.tsx` disabled tests                                                                                                                                                                            | Disabled clickable with remove; disabled static; disabled link with and without remove; a rejected destination before and after disablement                                                              | A native `disabled`, a lost tab stop, a tab stop added to a rejected destination by disabling, a disabled link with a destination, an unreflected disabled state, or a fired callback fails.                                                                                                                                                                                                      | `audit:Token/a11y`     |
 | AR2, AR3, AR7                 | `Token.test.tsx` accessibility suite                                                                                                                                                                       | Remove name, hidden label, description                                                                                                                                                                   | A missing remove name, lost hidden label, or missing description fails. Gap: no test asserts the link structure's content-derived name.                                                                                                                                                                                                                                                           | `audit:Token/a11y`     |
 | AR6                           | `TokenRemoveTarget.a11y.chromium.spec.ts`                                                                                                                                                                  | Pre-set filter tokens (default size), LTR and RTL                                                                                                                                                        | A remove target that misses its X edge or swallows a label press fails in real Chromium. Gap: the `sm` clipping is not covered.                                                                                                                                                                                                                                                                   | `audit:Token/a11y`     |
+| AR8                           | Gap: no test proves a cut Label's full text shows on focus where it has a stop, on hover if enabled, on a tap only on an enabled static token, and not when it fits, or that a static stop passes presses  | A static, clickable and link-and-remove token, each cut at 200% text and fitting, and a cut disabled clickable token                                                                                     | A cut Label with no full-text tooltip, a disabled token's stop that shows nothing on focus, a tooltip on a fitting Label or on a tap that runs an action, a description added, or a static stop that takes a press fails                                                                                                                                                                          | `audit:Token/a11y`     |
 | FR8                           | `Token.test.tsx` custom-color test; `extensibleAxes.test.ts`; `themingTargets.test.ts`                                                                                                                     | Theme-added color; map wiring                                                                                                                                                                            | Dropping the `color` reflection fails. Gap: no test asserts `data-size` or any tone's paint; those are visible only in `Token.stories.tsx`.                                                                                                                                                                                                                                                       | `audit:Token/theming`  |
 | FR9, AR4                      | `Token.stories.tsx` clickable and link fixtures in a browser                                                                                                                                               | Hover, press, keyboard focus on the token                                                                                                                                                                | Gap: no automated check covers overlays or indicators, and no story renders a clickable or link token with Remove, so the double indicator on Remove has no fixture.                                                                                                                                                                                                                              | `audit:Token/design`   |
 | PR1                           | Source review                                                                                                                                                                                              | Every structure                                                                                                                                                                                          | Gap: no automated check fails if Token adds a per-token listener, observer, or timer.                                                                                                                                                                                                                                                                                                             | `audit:Token/behavior` |
@@ -258,7 +306,41 @@ token's text color.
 
 ## Decision log
 
-None recorded. The record describes shipped behavior.
+### DEC-1 — A cut chip label outside another control shows its full text on keyboard focus, on hover when enabled, and on a tap when enabled with no action
+
+**Reference:** `component:Token/DEC-1`
+**Decider:** `<engineering owner>`, `<date>`
+
+A chip cuts its label to keep one row, most often at large text or in a narrow
+field, and the cut text is often the part that tells chips apart. Assistive
+technology already reads the whole label, so the gap is sighted pointer, touch
+and keyboard users. A full-label tooltip that appears only while the label is
+cut reaches keyboard users wherever the chip has a focus stop, pointer users
+while it is enabled, and touch users while it is enabled and has no action, and
+changes nothing for a label that fits. A chip with an action
+already has a focus stop, and a tap keeps doing that action, so a tap shows no
+tooltip there. A static chip gains a stop only while it is cut, with no click
+behavior, so a press still reaches the row or card around it. A chip inside
+another control, such as a field's trigger, gets no stop or tooltip of its own
+and shows no full label; a nested badge keeps its native `title` for a mouse. A
+disabled token keeps the keyboard path wherever FR5 keeps its stop; its pointer
+events are off, so pointer and touch users see no full label, and its full text
+stays in the accessibility tree (the AR8 limit). `component:Badge` FR4 applies the
+same rule to a badge.
+
+The cost: Badge and Token measure their label, so Badge becomes a client
+component, and the tooltip and measurement code join their first load where
+no other Core component already brings it. A page that renders only a Badge or
+only a Token grows by about 32 KB gzip, and beside Text and Button on the
+reference pages a Badge or a Token adds 0.2 to 1.1 KB. This is default
+behavior, which `architecture:component-import-boundaries` INV10's allowance
+for optional features does not cover, so it needs no exception there.
+
+Rejected: an ellipsis plus the full accessible name, because sighted users
+still cannot read the cut text (WCAG 2.2 1.4.4). Rejected: no clip at large
+text, with chips that wrap or grow instead, because it breaks the one-row
+layout of FR7 and of the fields that hold tokens, and changes every chip's
+geometry.
 
 ## Open questions
 
