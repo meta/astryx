@@ -77,40 +77,15 @@ export function notificationText(item: Notification): string {
 
 export type NotificationFilter = 'all' | 'unread';
 
-export function NotificationsMenu(): React.JSX.Element {
-  const {dispatch} = useSocialStore();
-  const notify = useNotify();
-  return (
-    <MoreMenu
-      label={STRINGS.notificationsMore}
-      variant="ghost"
-      items={[
-        {
-          label: STRINGS.notificationsMarkAll,
-          icon: 'checkDouble',
-          onClick: () => dispatch({type: 'readAll'}),
-        },
-        {
-          label: STRINGS.notificationsSettings,
-          icon: 'social:settings',
-          onClick: () => notify(STRINGS.notInDemo),
-        },
-      ]}
-      id="social-notifications-more"
-    />
-  );
-}
-
 /**
- * Android's More menu in the drawn header: the screen's AppHeader declares the bar (the composed header's buttons carry no
- * menu); iOS shows NotificationsMenu in the system bar.
+ * The More menu in the screen's header on both platforms: the screen's AppHeader declares the bar, so under the iOS
+ * system bar the menu is the platform's own bar button and menu (its glyph drawn by UIKit at every text size, the large
+ * content viewer at accessibility sizes), and under the drawn header the library's bar button. Not a custom view in the
+ * system bar's slot: one sized by the app's text grew past the bar at accessibility sizes and drew an empty capsule.
  */
-function NotificationsHeader(): React.JSX.Element | null {
+function NotificationsHeader(): React.JSX.Element {
   const {dispatch} = useSocialStore();
   const notify = useNotify();
-  if (Platform.OS === 'ios') {
-    return null;
-  }
   return (
     <AppHeader
       id="social-notifications-header"
@@ -133,9 +108,10 @@ function NotificationsHeader(): React.JSX.Element | null {
               onClick: () => notify(STRINGS.notInDemo),
             },
           ]}
+          // The platform's More glyph: the ellipsis on iOS, the vertical dots on Android.
           renderTrigger={trigger => (
             <IconButton
-              icon="moreVertical"
+              icon={Platform.OS === 'ios' ? 'moreHorizontal' : 'moreVertical'}
               label={STRINGS.notificationsMore}
               {...trigger}
             />

@@ -10,33 +10,44 @@
  * the theme's `s4` space from the screen edges (16 dp; 24 dp in Matcha and Y2K), and the bar's row adds the app's
  * 16 dp padding inside the card's own inset.
  *
- * At every text size the status stays in the docked bar, which grows with its words: they wrap rather than shrink or
- * end in "…", and View moves under them when they need the row's width. The drawn accessories (the iOS chrome capsule,
- * the Android card) grow to the bar. The iOS system accessory (the native tab accessory) is sized by the platform, so
- * there the bar listens to `onOverflowChange`: when its content is taller than that accessory (accessibility text
- * sizes), the slot stays empty and the status shows on the app's toast card instead (the library's Toast above the
- * tabs, which grows with its words and wraps View under them), so no word is ever clipped. That card is kept for the
- * text size it was needed at (and larger); a smaller size tries the bar again.
+ * In the docked bar the status grows with its words at every text size: they wrap rather than shrink or end in "…",
+ * and the bar's row wraps, so View moves under the words when they need its width. The drawn accessories (the iOS
+ * chrome capsule, the Android card) grow to the bar, so there the status always stays in the bar. The iOS system
+ * accessory (the native tab accessory) is sized by the platform, so there the bar listens to `onOverflowChange`: when
+ * its content is taller than that accessory (accessibility text sizes), the slot stays empty and the status shows on
+ * the app's status card instead. The card floats above the tabs (the safe area plus the bars under it, as a toast
+ * does), spans the screen between the app's 16 pt gutters, gives its words the card's whole width (they wrap between
+ * words) with View and the close button always in a row under them, and shows the same progress bar while the post
+ * uploads. It is the app's own card, not the library's Toast, because at those sizes the library Toast runs off the
+ * screen (from about AX3 up: its region keeps core's widest width at the end edge while its words keep a minimum width
+ * that grows with the text; Foundation's foundation-toast-runs-off-screen-at-large-text). So no word is clipped in the
+ * expanded bar or on the card. The card is kept for the text size it was needed at (and larger), whatever the hidden
+ * bar reports meanwhile; a smaller size tries the bar again. The one place words shrink is the minimized accessory
+ * beside the iOS tab bar (after a scroll), which has room for one line only.
  *
  * Screen readers hear both phases ("Posting…", then "Your post is shared") once each, when they begin: VoiceOver and
  * TalkBack are asked to speak them, queued after current speech (the library's `useAnnounceOnChange`). Not a live region
  * on Android: "Posting…" begins while the composer sheet's window still covers the page, and Android delivers no change
  * from a covered window, so a region on the page never speaks that phase. The bar itself stays one toolbar holding its
  * words and View, the one element that reads them (no hidden copy for screen readers: that would be a second stop).
- * On the toast card, the card is the voice (its own polite announcement of each phase) and the bar stays quiet. In the
- * iOS system accessory a phase is announced only once the bar has been laid out and its fit reported, so a phase that
- * moves to the card is spoken by the card alone, never twice.
+ * In the iOS system accessory a phase is announced only once the bar has been laid out and its fit reported, so a phase
+ * that moves to the card is announced once, wherever it shows; the card itself is not a live region.
  */
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {View} from 'react-native';
 import {
   Button,
+  IconButton,
+  MediaTheme,
   ProgressBar,
   Text,
-  Toast,
+  shadowStyle,
   useAnnounceOnChange,
   useAstryx,
   useHaptics,
+  useInsets,
+  useLayerChrome,
+  useStrings,
 } from '@astryxdesign/react-native';
 import {PlaceholderArt} from '../../../../local-components/PlaceholderArt';
 import {createStyles} from '@astryxdesign/react-native/styles';
@@ -49,7 +60,7 @@ import type {DockedBarPlacement} from '../../../../nav';
 /**
  * What `usePostingBar` returns: tab options to spread (the bar as the tabs' `bottomAccessory`; typed loosely because
  * each platform's navigator takes its own accessory signature) and the `element` to render beside the tabs: the status's
- * toast card when the iOS system accessory cannot hold the bar.
+ * card when the iOS system accessory cannot hold the bar (after whatever the docked bar itself renders there).
  */
 export type PostingBar = {tabOptions: object; element?: React.ReactNode};
 
@@ -71,7 +82,7 @@ const phaseKey = (posting: {
 const useBarStyles = createStyles(a => {
   const {space, size} = a.tokens;
   return {
-    // Wraps: View moves under the words when they need the row's width (large text sizes).
+    // The docked bar's row wraps: View moves under the words when they need the row's width (large text sizes).
     row: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -133,7 +144,7 @@ function PostingContent({
         ) : null}
         <View style={s.words}>
           {inline ? (
-            // The minimized accessory beside the tab bar keeps one line (the library keeps it at or above the 1× size).
+            // The minimized accessory beside the iOS tab bar has room for one line: there (only) the words shrink to fit it.
             <Text
               weight="semibold"
               maxLines={1}
@@ -192,56 +203,108 @@ function usePostingTimeline(): void {
   }, [phase, dispatch, haptics, a.tokens.motion.slow]);
 }
 
+const useCardStyles = createStyles(a => {
+  const {space, size, color, radius, shadow} = a.tokens;
+  return {
+    // Above the tabs, between the app's gutters; touches outside the card reach the page.
+    anchor: {position: 'absolute', start: 0, end: 0, pointerEvents: 'box-none'},
+    // The toast's look: the inverted surface, the container radius and the medium shadow.
+    card: {
+      backgroundColor: color.backgroundInverted,
+      borderRadius: radius.container,
+      paddingVertical: space.s3,
+      paddingStart: space.s4,
+      paddingEnd: space.s2,
+      ...shadowStyle(shadow.med),
+    },
+    // The card is used at large text sizes, so its words take the card's whole width (they wrap between words, never
+    // inside one) and View and the close button sit under them at the end edge.
+    column: {
+      gap: space.s2,
+      minHeight: size.elementLg,
+      justifyContent: 'center',
+    },
+    words: {gap: space.s2, paddingEnd: space.s2},
+    end: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      gap: space.s1,
+    },
+  };
+});
+
 /**
- * When the iOS system accessory cannot hold the bar: the post's status on the app's toast card (above the tabs, growing
- * with its words; View wraps under them when they need the width). Mounted for the whole post: its words change with the
- * phase (the card announces them politely), and it fades out when the status clears; dismissing it clears the status.
- * Never hides by itself.
+ * When the iOS system accessory cannot hold the bar: the post's status on the app's card above the tabs, its words, the
+ * progress bar while the post uploads, then View under them; its close button clears the status. Mounted while there is a status;
+ * its words change with the phase (`usePostingBar` announces each once). Placed as the library places a toast: the
+ * window's safe area plus the chrome the layer reports under it (the tab bar), and `space.s4` above that, with the
+ * app's gutters at both edges.
  */
-function PostingToast({
+export function PostingCard({
   onView,
 }: {
   onView: () => void;
 }): React.JSX.Element | null {
+  const s = useCardStyles();
+  const a = useAstryx();
+  const strings = useStrings();
+  const insets = useInsets();
+  const layer = useLayerChrome();
   const {state, dispatch} = useSocialStore();
+  // The card rests on the bars without being a layer: keep the layer's chrome live while it is up.
+  useEffect(() => layer.watch(), [layer]);
   const posting = state.posting;
-  // The last status shown, kept while the card fades out after the status clears.
-  const [last, setLast] = useState(posting);
-  if (posting !== null && posting !== last) {
-    setLast(posting);
-  }
-  const onDismiss = useCallback(
-    (reason: 'auto' | 'manual') => {
-      if (reason === 'manual') {
-        dispatch({type: 'clearPosting'});
-      }
-    },
-    [dispatch],
-  );
-  if (last === null) {
+  if (!posting) {
     return null;
   }
+  const gutter = a.tokens.space.s4;
+  const place = {
+    bottom: insets.bottom + layer.chrome.bottom + gutter,
+    paddingStart: insets.left + gutter,
+    paddingEnd: insets.right + gutter,
+  };
   return (
-    <Toast
-      key={last.postId}
-      id="social-posting-toast"
-      uniqueID="social-posting"
-      body={POSTING_WORDS[last.phase]}
-      isAutoHide={false}
-      isHidden={posting === null}
-      endContent={
-        last.phase === 'posted' ? (
-          <Button
-            label={STRINGS.postedView}
-            variant="ghost"
-            size="sm"
-            onClick={onView}
-            id="social-posting-view"
-          />
-        ) : undefined
-      }
-      onDismiss={onDismiss}
-    />
+    <View style={[s.anchor, place]} testID="social-posting-status-anchor">
+      <MediaTheme mode={a.mode === 'light' ? 'dark' : 'light'}>
+        <View style={s.card} testID="social-posting-status-card">
+          <View style={s.column}>
+            <View style={s.words}>
+              <Text weight="semibold" id="social-posting-status-message">
+                {POSTING_WORDS[posting.phase]}
+              </Text>
+              {posting.phase === 'posting' ? (
+                <ProgressBar
+                  label={STRINGS.postingProgress}
+                  isLabelHidden
+                  isIndeterminate
+                  id="social-posting-status-progress"
+                />
+              ) : null}
+            </View>
+            <View style={s.end}>
+              {posting.phase === 'posted' ? (
+                <Button
+                  label={STRINGS.postedView}
+                  variant="ghost"
+                  size="sm"
+                  onClick={onView}
+                  id="social-posting-view"
+                />
+              ) : null}
+              <IconButton
+                label={strings.dismiss}
+                icon="close"
+                variant="ghost"
+                size="sm"
+                onClick={() => dispatch({type: 'clearPosting'})}
+                id="social-posting-status-dismiss"
+              />
+            </View>
+          </View>
+        </View>
+      </MediaTheme>
+    </View>
   );
 }
 
@@ -259,10 +322,17 @@ export function usePostingBar(onView: () => void): PostingBar {
   const textScale = useRef(a.textScale);
   textScale.current = a.textScale;
   const [overflowAt, setOverflowAt] = useState<number | null>(null);
+  // While the status is on the card the bar is hidden, so what the accessory reports then says nothing about the bar's
+  // fit: a report that it fits is ignored there (the card stays, rather than flickering back to an empty slot).
+  const onCardNow = useRef(false);
   const onOverflowChange = useCallback((isOverflowing: boolean) => {
+    if (!isOverflowing && onCardNow.current) {
+      return;
+    }
     setOverflowAt(isOverflowing ? textScale.current : null);
   }, []);
   const onCard = system && overflowAt !== null && a.textScale >= overflowAt;
+  onCardNow.current = onCard;
 
   // In the system accessory a phase is spoken once its fit is known: its row's first layout, then one more commit, in
   // which the accessory's overflow report (made in the same effects pass as `laidOut` settles) has landed.
@@ -278,10 +348,11 @@ export function usePostingBar(onView: () => void): PostingBar {
       setSettled(laidOut);
     }
   }, [laidOut]);
-  const ready = posting !== null && (!system || settled === phaseKey(posting));
-  const words =
-    posting && !onCard && ready ? POSTING_WORDS[posting.phase] : undefined;
-  // The screen reader speaks each phase as it begins (never at mount; not again for the same words).
+  const ready =
+    posting !== null && (!system || onCard || settled === phaseKey(posting));
+  const words = posting && ready ? POSTING_WORDS[posting.phase] : undefined;
+  // The screen reader speaks each phase as it begins, in the bar or on the card (never at mount; not again for the
+  // same words, so a phase that moves to the card is not spoken twice).
   useAnnounceOnChange(words);
 
   const render = useCallback(
@@ -301,8 +372,19 @@ export function usePostingBar(onView: () => void): PostingBar {
     ...(system ? {onOverflowChange} : null),
     testID: 'social-posting-bar',
   });
+  // Whatever the docked bar renders beside the tabs stays, with the card after it.
+  const docked: {tabOptions: object; element?: React.ReactNode} = bar;
+  const own = onCard ? <PostingCard onView={onView} /> : null;
   return {
-    tabOptions: bar.tabOptions,
-    element: onCard ? <PostingToast onView={onView} /> : null,
+    tabOptions: docked.tabOptions,
+    element:
+      docked.element !== undefined ? (
+        <>
+          {docked.element}
+          {own}
+        </>
+      ) : (
+        own
+      ),
   };
 }
