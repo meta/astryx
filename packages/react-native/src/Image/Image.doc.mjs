@@ -27,13 +27,13 @@ export default {
     {
       name: "fit",
       type: "'cover' | 'contain' | 'fill' | 'none' | 'scale-down'",
-      description: "How the picture fills the frame (CSS object-fit): crop to cover it, fit inside it (letterboxed), stretch to it, keep\nits own size (`none`), or fit inside only when larger (`scale-down`).",
+      description: "How the picture fills the frame: crop to cover it, fit inside it (letterboxed), stretch to it, keep\nits own size (`none`), or fit inside only when larger (`scale-down`).",
       default: "'cover'",
     },
     {
       name: "position",
       type: "ImagePosition",
-      description: "Where the picture sits when it does not fill the frame on an axis (CSS object-position). Left and right follow the layout direction.",
+      description: "Where the picture sits when it does not fill the frame on an axis. Left and right follow the layout direction.",
       default: "'center'",
     },
     {

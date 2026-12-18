@@ -23,7 +23,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {allowedApiNames, contractProps, contractWebOnly, exportedComponents, exportFields, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
+import {allowedApiNames, contractProps, contractWebOnly, exportedComponents, exportFields, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -336,10 +336,53 @@ test("no component doc's words name code an app of this package cannot use", asy
     ['IconButton', 'Keep the button pressable while a clickAction is pending: the spinner and aria-busy still show, but the button is not disabled.', 'clickAction'],
     ['Breadcrumbs', 'An arrow glyph such as → and any Icon separator are not, so those do need rtlStyles.mirror.', 'rtlStyles'],
     ['InternationalizationProvider', 'Cast custom catalog maps to `any`; the i18n package exports `ProviderMessagesByLocale` and `RuntimeCatalog` for local catalog types.', 'ProviderMessagesByLocale'],
+    ['Markdown', 'Do not pass plugins from a Server Component into Markdown: function-bearing plugin entries cannot cross the client boundary.', 'plugins'],
+    ['DateRangeInput', 'Same template literal type as `min`: use a YYYY-MM-DD string literal or cast with `as ISODateString`.', 'ISODateString'],
+    ['Tokenizer', 'The trigger is the control: ref receives the trigger button there, so type a ref as `Ref<HTMLInputElement | HTMLButtonElement>`.', 'HTMLInputElement'],
   ];
   for (const [component, sentence, name] of cited) assert.ok(unknownCode(sentence, inDoc(component)).includes(name), `${component}: ${name} passes`);
   assert.deepEqual(unknownCode('Build one with createFooTransform and parseFooAst, add fooSoftBreaksPlugin, set clickAction, type it as FooParseOptions. Use fooBarCount (exported from the package).', probe).sort(), ['FooParseOptions', 'clickAction', 'createFooTransform', 'fooBarCount', 'fooSoftBreaksPlugin', 'parseFooAst'].sort());
   assert.deepEqual(unknownCode('Use Button with useState; set hasSnap and `onLayout`; render <Button label="Save" />. Core’s useSnapPaging is not offered here.', probe), []);
+});
+
+test('every web-doc sentence a doc leaves out keeps its fact: the names it was left out for are listed as not offered', async () => {
+  // scripts/component-docs-dropped.json records each sentence the generator leaves out, with the names it was left out
+  // for. A left-out sentence may name only web code (listed under the doc's "Not offered here"), never an internal name
+  // (that fact is rewritten in words an app can use instead), and may not state a default.
+  const record = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-dropped.json'), 'utf8'));
+  const docs = new Map((await docsWithContracts()).map(item => [item.file, item]));
+  const webOnlyAll = new Set([...docs.values()].flatMap(({file, doc}) => [...contractWebOnly(path.join(PACKAGE_ROOT, path.dirname(file), `${doc.name}.contract.ts`))]));
+  const allowed = allowedApiNames();
+  const internal = packageIdentifiers();
+  const problems = [];
+  for (const [file, drops] of Object.entries(record)) {
+    if (file === '$comment') continue;
+    const item = docs.get(file);
+    if (!item) {
+      problems.push(`${file}: no such doc`);
+      continue;
+    }
+    const notOffered = /Not offered here: ([^\n]*)/.exec(item.doc.usage?.description ?? '')?.[1] ?? '';
+    const differences = (item.doc.usage?.description ?? '').split('Differences from the web component:')[1] ?? '';
+    for (const {where, names, sentence} of drops) {
+      for (const name of names) {
+        if (internal.has(name) && !allowed.has(name) && !webOnlyAll.has(name)) problems.push(`${file} ${where}: left out for internal ${name}`);
+        if (!name.includes('.') && !name.startsWith('<') && !notOffered.includes(`\`${name}`) && !differences.includes(name)) problems.push(`${file} ${where}: ${name} is not listed as not offered`);
+      }
+      if (statesDefault(sentence)) problems.push(`${file} ${where}: left out a default: ${sentence}`);
+      if (JSON.stringify(item.doc).includes(JSON.stringify(sentence).slice(1, -1)) && sentence.length > 20) problems.push(`${file} ${where}: still has the sentence`);
+    }
+  }
+  assert.deepEqual(problems, []);
+  // Facts a review found left out, each kept: SelectorOption's purpose, AstryxProvider's tokens, IconButton's
+  // isInterruptible.
+  const doc = name => [...docs.values()].find(entry => entry.doc.name === name).doc;
+  const prop = (name, key) => doc(name).props.find(entry => entry.name === key).description;
+  assert.match(doc('SelectorOption').usage.description, /^SelectorOption is one option row/);
+  assert.match(prop('AstryxProvider', 'tokens'), /^Token values laid over/);
+  assert.match(prop('IconButton', 'isInterruptible'), /pressable while isLoading/);
+  // No prop's words are only its name where its source had words.
+  for (const [file, {doc: entry}] of docs) for (const item of entry.props ?? []) if (item.description === `${item.name}.`) assert.ok(!(record[file] ?? []).some(drop => drop.where === `props.${item.name}`), `${entry.name}.${item.name} lost its words`);
 });
 
 test('the coverage list keeps components whose second letter is a capital (HStack) and leaves out constants', () => {

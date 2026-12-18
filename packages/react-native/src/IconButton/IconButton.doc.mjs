@@ -19,7 +19,7 @@ export default {
     "compact",
   ],
   usage: {
-    description: "A button that shows only an icon with no visible text. Use IconButton in toolbars, table rows, and compact UI where space is tight and the icon is universally understood.\n\nOn React Native (iOS and Android): it matches the web component.\n\nDifferences from the web component:\n- Not offered here: `clickAction` (web only).",
+    description: "A button that shows only an icon with no visible text. Use IconButton in toolbars, table rows, and compact UI where space is tight and the icon is universally understood.\n\nOn React Native (iOS and Android): it matches the web component.",
     bestPractices: [
       {
         guidance: true,
@@ -99,7 +99,7 @@ export default {
     {
       name: "isInterruptible",
       type: "boolean",
-      description: "Use it for interruptible actions, not fire-once actions (submit, save, pay).",
+      description: "Keeps the button pressable while isLoading: the spinner still shows, but the button is not disabled, so a second press reaches onPress and can interrupt the action in flight. Use it for interruptible actions, not fire-once actions (submit, save, pay).",
       default: "false",
     },
     {
@@ -110,7 +110,7 @@ export default {
     {
       name: "href",
       type: "string",
-      description: "When provided, renders the button as a link element (<a> or custom link component). A disabled IconButton still renders a <button>.",
+      description: "When provided, renders the button as a link.",
     },
     {
       name: "onPress",

@@ -47,7 +47,7 @@ export default {
       },
       {
         guidance: true,
-        description: "A string or number label keeps its character order under right-to-left, so `+3` and `@alice` read as written. When a rich label mixes directions, mark the direction on your own content, for example with `dir` or `<bdi>`.",
+        description: "A string or number label keeps its character order under right-to-left, so `+3` and `@alice` read as written. When a rich label mixes directions, mark the direction on your own content.",
       },
       {
         guidance: false,

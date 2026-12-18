@@ -73,7 +73,7 @@ export default {
     {
       name: "headingLevel",
       type: "1 | 2 | 3 | 4 | 5 | 6",
-      description: "Controls only the rendered HTML heading tag (h1-h6) so the title fits the document outline. This is a semantic change for accessibility and does not change the visual size of the title, which stays fixed regardless of level.",
+      description: "The title’s heading level. React Native conveys the header role, not the level, and the level does not change the visual size of the title, which stays fixed regardless of level.",
       default: "3",
     },
     {

@@ -80,7 +80,7 @@ export default {
     {
       name: "icon",
       type: "IconName",
-      description: "Gives the status a non-color mark, so use a different icon per status. Booleans and empty strings are ignored, so `cond && <Icon />` is safe. Same contract as AvatarStatusDot.",
+      description: "Optional icon rendered centered inside the dot, painted in the variant's ink. Gives the status a non-color mark, so use a different icon per status. Booleans and empty strings are ignored, so `cond && <Icon />` is safe. Same contract as AvatarStatusDot.",
     },
   ],
   examples: [

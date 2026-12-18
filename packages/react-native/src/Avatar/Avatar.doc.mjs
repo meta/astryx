@@ -105,12 +105,12 @@ export default {
     {
       name: "href",
       type: "string",
-      description: "When set, the avatar renders as an interactive link (`<a>` or a custom link component) pointing here. This follows the same element-swap rule as Button. Requires a meaningful accessible name via `alt` or `name`: an interactive avatar without one warns in development. Inside an AvatarGroup, interactive avatars share a single Tab stop and are reached with arrow keys.",
+      description: "When set, the avatar renders as an interactive link pointing here. This follows the same element-swap rule as Button. Requires a meaningful accessible name via `alt` or `name`: an interactive avatar without one warns in development. Inside an AvatarGroup, interactive avatars share a single Tab stop and are reached with arrow keys.",
     },
     {
       name: "onClick",
       type: "() => void",
-      description: "Press handler. When set without `href`, the avatar renders as a focusable `<button type=\"button\">`. Requires a meaningful accessible name via `alt` or `name`: an interactive avatar without one warns in development.",
+      description: "Press handler. When set without `href`, the avatar is a pressable button. Requires a meaningful accessible name via `alt` or `name`: an interactive avatar without one warns in development.",
     },
     {
       name: "onPress",

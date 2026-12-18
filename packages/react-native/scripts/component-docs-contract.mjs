@@ -483,6 +483,12 @@ export function codeNames(sentence) {
   const prose = sentence.replace(/`[^`]*`/g, ' ');
   for (const match of prose.matchAll(/(?<![\w.$-])([a-z][a-z0-9]*[A-Z][\w$]*)(?![\w$])/g)) out.push({kind: 'bare', name: match[1]});
   for (const match of sentence.matchAll(/(?<![\w.$])([A-Z][a-z0-9]+[A-Z][\w$]*)(?![\w$])/g)) out.push({kind: 'type', name: match[1]});
+  // A browser type (`HTMLInputElement`) and a cast (`as ISODateString`) in code.
+  for (const match of sentence.matchAll(/(?<![\w.$])((?:HTML|SVG)[A-Z][\w$]*)/g)) out.push({kind: 'dom', name: match[1]});
+  for (const match of sentence.matchAll(/`as\s+([A-Z][\w$]*)`/g)) out.push({kind: 'cast', name: match[1]});
+  // A plain lower-case word right after pass, provide, supply, set or add (`pass plugins`): counts only as the
+  // component's own web prop (below).
+  for (const match of prose.matchAll(/\b(?:pass|provide|supply|set|add)\s+(?:(?:a|an|the|your|its)\s+)?([a-z][a-z]{3,})(?![\w$-])/gi)) out.push({kind: 'plain', name: match[1]});
   for (const match of prose.matchAll(/(?<![\w.$-])(aria-[a-z]+)(?![\w-])/g)) out.push({kind: 'aria', name: match[1]});
   // A prop named as `prop.key` or written as `prop="…"` / `prop={…}` outside JSX.
   for (const match of sentence.matchAll(/(?<![\w.$<-])([a-z][\w$]*)\.[a-z][\w$]*/g)) out.push({kind: 'member', name: match[1]});
@@ -533,7 +539,9 @@ export function unknownCode(text, context) {
       } else if (kind === 'call') {
         if (allowed.has(name) || own.has(name) || host.has(name) || vocabulary.has(name)) continue;
       } else if (kind === 'word' || kind === 'bare') {
-        if (!webProp(name) && known(name)) continue;
+        // A field of a public prop's value (a Timestamp entry's timezoneID) is usable even where the contract lists a
+        // web prop of the same name.
+        if (vocabulary.has(name) || (!webProp(name) && known(name))) continue;
       } else if (kind === 'member') {
         // `components.code`, `presentation="adaptive"`: counts where the name is a web prop. `role="…"` and `alt="…"`
         // explain screen-reader semantics, as an `aria-` attribute does.
@@ -543,6 +551,12 @@ export function unknownCode(text, context) {
         // A DOM attribute is named for comparison; it counts only where a contract lists it as a web prop and the
         // sentence tells the reader to pass or set it.
         if (!webProp(name) || !/\b(?:pass|set|use|add)\b/i.test(sentence)) continue;
+      } else if (kind === 'dom') {
+        // a browser type: never something an app of this package uses
+      } else if (kind === 'cast') {
+        if (allowed.has(name) || types.includes(name)) continue;
+      } else if (kind === 'plain') {
+        if (!webOnly.has(name) || own.has(name)) continue;
       } else if (kind === 'type') {
         // A type counts only where the sentence tells the reader to use it (import, type, cast or pass it).
         if (!/\b(?:import|imports|typed? (?:it )?as|cast|pass|use)\b/i.test(sentence)) continue;
@@ -643,4 +657,30 @@ export function contractWebOnly(file) {
 /** The string literal values in a doc's prop types (`'popUp' | 'pullDown'`). */
 export function typeLiterals(doc) {
   return new Set((doc.props ?? []).flatMap(prop => [...String(prop.type).matchAll(/'([^']+)'/g)].map(match => match[1])));
+}
+
+/**
+ * The identifiers the package's own code declares or uses under src/ and platform/src, comments, strings and tests left
+ * out: a name here that no public entry exports is internal, so a doc may not drop a sentence for naming it (the fact
+ * is rewritten in words an app can use instead).
+ */
+export function packageIdentifiers() {
+  const words = new Set();
+  for (const root of ['src', 'platform/src']) {
+    for (const file of filesUnder(path.join(PACKAGE_ROOT, root))) {
+      if (!/\.(ts|tsx)$/.test(file) || /\.(test|typecheck)\.tsx?$/.test(file) || file.includes(`${path.sep}__tests__${path.sep}`)) continue;
+      const code = fs
+        .readFileSync(file, 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/(^|[^:])\/\/.*$/gm, '$1')
+        .replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g, "''");
+      for (const match of code.matchAll(/[A-Za-z_$][\w$]*/g)) words.add(match[0]);
+    }
+  }
+  return words;
+}
+
+/** A dropped doc sentence that states a default (`Defaults to …`): the fact has to be rewritten, not dropped. */
+export function statesDefault(sentence) {
+  return /\bdefaults?\b|\bdefaulted\b/i.test(sentence) && !isAbsence(sentence);
 }

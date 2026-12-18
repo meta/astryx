@@ -95,12 +95,12 @@ export default {
     {
       name: "onClick",
       type: "() => void",
-      description: "Press handler. When provided, the token renders as a <span> container with an invisible <button> inside for accessibility.",
+      description: "Press handler. When provided, the token is pressable.",
     },
     {
       name: "href",
       type: "string",
-      description: "Link URL. When provided, the token renders as an <a> element. The destination follows the shared navigation rule described on the Link `href` prop.",
+      description: "Link URL. When provided, the token is a link. The destination follows the shared navigation rule described on the Link `href` prop.",
     },
     {
       name: "description",

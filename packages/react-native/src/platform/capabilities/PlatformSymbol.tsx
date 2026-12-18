@@ -4,7 +4,7 @@
  * PlatformSymbol and Icon's symbol path. PlatformSymbol draws an Astryx icon name with the platform's `SymbolView` (SF
  * Symbols on iOS, through `@astryxdesign/react-native`) and renders `fallback` wherever the view is
  * absent, the platform is off, or the name has no faithful symbol (`SYMBOL_NAMES`, with the iOS version that
- * introduced it). Icon uses `useIconSymbolName` so it draws a platform symbol only where the provider's icon source is
+ * introduced it). Icon draws a platform symbol only where the provider's icon source is
  * `platform` for the current theme (opt-in, so icon fidelity can be compared), or the theme itself asks for platform
  * icons (ThemeDefinition `native.iconSource`, iOS Default).
  * Under Bold Text the weight steps up one (as SF Symbols follow the text weight); under Reduce Motion `effect` is dropped.

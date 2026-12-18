@@ -99,7 +99,7 @@ export default {
     {
       name: "hasSnap",
       type: "boolean",
-      description: "Snap each child to the start edge. hasSnap uses native CSS scroll snap.",
+      description: "Snap each child to the start edge. hasSnap uses the scroll view’s snap offsets.",
       default: "false",
     },
     {

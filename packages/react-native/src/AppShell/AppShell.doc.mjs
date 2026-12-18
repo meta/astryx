@@ -44,10 +44,6 @@ export default {
         description: "Start the page heading inside `children`. AppShell owns the banner and main content areas, but it renders no heading, so the first heading in the content area is the page’s top heading.",
       },
       {
-        guidance: true,
-        description: "On phones, opt the page into the full screen with `viewport-fit=cover` in the viewport meta tag (`width=device-width, initial-scale=1, viewport-fit=cover`). AppShell then extends its header under the status bar and out to the screen sides, and keeps the header's items and the end of the content inside the device's safe area. An installed web app can also draw under the status bar with `<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">`. In landscape only the header is inset: an inline SideNav and the content's sides still reach under a notch, so keep content padding there. A shell with no header region or phone top bar keeps no top inset; keep top padding there.",
-      },
-      {
         guidance: false,
         description: "Nest one AppShell inside another; it's the outermost layout frame.",
       },
@@ -65,7 +61,7 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Main content area, rendered inside a <main> element.",
+      description: "Main content area.",
     },
     {
       name: "contentPadding",
@@ -86,7 +82,7 @@ export default {
     {
       name: "mobileNav",
       type: "React.ReactNode",
-      description: "Mobile navigation configuration. Accepts false (disable), a config object (tune auto behavior), or ReactNode (full custom drawer). The config object is {hasToggle?: boolean, isOpen?: boolean, onOpenChange?: (isOpen: boolean) => void, content?: ReactNode, breakpoint?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'none', defaultIsMobile?: boolean}. 'none' is always non-mobile and ignores defaultIsMobile.",
+      description: "Mobile navigation configuration. Accepts false (disable), a config object (tune auto behavior), or ReactNode (full custom drawer). The config object is {hasToggle?: boolean, isOpen?: boolean, onOpenChange?: (isOpen: boolean) => void, content?: ReactNode, breakpoint?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'none', defaultIsMobile?: boolean}; breakpoint defaults to 'md', resolves through the nearest Theme's width breakpoints, and switches to the wider layout at equality. 'none' is always non-mobile and ignores defaultIsMobile.",
     },
     {
       name: "banner",

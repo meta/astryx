@@ -21,7 +21,7 @@ export default {
     "language",
   ],
   usage: {
-    description: "Wraps your app to set the active locale and (optionally) merge additional translation catalogs + per-locale overrides. Astryx components inside the subtree resolve their strings against this context. If no provider is present, components fall back to the shipped English defaults.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Only the en-US catalog ships; other locales read en-US unless the app passes messages\n- messages and overrides are keyed by the library's Strings members, not core's message ids",
+    description: "Wraps your app to set the active locale and (optionally) merge additional translation catalogs + per-locale overrides. Astryx components inside the subtree resolve their strings against this context. If no provider is present, components fall back to the shipped English defaults.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Only the en-US catalog ships; other locales read en-US unless the app passes messages\n- messages and overrides are keyed by the library's Strings members, not core's message ids\n- Not offered here: `ProviderMessagesByLocale`, `RuntimeCatalog` (web only).",
     bestPractices: [
       {
         guidance: true,

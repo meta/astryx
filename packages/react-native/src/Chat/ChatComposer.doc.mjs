@@ -10,7 +10,7 @@ export default {
   import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
-    description: "ChatComposer is the message-entry shell for a chat surface. It coordinates a controlled or uncontrolled draft, provides a default token-capable input and send/stop action, and arranges optional drawer, header, footer, and status content.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No keyboard-only focus ring: React Native does not tell keyboard focus from touch focus, so the body raises (shadow.med) on any focus of the field and draws no ring.\n- The default input is ChatComposerInput and carries its gaps (no trigger menus, inline tokens, history recall or file intake).\n- The ref is a focus, blur and isFocused on the composer’s input (core’s ref is the body element). No hasAutoFocus of its own and no keyboard-avoiding region: a sheet still moves its own content above the keyboard.\n- Not offered here: `useChatComposerContext` (web only).",
+    description: "ChatComposer is the message-entry shell for a chat surface. It coordinates a controlled or uncontrolled draft, provides a default token-capable input and send/stop action, and arranges optional drawer, header, footer, and status content. A custom input in the input slot replaces the default input; the package does not export a hook that joins it to the composer's value and submission.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No keyboard-only focus ring: React Native does not tell keyboard focus from touch focus, so the body raises (shadow.med) on any focus of the field and draws no ring.\n- The default input is ChatComposerInput and carries its gaps (no trigger menus, inline tokens, history recall or file intake).\n- The ref is a focus, blur and isFocused on the composer’s input (core’s ref is the body element). No hasAutoFocus of its own and no keyboard-avoiding region: a sheet still moves its own content above the keyboard.",
   },
   props: [
     {
@@ -82,7 +82,7 @@ export default {
     {
       name: "input",
       type: "React.ReactNode",
-      description: "Slot: custom input element. Replaces the default input.",
+      description: "Slot: custom input element. Replaces the default input. Use ChatComposerInput for trigger menus and tokens.",
     },
     {
       name: "footerActions",

@@ -74,7 +74,7 @@ export default {
     {
       name: "accept",
       type: "string",
-      description: "Accepted file types. Uses the HTML accept attribute format (e.g. \"image/*\", \".pdf,.doc\").",
+      description: "Accepted file types. Takes MIME types and file extensions (e.g. \"image/*\", \".pdf,.doc\").",
     },
     {
       name: "isMultiple",

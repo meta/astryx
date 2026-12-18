@@ -43,7 +43,7 @@ export default {
     {
       name: "isDisabled",
       type: "boolean",
-      description: "Whether the send button is disabled.",
+      description: "Whether the send button is disabled. Inside a ChatComposer it defaults to disabled while the composer cannot send.",
     },
     {
       name: "onSend",

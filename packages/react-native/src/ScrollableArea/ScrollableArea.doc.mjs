@@ -90,7 +90,7 @@ export default {
     {
       name: "stickyContainment",
       type: "'whenScrollable' | 'always'",
-      description: "Whether fitting content passes Sticky ownership to an outer container or deliberately keeps this viewport as the CSS Sticky boundary.",
+      description: "Whether fitting content passes Sticky ownership to an outer container or deliberately keeps this viewport as the sticky boundary.",
       default: "'whenScrollable'",
     },
     {

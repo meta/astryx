@@ -49,7 +49,7 @@ export default {
     {
       name: "keys",
       type: "string",
-      description: "Keyboard shortcut string. Use \"+\" to separate keys. Special keys: mod (⌘ on Apple platforms, Ctrl elsewhere), ctrl, alt and shift (Apple symbols on Apple platforms, Ctrl, Alt and Shift text elsewhere), meta (⌘ on Apple platforms, Win elsewhere and before hydration), enter, backspace, escape, tab, up, down, left, right, plus. Aliases: esc for escape and return for enter.",
+      description: "Keyboard shortcut string. Use \"+\" to separate keys. Special keys: mod (⌘ on Apple platforms, Ctrl elsewhere), ctrl, alt and shift (Apple symbols on Apple platforms, Ctrl, Alt and Shift text elsewhere), meta (⌘ on Apple platforms, Win elsewhere), enter, backspace, escape, tab, up, down, left, right, plus. Aliases: esc for escape and return for enter.",
       required: true,
     },
   ],

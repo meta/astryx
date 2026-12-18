@@ -65,7 +65,7 @@ export default {
     {
       name: "type",
       type: "'text' | 'password' | 'email' | 'search' | 'tel' | 'url'",
-      description: "The HTML input type. `email`, `tel` and `url` also bring up the matching touch keyboard (email, phone pad, URL); `search` makes the field a search box (pair it with `enterKeyHint=\"search\"` for a Search key on iOS; Chrome on Android shows one for `type=\"search\"` alone). Native values: `text` is the web's `\"text\"`, `password` is the web's `\"password\"`, `email` is the web's `\"email\"`, `search` is the web's `\"search\"`, `tel` is the web's `\"tel\"`, `url` is the web's `\"url\"`.",
+      description: "The input type. `email`, `tel` and `url` also bring up the matching touch keyboard (email, phone pad, URL); `search` makes the field a search box (pair it with `enterKeyHint=\"search\"` for a Search key on iOS; Chrome on Android shows one for `type=\"search\"` alone). Native values: `text` is the web's `\"text\"`, `password` is the web's `\"password\"`, `email` is the web's `\"email\"`, `search` is the web's `\"search\"`, `tel` is the web's `\"tel\"`, `url` is the web's `\"url\"`.",
       default: "'text'",
     },
     {

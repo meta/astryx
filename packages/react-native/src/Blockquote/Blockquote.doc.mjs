@@ -53,7 +53,7 @@ export default {
     {
       name: "cite",
       type: "React.ReactNode",
-      description: "Optional attribution for the quote. Rendered in a <cite> element after the quoted content.",
+      description: "Optional attribution for the quote. Shown after the quoted content.",
     },
   ],
   examples: [

@@ -53,7 +53,7 @@ export default {
     {
       name: "direction",
       type: "'vertical' | 'horizontal' | 'horizontal-labels'",
-      description: "Controls field arrangement. Vertical stacks top-to-bottom, horizontal uses one fractional grid track per field in logical inline order, and horizontal-labels uses CSS Grid with labels beside inputs on the inline-start side (collapsing to vertical when the viewport is <=480 dp).",
+      description: "Controls field arrangement. Vertical stacks top-to-bottom, horizontal uses one fractional grid track per field in logical inline order, and horizontal-labels puts labels beside inputs on the inline-start side (collapsing to vertical when the viewport is <=480 dp).",
       default: "'vertical'",
     },
     {

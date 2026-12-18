@@ -17,13 +17,13 @@ export default {
     {
       name: "level",
       type: "1 | 2 | 3 | 4 | 5 | 6",
-      description: "Heading level. Determines the semantic HTML element (h1-h6) and the visual styling from the theme (unless `type` is set).",
+      description: "Heading level. Determines the visual styling from the theme (unless `type` is set).",
       required: true,
     },
     {
       name: "type",
       type: "'display-1' | 'display-2' | 'display-3'",
-      description: "Display type variant. Overrides the visual styling from `level` with display-scale sizing (larger, lighter weight, tighter line-height). Themes may add custom visual types. The `level` still determines the HTML element for accessibility. Use for hero banners, marketing headlines, and data callouts.",
+      description: "Display type variant. Overrides the visual styling from `level` with display-scale sizing (larger, lighter weight, tighter line-height). Themes may add custom visual types. Use for hero banners, marketing headlines, and data callouts.",
     },
     {
       name: "weight",

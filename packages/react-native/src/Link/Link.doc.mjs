@@ -86,13 +86,13 @@ export default {
     {
       name: "isExternalLink",
       type: "boolean",
-      description: "Opens in new tab with external icon and safe rel tokens",
+      description: "Opens outside the app, with the external icon",
       default: "false",
     },
     {
       name: "newTabLabel",
       type: "string",
-      description: "Screen-reader text announcing that an external link opens in a new tab. Override for localization.",
+      description: "Screen-reader text announcing that an external link opens outside the app. Override for localization.",
       default: "'(opens in new tab)'",
     },
     {
