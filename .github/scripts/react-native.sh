@@ -55,6 +55,15 @@ case "$leg" in
       echo "react-native.sh: building with $(xcodebuild -version | head -n1) ($newest)" >&2
     fi
     dir="$(make_shell)"
+    # pod install resolves every pod source file with Ruby's File.realdirpath. Before Ruby 3.4.13, a GC run during
+    # that call can return a path with a NUL byte behind a relative symlink (Ruby bug 22479), and CocoaPods then
+    # stops with "pathname contains null byte". pnpm's default layout puts every package behind a relative symlink,
+    # so the shell's packages are linked again as plain directories before pod install.
+    printf 'nodeLinker: hoisted\n' >> "$dir/pnpm-workspace.yaml"
+    rm -rf "$dir/node_modules"
+    (cd "$dir" && pnpm install)
+    link="$(find "$dir/node_modules" -mindepth 1 -maxdepth 2 -type l -not -path '*/.bin/*' -print -quit)"
+    [[ -z "$link" ]] || { echo "react-native.sh: $link is still a symlink after the hoisted install" >&2; exit 1; }
     (cd "$dir/ios" && pod install)
     workspace="$(ls -d "$dir"/ios/*.xcworkspace | head -n1)"
     scheme="$(basename "$workspace" .xcworkspace)"
