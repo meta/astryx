@@ -579,12 +579,14 @@ function readControlClock(control: readonly TrackedFrame[]): {
 /**
  * Each control frame's time on the page clock, epoch ms, by its cast stamp. It
  * is read from the busy controls' positions: the first control's clock, else
- * the one `ahead`. The stamp only picks the control's cycle, so a stamp that
- * runs late moves no reading. Each control counts from its start
- * (`controlStarts`), or else from the origin that most of its frames' stamps
- * agree with (`controlClock`). Where a frame shows both controls, each one
- * picks the other's leg (`phaseOnLeg`), so a stamp late by a stall moves no
- * reading either. A frame with no reading has no time here.
+ * the one `ahead`. The stamp only picks the control's 800 ms cycle, so a
+ * stamp less than 400 ms late moves no reading. A stamp 400 ms late or more
+ * picks the next cycle, and its frame reads a whole cycle late. Each control
+ * counts from its start (`controlStarts`), or else from the origin that most
+ * of its frames' stamps agree with (`controlClock`). Where a frame shows both
+ * controls, each one picks the other's leg (`phaseOnLeg`), so a stamp less
+ * than 400 ms late after a stall moves no reading either. A frame with no
+ * reading has no time here.
  * Frames tracked from the same screencast share its stamps, so a spec looks
  * their times up here. The busy proofs date their frames from these times.
  *
@@ -645,7 +647,8 @@ function controlXAt(ms: number): number {
  * late by the stall, which can pass the time on the other leg. So when the
  * frame also shows the other control (`otherX`, `otherAheadMs` ahead), the
  * leg comes from that control instead: the leg that puts it nearer where the
- * frame shows it.
+ * frame shows it. The stamp still picks the cycle, so this holds for a stamp
+ * less than 400 ms late.
  */
 function phaseOnLeg(
   reading: number,
