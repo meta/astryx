@@ -3317,10 +3317,12 @@ jobs:
         run: |
           sha=$(.github/scripts/merge-base.sh "$BASE_REF" 'the size comparisons' 5 || true)
           if [ -z "$sha" ]; then
-            sha=$(curl -fsS --max-time 60 -H "Authorization: Bearer $GH_TOKEN" \
-              "https://api.github.com/repos/$REPO/compare/$BASE_REF...$HEAD_SHA" |
-              node -e 'let d = ""; process.stdin.on("data", c => (d += c)).on("end", () => { try { process.stdout.write(JSON.parse(d).merge_base_commit?.sha ?? "") } catch {} })' ||
-              true)
+            # Node can abort while it reads a pipe on fd 0, so the response goes to a file.
+            compare="$RUNNER_TEMP/compare-merge-base.json"
+            if curl -fsS --max-time 60 -H "Authorization: Bearer $GH_TOKEN" -o "$compare" \
+              "https://api.github.com/repos/$REPO/compare/$BASE_REF...$HEAD_SHA"; then
+              sha=$(jq -r '.merge_base_commit.sha // empty' "$compare" 2>/dev/null || true)
+            fi
             if [ -n "$sha" ] && git fetch -q --depth=1 origin "$sha"; then
               echo "::notice title=Merge base::The merge base ${sha:0:8} is beyond the fetched history; GitHub's compare named it and it was fetched."
               echo "Merge base ${sha:0:8} found via GitHub compare, fetched at depth 1." >> "$GITHUB_STEP_SUMMARY"
