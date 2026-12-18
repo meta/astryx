@@ -33,6 +33,7 @@ function OrdersChart({
   title,
   subtitle,
   max = 200,
+  period = 'Week',
   series = [
     bar('online', {label: 'Online', group: 'channels'}),
     bar('store', {label: 'In-store', group: 'channels'}),
@@ -43,28 +44,63 @@ function OrdersChart({
   title?: string;
   subtitle?: string;
   max?: number;
+  period?: 'Week' | 'Day';
   series?: SeriesDef[];
   legend?: boolean;
 }) {
+  const columns = series.map(({key, label}) => ({
+    key: key as 'online' | 'store',
+    label: label ?? key,
+  }));
   return (
-    <Chart
-      title={title}
-      subtitle={subtitle}
-      data={data}
-      xKey="period"
-      height={175}
-      yDomain={[0, max]}
-      grid={<ChartGrid horizontal />}
-      axes={
-        <>
-          <ChartAxis position="left" />
-          <ChartAxis position="bottom" />
-        </>
-      }
-      series={series}
-      legend={legend}
-      tooltip
-    />
+    <>
+      <Chart
+        title={title}
+        subtitle={subtitle}
+        data={data}
+        xKey="period"
+        height={175}
+        yDomain={[0, max]}
+        grid={<ChartGrid horizontal />}
+        axes={
+          <>
+            <ChartAxis position="left" />
+            <ChartAxis position="bottom" />
+          </>
+        }
+        series={series}
+        legend={legend}
+        tooltip
+      />
+      <details>
+        <summary>View counts</summary>
+        <table>
+          <caption>
+            {period === 'Day' ? 'Daily' : 'Weekly'} order counts
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">{period}</th>
+              {columns.map(({key, label}) => (
+                <th key={key} scope="col">
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.map(row => (
+              <tr key={row.period}>
+                <th scope="row">{row.period}</th>
+                {columns.map(({key}) => (
+                  <td key={key}>{row[key]}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </>
   );
 }
 
@@ -248,7 +284,11 @@ function DrillIntoOrders() {
           }}
         />
       </OrderFilters>
-      <OrdersChart data={data} max={showDays ? 40 : 200} />
+      <OrdersChart
+        data={data}
+        max={showDays ? 40 : 200}
+        period={showDays ? 'Day' : 'Week'}
+      />
     </VStack>
   );
 }

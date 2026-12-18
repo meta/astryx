@@ -36,9 +36,7 @@ for (const {from, anchor} of [
     anchor: 'categorical',
   },
 ]) {
-  test(`${from} opens the Tokens tab, and Back and Forward keep it`, async ({
-    page,
-  }) => {
+  test(`${from} opens the Tokens tab, and Back restores it`, async ({page}) => {
     await page.goto(from);
     await page.waitForURL(
       `**${STYLING}?tab=tokens${anchor ? `#${anchor}` : ''}`,
@@ -52,11 +50,26 @@ for (const {from, anchor} of [
 
     await page.goBack();
     await expectTokensTab(page, anchor);
+  });
 
-    await page.goForward();
+  test(`${from}, reached again by Forward, restores the Tokens tab`, async ({
+    page,
+  }) => {
+    await page.goto('/docs/visualization');
+    await expect(
+      page.locator('#astryx-app-shell-main').getByRole('heading', {level: 1}),
+    ).toBeVisible();
+
+    await page.goto(from);
+    await expectTokensTab(page, anchor);
+
+    await page.goBack();
     expect(new URL(page.url()).pathname).toBe('/docs/visualization');
     await expect(
       page.locator('#astryx-app-shell-main').getByRole('heading', {level: 1}),
     ).toBeVisible();
+
+    await page.goForward();
+    await expectTokensTab(page, anchor);
   });
 }

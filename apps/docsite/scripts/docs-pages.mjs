@@ -17,6 +17,8 @@
  * @position Used by generate-data.mjs; tested on its own with a fake reader.
  */
 
+import {TABBED_DOC_PAGES, tabOfSection} from '../src/lib/docTabs.mjs';
+
 /**
  * Root namespaces that have no page of their own at their slug: /docs/cli is
  * the @astryxdesign/cli package page. Their pages are listed in
@@ -296,15 +298,6 @@ export function withoutResolvedTokens(sections) {
 }
 
 /**
- * Pages whose sections sit on tabs. A section belongs to the tab its id
- * starts with (`guidelines-…`, `tokens-…`); any other to Implementation.
- */
-const TABBED_VISUALIZATION_PAGES = new Set([
-  'visualization-chart-styling',
-  'visualization-layout-and-interactions',
-]);
-
-/**
  * Labels whose link opens a part of the named section more precisely than
  * the section itself: a heading in it, or a live example that a code block
  * in it shows (`example` is the block's label, `anchor` the example's id
@@ -452,12 +445,8 @@ export function visualizationSectionHref(
   const block = heading ? headingAt(heading) : null;
   // A tabbed page outlines each tab's sections on their own, as its view
   // renders them.
-  const tabOf = section =>
-    TABBED_VISUALIZATION_PAGES.has(page.topic)
-      ? (['guidelines', 'tokens'].find(each =>
-          (section.id ?? '').startsWith(`${each}-`),
-        ) ?? 'implementation')
-      : null;
+  const tabs = TABBED_DOC_PAGES.get(page.topic);
+  const tabOf = section => (tabs ? tabOfSection(tabs, section) : null);
   const tab = index < 0 ? null : tabOf(page.sections[index]);
   const shown = page.sections.filter(section => tabOf(section) === tab);
   const shownIndex = shown.indexOf(page.sections[index]);
