@@ -75,4 +75,9 @@ export const chartTypeExamples: Partial<Record<string, ChartTypeExample>> = {
     anchorId: 'example-distribution-chart',
     load: () => import('./DistributionChart'),
   },
+  'Headcount change by team': {
+    section: 'heatmaps',
+    anchorId: 'example-heatmap-chart',
+    load: () => import('./HeatmapChart'),
+  },
 };

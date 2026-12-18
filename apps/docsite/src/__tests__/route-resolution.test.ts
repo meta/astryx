@@ -422,6 +422,7 @@ describe('route resolution', () => {
       'Area charts',
       'Combining marks',
       'Scatter charts',
+      'Heatmaps',
     ]);
     const start = '/docs/visualization-chart-types#bar-charts';
     expect(docRedirects['visualization-chart-types-common-chart-types']).toBe(

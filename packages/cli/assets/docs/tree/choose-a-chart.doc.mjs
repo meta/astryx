@@ -84,6 +84,10 @@ export const docs = {
               '**Scatter chart with points spread sideways** (see "Scatter charts" in {@link generic:common-chart-types}) within each category',
             ],
             [
+              'Changes across two categories, such as team and quarter',
+              '**Heatmap** (see "Heatmaps" in {@link generic:common-chart-types})',
+            ],
+            [
               'Uncertainty around values',
               '**A confidence band around a line or error bars on bars or points** (see "Annotations" under "Combining marks" in {@link generic:common-chart-types})',
             ],

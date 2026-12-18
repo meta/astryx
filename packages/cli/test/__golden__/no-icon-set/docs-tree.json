@@ -1622,7 +1622,8 @@
       "line-charts",
       "area-charts",
       "combining-marks",
-      "scatter-charts"
+      "scatter-charts",
+      "heatmaps"
     ],
     "mentions": []
   },

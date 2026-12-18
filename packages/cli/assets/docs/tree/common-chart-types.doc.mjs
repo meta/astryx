@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file `astryx docs visualization/chart-types/common-chart-types`: when to use bar, line, area, and scatter charts, and how to combine marks on one chart.
+ * @file `astryx docs visualization/chart-types/common-chart-types`: when to use bar, line, area, and scatter charts and heatmaps, and how to combine marks on one chart.
  */
 
 /** @type {import('@astryxdesign/cli/authoring').ReferenceDoc} */
@@ -16,7 +16,7 @@ export const docs = {
   },
   category: 'guide',
   description:
-    'When to use bar, line, area, and scatter charts, how to combine marks on one chart, and the mistakes to avoid with each.',
+    'When to use bar, line, area, and scatter charts and heatmaps, how to combine marks on one chart, and the mistakes to avoid with each.',
   keywords: [
     'bar chart',
     'stacked bar chart',
@@ -28,6 +28,8 @@ export const docs = {
     'second y-axis',
     'scatter chart',
     'beeswarm',
+    'heatmap',
+    'diverging heatmap',
   ],
   sections: [
     {
@@ -366,6 +368,60 @@ export const docs = {
         },
       ],
       id: 'scatter-charts',
+    },
+    {
+      title: 'Heatmaps',
+      content: [
+        {
+          type: 'prose',
+          text: 'Use a heatmap to show one measure across two sets of categories, such as team and quarter. Each cell is one pair of categories, and its color shows the value. Readers see patterns across rows and columns, not exact values.',
+        },
+        {
+          type: 'prose',
+          text: 'For changes on both sides of zero, color the cells with a **diverging scale** (see "Diverging" in {@link generic:chart-diverging-colors}). Make the scale symmetric around zero, so equal changes get equal shades.',
+        },
+        {
+          type: 'prose',
+          text: 'Color alone does not give a value. Label both ends of the scale and name its unit, and show the exact values in text, such as a table the reader can open. Mark a missing value as "No data", and never color it as zero.',
+        },
+        {
+          type: 'prose',
+          text: 'In other libraries: Recharts has no heatmap mark. In D3, draw `rect` marks on two `scaleBand()` scales, and color them with `scaleDiverging()`. In Vega-Lite, use `mark: \'rect\'` with a nominal `x` and `y`, and set `domainMid` on the color scale. The recipes in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} add the name, keyboard, and tooltip.',
+        },
+        {
+          type: 'code',
+          lang: 'tsx',
+          label: 'Headcount change by team',
+          code: "'use client';\n\nimport {\n  Chart,\n  ChartAxis,\n  heatmapGL,\n  isBandScale,\n  useChart,\n} from '@astryxdesign/charts';\nimport {useMemo} from 'react';\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Text} from '@astryxdesign/core/Text';\nimport {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';\nimport {useTheme} from '@astryxdesign/core/theme';\n\nconst quarters = ['Q1', 'Q2', 'Q3', 'Q4'];\nconst rows = [\n  {team: 'Design', change: [1, 0, -2, 3]},\n  {team: 'Engineering', change: [5, 3, -1, 6]},\n  {team: 'Research', change: [null, 2, 4, 1]},\n  {team: 'Sales', change: [-3, -6, -2, 1]},\n  {team: 'Support', change: [-1, -4, 0, 2]},\n];\n// A missing value gets no cell, so the heatmap never colors it as 0.\nconst data = rows.flatMap(({team, change}) =>\n  change.flatMap((people, index) =>\n    people == null ? [] : [{quarter: quarters[index], team, people}],\n  ),\n);\nconst missing = rows.flatMap(({team, change}) =>\n  change.flatMap((people, index) =>\n    people == null ? [{quarter: quarters[index], team}] : [],\n  ),\n);\nconst limit = 6;\nconst domain: [number, number] = [-limit, limit];\nconst margin = {left: 88};\n\n// Each signed value keeps its sign before the number in right-to-left layouts too.\nfunction formatChange(people: number) {\n  if (people === 0) {\n    return '0';\n  }\n  return people > 0 ? `+${people}` : `−${-people}`;\n}\n\n// heatmapGL centers each cell on its band and sizes it to the band step.\nfunction NoDataCells() {\n  const {xScale, yBandScale} = useChart();\n  if (!isBandScale(xScale) || !yBandScale) {\n    return null;\n  }\n  const width = xScale.step() - 4;\n  const height = yBandScale.step() - 4;\n  // A narrow cell can't fit \"No data\" on one line.\n  const lines = width < 48 ? ['No', 'data'] : ['No data'];\n  return missing.map(({quarter, team}) => {\n    const column = xScale(quarter);\n    const row = yBandScale(team);\n    if (column == null || row == null) {\n      return null;\n    }\n    const x = column + (xScale.bandwidth() - width) / 2;\n    const y = row + (yBandScale.bandwidth() - height) / 2;\n    return (\n      <g key={`${team}-${quarter}`}>\n        <rect\n          x={x}\n          y={y}\n          width={width}\n          height={height}\n          fill=\"none\"\n          stroke=\"var(--color-border-emphasized)\"\n          strokeDasharray=\"4 3\"\n        />\n        <text\n          dominantBaseline=\"central\"\n          textAnchor=\"middle\"\n          fontSize={11}\n          fill=\"var(--color-text-secondary)\">\n          {lines.map((line, index) => (\n            <tspan\n              key={line}\n              x={x + width / 2}\n              y={y + height / 2 + (index - (lines.length - 1) / 2) * 13}>\n              {line}\n            </tspan>\n          ))}\n        </text>\n      </g>\n    );\n  });\n}\n\nexport default function HeatmapChart() {\n  const {token} = useTheme();\n  const colorRange = useMemo(\n    // Cold / Warm stops: blue for fewer people, neutral for no change, red for more.\n    () => [\n      token('--color-data-blue-5'),\n      token('--color-data-blue-4'),\n      token('--color-data-blue-3'),\n      token('--color-data-blue-2'),\n      token('--color-data-blue-1'),\n      token('--color-data-gray-1'),\n      token('--color-data-red-1'),\n      token('--color-data-red-2'),\n      token('--color-data-red-3'),\n      token('--color-data-red-4'),\n      token('--color-data-red-5'),\n    ],\n    [token],\n  );\n  // A new series array reruns the chart layout and rebuilds every cell.\n  const series = useMemo(\n    () => [\n      heatmapGL({\n        xKey: 'quarter',\n        yKey: 'team',\n        valueKey: 'people',\n        colorRange,\n        domain,\n      }),\n    ],\n    [colorRange],\n  );\n\n  return (\n    <VStack gap={3}>\n      <Chart\n        title=\"Headcount change by team\"\n        subtitle=\"People who joined minus people who left · Each quarter, Q1 to Q4\"\n        data={data}\n        xKey=\"quarter\"\n        height={260}\n        margin={margin}\n        axes={\n          <>\n            <ChartAxis position=\"bottom\" />\n            <ChartAxis position=\"left\" />\n          </>\n        }\n        series={series}>\n        <NoDataCells />\n      </Chart>\n      <VStack gap={1}>\n        <Text type=\"supporting\" weight=\"semibold\">\n          Change in people\n        </Text>\n        {/* The plot keeps its left-to-right order in every reading direction, so its scale does too. */}\n        <div dir=\"ltr\">\n          <VStack gap={1}>\n            <div\n              aria-hidden=\"true\"\n              style={{\n                height: 12,\n                background: `linear-gradient(90deg in srgb, ${colorRange.join(', ')})`,\n              }}\n            />\n            <HStack justify=\"between\">\n              {[-limit, 0, limit].map(people => (\n                <Text key={people} type=\"supporting\">\n                  {formatChange(people)}\n                </Text>\n              ))}\n            </HStack>\n          </VStack>\n        </div>\n      </VStack>\n      <details>\n        <summary>View exact changes</summary>\n        <table>\n          <caption>Headcount change by team, in people</caption>\n          <thead>\n            <tr>\n              <th scope=\"col\">Team</th>\n              {quarters.map(quarter => (\n                <th key={quarter} scope=\"col\">\n                  {quarter}\n                  <VisuallyHidden>, change in people</VisuallyHidden>\n                </th>\n              ))}\n            </tr>\n          </thead>\n          <tbody>\n            {rows.map(({team, change}) => (\n              <tr key={team}>\n                <th scope=\"row\">{team}</th>\n                {change.map((people, index) => (\n                  <td key={quarters[index]}>\n                    {people == null ? (\n                      'No data'\n                    ) : (\n                      <bdi dir=\"ltr\">{formatChange(people)}</bdi>\n                    )}\n                  </td>\n                ))}\n              </tr>\n            ))}\n          </tbody>\n        </table>\n      </details>\n    </VStack>\n  );\n}",
+        },
+        {
+          type: 'prose',
+          text: 'Blue cells show fewer people and red cells show more. A darker shade means a larger change, and 0 is the light neutral. Research started in Q2, so its Q1 cell has no fill, a dashed outline, and the label No data. View exact changes lists every value with its sign.',
+        },
+        {
+          type: 'heading',
+          level: 3,
+          text: "Do and don't",
+        },
+        {
+          type: 'list',
+          style: 'do',
+          items: [
+            'Order rows and columns by meaning, such as quarters in time order, so patterns are easy to follow.',
+            'Keep the cells large enough for readers to tell neighboring shades apart, and use the same scale for heatmaps that readers compare.',
+          ],
+        },
+        {
+          type: 'list',
+          style: 'dont',
+          items: [
+            'Use a heatmap when readers need exact values. Use a `Table` instead.',
+            'Use a heatmap for one series across one set of categories. Use a **bar chart** (see "Bar charts" in this guide) instead.',
+            'Center a diverging scale on a value that has no meaning for the data. The neutral color tells readers the value is at the midpoint.',
+          ],
+        },
+      ],
+      id: 'heatmaps',
     },
   ],
 };
