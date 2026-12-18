@@ -599,6 +599,18 @@ internal class AstryxScreenContainer(context: Context, internal val screen: Astr
     }
   }
 
+  /**
+   * While set (a screen just brought on top, out of touch mode, until its change settles: AstryxStackHostView.focusNewTop),
+   * a view in this screen that becomes focusable does not take the window's focus: the window offers it to the first view
+   * that does, which in a screen still mounting is anywhere down its list.
+   */
+  internal var holdsFocusOffers = false
+
+  override fun focusableViewAvailable(v: View) {
+    if (holdsFocusOffers) return
+    super.focusableViewAvailable(v)
+  }
+
   /** Puts the React screen view in (index 0, under the app bar); idempotent. */
   internal fun adoptScreenView() {
     if (screen.parent === this) return

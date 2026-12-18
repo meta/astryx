@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Android: a screen a stack brings on top while a keyboard, D-pad or switch access is in use opens at its top.** Out of
+  touch mode the window gave its focus to the first view that turned focusable while a new screen was still mounting,
+  often a row far down a long list, and the list scrolled to it, so the screen opened scrolled (a feed at a large text
+  size opened with its bars hidden). A screen a stack pushes, replaces or shows first now holds those offers until its
+  change settles, then focuses its visible control nearest its top (never a text field), unless something already took
+  focus in it during the change (an autofocus, a nested stack's own new screen). Touch input is unchanged, and so is a
+  pop: the revealed screen gets the focus the platform gives it (its first control, not the one that pushed). No app
+  change is needed.
+
 - **A release build is about 140 KB smaller.** The generated themes' component reports (`componentReport`: the upstream
   rules a theme declares that React Native cannot draw, takes from literal colours, restates or approximates) restate
   the same long upstream selectors in many entries; each generated theme module now writes every string its report
