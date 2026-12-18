@@ -95,7 +95,7 @@ export const doc = {
     },
     {
       code: 'ERR_PATH_TRAVERSAL',
-      when: 'the component name contains a path separator or traversal, output is absolute or resolves outside cwd, or an existing output file or directory is a symlink that resolves outside cwd; or the output's location cannot be checked',
+      when: 'the component name contains a path separator or traversal, output is absolute or resolves outside cwd, or an existing output file or directory is a symlink that resolves outside cwd; or the location of the output cannot be checked',
     },
     {
       code: 'ERR_UNKNOWN_COMPONENT',
