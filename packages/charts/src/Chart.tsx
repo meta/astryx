@@ -29,6 +29,7 @@ import {
   useState,
   useCallback,
   useLayoutEffect,
+  useSyncExternalStore,
 } from 'react';
 import type {ChartValueFormat, SeriesDef, YBaseline} from './types';
 import type {ChartContext, ChartMargin, ChartPointerEvent} from './types';
@@ -69,6 +70,19 @@ import {
   axisTitleEntries,
   fitAxisTitles,
 } from './axisTitle';
+import {isBandScale} from './utils';
+import {CategoryLabelTargetLayer} from './categoryLabelTargets';
+import {
+  applyLabelRooms,
+  ChartLabelRoomContext,
+  createLabelRoomStore,
+  getNoRooms,
+  getNoTargets,
+  labelRoomCaps,
+  sideAxisPlotHeight,
+  type ChartLabelRoomValue,
+  type LabelRoomStore,
+} from './labelRoom';
 
 export interface ChartProps extends BaseProps<HTMLDivElement> {
   /** Ref forwarded to the root chart container. */
@@ -354,19 +368,51 @@ export function Chart({
     [recordWidth],
   );
 
-  const margin = useMemo(
-    () =>
-      addTitleAllowance(
-        {...DEFAULT_MARGIN, ...marginOverride},
-        {bottom: bottomAxisTitle, left: leftAxisTitle},
-      ),
-    [marginOverride, bottomAxisTitle, leftAxisTitle],
-  );
   // Clamp plot dimensions to finite, non-negative values. layout.ts hardens
   // against NaN in the *data*, but a non-finite `height` prop or margin override
   // would still collapse every scale range — and the clipPath/event-rect
   // geometry — into NaN. Measured widths are always finite (from ResizeObserver).
   const safeHeight = Number.isFinite(height) ? Math.max(0, height) : 0;
+
+  // Category axes report the room their labels need when they commit. Each
+  // edge's inset is that room, between its base inset and its cap; the title
+  // allowance adds outside it.
+  const [labelStore] = useState(createLabelRoomStore);
+  const labelRooms = useSyncExternalStore(
+    labelStore.subscribe,
+    labelStore.getRooms,
+    getNoRooms,
+  );
+  const baseMargin = useMemo(
+    () => ({...DEFAULT_MARGIN, ...marginOverride}),
+    [marginOverride],
+  );
+  const labelCaps = useMemo(
+    () => labelRoomCaps(baseMargin, safeHeight, plotAreaWidth),
+    [baseMargin, safeHeight, plotAreaWidth],
+  );
+  const labelMargin = useMemo(
+    () => applyLabelRooms(baseMargin, labelRooms, labelCaps),
+    [baseMargin, labelRooms, labelCaps],
+  );
+  const margin = useMemo(
+    () =>
+      addTitleAllowance(labelMargin, {
+        bottom: bottomAxisTitle,
+        left: leftAxisTitle,
+      }),
+    [labelMargin, bottomAxisTitle, leftAxisTitle],
+  );
+  const sidePlotHeight = sideAxisPlotHeight({
+    height: safeHeight,
+    base: baseMargin,
+    caps: labelCaps,
+    rooms: labelRooms,
+    allowance: {
+      top: margin.top - labelMargin.top,
+      bottom: margin.bottom - labelMargin.bottom,
+    },
+  });
   const rawInnerWidth = plotAreaWidth - margin.left - margin.right;
   const rawInnerHeight = safeHeight - margin.top - margin.bottom;
   const innerWidth = Number.isFinite(rawInnerWidth)
@@ -549,6 +595,18 @@ export function Chart({
   const axisTitles = {bottom: bottomAxisTitle, left: leftAxisTitle};
   const hasAxisTitle = Boolean(bottomAxisTitle || leftAxisTitle);
   const plotAnchorName = `--astryx-chart-plot-${chartId.replace(/[^\w-]/g, '')}`;
+  const hasCategoryScale =
+    isBandScale(layout.xScale) || layout.yBandScale != null;
+  const labelRoomValue = useMemo<ChartLabelRoomValue>(
+    () => ({
+      store: labelStore,
+      caps: labelCaps,
+      sidePlotHeight,
+      base: baseMargin,
+      anchorName: plotAnchorName,
+    }),
+    [labelStore, labelCaps, sidePlotHeight, baseMargin, plotAnchorName],
+  );
   const axisTitleFit = fitAxisTitles(axisTitles, innerWidth, innerHeight);
   const titleEntries = axisTitleEntries(axisTitles, (edge, axisTitle) =>
     edge === 'bottom'
@@ -610,31 +668,35 @@ export function Chart({
         </div>
       )}
       <ChartProvider value={ctx}>
-        <ChartValueTextContext.Provider value={textContext}>
-          <ChartPointModeContext.Provider value={pointModeValue}>
-            {legendConfig == null ? (
-              renderPlot()
-            ) : isLegendHorizontal ? (
-              <HStack gap={4}>
-                {legendPosition === 'start' && legendElement}
-                <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
-                  {plotAreaWidth > 0 ? (
-                    renderPlot()
-                  ) : (
-                    <div {...stylex.props(styles.reservedHeight(safeHeight))} />
-                  )}
-                </div>
-                {legendPosition === 'end' && legendElement}
-              </HStack>
-            ) : (
-              <VStack gap={4}>
-                {legendPosition === 'top' && legendElement}
-                {renderPlot()}
-                {legendPosition === 'bottom' && legendElement}
-              </VStack>
-            )}
-          </ChartPointModeContext.Provider>
-        </ChartValueTextContext.Provider>
+        <ChartLabelRoomContext.Provider value={labelRoomValue}>
+          <ChartValueTextContext.Provider value={textContext}>
+            <ChartPointModeContext.Provider value={pointModeValue}>
+              {legendConfig == null ? (
+                renderPlot()
+              ) : isLegendHorizontal ? (
+                <HStack gap={4}>
+                  {legendPosition === 'start' && legendElement}
+                  <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
+                    {plotAreaWidth > 0 ? (
+                      renderPlot()
+                    ) : (
+                      <div
+                        {...stylex.props(styles.reservedHeight(safeHeight))}
+                      />
+                    )}
+                  </div>
+                  {legendPosition === 'end' && legendElement}
+                </HStack>
+              ) : (
+                <VStack gap={4}>
+                  {legendPosition === 'top' && legendElement}
+                  {renderPlot()}
+                  {legendPosition === 'bottom' && legendElement}
+                </VStack>
+              )}
+            </ChartPointModeContext.Provider>
+          </ChartValueTextContext.Provider>
+        </ChartLabelRoomContext.Provider>
       </ChartProvider>
       {titleEntries.map(entry => (
         <span key={entry.edge} id={axisTitleEntryId(entry.edge)} hidden>
@@ -665,6 +727,12 @@ export function Chart({
             height={innerHeight}
           />
         )}
+        {hasCategoryScale && (
+          <CategoryLabelTargets
+            store={labelStore}
+            anchorName={plotAnchorName}
+          />
+        )}
       </>
     );
   }
@@ -678,7 +746,10 @@ export function Chart({
         height={safeHeight}
         aria-label={accessibleLabel}
         aria-describedby={describedBy}
-        {...stylex.props(hasAxisTitle && styles.plotAnchor(plotAnchorName))}>
+        {...stylex.props(
+          (hasAxisTitle || hasCategoryScale) &&
+            styles.plotAnchor(plotAnchorName),
+        )}>
         {title && <title>{title}</title>}
         {subtitle && <desc id={descId}>{subtitle}</desc>}
         <defs>
@@ -792,3 +863,23 @@ export function Chart({
 }
 
 Chart.displayName = 'Chart';
+
+/**
+ * The targets of shortened category labels, after the svg. It reads them
+ * from the axes' reports on its own, so a change of targets re-renders only
+ * this layer.
+ */
+function CategoryLabelTargets({
+  store,
+  anchorName,
+}: {
+  store: LabelRoomStore;
+  anchorName: string;
+}) {
+  const targets = useSyncExternalStore(
+    store.subscribe,
+    store.getTargets,
+    getNoTargets,
+  );
+  return <CategoryLabelTargetLayer targets={targets} anchorName={anchorName} />;
+}
