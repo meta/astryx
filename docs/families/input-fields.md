@@ -13,8 +13,6 @@ review_triggers: [behavior, layout, theming, accessibility]
 verified_by:
   [
     packages/core/src/Field/Field.test.tsx,
-    packages/core/src/Field/__tests__/StatusFieldFocus.test.tsx,
-    packages/core/src/Field/__tests__/StatusFieldFocus.a11y.chromium.spec.ts,
     packages/core/src/InputGroup/InputGroup.test.tsx,
     packages/core/src/TextInput/TextInput.test.tsx,
     packages/core/src/Selector/Selector.test.tsx,
