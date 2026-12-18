@@ -7,23 +7,27 @@
  * "Your post is shared" with View, plays the success haptic (a significant action, rulebook R39) and leaves after a
  * few seconds; the post itself is already first in Home, so the bar is never the only way to reach it (R38).
  * Under a drawn tab bar (Android) the bar sits on the library's accessory card, which it fills; the card itself sits
- * 12 dp from the screen edges, and the bar's row adds the app's 16 dp padding inside the card's own inset.
+ * the theme's `s4` space from the screen edges (16 dp; 24 dp in Matcha and Y2K), and the bar's row adds the app's
+ * 16 dp padding inside the card's own inset.
+ *
+ * At every text size the status stays in the docked bar, which grows with its words: they wrap rather than shrink or
+ * end in "…", and View moves under them when they need the row's width. The drawn accessories (the iOS chrome capsule,
+ * the Android card) grow to the bar. The iOS system accessory (the native tab accessory) is sized by the platform, so
+ * there the bar listens to `onOverflowChange`: when its content is taller than that accessory (accessibility text
+ * sizes), the slot stays empty and the status shows on the app's toast card instead (the library's Toast above the
+ * tabs, which grows with its words and wraps View under them), so no word is ever clipped. That card is kept for the
+ * text size it was needed at (and larger); a smaller size tries the bar again.
  *
  * Screen readers hear both phases ("Posting…", then "Your post is shared") once each, when they begin: VoiceOver and
  * TalkBack are asked to speak them, queued after current speech (the library's `useAnnounceOnChange`). Not a live region
  * on Android: "Posting…" begins while the composer sheet's window still covers the page, and Android delivers no change
  * from a covered window, so a region on the page never speaks that phase. The bar itself stays one toolbar holding its
  * words and View, the one element that reads them (no hidden copy for screen readers: that would be a second stop).
- *
- * Its slot has a fixed height that the app cannot grow (the system accessory on iOS, 48 pt; the library's card under a
- * drawn tab bar, 56 dp), so the bar holds its words only while they fit there: one line that shrinks to fit rather than
- * end in "…" (Text `hasShrinkToFit`, never below the 1× type size). From `POSTING_STATUS_TOAST_TEXT_SCALE` up (iOS
- * accessibility sizes, Android 150% and up) the words and View no longer fit that height, so the slot stays empty and
- * the post's status shows on the app's toast card instead (the library's Toast above the tabs), which grows with its
- * words and wraps View under them; that card is then the one voice for the status (its own polite announcement of each
- * phase), so the bar's own announcements stay quiet and nothing is said twice.
+ * On the toast card, the card is the voice (its own polite announcement of each phase) and the bar stays quiet. In the
+ * iOS system accessory a phase is announced only once the bar has been laid out and its fit reported, so a phase that
+ * moves to the card is spoken by the card alone, never twice.
  */
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {View} from 'react-native';
 import {
   Button,
@@ -39,26 +43,18 @@ import {createStyles} from '@astryxdesign/react-native/styles';
 import {useSocialStore} from '../store';
 import type {PostingPhase} from '../store';
 import {STRINGS} from '../strings';
-import {useDockedBar} from '../../../../nav';
+import {APP_CHROME_RENDER, useDockedBar} from '../../../../nav';
 import type {DockedBarPlacement} from '../../../../nav';
 
 /**
  * What `usePostingBar` returns: tab options to spread (the bar as the tabs' `bottomAccessory`; typed loosely because
- * each platform's navigator takes its own accessory signature) and the `element` to render beside the tabs: at large text
- * sizes the status's toast card (with any element the docked bar brings).
+ * each platform's navigator takes its own accessory signature) and the `element` to render beside the tabs: the status's
+ * toast card when the iOS system accessory cannot hold the bar.
  */
 export type PostingBar = {tabOptions: object; element?: React.ReactNode};
 
 /** How long the bar says "Your post is shared" before it leaves. */
 export const POSTED_HOLD_MS = 4000;
-
-/**
- * The text scale from which the post's status leaves the docked slot for the toast card (iOS accessibility sizes, AX1 and
- * up; Android 150% and up). Below it the bar's tallest item, View, still fits the slot's height (iOS: 48 pt less the bar's
- * padding); at it View alone would be taller than the slot draws, and the words would leave it too (iOS AX5 laid the bar
- * out 100 pt tall in a 48 pt capsule, both invisible).
- */
-export const POSTING_STATUS_TOAST_TEXT_SCALE = 1.4;
 
 /** The bar's words in each phase. */
 const POSTING_WORDS: Record<PostingPhase, string> = {
@@ -66,17 +62,34 @@ const POSTING_WORDS: Record<PostingPhase, string> = {
   posted: STRINGS.posted,
 };
 
+/** One phase of one post (what is announced once). */
+const phaseKey = (posting: {
+  readonly postId: string;
+  readonly phase: PostingPhase;
+}): string => `${posting.postId}:${posting.phase}`;
+
 const useBarStyles = createStyles(a => {
   const {space, size} = a.tokens;
   return {
+    // Wraps: View moves under the words when they need the row's width (large text sizes).
     row: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
-      gap: space.s3,
+      columnGap: space.s3,
+      rowGap: space.s1,
       paddingHorizontal: space.s4,
       minHeight: size.elementLg,
     },
     rowInline: {paddingHorizontal: space.s2},
+    // The thumbnail and the words; as wide as the words want, down to the row's width, where the words wrap.
+    main: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.s3,
+      flexGrow: 1,
+      flexShrink: 1,
+    },
     thumb: {
       width: size.elementMd,
       borderRadius: a.tokens.radius.inner,
@@ -89,9 +102,11 @@ const useBarStyles = createStyles(a => {
 function PostingContent({
   placement,
   onView,
+  onLaidOut,
 }: {
   placement: DockedBarPlacement;
   onView: () => void;
+  onLaidOut: (key: string) => void;
 }): React.JSX.Element | null {
   const s = useBarStyles();
   const {state, findPost} = useSocialStore();
@@ -99,30 +114,45 @@ function PostingContent({
   if (!posting) {
     return null;
   }
+  const key = phaseKey(posting);
   const post = findPost(posting.postId);
   const art = post?.media[0];
+  const inline = placement === 'inline';
   return (
+    // Keyed by the phase, so each phase lays out afresh (its first layout is when its fit is known).
     <View
-      style={[s.row, placement === 'inline' ? s.rowInline : null]}
-      testID={`social-posting-${posting.phase}`}>
-      {art ? (
-        <View style={s.thumb} testID="social-posting-thumb">
-          <PlaceholderArt seed={String(art.seed)} ratio={1} />
-        </View>
-      ) : null}
-      <View style={s.words}>
-        {/* The library keeps the shrunk words at or above the 1× type size; minimumScale only lets them reach it. */}
-        <Text weight="semibold" maxLines={1} hasShrinkToFit minimumScale={0.1}>
-          {POSTING_WORDS[posting.phase]}
-        </Text>
-        {posting.phase === 'posting' && placement !== 'inline' ? (
-          <ProgressBar
-            label={STRINGS.postingProgress}
-            isLabelHidden
-            isIndeterminate
-            id="social-posting-progress"
-          />
+      key={key}
+      style={[s.row, inline ? s.rowInline : null]}
+      testID={`social-posting-${posting.phase}`}
+      onLayout={() => onLaidOut(key)}>
+      <View style={s.main}>
+        {art ? (
+          <View style={s.thumb} testID="social-posting-thumb">
+            <PlaceholderArt seed={String(art.seed)} ratio={1} />
+          </View>
         ) : null}
+        <View style={s.words}>
+          {inline ? (
+            // The minimized accessory beside the tab bar keeps one line (the library keeps it at or above the 1× size).
+            <Text
+              weight="semibold"
+              maxLines={1}
+              hasShrinkToFit
+              minimumScale={0.1}>
+              {POSTING_WORDS[posting.phase]}
+            </Text>
+          ) : (
+            <Text weight="semibold">{POSTING_WORDS[posting.phase]}</Text>
+          )}
+          {posting.phase === 'posting' && !inline ? (
+            <ProgressBar
+              label={STRINGS.postingProgress}
+              isLabelHidden
+              isIndeterminate
+              id="social-posting-progress"
+            />
+          ) : null}
+        </View>
       </View>
       {posting.phase === 'posted' ? (
         <Button
@@ -163,9 +193,10 @@ function usePostingTimeline(): void {
 }
 
 /**
- * At large text sizes: the post's status on the app's toast card (above the tabs, growing with its words; View wraps
- * under them when they need the width). Mounted for the whole post: its words change with the phase (the card announces
- * them politely), and it fades out when the status clears; dismissing it clears the status. Never hides by itself.
+ * When the iOS system accessory cannot hold the bar: the post's status on the app's toast card (above the tabs, growing
+ * with its words; View wraps under them when they need the width). Mounted for the whole post: its words change with the
+ * phase (the card announces them politely), and it fades out when the status clears; dismissing it clears the status.
+ * Never hides by itself.
  */
 function PostingToast({
   onView,
@@ -219,36 +250,59 @@ export function usePostingBar(onView: () => void): PostingBar {
   const {state} = useSocialStore();
   const a = useAstryx();
   usePostingTimeline();
-  // Large text: the status leaves the fixed-height slot for the toast card, which speaks for itself.
-  const onCard = a.textScale >= POSTING_STATUS_TOAST_TEXT_SCALE;
+  const posting = state.posting;
+  // Only the iOS system accessory has a platform-sized slot (drawn accessories grow to the bar and never report).
+  const system = APP_CHROME_RENDER === 'system';
+
+  // The text size at which the system accessory last reported the bar taller than itself: the card is used there and
+  // above; at a smaller size the bar is tried again (and reports again if it still overflows).
+  const textScale = useRef(a.textScale);
+  textScale.current = a.textScale;
+  const [overflowAt, setOverflowAt] = useState<number | null>(null);
+  const onOverflowChange = useCallback((isOverflowing: boolean) => {
+    setOverflowAt(isOverflowing ? textScale.current : null);
+  }, []);
+  const onCard = system && overflowAt !== null && a.textScale >= overflowAt;
+
+  // In the system accessory a phase is spoken once its fit is known: its row's first layout, then one more commit, in
+  // which the accessory's overflow report (made in the same effects pass as `laidOut` settles) has landed.
+  const [laidOut, setLaidOut] = useState<string | null>(null);
+  const [settled, setSettled] = useState<string | null>(null);
+  const onLaidOut = useCallback(
+    (key: string) =>
+      setLaidOut(previous => (previous === key ? previous : key)),
+    [],
+  );
+  useEffect(() => {
+    if (laidOut !== null) {
+      setSettled(laidOut);
+    }
+  }, [laidOut]);
+  const ready = posting !== null && (!system || settled === phaseKey(posting));
   const words =
-    state.posting && !onCard ? POSTING_WORDS[state.posting.phase] : undefined;
+    posting && !onCard && ready ? POSTING_WORDS[posting.phase] : undefined;
   // The screen reader speaks each phase as it begins (never at mount; not again for the same words).
   useAnnounceOnChange(words);
+
   const render = useCallback(
     (placement: DockedBarPlacement) => (
-      <PostingContent placement={placement} onView={onView} />
+      <PostingContent
+        placement={placement}
+        onView={onView}
+        onLaidOut={onLaidOut}
+      />
     ),
-    [onView],
+    [onView, onLaidOut],
   );
-  const bar: {tabOptions: object; element?: React.ReactNode} = useDockedBar({
+  const bar = useDockedBar({
     label: STRINGS.postingLabel,
     render,
-    isHidden: state.posting === null || onCard,
+    isHidden: posting === null || onCard,
+    ...(system ? {onOverflowChange} : null),
     testID: 'social-posting-bar',
   });
-  const own = onCard ? <PostingToast onView={onView} /> : null;
-  // Composed with any element the docked bar brings, never in its place.
   return {
-    ...bar,
-    element:
-      bar.element !== undefined ? (
-        <>
-          {bar.element}
-          {own}
-        </>
-      ) : (
-        own
-      ),
+    tabOptions: bar.tabOptions,
+    element: onCard ? <PostingToast onView={onView} /> : null,
   };
 }

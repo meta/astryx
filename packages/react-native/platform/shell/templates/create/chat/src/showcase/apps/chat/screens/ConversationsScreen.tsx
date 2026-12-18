@@ -485,7 +485,7 @@ export function ConversationsScreen({
               accessibilityLabel={formatMessage(STRINGS.filtersLabel, {
                 summary: isFiltered ? STRINGS.filtersCustom : STRINGS.filterAll,
               })}
-              onClick={trigger.onClick}
+              {...trigger}
             />
           )}
         />,

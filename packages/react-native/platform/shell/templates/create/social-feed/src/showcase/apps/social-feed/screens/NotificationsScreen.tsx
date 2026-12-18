@@ -137,7 +137,7 @@ function NotificationsHeader(): React.JSX.Element | null {
             <IconButton
               icon="moreVertical"
               label={STRINGS.notificationsMore}
-              onClick={trigger.onClick}
+              {...trigger}
             />
           )}
         />

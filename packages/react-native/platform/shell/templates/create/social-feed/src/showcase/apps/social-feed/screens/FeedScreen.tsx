@@ -33,7 +33,7 @@ export function CreateMenu(): React.JSX.Element {
           icon="plus"
           variant="ghost"
           surface="glass"
-          onClick={trigger.onClick}
+          {...trigger}
           id="social-create-trigger"
         />
       )}
