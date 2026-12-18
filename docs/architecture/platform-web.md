@@ -71,8 +71,6 @@ capabilities:
     doc: A caller may add styles (StyleX, a class, inline CSS).
   element-choice:
     doc: A caller may choose the element or router component that renders (as).
-  dom-events:
-    doc: A caller may handle the DOM's own events on an element, with the DOM event.
 
 props:
   ref:
@@ -139,68 +137,38 @@ props:
     type: string
     needs: style-escapes
     forwards: class on the field box
-    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, Typeahead]
+    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, MultiSelector, Typeahead]
     doc: A CSS class on the field box.
   containerStyle:
     type: runtime(CSSProperties)
     needs: style-escapes
     forwards: style on the field box
-    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, Typeahead]
+    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, MultiSelector, Typeahead]
     doc: Inline CSS on the field box.
   containerXstyle:
     type: runtime(StyleXStyles)
     needs: style-escapes
     forwards: stylex.props on the field box
-    components: [TextArea, NumberInput, DateInput, Selector, Typeahead]
+    components: [TextArea, NumberInput, DateInput, Selector, MultiSelector, Typeahead]
     doc: StyleX styles on the field box.
   controlClassName:
     type: string
     needs: style-escapes
     forwards: class on the control
-    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, Typeahead]
+    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, MultiSelector, Typeahead]
     doc: A CSS class on the control.
   controlStyle:
     type: runtime(CSSProperties)
     needs: style-escapes
     forwards: style on the control
-    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, Typeahead]
+    components: [TextArea, NumberInput, DateInput, DateRangeInput, DateTimeInput, TimeInput, Selector, MultiSelector, Typeahead]
     doc: Inline CSS on the control.
   controlXstyle:
     type: runtime(StyleXStyles)
     needs: style-escapes
     forwards: stylex.props on the control
-    components: [TextArea, NumberInput, DateInput, Selector, Typeahead]
+    components: [TextArea, NumberInput, DateInput, Selector, MultiSelector, Typeahead]
     doc: StyleX styles on the control.
-  onFocus:
-    type: runtime(FocusEventHandler)
-    needs: dom-events
-    forwards: focus on the control
-    components: [TextArea, NumberInput, Selector]
-    doc: Runs when the control takes focus, with the DOM event.
-  onBlur:
-    type: runtime(FocusEventHandler)
-    needs: dom-events
-    forwards: blur on the control
-    components: [TextArea, NumberInput]
-    doc: Runs when the control loses focus, with the DOM event.
-  onKeyDown:
-    type: runtime(KeyboardEventHandler)
-    needs: dom-events
-    forwards: keydown on the control
-    components: [TextInput, NumberInput, Selector, Typeahead, Tokenizer]
-    doc: Runs on a key press in the control, with the DOM event.
-  onPaste:
-    type: runtime(ClipboardEventHandler)
-    needs: dom-events
-    forwards: paste on the control
-    components: [TextArea]
-    doc: Runs on a paste into the control, with the DOM event.
-  onClick:
-    type: runtime(MouseEventHandler)
-    needs: dom-events
-    forwards: click on the trigger
-    components: [Selector]
-    doc: Runs on a click on the trigger, with the DOM event.
   autoComplete:
     type: string
     needs: html-forms
@@ -208,11 +176,11 @@ props:
     components: [NumberInput]
     doc: The browser's autofill hint for the control.
   handleRef:
-    type: runtime(Ref<BaseTypeaheadHandle>)
+    type: runtime(Ref<Handle>)
     needs: element-refs
     forwards: the typeahead's imperative handle
-    components: [Typeahead]
-    doc: The caller's handle on the typeahead's input and menu.
+    components: [Typeahead, MultiSelector]
+    doc: The caller's handle on the field's input and menu.
 
 types:
   text: string
