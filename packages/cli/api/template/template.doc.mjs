@@ -152,7 +152,7 @@ export const doc = {
     },
     {
       code: 'ERR_PATH_TRAVERSAL',
-      when: 'the copy target path is outside the project root and the system temp folder, or a link carries it out of either',
+      when: 'the copy target path is outside the project root and the system temp folder, or a link carries it out of either; or its location cannot be checked (a looping link, a folder that cannot be entered, or a name that is too long)',
     },
     {
       code: 'ERR_FILE_EXISTS',
@@ -160,7 +160,7 @@ export const doc = {
     },
     {
       code: 'ERR_WRITE_FAILED',
-      when: 'the copy target could not be written (no permission, read-only mount, full disk); nothing is written',
+      when: 'the copy target could not be written (read-only mount, full disk); nothing is written',
     },
   ],
   examples: [
