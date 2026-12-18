@@ -52,6 +52,12 @@
     },
     "view:AstryxStackScreen": {
       "features": {
+        "search-field-colors": {
+          "what": "headerSearchBarOptions textColor, placeholderColor, tintColor, fieldColor: the native search field's typed text, placeholder and magnifier, tint and fill",
+          "platforms": [
+            "ios"
+          ]
+        },
         "screen-appearance": {
           "what": "appearance: the screen's own light/dark; while it is on top its navigation bar, status (Android: and navigation) bar glyphs, background and presented surfaces are in it, switched inside the push/pop transition's own frames; on an interactive back the bars switch only once it commits, and the iOS status bar glyphs hand over during the gesture as UIKit's own do"
         }
@@ -62,6 +68,13 @@
           "typesHash": "sha256:8d89e575b2f3d014c9e45265855e333625ff08c8e8debdccb8ca694a3c102420",
           "adds": [
             "screen-appearance"
+          ]
+        },
+        {
+          "specHash": "sha256:2ae772abba1e97308d4113569e74793c508234fba4d7862c9d04897b2c4e14f4",
+          "typesHash": "sha256:961040c419811c77be90111eea888c50f8ca8ef0637e32fd2d5354ba28c847e6",
+          "adds": [
+            "search-field-colors"
           ]
         }
       ]
