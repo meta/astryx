@@ -34,11 +34,10 @@
  *   decorative/redundant cues and are NOT held to 3:1 — see the test file
  *   for the rationale.
  *
- * Not a guarantee: --color-border-control, the fallback resting edge of a
- * field or a checkbox or radio box, is tone-bumped toward 3:1 against the
- * generated surface and page body. Whether a rendered control needs a 3:1
- * edge is decided per control, in context (design:non-text-contrast DR3,
- * DR6).
+ * Not a guarantee: the generator also raises --color-border-control toward
+ * 3:1 against the generated surface and page body. The token is the resting
+ * edge of fields and of checkbox and radio boxes. Each rendered control is
+ * judged in context for a 3:1 edge.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/theme/defineTheme.ts
