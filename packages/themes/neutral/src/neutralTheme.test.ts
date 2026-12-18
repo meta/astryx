@@ -611,7 +611,13 @@ describe('neutral semantic status roles', () => {
       '--color-error': lightDark('#c9303a', '#ff705d'),
     });
     expect(neutralTheme.components).not.toHaveProperty('icon');
-    expect(neutralTheme.components).not.toHaveProperty('text-input');
+    // A status field keeps Core's status colors; Neutral sets only its
+    // focus ring.
+    for (const scope of Object.values(
+      neutralTheme.components?.['text-input'] ?? {},
+    )) {
+      expect(Object.keys(scope)).toEqual([':focus-within']);
+    }
     expect(neutralTheme.components).not.toHaveProperty('text-area-counter');
     expect(neutralTheme.components?.badge).not.toHaveProperty('variant:info');
     // Status and accent variants read the portable roles, not overrides.
@@ -733,4 +739,77 @@ describe('neutral progress fill', () => {
   ])('keeps the fill at 3:1 on the track in $name mode', ({track, fill}) => {
     expect(contrastRatio(fill, track)).toBeGreaterThanOrEqual(3);
   });
+});
+
+describe('neutral control edges and status focus', () => {
+  // Each mode's field surface and page body.
+  const grounds = [
+    {
+      name: 'light',
+      side: 0,
+      surface: neutralPalettes.neutral.light[100],
+      body: neutralPalettes.neutral.light[95],
+    },
+    {
+      name: 'dark',
+      side: 1,
+      surface: neutralPalettes.neutral.dark[15],
+      body: neutralPalettes.neutral.dark[10],
+    },
+  ] as const;
+  const components = neutralTheme.components as
+    Record<string, Record<string, Record<string, unknown>>> | undefined;
+
+  // An unchecked box or radio has no fill or mark, so its edge is the only cue.
+  it.each(['checkbox-indicator', 'radio-indicator'])(
+    'keeps the unchecked %s edge at 3:1 on the surface and the body',
+    name => {
+      const pair = lightDarkPair(
+        components?.[name]?.base?.['--color-border-control'],
+      );
+      for (const {side, surface, body} of grounds) {
+        for (const ground of [surface, body]) {
+          expect(contrastRatio(pair[side], ground)).toBeGreaterThanOrEqual(3);
+        }
+      }
+    },
+  );
+
+  // A status field keeps its status border on focus. The inset ring is the
+  // only focus cue, so it needs 3:1 on the field and on the page.
+  const statusFields = [
+    'text-input',
+    'text-area',
+    'number-input',
+    'date-input',
+    'date-range-input',
+    'date-time-input-date-segment',
+    'date-time-input-time-segment',
+    'time-input',
+    'typeahead',
+    'tokenizer',
+    'selector',
+    'multi-selector',
+  ];
+  const statusCases = statusFields.flatMap(name =>
+    ['success', 'warning', 'error'].map(status => ({name, status})),
+  );
+  it.each(statusCases)(
+    'draws a 3:1 focus ring on a $name with status $status',
+    ({name, status}) => {
+      const focus = components?.[name]?.[`status:${status}`]?.[
+        ':focus-within'
+      ] as {boxShadow?: string} | undefined;
+      const ring = /^inset 0px 0px 0px 2px (light-dark\(.+\))$/.exec(
+        String(focus?.boxShadow),
+      );
+      expect(ring, `${name} status:${status} focus ring`).not.toBeNull();
+      const pair = lightDarkPair(ring?.[1]);
+      for (const {side, surface, body} of grounds) {
+        for (const ground of [surface, body]) {
+          expect(contrastRatio(pair[side], ground)).toBeGreaterThanOrEqual(3);
+        }
+      }
+    },
+  );
 });
