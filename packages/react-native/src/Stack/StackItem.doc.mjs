@@ -23,7 +23,7 @@ export default {
     {
       name: "isScrollable",
       type: "boolean",
-      description: "Enables scrollable overflow (overflow: auto). StackItem already applies the flex min-height/min-width reset, so <StackItem size=\"fill\" isScrollable> is a complete scroll region. Matches isScrollable on LayoutContent and LayoutPanel.",
+      description: "Makes the item a scroll view. StackItem already applies the flex min-height/min-width reset, so <StackItem size=\"fill\" isScrollable> is a complete scroll region. Matches isScrollable on LayoutContent and LayoutPanel.",
       default: "false",
     },
     {

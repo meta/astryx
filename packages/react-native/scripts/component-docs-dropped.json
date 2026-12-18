@@ -191,18 +191,6 @@
       "reason": "useClickableContainer is core's hook, not exported here."
     }
   ],
-  "src/CodeBlock/CodeBlock.doc.mjs": [
-    {
-      "where": "props.language",
-      "names": [
-        "objectiveC"
-      ],
-      "sentence": "Any other language is a value you import on its own and pass here: graphql, java, thrift, objectiveC, toml, powershell, ruby, lua, dockerfile from",
-      "fact": "Core imports extra language grammars from its own package.",
-      "webOnly": true,
-      "reason": "The grammars named are imported from core's package; the built-ins this package draws are listed in the words before."
-    }
-  ],
   "src/Collapsible/Collapsible.doc.mjs": [
     {
       "where": "usage",

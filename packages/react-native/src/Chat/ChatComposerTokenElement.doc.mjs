@@ -16,7 +16,7 @@ export default {
     {
       name: "token",
       type: "ChatComposerToken",
-      description: "The token to render. Pass a badge config ({ value, label, variant?, icon? }) for the common case, or a custom render ({ value, render }) for full control.",
+      description: "The token to render. A badge config: { value, label, variant?, icon? }.",
       required: true,
     },
   ],

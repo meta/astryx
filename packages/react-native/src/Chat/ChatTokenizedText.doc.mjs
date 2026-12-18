@@ -40,7 +40,7 @@ export default {
     {
       name: "tokens",
       type: "ReadonlyArray<ChatComposerToken>",
-      description: "Token definitions using the same type as composer input. Each non-empty value is matched literally. Empty values are ignored. Structured tokens render a Badge, while custom tokens render caller content.",
+      description: "Token definitions using the same type as composer input. Each non-empty value is matched literally. Empty values are ignored. Each token renders a Badge.",
     },
   ],
   examples: [

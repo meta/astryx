@@ -76,7 +76,7 @@ export default {
     {
       name: "items",
       type: "ReadonlyArray<DropdownMenuOption>",
-      description: "Array of menu entries. Each entry is one of: an action item `{label, onClick?, href?, target?, rel?, icon?, description?, endContent?, isDisabled?, variant?, hasCloseOnSelect?, id?}` (`href` makes the row open that destination; variant `\"destructive\"` renders it in the error color; `endContent` holds trailing content such as a keyboard-shortcut hint; `id` is the row's stable React key, needed only when the array reorders or filters), a divider `{type: \"divider\"}`, or a section `{type: \"section\", title?, id?, items: [...action items]}`.",
+      description: "Array of menu entries. Each entry is one of: an action item `{label, onClick?, href?, icon?, description?, endContent?, isDisabled?, variant?, hasCloseOnSelect?, id?}` (`href` makes the row open that destination; variant `\"destructive\"` renders it in the error color; `endContent` holds trailing content such as a keyboard-shortcut hint; `id` is the row's stable React key, needed only when the array reorders or filters), a divider `{type: \"divider\"}`, or a section `{type: \"section\", title?, id?, items: [...action items]}`.",
       required: true,
     },
     {

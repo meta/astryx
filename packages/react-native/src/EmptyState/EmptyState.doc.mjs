@@ -63,7 +63,7 @@ export default {
     {
       name: "icon",
       type: "IconName",
-      description: "Optional icon or illustration displayed above the title; rendered as decorative.",
+      description: "Optional icon name drawn above the title; rendered as decorative.",
     },
     {
       name: "actions",

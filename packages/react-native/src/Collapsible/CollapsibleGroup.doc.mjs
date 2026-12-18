@@ -23,7 +23,7 @@ export default {
     {
       name: "defaultValue",
       type: "ReadonlyArray<string>",
-      description: "Default open item(s) for uncontrolled usage. Use a string for single mode and an array for multiple mode.",
+      description: "Default open item(s) for uncontrolled usage. An array of item values; in single mode it holds at most one.",
     },
     {
       name: "value",

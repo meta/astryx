@@ -54,7 +54,7 @@ export default {
     {
       name: "href",
       type: "string",
-      description: "Navigation URL. Plain, new-tab, Cmd/Ctrl-click, and middle-click activation all follow the shared navigation rule described on the Link `href` prop.",
+      description: "Navigation URL: a press opens it under the shared navigation rule described on the Link `href` prop.",
     },
     {
       name: "isDisabled",

@@ -54,7 +54,7 @@ export default {
     {
       name: "value",
       type: "number",
-      description: "Current value: a `number` for single thumb mode or `[number, number]` for range mode.",
+      description: "Current value.",
       required: true,
     },
     {

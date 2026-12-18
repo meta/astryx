@@ -17,7 +17,7 @@ export default {
     {
       name: "collapsible",
       type: "{isCollapsed: boolean; onCollapsedChange: (arg0: boolean) => void}",
-      description: "The same controlled collapsible config passed to SideNav, with all its keys. Only needed when the button is rendered outside the sidenav, where collapse context cannot reach it.",
+      description: "The isCollapsed and onCollapsedChange of the controlled config passed to SideNav. Only needed when the button is rendered outside the sidenav, where collapse context cannot reach it.",
     },
     {
       name: "label",

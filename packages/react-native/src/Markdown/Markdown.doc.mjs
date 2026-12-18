@@ -53,7 +53,7 @@ export default {
       },
       {
         guidance: true,
-        description: "Core’s decodeMarkdownCharacterReferences helper is not offered here. Markdown itself renders character references:",
+        description: "Core’s decodeMarkdownCharacterReferences helper is not offered here; Markdown itself renders character references (&copy; becomes ©).",
       },
       {
         guidance: true,

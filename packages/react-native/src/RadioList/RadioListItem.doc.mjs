@@ -29,7 +29,7 @@ export default {
     {
       name: "description",
       type: "string",
-      description: "Secondary content displayed below the label. Links and buttons keep their own press behaviour — the row only delegates presses from its non-interactive surface to the radio.",
+      description: "Secondary text displayed below the label.",
     },
     {
       name: "align",

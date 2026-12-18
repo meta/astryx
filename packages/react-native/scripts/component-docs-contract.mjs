@@ -129,8 +129,18 @@ const omit = {text: text => text, lines: () => new Set(), words: words => /^Depr
 export function jsDoc(node) {
   const docs = node.jsDoc;
   if (!docs || docs.length === 0) return null;
-  const comment = docs[docs.length - 1].comment;
-  const text = typeof comment === 'string' ? comment : Array.isArray(comment) ? comment.map(part => part.text ?? '').join('') : '';
+  // The comment's own text, not TypeScript's parse: the parse ends the description at the first `@`, which cut
+  // CodeBlock's `isDiff` at "@@ is a hunk header" and `syntaxTheme` at a package path. Only a block tag at a line start
+  // (`@default` and the like: an `@` and a lower-case word, not a package path or `@@`) ends it here.
+  const raw = docs[docs.length - 1]
+    .getText()
+    .replace(/^\/\*\*/, '')
+    .replace(/\*\/$/, '')
+    .split('\n')
+    .map(line => line.replace(/^\s*\* ?/, ''))
+    .join('\n');
+  const tag = /(?:^|\n)\s*@[a-z][A-Za-z]*\b(?![/@-])/;
+  const text = raw.split(tag)[0];
   return omit.text(text).trim() || null;
 }
 
@@ -209,7 +219,38 @@ export function contractProps(name, file) {
     }
     props.push({name: prop, type: member.type, description: member.description, default: null, required: !member.optional, platforms});
   }
-  return props;
+  const restated = restatedPropTypes(name, file.replace(/\.contract\.ts$/, '.tsx'));
+  return props.map(prop => (restated.has(prop.name) ? {...prop, type: restated.get(prop.name)} : prop));
+}
+
+/**
+ * The props a component's own props type restates over its contract (`export type GridProps = Omit<GridCoreProps,
+ * 'columns'> & {columns?: number | GridColumns}`): the type an app passes. The contract keeps the portable arm; the doc
+ * shows what the component takes, so its words may describe the wider form.
+ */
+export function restatedPropTypes(name, file) {
+  const out = new Map();
+  if (!fs.existsSync(file)) return out;
+  const source = parse(file, ts.ScriptKind.TSX);
+  for (const statement of source.statements) {
+    if (!ts.isTypeAliasDeclaration(statement) || statement.name.text !== `${name}Props`) continue;
+    const parts = ts.isIntersectionTypeNode(statement.type) ? statement.type.types : [statement.type];
+    const omitted = new Set();
+    for (const part of parts) {
+      if (!ts.isTypeReferenceNode(part) || part.typeName.getText(source) !== 'Omit') continue;
+      const [base, keys] = part.typeArguments ?? [];
+      if (!base || base.getText(source) !== `${name}CoreProps` || !keys) continue;
+      for (const key of ts.isUnionTypeNode(keys) ? keys.types : [keys]) if (ts.isLiteralTypeNode(key) && ts.isStringLiteral(key.literal)) omitted.add(key.literal.text);
+    }
+    for (const part of parts) {
+      if (!ts.isTypeLiteralNode(part)) continue;
+      for (const member of part.members) {
+        const key = member.name && (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name)) ? member.name.text : null;
+        if (key && omitted.has(key) && ts.isPropertySignature(member) && member.type) out.set(key, compactType(member.type.getText(source)));
+      }
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -827,4 +868,178 @@ export function notOfferedNames(description) {
     }
   }
   return [...out];
+}
+
+// ---------------------------------------------------------------------------------------------
+// Prop types against the web's: the closed list of props whose words need a hand review
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * A type as a sorted list of the values it takes, as the TS checker reads it: string and number literals, `string`,
+ * `number`, `boolean`, a function with its parameters, an array or tuple of its elements, an object with its keys and
+ * their types, and React's node kinds. Aliases are expanded, so `keyof ButtonVariantMap` and the literal union it names
+ * read the same; `undefined` and `null` are left out (an optional prop).
+ */
+export function describePropType(checker, type, depth = 0) {
+  if (depth > 3) return ['…'];
+  const out = new Set();
+  const visit = item => {
+    if (item.isUnion()) return item.types.forEach(visit);
+    const flags = item.flags;
+    if (flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null | ts.TypeFlags.Void | ts.TypeFlags.Never)) return;
+    if (flags & ts.TypeFlags.StringLiteral) return out.add(`'${item.value}'`);
+    if (flags & ts.TypeFlags.NumberLiteral) return out.add(String(item.value));
+    if (flags & (ts.TypeFlags.BooleanLiteral | ts.TypeFlags.Boolean)) return out.add('boolean');
+    if (flags & ts.TypeFlags.String) return out.add('string');
+    if (flags & ts.TypeFlags.Number) return out.add('number');
+    if (flags & ts.TypeFlags.BigInt) return out.add('bigint');
+    if (flags & ts.TypeFlags.TemplateLiteral) return out.add('template');
+    if (flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return out.add('any');
+    const signatures = item.getCallSignatures();
+    if (signatures.length) {
+      if (depth >= 2) return out.add('function');
+      const params = signatures[0].getParameters().map(param => describePropType(checker, checker.getTypeOfSymbol(param), depth + 1).join('|'));
+      return out.add(`fn(${params.join('; ')})`);
+    }
+    if (checker.isTupleType(item)) return out.add(`tuple<${checker.getTypeArguments(item).map(arg => describePropType(checker, arg, depth + 1).join('|')).join('; ')}>`);
+    if (checker.isArrayType(item)) return out.add(`array<${describePropType(checker, checker.getTypeArguments(item)[0], depth + 1).join('|')}>`);
+    const symbolName = (item.aliasSymbol ?? item.getSymbol())?.getName();
+    if (symbolName && /^(?:ReactElement|ReactPortal|Iterable|Promise|AwaitedReactNode|ReactNode|JSXElementConstructor)$/.test(symbolName)) return out.add(symbolName);
+    if (symbolName === 'Element') return out.add('ReactElement');
+    if (flags & ts.TypeFlags.Object) {
+      // Symbol-keyed members (`__@iterator@1690`) carry a per-program id: left out, so a reading is stable.
+      const members = item
+        .getProperties()
+        .filter(member => !member.name.startsWith('__@'))
+        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+        .slice(0, 16);
+      if (depth >= 2) return out.add(`{${members.map(member => member.name).join(',')}}`);
+      return out.add(`{${members.map(member => `${member.name}${member.flags & ts.SymbolFlags.Optional ? '?' : ''}:${describePropType(checker, checker.getTypeOfSymbol(member), depth + 1).join('|')}`).join(', ')}}`);
+    }
+    out.add(checker.typeToString(item));
+  };
+  visit(type);
+  return [...out].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+function propertiesDescribed(checker, type) {
+  const out = {};
+  for (const property of type.getProperties()) {
+    const declaration = property.valueDeclaration ?? property.declarations?.[0];
+    if (!declaration || declaration.getSourceFile().fileName.includes('/node_modules/')) continue;
+    out[property.name] = describePropType(checker, checker.getTypeOfSymbolAtLocation(property, declaration)).join(' | ');
+  }
+  return out;
+}
+
+/**
+ * A component's React Native prop types, described: its contract's interfaces (core, iOS, Android), with the props its
+ * own props type restates read from that type; a component with no contract, its first parameter's type.
+ */
+export function nativePropTypes(name, file) {
+  const program = packageProgram();
+  const checker = program.getTypeChecker();
+  const exportsOf = source => (source ? checker.getExportsOfModule(checker.getSymbolAtLocation(source)) : []);
+  const contractFile = path.resolve(file.replace(/\.tsx?$/, '.contract.ts'));
+  const componentExports = exportsOf(program.getSourceFile(path.resolve(file)));
+  const contractExports = exportsOf(program.getSourceFile(contractFile));
+  const out = {};
+  const interfaces = [`${name}CoreProps`, `${name}IOSProps`, `${name}AndroidProps`].map(iface => contractExports.find(symbol => symbol.name === iface)).filter(Boolean);
+  if (interfaces.length) {
+    for (const symbol of interfaces) for (const [prop, described] of Object.entries(propertiesDescribed(checker, checker.getDeclaredTypeOfSymbol(symbol)))) out[prop] = out[prop] ? [...new Set([...out[prop].split(' | '), ...described.split(' | ')])].sort().join(' | ') : described;
+    const restated = restatedPropTypes(name, path.resolve(file));
+    const alias = componentExports.find(symbol => symbol.name === `${name}Props`);
+    if (restated.size && alias) {
+      const own = propertiesDescribed(checker, checker.getDeclaredTypeOfSymbol(alias.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(alias) : alias));
+      for (const prop of restated.keys()) if (own[prop]) out[prop] = own[prop];
+    }
+    return out;
+  }
+  const symbol = componentExports.find(item => item.name === name);
+  if (!symbol) return out;
+  const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+  const declaration = target.valueDeclaration ?? target.declarations?.[0];
+  const param = declaration && checker.getTypeOfSymbolAtLocation(target, declaration).getCallSignatures()[0]?.getParameters()[0];
+  return param ? propertiesDescribed(checker, checker.getTypeOfSymbolAtLocation(param, declaration)) : out;
+}
+
+/** The web's prop types snapshot: `scripts/component-docs-web-prop-types.json` (component → prop → described type). */
+export function webPropTypes() {
+  return JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-web-prop-types.json'), 'utf8')).components;
+}
+
+/**
+ * The web's prop types read from `@astryxdesign/core` and `@astryxdesign/lab` beside this package (lab first, as the
+ * docs compare), for the documented props of the named components (`{Name: [prop, …]}`); null where those sources are
+ * not present.
+ */
+export function webPropTypesFromSources(propsByName) {
+  const names = Object.keys(propsByName).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const out = {};
+  for (const pkg of ['lab', 'core']) {
+    const file = path.join(PACKAGE_ROOT, '..', pkg, 'src/index.ts');
+    if (!fs.existsSync(file)) return null;
+    const program = ts.createProgram([file], {noEmit: true, skipLibCheck: true, strict: true, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, types: []});
+    const checker = program.getTypeChecker();
+    const list = checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(file)));
+    for (const name of names) {
+      if (out[name]) continue;
+      const symbol = list.find(item => item.name === name);
+      if (!symbol) continue;
+      const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+      const declaration = target.valueDeclaration ?? target.declarations?.[0];
+      const param = declaration && checker.getTypeOfSymbolAtLocation(target, declaration).getCallSignatures()[0]?.getParameters()[0];
+      if (!param) continue;
+      const documented = new Set(propsByName[name]);
+      out[name] = Object.fromEntries(Object.entries(propertiesDescribed(checker, checker.getTypeOfSymbolAtLocation(param, declaration))).filter(([prop]) => documented.has(prop)));
+    }
+  }
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+/** A short digest of a prop's two described types: what a reviewed entry was written against. */
+export function propTypesDigest(web, native) {
+  let hash = 0x811c9dc5;
+  for (const char of `${web}\u0000${native}`) hash = Math.imul(hash ^ char.codePointAt(0), 0x01000193) >>> 0;
+  return hash.toString(16).padStart(8, '0');
+}
+
+/**
+ * The closed list: every documented prop the web also has whose React Native type differs from the web's in any way
+ * (a narrower union, no ReactNode, a string for a number, no function, other keys). Its words came from the web, so
+ * each needs a reviewed entry in `scripts/component-docs-prop-types-reviewed.json`.
+ */
+export function propsWithOtherTypes(docs, web = webPropTypes()) {
+  const out = [];
+  for (const {file, doc} of docs) {
+    const theirs = web[doc.name];
+    if (!theirs) continue;
+    const source = file.replace(/\.doc\.mjs$/, '.tsx');
+    const ours = nativePropTypes(doc.name, source);
+    for (const prop of doc.props ?? []) {
+      if (!(prop.name in theirs) || !(prop.name in ours) || theirs[prop.name] === ours[prop.name]) continue;
+      out.push({key: `${doc.name}.${prop.name}`, type: prop.type, digest: propTypesDigest(theirs[prop.name], ours[prop.name]), web: theirs[prop.name], native: ours[prop.name]});
+    }
+  }
+  return out;
+}
+
+/** The reviewed entries (`scripts/component-docs-prop-types-reviewed.json`). */
+export function reviewedPropTypes() {
+  const file = path.join(PACKAGE_ROOT, 'scripts/component-docs-prop-types-reviewed.json');
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).props : {};
+}
+
+/** What the closed list is missing: a prop with no reviewed entry, an entry whose types changed, an unused entry. */
+export function propTypeReviewProblems(list, reviewed = reviewedPropTypes()) {
+  const problems = [];
+  const keys = new Set(list.map(item => item.key));
+  for (const item of list) {
+    const entry = reviewed[item.key];
+    if (!entry) problems.push(`${item.key} (${item.type}): its type differs from the web's and it has no reviewed entry`);
+    else if (entry.digest !== item.digest || entry.type !== item.type) problems.push(`${item.key}: the reviewed entry was written for another type (${entry.type}, ${entry.digest}); now ${item.type}, ${item.digest}`);
+    else if (!(entry.verdict === 'fits' || entry.verdict === 'rewritten') || !entry.reason?.trim()) problems.push(`${item.key}: an entry needs a verdict ('fits' or 'rewritten') and a reason`);
+  }
+  for (const key of Object.keys(reviewed)) if (!keys.has(key)) problems.push(`${key}: reviewed entry for a prop not on the list`);
+  return problems;
 }

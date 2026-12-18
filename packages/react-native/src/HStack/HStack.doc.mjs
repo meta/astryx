@@ -57,7 +57,7 @@ export default {
     {
       name: "isScrollable",
       type: "boolean",
-      description: "Enables scrollable overflow (overflow: auto). Matches isScrollable on LayoutContent and LayoutPanel.",
+      description: "Makes the stack a scroll view. Matches isScrollable on LayoutContent and LayoutPanel.",
       default: "false",
     },
     {

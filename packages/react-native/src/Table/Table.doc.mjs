@@ -59,7 +59,7 @@ export default {
     {
       name: "data",
       type: "ReadonlyArray<TableRowData>",
-      description: "Array of data items to render as rows. T must extend Record<string, unknown> (use `interface MyRow extends Record<string, unknown>` for custom types).",
+      description: "Array of data items to render as rows. Each is a record of the row's fields (TableRowData).",
     },
     {
       name: "columns",

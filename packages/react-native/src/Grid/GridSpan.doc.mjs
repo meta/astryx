@@ -17,7 +17,7 @@ export default {
     {
       name: "columns",
       type: "number",
-      description: "Columns to span; use `'full'` to span all explicit columns.",
+      description: "Columns to span.",
     },
     {
       name: "rows",

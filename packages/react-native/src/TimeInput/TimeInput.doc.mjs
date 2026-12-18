@@ -115,7 +115,7 @@ export default {
     {
       name: "onChange",
       type: "(value: string) => void",
-      description: "Callback fired when the time changes. Receives undefined when the input is cleared.",
+      description: "Callback fired when the time changes. Receives '' when the input is cleared.",
     },
     {
       name: "isLoading",

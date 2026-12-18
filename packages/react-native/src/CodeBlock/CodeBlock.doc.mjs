@@ -22,7 +22,7 @@ export default {
     "inline",
   ],
   usage: {
-    description: "CodeBlock renders syntax-highlighted code with line numbers, a copy button, and optional collapsible sections. Use CodeBlock for multi-line snippets like source files, terminal commands, and configuration examples. Use Code for inline references to function names, variables, or CLI flags within body text.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Copy button only with a clipboard engine: React Native core has no clipboard API (its Clipboard module is extracted and deprecated) and the library adds no dependency, so hasCopyButton draws a button (and onCopy is called) only under an AstryxCapabilitiesProvider whose clipboard engine is available (the Astryx platform package); otherwise nothing is drawn.\n- Highlighting comes from this library's own lexer for the built-in language names, an approximation of core's tokenizers; another name renders as plain text under its own label (core's language objects and the tokenizer prop are web-only).\n- Without isWrapped the line-number gutter scrolls sideways with the code instead of staying pinned.\n- An unset width is `fill` (core: `fit-content`) when container is `section` or isWrapped is set, so an embedded block and its header rule span the panel it sits in; a `card` block without isWrapped keeps core's default, and an explicit width always wins.\n- Lines mount in chunks near what is in view only inside a chrome scroll source (the screen's, which the router's screen hosts provide, or an app scroller's through useChromeScrollSource), its own maxHeight scroller, or with scrollable; elsewhere every line mounts. A screen reader does not change this.\n- The code is one adjustable accessibility element (language and line count; the value is one page and its place, 40 lines or 4,000 characters whichever comes first, a long line in character windows, paged with increment / decrement, with \"First lines\" / \"Last lines\" actions): a screen reader reads it a page at a time, not line by line as its own elements (core sets no per-line semantics either).\n- Not offered here: `objectiveC` (web only).\n\nNative additions: scrollProps.",
+    description: "CodeBlock renders syntax-highlighted code with line numbers, a copy button, and optional collapsible sections. Use CodeBlock for multi-line snippets like source files, terminal commands, and configuration examples. Use Code for inline references to function names, variables, or CLI flags within body text.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Copy button only with a clipboard engine: React Native core has no clipboard API (its Clipboard module is extracted and deprecated) and the library adds no dependency, so hasCopyButton draws a button (and onCopy is called) only under an AstryxCapabilitiesProvider whose clipboard engine is available (the Astryx platform package); otherwise nothing is drawn.\n- Highlighting comes from this library's own lexer for the built-in language names, an approximation of core's tokenizers; another name renders as plain text under its own label (core's language objects and the tokenizer prop are web-only).\n- Without isWrapped the line-number gutter scrolls sideways with the code instead of staying pinned.\n- An unset width is `fill` (core: `fit-content`) when container is `section` or isWrapped is set, so an embedded block and its header rule span the panel it sits in; a `card` block without isWrapped keeps core's default, and an explicit width always wins.\n- Lines mount in chunks near what is in view only inside a chrome scroll source (the screen's, which the router's screen hosts provide, or an app scroller's through useChromeScrollSource), its own maxHeight scroller, or with scrollable; elsewhere every line mounts. A screen reader does not change this.\n- The code is one adjustable accessibility element (language and line count; the value is one page and its place, 40 lines or 4,000 characters whichever comes first, a long line in character windows, paged with increment / decrement, with \"First lines\" / \"Last lines\" actions): a screen reader reads it a page at a time, not line by line as its own elements (core sets no per-line semantics either).\n\nNative additions: scrollProps.",
     bestPractices: [
       {
         guidance: true,
@@ -56,7 +56,7 @@ export default {
     {
       name: "language",
       type: "string",
-      description: "Language for syntax highlighting. A string selects a built-in: ts, js, tsx, jsx, json, html, xml, svg, css, scss, less, python, bash/sh/zsh/shell, php, hack, yaml, markdown, c, cpp (c++, cc, cxx, hpp, hh), sql, rust, kotlin, swift, go.",
+      description: "Language for syntax highlighting. A string selects a built-in: ts, js, tsx, jsx, json, html, xml, svg, css, scss, less, python, bash/sh/zsh/shell, php, hack, yaml, markdown, c, cpp (c++, cc, cxx, hpp, hh), sql, rust, kotlin, swift, go. Core’s imported language values and createCodeLanguage are not offered here: another name renders as plain text under its own label. Use \"plaintext\" to disable.",
       default: "'plaintext'",
     },
     {
@@ -84,7 +84,7 @@ export default {
     {
       name: "isDiff",
       type: "boolean",
-      description: "Render the code as a unified diff over `language`: lines starting with + are added, - removed,",
+      description: "Render the code as a unified diff over `language`: lines starting with + are added, - removed, @@ is a hunk header (a `--- `/`+++ ` file-header pair directly before one is a header too), anything else is context. The language label reads `diff` or `<language> diff`. The glyph sits in its own column and the rest of each line keeps syntax highlighting; copy returns the exact source. Markdown ```diff and ```diff-<lang> fences set this.",
       default: "false",
     },
     {
@@ -135,7 +135,7 @@ export default {
     {
       name: "syntaxTheme",
       type: "SyntaxThemeDefinition",
-      description: "Per-instance syntax theme override. Shorthand for wrapping the block in <SyntaxTheme theme={...}>. Accepts a preset from",
+      description: "Per-instance syntax theme override. Shorthand for wrapping the block in <SyntaxTheme theme={...}>. Accepts one of the library’s syntaxThemes presets or a SyntaxThemeDefinition object. Defaults to the nearest SyntaxTheme ancestor or the theme-level syntax colors.",
     },
     {
       name: "isCollapsible",

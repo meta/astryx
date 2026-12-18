@@ -85,7 +85,7 @@ export default {
     {
       name: "options",
       type: "ReadonlyArray<SelectorOptionData>",
-      description: "Array of items: strings, objects with value/label/description/icon/disabled, dividers ({type: \"divider\"}), or sections ({type: \"section\", title, options}).",
+      description: "Array of options: objects with value, label? and disabled?.",
       required: true,
     },
     {
@@ -101,7 +101,7 @@ export default {
     {
       name: "hasClear",
       type: "boolean",
-      description: "Shows a clear (×) button when a value is selected. When true, onChange also accepts null to signal the user cleared the selection.",
+      description: "Shows a clear (×) button when a value is selected. When true, clearing calls onChange with ''.",
       default: "false",
     },
     {
@@ -119,13 +119,13 @@ export default {
     {
       name: "emptyText",
       type: "string",
-      description: "Content shown in the dropdown panel when there are no options to show, and announced when the panel opens. Not shown while isLoading.",
+      description: "Text shown in the dropdown panel when there are no options to show, and announced when the panel opens. Not shown while isLoading.",
       default: "'No options'",
     },
     {
       name: "emptySearchText",
       type: "string",
-      description: "Content shown in the dropdown panel when a search query matches no options, and announced at the same time.",
+      description: "Text shown in the dropdown panel when a search query matches no options, and announced at the same time.",
       default: "'No results found'",
     },
     {

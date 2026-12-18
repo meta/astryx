@@ -90,7 +90,7 @@ export default {
     {
       name: "isScrollable",
       type: "boolean",
-      description: "Enables scrollable overflow (overflow: auto).",
+      description: "Makes the stack a scroll view.",
       default: "false",
     },
     {

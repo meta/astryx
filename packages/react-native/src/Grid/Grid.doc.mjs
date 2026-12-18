@@ -60,7 +60,7 @@ export default {
   props: [
     {
       name: "columns",
-      type: "number",
+      type: "number | GridColumns",
       description: "Column configuration. A number creates exactly N equal-width columns at every width and never reflows (e.g. `columns={3}`); a child's minimum content may widen its track. For columns that reflow on small screens, use `{minWidth, max}`. Use an object for responsive columns: `minWidth` sets the minimum column width in dp, `repeat` controls track behavior (`\"fill\"` preserves empty tracks for consistent widths, `\"fit\"` collapses empty tracks so items stretch; defaults to `\"fill\"`), and `max` caps the maximum number of columns.",
     },
     {

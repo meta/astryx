@@ -76,7 +76,7 @@ export default {
     {
       name: "options",
       type: "ReadonlyArray<MultiSelectorOption>",
-      description: "Array of items: strings, objects with value/label/icon/disabled, dividers, or sections. An option may carry `action`: one node — an IconButton, a Button, a menu trigger — the caller renders and names. Once any option does, each row pairs the option with its action: a press on the action fires it and never changes the selection.",
+      description: "Array of options: objects with value, label? and disabled?.",
       required: true,
     },
     {
@@ -146,13 +146,13 @@ export default {
     {
       name: "emptyText",
       type: "string",
-      description: "Content shown in the dropdown panel when there are no options to show, and announced when the panel opens. Not shown while isLoading.",
+      description: "Text shown in the dropdown panel when there are no options to show, and announced when the panel opens. Not shown while isLoading.",
       default: "'No options'",
     },
     {
       name: "emptySearchText",
       type: "string",
-      description: "Content shown in the dropdown panel when a search query matches no options, and announced at the same time.",
+      description: "Text shown in the dropdown panel when a search query matches no options, and announced at the same time.",
       default: "'No results found'",
     },
     {

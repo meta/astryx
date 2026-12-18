@@ -52,7 +52,7 @@ export default {
     {
       name: "labelIcon",
       type: "IconName",
-      description: "Icon or rendered icon content before the label text. See `astryx docs icons` for semantic names.",
+      description: "Icon name drawn before the label text. See `astryx docs icons` for semantic names.",
     },
     {
       name: "labelTooltip",
@@ -62,7 +62,7 @@ export default {
     {
       name: "description",
       type: "string",
-      description: "Supporting content displayed below the label and kept separate from the control's accessible name.",
+      description: "Supporting text displayed below the label and kept separate from the control's accessible name.",
     },
     {
       name: "descriptionID",

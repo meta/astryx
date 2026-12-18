@@ -81,7 +81,7 @@ export default {
     {
       name: "value",
       type: "string",
-      description: "The date/time to display. Accepts Unix timestamps (seconds) or ISO 8601 strings.",
+      description: "The date/time to display. A string: Unix seconds written as digits (\"1700000000\") or an ISO 8601 date-time.",
       required: true,
     },
     {

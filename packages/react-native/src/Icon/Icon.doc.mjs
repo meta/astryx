@@ -63,10 +63,6 @@ export default {
       },
       {
         guidance: true,
-        description: "A function that returns null draws nothing instead of falling back to the default icon. Do not use hooks or read mutable state inside it.",
-      },
-      {
-        guidance: true,
         description: "Pair icons with text labels for accessibility; icon-only elements need an accessible label.",
       },
       {
@@ -107,7 +103,7 @@ export default {
     {
       name: "icon",
       type: "IconName",
-      description: "Semantic icon name. Valid semantic names: close, chevronDown, chevronLeft, chevronRight, chevronsLeft, chevronsRight, check, success, error, warning, info, calendar, clock, externalLink, menu, moreHorizontal, search, upload, arrowUp, arrowDown, arrowsUpDown, funnel, eyeSlash, viewColumns, copy, checkDouble, wrench, stop, microphone. A namespaced key such as `richtext:bold` names a glyph that one component or library registers, and a theme can replace it by key; a namespaced key that nothing registers renders nothing.",
+      description: "Semantic icon name. Valid semantic names: close, chevronDown, chevronLeft, chevronRight, chevronsLeft, chevronsRight, check, success, error, warning, info, calendar, clock, externalLink, menu, moreHorizontal, search, upload, arrowUp, arrowDown, arrowsUpDown, funnel, eyeSlash, viewColumns, copy, checkDouble, wrench, stop, microphone. A namespaced key such as `richtext:bold` names a glyph that one component or library registers, and a theme can replace it by key; a namespaced key that nothing registers renders nothing. @heroicons/react). Note: this prop is called `icon`, not `name`.",
       required: true,
     },
     {

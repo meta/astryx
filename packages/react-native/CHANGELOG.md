@@ -111,10 +111,15 @@
   `scripts/component-docs-dropped.json`, with the fact it carried, reviewed by hand (restated in the doc, or web-only
   with a reason), and the web names it used are listed under the doc's differences as not offered. A test checks that
   each such component has a doc, that each doc's import is an entry that exports the component, that each doc's props
-  and defaults match the component's contract (or its source) in React Native terms, that no prop's words or default
-  promise a value its React Native type rejects, that no difference calls a prop of the component or a package export web-only, that only a
-  component core or lab exports says it matches or differs from it, and that each doc example compiles against the
-  package's types on every platform it is for. It checks these code names in each doc's words: hooks; theme, registry,
+  and defaults match the component's contract (or its source, or the component's own props type where that type
+  restates a prop) in React Native terms, that every documented prop whose React Native type differs in any way from the
+  web component's prop (both read by the TypeScript checker; the web's from `scripts/component-docs-web-prop-types.json`,
+  itself checked against `@astryxdesign/core` and `@astryxdesign/lab` in this repository) has a hand-reviewed entry in
+  `scripts/component-docs-prop-types-reviewed.json` for its current types, saying its words fit the React Native type or
+  how they were rewritten, that no prop's default is a value its type rejects, that no "not offered" or "is web-only" name
+  in a difference is a prop of the component or a name the package exports (a list led by "core's" names core's forms
+  and is not checked), that only a component core or lab exports says it matches or differs from it, and that each doc
+  example compiles against the package's types on every platform it is for. It checks these code names in each doc's words: hooks; theme, registry,
   factory and parser functions; plugins; backticked calls; camelCase names; the web props each contract lists, as a
   camelCase name, `prop.key`, `prop="…"` (also of a component the sentence names), or a word right after pass,
   provide, supply, set or add; types with two capitals where a sentence says to import, type, cast, pass or use them;

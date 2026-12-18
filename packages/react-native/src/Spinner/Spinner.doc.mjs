@@ -58,7 +58,7 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Visible content below the spinner. A string label names the indicator for screen readers.",
+      description: "Visible text below the spinner; it names the indicator for screen readers.",
     },
   ],
   examples: [

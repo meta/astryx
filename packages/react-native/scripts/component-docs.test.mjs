@@ -23,7 +23,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {allowedApiNames, notOfferedNames, webExports, webExportsFromSources, contractProjections, contractProps, contractWebOnly, defaultFits, nativeDefault, exportedComponents, exportFields, typePromises, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
+import {allowedApiNames, notOfferedNames, propTypeReviewProblems, propsWithOtherTypes, reviewedPropTypes, webPropTypes, webPropTypesFromSources, webExports, webExportsFromSources, contractProjections, contractProps, contractWebOnly, defaultFits, nativeDefault, exportedComponents, exportFields, typePromises, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -462,7 +462,7 @@ test("no doc calls a prop of its component, or a package export, web-only or not
   const problems = [];
   for (const {file, doc} of await docsWithContracts()) {
     const props = new Set((doc.props ?? []).map(prop => prop.name));
-    const named = notOfferedNames(doc.usage?.description ?? '').filter(name => props.has(name) || (exported.has(name) && /^[a-z]/.test(name)));
+    const named = notOfferedNames(doc.usage?.description ?? '').filter(name => props.has(name) || exported.has(name));
     if (named.length) problems.push(`${file}: ${named.join(', ')}`);
   }
   assert.deepEqual(problems, []);
@@ -472,6 +472,40 @@ test("no doc calls a prop of its component, or a package export, web-only or not
   assert.deepEqual(notOfferedNames('x\n\nDifferences from the web component:\n- Not offered here: `useToast`, `defineTheme()` (web only).'), ['useToast', 'defineTheme']);
   assert.ok(exported.has('useTableSelectionState'));
   assert.deepEqual(notOfferedNames('x\n\nDifferences from the web component:\n- Not offered here: `useTableSelectionState` (web only).'), ['useTableSelectionState']);
+});
+
+test("every prop whose React Native type differs from the web's has a reviewed entry for its current types", async () => {
+  // The closed list (component-docs-contract.mjs propsWithOtherTypes): the web prop types are core's or lab's as the TS
+  // checker reads them (scripts/component-docs-web-prop-types.json, checked against packages/core and packages/lab where
+  // they sit beside this package); ours are the contract's, or the component's own type where it restates a prop.
+  const docs = await docsWithContracts();
+  const fromSources = webPropTypesFromSources(Object.fromEntries(docs.map(({doc}) => [doc.name, (doc.props ?? []).map(prop => prop.name)])));
+  if (fromSources) {
+    const snapshot = webPropTypes();
+    const stale = Object.keys(fromSources).filter(name => JSON.stringify(fromSources[name]) !== JSON.stringify(snapshot[name] ?? {}));
+    assert.deepEqual(stale, [], 'scripts/component-docs-web-prop-types.json is stale for these components');
+  }
+  const list = propsWithOtherTypes(docs.map(({file, doc}) => ({file: path.join(PACKAGE_ROOT, file), doc})));
+  assert.deepEqual(propTypeReviewProblems(list), []);
+  // Props a review found, as probes: each is on the list, and an entry for other types, or none, fails.
+  const keys = new Map(list.map(item => [item.key, item]));
+  for (const key of ['Selector.options', 'MultiSelector.options', 'Banner.collapsible', 'Slider.value', 'SideNav.collapsible', 'DropdownMenu.items', 'LinkProvider.component', 'DateRangeInput.onChange', 'TimeInput.onChange', 'Button.width']) assert.ok(keys.has(key), key);
+  const reviewed = reviewedPropTypes();
+  assert.equal(propTypeReviewProblems([keys.get('Slider.value')], {'Slider.value': {...reviewed['Slider.value'], digest: '00000000'}}).length, 1);
+  assert.match(propTypeReviewProblems([keys.get('Slider.value')], {})[0], /no reviewed entry/);
+  // A prop the component's own type restates shows that type, so its words may describe the wider form.
+  const grid = docs.find(({doc}) => doc.name === 'Grid').doc.props.find(prop => prop.name === 'columns');
+  assert.equal(grid.type, 'number | GridColumns');
+  assert.ok(!keys.has('Grid.columns'));
+});
+
+test('a prop\'s words are its whole comment, past an @ inside the words', async () => {
+  // TypeScript's own reading ends a comment at the first @: CodeBlock isDiff once ended "- removed," and syntaxTheme "a
+  // preset from".
+  const docs = await docsWithContracts();
+  const codeBlock = docs.find(({doc}) => doc.name === 'CodeBlock').doc.props;
+  assert.match(codeBlock.find(prop => prop.name === 'isDiff').description, /@@ is a hunk header/);
+  assert.match(codeBlock.find(prop => prop.name === 'syntaxTheme').description, /Defaults to the nearest SyntaxTheme ancestor/);
 });
 
 test("every prop's default is one its React Native type takes", async () => {

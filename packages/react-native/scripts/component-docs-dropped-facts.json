@@ -89,13 +89,6 @@
       "reason": "useClickableContainer is core's hook, not exported here."
     }
   },
-  "CodeBlock": {
-    "Any other language is a value you import on its own": {
-      "fact": "Core imports extra language grammars from its own package.",
-      "webOnly": true,
-      "reason": "The grammars named are imported from core's package; the built-ins this package draws are listed in the words before."
-    }
-  },
   "Collapsible": {
     "For custom collapsible components, use the `useCollapsible`": {
       "fact": "Core offers useCollapsible for custom collapsibles.",

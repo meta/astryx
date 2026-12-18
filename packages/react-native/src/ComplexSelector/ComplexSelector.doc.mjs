@@ -82,13 +82,13 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Custom dialog content. Receives positional value, onChange, close, and state helpers.",
+      description: "Custom dialog content.",
       required: true,
     },
     {
       name: "triggerLabel",
       type: "string",
-      description: "Label/content shown in the closed trigger.",
+      description: "Label shown in the closed trigger.",
     },
     {
       name: "placeholder",

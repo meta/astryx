@@ -43,7 +43,7 @@ export default {
     {
       name: "href",
       type: "string",
-      description: "Link URL; enables the invisible anchor pattern. The destination follows the shared navigation rule described on the Link `href` prop.",
+      description: "Link URL: a press on the row opens it. The destination follows the shared navigation rule described on the Link `href` prop.",
     },
     {
       name: "align",

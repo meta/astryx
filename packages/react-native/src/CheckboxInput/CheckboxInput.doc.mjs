@@ -121,7 +121,7 @@ export default {
     {
       name: "labelIcon",
       type: "IconName",
-      description: "Semantic icon name or custom content displayed before the label text. See `astryx docs icons` for valid semantic names.",
+      description: "Semantic icon name displayed before the label text. See `astryx docs icons` for valid semantic names.",
     },
     {
       name: "status",

@@ -101,13 +101,13 @@ export default {
     {
       name: "value",
       type: "DateRange",
-      description: "Selected date range or null. Import the `DateRange` type from `@astryxdesign/react-native`; it is `{start: string, end: string}`, each a YYYY-MM-DD date. Do NOT redeclare your own DateRange type; use the exported one so TypeScript structurally matches.",
+      description: "Selected date range. Import the `DateRange` type from `@astryxdesign/react-native`; it is `{start: string, end: string}`, each a YYYY-MM-DD date. Do NOT redeclare your own DateRange type; use the exported one so TypeScript structurally matches.",
       required: true,
     },
     {
       name: "onChange",
       type: "(value: DateRange) => void",
-      description: "Callback when the range changes. Called with null on clear.",
+      description: "Callback when the range changes. Clearing calls it with {start: '', end: ''}.",
       required: true,
     },
     {

@@ -40,7 +40,7 @@ export default {
     {
       name: "theme",
       type: "SyntaxThemeDefinition",
-      description: "Syntax highlighting theme: a preset from",
+      description: "Syntax highlighting theme: one of the library’s syntaxThemes presets or a SyntaxThemeDefinition object.",
       required: true,
     },
     {

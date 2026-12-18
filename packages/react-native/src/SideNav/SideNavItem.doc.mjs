@@ -70,7 +70,7 @@ export default {
     {
       name: "collapsible",
       type: "{defaultIsCollapsed?: boolean; isCollapsed?: boolean; onCollapsedChange?: (arg0: boolean) => void}",
-      description: "Enables collapse behavior for items with children. Pass true for uncontrolled (starts expanded), or an object for controlled mode.",
+      description: "Enables collapse behavior for items with children. Pass an object: defaultIsCollapsed for uncontrolled, isCollapsed + onCollapsedChange for controlled.",
       default: "false",
     },
     {

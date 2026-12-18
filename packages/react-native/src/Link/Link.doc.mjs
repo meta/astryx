@@ -20,7 +20,7 @@ export default {
     "textlink",
   ],
   usage: {
-    description: "A styled anchor for inline and standalone text navigation. Supports external links, underline variants, tooltips, and custom link components for router integration. Use it for navigating between pages or to external URLs.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- icon is leading only: core's anatomy also has a trailing icon (an arrow after the words), not offered yet\n- A Link does not flow inside a paragraph: React Native lays out inline runs only within one Text and library Text takes words only, so a link is its own box (display=\"inline\" shrink-wraps it, \"block\" takes the line).",
+    description: "A styled link for inline and standalone text navigation. Supports external links, underline variants, tooltips, and custom link components for router integration. Use it for navigating between pages or to external URLs.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- icon is leading only: core's anatomy also has a trailing icon (an arrow after the words), not offered yet\n- A Link does not flow inside a paragraph: React Native lays out inline runs only within one Text and library Text takes words only, so a link is its own box (display=\"inline\" shrink-wraps it, \"block\" takes the line).",
     bestPractices: [
       {
         guidance: true,

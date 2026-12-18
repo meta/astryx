@@ -31,7 +31,7 @@ export default {
     {
       name: "source",
       type: "CitationSource",
-      description: "The citation source object containing title, url, an optional image src, and an optional icon node. The url follows the shared navigation rule described on the Link `href` prop; rejected destinations leave the citation visible without navigation. Image src uses separate resource handling.",
+      description: "The citation source object containing title, url and an optional image src. The url follows the shared navigation rule described on the Link `href` prop; rejected destinations leave the citation visible without navigation. Image src uses separate resource handling.",
       required: true,
     },
     {

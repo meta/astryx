@@ -39,7 +39,7 @@ export default {
     {
       name: "value",
       type: "ReadonlyArray<string>",
-      description: "Currently selected value(s). Type depends on selection mode.",
+      description: "Currently selected values: an array, with at most one value in single mode.",
       required: true,
     },
     {

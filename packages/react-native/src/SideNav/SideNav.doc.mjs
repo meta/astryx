@@ -85,7 +85,7 @@ export default {
     {
       name: "collapsible",
       type: "{defaultIsCollapsed?: boolean; isCollapsed?: boolean; onCollapsedChange?: (arg0: boolean) => void; hasButton?: boolean; buttonLabel?: string}",
-      description: "Enables collapse behavior. true for uncontrolled with default toggle button, or an object for controlled mode and advanced config (defaultIsCollapsed, isCollapsed + onCollapsedChange, hasButton, buttonLabel). A controlled config can also be passed to a SideNavCollapseButton rendered outside this SideNav, so both share one state.",
+      description: "Enables collapse behavior: an object with defaultIsCollapsed (uncontrolled) or isCollapsed + onCollapsedChange (controlled), plus hasButton and buttonLabel for the toggle button. A controlled config can also be passed to a SideNavCollapseButton rendered outside this SideNav, so both share one state.",
       default: "false",
     },
   ],

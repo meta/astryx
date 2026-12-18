@@ -24,7 +24,7 @@ export default {
     {
       name: "component",
       type: "(href: string) => void",
-      description: "The component that opens every Astryx link in the subtree (an app's router link, say). It receives each accepted `href` under the shared navigation rule described on the Link `href` prop. If the `href` is rejected, Astryx renders inert content without calling this component.",
+      description: "Called with each accepted `href` in the subtree to open it (an app's router navigation, say). Each `href` follows the shared navigation rule described on the Link `href` prop. A rejected `href` renders inert content without calling it.",
       required: true,
     },
     {

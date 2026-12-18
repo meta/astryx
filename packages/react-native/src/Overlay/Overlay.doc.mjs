@@ -62,7 +62,7 @@ export default {
     {
       name: "scrim",
       type: "'dark' | 'light' | 'none'",
-      description: "Scrim background mode. Set to false to render overlay content without a scrim background. Native values: `dark` is the web's `\"dark\"`, `light` is the web's `\"light\"`, `none` is the web's `\"false\"`.",
+      description: "Scrim background mode. Set to 'none' to render overlay content without a scrim background. Native values: `dark` is the web's `\"dark\"`, `light` is the web's `\"light\"`, `none` is the web's `\"false\"`.",
       default: "'dark'",
     },
     {
