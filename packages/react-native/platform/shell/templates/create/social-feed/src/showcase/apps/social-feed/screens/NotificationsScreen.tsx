@@ -21,6 +21,7 @@ import {
   Text,
   Token,
   TokenGroup,
+  useAstryx,
 } from '@astryxdesign/react-native';
 import type {IconName} from '@astryxdesign/react-native';
 import {formatMessage} from '@astryxdesign/react-native/i18n';
@@ -142,7 +143,27 @@ function NotificationsHeader(): React.JSX.Element | null {
   );
 }
 
+/** The avatar sizes a row can take, smallest first: the default, then the next listed Avatar sizes. */
+const ROW_AVATAR_SIZES = [48, 60, 64, 72, 96, 128] as const;
+
+/**
+ * The row's avatar size. The corner badge grows with the text size (one supporting line plus its ring) and the avatar
+ * does not, so at a large text size the avatar grows by the same factor. The badge then covers the same share of the
+ * avatar as at the default size.
+ */
+function useRowAvatarSize(): (typeof ROW_AVATAR_SIZES)[number] {
+  const a = useAstryx();
+  const ring = a.tokens.size.borderWidth * 4;
+  const growth =
+    (a.scaled(a.tokens.space.s4) + ring) / (a.tokens.space.s4 + ring);
+  return (
+    ROW_AVATAR_SIZES.find(size => size >= ROW_AVATAR_SIZES[0] * growth) ??
+    ROW_AVATAR_SIZES[ROW_AVATAR_SIZES.length - 1]
+  );
+}
+
 function NotificationRow({item}: {item: Notification}): React.JSX.Element {
+  const avatarSize = useRowAvatarSize();
   const nav = useSocialNav();
   const notify = useNotify();
   const {state, dispatch, findPost} = useSocialStore();
@@ -174,7 +195,7 @@ function NotificationRow({item}: {item: Notification}): React.JSX.Element {
           glyph={badge.glyph}
           variant={badge.variant}
           placement="bottom-end">
-          <Avatar name={who.name} size={48} tooltip={false} />
+          <Avatar name={who.name} size={avatarSize} tooltip={false} />
         </Badge>
       }
       endContent={
