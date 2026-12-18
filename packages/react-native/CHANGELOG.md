@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **The tab bottom accessory grows to fit larger text, and the system accessory says when content does not fit.**
+  On drawn tabs and in `BottomAccessory`, the accessory's surface (iOS's glass capsule, Android's card) is now at least
+  its usual height (48 pt above the bar, 44 pt beside a minimized bar, 56 dp on Android) instead of exactly that height.
+  Content that needs more room, such as a status bar at the largest text sizes, makes the surface taller, and the tab
+  bar and the screens' bottom insets make room for it, so its words are no longer cut off. A taller iOS capsule keeps
+  the usual capsule's corner radius. At the default text size nothing changes. iOS's system tab accessory
+  (`render="system"`) keeps the height iOS gives it (48 pt at every text size; Android's system host gives 48 dp), so
+  `useDockedBar` takes a new `onOverflowChange(isOverflowing)` option: it is called with `true` when the bar's content
+  is taller than that accessory and with `false` once it fits again, so an app can show the content another way. No
+  app change is needed.
+
+- **Android: the tab bottom accessory's card sits 16 dp from the screen edges.** On drawn tabs the card above the tab
+  bar now keeps Material 3's 16 dp compact-window margin from each side of the screen, the same edge as the bar's
+  floating action button and iOS's accessory, instead of 12 dp. It is 8 dp narrower. No app change is needed.
+
 - **A docked bar on drawn tabs fills its accessory surface.** On drawn tabs (iOS's glass capsule and Android's card),
   the bar a tab gets from `useDockedBar` now takes the accessory surface's full width. Before, the surface sized the
   bar to its content, so anything in it laid out with `flex: 1` (a title over a progress line, say) got no width at

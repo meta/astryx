@@ -31,7 +31,6 @@ import {ScreenInsetsProvider} from '../core/insets';
 import {FootBarReportContext} from '../../TabBar/internal/footBarReport';
 import {BottomAccessoryClaimContext} from '../../TabBar/internal/bottomAccessoryClaim';
 import {useAstryx} from '../../theme/useAstryx';
-import {isIOS} from '../../platform/constants';
 import {DrawnTabAccessory} from './DrawnTabAccessory';
 import {screenContentLaidOut} from '../core/performance';
 import {LAUNCH_CONTENT_NATIVE_ID} from '../../../platform/src/performance/launchHold';
@@ -183,7 +182,6 @@ export function TabsView({
     () => (covered > 0 ? {bottom: covered} : undefined),
     [covered],
   );
-  const ios = isIOS();
   const accessoryPosition = useMemo(
     () => ({bottom: showBar ? measured : 0}),
     [showBar, measured],
@@ -232,15 +230,11 @@ export function TabsView({
             style={[
               styles.bar,
               accessoryPosition,
-              ios
-                ? {
-                    paddingHorizontal: a.tokens.space.s4,
-                    paddingBottom: a.tokens.space.s2,
-                  }
-                : {
-                    paddingHorizontal: a.tokens.space.s3,
-                    paddingBottom: a.tokens.space.s2,
-                  },
+              // 16 pt / dp from the edges on both platforms (Android: Material 3's compact-window margin).
+              {
+                paddingHorizontal: a.tokens.space.s4,
+                paddingBottom: a.tokens.space.s2,
+              },
             ]}
             onLayout={event =>
               setAccessoryHeight(event.nativeEvent.layout.height)

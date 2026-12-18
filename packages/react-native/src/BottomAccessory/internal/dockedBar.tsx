@@ -10,6 +10,9 @@
  * @position above the tab bar: the navigation tier places it (`useDockedBar` in
  *   @astryxdesign/react-native/navigation hands it to the native tab bar's iOS 26 `bottomAccessory`, or positions the
  *   floating bar over the safe area and the measured tab bar elsewhere and feeds its height to ScreenScroll and toasts)
+ * Fit: the system tab accessory has the height the platform gives it, and taller content is clipped there. With
+ *   `onOverflowChange` the bar compares its own laid-out height with that slot and reports a change (the drawn surfaces
+ *   grow to their content, so there it never reports).
  * RN/system control: iOS 26 `UITabAccessory` through the router's native tabs where available (the navigation
  *   tier); otherwise none exists, so plain Views. Android has no system counterpart (Material 3's pattern is drawn).
  * Composition: not pressable itself; its children are (each through the press controller). The region is one toolbar
@@ -26,6 +29,7 @@ import {
 } from '../../platform/capabilities/MaterialSurface';
 import {useAstryx} from '../../theme/useAstryx';
 import type {DockedBarCoreProps} from '../../DockedBar/internal/props';
+import {SystemAccessorySlotContext} from './systemSlot';
 import {useDockedBarStyles} from '../../DockedBar/DockedBar.styles';
 import {
   COMPACT_LABEL,
@@ -33,6 +37,18 @@ import {
 } from '../../Button/internal/labelLayout';
 
 export type DockedBarProps = DockedBarCoreProps & RNBaseProps;
+
+/** The router's docked bar: DockedBar's props and the system accessory's fit report (`useDockedBar`). */
+export type DockedBarViewProps = DockedBarProps & {
+  /**
+   * Inside the system tab accessory: called with `true` when the bar's content is taller than the slot the platform
+   * gives it (it is clipped), and with `false` once it fits again. Silent while it fits, mount included.
+   */
+  onOverflowChange?: ((isOverflowing: boolean) => void) | undefined;
+};
+
+/** Taller than the slot by more than this counts as overflowing (sub-point layout rounding does not). */
+const OVERFLOW_TOLERANCE = 0.5;
 
 /**
  * True inside the drawn tabs' accessory slot. The slot is a row. A `regular` or `inline` bar there fills the slot's
@@ -47,8 +63,9 @@ export function DockedBarView({
   label,
   placement = 'floating',
   onHeightChange,
+  onOverflowChange,
   ...base
-}: DockedBarProps): React.JSX.Element {
+}: DockedBarViewProps): React.JSX.Element {
   const s = useDockedBarStyles();
   const a = useAstryx();
   const paint = useSurfaceMaterial();
@@ -59,10 +76,22 @@ export function DockedBarView({
   const isMaterial = isFloating && Platform.select({ios: true, default: false});
   const latest = React.useRef(onHeightChange);
   latest.current = onHeightChange;
+  const reportsFit = onOverflowChange !== undefined;
+  const [height, setHeight] = React.useState<number | null>(null);
   const onLayout = React.useCallback(
-    (event: LayoutChangeEvent) =>
-      latest.current?.(event.nativeEvent.layout.height),
-    [],
+    (event: LayoutChangeEvent) => {
+      const next = event.nativeEvent.layout.height;
+      latest.current?.(next);
+      if (reportsFit) {
+        setHeight(previous => (previous === next ? previous : next));
+      }
+    },
+    [reportsFit],
+  );
+  useOverflowReport(
+    React.useContext(SystemAccessorySlotContext),
+    isFloating ? null : height,
+    onOverflowChange,
   );
   return (
     <View
@@ -92,3 +121,24 @@ export function DockedBarView({
 }
 
 DockedBarView.astryxPart = 'DockedBar';
+
+/** Reports a change in whether the bar's height fits the system slot's; silent until the first overflow. */
+function useOverflowReport(
+  slotHeight: number | null,
+  barHeight: number | null,
+  onOverflowChange: ((isOverflowing: boolean) => void) | undefined,
+): void {
+  const reported = React.useRef(false);
+  const latest = React.useRef(onOverflowChange);
+  latest.current = onOverflowChange;
+  const isOverflowing =
+    slotHeight !== null &&
+    barHeight !== null &&
+    barHeight > slotHeight + OVERFLOW_TOLERANCE;
+  React.useEffect(() => {
+    if (isOverflowing !== reported.current) {
+      reported.current = isOverflowing;
+      latest.current?.(isOverflowing);
+    }
+  }, [isOverflowing]);
+}

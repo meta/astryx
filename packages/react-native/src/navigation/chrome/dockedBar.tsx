@@ -4,11 +4,14 @@
  * packages/react-native-navigation's AstryxDockedBarBand / useAstryxDockedBar, which stay until the apps migrate).
  * - `useDockedBar({label, render})` returns tab options: the bar as the tabs' `bottomAccessory`. The system tab bar
  *   hosts it as iOS 26's `UITabAccessory` (a docked view below 26 and on Android); drawn tabs place it above their bar.
- *   Either way its height reaches every tab screen's `useScreenInsets().bottom`.
+ *   Either way its height reaches every tab screen's `useScreenInsets().bottom`. Drawn tabs grow the accessory surface
+ *   to the bar's height; the system accessory has the height the platform gives it (iOS 26: 48 pt expanded at every
+ *   text size), so taller content is clipped there and `onOverflowChange` reports it, for the app to show it another
+ *   way.
  * - `DockedBarBand`: the library's `DockedBar` placed over a screen's bottom edge by hand (above whatever the screen's
  *   insets already clear), reporting its height into that screen.
  */
-import React, {useCallback, useMemo, useState} from 'react';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {DockedBarView} from '../../BottomAccessory/internal/dockedBar';
 import {isIOS} from '../../platform/constants';
@@ -25,6 +28,13 @@ export type DockedBarOptions = {
   render: (placement: DockedBarPlacement) => React.ReactNode;
   /** Takes the bar away. */
   isHidden?: boolean;
+  /**
+   * Called with `true` when the bar's content is taller than the system tab accessory the platform gives it (so it is
+   * clipped: large text sizes), and with `false` once it fits again; silent while it fits, mount included. Under drawn
+   * tabs the accessory grows to the bar, so it never reports. The name and the report-on-change rule are web core
+   * OverflowList's; the argument is a flag because the bar is one region, not a list of items.
+   */
+  onOverflowChange?: (isOverflowing: boolean) => void;
   testID?: string;
 };
 
@@ -33,8 +43,17 @@ export function useDockedBar({
   label,
   render,
   isHidden = false,
+  onOverflowChange,
   testID,
 }: DockedBarOptions): {tabOptions: Pick<TabsOptions, 'bottomAccessory'>} {
+  // The latest callback, read when the report fires: the tab options keep their identity as the app re-renders.
+  const latestOverflow = useRef(onOverflowChange);
+  latestOverflow.current = onOverflowChange;
+  const reportsFit = onOverflowChange !== undefined;
+  const reportOverflow = useCallback(
+    (isOverflowing: boolean) => latestOverflow.current?.(isOverflowing),
+    [],
+  );
   const bottomAccessory = useCallback(
     ({placement}: {placement: 'expanded' | 'inline'}) => {
       const mapped: DockedBarPlacement =
@@ -43,12 +62,13 @@ export function useDockedBar({
         <DockedBarView
           label={label}
           placement={mapped}
+          {...(reportsFit ? {onOverflowChange: reportOverflow} : null)}
           {...(testID !== undefined ? {id: `${testID}-${mapped}`} : null)}>
           {render(mapped)}
         </DockedBarView>
       );
     },
-    [label, render, testID],
+    [label, render, testID, reportsFit, reportOverflow],
   );
   return useMemo(
     () => ({tabOptions: isHidden ? {} : {bottomAccessory}}),

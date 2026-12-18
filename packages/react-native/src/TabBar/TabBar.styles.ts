@@ -287,8 +287,9 @@ export const useTabBarStyles = createStyles(a => {
     accessoryAboveFlush: {paddingHorizontal: 0} satisfies ViewStyle,
     /** Minimized: beside the pill, taking the free room. */
     accessoryInline: {flex: 1} satisfies ViewStyle,
+    /** Android: the bottom accessory's card above the bar, at Material 3's compact-window margin (16 dp) from the edges. */
     m3AccessoryAbove: {
-      marginHorizontal: space.s3,
+      marginHorizontal: space.s4,
       marginBottom: space.s2,
     } satisfies ViewStyle,
     /**
