@@ -195,16 +195,17 @@ describe('pageTimesOnControls', () => {
     }
   });
 
-  it('dates a frame drawn before a capture gap and presented after it between its neighbours, not a cycle off', () => {
-    // The cast stops for 1.5 s. Its first frame after that was drawn 17 ms
-    // after the last frame before it, and carries the stamp of its
-    // presentation, 1.5 s late. Fresh frames follow.
+  it('dates frames drawn before a capture gap and presented after it between their neighbours, not a cycle off', () => {
+    // The cast stops for 1.5 s. Its first two frames after that were drawn
+    // just after the last frame before it, and carry the stamps of their
+    // presentation, 1.5 s late and 2 ms apart. Fresh frames follow.
     const start = 5000;
     const box = (x: number) => ({x, y: 0, width: 12, height: 12});
     const shots = [
       ...frameTimes(600, 1040).map(ms => ({at: ms, stamp: ms})),
       {at: 1050, stamp: 2550},
-      ...frameTimes(2560, 2800).map(ms => ({at: ms, stamp: ms})),
+      {at: 1050 + FRAME, stamp: 2552},
+      ...frameTimes(2565, 2800).map(ms => ({at: ms, stamp: ms})),
     ];
     const first = shots.map(({at, stamp}) => ({
       t: start + stamp,
@@ -220,10 +221,15 @@ describe('pageTimesOnControls', () => {
       ahead,
       controlStarts: [start, start - 200],
     });
-    const late = times.get(start + 2550);
-    expect(late == null || Math.abs(late - (start + 1050)) < 1e-6).toBe(true);
+    for (const [stamp, at] of [
+      [2550, 1050],
+      [2552, 1050 + FRAME],
+    ]) {
+      const late = times.get(start + stamp);
+      expect(late == null || Math.abs(late - (start + at)) < 1e-6).toBe(true);
+    }
     for (const {at, stamp} of shots) {
-      if (stamp !== 2550) {
+      if (stamp !== 2550 && stamp !== 2552) {
         expect(times.get(start + stamp) ?? start + at).toBeCloseTo(
           start + at,
           6,

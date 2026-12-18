@@ -672,14 +672,16 @@ function phaseOnLeg(
 }
 
 /**
- * Dates the first frame after each capture gap of half a cycle or more from
- * its neighbours, not from its stamp. That frame can be one drawn before the
- * gap and presented after it, as after a stall of the whole page. Its stamp is
- * then late by the gap, and the stamp picks the wrong cycle. The cast delivers
- * frames in the order they were drawn, so the frame's time lies between the
- * times of the frames on each side. The one cycle that puts it there dates
- * it. When more than one cycle does, the frame gets no time. A frame with no
- * dated frame after it keeps its stamp's cycle.
+ * Dates the frames presented right after each capture gap of half a cycle or
+ * more from their neighbours, not from their stamps. After a stall of the
+ * whole page, the cast can present at once frames drawn before or during the
+ * gap: they come within half a display interval of each other. Their stamps
+ * are late by the gap, and a stamp 400 ms late picks the wrong cycle. The cast
+ * delivers frames in the order they were drawn, so each such frame's time lies
+ * between the time before it and the time of the first frame after the burst.
+ * The one cycle that puts it there dates it. When more than one cycle does,
+ * the frame gets no time. A burst with no dated frame after it keeps its
+ * stamps' cycles.
  */
 function placeAfterCaptureGaps(
   times: Map<number, number>,
@@ -687,42 +689,44 @@ function placeAfterCaptureGaps(
 ): void {
   const cycle = 2 * CONTROL_LEG_MS;
   const order = [...new Set(stamps)].sort((a, b) => a - b);
-  const timeBefore = (index: number) => {
-    for (let i = index - 1; i >= 0; i--) {
-      const time = times.get(order[i]);
-      if (time != null) {
-        return time;
-      }
-    }
-    return null;
-  };
-  const timeAfter = (index: number) => {
-    for (let i = index + 1; i < order.length; i++) {
-      const time = times.get(order[i]);
-      if (time != null) {
-        return time;
-      }
-    }
-    return null;
-  };
-  for (let i = 1; i < order.length; i++) {
-    const time = times.get(order[i]);
-    if (time == null || order[i] - order[i - 1] < cycle / 2) {
+  let i = 1;
+  while (i < order.length) {
+    if (order[i] - order[i - 1] < cycle / 2) {
+      i += 1;
       continue;
     }
-    const before = timeBefore(i);
-    const after = timeAfter(i);
-    if (before == null || after == null) {
-      continue;
+    let end = i + 1;
+    while (
+      end < order.length &&
+      order[end] - order[end - 1] < DISPLAY_FRAME_MS / 2
+    ) {
+      end += 1;
     }
-    const fits = [-3, -2, -1, 0, 1, 2, 3]
-      .map(k => time + k * cycle)
-      .filter(at => at > before && at < after);
-    if (fits.length === 1) {
-      times.set(order[i], fits[0]);
-    } else {
-      times.delete(order[i]);
+    const after = order.slice(end).find(stamp => times.has(stamp));
+    let before: number | undefined;
+    for (let j = i - 1; j >= 0 && before == null; j--) {
+      before = times.get(order[j]);
     }
+    if (after != null && before != null) {
+      const next = times.get(after) as number;
+      for (let j = i; j < end; j++) {
+        const time = times.get(order[j]);
+        if (time == null) {
+          continue;
+        }
+        const floor = before;
+        const fits = [-3, -2, -1, 0, 1, 2, 3]
+          .map(k => time + k * cycle)
+          .filter(at => at > floor && at < next);
+        if (fits.length === 1) {
+          times.set(order[j], fits[0]);
+          before = fits[0];
+        } else {
+          times.delete(order[j]);
+        }
+      }
+    }
+    i = end;
   }
 }
 
