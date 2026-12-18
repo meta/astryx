@@ -8,7 +8,9 @@
  * @output onClick, onMouseUp and onPointerDown handlers for the container
  *   (and, from the internal proxy, onPointerDownCapture);
  *   INTERACTIVE_SELECTORS list; hasInteractiveAncestor, pressBelongsToControl
- *   and the shared innermostInteractive walk; the internal useClickableContainerProxy, the
+ *   and the shared innermostInteractive walk; the internal focusOwnerOf and
+ *   holdsFocusTaker, which say whether a control takes keyboard focus for
+ *   some content; the internal useClickableContainerProxy, the
  *   handlers without the marker, and delegatePressToRow, which gives a press
  *   on a delegated control to its row
  * @position Core hook for clickable containers with nested interactive
@@ -42,10 +44,19 @@ import {isSafeUrl} from '../utils/safeUrl';
 import {cancelPress} from '../utils/pressFeedback';
 import {subscribeInput} from '../utils/inputStream';
 import {
+  delegatedControlOf,
   pressDelegateRow,
   setPressDelegate,
 } from '../privateAttributes/pressDelegate.stylex';
 import {isElement, isHTMLElement} from '../utils/nodeType';
+import {
+  FOCUSABLE_SELECTOR,
+  isTabStop,
+  isVisiblyFocusable,
+} from './focusableSelector';
+import {containsAlongFlatTree, parentAcrossShadow} from '../utils/flatTree';
+import {markedFocusOwner} from '../privateAttributes/focusOwner.stylex';
+import {isLayerRoot} from '../privateAttributes/layerRoot.stylex';
 
 /**
  * The attribute this hook sets on the container it makes clickable. A click
@@ -101,6 +112,121 @@ export function matchesInteractiveSelectors(element: Element): boolean {
     element.matches(INTERACTIVE_SELECTORS) &&
     !element.matches(NON_INTERACTIVE_SELECTORS)
   );
+}
+
+// Widget items that take focus for their content but leave its clicks alone,
+// and the widgets they take focus in.
+const FOCUS_ONLY_ROLES = '[role="treeitem"], [role="gridcell"], [role="row"]';
+const FOCUS_WIDGETS = '[role="grid"], [role="treegrid"], [role="tree"]';
+
+/**
+ * Whether `element` takes keyboard focus for its own content: a control or
+ * widget item from INTERACTIVE_SELECTORS (read-only ones included), or a
+ * tree item, grid row or grid cell inside its tree or grid. An anchor
+ * without an address and a container that is only marked pressable do not.
+ */
+function takesFocus(element: Element): boolean {
+  if (element.matches(FOCUS_ONLY_ROLES)) {
+    for (
+      let node = parentAcrossShadow(element);
+      node != null;
+      node = parentAcrossShadow(node)
+    ) {
+      if (isElement(node) && node.matches(FOCUS_WIDGETS)) {
+        return true;
+      }
+    }
+    return false;
+  }
+  return (
+    element.matches(INTERACTIVE_SELECTORS) &&
+    !element.matches('a:not([href])') &&
+    !element.matches(`[${PRESSABLE_CONTAINER_ATTRIBUTE}]`)
+  );
+}
+
+/**
+ * The control that takes keyboard focus for `content`, or null when nothing
+ * does. Content here is not a separate keyboard stop: a second stop with no
+ * name of its own would confuse a keyboard user. Read from the innermost
+ * ancestor out:
+ * - a control or widget item around the content (a link, a button, a menu
+ *   item, an option, a grid row or cell);
+ * - a wrapper's primary control beside it (a ClickableCard's covering link,
+ *   an Item's action button, a SelectableCard's checkbox);
+ * - the control a pressable container delegates to, such as the checkbox of
+ *   a CheckboxListItem. A pressable container that delegates to none, such
+ *   as an Overlay, takes no focus.
+ * A focusable region that is not a control, such as a scroll container,
+ * leaves its content its own stops. The walk stops at a layer root: a layer
+ * opened from a card starts again.
+ */
+export function focusOwnerOf(content: Element): Element | null {
+  for (
+    let node = parentAcrossShadow(content);
+    node != null && node !== content.ownerDocument.body;
+    node = parentAcrossShadow(node)
+  ) {
+    if (!isElement(node)) {
+      continue;
+    }
+    const current = node;
+    if (isLayerRoot(current)) {
+      return null;
+    }
+    if (takesFocus(current)) {
+      return current;
+    }
+    const marked = markedFocusOwner(current);
+    if (marked != null && !containsAlongFlatTree(marked, content)) {
+      return marked;
+    }
+    if (current.matches(`[${PRESSABLE_CONTAINER_ATTRIBUTE}]`)) {
+      const control = delegatedControlOf(current);
+      if (control != null && !containsAlongFlatTree(control, content)) {
+        return control;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Whether a keyboard user can reach `control` with Tab, judged as Core's focus
+ * trap judges it (`hooks/focusableSelector`).
+ */
+function isTabReachable(control: Element): boolean {
+  return (
+    isHTMLElement(control) &&
+    control.matches(FOCUSABLE_SELECTOR) &&
+    isTabStop(control) &&
+    isVisiblyFocusable(control)
+  );
+}
+
+/**
+ * Whether `content` holds a control that takes focus and that a keyboard
+ * user can reach, such as a link, also inside an open shadow root below it.
+ * A disabled or hidden control is not such a path, so the content keeps its
+ * own stop.
+ */
+export function holdsFocusTaker(content: Element): boolean {
+  const scopes: ParentNode[] = [content];
+  for (let scope = scopes.pop(); scope != null; scope = scopes.pop()) {
+    for (const control of scope.querySelectorAll(
+      `${INTERACTIVE_SELECTORS}, ${FOCUS_ONLY_ROLES}`,
+    )) {
+      if (takesFocus(control) && isTabReachable(control)) {
+        return true;
+      }
+    }
+    for (const element of scope.querySelectorAll('*')) {
+      if (element.shadowRoot != null) {
+        scopes.push(element.shadowRoot);
+      }
+    }
+  }
+  return false;
 }
 
 /**
