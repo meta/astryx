@@ -12,6 +12,20 @@ import {sameWord} from './_words.mjs';
 export const SEARCH_DOMAINS = ['component', 'hook', 'doc', 'template', 'theme'];
 
 /**
+ * The command that lists each `--type` domain, bare (the caller adds its own
+ * CLI invocation): where a search or build that matched nothing in that
+ * domain points the reader to browse.
+ * @type {Record<import('./search.type.mjs').SearchDomain, string>}
+ */
+export const LISTING_COMMANDS = {
+  component: 'component --list',
+  hook: 'hook --list',
+  template: 'template',
+  doc: 'docs',
+  theme: 'theme list',
+};
+
+/**
  * The domains a search reads without @astryxdesign/core. An open search outside
  * an app covers these alone.
  */

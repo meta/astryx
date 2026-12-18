@@ -41,7 +41,10 @@ import {
 import {cliError} from '../lib/cli-error.mjs';
 import {markNotReady} from '../lib/not-ready.mjs';
 import {defineCommand} from '../lib/define-command.mjs';
-import {search as searchApi} from '../../../api/search/search.mjs';
+import {
+  search as searchApi,
+  LISTING_COMMANDS,
+} from '../../../api/search/search.mjs';
 import {Project} from '../../../foundation/config/project.mjs';
 import {firstSentence} from '../../../foundation/text/string-utils.mjs';
 import {warnOnIntegrationIssues} from '../../../foundation/integrations/integration-warnings.mjs';
@@ -277,13 +280,7 @@ async function discoverAnswers(query, type) {
  */
 function browseCommand(type, partial) {
   if (!type) return partial ? 'docs' : 'component --list';
-  return {
-    component: 'component --list',
-    hook: 'hook --list',
-    template: 'template',
-    doc: 'docs',
-    theme: 'theme list',
-  }[type];
+  return LISTING_COMMANDS[type];
 }
 
 /**
