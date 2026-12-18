@@ -477,7 +477,7 @@ test("no doc calls a prop of its component, or a package export, web-only or not
 test("every prop whose React Native type differs from the web's has a reviewed entry for its current types", async () => {
   // The closed list (component-docs-contract.mjs propsWithOtherTypes): the web prop types are core's or lab's as the TS
   // checker reads them (scripts/component-docs-web-prop-types.json, checked against packages/core and packages/lab where
-  // they sit beside this package); ours are the contract's, or the component's own type where it restates a prop.
+  // they sit beside this package); ours are the contract's.
   const docs = await docsWithContracts();
   const fromSources = webPropTypesFromSources(Object.fromEntries(docs.map(({doc}) => [doc.name, (doc.props ?? []).map(prop => prop.name)])));
   if (fromSources) {
@@ -489,14 +489,10 @@ test("every prop whose React Native type differs from the web's has a reviewed e
   assert.deepEqual(propTypeReviewProblems(list), []);
   // Props a review found, as probes: each is on the list, and an entry for other types, or none, fails.
   const keys = new Map(list.map(item => [item.key, item]));
-  for (const key of ['Selector.options', 'MultiSelector.options', 'Banner.collapsible', 'Slider.value', 'SideNav.collapsible', 'DropdownMenu.items', 'LinkProvider.component', 'DateRangeInput.onChange', 'TimeInput.onChange', 'Button.width']) assert.ok(keys.has(key), key);
+  for (const key of ['Selector.options', 'MultiSelector.options', 'Banner.collapsible', 'Slider.value', 'SideNav.collapsible', 'DropdownMenu.items', 'LinkProvider.component', 'DateRangeInput.onChange', 'TimeInput.onChange', 'Button.width', 'Grid.columns', 'AppShell.mobileNav', 'PowerSearch.onChange', 'OverflowList.overflowRenderer', 'InternationalizationProvider.overrides']) assert.ok(keys.has(key), key);
   const reviewed = reviewedPropTypes();
   assert.equal(propTypeReviewProblems([keys.get('Slider.value')], {'Slider.value': {...reviewed['Slider.value'], digest: '00000000'}}).length, 1);
   assert.match(propTypeReviewProblems([keys.get('Slider.value')], {})[0], /no reviewed entry/);
-  // A prop the component's own type restates shows that type, so its words may describe the wider form.
-  const grid = docs.find(({doc}) => doc.name === 'Grid').doc.props.find(prop => prop.name === 'columns');
-  assert.equal(grid.type, 'number | GridColumns');
-  assert.ok(!keys.has('Grid.columns'));
 });
 
 test('a prop\'s words are its whole comment, past an @ inside the words', async () => {

@@ -48,7 +48,7 @@ export default {
     },
     {
       name: "resizable",
-      type: "ResizableProps | UseResizableResult",
+      type: "ResizableProps",
       description: "The output of useResizable(), or its props. When provided, the hook drives the panel width and a ResizeHandle should be placed adjacent to the panel. Carries the region's axis ('horizontal' | 'vertical'), which must match the adjacent ResizeHandle's direction. With the hook's own value, the panel slides closed and open from the edge facing its ResizeHandle; a hand-built object does not slide. Either way, focus inside the panel moves to its ResizeHandle as it collapses, and the panel is inert while collapsed.",
     },
   ],

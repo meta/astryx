@@ -48,7 +48,7 @@ export default {
     {
       name: "hasDivider",
       type: "boolean",
-      description: "Adds a border at the bottom edge. Defaults to the parent Layout's defaultHasDividers.",
+      description: "Adds a border at the bottom edge. Omitted, the divider is drawn (the parent Layout's defaultHasDividers is not read).",
     },
   ],
   examples: [

@@ -179,18 +179,6 @@
       "reason": "getPageHref is web-only here; pages change through onChange."
     }
   },
-  "PowerSearch": {
-    "A date_absolute with isDateOnly: false": {
-      "fact": "Core's date_absolute values with isDateOnly false keep a time in the zone.",
-      "webOnly": true,
-      "reason": "isDateOnly belongs to core's filter value shape."
-    },
-    "Date values are written in the InternationalizationProvider calendar": {
-      "fact": "Core's dates follow the InternationalizationProvider calendar.",
-      "webOnly": true,
-      "reason": "The provider's calendar prop is web-only here: dates format in the Gregorian calendar."
-    }
-  },
   "RadioListItem": {
     "use aria-label only when that text is absent": {
       "fact": "Core's aria-label override for a rich label.",

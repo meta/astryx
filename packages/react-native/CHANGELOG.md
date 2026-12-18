@@ -103,9 +103,9 @@
   `scripts/component-docs-dropped.json`, with the fact it carried, reviewed by hand (restated in the doc, or web-only
   with a reason), and the web names it used are listed under the doc's differences as not offered. A test checks that
   each such component has a doc, that each doc's import is an entry that exports the component, that each doc's props
-  and defaults match the component's contract (or its source, or the component's own props type where that type
-  restates a prop) in React Native terms, that every documented prop whose React Native type differs in any way from the
-  web component's prop (both read by the TypeScript checker; the web's from `scripts/component-docs-web-prop-types.json`,
+  and defaults match the component's contract (or its source) in React Native terms, that every documented prop whose React Native type differs in any way from the
+  web component's prop (both read by the TypeScript checker all the way down, including function return types and every
+  object key; the web's from `scripts/component-docs-web-prop-types.json`,
   itself checked against `@astryxdesign/core` and `@astryxdesign/lab` in this repository) has a hand-reviewed entry in
   `scripts/component-docs-prop-types-reviewed.json` for its current types, saying its words fit the React Native type or
   how they were rewritten, that no prop's default is a value its type rejects, that no "not offered" or "is web-only" name

@@ -61,7 +61,7 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "The trigger. Text children, a string or number or text written around an expression such as `Edited {when}`, are wrapped in a focusable inline span; holes such as `false` and `null` are ignored. With element children, HoverCard wires the first element, so that element does not need to accept a ref.",
+      description: "The trigger. Only a lone string or number child is wrapped in a focusable text trigger. With element children, HoverCard wires the first element, so that element does not need to accept a ref.",
     },
     {
       name: "content",

@@ -65,18 +65,18 @@ export default {
     {
       name: "items",
       type: "ReadonlyArray<OutlineItem>",
-      description: "Ordered heading items. Each item has id, label, and level (1-6). The id should match the target heading’s id.",
+      description: "Ordered heading items. Each item has id, label, and level (1-6). The id names a heading in the app's own content: the Outline reports it and the app scrolls.",
       required: true,
     },
     {
       name: "activeId",
       type: "string",
-      description: "Currently active heading id. Providing this prop makes active state controlled and disables built-in scroll-spy.",
+      description: "Currently active heading id. Providing this prop makes the active state controlled (there is no built-in scroll-spy here).",
     },
     {
       name: "onActiveIdChange",
       type: "(id: string) => void",
-      description: "Called when the active item changes from built-in scroll-spy or from an outline link press.",
+      description: "Called when a press on an item changes the active item.",
     },
     {
       name: "label",
@@ -93,23 +93,23 @@ export default {
     {
       name: "onNavigateStart",
       type: "(id: string) => void",
-      description: "Called with the item id when navigation begins, before the scroll starts. Pair with onNavigateEnd to drive an arrival effect (flash, ring, pulse) on the target heading.",
+      description: "Called with the item id when an item is pressed, before onNavigateEnd. Pair with onNavigateEnd to drive an arrival effect (flash, ring, pulse) on the target heading.",
     },
     {
       name: "onNavigateEnd",
       type: "(id: string) => void",
-      description: "Called with the item id once the navigation resolves - when the smooth scroll settles, or when reduced motion turns it into an instant jump. Fires exactly once per onNavigateStart, including when the user interrupts the scroll, so a \"navigating\" state can never leak.",
+      description: "Called with the item id right after onNavigateStart: the Outline does not scroll the content, the app does. Fires exactly once per onNavigateStart, so a \"navigating\" state can never leak.",
     },
     {
       name: "offset",
       type: "number",
-      description: "Height in dp of a fixed header overlaying the top of the scroll root. Shifts both the activation line and the scroll landing by the same amount, so a heading activates exactly where navigating to it puts it - below the header, not underneath it. Leave at 0 when nothing overlays the content.",
+      description: "Accepted and has no effect here: the Outline does not scroll the content.",
       default: "0",
     },
     {
       name: "hasScrollOnClick",
       type: "boolean",
-      description: "Whether activating an item smooth-scrolls to it. Set to false to own the scrolling yourself (virtualized content, a router): the Outline still updates the active item, the hash, and the navigate callbacks, but performs no scroll.",
+      description: "Accepted and has no effect here: the Outline never scrolls; a press updates the active item and calls the navigate callbacks.",
       default: "true",
     },
   ],

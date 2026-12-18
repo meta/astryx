@@ -62,7 +62,7 @@ export default {
     },
     {
       name: "value",
-      type: "number | null",
+      type: "number",
       description: "Current value of the input.",
       required: true,
     },

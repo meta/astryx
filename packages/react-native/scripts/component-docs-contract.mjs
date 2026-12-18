@@ -219,38 +219,7 @@ export function contractProps(name, file) {
     }
     props.push({name: prop, type: member.type, description: member.description, default: null, required: !member.optional, platforms});
   }
-  const restated = restatedPropTypes(name, file.replace(/\.contract\.ts$/, '.tsx'));
-  return props.map(prop => (restated.has(prop.name) ? {...prop, type: restated.get(prop.name)} : prop));
-}
-
-/**
- * The props a component's own props type restates over its contract (`export type GridProps = Omit<GridCoreProps,
- * 'columns'> & {columns?: number | GridColumns}`): the type an app passes. The contract keeps the portable arm; the doc
- * shows what the component takes, so its words may describe the wider form.
- */
-export function restatedPropTypes(name, file) {
-  const out = new Map();
-  if (!fs.existsSync(file)) return out;
-  const source = parse(file, ts.ScriptKind.TSX);
-  for (const statement of source.statements) {
-    if (!ts.isTypeAliasDeclaration(statement) || statement.name.text !== `${name}Props`) continue;
-    const parts = ts.isIntersectionTypeNode(statement.type) ? statement.type.types : [statement.type];
-    const omitted = new Set();
-    for (const part of parts) {
-      if (!ts.isTypeReferenceNode(part) || part.typeName.getText(source) !== 'Omit') continue;
-      const [base, keys] = part.typeArguments ?? [];
-      if (!base || base.getText(source) !== `${name}CoreProps` || !keys) continue;
-      for (const key of ts.isUnionTypeNode(keys) ? keys.types : [keys]) if (ts.isLiteralTypeNode(key) && ts.isStringLiteral(key.literal)) omitted.add(key.literal.text);
-    }
-    for (const part of parts) {
-      if (!ts.isTypeLiteralNode(part)) continue;
-      for (const member of part.members) {
-        const key = member.name && (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name)) ? member.name.text : null;
-        if (key && omitted.has(key) && ts.isPropertySignature(member) && member.type) out.set(key, compactType(member.type.getText(source)));
-      }
-    }
-  }
-  return out;
+  return props;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -875,14 +844,23 @@ export function notOfferedNames(description) {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * A type as a sorted list of the values it takes, as the TS checker reads it: string and number literals, `string`,
- * `number`, `boolean`, a function with its parameters, an array or tuple of its elements, an object with its keys and
- * their types, and React's node kinds. Aliases are expanded, so `keyof ButtonVariantMap` and the literal union it names
- * read the same; `undefined` and `null` are left out (an optional prop).
+ * A type as a sorted list of the values it takes, as the TS checker reads it, all the way down: string and number
+ * literals, `string`, `number`, `boolean`, a function with its parameters and its return type, an array or tuple of its
+ * elements, an object with every key and its type. Aliases are expanded, so `keyof ButtonVariantMap` and the literal
+ * union it names read the same; `undefined` and `null` are left out (an optional prop). A type declared outside the
+ * package's own sources (React's and the platform's: `ReactNode`, `MouseEvent<HTMLElement>`) reads as its name, and a
+ * type met again inside itself reads as `↻`.
  */
-export function describePropType(checker, type, depth = 0) {
-  if (depth > 3) return ['…'];
+export function describePropType(checker, type, path = new Set()) {
   const out = new Set();
+  // TypeScript's own utility types (`Readonly<…>`, `Record<…>`) are read through, not named.
+  const external = item => {
+    if (item.aliasSymbol && /^(?:Readonly|Partial|Required|Pick|Omit|Record|NonNullable|Exclude|Extract|ReadonlyArray)$/.test(item.aliasSymbol.getName())) return false;
+    const symbol = item.aliasSymbol ?? item.getSymbol();
+    if (!symbol || symbol.getName() === '__type') return false;
+    const declarations = symbol.declarations ?? [];
+    return declarations.length > 0 && declarations.every(declaration => declaration.getSourceFile().fileName.includes('/node_modules/'));
+  };
   const visit = item => {
     if (item.isUnion()) return item.types.forEach(visit);
     const flags = item.flags;
@@ -895,31 +873,48 @@ export function describePropType(checker, type, depth = 0) {
     if (flags & ts.TypeFlags.BigInt) return out.add('bigint');
     if (flags & ts.TypeFlags.TemplateLiteral) return out.add('template');
     if (flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return out.add('any');
+    if (path.has(item)) return out.add('↻');
+    const inner = new Set([...path, item]);
+    const read = next => describePropType(checker, next, inner).join('|');
+    if (checker.isTupleType(item)) return out.add(`tuple<${checker.getTypeArguments(item).map(read).join('; ')}>`);
+    if (checker.isArrayType(item)) return out.add(`array<${read(checker.getTypeArguments(item)[0])}>`);
+    // React's node kinds read as their names: the web's and this package's React types may differ in version.
+    const kind = (item.aliasSymbol ?? item.getSymbol())?.getName();
+    if (kind && /^(?:ReactElement|ReactPortal|Iterable|Promise|AwaitedReactNode|ReactNode|JSXElementConstructor|Element)$/.test(kind) && external(item)) return out.add(kind === 'Element' ? 'ReactElement' : kind);
+    if (external(item)) {
+      // Named, with its type arguments read the same way, so a reading never depends on how TypeScript prints them.
+      const args = item.aliasSymbol ? item.aliasTypeArguments ?? [] : item.objectFlags & ts.ObjectFlags.Reference ? checker.getTypeArguments(item) : [];
+      return out.add(`${(item.aliasSymbol ?? item.getSymbol()).getName()}${args.length ? `<${args.map(read).join('; ')}>` : ''}`);
+    }
     const signatures = item.getCallSignatures();
     if (signatures.length) {
-      if (depth >= 2) return out.add('function');
-      const params = signatures[0].getParameters().map(param => describePropType(checker, checker.getTypeOfSymbol(param), depth + 1).join('|'));
-      return out.add(`fn(${params.join('; ')})`);
+      for (const signature of signatures) out.add(`fn(${signature.getParameters().map(param => read(checker.getTypeOfSymbol(param))).join('; ')}) => ${read(signature.getReturnType()) || 'void'}`);
+      return;
     }
-    if (checker.isTupleType(item)) return out.add(`tuple<${checker.getTypeArguments(item).map(arg => describePropType(checker, arg, depth + 1).join('|')).join('; ')}>`);
-    if (checker.isArrayType(item)) return out.add(`array<${describePropType(checker, checker.getTypeArguments(item)[0], depth + 1).join('|')}>`);
-    const symbolName = (item.aliasSymbol ?? item.getSymbol())?.getName();
-    if (symbolName && /^(?:ReactElement|ReactPortal|Iterable|Promise|AwaitedReactNode|ReactNode|JSXElementConstructor)$/.test(symbolName)) return out.add(symbolName);
-    if (symbolName === 'Element') return out.add('ReactElement');
-    if (flags & ts.TypeFlags.Object) {
+    if (flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection)) {
       // Symbol-keyed members (`__@iterator@1690`) carry a per-program id: left out, so a reading is stable.
       const members = item
         .getProperties()
         .filter(member => !member.name.startsWith('__@'))
-        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-        .slice(0, 16);
-      if (depth >= 2) return out.add(`{${members.map(member => member.name).join(',')}}`);
-      return out.add(`{${members.map(member => `${member.name}${member.flags & ts.SymbolFlags.Optional ? '?' : ''}:${describePropType(checker, checker.getTypeOfSymbol(member), depth + 1).join('|')}`).join(', ')}}`);
+        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+      const indexes = checker.getIndexInfosOfType(item).map(info => `[${read(info.keyType)}]:${read(info.type)}`);
+      return out.add(`{${[...indexes, ...members.map(member => `${member.name}${member.flags & ts.SymbolFlags.Optional ? '?' : ''}:${read(checker.getTypeOfSymbol(member))}`)].join(', ')}}`);
     }
-    out.add(checker.typeToString(item));
+    out.add(checker.typeToString(item, undefined, ts.TypeFormatFlags.NoTruncation));
   };
   visit(type);
   return [...out].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+function fnv(text) {
+  let hash = 0x811c9dc5;
+  for (const char of text) hash = Math.imul(hash ^ char.codePointAt(0), 0x01000193) >>> 0;
+  return hash.toString(16).padStart(8, '0');
+}
+
+/** A reading kept whole up to 400 characters; a longer one keeps its start and a digest of the whole. */
+function shortReading(text) {
+  return text.length <= 400 ? text : `${text.slice(0, 160)}… #${fnv(text)}`;
 }
 
 function propertiesDescribed(checker, type) {
@@ -927,14 +922,14 @@ function propertiesDescribed(checker, type) {
   for (const property of type.getProperties()) {
     const declaration = property.valueDeclaration ?? property.declarations?.[0];
     if (!declaration || declaration.getSourceFile().fileName.includes('/node_modules/')) continue;
-    out[property.name] = describePropType(checker, checker.getTypeOfSymbolAtLocation(property, declaration)).join(' | ');
+    out[property.name] = shortReading(describePropType(checker, checker.getTypeOfSymbolAtLocation(property, declaration)).join(' | '));
   }
   return out;
 }
 
 /**
- * A component's React Native prop types, described: its contract's interfaces (core, iOS, Android), with the props its
- * own props type restates read from that type; a component with no contract, its first parameter's type.
+ * A component's React Native prop types, described: its contract's interfaces (core, iOS, Android); a component with no
+ * contract, its first parameter's type.
  */
 export function nativePropTypes(name, file) {
   const program = packageProgram();
@@ -947,12 +942,6 @@ export function nativePropTypes(name, file) {
   const interfaces = [`${name}CoreProps`, `${name}IOSProps`, `${name}AndroidProps`].map(iface => contractExports.find(symbol => symbol.name === iface)).filter(Boolean);
   if (interfaces.length) {
     for (const symbol of interfaces) for (const [prop, described] of Object.entries(propertiesDescribed(checker, checker.getDeclaredTypeOfSymbol(symbol)))) out[prop] = out[prop] ? [...new Set([...out[prop].split(' | '), ...described.split(' | ')])].sort().join(' | ') : described;
-    const restated = restatedPropTypes(name, path.resolve(file));
-    const alias = componentExports.find(symbol => symbol.name === `${name}Props`);
-    if (restated.size && alias) {
-      const own = propertiesDescribed(checker, checker.getDeclaredTypeOfSymbol(alias.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(alias) : alias));
-      for (const prop of restated.keys()) if (own[prop]) out[prop] = own[prop];
-    }
     return out;
   }
   const symbol = componentExports.find(item => item.name === name);
@@ -999,9 +988,7 @@ export function webPropTypesFromSources(propsByName) {
 
 /** A short digest of a prop's two described types: what a reviewed entry was written against. */
 export function propTypesDigest(web, native) {
-  let hash = 0x811c9dc5;
-  for (const char of `${web}\u0000${native}`) hash = Math.imul(hash ^ char.codePointAt(0), 0x01000193) >>> 0;
-  return hash.toString(16).padStart(8, '0');
+  return fnv(`${web}\u0000${native}`);
 }
 
 /**

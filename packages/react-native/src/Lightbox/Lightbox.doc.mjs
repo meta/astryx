@@ -90,7 +90,7 @@ export default {
     {
       name: "hasAutoPlay",
       type: "boolean",
-      description: "Automatically start video playback when a video media item is shown.",
+      description: "Accepted and has nothing to start here: video items are not played.",
       default: "false",
     },
   ],

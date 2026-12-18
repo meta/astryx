@@ -29,7 +29,7 @@ export default {
     bestPractices: [
       {
         guidance: true,
-        description: "Default to responsive columns for anything that must survive a phone: `columns={{minWidth: 240, max: 4}}` renders at most 4 columns, each at least 240 dp, and drops to one full-width column when narrow.",
+        description: "Pick the column count for the narrowest screen the row must work on: a number never reflows.",
       },
       {
         guidance: false,
@@ -37,11 +37,11 @@ export default {
       },
       {
         guidance: true,
-        description: "Always pair `minWidth` with `max`: `max` caps the count on wide screens and lets the last column shrink to a narrow container; `{minWidth}` alone overflows a phone narrower than `minWidth`.",
+        description: "Give a phone layout its own, smaller count (read the window width) rather than one count for every screen.",
       },
       {
         guidance: true,
-        description: "Use `repeat: 'fill'` (the default) for consistent item widths. Use `'fit'` when items should stretch to fill leftover space.",
+        description: "Every column has the same width; items do not stretch across empty columns.",
       },
       {
         guidance: false,
@@ -60,8 +60,8 @@ export default {
   props: [
     {
       name: "columns",
-      type: "number | GridColumns",
-      description: "Column configuration. A number creates exactly N equal-width columns at every width and never reflows (e.g. `columns={3}`); a child's minimum content may widen its track. For columns that reflow on small screens, use `{minWidth, max}`. Use an object for responsive columns: `minWidth` sets the minimum column width in dp, `repeat` controls track behavior (`\"fill\"` preserves empty tracks for consistent widths, `\"fit\"` collapses empty tracks so items stretch; defaults to `\"fill\"`), and `max` caps the maximum number of columns.",
+      type: "number",
+      description: "The number of equal-width columns, the same at every width (e.g. `columns={3}`): nothing reflows.",
     },
     {
       name: "gap",

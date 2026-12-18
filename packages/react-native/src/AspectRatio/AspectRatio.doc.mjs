@@ -82,7 +82,7 @@ export default {
     {
       name: "fit",
       type: "'cover' | 'contain' | 'center'",
-      description: "How the child is sized inside the ratio box. `cover` fills and crops media, `contain` fills and letterboxes, `center` keeps the natural size centered. When omitted, the child styles itself.",
+      description: "How the child is sized inside the ratio box. `cover` and `contain` give the child the whole box, and the child fills it and crops or letterboxes itself (an Image with its own resizeMode); `center` keeps the natural size centered. When omitted, the child styles itself.",
     },
     {
       name: "children",

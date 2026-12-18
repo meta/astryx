@@ -4,14 +4,14 @@
   "AlertDialog": {
    "isOpen": "boolean",
    "isInline": "boolean",
-   "onOpenChange": "fn(boolean)",
+   "onOpenChange": "fn(boolean) => any",
    "title": "string",
    "description": "string",
    "cancelLabel": "string",
    "actionLabel": "string",
    "actionVariant": "'destructive' | 'ghost' | 'primary' | 'secondary'",
    "isActionLoading": "boolean",
-   "onAction": "fn()"
+   "onAction": "fn() => any"
   },
   "AppShell": {
    "variant": "'elevated' | 'section' | 'surface' | 'wash'",
@@ -19,7 +19,7 @@
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "contentPadding": "0 | 0.5 | 1 | 1.5 | 10 | 2 | 3 | 4 | 5 | 6 | 8",
    "height": "'auto' | 'fill'",
-   "mobileNav": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string | {breakpoint?:'2xl'|'lg'|'md'|'none'|'sm'|'xl', content?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, defaultIsMobile?:boolean, hasToggle?:boolean, isOpen?:boolean, onOpenChange?:fn(boolean)}",
+   "mobileNav": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string | {breakpoint?:'2xl'|'lg'|'md'|'none'|'sm'|'xl', content?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, defaultIsMobile?:boolean, hasToggle?:boolean, isOpen?:boolean, onOpenChange?:fn(boolean) => void}",
    "sideNav": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "topNav": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
@@ -39,7 +39,7 @@
    "status": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "tooltip": "boolean | string",
    "href": "string",
-   "onClick": "fn({altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & HTMLElement, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})"
+   "onClick": "MouseEventHandler<HTMLElement>"
   },
   "AvatarGroup": {
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
@@ -48,7 +48,7 @@
   },
   "AvatarGroupOverflow": {
    "count": "number",
-   "onClick": "fn()",
+   "onClick": "fn() => void",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
   "AvatarStatusDot": {
@@ -66,18 +66,18 @@
    "description": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "icon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "isDismissable": "boolean",
-   "onDismiss": "fn()",
+   "onDismiss": "fn() => void",
    "dismissLabel": "string",
    "endContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "container": "'card' | 'section'",
    "elevation": "'high' | 'low' | 'med' | 'none'",
-   "collapsible": "boolean | {defaultIsOpen?:boolean, isOpen?:boolean, onOpenChange?:fn(boolean)}",
+   "collapsible": "boolean | {defaultIsOpen?:boolean, isOpen?:boolean, onOpenChange?:fn(boolean) => void}",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
   "BaseTypeahead": {
-   "searchSource": "{bootstrap:fn(), cancel?:fn(), search:fn(string; {update})}",
+   "searchSource": "{bootstrap:fn() => Promise|array<T>, cancel?:fn() => void, search:fn(string; {update:fn(array<T>) => void}) => Promise|array<T>}",
    "value": "T",
-   "onChange": "fn(T)",
+   "onChange": "fn(T) => void",
    "placeholder": "string",
    "hasEntriesOnFocus": "boolean",
    "maxMenuItems": "number",
@@ -87,8 +87,8 @@
    "isDisabled": "boolean",
    "isFocusableDisabled": "boolean",
    "hasAutoFocus": "boolean",
-   "onChangeQuery": "fn(string)",
-   "onOpenChange": "fn(boolean)",
+   "onChangeQuery": "fn(string) => void",
+   "onOpenChange": "fn(boolean) => void",
    "debounceMs": "number",
    "ariaLabelledBy": "string",
    "size": "'lg' | 'md' | 'sm'"
@@ -99,7 +99,7 @@
   },
   "BottomSheet": {
    "isOpen": "boolean",
-   "onOpenChange": "fn(boolean)",
+   "onOpenChange": "fn(boolean) => void",
    "hasScrim": "boolean",
    "label": "string",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
@@ -111,7 +111,7 @@
   "BreadcrumbItem": {
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "href": "string",
-   "onClick": "fn({altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & HTMLElement, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})",
+   "onClick": "fn(MouseEvent<HTMLElement; MouseEvent>) => void",
    "isCurrent": "boolean",
    "startIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
@@ -129,7 +129,7 @@
    "isDisabled": "boolean",
    "isLoading": "boolean",
    "isInterruptible": "boolean",
-   "onClick": "fn({altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & HTMLButtonElement, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})",
+   "onClick": "MouseEventHandler<HTMLButtonElement>",
    "icon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "width": "number | string",
    "tooltip": "string",
@@ -147,14 +147,14 @@
    "mode": "'range' | 'single'",
    "value": "template | {end:template, start:template}",
    "defaultValue": "template | {end:template, start:template}",
-   "onChange": "fn(template; {getDate:function, getDay:function, getFullYear:function, getHours:function, getMilliseconds:function, getMinutes:function, getMonth:function, getSeconds:function, getTime:function, getTimezoneOffset:function, getUTCDate:function, getUTCDay:function, getUTCFullYear:function, getUTCHours:function, getUTCMilliseconds:function, getUTCMinutes:function}) | fn({end:template, start:template})",
+   "onChange": "fn(template; Date) => void | fn({end:template, start:template}) => void",
    "numberOfMonths": "1 | 2",
    "min": "template",
    "max": "template",
    "maxRangeSpan": "number",
    "minRangeSpan": "number",
    "focusDate": "template",
-   "onFocusDateChange": "fn(template)",
+   "onFocusDateChange": "fn(template) => void",
    "hasOutsideDays": "boolean",
    "hasWeekNumbers": "boolean",
    "hasVariableRowCount": "boolean",
@@ -188,11 +188,11 @@
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
   "ChatComposer": {
-   "onSubmit": "fn(string)",
-   "onStop": "fn()",
+   "onSubmit": "fn(string) => void",
+   "onStop": "fn() => void",
    "isStopShown": "boolean",
    "value": "string",
-   "onChange": "fn(string)",
+   "onChange": "fn(string) => void",
    "placeholder": "string",
    "isDisabled": "boolean",
    "density": "'balanced' | 'compact' | 'spacious'",
@@ -214,20 +214,20 @@
    "collapsedSummary": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "isCollapsed": "boolean",
    "defaultIsCollapsed": "boolean",
-   "onCollapsedChange": "fn(boolean)"
+   "onCollapsedChange": "fn(boolean) => void"
   },
   "ChatComposerInput": {
    "value": "string",
-   "onChange": "fn(string)",
+   "onChange": "fn(string) => void",
    "placeholder": "string",
    "maxRows": "number",
    "label": "string",
    "isDisabled": "boolean",
-   "onSubmit": "fn(string)",
+   "onSubmit": "fn(string) => void",
    "enterKeyHint": "'done' | 'enter' | 'go' | 'next' | 'previous' | 'search' | 'send'"
   },
   "ChatComposerTokenElement": {
-   "token": "ChatComposerTokenBadge | {render:fn(), value:string}"
+   "token": "{[template]:string, aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:str… #8d5f0a96"
   },
   "ChatDictationButton": {
    "size": "'md' | 'sm'",
@@ -244,7 +244,7 @@
   "ChatLayoutScrollButton": {
    "isVisible": "boolean",
    "label": "string",
-   "onClick": "fn()"
+   "onClick": "fn() => void"
   },
   "ChatMessage": {
    "sender": "'assistant' | 'system' | 'user'",
@@ -265,7 +265,7 @@
   "ChatMessageList": {
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "emptyState": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "scrollToTopAction": "fn()",
+   "scrollToTopAction": "fn() => Promise",
    "density": "'balanced' | 'compact' | 'spacious'",
    "gap": "0 | 0.5 | 1 | 1.5 | 10 | 2 | 3 | 4 | 5 | 6 | 8",
    "align": "'bottom' | 'top'",
@@ -279,8 +279,8 @@
   "ChatSendButton": {
    "isStopShown": "boolean",
    "isDisabled": "boolean",
-   "onSend": "fn()",
-   "onStop": "fn()",
+   "onSend": "fn() => void",
+   "onStop": "fn() => void",
    "sendIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "stopIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "size": "'md' | 'sm'"
@@ -292,14 +292,14 @@
   },
   "ChatTokenizedText": {
    "children": "string",
-   "tokens": "array<ChatComposerTokenBadge|{render:function, value:string}>"
+   "tokens": "array<{[template]:string, aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabe… #e182f63b"
   },
   "ChatToolCalls": {
    "calls": "array<{additions?:number, data?:any, deletions?:number, duration?:string, errorMessage?:string, key?:string, name:string, node?:string, resultDetail?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, stats?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, status?:'complete'|'error'|'pending'|'running', target?:string}>",
    "label": "string",
    "isExpanded": "boolean",
    "defaultIsExpanded": "boolean",
-   "onExpandedChange": "fn(boolean)"
+   "onExpandedChange": "fn(boolean) => void"
   },
   "CheckIndicator": {
    "state": "'checked' | 'unchecked'",
@@ -317,7 +317,7 @@
    "label": "string",
    "isLabelHidden": "boolean",
    "description": "string",
-   "onChange": "fn(boolean; {bubbles:boolean, cancelable:boolean, currentTarget:EventTarget & HTMLInputElement, defaultPrevented:boolean, eventPhase:number, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean, nativeEvent:{AT_TARGET,BUBBLING_PHASE,CAPTURING_PHASE,NONE,bubbles,cancelBubble,cancelable,composed,composedPath,currentTarget,defaultPrevented,eventPhase,initEvent,isTrusted,preventDefault,returnValue}, persist:function, preventDefault:function, stopPropagation:function, target:EventTarget & HTMLInputElement, timeStamp:number, type:string})",
+   "onChange": "fn(boolean; ChangeEvent<HTMLInputElement; ReactElement>) => void",
    "isLoading": "boolean",
    "value": "'indeterminate' | boolean",
    "isDisabled": "boolean",
@@ -326,7 +326,7 @@
    "isOptional": "boolean",
    "isRequired": "boolean",
    "size": "'md' | 'sm'",
-   "labelIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "labelIcon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "status": "{message?:string, type:'error'|'success'|'warning'}"
   },
   "CheckboxList": {
@@ -335,7 +335,7 @@
    "description": "string",
    "status": "{message?:string, type:'error'|'success'|'warning'}",
    "value": "array<string>",
-   "onChange": "fn(array<string>)",
+   "onChange": "fn(array<string>) => void",
    "density": "'balanced' | 'compact' | 'spacious'",
    "hasDividers": "boolean",
    "isDisabled": "boolean",
@@ -352,7 +352,7 @@
    "isDisabled": "boolean",
    "isLoading": "boolean",
    "isChecked": "'indeterminate' | boolean",
-   "onCheck": "fn(boolean)"
+   "onCheck": "fn(boolean) => void"
   },
   "Citation": {
    "source": "{icon?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, src?:string, title?:string, url?:string}",
@@ -361,7 +361,7 @@
   },
   "ClickableCard": {
    "label": "string",
-   "onClick": "fn({altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & HTMLElement, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})",
+   "onClick": "fn(MouseEvent<HTMLElement; MouseEvent>) => void",
    "href": "string",
    "isDisabled": "boolean",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
@@ -383,7 +383,7 @@
    "highlightLines": "array<number>",
    "isDiff": "boolean",
    "hasCopyButton": "boolean",
-   "onCopy": "fn()",
+   "onCopy": "fn() => void",
    "endContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "isWrapped": "boolean",
    "maxHeight": "number | string",
@@ -392,7 +392,7 @@
    "size": "'md' | 'sm'",
    "width": "string",
    "container": "'card' | 'section'",
-   "syntaxTheme": "{__inputTokens:SyntaxThemeTokenInput, name:string, tokens:SyntaxThemeTokenMap}"
+   "syntaxTheme": "{__inputTokens:{added?:string|tuple<string; string>, added-marker?:string|tuple<string; string>, attribute:string|tuple<string; string>, background:string|tuple… #02bff580"
   },
   "Collapsible": {
    "trigger": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
@@ -400,7 +400,7 @@
    "defaultIsOpen": "boolean",
    "isOpen": "boolean",
    "isDisabled": "boolean",
-   "onOpenChange": "fn(boolean)",
+   "onOpenChange": "fn(boolean) => void",
    "chevronPosition": "'end' | 'start'",
    "value": "string"
   },
@@ -408,7 +408,7 @@
    "type": "'multiple' | 'single'",
    "defaultValue": "array<string> | string",
    "value": "array<string> | string",
-   "onChange": "fn(array<string>|string)",
+   "onChange": "fn(array<string>|string) => void",
    "hasDividers": "boolean",
    "density": "'balanced' | 'compact' | 'spacious'",
    "chevronPosition": "'end' | 'start'",
@@ -417,14 +417,14 @@
   "CommandPalette": {
    "isOpen": "boolean",
    "isInline": "boolean",
-   "onOpenChange": "fn(boolean)",
-   "searchSource": "{bootstrap:fn(), cancel?:fn(), search:fn(string; {update})}",
+   "onOpenChange": "fn(boolean) => void",
+   "searchSource": "{bootstrap:fn() => Promise|array<T>, cancel?:fn() => void, search:fn(string; {update:fn(array<T>) => void}) => Promise|array<T>}",
    "input": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "footer": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "emptySearchText": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "emptyBootstrapText": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "value": "string",
-   "onValueChange": "fn(string)",
+   "onValueChange": "fn(string) => void",
    "label": "string"
   },
   "CommandPaletteEmpty": {
@@ -439,7 +439,7 @@
   },
   "CommandPaletteInput": {
    "value": "string",
-   "onValueChange": "fn(string)",
+   "onValueChange": "fn(string) => void",
    "placeholder": "string",
    "label": "string",
    "hasAutoFocus": "boolean",
@@ -447,7 +447,7 @@
   },
   "CommandPaletteItem": {
    "value": "string",
-   "onSelect": "fn(string)",
+   "onSelect": "fn(string) => void",
    "isHighlighted": "boolean",
    "isSelected": "boolean",
    "isDisabled": "boolean",
@@ -460,8 +460,8 @@
   "ComplexSelector": {
    "label": "string",
    "value": "Value",
-   "onChange": "fn(Value)",
-   "children": "fn(Value; fn(Value); fn(); {contentId:string, isBusy:boolean, isOpen:boolean, triggerId:string})",
+   "onChange": "fn(Value) => void",
+   "children": "fn(Value; fn(Value) => void; fn() => void; {contentId:string, isBusy:boolean, isOpen:boolean, triggerId:string}) => Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string",
    "triggerLabel": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "placeholder": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "isDisabled": "boolean",
@@ -470,19 +470,19 @@
    "statusVariant": "'attached' | 'detached' | 'tooltip'",
    "size": "'lg' | 'md' | 'sm'",
    "variant": "'ghost' | 'input' | 'secondary'",
-   "startIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "startIcon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "placement": "'above' | 'below' | 'end' | 'start'",
    "alignment": "'center' | 'end' | 'start'",
-   "onOpenChange": "fn(boolean)"
+   "onOpenChange": "fn(boolean) => void"
   },
   "ContextMenu": {
-   "items": "array<{description?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, endContent?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, hasCloseOnSelect?:boolean, href?:string, icon?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string|{contextType,defaultProps,displayName,getDerivedStateFromError,getDerivedStateFromProps,propTypes}, id?:string, isDisabled?:boolean, items?:array<{description,endContent,hasCloseOnSelect,href,icon,id,isDisabled,items,label,onClick,rel,target,variant}|{id,items,title,type}|{type}>, label:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, onClick?:function, rel?:string, target?:'_blank'|'_self', variant?:'default'|'destructive'}|{id?:string, items:array<{description,endContent,hasCloseOnSelect,href,icon,id,isDisabled,items,label,onClick,rel,target,variant}>, title?:string, type:'section'}|{type:'divider'}>",
+   "items": "array<{description?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, endContent?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean… #43c6a3ba",
    "menuContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "size": "'lg' | 'md' | 'sm'",
    "label": "string",
    "isDisabled": "boolean",
-   "onOpenChange": "fn(boolean)",
+   "onOpenChange": "fn(boolean) => void",
    "presentation": "'adaptive' | 'bottom-sheet' | 'popover'"
   },
   "DateInput": {
@@ -494,7 +494,7 @@
    "isDisabled": "boolean",
    "disabledMessage": "string",
    "value": "template",
-   "onChange": "fn(template)",
+   "onChange": "fn(template) => void",
    "isLoading": "boolean",
    "min": "template",
    "max": "template",
@@ -506,7 +506,7 @@
    "hasClear": "boolean",
    "numberOfMonths": "1 | 2",
    "weekStartsOn": "'fri' | 'mon' | 'sat' | 'sun' | 'thu' | 'tue' | 'wed' | 0 | 1 | 2 | 3 | 4 | 5 | 6",
-   "format": "'date' | 'date_long' | 'date_weekday' | 'system_date' | fn(template)",
+   "format": "'date' | 'date_long' | 'date_weekday' | 'system_date' | fn(template) => string",
    "calendar": "'buddhist' | 'chinese' | 'coptic' | 'dangi' | 'ethioaa' | 'ethiopic' | 'gregory' | 'hebrew' | 'indian' | 'islamic-civil' | 'islamic-tbla' | 'islamic-umalqura' | 'iso8601' | 'japanese' | 'persian' | 'roc'",
    "presentation": "'adaptive-bottom-sheet' | 'adaptive-native' | 'bottom-sheet' | 'native' | 'popover'"
   },
@@ -519,13 +519,13 @@
    "isDisabled": "boolean",
    "disabledMessage": "string",
    "value": "{end:template, start:template}",
-   "onChange": "fn({end:template, start:template})",
+   "onChange": "fn({end:template, start:template}) => void",
    "isLoading": "boolean",
    "min": "template",
    "max": "template",
    "maxRangeSpan": "number",
    "minRangeSpan": "number",
-   "presets": "array<{getRange:function, label:string}>",
+   "presets": "array<{getRange:fn() => {end:template, start:template}, label:string}>",
    "hasClear": "boolean",
    "placeholder": "string",
    "size": "'lg' | 'md' | 'sm'",
@@ -545,11 +545,11 @@
    "isRequired": "boolean",
    "isDisabled": "boolean",
    "disabledMessage": "string",
-   "value": "ISODateTimeString",
-   "onChange": "fn(ISODateTimeString)",
+   "value": "{[number]:string, __brand:'ISODateTimeString', anchor:anchor, at:at, big:big, blink:blink, bold:bold, charAt:charAt, charCodeAt:charCodeAt, codePointAt:codePoin… #b8e448b0",
+   "onChange": "fn({[number]:string, __brand:'ISODateTimeString', anchor:anchor, at:at, big:big, blink:blink, bold:bold, charAt:charAt, charCodeAt:charCodeAt, codePointAt:codeP… #d92888e2",
    "isLoading": "boolean",
-   "min": "ISODateTimeString",
-   "max": "ISODateTimeString",
+   "min": "{[number]:string, __brand:'ISODateTimeString', anchor:anchor, at:at, big:big, blink:blink, bold:bold, charAt:charAt, charCodeAt:charCodeAt, codePointAt:codePoin… #b8e448b0",
+   "max": "{[number]:string, __brand:'ISODateTimeString', anchor:anchor, at:at, big:big, blink:blink, bold:bold, charAt:charAt, charCodeAt:charCodeAt, codePointAt:codePoin… #b8e448b0",
    "hasSeconds": "boolean",
    "hourFormat": "'12h' | '24h'",
    "timeIncrement": "1 | 10 | 15 | 30 | 5",
@@ -568,7 +568,7 @@
   "Dialog": {
    "isOpen": "boolean",
    "isInline": "boolean",
-   "onOpenChange": "fn(boolean)",
+   "onOpenChange": "fn(boolean) => any",
    "variant": "'fullscreen' | 'standard'",
    "purpose": "'form' | 'info' | 'required'",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
@@ -576,7 +576,7 @@
   "DialogHeader": {
    "title": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "subtitle": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "onOpenChange": "fn(boolean)",
+   "onOpenChange": "fn(boolean) => any",
    "startContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "endContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "endContentEdgeCompensation": "'all' | 'block' | 'inline'",
@@ -590,7 +590,7 @@
   },
   "Drawer": {
    "isOpen": "boolean",
-   "onOpenChange": "fn(boolean)",
+   "onOpenChange": "fn(boolean) => void",
    "side": "'end' | 'start'",
    "experimental": "{isFullWidthOnMobile?:boolean}",
    "label": "string",
@@ -602,7 +602,7 @@
   "DrawerHeader": {
    "title": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "subtitle": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "onOpenChange": "fn(boolean)",
+   "onOpenChange": "fn(boolean) => any",
    "startContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "endContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "endContentEdgeCompensation": "'all' | 'block' | 'inline'",
@@ -610,14 +610,14 @@
   },
   "DropdownMenu": {
    "presentation": "'adaptive' | 'bottom-sheet' | 'popover'",
-   "items": "array<{description?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, endContent?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, hasCloseOnSelect?:boolean, href?:string, icon?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string|{contextType,defaultProps,displayName,getDerivedStateFromError,getDerivedStateFromProps,propTypes}, id?:string, isDisabled?:boolean, items?:array<{description,endContent,hasCloseOnSelect,href,icon,id,isDisabled,items,label,onClick,rel,target,variant}|{id,items,title,type}|{type}>, label:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, onClick?:function, rel?:string, target?:'_blank'|'_self', variant?:'default'|'destructive'}|{id?:string, items:array<{description,endContent,hasCloseOnSelect,href,icon,id,isDisabled,items,label,onClick,rel,target,variant}>, title?:string, type:'section'}|{type:'divider'}>",
+   "items": "array<{description?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, endContent?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean… #43c6a3ba",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "button": "{aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number, aria-colindex?:number, aria-colindextext?:string, aria-colspan?:number, aria-controls?:string, aria-current?:'date'|'false'|'location'|'page'|'step'|'time'|'true'|boolean, aria-describedby?:string, aria-description?:string, aria-details?:string}",
-   "renderTrigger": "fn({aria-controls:string, aria-expanded:boolean, aria-haspopup:'dialog'|'menu', id:string, onClick:function, onClickCapture:function, onContextMenu:function, onFocus:function, onKeyDown:function, onPointerDown:function, ref:function})",
+   "button": "{[template]:string, aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:str… #6d927409",
+   "renderTrigger": "fn({aria-controls:string, aria-expanded:boolean, aria-haspopup:'dialog'|'menu', id:string, onClick:fn(MouseEvent<HTMLElement; MouseEvent>) => void, onClickCaptu… #90c5e743",
    "isMenuOpen": "boolean",
-   "onOpenChange": "fn(boolean)",
+   "onOpenChange": "fn(boolean) => void",
    "menuMaxHeight": "number",
-   "onClick": "fn()",
+   "onClick": "fn() => void",
    "hasChevron": "boolean",
    "placement": "'above' | 'below' | 'end' | 'start'",
    "alignment": "'center' | 'end' | 'start'",
@@ -627,9 +627,9 @@
   "DropdownMenuCheckboxItem": {
    "label": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "description": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "icon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "icon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "value": "boolean",
-   "onChange": "fn(boolean)",
+   "onChange": "fn(boolean) => void",
    "isDisabled": "boolean",
    "hasCloseOnSelect": "boolean",
    "endContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
@@ -640,10 +640,10 @@
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
   "DropdownMenuItem": {
-   "icon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "icon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "label": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "description": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "onClick": "fn({altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & Element, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})",
+   "onClick": "fn(MouseEvent<ReactElement; MouseEvent>) => void",
    "href": "string",
    "isDisabled": "boolean",
    "endContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
@@ -652,7 +652,7 @@
   },
   "DropdownMenuRadioGroup": {
    "value": "string",
-   "onChange": "fn(string)",
+   "onChange": "fn(string) => void",
    "label": "string",
    "hasCloseOnSelect": "boolean",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
@@ -661,18 +661,18 @@
    "value": "string",
    "label": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "description": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "icon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "icon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "isDisabled": "boolean",
    "endContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
   "DropdownMenuSubMenu": {
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "icon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "icon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "label": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "description": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "isDisabled": "boolean",
    "hasSpinner": "boolean",
-   "onOpenChange": "fn(boolean)",
+   "onOpenChange": "fn(boolean) => void",
    "presentation": "'adaptive' | 'drill-in' | 'flyout'",
    "header": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "footer": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
@@ -694,7 +694,7 @@
    "isOptional": "boolean",
    "isRequired": "boolean",
    "isDisabled": "boolean",
-   "labelIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "labelIcon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "status": "{message?:string, messageID?:string, type:'error'|'success'|'warning'}",
    "labelTooltip": "string",
    "statusVariant": "'attached' | 'detached' | 'tooltip'",
@@ -707,7 +707,7 @@
    "isDisabled": "boolean",
    "isOptional": "boolean",
    "isRequired": "boolean",
-   "labelIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "labelIcon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "labelTooltip": "string",
    "description": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "descriptionID": "string"
@@ -720,8 +720,8 @@
   "FileInput": {
    "label": "string",
    "isLabelHidden": "boolean",
-   "value": "array<{arrayBuffer:function, bytes:function, lastModified:number, name:string, size:number, slice:function, stream:function, text:function, type:string, webkitRelativePath:string}> | {arrayBuffer:fn(), bytes:fn(), lastModified:number, name:string, size:number, slice:fn(number; number; string), stream:fn(), text:fn(), type:string, webkitRelativePath:string}",
-   "onChange": "fn(array<{arrayBuffer,bytes,lastModified,name,size,slice,stream,text,type,webkitRelativePath}>|{arrayBuffer:function, bytes:function, lastModified:number, name:string, size:number, slice:function, stream:function, text:function, type:string, webkitRelativePath:string})",
+   "value": "File | array<File>",
+   "onChange": "fn(File|array<File>) => void",
    "accept": "string",
    "isMultiple": "boolean",
    "maxSize": "number",
@@ -797,33 +797,33 @@
    "touchTrigger": "'auto' | 'none' | 'tap'",
    "isEnabled": "boolean",
    "label": "string",
-   "onOpenChange": "fn(boolean)",
+   "onOpenChange": "fn(boolean) => void",
    "isOpen": "boolean",
    "isDefaultOpen": "boolean"
   },
   "Icon": {
-   "icon": "'arrowDown' | 'arrowUp' | 'arrowsUpDown' | 'calendar' | 'check' | 'checkDouble' | 'chevronDown' | 'chevronLeft' | 'chevronRight' | 'chevronsLeft' | 'chevronsRight' | 'clock' | 'close' | 'copy' | 'drag' | 'error' | 'externalLink' | 'eyeSlash' | 'funnel' | 'info' | 'menu' | 'microphone' | 'moreHorizontal' | 'search' | 'stop' | 'success' | 'upload' | 'viewColumns' | 'warning' | 'wrench' | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | template | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "icon": "'arrowDown' | 'arrowUp' | 'arrowsUpDown' | 'calendar' | 'check' | 'checkDouble' | 'chevronDown' | 'chevronLeft' | 'chevronRight' | 'chevronsLeft' | 'chevronsRig… #3704bee5",
    "color": "'accent' | 'blue' | 'cyan' | 'disabled' | 'error' | 'gray' | 'green' | 'info' | 'inherit' | 'orange' | 'pink' | 'primary' | 'purple' | 'red' | 'secondary' | 'success' | 'teal' | 'tertiary' | 'warning' | 'yellow'",
    "size": "'lg' | 'md' | 'sm' | 'xsm'",
    "label": "string"
   },
   "IconButton": {
    "icon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "onClick": "fn({altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & HTMLButtonElement, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})",
+   "onClick": "MouseEventHandler<HTMLButtonElement>",
    "width": "number | string",
    "size": "'lg' | 'md' | 'sm'",
    "label": "string",
    "isDisabled": "boolean",
    "variant": "'destructive' | 'ghost' | 'primary' | 'secondary'",
    "href": "string",
-   "elevation": "'high' | 'low' | 'med' | 'none'",
    "tooltip": "string",
+   "elevation": "'high' | 'low' | 'med' | 'none'",
    "isLoading": "boolean",
    "isInterruptible": "boolean"
   },
   "InputClearButton": {
    "label": "string",
-   "onClick": "fn({altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & HTMLButtonElement, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})"
+   "onClick": "fn(MouseEvent<HTMLButtonElement; MouseEvent>) => void"
   },
   "InputGroup": {
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
@@ -842,8 +842,8 @@
   },
   "InternationalizationProvider": {
    "locale": "string",
-   "messages": "{}",
-   "overrides": "{}",
+   "messages": "{[string]:{[string]:string}|{[string]:{defaultMessage:string, description?:string}}}",
+   "overrides": "{[string]:{[string]:string}}",
    "dir": "'ltr' | 'rtl'",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
@@ -858,7 +858,7 @@
    "labelLines": "number",
    "descriptionLines": "number",
    "layout": "'inline' | 'stacked'",
-   "onClick": "fn({altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & Element, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})",
+   "onClick": "fn(MouseEvent<ReactElement; MouseEvent>) => void",
    "href": "string",
    "isHighlighted": "boolean",
    "isSelected": "boolean",
@@ -905,15 +905,15 @@
    "isScrollable": "boolean",
    "label": "string",
    "width": "number | string",
-   "resizable": "{_collapsedSize:number, _collapsible:boolean, _direction?:'horizontal'|'vertical', _isCollapsed:boolean, _isResizableProps:boolean, _maxSizePx:number, _minSizePx:number, _onResizeCancel?:fn(), _onResizeEnd:fn(), _onResizeMove:fn(number), _onResizeStart:fn(), _size:number, _snaps:array<number>} | {collapse:fn(), expand:fn(), isCollapsed:boolean, props:{_collapsedSize:number, _collapsible:boolean, _direction?:'horizontal'|'vertical', _isCollapsed:boolean, _isResizableProps:boolean, _maxSizePx:number, _minSizePx:number, _onResizeCancel?:function, _onResizeEnd:function, _onResizeMove:function, _onResizeStart:function, _size:number, _snaps:array<number>}, resize:fn(number), size:number}"
+   "resizable": "{_collapsedSize:number, _collapsible:boolean, _direction?:'horizontal'|'vertical', _isCollapsed:boolean, _isResizableProps:boolean, _maxSizePx:number, _minSizeP… #777e7942"
   },
   "Lightbox": {
    "isOpen": "boolean",
-   "onOpenChange": "fn(boolean)",
+   "onOpenChange": "fn(boolean) => void",
    "media": "array<{alt:string, caption?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, src:string, type?:'image'|'video'}> | {alt:string, caption?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, src:string, type?:'image'|'video'}",
    "index": "number",
    "defaultIndex": "number",
-   "onIndexChange": "fn(number)",
+   "onIndexChange": "fn(number) => void",
    "hasZoom": "boolean",
    "hasAutoPlay": "boolean"
   },
@@ -924,7 +924,7 @@
    "isDisabled": "boolean",
    "isExternalLink": "boolean",
    "newTabLabel": "string",
-   "onClick": "fn({altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & HTMLAnchorElement|EventTarget & HTMLButtonElement, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})",
+   "onClick": "MouseEventHandler<HTMLAnchorElement|HTMLButtonElement>",
    "tooltip": "string",
    "isStandalone": "boolean",
    "size": "'2xl' | '2xs' | '3xl' | '3xs' | '4xl' | '4xs' | 'base' | 'lg' | 'sm' | 'xl' | 'xsm'",
@@ -935,7 +935,7 @@
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
   "LinkProvider": {
-   "component": "'a' | 'abbr' | 'address' | 'animate' | 'animateMotion' | 'animateTransform' | 'area' | 'article' | 'aside' | 'audio' | 'b' | 'base' | 'bdi' | 'bdo' | 'big' | 'blockquote' | 'body' | 'br' | 'button' | 'canvas' | 'caption' | 'center' | 'circle' | 'cite' | 'clipPath' | 'code' | 'col' | 'colgroup' | 'data' | 'datalist' | 'dd' | 'defs' | 'del' | 'desc' | 'details' | 'dfn' | 'dialog' | 'div' | 'dl' | 'dt' | 'ellipse' | 'em' | 'embed' | 'feBlend' | 'feColorMatrix' | 'feComponentTransfer' | 'feComposite' | 'feConvolveMatrix' | 'feDiffuseLighting' | 'feDisplacementMap' | 'feDistantLight' | 'feDropShadow' | 'feFlood' | 'feFuncA' | 'feFuncB' | 'feFuncG' | 'feFuncR' | 'feGaussianBlur' | 'feImage' | 'feMerge' | 'feMergeNode' | 'feMorphology' | 'feOffset' | 'fePointLight' | 'feSpecularLighting' | 'feSpotLight' | 'feTile' | 'feTurbulence' | 'fieldset' | 'figcaption' | 'figure' | 'filter' | 'footer' | 'foreignObject' | 'form' | 'g' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'head' | 'header' | 'hgroup' | 'hr' | 'html' | 'i' | 'iframe' | 'image' | 'img' | 'input' | 'ins' | 'kbd' | 'keygen' | 'label' | 'legend' | 'li' | 'line' | 'linearGradient' | 'link' | 'main' | 'map' | 'mark' | 'marker' | 'mask' | 'menu' | 'menuitem' | 'meta' | 'metadata' | 'meter' | 'mpath' | 'nav' | 'noindex' | 'noscript' | 'object' | 'ol' | 'optgroup' | 'option' | 'output' | 'p' | 'param' | 'path' | 'pattern' | 'picture' | 'polygon' | 'polyline' | 'pre' | 'progress' | 'q' | 'radialGradient' | 'rect' | 'rp' | 'rt' | 'ruby' | 's' | 'samp' | 'script' | 'search' | 'section' | 'select' | 'set' | 'slot' | 'small' | 'source' | 'span' | 'stop' | 'strong' | 'style' | 'sub' | 'summary' | 'sup' | 'svg' | 'switch' | 'symbol' | 'table' | 'tbody' | 'td' | 'template' | 'text' | 'textPath' | 'textarea' | 'tfoot' | 'th' | 'thead' | 'time' | 'title' | 'tr' | 'track' | 'tspan' | 'u' | 'ul' | 'use' | 'var' | 'video' | 'view' | 'wbr' | 'webview' | fn(any) | {contextType?:fn({children,value}), defaultProps?:{}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({}; any), propTypes?:any}",
+   "component": "'a' | 'abbr' | 'address' | 'animate' | 'animateMotion' | 'animateTransform' | 'area' | 'article' | 'aside' | 'audio' | 'b' | 'base' | 'bdi' | 'bdo' | 'big' | 'b… #aa7dad2c",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
   "List": {
@@ -951,7 +951,7 @@
    "description": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "startContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "endContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "onClick": "fn({altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & Element, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})",
+   "onClick": "fn(MouseEvent<ReactElement; MouseEvent>) => void",
    "href": "string",
    "isDisabled": "boolean",
    "isSelected": "boolean"
@@ -962,7 +962,7 @@
    "density": "'compact' | 'default'",
    "headingLevelStart": "1 | 2 | 3 | 4 | 5 | 6",
    "isStreaming": "boolean",
-   "onLinkClick": "fn(string; {altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & HTMLAnchorElement, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})",
+   "onLinkClick": "fn(string; MouseEvent<HTMLAnchorElement; MouseEvent>) => boolean",
    "contentWidth": "number | string",
    "contentAlign": "'center' | 'start'",
    "autolink": "'gfm'"
@@ -987,7 +987,7 @@
   },
   "MobileNav": {
    "isOpen": "boolean",
-   "onOpenChange": "fn(boolean)",
+   "onOpenChange": "fn(boolean) => void",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "header": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "side": "'auto' | 'end' | 'start'"
@@ -997,7 +997,7 @@
    "label": "string"
   },
   "MoreMenu": {
-   "items": "array<{description?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, endContent?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, hasCloseOnSelect?:boolean, href?:string, icon?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string|{contextType,defaultProps,displayName,getDerivedStateFromError,getDerivedStateFromProps,propTypes}, id?:string, isDisabled?:boolean, items?:array<{description,endContent,hasCloseOnSelect,href,icon,id,isDisabled,items,label,onClick,rel,target,variant}|{id,items,title,type}|{type}>, label:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, onClick?:function, rel?:string, target?:'_blank'|'_self', variant?:'default'|'destructive'}|{id?:string, items:array<{description,endContent,hasCloseOnSelect,href,icon,id,isDisabled,items,label,onClick,rel,target,variant}>, title?:string, type:'section'}|{type:'divider'}>",
+   "items": "array<{description?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, endContent?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean… #43c6a3ba",
    "label": "string",
    "variant": "'destructive' | 'ghost' | 'primary' | 'secondary'",
    "size": "'lg' | 'md' | 'sm'",
@@ -1006,7 +1006,7 @@
    "placement": "'above' | 'below' | 'end' | 'start'",
    "alignment": "'center' | 'end' | 'start'",
    "presentation": "'adaptive' | 'bottom-sheet' | 'popover'",
-   "onOpenChange": "fn(boolean)"
+   "onOpenChange": "fn(boolean) => void"
   },
   "MultiSelector": {
    "label": "string",
@@ -1019,14 +1019,14 @@
    "disabledMessage": "string",
    "options": "array<T>",
    "value": "array<string>",
-   "onChange": "fn(array<string>; {query:string, type:'create'})",
+   "onChange": "fn(array<string>; {query:string, type:'create'}) => void",
    "isLoading": "boolean",
    "placeholder": "string",
    "size": "'lg' | 'md' | 'sm'",
    "variant": "'ghost' | 'input' | 'secondary'",
    "status": "{message?:string, type:'error'|'success'|'warning'}",
    "statusVariant": "'attached' | 'detached' | 'tooltip'",
-   "startIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "startIcon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "hasClear": "boolean",
    "hasSelectAll": "boolean",
    "selectAllLabel": "string",
@@ -1040,7 +1040,7 @@
    "indicatorPosition": "'end' | 'start'",
    "presentation": "'adaptive' | 'bottom-sheet' | 'popover'",
    "isDefaultOpen": "boolean",
-   "onOpenChange": "fn(boolean)"
+   "onOpenChange": "fn(boolean) => void"
   },
   "NavHeadingMenu": {
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
@@ -1048,11 +1048,11 @@
    "minWidth": "number | string"
   },
   "NavHeadingMenuItem": {
-   "icon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "icon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "label": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "description": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "href": "string",
-   "onClick": "fn()",
+   "onClick": "fn() => void",
    "isDisabled": "boolean"
   },
   "NavIcon": {
@@ -1067,8 +1067,8 @@
    "isDisabled": "boolean",
    "isReadOnly": "boolean",
    "disabledMessage": "string",
-   "startIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
-   "labelIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "startIcon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
+   "labelIcon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "status": "{message?:string, type:'error'|'success'|'warning'}",
    "statusVariant": "'attached' | 'detached' | 'tooltip'",
    "size": "'lg' | 'md' | 'sm'",
@@ -1083,17 +1083,17 @@
    "hasNumberSteppers": "boolean",
    "units": "string",
    "isIntegerOnly": "boolean",
-   "onEnter": "fn()",
-   "onChange": "fn(number)"
+   "onEnter": "fn() => void",
+   "onChange": "fn(number) => void"
   },
   "Outline": {
    "items": "array<{id:string, label:string, level:number}>",
    "activeId": "string",
-   "onActiveIdChange": "fn(string)",
+   "onActiveIdChange": "fn(string) => void",
    "label": "string",
    "density": "'compact' | 'default'",
-   "onNavigateStart": "fn(string)",
-   "onNavigateEnd": "fn(string)",
+   "onNavigateStart": "fn(string) => void",
+   "onNavigateEnd": "fn(string) => void",
    "offset": "number",
    "hasScrollOnClick": "boolean"
   },
@@ -1105,8 +1105,8 @@
    "maxRows": "number",
    "collapseFrom": "'end' | 'start'",
    "behavior": "'observeParent' | 'observeSelf'",
-   "overflowRenderer": "fn(array<{child,index}>)",
-   "onOverflowChange": "fn(array<{child,index}>)"
+   "overflowRenderer": "fn(array<{child:ReactElement, index:number}>) => Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string",
+   "onOverflowChange": "fn(array<{child:ReactElement, index:number}>) => void"
   },
   "Overlay": {
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
@@ -1119,13 +1119,13 @@
   },
   "Pagination": {
    "page": "number",
-   "onChange": "fn(number)",
+   "onChange": "fn(number) => void",
    "totalItems": "number",
    "totalPages": "number",
    "hasMore": "boolean",
    "pageSize": "number",
    "pageSizeOptions": "array<number>",
-   "onPageSizeChange": "fn(number)",
+   "onPageSizeChange": "fn(number) => void",
    "variant": "'compact' | 'count' | 'dots' | 'input' | 'none' | 'pages'",
    "pageLabel": "string",
    "hasFirstLast": "boolean",
@@ -1136,12 +1136,12 @@
    "label": "string"
   },
   "Popover": {
-   "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({aria-controls:string, aria-expanded:boolean, aria-haspopup:'dialog', onClick:function, ref:function}) | number | string",
+   "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({aria-controls:string, aria-expanded:boolean, aria-haspopup:'dialog', onClick:fn({detail:number}) => void, ref:fn(HTMLElement) => void}) => Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string | number | string",
    "content": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "placement": "'above' | 'below' | 'end' | 'start'",
    "alignment": "'center' | 'end' | 'start'",
    "isOpen": "boolean",
-   "onOpenChange": "fn(boolean)",
+   "onOpenChange": "fn(boolean) => void",
    "isEnabled": "boolean",
    "padding": "0 | 0.5 | 1 | 1.5 | 10 | 2 | 3 | 4 | 5 | 6 | 8",
    "label": "string",
@@ -1154,9 +1154,9 @@
    "presentation": "'adaptive' | 'bottom-sheet' | 'popover'"
   },
   "PowerSearch": {
-   "config": "{contentSearchFieldKey?:string, fields:array<{defaultOperator,description,group,icon,isValueMatchAllowed,key,label,operators,typeaheadAliases,typeaheadMinQueryLength}>, name:string}",
-   "filters": "array<{field:string, isReadOnly?:boolean, operator:string, value:{type,unixSeconds}|{type,value}|{type}}>",
-   "onChange": "fn(array<{field,isReadOnly,operator,value}>; 'add'|'edit'|'remove'; number)",
+   "config": "{contentSearchFieldKey?:string, fields:array<{defaultOperator?:string, description?:string, group?:string, icon?:Iterable|Promise|ReactElement|ReactPortal|bigin… #6cf1a408",
+   "filters": "array<{field:string, isReadOnly?:boolean, operator:string, value:{type:'custom', value:string}|{type:'date_absolute', unixSeconds:number}|{type:'date_range', va… #9b9f11d0",
+   "onChange": "fn(array<{field:string, isReadOnly?:boolean, operator:string, value:{type:'custom', value:string}|{type:'date_absolute', unixSeconds:number}|{type:'date_range',… #a6914890",
    "label": "string",
    "isLabelHidden": "boolean",
    "placeholder": "string",
@@ -1165,7 +1165,7 @@
    "isReadOnly": "boolean",
    "isDisabled": "boolean",
    "disabledMessage": "string",
-   "startIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "startIcon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "status": "{message?:string, type:'error'|'success'|'warning'}",
    "statusVariant": "'attached' | 'detached' | 'tooltip'",
    "menuWidth": "number",
@@ -1181,23 +1181,23 @@
    "presentation": "'adaptive' | 'bottom-sheet' | 'popover'"
   },
   "PowerSearchFilterEditor": {
-   "config": "{contentSearchFieldKey?:string, fields:array<{defaultOperator,description,group,icon,isValueMatchAllowed,key,label,operators,typeaheadAliases,typeaheadMinQueryLength}>, name:string}",
-   "filter": "{field:string, isReadOnly?:boolean, operator?:string, value?:{type:'custom', value:string}|{type:'date_absolute', unixSeconds:number}|{type:'date_range', value:{end,start}}|{type:'date_relative', value:string}|{type:'empty'}|{type:'entity_list', value:array<{id,label,photo}>}|{type:'enum', value:string}|{type:'enum_list', value:array<string>}|{type:'float', value:number}|{type:'integer', value:number}|{type:'nested', value:array<{field,isReadOnly,operator,value}>}|{type:'string', value:string}|{type:'string_list', value:array<string>}|{type:'time', value:string}}",
+   "config": "{contentSearchFieldKey?:string, fields:array<{defaultOperator?:string, description?:string, group?:string, icon?:Iterable|Promise|ReactElement|ReactPortal|bigin… #6cf1a408",
+   "filter": "{field:string, isReadOnly?:boolean, operator?:string, value?:{type:'custom', value:string}|{type:'date_absolute', unixSeconds:number}|{type:'date_range', value:… #0401b387",
    "mode": "'create' | 'edit'",
-   "onSave": "fn({field:string, isReadOnly?:boolean, operator:string, value:{type,unixSeconds}|{type,value}|{type}})",
-   "onCancel": "fn()",
+   "onSave": "fn({field:string, isReadOnly?:boolean, operator:string, value:{type:'custom', value:string}|{type:'date_absolute', unixSeconds:number}|{type:'date_range', value… #27579278",
+   "onCancel": "fn() => void",
    "saveButtonLabel": "string",
    "isReadOnly": "boolean",
    "timezoneID": "string"
   },
   "PowerSearchToken": {
-   "config": "{contentSearchFieldKey?:string, fields:array<{defaultOperator,description,group,icon,isValueMatchAllowed,key,label,operators,typeaheadAliases,typeaheadMinQueryLength}>, name:string}",
-   "filter": "{field:string, isReadOnly?:boolean, operator:string, value:{type:'custom', value:string}|{type:'date_absolute', unixSeconds:number}|{type:'date_range', value:{end,start}}|{type:'date_relative', value:string}|{type:'empty'}|{type:'entity_list', value:array<{id,label,photo}>}|{type:'enum', value:string}|{type:'enum_list', value:array<string>}|{type:'float', value:number}|{type:'integer', value:number}|{type:'nested', value:array<{field,isReadOnly,operator,value}>}|{type:'string', value:string}|{type:'string_list', value:array<string>}|{type:'time', value:string}}",
-   "field": "{defaultOperator?:string, description?:string, group?:string, icon?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, isValueMatchAllowed?:boolean, key:string, label:string, operators:array<{i18nKey,isValueOnlyMatchAllowed,key,label,value}>, typeaheadAliases?:array<string>, typeaheadMinQueryLength?:number}",
-   "operator": "{i18nKey:string, isValueOnlyMatchAllowed?:boolean, key:string, label?:, value:{Editor:function|{contextType,defaultProps,displayName,getDerivedStateFromError,getDerivedStateFromProps,propTypes}, getString:function, type:'custom'}|{intervalDatePresets?:array<{label,value}>, relativeDatePresets?:array<{label,value}>, type:'date_range'}|{isArbitraryStringAllowed?:boolean, renderItem?:function, searchSource?:{bootstrap,cancel,search}, tokenization?:{regex,sort}, type:'entity_list'}|{isArbitraryStringAllowed?:boolean, searchSource?:{bootstrap,cancel,search}, tokenization?:{regex,sort}, type:'string_list'}|{isArbitraryStringAllowed?:boolean, searchSource?:{bootstrap,cancel,search}, type:'string'}|{isDateOnly?:boolean, type:'date_absolute'}|{isFutureAllowed?:boolean, isPastAllowed?:boolean, type:'date_relative'}|{maxValue?:number, minValue?:number, type:'float', units?:string}|{maxValue?:number, minValue?:number, type:'integer', units?:string}|{maxValue?:string, minValue?:string, type:'time'}|{type:'empty'}|{type:'enum', values:array<{icon,label,value}>}|{type:'enum_list', values:array<{icon,label,value}>}|{type:'nested'}} | {i18nKey?:, isValueOnlyMatchAllowed?:boolean, key:string, label:string, value:{Editor:function|{contextType,defaultProps,displayName,getDerivedStateFromError,getDerivedStateFromProps,propTypes}, getString:function, type:'custom'}|{intervalDatePresets?:array<{label,value}>, relativeDatePresets?:array<{label,value}>, type:'date_range'}|{isArbitraryStringAllowed?:boolean, renderItem?:function, searchSource?:{bootstrap,cancel,search}, tokenization?:{regex,sort}, type:'entity_list'}|{isArbitraryStringAllowed?:boolean, searchSource?:{bootstrap,cancel,search}, tokenization?:{regex,sort}, type:'string_list'}|{isArbitraryStringAllowed?:boolean, searchSource?:{bootstrap,cancel,search}, type:'string'}|{isDateOnly?:boolean, type:'date_absolute'}|{isFutureAllowed?:boolean, isPastAllowed?:boolean, type:'date_relative'}|{maxValue?:number, minValue?:number, type:'float', units?:string}|{maxValue?:number, minValue?:number, type:'integer', units?:string}|{maxValue?:string, minValue?:string, type:'time'}|{type:'empty'}|{type:'enum', values:array<{icon,label,value}>}|{type:'enum_list', values:array<{icon,label,value}>}|{type:'nested'}}",
+   "config": "{contentSearchFieldKey?:string, fields:array<{defaultOperator?:string, description?:string, group?:string, icon?:Iterable|Promise|ReactElement|ReactPortal|bigin… #6cf1a408",
+   "filter": "{field:string, isReadOnly?:boolean, operator:string, value:{type:'custom', value:string}|{type:'date_absolute', unixSeconds:number}|{type:'date_range', value:{e… #008ae566",
+   "field": "{defaultOperator?:string, description?:string, group?:string, icon?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, isValueMatchAllowed?… #926f2ce0",
+   "operator": "{i18nKey:string, isValueOnlyMatchAllowed?:boolean, key:string, label?:, value:{Editor:ComponentClass<{isDisabled?:boolean, onChange:fn(string) => void, onSave?:… #139184fb",
    "maxLength": "number",
-   "onClick": "fn()",
-   "onRemove": "fn()",
+   "onClick": "fn() => void",
+   "onRemove": "fn() => void",
    "isDisabled": "boolean",
    "timezoneID": "string"
   },
@@ -1223,7 +1223,7 @@
    "isLabelHidden": "boolean",
    "description": "string",
    "value": "string",
-   "onChange": "fn(string)",
+   "onChange": "fn(string) => void",
    "orientation": "'horizontal' | 'vertical'",
    "isDisabled": "boolean",
    "disabledMessage": "string",
@@ -1251,7 +1251,7 @@
    "isAlwaysVisible": "boolean",
    "pillPlacement": "'auto' | 'center' | 'end' | 'start'",
    "label": "string",
-   "resizable": "{_collapsedSize:number, _collapsible:boolean, _direction?:'horizontal'|'vertical', _isCollapsed:boolean, _isResizableProps:boolean, _maxSizePx:number, _minSizePx:number, _onResizeCancel?:fn(), _onResizeEnd:fn(), _onResizeMove:fn(number), _onResizeStart:fn(), _size:number, _snaps:array<number>} | {collapse:fn(), expand:fn(), isCollapsed:boolean, props:{_collapsedSize:number, _collapsible:boolean, _direction?:'horizontal'|'vertical', _isCollapsed:boolean, _isResizableProps:boolean, _maxSizePx:number, _minSizePx:number, _onResizeCancel?:function, _onResizeEnd:function, _onResizeMove:function, _onResizeStart:function, _size:number, _snaps:array<number>}, resize:fn(number), size:number}",
+   "resizable": "{_collapsedSize:number, _collapsible:boolean, _direction?:'horizontal'|'vertical', _isCollapsed:boolean, _isResizableProps:boolean, _maxSizePx:number, _minSizeP… #777e7942",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
   "ScrollableArea": {
@@ -1283,7 +1283,7 @@
   },
   "SegmentedControl": {
    "value": "string",
-   "onChange": "fn(string)",
+   "onChange": "fn(string) => void",
    "label": "string",
    "size": "'lg' | 'md' | 'sm'",
    "layout": "'fill' | 'hug'",
@@ -1324,7 +1324,7 @@
    "variant": "'ghost' | 'input' | 'secondary'",
    "status": "{message?:string, type:'error'|'success'|'warning'}",
    "statusVariant": "'attached' | 'detached' | 'tooltip'",
-   "startIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "startIcon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "indicatorPosition": "'end' | 'start'",
    "hasSearch": "boolean",
    "searchPlaceholder": "string",
@@ -1332,10 +1332,10 @@
    "emptySearchText": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "hasClear": "boolean",
    "value": "string",
-   "onChange": "fn(string)"
+   "onChange": "fn(string) => void"
   },
   "SelectorOption": {
-   "icon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "icon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "label": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "description": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "layout": "'inline' | 'stacked'",
@@ -1347,10 +1347,10 @@
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "footer": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "footerIcons": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "collapsible": "boolean | {buttonLabel?:string, defaultIsCollapsed?:boolean, hasButton?:boolean, isCollapsed?:boolean, onCollapsedChange?:fn(boolean)}"
+   "collapsible": "boolean | {buttonLabel?:string, defaultIsCollapsed?:boolean, hasButton?:boolean, isCollapsed?:boolean, onCollapsedChange?:fn(boolean) => void}"
   },
   "SideNavCollapseButton": {
-   "collapsible": "{buttonLabel?:string, defaultIsCollapsed?:boolean, hasButton?:boolean, isCollapsed:boolean, onCollapsedChange:fn(boolean)}",
+   "collapsible": "{buttonLabel?:string, defaultIsCollapsed?:boolean, hasButton?:boolean, isCollapsed:boolean, onCollapsedChange:fn(boolean) => void}",
    "label": "string",
    "size": "'lg' | 'md' | 'sm'",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
@@ -1368,16 +1368,16 @@
   },
   "SideNavItem": {
    "label": "string",
-   "icon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
-   "selectedIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "icon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
+   "selectedIcon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "isSelected": "boolean",
    "isDisabled": "boolean",
    "href": "string",
-   "onClick": "fn({altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & Element, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})",
+   "onClick": "fn(MouseEvent<ReactElement; MouseEvent>) => void",
    "endContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "actions": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "collapsible": "boolean | {defaultIsCollapsed?:boolean, isCollapsed?:boolean, onCollapsedChange?:fn(boolean)}",
+   "collapsible": "boolean | {defaultIsCollapsed?:boolean, isCollapsed?:boolean, onCollapsedChange?:fn(boolean) => void}",
    "size": "'lg' | 'md' | 'sm'"
   },
   "SideNavSection": {
@@ -1396,8 +1396,8 @@
   },
   "Slider": {
    "value": "number | tuple<number; number>",
-   "onChange": "fn(number) | fn(tuple<number; number>)",
-   "onChangeEnd": "fn(number) | fn(tuple<number; number>)",
+   "onChange": "fn(number) => void | fn(tuple<number; number>) => void",
+   "onChangeEnd": "fn(number) => void | fn(tuple<number; number>) => void",
    "label": "string",
    "isLabelHidden": "boolean",
    "description": "string",
@@ -1466,7 +1466,7 @@
    "activeStep": "number",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "orientation": "'horizontal' | 'vertical'",
-   "onStepClick": "fn(number)",
+   "onStepClick": "fn(number) => void",
    "label": "string",
    "density": "'balanced' | 'compact' | 'spacious'",
    "indicatorPosition": "'on-track' | 'separated'",
@@ -1476,14 +1476,14 @@
    "label": "string",
    "isLabelHidden": "boolean",
    "description": "string",
-   "onChange": "fn(boolean; {bubbles:boolean, cancelable:boolean, currentTarget:EventTarget & HTMLInputElement, defaultPrevented:boolean, eventPhase:number, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean, nativeEvent:{AT_TARGET,BUBBLING_PHASE,CAPTURING_PHASE,NONE,bubbles,cancelBubble,cancelable,composed,composedPath,currentTarget,defaultPrevented,eventPhase,initEvent,isTrusted,preventDefault,returnValue}, persist:function, preventDefault:function, stopPropagation:function, target:EventTarget & HTMLInputElement, timeStamp:number, type:string})",
+   "onChange": "fn(boolean; ChangeEvent<HTMLInputElement; ReactElement>) => void",
    "isLoading": "boolean",
    "value": "boolean",
    "isDisabled": "boolean",
    "disabledMessage": "string",
    "isOptional": "boolean",
    "isRequired": "boolean",
-   "labelIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "labelIcon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "labelTooltip": "string",
    "labelPosition": "'end' | 'start'",
    "labelSpacing": "'hug' | 'spread'",
@@ -1491,7 +1491,7 @@
    "size": "'md' | 'sm'"
   },
   "SyntaxTheme": {
-   "theme": "{__inputTokens:SyntaxThemeTokenInput, name:string, tokens:SyntaxThemeTokenMap}",
+   "theme": "{__inputTokens:{added?:string|tuple<string; string>, added-marker?:string|tuple<string; string>, attribute:string|tuple<string; string>, background:string|tuple… #02bff580",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
   "Tab": {
@@ -1505,15 +1505,15 @@
   },
   "TabBar": {
    "value": "string",
-   "onChange": "fn(string)",
-   "onReselect": "fn(string)",
+   "onChange": "fn(string) => void",
+   "onReselect": "fn(string) => void",
    "label": "string",
    "moreValue": "string",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
   "TabList": {
    "value": "string",
-   "onChange": "fn(string)",
+   "onChange": "fn(string) => void",
    "size": "'lg' | 'md' | 'sm'",
    "layout": "'fill' | 'hug'",
    "hasDivider": "boolean",
@@ -1523,7 +1523,7 @@
   },
   "TabMenu": {
    "label": "string",
-   "options": "array<{icon?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string|{contextType,defaultProps,displayName,getDerivedStateFromError,getDerivedStateFromProps,propTypes}, label:string, value:string}>"
+   "options": "array<{icon?:ComponentClass<SVGProps<SVGSVGElement>; any>|FunctionComponent<SVGProps<SVGSVGElement>>|Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, label:string, value:string}>"
   },
   "Table": {
    "density": "'balanced' | 'compact' | 'spacious'",
@@ -1533,9 +1533,9 @@
    "verticalAlign": "'bottom' | 'middle' | 'top'",
    "textOverflow": "'truncate' | 'wrap'",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "columns": "array<{align?:'center'|'end'|'start', filter?:string|{field,operator}, header?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, key:string, renderCell?:function, resizable?:boolean, sortable?:boolean|{buttonDataAttributes,sortKey}, width?:{minWidth,type,value}|{type,value}}>",
+   "columns": "array<{align?:'center'|'end'|'start', filter?:string|{field:string, operator?:string}, header?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|s… #406ec73b",
    "data": "array<T>",
-   "idKey": "fn(T) | keyof T & string",
+   "idKey": "fn(T) => number|string | {[number]:string, anchor:anchor, at:at, big:big, blink:blink, bold:bold, charAt:charAt, charCodeAt:charCodeAt, codePointAt:codePointAt,… #0f1b5913",
    "emptyState": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
   "TableBody": {
@@ -1557,7 +1557,7 @@
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
   "TableSelectionToolbar": {
-   "selection": "{clearSelection:fn(), hasSelection:boolean, selectedCount:number, selectedKeys:{entries:function, forEach:function, has:function, keys:function, size:number, values:function}}",
+   "selection": "{clearSelection:fn() => void, hasSelection:boolean, selectedCount:number, selectedKeys:ReadonlySet<string>}",
    "label": "string",
    "clearLabel": "string",
    "size": "'lg' | 'md' | 'sm'",
@@ -1581,7 +1581,7 @@
    "description": "string",
    "isOptional": "boolean",
    "isRequired": "boolean",
-   "onChange": "fn(string; {bubbles:boolean, cancelable:boolean, currentTarget:EventTarget & HTMLTextAreaElement, defaultPrevented:boolean, eventPhase:number, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean, nativeEvent:{AT_TARGET,BUBBLING_PHASE,CAPTURING_PHASE,NONE,bubbles,cancelBubble,cancelable,composed,composedPath,currentTarget,defaultPrevented,eventPhase,initEvent,isTrusted,preventDefault,returnValue}, persist:function, preventDefault:function, stopPropagation:function, target:EventTarget & HTMLTextAreaElement, timeStamp:number, type:string})",
+   "onChange": "fn(string; ChangeEvent<HTMLTextAreaElement; ReactElement>) => void",
    "isLoading": "boolean",
    "value": "string",
    "placeholder": "string",
@@ -1592,13 +1592,13 @@
    "status": "{message?:string, type:'error'|'success'|'warning'}",
    "statusVariant": "'attached' | 'detached' | 'tooltip'",
    "labelTooltip": "string",
-   "startIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "startIcon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "hasSpellCheck": "boolean",
    "maxLength": "number",
    "hasAutoFocus": "boolean",
    "size": "'lg' | 'md' | 'sm'",
-   "onFocus": "fn({bubbles:boolean, cancelable:boolean, currentTarget:EventTarget & HTMLTextAreaElement, defaultPrevented:boolean, eventPhase:number, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean, nativeEvent:{AT_TARGET,BUBBLING_PHASE,CAPTURING_PHASE,NONE,bubbles,cancelBubble,cancelable,composed,composedPath,currentTarget,defaultPrevented,detail,eventPhase,initEvent,initUIEvent,isTrusted}, persist:function, preventDefault:function, relatedTarget:EventTarget & Element, stopPropagation:function, target:EventTarget & HTMLTextAreaElement, timeStamp:number, type:string})",
-   "onBlur": "fn({bubbles:boolean, cancelable:boolean, currentTarget:EventTarget & HTMLTextAreaElement, defaultPrevented:boolean, eventPhase:number, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean, nativeEvent:{AT_TARGET,BUBBLING_PHASE,CAPTURING_PHASE,NONE,bubbles,cancelBubble,cancelable,composed,composedPath,currentTarget,defaultPrevented,detail,eventPhase,initEvent,initUIEvent,isTrusted}, persist:function, preventDefault:function, relatedTarget:EventTarget & Element, stopPropagation:function, target:EventTarget & HTMLTextAreaElement, timeStamp:number, type:string})",
+   "onFocus": "fn(FocusEvent<HTMLTextAreaElement; ReactElement>) => void",
+   "onBlur": "fn(FocusEvent<HTMLTextAreaElement; ReactElement>) => void",
    "enterKeyHint": "'done' | 'enter' | 'go' | 'next' | 'previous' | 'search' | 'send'",
    "inputMode": "'decimal' | 'email' | 'none' | 'numeric' | 'search' | 'tel' | 'text' | 'url'",
    "autoCapitalize": "'characters' | 'none' | 'off' | 'on' | 'sentences' | 'words'",
@@ -1614,18 +1614,18 @@
    "isDisabled": "boolean",
    "isReadOnly": "boolean",
    "disabledMessage": "string",
-   "startIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "startIcon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "status": "{message?:string, type:'error'|'success'|'warning'}",
    "statusVariant": "'attached' | 'detached' | 'tooltip'",
    "size": "'lg' | 'md' | 'sm'",
-   "onChange": "fn(string; {bubbles:boolean, cancelable:boolean, currentTarget:EventTarget & HTMLInputElement, defaultPrevented:boolean, eventPhase:number, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean, nativeEvent:{AT_TARGET,BUBBLING_PHASE,CAPTURING_PHASE,NONE,bubbles,cancelBubble,cancelable,composed,composedPath,currentTarget,defaultPrevented,eventPhase,initEvent,isTrusted,preventDefault,returnValue}, persist:function, preventDefault:function, stopPropagation:function, target:EventTarget & HTMLInputElement, timeStamp:number, type:string})",
+   "onChange": "fn(string; ChangeEvent<HTMLInputElement; ReactElement>) => void",
    "isLoading": "boolean",
    "value": "string",
    "placeholder": "string",
    "labelTooltip": "string",
    "hasClear": "boolean",
    "hasAutoFocus": "boolean",
-   "onEnter": "fn()",
+   "onEnter": "fn() => void",
    "hasSpellCheck": "boolean",
    "enterKeyHint": "'done' | 'enter' | 'go' | 'next' | 'previous' | 'search' | 'send'",
    "inputMode": "'decimal' | 'email' | 'none' | 'numeric' | 'search' | 'tel' | 'text' | 'url'",
@@ -1633,7 +1633,7 @@
    "hasAutoCorrect": "boolean"
   },
   "Theme": {
-   "theme": "{__adaptationRules?:array<{components,localTokens,query,tokens,when}>, __adaptations?:{rules:array<{value,when}>, widthBreakpoints:{2xl,lg,md,sm,xl}}, __axes?:{color?:{accent,contrast,neutralStyle}, motion?:MotionScaleConfig & ThemeMotionKnobs|{character,tempo}, radius?:{base,multiplier}, typography?:{body,code,heading,scale}}, __built?:boolean, __componentIcons?:{}, __iconEntryVariants?:{}, __icons?:{arrowDown?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string, arrowUp?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string, arrowsUpDown?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string, calendar?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string, check?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string, checkDouble?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string, chevronDown?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string, chevronLeft?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string, chevronRight?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string, chevronsLeft?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string, chevronsRight?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string, clock?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string, close?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string, copy?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string, drag?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string, error?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|function|number|string}, __inputTokens?:{}, __localTokenLineage?:array<string>, __localTokenOwners?:{}, __onDark?:{components?:{}, tokens:{}}, __onLight?:{components?:{}, tokens:{}}, componentIcons?:{chat-send-button-send?:'arrowDown'|'arrowUp'|'arrowsUpDown'|'calendar'|'check'|'checkDouble'|'chevronDown'|'chevronLeft'|'chevronRight'|'chevronsLeft'|'chevronsRight'|'clock'|'close'|'copy'|'drag'|'error'|'externalLink'|'eyeSlash'|'funnel'|'info'|'menu'|'microphone'|'moreHorizontal'|'search'|'stop'|'success'|'upload'|'viewColumns'|'warning'|'wrench'|{icon,size,variant}, code-block-copy?:'arrowDown'|'arrowUp'|'arrowsUpDown'|'calendar'|'check'|'checkDouble'|'chevronDown'|'chevronLeft'|'chevronRight'|'chevronsLeft'|'chevronsRight'|'clock'|'close'|'copy'|'drag'|'error'|'externalLink'|'eyeSlash'|'funnel'|'info'|'menu'|'microphone'|'moreHorizontal'|'search'|'stop'|'success'|'upload'|'viewColumns'|'warning'|'wrench'|{icon,size,variant}, list-reorder-handle?:'arrowDown'|'arrowUp'|'arrowsUpDown'|'calendar'|'check'|'checkDouble'|'chevronDown'|'chevronLeft'|'chevronRight'|'chevronsLeft'|'chevronsRight'|'clock'|'close'|'copy'|'drag'|'error'|'externalLink'|'eyeSlash'|'funnel'|'info'|'menu'|'microphone'|'moreHorizontal'|'search'|'stop'|'success'|'upload'|'viewColumns'|'warning'|'wrench'|{icon,size,variant}, table-row-expand?:'arrowDown'|'arrowUp'|'arrowsUpDown'|'calendar'|'check'|'checkDouble'|'chevronDown'|'chevronLeft'|'chevronRight'|'chevronsLeft'|'chevronsRight'|'clock'|'close'|'copy'|'drag'|'error'|'externalLink'|'eyeSlash'|'funnel'|'info'|'menu'|'microphone'|'moreHorizontal'|'search'|'stop'|'success'|'upload'|'viewColumns'|'warning'|'wrench'|{icon,size,variant}, table-sort-indicator?:'arrowDown'|'arrowUp'|'arrowsUpDown'|'calendar'|'check'|'checkDouble'|'chevronDown'|'chevronLeft'|'chevronRight'|'chevronsLeft'|'chevronsRight'|'clock'|'close'|'copy'|'drag'|'error'|'externalLink'|'eyeSlash'|'funnel'|'info'|'menu'|'microphone'|'moreHorizontal'|'search'|'stop'|'success'|'upload'|'viewColumns'|'warning'|'wrench'|{icon,size,variant}, timestamp-copy?:'arrowDown'|'arrowUp'|'arrowsUpDown'|'calendar'|'check'|'checkDouble'|'chevronDown'|'chevronLeft'|'chevronRight'|'chevronsLeft'|'chevronsRight'|'clock'|'close'|'copy'|'drag'|'error'|'externalLink'|'eyeSlash'|'funnel'|'info'|'menu'|'microphone'|'moreHorizontal'|'search'|'stop'|'success'|'upload'|'viewColumns'|'warning'|'wrench'|{icon,size,variant}}, components?:{}, iconVariants?:array<string>, icons?:{arrowDown?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, arrowUp?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, arrowsUpDown?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, calendar?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, check?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, checkDouble?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, chevronDown?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, chevronLeft?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, chevronRight?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, chevronsLeft?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, chevronsRight?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, clock?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, close?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, copy?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, drag?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, error?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string}}",
+   "theme": "{__adaptationRules?:array<{components?:{[string]:{[string]:{[string]:string|{[string]:string|{[string]:string}}|{[string]:string}}}}, localTokens?:{[string]:str… #2072b88a",
    "mode": "'dark' | 'light' | 'system'",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
@@ -1641,8 +1641,8 @@
    "src": "string",
    "alt": "string",
    "label": "string",
-   "onRemove": "fn({altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & Element, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})",
-   "onClick": "fn({altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & Element, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})",
+   "onRemove": "fn(MouseEvent<ReactElement; MouseEvent>) => void",
+   "onClick": "fn(MouseEvent<ReactElement; MouseEvent>) => void",
    "isLoading": "boolean",
    "isDisabled": "boolean",
    "showRemoveOn": "'always' | 'hover'"
@@ -1655,11 +1655,11 @@
    "isRequired": "boolean",
    "isDisabled": "boolean",
    "disabledMessage": "string",
-   "value": "ISOTimeString",
-   "onChange": "fn(ISOTimeString)",
+   "value": "{[number]:string, __brand:'ISOTimeString', anchor:anchor, at:at, big:big, blink:blink, bold:bold, charAt:charAt, charCodeAt:charCodeAt, codePointAt:codePointAt,… #e99f4db4",
+   "onChange": "fn({[number]:string, __brand:'ISOTimeString', anchor:anchor, at:at, big:big, blink:blink, bold:bold, charAt:charAt, charCodeAt:charCodeAt, codePointAt:codePoint… #699a2466",
    "isLoading": "boolean",
-   "min": "ISOTimeString",
-   "max": "ISOTimeString",
+   "min": "{[number]:string, __brand:'ISOTimeString', anchor:anchor, at:at, big:big, blink:blink, bold:bold, charAt:charAt, charCodeAt:charCodeAt, codePointAt:codePointAt,… #e99f4db4",
+   "max": "{[number]:string, __brand:'ISOTimeString', anchor:anchor, at:at, big:big, blink:blink, bold:bold, charAt:charAt, charCodeAt:charCodeAt, codePointAt:codePointAt,… #e99f4db4",
    "hasSeconds": "boolean",
    "hasClear": "boolean",
    "hourFormat": "'12h' | '24h'",
@@ -1698,12 +1698,12 @@
    "endContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "isAutoHide": "boolean",
    "autoHideDuration": "number",
-   "onDismiss": "fn('auto'|'manual')"
+   "onDismiss": "fn('auto'|'manual') => void"
   },
   "ToggleButton": {
    "label": "string",
    "isPressed": "boolean",
-   "onPressedChange": "fn(boolean; {altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & HTMLButtonElement, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})",
+   "onPressedChange": "fn(boolean; MouseEvent<HTMLButtonElement; MouseEvent>) => void",
    "size": "'lg' | 'md' | 'sm'",
    "elevation": "'high' | 'low' | 'med' | 'none'",
    "isDisabled": "boolean",
@@ -1718,7 +1718,7 @@
   "ToggleButtonGroup": {
    "type": "'multiple' | 'single'",
    "value": "array<string> | string",
-   "onChange": "fn(array<string>) | fn(string)",
+   "onChange": "fn(array<string>) => void | fn(string) => void",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "label": "string",
    "orientation": "'horizontal' | 'vertical'",
@@ -1731,31 +1731,31 @@
    "color": "'blue' | 'cyan' | 'default' | 'gray' | 'green' | 'orange' | 'pink' | 'purple' | 'red' | 'teal' | 'yellow'",
    "icon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "isDisabled": "boolean",
-   "onRemove": "fn({altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & Element, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})",
-   "onClick": "fn({altKey:boolean, bubbles:boolean, button:number, buttons:number, cancelable:boolean, clientX:number, clientY:number, ctrlKey:boolean, currentTarget:EventTarget & Element, defaultPrevented:boolean, detail:number, eventPhase:number, getModifierState:function, isDefaultPrevented:function, isPropagationStopped:function, isTrusted:boolean})",
+   "onRemove": "fn(MouseEvent<ReactElement; MouseEvent>) => void",
+   "onClick": "fn(MouseEvent<ReactElement; MouseEvent>) => void",
    "href": "string",
    "description": "string",
    "endContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "isLabelHidden": "boolean"
   },
   "Tokenizer": {
-   "onChange": "fn(array<T>; {item:T, type:'add'}|{item:T, type:'create'}|{item:T, type:'remove'}|{type:'reorder'})",
+   "onChange": "fn(array<T>; {item:T, type:'add'}|{item:T, type:'create'}|{item:T, type:'remove'}|{type:'reorder'}) => void",
    "size": "'lg' | 'md' | 'sm'",
    "label": "string",
    "isDisabled": "boolean",
    "description": "string",
    "endContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "value": "array<T>",
-   "placeholder": "string",
    "presentation": "'adaptive' | 'bottom-sheet' | 'popover'",
    "status": "{message?:string, type:'error'|'success'|'warning'}",
+   "value": "array<T>",
+   "placeholder": "string",
    "isLabelHidden": "boolean",
    "isRequired": "boolean",
    "isOptional": "boolean",
    "statusVariant": "'attached' | 'detached' | 'tooltip'",
-   "startIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "startIcon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "labelTooltip": "string",
-   "searchSource": "{bootstrap:fn(), cancel?:fn(), search:fn(string; {update})}",
+   "searchSource": "{bootstrap:fn() => Promise|array<T>, cancel?:fn() => void, search:fn(string; {update:fn(array<T>) => void}) => Promise|array<T>}",
    "maxEntries": "number",
    "hasEntriesOnFocus": "boolean",
    "maxMenuItems": "number",
@@ -1768,7 +1768,7 @@
    "tokenOverflowBehavior": "'none' | 'unfocusedInline' | 'unfocusedLayer'",
    "debounceMs": "number",
    "hasCreate": "boolean",
-   "onChangeQuery": "fn(string)"
+   "onChangeQuery": "fn(string) => void"
   },
   "Toolbar": {
    "startContent": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
@@ -1790,7 +1790,7 @@
    "focusTrigger": "'always' | 'auto' | 'never'",
    "touchTrigger": "'auto' | 'none' | 'tap'",
    "isEnabled": "boolean",
-   "onOpenChange": "fn(boolean)",
+   "onOpenChange": "fn(boolean) => void",
    "isOpen": "boolean",
    "isDefaultOpen": "boolean"
   },
@@ -1828,7 +1828,7 @@
    "featured": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "delay": "number",
    "hideDelay": "number",
-   "onOpenChange": "fn(boolean)"
+   "onOpenChange": "fn(boolean) => void"
   },
   "TopNavMegaMenuFeaturedCard": {
    "title": "string",
@@ -1844,16 +1844,16 @@
    "description": "string",
    "icon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "href": "string",
-   "onClick": "fn()"
+   "onClick": "fn() => void"
   },
   "TopNavMenu": {
    "label": "string",
-   "items": "array<{description?:string, hasCloseOnSelect?:boolean, href?:string, icon?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, onClick?:function, title:string}>",
+   "items": "array<{description?:string, hasCloseOnSelect?:boolean, href?:string, icon?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, onClick?:fn() => void, title:string}>",
    "delay": "number",
    "hideDelay": "number"
   },
   "TreeList": {
-   "items": "array<{children?:array<{children,className,description,endContent,href,id,isDisabled,isExpanded,isSelected,label,onClick,startContent,style,target,xstyle}>, className?:string, description?:string, endContent?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, href?:string, id:string, isDisabled?:boolean, isExpanded?:boolean, isSelected?:boolean, label:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, onClick?:function, startContent?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, style?:{KhtmlBoxAlign,KhtmlBoxDirection,KhtmlBoxFlex,KhtmlBoxFlexGroup,KhtmlBoxLines,KhtmlBoxOrdinalGroup,KhtmlBoxOrient,KhtmlBoxPack,KhtmlLineBreak,KhtmlOpacity,KhtmlUserSelect,MozAnimation,MozAnimationDelay,MozAnimationDirection,MozAnimationDuration,MozAnimationFillMode}, target?:string, xstyle?:array<array<…>|boolean|tuple<…; …>|{::-moz-range-progress,::-moz-range-thumb,::-moz-range-track,::-webkit-resizer,::-webkit-scrollbar,::-webkit-scrollbar-button,::-webkit-scrollbar-corner,::-webkit-scrollbar-thumb,::-webkit-scrollbar-track,::-webkit-scrollbar-track-piece,::-webkit-search-cancel-button,::-webkit-search-decoration,::-webkit-search-results-button,::-webkit-search-results-decoration,::-webkit-slider-runnable-track,::-webkit-slider-thumb}>|boolean|tuple<{::-moz-range-progress,::-moz-range-thumb,::-moz-range-track,::-webkit-resizer,::-webkit-scrollbar,::-webkit-scrollbar-button,::-webkit-scrollbar-corner,::-webkit-scrollbar-thumb,::-webkit-scrollbar-track,::-webkit-scrollbar-track-piece,::-webkit-search-cancel-button,::-webkit-search-decoration,::-webkit-search-results-button,::-webkit-search-results-decoration,::-webkit-slider-runnable-track,::-webkit-slider-thumb}; {_opaque}>|{::-moz-range-progress,::-moz-range-thumb,::-moz-range-track,::-webkit-resizer,::-webkit-scrollbar,::-webkit-scrollbar-button,::-webkit-scrollbar-corner,::-webkit-scrollbar-thumb,::-webkit-scrollbar-track,::-webkit-scrollbar-track-piece,::-webkit-search-cancel-button,::-webkit-search-decoration,::-webkit-search-results-button,::-webkit-search-results-decoration,::-webkit-slider-runnable-track,::-webkit-slider-thumb}}>",
+   "items": "array<{children?:↻, className?:string, description?:string, endContent?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, href?:string, id… #75a36432",
    "density": "'balanced' | 'compact' | 'spacious'",
    "variant": "'lineGuides' | 'noGuides'",
    "header": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
@@ -1866,11 +1866,11 @@
    "isOptional": "boolean",
    "status": "{message?:string, type:'error'|'success'|'warning'}",
    "statusVariant": "'attached' | 'detached' | 'tooltip'",
-   "startIcon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | fn({accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}) | number | string | {contextType?:fn({children,value}), defaultProps?:{accentHeight?:number|string, accumulate?:'none'|'sum', additive?:'replace'|'sum', alignmentBaseline?:'after-edge'|'alphabetic'|'auto'|'baseline'|'before-edge'|'central'|'hanging'|'ideographic'|'inherit'|'mathematical'|'middle'|'text-after-edge'|'text-before-edge', allowReorder?:'no'|'yes', alphabetic?:number|string, amplitude?:number|string, arabicForm?:'initial'|'isolated'|'medial'|'terminal', aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:string, aria-brailleroledescription?:string, aria-busy?:'false'|'true'|boolean, aria-checked?:'false'|'mixed'|'true'|boolean, aria-colcount?:number}, displayName?:string, getDerivedStateFromError?:fn(any), getDerivedStateFromProps?:fn({accentHeight,accumulate,additive,alignmentBaseline,allowReorder,alphabetic,amplitude,arabicForm,aria-activedescendant,aria-atomic,aria-autocomplete,aria-braillelabel,aria-brailleroledescription,aria-busy,aria-checked,aria-colcount}; any), propTypes?:any}",
+   "startIcon": "ComponentClass<SVGProps<SVGSVGElement>; any> | FunctionComponent<SVGProps<SVGSVGElement>> | Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "labelTooltip": "string",
-   "searchSource": "{bootstrap:fn(), cancel?:fn(), search:fn(string; {update})}",
+   "searchSource": "{bootstrap:fn() => Promise|array<T>, cancel?:fn() => void, search:fn(string; {update:fn(array<T>) => void}) => Promise|array<T>}",
    "value": "T",
-   "onChange": "fn(T)",
+   "onChange": "fn(T) => void",
    "placeholder": "string",
    "hasEntriesOnFocus": "boolean",
    "maxMenuItems": "number",
@@ -1882,8 +1882,8 @@
    "hasAutoFocus": "boolean",
    "size": "'lg' | 'md' | 'sm'",
    "debounceMs": "number",
-   "onChangeQuery": "fn(string)",
-   "onOpenChange": "fn(boolean)"
+   "onChangeQuery": "fn(string) => void",
+   "onOpenChange": "fn(boolean) => void"
   },
   "TypeaheadItem": {
    "item": "T",

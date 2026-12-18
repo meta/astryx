@@ -23,7 +23,7 @@ export default {
     {
       name: "items",
       type: "ReadonlyArray<TopNavMenuItemData>",
-      description: "Menu items to display in the hover popover. Item href values follow the shared navigation rule described on Link; rejected destinations remain visible without navigation. Picking an item with the keyboard, a finger or a pen closes the menu and returns focus to the trigger (a mouse pick leaves it open); set the item's `hasCloseOnSelect` to false to keep the menu open for an action that reports its result on the item.",
+      description: "Menu items to display in the hover popover. Item href values follow the shared navigation rule described on Link; rejected destinations remain visible without navigation. Picking an item closes the menu and returns focus to the trigger.",
       required: true,
     },
     {

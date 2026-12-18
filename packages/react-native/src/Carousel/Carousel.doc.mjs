@@ -87,7 +87,7 @@ export default {
     {
       name: "hasEdgeFade",
       type: "boolean",
-      description: "Show a gradient edge-fade mask when content overflows, signalling that more items exist off-screen.",
+      description: "Accepted and draws nothing here (React Native has no mask): the next item peeking at the trailing edge shows that the row continues.",
       default: "true",
     },
     {
