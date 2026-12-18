@@ -18,7 +18,10 @@ import {DragSnapView} from '../../platform/src/controls/NativeDragSnap';
 import {SwipeRowView} from '../../platform/src/controls/NativeSwipeRow';
 import {NativeTextField} from '../../platform/src/controls/NativeTextInput';
 import {ZoomPagerView} from '../../platform/src/controls/NativeZoomPager';
-import {AstryxFilePicker} from '../../platform/src/filePicker/filePicker';
+import {
+  AstryxFilePicker,
+  toPickOptions,
+} from '../../platform/src/filePicker/filePicker';
 import {KNOWN_PROPS} from '../../platform/src/knownProps.generated';
 import {MaterialView} from '../../platform/src/material/MaterialView';
 import {AstryxAudio} from '../../platform/src/media/audio';
@@ -35,7 +38,10 @@ import {
   reportUnknownPropsHandedOn,
   resetWarningsForTesting,
 } from '../../platform/src/warnings';
-import {NativeWebView} from '../../platform/src/web/NativeWebView';
+import {
+  NativeWebView,
+  sessionHostProps,
+} from '../../platform/src/web/NativeWebView';
 import {themedElement} from '../../test/render';
 import {BottomSheet} from '../BottomSheet/BottomSheet';
 import {Calendar} from '../Calendar/Calendar';
@@ -52,6 +58,7 @@ import {AstryxAppRoot} from '../platform/AppRoot';
 import {AstryxCapabilitiesProvider} from '../platform/capabilities/context';
 import {PlatformSymbol} from '../platform/capabilities/PlatformSymbol';
 import {useFilePicker} from '../platform/capabilities/useFilePicker';
+import * as webViewHooks from '../platform/capabilities/useWebView';
 import {useDragOwner} from '../platform/dragOwner';
 import {NativeGestureOwnerProvider} from '../platform/hosts/NativeGestureOwnerProvider';
 import {NativeHostsProvider} from '../platform/hosts/NativeHostsProvider';
@@ -447,16 +454,92 @@ const HAND_OFFS: ReadonlyArray<{
     from: 'WebView session',
     to: 'NativeWebView session',
     run: extra => {
-      // WebView hands its session on: the copy it passes is what the platform web view checks.
-      const handed = reportUnknownPropsHandedOn(
-        'WebView session',
-        'NativeWebView session',
-        {isEphemeral: true, ...extra},
+      // WebView over the platform web view (as where the view is linked): it hands its session on.
+      withPlatformWebView(() =>
+        render(WebView, {
+          url: 'https://example.com/',
+          label: 'P',
+          session: {isEphemeral: true, ...extra},
+        }),
       );
-      reportUnknownProps('NativeWebView session', handed);
     },
   },
 ];
+
+/** Runs `run` with WebView drawing the platform's NativeWebView (Jest has no native view, so WebView draws its fallback). */
+function withPlatformWebView(run: () => void): void {
+  const spy = jest
+    .spyOn(webViewHooks, 'useNativeWebView')
+    .mockReturnValue(NativeWebView as never);
+  try {
+    run();
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+test('a mounted WebView reports a session name under its own name, also after resetWarnings()', () => {
+  const session = {isEphemeral: true, notAProp: true};
+  withPlatformWebView(() => {
+    let tree: renderer.ReactTestRenderer | undefined;
+    const element = (): React.ReactElement =>
+      themedElement(
+        <WebView
+          url="https://example.com/"
+          label="P"
+          session={session as never}
+        />,
+      );
+    act(() => {
+      tree = renderer.create(element());
+    });
+    resetWarningsForTesting();
+    act(() => tree!.update(element()));
+    act(() => tree!.unmount());
+  });
+  expect(messages()).toEqual([
+    'Astryx: WebView session takes no `notAProp`; it is ignored.',
+    'Astryx: WebView session takes no `notAProp`; it is ignored.',
+  ]);
+});
+
+test("the value handed on behaves like the app's: prototype getters, frozen state and fields reach the inner entry", async () => {
+  class SessionHandle {
+    get sessionId(): string {
+      return 's1';
+    }
+  }
+  const session = Object.freeze(new SessionHandle());
+  let received: unknown;
+  function Recording(props: {session?: unknown}): React.JSX.Element {
+    received = props.session;
+    return React.createElement(NativeWebView, props as never);
+  }
+  const spy = jest
+    .spyOn(webViewHooks, 'useNativeWebView')
+    .mockReturnValue(Recording as never);
+  try {
+    render(WebView, {url: 'https://example.com/', label: 'P', session});
+  } finally {
+    spy.mockRestore();
+  }
+  expect((received as {sessionId: string}).sessionId).toBe('s1');
+  expect(received).toBeInstanceOf(SessionHandle);
+  expect(Object.isFrozen(received)).toBe(true);
+  expect(sessionHostProps(received as never)).toEqual({sessionId: 's1'});
+  class Request {
+    get source(): string {
+      return 'files';
+    }
+  }
+  const handed = reportUnknownPropsHandedOn(
+    'useFilePicker().pick',
+    'AstryxFilePicker.pick',
+    new Request() as unknown as {source: string},
+  );
+  expect(toPickOptions(handed as never).source).toBe('files');
+  expect(messages()).toEqual([]);
+});
 
 test.each(HAND_OFFS)(
   '$from hands on to $to: one report, under $from',

@@ -31,10 +31,7 @@ import {useAstryx} from '../theme/useAstryx';
 import type {WebViewCoreProps} from './WebView.contract';
 import {webSource, WebFallback} from './internal/WebFallback';
 import {useWebViewStyles} from './WebView.styles';
-import {
-  reportUnknownProps,
-  reportUnknownPropsHandedOn,
-} from '../../platform/src/warnings';
+import {handOnUnchecked, reportUnknownProps} from '../../platform/src/warnings';
 
 /** What a WebView's `ref` can do. */
 export interface WebViewHandle {
@@ -78,13 +75,10 @@ export function WebView({
   useInspectable('WebView', base);
   // Before the fallback, so an unknown name reports where no native view draws the page too.
   reportUnknownProps('WebView', base);
+  // Checked on every render under WebView's name; the platform web view skips the copy handed to it.
+  reportUnknownProps('WebView session', session);
   const handedSession = React.useMemo(
-    () =>
-      reportUnknownPropsHandedOn(
-        'WebView session',
-        'NativeWebView session',
-        session,
-      ),
+    () => handOnUnchecked('NativeWebView session', session),
     [session],
   );
   const s = useWebViewStyles();
