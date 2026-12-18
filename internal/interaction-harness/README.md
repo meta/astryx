@@ -592,7 +592,10 @@ event `timeStamp`s (Chromium), but a handler that reads `performance.now()` or
 `Date.now()` sees one event per photograph, about 100 ms apart, so a
 clock-timed release flings slower when filmed than when played: a storyboard
 cannot show such a gesture; record it in real time instead, with
-`startScreencast` and `castStoryboard`. A photograph the engine fails
+`startScreencast` and `castStoryboard`. Before its first photograph, a
+storyboard waits for the page to present two frames: Chromium copies the
+photograph from the page's compositor surface, and right after a navigation
+the GPU process can still be without it. A photograph the engine fails
 throws the engine's error; a storyboard never takes it again.
 
 ## Page freeze
