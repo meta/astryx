@@ -30,6 +30,11 @@ import {
 import {platformInfoHandle} from '../../../platform/src/platformInfo/handle';
 import type {RouterStackOptions} from './options';
 import type {Astryx} from '../../theme/useAstryx';
+import {chromeAppearance} from '../chrome/color';
+import {lightnessStep, opaqueOver} from '../../internal/paint';
+import {AUTO_EDGE_BELOW} from '../../SearchField/internal/fill';
+import {stepToContrast, TEXT_CONTRAST} from '../../theme/contrast';
+import {IOS_SEARCH_FIELD_FILL} from '../../platform/internal/systemSearchField';
 import type {ThemeNativeDefaults} from '../../theme/themeNative';
 
 export function itemId(item: BarItem, index: number, side: string): string {
@@ -496,15 +501,22 @@ export type SearchFieldColors = Readonly<{
   textColor: ColorValue;
   placeholderColor: ColorValue;
   tintColor: ColorValue;
-  fieldColor: ColorValue;
+  /** Absent: UIKit's own fill stays (the theme's muted fill would not show on its page). */
+  fieldColor?: ColorValue;
 }>;
 
 /**
- * The native search field's colours in a theme (read in the theme the screen draws in): its primary text, its secondary
- * text for the placeholder and magnifier, its accent, and its muted background as the field — the same pair the drawn
- * field shows (SearchField: secondary text on the muted fill), so the field reads on the theme's page in every
- * appearance, whatever UIKit's trait would draw. Undefined (UIKit's own colours) for a theme that asks for the system's
- * own field fill (`native.textFieldFill: 'system'`, iOS Default), which mirrors the platform. Pure.
+ * The native search field's colours in a theme (read in the theme the screen draws in), so the field reads on the
+ * theme's page in every appearance, whatever UIKit's trait would draw:
+ * - the fill: the theme's muted background, sent only when it shows on the page — its CIE L* step from the page reaches
+ *   the drawn search field's floor for the field's interface style (`AUTO_EDGE_BELOW`: three quarters of the step of
+ *   iOS's own field on its page). Below it (a theme whose muted background is its page colour) none is sent and UIKit's
+ *   own translucent fill stays (`IOS_SEARCH_FIELD_FILL`), which shows on any page;
+ * - the placeholder and magnifier: the theme's secondary text, stepped in lightness (hue kept) to 4.5:1 on that fill
+ *   where it falls short (`stepToContrast`), else the primary text;
+ * - the typed text: the primary text; the tint: the accent.
+ * Undefined (UIKit's own colours) for a theme that asks for the system's own field fill (`native.textFieldFill:
+ * 'system'`, iOS Default), which mirrors the platform. Pure.
  */
 export function searchFieldColors(
   a: Astryx,
@@ -514,11 +526,22 @@ export function searchFieldColors(
     return undefined;
   }
   const c = a.tokens.color;
+  const style = chromeAppearance(a);
+  const page = c.backgroundBody;
+  const ownFill =
+    lightnessStep(c.backgroundMuted, page) >= AUTO_EDGE_BELOW[style];
+  const fill = opaqueOver(
+    ownFill ? c.backgroundMuted : IOS_SEARCH_FIELD_FILL[style],
+    page,
+  );
   return {
     textColor: c.textPrimary,
-    placeholderColor: c.textSecondary,
+    placeholderColor:
+      fill === null
+        ? c.textSecondary
+        : stepToContrast(c.textSecondary, [fill], TEXT_CONTRAST, c.textPrimary),
     tintColor: c.accent,
-    fieldColor: c.backgroundMuted,
+    ...(ownFill ? {fieldColor: c.backgroundMuted} : null),
   };
 }
 
@@ -590,7 +613,10 @@ export function toNativeSearchBarOptions(
     const textColor = nativeColor(colors.textColor);
     const placeholderColor = nativeColor(colors.placeholderColor);
     const tintColor = nativeColor(colors.tintColor);
-    const fieldColor = nativeColor(colors.fieldColor);
+    const fieldColor =
+      colors.fieldColor === undefined
+        ? undefined
+        : nativeColor(colors.fieldColor);
     if (textColor !== undefined) {
       out.textColor = textColor;
     }
