@@ -297,7 +297,15 @@ NS_INLINE AstryxStackScreenSeamHeaderSearchBarOptionsAutoCapitalize AstryxStackS
 @property (nonatomic, readonly) int32_t selectedScopeIndex;
 /** Default: 0. */
 @property (nonatomic, readonly) int32_t textRevision;
-- (instancetype)initWithEnabled:(BOOL)enabled placement:(AstryxStackScreenSeamHeaderSearchBarOptionsPlacement)placement integratedAsButton:(BOOL)integratedAsButton placeholder:(NSString * _Nullable)placeholder autoCapitalize:(AstryxStackScreenSeamHeaderSearchBarOptionsAutoCapitalize)autoCapitalize hidesWhenScrolling:(BOOL)hidesWhenScrolling obscuresBackground:(BOOL)obscuresBackground text:(NSString * _Nullable)text cancelButtonText:(NSString * _Nullable)cancelButtonText autoFocus:(BOOL)autoFocus scopeTitles:(NSArray<NSString *> *)scopeTitles selectedScopeIndex:(int32_t)selectedScopeIndex textRevision:(int32_t)textRevision NS_DESIGNATED_INITIALIZER;
+/** Colour as 0xRRGGBBAA; `present` NO when unset. */
+@property (nonatomic, readonly) AstryxSeamOptionalColor textColor;
+/** Colour as 0xRRGGBBAA; `present` NO when unset. */
+@property (nonatomic, readonly) AstryxSeamOptionalColor placeholderColor;
+/** Colour as 0xRRGGBBAA; `present` NO when unset. */
+@property (nonatomic, readonly) AstryxSeamOptionalColor tintColor;
+/** Colour as 0xRRGGBBAA; `present` NO when unset. */
+@property (nonatomic, readonly) AstryxSeamOptionalColor fieldColor;
+- (instancetype)initWithEnabled:(BOOL)enabled placement:(AstryxStackScreenSeamHeaderSearchBarOptionsPlacement)placement integratedAsButton:(BOOL)integratedAsButton placeholder:(NSString * _Nullable)placeholder autoCapitalize:(AstryxStackScreenSeamHeaderSearchBarOptionsAutoCapitalize)autoCapitalize hidesWhenScrolling:(BOOL)hidesWhenScrolling obscuresBackground:(BOOL)obscuresBackground text:(NSString * _Nullable)text cancelButtonText:(NSString * _Nullable)cancelButtonText autoFocus:(BOOL)autoFocus scopeTitles:(NSArray<NSString *> *)scopeTitles selectedScopeIndex:(int32_t)selectedScopeIndex textRevision:(int32_t)textRevision textColor:(AstryxSeamOptionalColor)textColor placeholderColor:(AstryxSeamOptionalColor)placeholderColor tintColor:(AstryxSeamOptionalColor)tintColor fieldColor:(AstryxSeamOptionalColor)fieldColor NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 @end

@@ -75,18 +75,6 @@ query matched nothing", keeps that state distinct from "there is nothing here
 at all", and says how a capability that cannot work without a query declares
 that dependency.
 
-An earlier draft proposed collecting these props into one object-valued
-`search` prop. That is rejected in DEC-2: it would have cost nine
-deprecations across seven components, four of them a required prop, to solve
-a tidiness problem rather than one a person using an Astryx product meets.
-
-The trigger is [#6829](https://github.com/meta/astryx/pull/6829), which
-proposes `hasCreate` + `onCreate` on `MultiSelector` — a sixth and seventh
-search-adjacent prop on a component that already carries three, under a name
-`Tokenizer` already ships with a different contract. That pull request is
-blocked on this ruling, and the shape it adopts is the shape every later
-component copies.
-
 ## Ownership boundary
 
 **Owns**
@@ -158,15 +146,15 @@ component copies.
   architecture or implementation unless callers or interoperating systems
   intentionally depend on that exact mechanism as a public protocol.
 
-## Evidence: every search-shaped prop in core today
+## Evidence: the search-shaped props FR1–FR5 were decided on
 
-Read from `packages/core/src` at this record's base commit. This table is the
-evidence for FR1–FR5; it is not a migration plan.
+This table is the reading of `packages/core/src` that FR1–FR5 rest on; it is
+not a migration plan.
 
 | Component           | Query input exists because                        | Who resolves the query                                 | Placeholder                                       | "Nothing matched"                                        | Query observable by the caller                       | Create affordance                                         | Other search-shaped props                                      |
 | ------------------- | ------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------- |
 | `Selector`          | `hasSearch?: boolean` — default `false`           | the component, over its own `options`                  | `searchPlaceholder?: string` — `'Search…'`        | `emptySearchText?: ReactNode` — `'No results found'`     | **no** — `searchQuery` is internal `useState`        | —                                                         | `emptyText?: ReactNode` (`'No options'`, a different state)    |
-| `MultiSelector`     | `hasSearch?: boolean` — default `false`           | the component, over its own `options`                  | `searchPlaceholder?: string` — `'Search…'`        | `emptySearchText?: ReactNode` — `'No results found'`     | **no** — `searchQuery` is internal `useState`        | `hasCreate` + `onCreate` **proposed** in #6829            | `emptyText?: ReactNode` (`'No options'`)                       |
+| `MultiSelector`     | `hasSearch?: boolean` — default `false`           | the component, over its own `options`                  | `searchPlaceholder?: string` — `'Search…'`        | `emptySearchText?: ReactNode` — `'No results found'`     | **no** — `searchQuery` is internal `useState`        | MultiSelector had no create prop at this reading          | `emptyText?: ReactNode` (`'No options'`)                       |
 | `Tokenizer`         | `searchSource: SearchSource<T>` — **required**    | the caller's source                                    | `placeholder?: string` — the input is the control | `emptySearchResultsText?: string` — `'No results found'` | `onChangeQuery?: (query: string) => void`            | `hasCreate?: boolean` — **the component mints the token** | `minQueryLength?: number` (`1`), `debounceMs?: number` (`150`) |
 | `Typeahead`         | `searchSource: SearchSource<T>` — **required**    | the caller's source                                    | `placeholder?: string`                            | `emptySearchResultsText?: string`                        | `onChangeQuery?: (query: string) => void`            | —                                                         | `minQueryLength?: number`, `debounceMs?: number`               |
 | `BaseTypeahead`     | `searchSource: SearchSource<T>` — **required**    | the caller's source                                    | `placeholder?: string`                            | `emptySearchResultsText?: string`                        | `onChangeQuery?: (query: string) => void`            | `__queryEntries` — underscored, `@internal`               | `minQueryLength?: number`, `debounceMs?: number`               |
@@ -320,13 +308,11 @@ coexist indefinitely, not replace.
   deprecation costs little here and no user problem justifies breaking
   callsites that a cycle would carry.
 
-**`Tokenizer.hasCreate` needs no migration.** An earlier reading treated it as
-a collision, because `Tokenizer`'s `hasCreate` is a boolean with no callback
-while #6829 proposed a handler for `MultiSelector`. OQ5 settles it the other
-way: `Tokenizer` mints the token itself and reports it through
+**`Tokenizer.hasCreate` needs no migration.** `Tokenizer`'s `hasCreate` is a
+boolean with no callback: `Tokenizer` mints the token itself and reports it through
 `onChange(items, {item, type: 'create'})`, which is exactly the shape DEC-3
 describes, so `Tokenizer` already conforms and changes nothing.
-`MultiSelector` converges on it when #6829 returns.
+A `MultiSelector` create capability takes the same shape (FR5).
 
 ## Current-state impact
 
@@ -344,12 +330,6 @@ describes, so `Tokenizer` already conforms and changes nothing.
   `component:CommandPalette` cite this record instead of each recording a
   private copy. `component:MultiSelector` is `authority: draft` and is drafting
   exactly such a copy; that claim is withdrawn in favour of FR5 and FR6 here.
-- [#6829](https://github.com/meta/astryx/pull/6829) is blocked on this
-  ruling. Its `hasCreate` + `onCreate` pair is rejected by FR5, which admits
-  the same user need as `hasCreate` alone, reported through the component's
-  existing `onChange` with a descriptor naming the creation — the shape
-  `Tokenizer` already ships — so the capability cannot be half-configured and
-  one word does not carry two contracts.
 - `family:input-fields`, `spec:AST-002`, and `spec:AST-017` are read, not
   changed: field chrome, admission, and the deprecation lifecycle keep their
   owners.

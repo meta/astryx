@@ -24,6 +24,7 @@ export * from './horizontalScrollOffset';
 export * from './href';
 export * from './iconFrame';
 export * from './interaction';
+export * from './isRenderable';
 export * from './itemLineMark';
 export * from './itemTextInset';
 export * from './largeContent';

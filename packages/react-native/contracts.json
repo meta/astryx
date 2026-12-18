@@ -1905,8 +1905,8 @@
         "ios": 1
       },
       "spec": "platform/src/specs/navigation/AstryxStackScreenNativeComponent.ts",
-      "specHash": "sha256:68fee6d1e8d0e0f7602202c5d651e70d2c3a394fb84b4425219cb21603bd976d",
-      "typesHash": "sha256:8d89e575b2f3d014c9e45265855e333625ff08c8e8debdccb8ca694a3c102420"
+      "specHash": "sha256:2ae772abba1e97308d4113569e74793c508234fba4d7862c9d04897b2c4e14f4",
+      "typesHash": "sha256:961040c419811c77be90111eea888c50f8ca8ef0637e32fd2d5354ba28c847e6"
     },
     "view:AstryxSwipeRow": {
       "capability": "controls",

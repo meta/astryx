@@ -3,7 +3,7 @@
 /**
  * Button — a labelled action (core Button). The reference press control for the library.
  * @input label, variant, size, elevation, icon, width, isLoading, isInterruptible, isDisabled, tooltip, onClick,
- *   href, presentation; id/isHidden
+ *   href, presentation, isExpanded (a menu or popover trigger's open state); id/isHidden
  * @output a Pressable with the label (and leading icon), role button (link with href), busy/disabled states
  * @position anywhere an action is offered; in a row it shrinks and truncates its label; `size` follows an
  *   owner's slot size (SizeProvider) when not given
@@ -74,6 +74,7 @@ function ButtonBody({
   accessibilityHint,
   isPressed,
   onPressedChange,
+  isExpanded,
   surface = 'default',
   ...base
 }: ButtonProps): React.JSX.Element {
@@ -110,11 +111,13 @@ function ButtonBody({
       gap: GLASS_BUTTON_GAP,
     },
   );
-  // A toggle draws the Astryx button (the OS button has no pressed state), and so does glass (the OS button has none).
+  // A toggle draws the Astryx button (the OS button has no pressed state), and so do glass (the OS button has none) and
+  // a menu's trigger (the OS button carries no expanded state).
   if (
     resolvedPresentation === 'native' &&
     Native !== null &&
     isPressed === undefined &&
+    isExpanded === undefined &&
     glass === undefined
   ) {
     return (
@@ -168,6 +171,7 @@ function ButtonBody({
       {...(isPressed !== undefined
         ? {toggle: {isPressed, onPressedChange, pressedIcon: undefined}}
         : null)}
+      {...(isExpanded !== undefined ? {isExpanded} : null)}
       base={base}
     />
   );
