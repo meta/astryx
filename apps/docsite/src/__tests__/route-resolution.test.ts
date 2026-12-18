@@ -13,6 +13,7 @@ import {linkifyCode} from '../components/codeLinkifiers';
 import {buildOutline} from '../components/docs/docOutline';
 import {chartTypeExamples} from '../components/docs/chart-types-examples/examples';
 import {docsSidebarGroups} from '../components/docsSidebarData';
+import {docs as divergingColors} from '../../../../packages/cli/assets/docs/tree/chart-diverging-colors.doc.mjs';
 
 /**
  * Every topic page the site had before the CLI's docs were split into
@@ -479,7 +480,7 @@ describe('route resolution', () => {
     );
   });
 
-  it('sends one series above and below zero to one-color bars, and links no removed diverging example', () => {
+  it('sends one series above and below zero to one-color bars, and keeps no removed diverging example or red-and-green bar advice', () => {
     const rows =
       pageBySlug
         .get('visualization')
@@ -506,6 +507,12 @@ describe('route resolution', () => {
     ]) {
       expect(pages, removed).not.toContain(removed);
     }
+    // The Diverging colors reference no longer suggests red and green bars
+    // across zero, in the terminal guide or on the docsite.
+    const redAndGreen = 'Use red and green when the chart shows the sign';
+    expect(JSON.stringify(divergingColors)).not.toContain(redAndGreen);
+    expect(pages).not.toContain(redAndGreen);
+    expect(pages).toContain('--color-data-shamrock-5');
   });
 
   it('serves the live Chart types examples as Code tab source', () => {
