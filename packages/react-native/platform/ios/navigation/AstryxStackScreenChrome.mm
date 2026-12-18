@@ -348,6 +348,8 @@ static char AstryxChromeTintedBarKey;
   UIColor *_searchDefaultPlaceholderColor;
   UIColor *_searchDefaultGlyphTint;
   UIColor *_searchDefaultFieldColor;
+  /** The fill on the field is one this chrome wrote (cleared back to UIKit's when no fill is sent any more). */
+  BOOL _searchFieldColorWritten;
   BOOL _searchDefaultsKept;
   /** The `text` prop last applied (the field is written only when the prop changes). */
   NSString *_searchTextProp;
@@ -1175,9 +1177,15 @@ static UINavigationItemSearchBarPlacement AstryxSearchPlacementIntegrated(void) 
   }
   field.leftView.tintColor = _searchPlaceholderColor ?: _searchDefaultGlyphTint;
   bar.tintColor = _searchTintColor;  // nil: the tint it inherits again
-  // UIKit's own fill is tertiarySystemFillColor; it may not be set yet when the first colours arrive (before the
-  // field's first layout), so that is the fallback.
-  field.backgroundColor = _searchFieldColor ?: (_searchDefaultFieldColor ?: UIColor.tertiarySystemFillColor);
+  // The fill only when one is sent (the theme's fill shows on its page); else UIKit's own fill is left as it is, and a
+  // fill this chrome wrote earlier gives way to UIKit's again.
+  if (_searchFieldColor != nil) {
+    field.backgroundColor = _searchFieldColor;
+    _searchFieldColorWritten = YES;
+  } else if (_searchFieldColorWritten) {
+    field.backgroundColor = _searchDefaultFieldColor;  // nil: UIKit draws its own capsule fill
+    _searchFieldColorWritten = NO;
+  }
 }
 
 - (void)screenDidAppear

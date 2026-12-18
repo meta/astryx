@@ -5,8 +5,7 @@
  * @input label (the accessible name, not shown), icon (a shared icon name or a React element), variant, size, elevation,
  *   width, isLoading, isInterruptible, isDisabled, tooltip, onClick, href; library additions (gap wave 3): isPressed,
  *   onPressedChange, pressedIcon (core ToggleButton's names) and size `xl`; library additions (gap wave 4): count,
- *   countLabel, isCountVisible, hint; Showcase icon-button audit: surface ("glass"); isExpanded (a menu or popover
- *   trigger's open state); id/isHidden
+ *   countLabel, isCountVisible, hint; Showcase icon-button audit: surface ("glass"); id/isHidden
  * @output a square Pressable with the icon; role button (link with href), busy/disabled states; with `isPressed` a toggle
  *   button (iOS togglebutton `checked`, Android button `selected`), ToggleButton's pressed fill and the pressed icon
  * @position toolbars, rows, compact areas, engagement rows (Like, Save) and media transport rows (`xl`); `size` follows
@@ -86,7 +85,6 @@ function IconButtonBody({
   hint: hintProp,
   accessibilityLabel,
   accessibilityHint,
-  isExpanded,
   ...base
 }: IconButtonProps): React.JSX.Element {
   const onClick = pressHandler(onPress, onClickProp);
@@ -179,7 +177,6 @@ function IconButtonBody({
       {...(isPressed !== undefined
         ? {toggle: {isPressed, onPressedChange, pressedIcon}}
         : null)}
-      {...(isExpanded !== undefined ? {isExpanded} : null)}
       elevation={elevation}
       isLoading={isLoading}
       isInterruptible={isInterruptible}

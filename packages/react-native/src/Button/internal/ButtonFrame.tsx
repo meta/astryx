@@ -55,10 +55,7 @@ import {
 import {isAcceptedHref} from '../../internal/href';
 import {useOpenURL} from '../../internal/link';
 import {IconFrameContext} from '../../internal/iconFrame';
-import {
-  toggleButtonAccessibility,
-  withExpandedState,
-} from '../../internal/platformRoles';
+import {toggleButtonAccessibility} from '../../internal/platformRoles';
 import {SlotSizeContext} from '../../internal/size';
 import {
   pressHint,
@@ -162,10 +159,6 @@ export interface ButtonFrameProps extends SharedProps {
   isCountVisible?: boolean;
   /** The accessibility hint, in place of the tooltip-derived one (IconButton `hint`, `accessibilityHint`). */
   hint?: string;
-  /**
-   * Whether the menu or popover the button opens is showing (`isExpanded`); undefined says no expanded state.
-   */
-  isExpanded?: boolean;
   /** The spoken name, in place of the composed one (`accessibilityLabel`: internal/accessibleNameOverride). */
   name?: string;
   /** iOS: the words the large content viewer shows for a control that keeps one size at every text size (a glass circle). */
@@ -200,7 +193,6 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
     countText,
     isCountVisible = true,
     hint: ownHint,
-    isExpanded,
     name,
     surface,
     largeContentTitle,
@@ -351,10 +343,6 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
     toggle === undefined
       ? null
       : toggleButtonAccessibility({strings: strings, isPressed: isPressed});
-  const accessibilityValue = withExpandedState(toggleA11y?.accessibilityValue, {
-    isExpanded,
-    strings,
-  });
 
   const wordsColor =
     surface !== undefined
@@ -422,11 +410,12 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
         : null)}
       accessibilityState={{
         ...toggleA11y?.accessibilityState,
-        ...(isExpanded !== undefined ? {expanded: isExpanded} : null),
         disabled: isBlocked,
         busy: isLoading,
       }}
-      {...(accessibilityValue !== undefined ? {accessibilityValue} : null)}
+      {...(toggleA11y?.accessibilityValue
+        ? {accessibilityValue: toggleA11y.accessibilityValue}
+        : null)}
       style={[
         s.root,
         // Placement before the size: a row's `minWidth: 0` (labels may truncate) must not cancel an icon-only
