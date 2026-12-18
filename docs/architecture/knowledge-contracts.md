@@ -1351,7 +1351,8 @@ supplies it.
 - **One review gate.** `review-required` carries both the code review and the
   spec approval. Code review leads while it is missing; once it is satisfied, a
   missing spec approval shows on the same status; success needs both. A missing
-  approval is `pending`, never a failure. The status names who can approve:
+  approval is `pending`, never a failure; a request for changes on the code
+  review fails it (`spec:AST-030` FR15). The status names who can approve:
 
   | Spec groups still missing                | `review-required` text                                                                    |
   | ---------------------------------------- | ----------------------------------------------------------------------------------------- |

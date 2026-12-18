@@ -982,10 +982,26 @@ describe('review-signal review-app approval for write-access authors', () => {
     ]);
   });
 
-  it('keeps the gate pending when the latest exact-head app verdict requests changes', async () => {
+  it('fails the gate when the latest exact-head app verdict requests changes', async () => {
     const {mutations} = await runSignal({
       eventName: 'pull_request_target',
       reviews: [appReview('APPROVED'), appReview('CHANGES_REQUESTED')],
+      reviewApp: APP,
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      expect.objectContaining({
+        state: 'failure',
+        description: 'Changes requested by the review app at this version.',
+      }),
+    ]);
+  });
+
+  it('leaves a new head waiting when the request for changes named the earlier head', async () => {
+    const OLD_HEAD = '4'.repeat(40);
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      reviews: [appReview('CHANGES_REQUESTED', OLD_HEAD)],
       reviewApp: APP,
     });
 
