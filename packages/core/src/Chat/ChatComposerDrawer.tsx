@@ -8,7 +8,8 @@
  * @output Exports ChatComposerDrawer component
  * @position Collapsible drawer panel for ChatComposer.
  *   Supports expanded (full content) and collapsed (default or caller-composed
- *   summary) states with fade animation and grid-template-rows height transition.
+ *   summary) states. A collapse fades the content out, then hides it, so the
+ *   composer takes its new height once.
  *   The collapse toggle exposes aria-expanded + aria-controls linking it to
  *   the content region (disclosure pattern).
  *
@@ -205,17 +206,16 @@ const styles = stylex.create({
     pointerEvents: 'none' as const,
   },
 
-  // Animated content area — height collapses via grid-template-rows,
-  // items stay in place and fade in/out (no translateY slide).
-  contentGrid: {
-    display: 'grid',
-    gridTemplateRows: '1fr',
-    transitionProperty: 'grid-template-rows',
-    transitionDuration: durationVars['--duration-medium'],
-    transitionTimingFunction: easeVars['--ease-standard'],
+  // The content region keeps its space while the content fades out, then
+  // hides, so the composer takes its new height once instead of laying out
+  // the page on every frame of a height animation.
+  contentRegion: {
+    transitionProperty: 'display',
+    transitionBehavior: 'allow-discrete',
+    transitionDuration: durationVars['--duration-fast'],
   },
-  contentGridCollapsed: {
-    gridTemplateRows: '0fr',
+  contentRegionCollapsed: {
+    display: 'none',
   },
   content: {
     minHeight: 0,
@@ -228,6 +228,14 @@ const styles = stylex.create({
     transitionDuration: durationVars['--duration-medium'],
     transitionDelay: durationVars['--duration-fast'],
     transitionTimingFunction: easeVars['--ease-standard'],
+  },
+  // After the first change, the content fades in when the region shows
+  // again. A drawer that renders expanded shows its content at once.
+  contentFadesIn: {
+    opacity: {
+      default: 1,
+      '@starting-style': 0,
+    },
   },
   contentCollapsed: {
     opacity: 0,
@@ -271,11 +279,19 @@ export function ChatComposerDrawer({
   const isCollapsed = isControlled ? controlledCollapsed : internalCollapsed;
 
   const canCollapse = count != null;
+  const isContentCollapsed = canCollapse && isCollapsed;
+  // Derived during render, so an owner-set `isCollapsed` counts as a change
+  // too.
+  const [shownCollapsed, setShownCollapsed] = useState(isContentCollapsed);
+  const [hasChangedCollapse, setHasChangedCollapse] = useState(false);
+  if (shownCollapsed !== isContentCollapsed) {
+    setShownCollapsed(isContentCollapsed);
+    setHasChangedCollapse(true);
+  }
 
   // Links the toggle to the region it shows/hides so assistive tech can move
   // from the button to its controlled content (disclosure pattern). The
-  // content stays mounted while collapsed (hidden via the grid-row collapse),
-  // so the reference always resolves.
+  // content stays mounted while collapsed, so the reference always resolves.
   const contentId = useId();
 
   const toggle = () => {
@@ -349,18 +365,18 @@ export function ChatComposerDrawer({
 
       <div
         id={contentId}
-        // The 0fr row keeps the collapse animation in place. `inert` also
-        // removes visually hidden descendants from keyboard and assistive-
+        // `inert` removes the fading descendants from keyboard and assistive-
         // technology navigation until the drawer expands again.
-        inert={canCollapse && isCollapsed ? true : undefined}
+        inert={isContentCollapsed ? true : undefined}
         {...stylex.props(
-          styles.contentGrid,
-          canCollapse && isCollapsed && styles.contentGridCollapsed,
+          styles.contentRegion,
+          isContentCollapsed && styles.contentRegionCollapsed,
         )}>
         <div
           {...stylex.props(
             styles.content,
-            canCollapse && isCollapsed && styles.contentCollapsed,
+            hasChangedCollapse && styles.contentFadesIn,
+            isContentCollapsed && styles.contentCollapsed,
           )}>
           {children}
         </div>
