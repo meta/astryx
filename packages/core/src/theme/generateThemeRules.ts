@@ -75,6 +75,7 @@ import {withoutUnsetComponents} from './mergeComponents';
 import {PRESS_BELIEVED_SELECTOR} from '../privateAttributes/press';
 import {ROOT_SCHEME_UNNAMED, rootSchemeIs} from '../privateAttributes/scheme';
 import {mediaDarkPageIs} from '../privateAttributes/mediaDarkPage';
+import {componentTargetMetadata} from './componentTargetMetadata';
 import {darkPageSides} from './invertedSurfaceSide';
 
 /**
@@ -234,10 +235,6 @@ function appendPseudoToSelectorList(selector: string, pseudo: string): string {
 const COARSE_POINTER_QUERY = '(pointer: coarse)';
 const ACTIVE_PSEUDO = /:active(?![-\w])/g;
 const HOVER_PSEUDO = /^:hover(?![-\w])/;
-const PICKER_HOVER_TARGETS = new Set([
-  'calendar-day',
-  'date-range-input-preset',
-]);
 
 /**
  * The rules for one themed pseudo-class override. A themed `:active` follows
@@ -1344,6 +1341,7 @@ function generateComponentRules(
   }: ComponentRuleOptions = {},
 ): void {
   for (const [component, rules] of Object.entries(components)) {
+    const hover = componentTargetMetadata.get(component)?.hover;
     for (const [key, styles] of Object.entries(rules)) {
       /**
        * Emit a style block on a selector: its declarations, then its
@@ -1455,9 +1453,8 @@ function generateComponentRules(
               toKebabCase,
             );
             for (const rule of pseudoRules(selector, pseudo, declarations)) {
-              // Match the date controls' own hover capability guard.
               const guardedRule =
-                PICKER_HOVER_TARGETS.has(component) && HOVER_PSEUDO.test(pseudo)
+                hover === 'primary-hover' && HOVER_PSEUDO.test(pseudo)
                   ? `  @media (hover: hover) {\n${rule}\n  }`
                   : rule;
               parts.push(wrap(guardedRule));
