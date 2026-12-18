@@ -5,11 +5,19 @@
 - **A prop or option an entry point does not take is a development error.** Passing a name that is not in the
   entry's types (a typo, or a name the package does not take) was silently ignored where the value is untyped (a
   cast, a spread, JavaScript). A development build now reports each such name once per entry with `console.error`,
-  naming the entry and the name, checked against the names the entry's types take (`platform/src/unknownProps.ts`). The components, hooks and imperative calls in `scripts/known-props.json` check
-  their props or options, also where a native view or module is absent; `scripts/generate-known-props.mjs` writes
-  their names to `platform/src/knownProps.generated.ts` from the types (`--check` in `check:generated`). Release
-  builds report nothing. `FileInput` gives the file picker its `accept` rules. `Popover`'s sheet form asks for
+  naming the entry and the name, checked against the names the entry's types take (`platform/src/unknownProps.ts`).
+  The components, hooks and imperative calls in `scripts/known-props.json` check their props or options, also where a
+  native view or module is absent; `scripts/generate-known-props.mjs` writes their names to
+  `platform/src/knownProps.generated.ts` from the types (`--check` in `check:generated`). Release builds report
+  nothing. `FileInput` gives the file picker its `accept` rules. `Popover`'s sheet form asks for
   `closeButton: 'hidden'` (it draws the same sheet).
+- **A docked bar on drawn tabs fills its accessory surface.** On drawn tabs (iOS's glass capsule and Android's card),
+  the bar a tab gets from `useDockedBar` now takes the accessory surface's full width. Before, the surface sized the
+  bar to its content, so anything in it laid out with `flex: 1` (a title over a progress line, say) got no width at
+  all: the surface drew empty and its text was missing for screen readers too. iOS's system tab accessory, the
+  floating `DockedBarBand` and other accessory content keep their layout. An app that set a width on its bar content
+  to work around this can drop it.
+
 - **iOS: the native bars, the native header search field and the native text fields follow the theme's chrome
   appearance.** A stack screen's own `appearance` reaches the native screen as the theme's chrome appearance (dark when
   the page fill is dark), as the stack and tabs hosts' `colorScheme` already does, so a dark-page theme in light
@@ -18,6 +26,7 @@
   same chrome appearance. The native header search field takes the theme's colours: primary text, secondary text for
   the placeholder and magnifier, the accent as tint and the muted background as its fill; a theme that asks for the
   system's own field fill keeps UIKit's colours. Android is unchanged. No app change is needed.
+
 - **Breaking: linking capabilities changes no build setting.** `astryx_capabilities` in the Podfile (which the config
   plugin and the shell write) adds the listed capabilities' native code and nothing else:
   - The package no longer compiles JavaScript ahead of time with Static Hermes or replaces React Native's Release
