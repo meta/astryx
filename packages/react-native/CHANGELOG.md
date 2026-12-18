@@ -7,12 +7,14 @@
   navigation bar with automatic insets), the scroll position it draws could stay unknown to React Native until the
   person scrolled, so `measure` and `measureInWindow` placed everything in the list off by that distance (for example a
   floating button stepping aside onto the wrong control). When an update ends, the stack and tabs hosts now tell React
-  Native the real position of each scroll view the update inserted into a window on their surface. Such a reused scroll
-  view may get one `onScroll` with its true offset (when its `scrollEventThrottle` allows); one whose position React
-  Native already knows gets none. Limits, until React Native fixes this itself: a scroll view that is in no window when
-  it is inserted (a tab that is not selected, a screen under the top one or one still waiting to be pushed) is not
-  checked, and a React Native `ScrollView` on a surface with no Astryx stack or tabs host stays affected. No app change
-  is needed.
+  Native the real position of each scroll view the update inserted into a window on their surface, while one of those
+  hosts is itself in a window. Such a reused scroll view may get one `onScroll` with its true offset (when its
+  `scrollEventThrottle` allows); one whose position React Native already knows gets none. Limits, until React Native
+  fixes this itself: a scroll view that is in no window when it is inserted (a tab that is not selected, a screen under
+  the top one or one still waiting to be pushed) is not checked; nor is one inside a full-screen presentation (a
+  full-screen `Modal` or a `fullScreenModal` route) that holds no stack or tabs host of its own, because the screens
+  behind it leave the window; and a React Native `ScrollView` on a surface with no Astryx stack or tabs host stays
+  affected. No app change is needed.
 
 - **iOS: the native search field keeps a visible fill in every theme.** The native header search field takes the
   theme's muted background as its fill only where it shows on the page (its lightness step from the page reaches the drawn

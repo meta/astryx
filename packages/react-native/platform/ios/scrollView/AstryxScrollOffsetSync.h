@@ -14,8 +14,10 @@
 // inserted state holds, the scroll view reports its offset again through its own `scrollViewDidScroll:`, which writes
 // the offset to its state and sends onScroll with the true offset when the scroll view's `scrollEventThrottle` allows
 // it. A scroll view whose offset matches is left alone, and one that is in no window when its transaction ends is not
-// checked. Remove this file and its two calls once React Native's `updateState:oldState:` reports a native offset that
-// differs from a fresh state's (the upstream fix this works around).
+// checked. A host that is itself in no window (behind a full-screen presentation) checks nothing, so a scroll view
+// inside a full-screen presentation that holds no stack or tabs host is not checked either. Remove this file and its
+// two calls once React Native's `updateState:oldState:` reports a native offset that differs from a fresh state's (the
+// upstream fix this works around).
 #import <UIKit/UIKit.h>
 
 #ifdef __cplusplus
