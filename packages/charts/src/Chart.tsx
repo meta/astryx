@@ -602,9 +602,10 @@ export function Chart({
       store: labelStore,
       caps: labelCaps,
       sidePlotHeight,
+      base: baseMargin,
       anchorName: plotAnchorName,
     }),
-    [labelStore, labelCaps, sidePlotHeight, plotAnchorName],
+    [labelStore, labelCaps, sidePlotHeight, baseMargin, plotAnchorName],
   );
   const axisTitleFit = fitAxisTitles(axisTitles, innerWidth, innerHeight);
   const titleEntries = axisTitleEntries(axisTitles, (edge, axisTitle) =>

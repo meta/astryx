@@ -1473,6 +1473,56 @@ describe('ChartAxis category label fit', () => {
     });
   });
 
+  it('labels the first and last rows of a dense side axis (FR5, DEC-2)', () => {
+    const canvasProto = HTMLCanvasElement.prototype;
+    const svgProto = SVGElement.prototype as unknown as {
+      getScreenCTM?: () => unknown;
+    };
+    const originalGetContext = canvasProto.getContext;
+    const hadGetScreenCTM = 'getScreenCTM' in svgProto;
+    canvasProto.getContext = vi.fn(
+      () => null,
+    ) as unknown as typeof canvasProto.getContext;
+    if (!hadGetScreenCTM) {
+      svgProto.getScreenCTM = () => null;
+    }
+    try {
+      const rows = Array.from({length: 60}, (_, i) => `Row ${i + 1}`);
+      render(
+        <Chart
+          data={rows.map((row, i) => ({column: 'A', row, value: i % 7}))}
+          xKey="column"
+          height={300}
+          series={[
+            heatmapGL({
+              xKey: 'column',
+              yKey: 'row',
+              valueKey: 'value',
+              colorRange: ['#ffffff', '#000000'],
+            }),
+          ]}
+          axes={
+            <>
+              <ChartAxis position="bottom" animated={false} />
+              <ChartAxis position="left" animated={false} />
+            </>
+          }
+        />,
+      );
+      reportWidth(600);
+      const drawn = tickLabels('left axis');
+      // Rows under 14 px thin out, but the first and last rows keep a label.
+      expect(drawn.length).toBeLessThan(rows.length);
+      expect(drawn[0]).toBe('Row 1');
+      expect(drawn.at(-1)).toBe('Row 60');
+    } finally {
+      canvasProto.getContext = originalGetContext;
+      if (!hadGetScreenCTM) {
+        delete svgProto.getScreenCTM;
+      }
+    }
+  });
+
   it('adds no node per category for a format that returns empty text (PR1)', () => {
     const data = Array.from({length: 1000}, (_, i) => ({
       product: `Product ${i}`,

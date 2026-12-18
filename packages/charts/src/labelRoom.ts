@@ -270,6 +270,12 @@ export interface ChartLabelRoomValue {
   readonly caps: ChartMargin;
   /** The plot height that left and right category axes plan with. */
   readonly sidePlotHeight: number;
+  /**
+   * The base insets. The drawn insets are never smaller, and they do not
+   * depend on any label room, so a side axis plans the room past its first
+   * and last rows with them.
+   */
+  readonly base: ChartMargin;
   /** The svg's CSS anchor name, which label targets position from. */
   readonly anchorName: string;
 }
