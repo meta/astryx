@@ -90,8 +90,8 @@ function characterEm(character: string): number {
 }
 
 // Every browser that Astryx supports has `Intl.Segmenter`. Without it, code
-// points can split a flag, a joined emoji or a combining mark, so the whole
-// text is one unit ('whole'): it fits whole, or it draws no glyph. That unit
+// points can split a flag, a joined emoji or a combining mark. So the whole
+// text is one unit ('whole'). It fits whole, or it draws no glyph. That unit
 // takes the sum of its code points' widths, a combining mark's and a
 // joiner's included.
 function unitEm(unit: string): number {
