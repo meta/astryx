@@ -238,6 +238,23 @@ but acceptance alone is best effort, not a compatibility promise.
   unchanged and tightens automatically when the shared contract becomes
   authoritative; it is not a permanent adaptation exemption or an extension
   point.
+- **INV16 — A part earns a target when two consumers restyle it apart from its
+  host.** A visible part inside a targeted component gets a target of its own
+  when a theme needs to restyle that part apart from the component around it,
+  and two independent consumers need it: two products or themes. A first-party
+  Astryx theme that can reach the part only through structure (a child,
+  sibling, attribute, or `:has()` selector) counts as one consumer. The target
+  sits on the element that paints the part (INV4). A part that a shared Astryx
+  primitive renders keeps that primitive's target unless its host guarantees a
+  distinct visual contract for it (INV5). A state that changes how a part looks,
+  such as an icon-only or disabled presentation, is reflected on the owning
+  target, not given a part target (INV6). A part below this bar keeps its `none`
+  anatomy reason (INV3), and a theme that styles it does so best effort (INV9).
+  A removed target alias is not a part (INV12). (DEC-1)
+
+  INV16 gap: the Field description meets INV16's bar (two consumers restyle it
+  apart from Field) and has no target of its own: Field paints it as a plain
+  span, so a theme reaches it only by its id or its position.
 
 ## Approved deprecated-surface removal
 
@@ -436,6 +453,26 @@ how themes become output, or the design rationale for a component's appearance.
   compatibility-path removal is breaking. This record owns the exact deprecated
   theming cohort and its approved 0.7.0 removal window.
 
+### DEC-1 — A part earns a target when two consumers restyle it apart from its host
+
+**Reference:** `architecture:component-theming-surface/DEC-1`
+**Decider:** `<owner>`, `<date>`
+
+A theme author who needs to restyle a part that has no target writes a
+structural selector against Astryx's markup: a child, a sibling, an attribute,
+or the part's position. That selector keeps parsing and silently stops matching
+when the markup changes, so the theme breaks on an upgrade without an error.
+A target is a public promise (`architecture:public-component-api` DEC-2), so a
+part earns one when two consumers need it, the same bar the system sets for
+other public API, and a first-party Astryx theme that has to reach a part
+through structure is one of those consumers. INV3 stays whole: anatomy does not
+imply a target, and a part below the bar keeps its `none` reason.
+
+Rejected: a target on every element that paints theme-controlled output, which
+contradicts INV3 and makes every internal element public API. Rejected: deciding
+each part on its own, which leaves every request waiting for its own decision
+while themes keep shipping structural selectors.
+
 ## Verification
 
 | Invariant    | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Failure signal                                                                                                                                                                                                        |
@@ -450,6 +487,7 @@ how themes become output, or the design rationale for a component's appearance.
 | INV12, INV13 | Canonical-only runtime emission and discovery, removed-alias rejection, complete codemod mapping/tests, canonical maintained-theme/template inventory, and family-owner fixtures                                                                                                                                                                                                                                                                                                                                                | A removed alias is emitted or discovered, the migration mapping is incomplete, canonical targets change, removed compatibility metadata survives, or ownership stays implicit                                         |
 | INV14        | Component contract, owner review, focused no-match fallback test, and structural `extensibleAxes.test.ts` coverage with its explicit artwork-axis exemption list                                                                                                                                                                                                                                                                                                                                                                | An ineligible axis opens, a missing rule changes behavior unpredictably, the map/reflection/docs wiring drifts, or an artwork axis gains reflection or loses its exemption                                            |
 | INV15        | Shared root/adaptation component-validation fixtures covering finite, open, enrolled, and unresolved domains                                                                                                                                                                                                                                                                                                                                                                                                                    | Root and adaptation disagree, a valid open value requires a root style, a rule conditionally enrolls a custom value, or unresolved behavior becomes adaptation-specific                                               |
+| INV16        | Component review: each new part target names its two consumers (product reports, or a first-party theme selector that reaches the part through structure) in its component record; `themingTargets.test.ts` holds the declared target on the element that paints the part                                                                                                                                                                                                                                                       | A part target added for one consumer, a target on an element that paints nothing, or a part target for a state INV6 owns                                                                                              |
 
 Known conformance and verification gaps:
 
