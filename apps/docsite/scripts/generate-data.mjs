@@ -2277,6 +2277,8 @@ export interface DocTopic {
   parent?: string;
   /** Authored order within the parent’s sidebar group, if set */
   sidebarOrder?: number;
+  /** Text shown at the top of a tab, by tab id, from the guide that tab holds */
+  tabIntros?: Record<string, string>;
   /** A canary-only test page: served, but listed nowhere, not even the sitemap */
   fixture?: true;
   /** Full doc sections with content blocks */

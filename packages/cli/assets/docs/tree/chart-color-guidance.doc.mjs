@@ -8,7 +8,7 @@ export const docs = {
   placement: {
     parent: 'namespace:chart-styling',
     slot: 'guides',
-    order: 20,
+    order: 10,
   },
   category: 'guide',
   description: 'Choose data colors and style charts with Astryx’s tokens.',
@@ -36,6 +36,10 @@ export const docs = {
       id: 'guidelines-color-sets',
       title: 'Color sets',
       content: [
+        {
+          type: 'prose',
+          text: 'Choose the color set by what the colors show: named categories, one measure from low to high, values on either side of a midpoint, or a status.',
+        },
         {
           type: 'table',
           headers: ['What you want to show', 'Use'],
@@ -229,7 +233,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Apply these shared visual treatments across chart types. Keep their purpose and behavior in the chart usage guidance.',
+          text: 'Style every chart type’s surface, text, axes, marks, legend, tooltip, and annotations with these tokens and sizes, in any renderer.',
         },
         {
           type: 'heading',
@@ -253,27 +257,31 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Part', 'Appearance', 'Spacing'],
+          headers: ['Part', 'Appearance', 'Spacing', 'Light / Dark'],
           rows: [
             [
               'Chart card',
               'Use `--color-background-card` and round the card with `--radius-container`.',
               'Use `--spacing-4` for inner padding.',
+              '{@swatch --color-background-card light} / {@swatch --color-background-card dark}',
             ],
             [
               'Chart on an existing surface',
               'Use the surrounding background and corners.',
               'Follow the surrounding layout.',
+              'Surrounding background',
             ],
             [
               'Plot area',
               'Keep it square-cornered (`--radius-none`) and transparent unless it needs its own background.',
               'Plot margins depend on the renderer and the space needed for axis labels.',
+              'Transparent',
             ],
             [
               'Title and description',
               'See "Typography" under "Chart styling" in this guide for text styles.',
               'Keep the title and description together. Use `--spacing-1` between them and `--spacing-4` before the plot.',
+              'See Typography',
             ],
           ],
         },
@@ -284,27 +292,31 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Chart text', 'Typography', 'Color'],
+          headers: ['Chart text', 'Typography', 'Color', 'Light / Dark'],
           rows: [
             [
               'Chart title',
               'Choose an Astryx `Heading` style that fits the page hierarchy. It uses `--font-family-heading` and the selected style’s size, weight, and line-height tokens.',
               '`--color-text-primary`',
+              '{@swatch --color-text-primary light} / {@swatch --color-text-primary dark}',
             ],
             [
               'Exact values',
               '`--font-family-body`, `--text-body-size`, `--text-body-weight`, `--text-body-leading`',
               '`--color-text-primary`',
+              '{@swatch --color-text-primary light} / {@swatch --color-text-primary dark}',
             ],
             [
               'Supporting text: subtitles, axis titles and tick labels, legend labels, reference line labels, and annotations',
               '`--font-family-body`, `--text-body-size`, `--text-body-weight`, `--text-body-leading`',
               '`--color-text-secondary`',
+              '{@swatch --color-text-secondary light} / {@swatch --color-text-secondary dark}',
             ],
             [
               'Tooltips',
               '`--font-family-body`, `--text-body-size`, `--text-body-leading`. Use `--font-weight-semibold` for the title and key values, and `--text-body-weight` for other text.',
               'Title and values: `--color-text-primary`. Series labels: `--color-text-secondary`.',
+              'Light: {@swatch --color-text-primary light} and {@swatch --color-text-secondary light}. Dark: {@swatch --color-text-primary dark} and {@swatch --color-text-secondary dark}.',
             ],
           ],
         },
@@ -315,22 +327,25 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Part', 'Appearance', 'Spacing'],
+          headers: ['Part', 'Appearance', 'Spacing', 'Light / Dark'],
           rows: [
             [
               'Axis line and zero line',
-              'Use `--color-border-emphasized` so the axis stands out from the grid. Draw it at the bottom, or at zero when the scale crosses zero. Draw side axes only if they show ticks.',
+              'A 1px (`--border-width`) line in `--color-border-emphasized`, so the axis stands out from the grid. Draw it at the bottom, or at zero when the scale crosses zero. Draw side axes only if they show ticks.',
               'Follow the chart scale.',
+              '{@swatch --color-border-emphasized light} / {@swatch --color-border-emphasized dark}',
             ],
             [
               'Tick labels and axis titles',
               'Use `--color-text-secondary`. See "Typography" under "Chart styling" in this guide.',
               '`--spacing-2` between the label and axis.',
+              '{@swatch --color-text-secondary light} / {@swatch --color-text-secondary dark}',
             ],
             [
               'Gridlines',
-              'Use `--color-border` so the grid stays quieter than the axis.',
+              'A 1px (`--border-width`) line in `--color-border`, so the grid stays quieter than the axis. `--color-border` is translucent: use the value with its alpha, not an opaque copy.',
               'Follow the data scale.',
+              '{@swatch --color-border light} / {@swatch --color-border dark}',
             ],
           ],
         },
@@ -341,35 +356,49 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Part', 'Appearance'],
+          headers: ['Part', 'Appearance', 'Size', 'Light / Dark'],
           rows: [
             [
               'Line',
               'Draw the stroke in the series color. Show dots only when individual points matter.',
+              '2px stroke',
+              'Series color',
             ],
             [
               'Dots on a line',
               'Use circular dots filled with the series color.',
+              '3px radius',
+              'Series color',
             ],
             [
               'Hovered point',
               'Fill the dot with `--color-background-surface` and outline it in the series color.',
+              '4px radius, 2px outline',
+              '{@swatch --color-background-surface light} / {@swatch --color-background-surface dark}',
             ],
             [
               'Bar',
               'Fill with the series color. Use `--radius-element` on the end away from the baseline and apply the shared corner limit ("Corner radius limits" under "Chart styling" in this guide). Keep the baseline square and the bar length unchanged.',
+              '`--radius-element` corners, within the corner limit',
+              'Series color',
             ],
             [
               'Area',
               'Fill with the series color at 30% opacity, or fade from 30% at the top to transparent at the baseline. Outline the top edge only in the series color.',
+              '2px top edge',
+              'Series color',
             ],
             [
               'Hover region on bar charts',
               'Use `--color-overlay-hover` and `--radius-none` to highlight the band without changing the series color.',
+              'The hovered category’s band',
+              '{@swatch --color-overlay-hover light} / {@swatch --color-overlay-hover dark}',
             ],
             [
               'Crosshair on line charts',
-              'Draw a vertical line using `--color-text-primary` and `--border-width` at the hovered x value.',
+              'Draw a vertical line using `--color-text-primary` at the hovered x value.',
+              '1px (`--border-width`)',
+              '{@swatch --color-text-primary light} / {@swatch --color-text-primary dark}',
             ],
           ],
         },
@@ -380,19 +409,22 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Part', 'Appearance'],
+          headers: ['Part', 'Appearance', 'Light / Dark'],
           rows: [
             [
               'Legend labels',
               'Use `--color-text-secondary`. See "Typography" under "Chart styling" in this guide.',
+              '{@swatch --color-text-secondary light} / {@swatch --color-text-secondary dark}',
             ],
             [
               'Filled keys',
               'Match the series color and any non-color cue. Use `--radius-element` within the shared corner limit ("Corner radius limits" under "Chart styling" in this guide). An 8 × 8 px key with 4 px corners becomes a circle. To keep it a rounded square, use a radius below half its width.',
+              'Series color',
             ],
             [
               'Line and point keys',
               'Match the plotted mark’s color, line, dash pattern, or point shape.',
+              'Series color',
             ],
           ],
         },
@@ -407,19 +439,22 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Part', 'Appearance'],
+          headers: ['Part', 'Appearance', 'Light / Dark'],
           rows: [
             [
               'Hover card',
               'Use an Astryx `HoverCard` for chart details. Open it above the chart on hover or keyboard focus, and make it available on tap.',
+              '{@swatch --color-background-surface light} / {@swatch --color-background-surface dark}',
             ],
             [
               'Text',
               'Show exact values and units. Use `--color-text-primary` for the title and values and `--color-text-secondary` for series labels. See "Typography" under "Chart styling" in this guide.',
+              'Light: {@swatch --color-text-primary light} and {@swatch --color-text-secondary light}. Dark: {@swatch --color-text-primary dark} and {@swatch --color-text-secondary dark}.',
             ],
             [
               'Keys',
               'Match the plotted mark’s shape, series color, and any non-color cue.',
+              'Series color',
             ],
           ],
         },
@@ -434,18 +469,32 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Part', 'Appearance'],
+          headers: ['Part', 'Appearance', 'Size', 'Light / Dark'],
           rows: [
             [
               'Annotation labels',
               'Use `--color-text-secondary`. Put reference line labels inside the plot at the end of the line. See "Typography" under "Chart styling" in this guide.',
+              'Body text',
+              '{@swatch --color-text-secondary light} / {@swatch --color-text-secondary dark}',
             ],
             [
               'Reference line',
-              'Use a dashed line for a target, threshold, or comparison value. Default to `--color-data-neutral`, or choose another color from the active theme’s data palette. Make sure the line stands out against the chart background in light and dark mode and is distinct from the plotted series. Label it with its name and value. If it appears in a legend, match the line style. Default in light mode: {@swatch --color-data-neutral light}. Default in dark mode: {@swatch --color-data-neutral dark}.',
+              'Use a dashed line for a target, threshold, or comparison value. Default to `--color-data-neutral`, or choose another color from the active theme’s data palette. Make sure the line stands out against the chart background in light and dark mode and is distinct from the plotted series. Label it with its name and value. If it appears in a legend, match the line style.',
+              '1px (`--border-width`), dashed 6px on and 3px off',
+              '{@swatch --color-data-neutral light} / {@swatch --color-data-neutral dark}',
             ],
-            ['Error bars', 'Use `--color-text-primary`.'],
-            ['Confidence band', 'Use the series color at 15% opacity.'],
+            [
+              'Error bars',
+              'Use `--color-text-primary`.',
+              '1.5px stroke, 8px caps',
+              '{@swatch --color-text-primary light} / {@swatch --color-text-primary dark}',
+            ],
+            [
+              'Confidence band',
+              'Use the series color at 15% opacity.',
+              'No outline',
+              'Series color',
+            ],
           ],
         },
         {
@@ -469,7 +518,11 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Give each series a categorical token in the order {@link generic:tokens-data} lists them: blue, orange, purple, green, and so on. Apply these rules in your chart code; the renderer does not apply them for you. A series you color yourself still takes its slot, so the next series skips that token. From the eleventh series, the colors repeat from the first; report a warning when that happens.',
+          text: 'Give each series a categorical token in the order {@link generic:tokens-data} lists them: blue, orange, purple, green, and so on.',
+        },
+        {
+          type: 'prose',
+          text: 'Apply these rules in your chart code; the renderer does not apply them for you. A series you color yourself still takes its slot, so the next series skips that token. From the eleventh series, the colors repeat from the first; report a warning when that happens.',
         },
       ],
     },
@@ -479,7 +532,11 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'To use a theme’s palette or brand colors in charts, assign them to the data tokens with `defineTheme()`, with separate light and dark values. Reading a data token uses that assignment, not the theme’s tonal palette automatically. Tokens the theme does not set keep Core’s defaults. {@link generic:author-a-theme} shows how to define a theme.',
+          text: 'To use a theme’s palette or brand colors in charts, assign them to the data tokens with `defineTheme()`, with separate light and dark values.',
+        },
+        {
+          type: 'prose',
+          text: 'Reading a data token uses that assignment, not the theme’s tonal palette automatically. Tokens the theme does not set keep Core’s defaults. {@link generic:author-a-theme} shows how to define a theme.',
         },
         {
           type: 'prose',
@@ -491,6 +548,10 @@ export const docs = {
       id: 'implementation-assign-colors-to-numeric-ranges',
       title: 'Assign colors to numeric ranges',
       content: [
+        {
+          type: 'prose',
+          text: 'Map each numeric range to one stop of a sequential ramp, and give unavailable data its own label, not a color.',
+        },
         {
           type: 'code',
           label: 'Assign the blue stops to request-count ranges',
@@ -541,7 +602,11 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Use the same tokens in every renderer: CSS references for SVG and DOM, and resolved values for Canvas and Vega-Lite config. "Style a Recharts chart with theme tokens" in this guide applies them to a complete Recharts chart and tooltip.',
+          text: 'Use the same tokens in every renderer: CSS references for SVG and DOM, and resolved values for Canvas and Vega-Lite config.',
+        },
+        {
+          type: 'prose',
+          text: '"Style a Recharts chart with theme tokens" in this guide applies them to a complete Recharts chart and tooltip.',
         },
         {
           type: 'table',
@@ -580,7 +645,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: '*A Recharts bar chart and tooltip that use theme tokens for labels, grid, axis, target line, bars, hover states, and the tooltip card.*',
+          text: 'Apply the Chart styling tokens to a Recharts bar chart and its tooltip.',
         },
         {
           type: 'heading',

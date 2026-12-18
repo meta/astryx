@@ -47,63 +47,94 @@ const layoutExamples = {
   'Legend placement': {
     section: 'guidelines-layout-responsiveness',
     anchorId: 'legend-placement',
-    description:
-      'Choose Start or End, then select Narrow preview. In the narrow preview, the legend moves below the chart and wraps without separating keys from their labels.',
     load: () => import('./foundations-examples/LegendLayout'),
   },
   'Zero vs. missing': {
     section: 'guidelines-data-content',
     anchorId: 'zero-and-missing-orders',
     previewWidth: 'min(520px, calc(100vw - 80px))',
-    description:
-      'Tuesday recorded zero orders. Wednesday has no data, so the line breaks there and View counts says “No data”, not 0.',
     load: () => import('./foundations-examples/OrderValues'),
   },
   'Chart states': {
     section: 'guidelines-states',
     anchorId: 'preview-weekly-order-states',
-    description:
-      'Compare six states in the same card. Refreshing retains the last chart; partial data names what is missing. Clear filters and Retry demonstrate sample transitions without fetching data.',
     load: () => import('./foundations-examples/OrderStates'),
   },
   'Keep a selection as data updates': {
     section: 'guidelines-states',
     anchorId: 'live-order-updates',
-    description:
-      'Select Simulate update twice. The first update keeps 9:00 selected because it is still visible. The second moves the time window forward and explains why the selection clears.',
     load: () => import('./foundations-examples/LiveOrders'),
   },
   'Inspect orders': {
     section: 'guidelines-interactions',
     anchorId: 'inspect-orders-by-channel',
     previewWidth: 'min(540px, calc(100vw - 80px))',
-    description:
-      'Hover over or touch a day’s bars to see the Online and In-store counts without filtering the chart. The bars take no keyboard focus, so with a keyboard or a screen reader, open View counts to read the same counts as a table.',
     load: () => import('./foundations-examples/InspectOrders'),
   },
   'Explore orders': {
     section: 'guidelines-interactions',
     anchorId: 'explore-orders',
-    description:
-      'Use the dropdown in the card header to switch between four ways to explore the same orders. Hover over the chart for exact counts; the built-in data table provides those counts to screen readers.',
     load: () => import('./foundations-examples/ExploreOrders'),
   },
   'Zoom range': {
     section: 'guidelines-interactions',
     anchorId: 'zoom-range',
     previewWidth: 'min(520px, calc(100vw - 88px))',
-    description:
-      'Use Zoom in or Zoom out to change the dates shown without changing the full-week total. Select Reset to see the whole week again.',
     load: () => import('./foundations-examples/OrderRange'),
   },
   'Legend direction': {
     section: 'guidelines-rtl',
     anchorId: 'legend-reading-direction',
-    description:
-      'Switch reading direction or move the legend to the end. The legend changes sides, but the weeks and data stay in order.',
     load: () => import('./foundations-examples/LegendDirection'),
   },
 };
+
+type DocBlock = DocSection['content'][number] | undefined;
+
+/**
+ * The entry a map holds for a code block's label in this section. Only the
+ * map's own keys count, and a section needs an id: otherwise an unknown label
+ * or an inherited property such as `toString` would compare two missing
+ * section ids as equal.
+ */
+function exampleEntry<T extends {section: string}>(
+  examples: Partial<Record<string, T>>,
+  section: DocSection,
+  block: DocBlock,
+): T | undefined {
+  if (block?.type !== 'code' || !block.label || section.id == null) {
+    return undefined;
+  }
+  const entry = Object.hasOwn(examples, block.label)
+    ? examples[block.label]
+    : undefined;
+  return entry?.section === section.id ? entry : undefined;
+}
+
+/** Whether the code block at this index has a live example in this section. */
+function liveExampleAt(section: DocSection, blockIndex: number): boolean {
+  const block = section.content[blockIndex];
+  if (block?.type !== 'code' || !block.label) {
+    return false;
+  }
+  return (
+    exampleEntry(chartTypeExamples, section, block) != null ||
+    exampleEntry(layoutExamples, section, block) != null ||
+    (block.label === 'Compare related charts' &&
+      section.id === 'guidelines-layout-responsiveness') ||
+    (block.label === 'Keep product series consistent' &&
+      section.id === 'guidelines-data-content')
+  );
+}
+
+/**
+ * The prose right after a live example's code is its caption. The CLI prints
+ * it after the code; the docsite shows it as the example's description.
+ */
+function captionAfter(section: DocSection, blockIndex: number): string {
+  const next = section.content[blockIndex + 1];
+  return next?.type === 'prose' ? (next.text ?? '') : '';
+}
 
 const styles = stylex.create({
   anchoredSection: {position: 'relative'},
@@ -232,22 +263,26 @@ export function ReferenceDocView({
               </ComponentPreviewTheme>
             )}
             {section.content.map((block, blockIndex) => {
-              const chartType =
-                block.type === 'code' && block.label
-                  ? chartTypeExamples[block.label]
-                  : undefined;
-              if (chartType && chartType.section === section.id) {
+              if (
+                liveExampleAt(section, blockIndex - 1) &&
+                block.type === 'prose'
+              ) {
+                return null;
+              }
+              const caption = captionAfter(section, blockIndex);
+              const chartType = exampleEntry(chartTypeExamples, section, block);
+              if (chartType) {
                 return (
                   <ExampleBlock
                     key={blockIndex}
                     componentName="Chart"
-                    showDescription={Boolean(chartType.description)}
+                    showDescription={Boolean(caption)}
                     showTitle={false}
                     previewWidth="min(540px, calc(100vw - 88px))"
                     entry={{
                       anchorId: chartType.anchorId,
                       name: block.label ?? '',
-                      description: chartType.description ?? '',
+                      description: caption,
                       source: block.code ?? '',
                       registryItemPath: null,
                       load: chartType.load,
@@ -255,15 +290,12 @@ export function ReferenceDocView({
                   />
                 );
               }
-              const example =
-                block.type === 'code' && block.label
-                  ? layoutExamples[block.label as keyof typeof layoutExamples]
-                  : undefined;
-              if (example && example.section === section.id) {
+              const example = exampleEntry(layoutExamples, section, block);
+              if (example) {
                 const entry = {
                   anchorId: example.anchorId,
                   name: block.label ?? '',
-                  description: example.description,
+                  description: caption,
                   source: block.code ?? '',
                   registryItemPath: null,
                   load: example.load,
@@ -313,8 +345,7 @@ export function ReferenceDocView({
                     entry={{
                       anchorId: 'compare-related-charts',
                       name: block.label,
-                      description:
-                        'The West and East charts share a scale from 0 to 600 requests and the same weeks. Response time uses a separate scale from 0 to 200 milliseconds. The data is illustrative.',
+                      description: caption,
                       source: block.code ?? '',
                       registryItemPath: null,
                       load: loadRelatedCharts,
@@ -323,8 +354,7 @@ export function ReferenceDocView({
                 );
               }
               if (
-                (section.id === 'guidelines-data-content' ||
-                  section.id === 'how-many-series') &&
+                section.id === 'guidelines-data-content' &&
                 block.type === 'code' &&
                 block.label === 'Keep product series consistent'
               ) {
@@ -334,8 +364,7 @@ export function ReferenceDocView({
                     entry={{
                       anchorId: 'keep-product-series-consistent',
                       name: block.label,
-                      description:
-                        'The chart shows the three top-selling products and groups the other seven into one line. The leading products keep their colors and the chart keeps the same scale.',
+                      description: caption,
                       source: block.code ?? '',
                       registryItemPath: null,
                       load: loadProductSeries,

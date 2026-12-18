@@ -1578,8 +1578,8 @@
   "visualization/chart-styling": {
     "type": "docs.node",
     "children": [
-      "visualization/chart-styling/data-colors-in-renderers",
-      "visualization/chart-styling/chart-color-guidance"
+      "visualization/chart-styling/chart-color-guidance",
+      "visualization/chart-styling/data-colors-in-renderers"
     ],
     "mentions": []
   },
@@ -1653,7 +1653,7 @@
       "implementation-overview",
       "implementation-layout-and-updates",
       "implementation-details-and-controls",
-      "implementation-accessible-names-and-descriptions",
+      "implementation-recharts-d3-and-vega-lite",
       "implementation-motion",
       "implementation-example-walkthrough"
     ],

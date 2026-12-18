@@ -199,14 +199,20 @@ describe('route resolution', () => {
           ),
       ),
     ).toBe(true);
+    // How many series links to the Layout & interactions example rather
+    // than printing its code a second time.
+    const series = root?.sections.find(
+      section => section.id === 'how-many-series',
+    );
+    expect(series?.content.some(block => block.type === 'code')).toBe(false);
     expect(
-      root?.sections
-        .find(section => section.id === 'how-many-series')
-        ?.content.some(
-          block =>
-            block.type === 'code' &&
-            block.label === 'Keep product series consistent',
-        ),
+      series?.content.some(
+        block =>
+          block.type === 'prose' &&
+          block.text?.includes(
+            '[Keep product series consistent](/docs/visualization-layout-and-interactions?tab=guidelines#data-content-data-series)',
+          ),
+      ),
     ).toBe(true);
     const anatomy = root?.sections.find(section => section.id === 'anatomy');
     expect(anatomy?.content.map(block => block.type)).toEqual(['list']);
@@ -277,6 +283,14 @@ describe('route resolution', () => {
       expect(pageBySlug.has(slug), slug).toBe(false);
       expect(Object.hasOwn(docRedirects, slug), slug).toBe(false);
     }
+  });
+
+  it('introduces the Styling Tokens tab with the Token reference summary', async () => {
+    const {docs: references} =
+      await import('../../../../packages/cli/assets/docs/tree/references.doc.mjs');
+    expect(pageBySlug.get('visualization-chart-styling')?.tabIntros).toEqual({
+      tokens: references.summary,
+    });
   });
 
   it('puts the palettes and semantic examples in the Styling Tokens tab', () => {
@@ -374,10 +388,9 @@ describe('route resolution', () => {
     const referenceLine = styling[swatch]?.rows?.find(
       row => row[0] === 'Reference line',
     );
-    expect(referenceLine?.[1]).toContain(
-      '{@swatch --color-data-neutral light}',
+    expect(referenceLine?.at(-1)).toBe(
+      '{@swatch --color-data-neutral light} / {@swatch --color-data-neutral dark}',
     );
-    expect(referenceLine?.[1]).toContain('{@swatch --color-data-neutral dark}');
     expect(
       sections
         .flatMap(section => section.content)
@@ -508,9 +521,12 @@ describe('route resolution', () => {
     };
     const sections =
       pageBySlug.get('visualization-layout-and-interactions')?.sections ?? [];
-    const snippets = sections.flatMap(section =>
-      section.content.filter(block => block.type === 'code'),
-    );
+    // The Implementation recipes for other libraries have no preview.
+    const snippets = sections
+      .filter(section => section.id?.startsWith('guidelines-'))
+      .flatMap(section =>
+        section.content.filter(block => block.type === 'code'),
+      );
     expect(snippets.map(({label}) => label)).toEqual(Object.keys(files));
     for (const [label, file] of Object.entries(files)) {
       const source = readFileSync(

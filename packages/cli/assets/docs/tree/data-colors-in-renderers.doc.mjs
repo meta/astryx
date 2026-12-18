@@ -13,7 +13,7 @@ export const docs = {
   type: 'generic',
   name: 'data-colors-in-renderers',
   title: 'Use Astryx data colors in chart renderers',
-  placement: {parent: 'namespace:chart-styling', slot: 'guides', order: 10},
+  placement: {parent: 'namespace:chart-styling', slot: 'guides', order: 20},
   category: 'guide',
   description:
     'Give chart renderers the Astryx data colors: `dataVars` or raw CSS variables for SVG and DOM renderers such as Recharts and D3, and resolved values from `useTheme().token()` for Canvas and configuration-driven renderers such as Vega-Lite.',
