@@ -84,10 +84,8 @@ export const SYSTEM_ACCESSORY_SLOT_PROBE_ID = 'system-accessory-slot-probe';
 const OVERFLOW_TOLERANCE = 0.5;
 
 /**
- * The docked bar in a tab accessory, reporting a change in whether it fits the system slot; silent until the first
- * overflow. In the system slot the bar sits in a frame pinned to the slot's top and sides, where it was in the flow, but
- * free of the slot's height: laid out in the flow, the platform-sized slot constrains the content to its own height (a
- * text measures to the room it gets), so the bar's natural height can only be read outside it. Under drawn tabs the
+ * Reports when the bar's fit in the system slot changes. The platform-sized slot lays in-flow text out at its own
+ * height. So the bar sits in a frame pinned to the slot's top and sides, free of its height. Under drawn tabs the
  * surface grows to the bar, so the bar renders as it is and never reports.
  */
 function DockedBarInAccessory({
