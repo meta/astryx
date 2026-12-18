@@ -194,17 +194,19 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **AR5 — Focus-zoom floor.** FR11.
 - **AR6 — Search field.** With `type="search"` the native input has the
   searchbox role, so a screen reader announces a search field.
-- **AR7 — Visible context and the typing area.** A visible Field label stays
-  visible when the value changes. The native input displays its placeholder
-  while empty; the placeholder is not persistent context. Hiding the label
-  visually does not change the accessible name in AR1. In a table, a header
-  referenced through `aria-labelledby` contributes to the name as in AR1;
-  TextInput does not infer that association or add an edit affordance for the
-  cell. AR7 limit: TextInput does not require or validate visible cues. A label
-  can identify the field's purpose without marking the typing area.
-  `spec:AST-020` FR10 covers persistent labels or instructions;
-  `design:non-text-contrast` DR2–DR4 and DR6 govern whether the typing area
-  is identifiable with the border suppressed.
+- **AR7 — What to enter and where to type.** A label or nearby instruction
+  explains what to enter. A readable placeholder can show where to type while
+  the field is empty. Assess the resting field as it appears, then hide only
+  the border. If people can still see where to type and the remaining cue
+  meets its own contrast requirement, the border itself need not meet 3:1.
+  If the border is needed to find the typing area, it needs 3:1 contrast.
+  Assess focus separately. `design:non-text-contrast` governs these checks.
+
+  A visible label stays after entry; a placeholder does not. `spec:AST-020`
+  FR10 covers persistent labels and instructions. A visually hidden label
+  still names the input under AR1. In a table, `aria-labelledby` can link a
+  header to that name, but TextInput does not link it or add a visible edit
+  cue automatically. TextInput does not enforce visible cues.
 
 ## Design relationships
 
@@ -219,10 +221,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Status icon      | Trailing status icon (attached, tooltip); a button under `tooltip`. | Current source and tests | Supporting     | FR9                |
 
 `design:reduced-motion` governs the clear button's press scale (FR5).
-`design:non-text-contrast` governs whether the visible cues identify the
-control or its state (AR7). The control box carries `text-input`; the consumer
-anatomy names no control-box part, so this record carries no anatomy-theming
-map.
+The control box carries `text-input`; the consumer anatomy names no
+control-box part, so this record carries no anatomy-theming map.
 
 ## Family and system relationships
 
@@ -254,9 +254,9 @@ map.
 | AR6            | `TextInput.test.tsx` type suite (`type="search"` renders a searchbox); `TextInputKeyboardTraits.a11y.chromium.spec.ts`                                                                                                                                                                                                                                                                                                                                                                                     | `type="search"`                                                                                 | A search field without the searchbox role fails.                                                                                                                                                                                                                                        | `audit:TextInput/accessibility` |
 | ORD1–ORD3, PR1 | ORD1 and ORD2 are covered by the FR3 and FR6–FR8 rows. Evidence gap: no test asserts the description order or the absence of measurement                                                                                                                                                                                                                                                                                                                                                                   | —                                                                                               | —                                                                                                                                                                                                                                                                                       | `audit:TextInput/behavior`      |
 
-**AR7 verification.** `TextInput.test.tsx` covers placeholder rendering,
-visually hidden labels, and naming through a caller-supplied reference. These
-checks do not establish that a soft border makes the typing area identifiable.
+**AR7 verification.** `TextInput.test.tsx` checks placeholder rendering and
+accessible naming. Whether the typing area remains visible with the border
+hidden is a separate visual check.
 
 ## Current-state impact
 
