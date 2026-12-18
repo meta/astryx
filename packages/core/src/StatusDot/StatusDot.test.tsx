@@ -1,10 +1,53 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {afterEach, describe, it, expect, vi} from 'vitest';
-import {render, screen} from '@testing-library/react';
+import {afterEach, describe, it, expect, onTestFinished, vi} from 'vitest';
+import type {ReactNode} from 'react';
+import userEvent from '@testing-library/user-event';
+import {fireEvent, render, screen} from '@testing-library/react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
 import {StatusDot} from './StatusDot';
+import {Button} from '../Button/Button';
+import {Item} from '../Item/Item';
+import {Link} from '../Link/Link';
+import {Collapsible} from '../Collapsible/Collapsible';
+import {TabList} from '../TabList/TabList';
+import {Tab} from '../TabList/Tab';
+import {TabMenu} from '../TabList/TabMenu';
+import {TreeList} from '../TreeList/TreeList';
+import {Breadcrumbs} from '../Breadcrumbs/Breadcrumbs';
+import {BreadcrumbItem} from '../Breadcrumbs/BreadcrumbItem';
+import {Token} from '../Token/Token';
+import {SideNavItem} from '../SideNav/SideNavItem';
+import {SideNavHeading} from '../SideNav/SideNavHeading';
+import {NavHeadingMenu} from '../NavMenu/NavHeadingMenu';
+import {NavHeadingMenuItem} from '../NavMenu/NavHeadingMenuItem';
+import {CommandPaletteItem} from '../CommandPalette/CommandPaletteItem';
+import {Selector} from '../Selector/Selector';
+import {MultiSelector} from '../MultiSelector/MultiSelector';
+import {BaseTypeahead} from '../Typeahead/BaseTypeahead';
+import {TopNavItem} from '../TopNav/TopNavItem';
+import {TopNavMegaMenuItem} from '../TopNav/TopNavMegaMenuItem';
+import {SegmentedControl} from '../SegmentedControl/SegmentedControl';
+import {SegmentedControlItem} from '../SegmentedControl/SegmentedControlItem';
+import {Popover} from '../Popover/Popover';
+import {Avatar} from '../Avatar/Avatar';
+import {Markdown} from '../Markdown/Markdown';
+import {AvatarGroupOverflow} from '../AvatarGroup/AvatarGroupOverflow';
+import {ComplexSelector} from '../ComplexSelector/ComplexSelector';
+import {TopNavHeading} from '../TopNav/TopNavHeading';
+import {TopNavMenu} from '../TopNav/TopNavMenu';
+import {TopNavRenderContext} from '../TopNav/TopNavRenderContext';
+import {Stepper} from '../Stepper/Stepper';
+import {Step} from '../Stepper/Step';
+import {Dialog} from '../Dialog/Dialog';
+import {createSwipe} from '../Swipe/createSwipe';
+import {Citation} from '../Citation/Citation';
+import {ChatToolCalls} from '../Chat/ChatToolCalls';
+import {Banner} from '../Banner/Banner';
+import {EmptyState} from '../EmptyState/EmptyState';
+import {ChatComposerInput} from '../Chat/ChatComposerInput';
+import {createStaticSource} from '../Typeahead/createStaticSource';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
 import {declaredValue} from '../__tests__/stylexDeclarations';
 import {rulesDeclaredFor} from '../__tests__/pressState';
@@ -420,5 +463,598 @@ describe('StatusDot contract', () => {
       expect(timeouts).not.toHaveBeenCalled();
       expect(intervals).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('StatusDot tooltip placement', () => {
+  it('makes a standalone dot with a tooltip its own focus stop, still an image', () => {
+    render(<StatusDot variant="warning" label="Away" tooltip="Back at 3 pm" />);
+    const dot = screen.getByRole('img', {name: 'Away'});
+    expect(dot).toHaveAttribute('tabindex', '0');
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(dot).not.toHaveAttribute('aria-expanded');
+  });
+
+  it('shows a standalone dot tooltip when keyboard focus reaches the dot', async () => {
+    render(<StatusDot variant="warning" label="Away" tooltip="Back at 3 pm" />);
+    const dot = screen.getByRole('img', {name: 'Away'});
+    // jsdom has no :focus-visible; keyboard focus matches it in a browser.
+    const realMatches = dot.matches.bind(dot);
+    vi.spyOn(dot, 'matches').mockImplementation((selector: string) =>
+      selector === ':focus-visible' ? true : realMatches(selector),
+    );
+    await userEvent.tab();
+    expect(dot).toHaveFocus();
+    expect(
+      await screen.findByRole('tooltip', {hidden: true}),
+    ).toHaveTextContent('Back at 3 pm');
+  });
+
+  it('passes a click on a standalone dot to its container', async () => {
+    const onContainerClick = vi.fn();
+    render(
+      <div onClick={onContainerClick}>
+        <StatusDot variant="warning" label="Away" tooltip="Back at 3 pm" />
+      </div>,
+    );
+    await userEvent.click(screen.getByRole('img', {name: 'Away'}));
+    expect(onContainerClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds no focus stop inside a button and joins the tooltip text to its name', () => {
+    render(
+      <Button
+        label="Ana"
+        onClick={() => {}}
+        endContent={
+          <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+        }
+      />,
+    );
+    const dot = screen.getByRole('img', {name: 'Busy'});
+    expect(dot).not.toHaveAttribute('tabindex');
+    expect(dot).not.toHaveAttribute('aria-describedby');
+    expect(
+      screen.getByRole('button', {name: 'Ana Busy In a meeting'}),
+    ).toBeInTheDocument();
+  });
+
+  it('joins the tooltip text to a menu item row name', () => {
+    render(
+      <Item
+        role="menuitem"
+        label="Ana"
+        endContent={
+          <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+        }
+      />,
+    );
+    expect(screen.getByRole('img', {name: 'Busy'})).not.toHaveAttribute(
+      'tabindex',
+    );
+    expect(
+      screen.getByRole('menuitem', {name: 'Ana Busy In a meeting'}),
+    ).toBeInTheDocument();
+  });
+
+  it('joins the tooltip text to a link name', () => {
+    render(
+      <Link href="/people/ana">
+        Ana <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+      </Link>,
+    );
+    expect(
+      screen.getByRole('link', {name: 'Ana Busy In a meeting'}),
+    ).toBeInTheDocument();
+  });
+
+  it('adds no focus stop inside a Link without href or onClick', () => {
+    render(
+      <Link>
+        Cleo <StatusDot variant="error" label="Offline" tooltip="Back Monday" />
+      </Link>,
+    );
+    expect(screen.getByRole('img', {name: 'Offline'})).not.toHaveAttribute(
+      'tabindex',
+    );
+  });
+
+  it('joins the tooltip text to a Collapsible trigger name', () => {
+    render(
+      <Collapsible
+        trigger={
+          <>
+            Build 812{' '}
+            <StatusDot
+              variant="success"
+              label="Passed"
+              tooltip="Passed in 4 min"
+            />
+          </>
+        }>
+        Details
+      </Collapsible>,
+    );
+    expect(screen.getByRole('img', {name: 'Passed'})).not.toHaveAttribute(
+      'tabindex',
+    );
+    expect(
+      screen.getByRole('button', {name: /Build 812 Passed Passed in 4 min/}),
+    ).toBeInTheDocument();
+  });
+
+  it.each(['treeitem', 'gridcell'])(
+    'adds no focus stop inside an Item row with role %s',
+    role => {
+      render(
+        <Item
+          role={role}
+          label="Docs"
+          endContent={
+            <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+          }
+        />,
+      );
+      expect(screen.getByRole('img', {name: 'Busy'})).not.toHaveAttribute(
+        'tabindex',
+      );
+    },
+  );
+
+  describe('adds no focus stop inside other Core controls', () => {
+    const dot = (
+      <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+    );
+    const expectNoStop = () =>
+      expect(
+        screen.getByRole('img', {name: 'Busy', hidden: true}),
+      ).not.toHaveAttribute('tabindex');
+
+    it.each<[string, () => ReactNode]>([
+      [
+        'a TabList tab',
+        () => (
+          <TabList value="home" onChange={() => {}}>
+            <Tab value="home" label="Home" endContent={dot} />
+          </TabList>
+        ),
+      ],
+      [
+        'a TreeList item',
+        () => (
+          <TreeList items={[{id: 'docs', label: 'Docs', endContent: dot}]} />
+        ),
+      ],
+      [
+        'a Breadcrumbs link',
+        () => (
+          <Breadcrumbs>
+            <BreadcrumbItem href="/ana">Ana {dot}</BreadcrumbItem>
+            <BreadcrumbItem isCurrent>Profile</BreadcrumbItem>
+          </Breadcrumbs>
+        ),
+      ],
+      [
+        'a Breadcrumbs menu trigger',
+        () => (
+          <Breadcrumbs>
+            <BreadcrumbItem menu={[{label: 'Data', onClick: () => {}}]}>
+              Teams {dot}
+            </BreadcrumbItem>
+            <BreadcrumbItem isCurrent>Overview</BreadcrumbItem>
+          </Breadcrumbs>
+        ),
+      ],
+      [
+        'a Token link',
+        () => <Token label="Ana" href="/ana" endContent={dot} />,
+      ],
+      [
+        'a SideNavItem link',
+        () => <SideNavItem label="Inbox" href="/inbox" endContent={dot} />,
+      ],
+      [
+        'a SideNavHeading link',
+        () => <SideNavHeading heading="Team" headingHref="/team" icon={dot} />,
+      ],
+      [
+        'a NavHeadingMenuItem',
+        () => (
+          <NavHeadingMenu>
+            <NavHeadingMenuItem label={<>Docs {dot}</>} href="#docs" />
+          </NavHeadingMenu>
+        ),
+      ],
+      [
+        'a TabMenu item',
+        () => (
+          <TabList value="home" onChange={() => {}}>
+            <Tab value="home" label="Home" />
+            <TabMenu
+              label="More"
+              options={[{value: 'busy', label: 'Busy room', icon: dot}]}
+            />
+          </TabList>
+        ),
+      ],
+      [
+        'a TopNavItem link',
+        () => <TopNavItem label="Inbox" href="/inbox" icon={dot} />,
+      ],
+      [
+        'a TopNavMegaMenuItem link',
+        () => <TopNavMegaMenuItem title="Reports" href="#reports" icon={dot} />,
+      ],
+      [
+        'a SegmentedControl item',
+        () => (
+          <SegmentedControl value="busy" onChange={() => {}} label="Status">
+            <SegmentedControlItem value="busy" label="Busy room" icon={dot} />
+          </SegmentedControl>
+        ),
+      ],
+      [
+        'an Avatar link, in its status',
+        () => <Avatar name="Ana Lee" href="/ana" status={dot} />,
+      ],
+      [
+        'an AvatarGroup overflow button',
+        () => (
+          <AvatarGroupOverflow count={3} onClick={() => {}}>
+            {dot}
+          </AvatarGroupOverflow>
+        ),
+      ],
+      [
+        'a ComplexSelector trigger',
+        () => (
+          <ComplexSelector label="Owner" value={[]} triggerLabel={dot}>
+            {() => null}
+          </ComplexSelector>
+        ),
+      ],
+      [
+        'a TopNavHeading link, in its logo',
+        () => <TopNavHeading heading="Team" headingHref="/team" logo={dot} />,
+      ],
+      [
+        'a TopNavMenu item',
+        () => (
+          <TopNavMenu
+            label="Menu"
+            items={[{title: 'Reports', href: '#reports', icon: dot}]}
+          />
+        ),
+      ],
+      [
+        'a clickable Stepper step, in its indicator',
+        () => (
+          <Stepper activeStep={0} onStepClick={() => {}}>
+            <Step step={0} label="Shipping" indicator={dot} />
+          </Stepper>
+        ),
+      ],
+      [
+        'a static Avatar with a name tooltip, in its status',
+        () => <Avatar name="Ana Lee" tooltip="Ana Lee" status={dot} />,
+      ],
+      [
+        "a Markdown link's inline plugin content",
+        () => (
+          <Markdown
+            inlinePlugins={[
+              {
+                pattern: /\bBUSY\b/g,
+                render: (_m, key) => <span key={key}>{dot}</span>,
+              },
+            ]}>
+            {'[Ana BUSY](https://example.com/ana)'}
+          </Markdown>
+        ),
+      ],
+      [
+        'a static AvatarGroup overflow',
+        () => <AvatarGroupOverflow count={3}>{dot}</AvatarGroupOverflow>,
+      ],
+      [
+        'a non-clickable Stepper step, in its hidden indicator',
+        () => (
+          <Stepper activeStep={0}>
+            <Step step={0} label="Shipping" indicator={dot} />
+          </Stepper>
+        ),
+      ],
+      [
+        'a logo-only TopNavHeading link',
+        () => <TopNavHeading headingHref="/team" logo={dot} />,
+      ],
+      [
+        'a SideNavHeading icon link beside its own heading links',
+        () => (
+          <SideNavHeading
+            heading="Team"
+            headingHref="/team"
+            subheading="Overview"
+            subheadingHref="/team/overview"
+            icon={dot}
+          />
+        ),
+      ],
+      [
+        "an Item's swipe action button",
+        () => (
+          <Item
+            label="Docs"
+            swipe={createSwipe({
+              leading: [
+                {id: 'busy', label: 'Busy', icon: dot, onActivate: () => {}},
+              ],
+            })}
+          />
+        ),
+      ],
+      [
+        'a Citation link, in its icon',
+        () => (
+          <Citation
+            source={{
+              title: 'Status report',
+              url: 'https://example.com',
+              icon: dot,
+            }}
+            number={1}
+          />
+        ),
+      ],
+      [
+        'a ChatToolCalls detail row, in its stats',
+        () => (
+          <ChatToolCalls
+            defaultIsExpanded
+            calls={[
+              {
+                name: 'read_file',
+                status: 'complete',
+                stats: dot,
+                resultDetail: 'ok',
+              },
+            ]}
+          />
+        ),
+      ],
+      [
+        'an unlinked Citation, in its hidden icon',
+        () => (
+          <Citation source={{title: 'Status report', icon: dot}} number={1} />
+        ),
+      ],
+      [
+        "a Banner's hidden icon",
+        () => <Banner status="info" title="Heads up" icon={dot} />,
+      ],
+      [
+        "an EmptyState's hidden icon",
+        () => <EmptyState title="Nothing here" icon={dot} />,
+      ],
+      [
+        'a CommandPalette item',
+        () => <CommandPaletteItem value="ana">Ana {dot}</CommandPaletteItem>,
+      ],
+    ])('inside %s', (_host, renderHost) => {
+      render(renderHost());
+      expectNoStop();
+    });
+
+    it('inside a Selector trigger and option', async () => {
+      const user = userEvent.setup();
+      render(
+        <Selector
+          label="Status"
+          value="busy"
+          onChange={() => {}}
+          options={[{value: 'busy', label: 'Busy'}]}
+          renderOption={() => dot}
+          renderValue={() => dot}
+        />,
+      );
+      const expectNoStops = () => {
+        for (const img of screen.getAllByRole('img', {
+          name: 'Busy',
+          hidden: true,
+        })) {
+          expect(img).not.toHaveAttribute('tabindex');
+        }
+      };
+      expectNoStops();
+      await user.click(screen.getByRole('combobox'));
+      expectNoStops();
+    });
+
+    it('keeps the stop of a dot in a layer opened from inside a control', () => {
+      render(
+        <Link href="#ana">
+          Ana{' '}
+          <Popover isOpen content={dot} label="Status">
+            <span>status</span>
+          </Popover>
+        </Link>,
+      );
+      expect(
+        screen.getByRole('img', {name: 'Busy', hidden: true}),
+      ).toHaveAttribute('tabindex', '0');
+    });
+
+    it('keeps the stop of a dot in a Dialog opened from inside a control', () => {
+      // jsdom has no modal dialog methods.
+      const {showModal, close} = HTMLDialogElement.prototype;
+      HTMLDialogElement.prototype.showModal = vi.fn(function (
+        this: HTMLDialogElement,
+      ) {
+        this.setAttribute('open', '');
+      });
+      HTMLDialogElement.prototype.close = vi.fn(function (
+        this: HTMLDialogElement,
+      ) {
+        this.removeAttribute('open');
+      });
+      onTestFinished(() => {
+        HTMLDialogElement.prototype.showModal = showModal;
+        HTMLDialogElement.prototype.close = close;
+      });
+      render(
+        <Link href="#ana">
+          Ana{' '}
+          <Dialog isOpen onOpenChange={() => {}} aria-label="Status">
+            {dot}
+          </Dialog>
+        </Link>,
+      );
+      expect(
+        screen.getByRole('img', {name: 'Busy', hidden: true}),
+      ).toHaveAttribute('tabindex', '0');
+    });
+
+    const tap = (element: HTMLElement) => {
+      fireEvent.pointerEnter(element, {pointerType: 'touch'});
+      fireEvent.pointerDown(element, {pointerType: 'touch'});
+      fireEvent.pointerUp(element, {pointerType: 'touch'});
+      fireEvent.click(element);
+    };
+
+    it('opens the tooltip on a tap of a dot in a static slot', async () => {
+      render(<Banner status="info" title="Heads up" icon={dot} />);
+      tap(screen.getByRole('img', {name: 'Busy', hidden: true}));
+      expect(
+        await screen.findByRole('tooltip', {hidden: true}),
+      ).toHaveTextContent('In a meeting');
+    });
+
+    it('leaves a tap on a dot inside a control to the control', async () => {
+      render(<Button label="Ana">Ana {dot}</Button>);
+      tap(screen.getByRole('img', {name: 'Busy', hidden: true}));
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
+    });
+
+    it('keeps the stop of a dot in a TopNavMenu drawer item that is not a control', () => {
+      render(
+        <TopNavRenderContext value="drawer">
+          <TopNavMenu label="Menu" items={[{title: 'Reports', icon: dot}]} />
+        </TopNavRenderContext>,
+      );
+      expect(
+        screen.getByRole('img', {name: 'Busy', hidden: true}),
+      ).toHaveAttribute('tabindex', '0');
+    });
+
+    it('keeps the stop of a dot in a TopNavItem that is not a control', () => {
+      render(<TopNavItem label="Inbox" icon={dot} />);
+      expect(
+        screen.getByRole('img', {name: 'Busy', hidden: true}),
+      ).toHaveAttribute('tabindex', '0');
+    });
+
+    it('inside a Typeahead option', async () => {
+      const user = userEvent.setup();
+      const items = [{id: 'busy', label: 'Busy'}];
+      render(
+        <BaseTypeahead
+          aria-label="Status"
+          searchSource={{search: () => items, bootstrap: () => items}}
+          value={null}
+          onChange={() => {}}
+          hasEntriesOnFocus
+          renderItem={() => dot}
+        />,
+      );
+      await user.click(screen.getByRole('combobox'));
+      expect(
+        await screen.findByRole('option', {hidden: true}),
+      ).toBeInTheDocument();
+      expectNoStop();
+    });
+
+    it('inside a chat trigger-menu option', async () => {
+      const user = userEvent.setup();
+      render(
+        <ChatComposerInput
+          debounceMs={0}
+          triggers={[
+            {
+              character: '@',
+              searchSource: createStaticSource([{id: 'ana', label: 'Ana'}]),
+              renderItem: () => dot,
+              onSelect: item => ({value: `@${item.id}`, label: item.label}),
+            },
+          ]}
+        />,
+      );
+      await user.type(screen.getByRole('combobox'), '@an');
+      expect(
+        await screen.findByRole('option', {hidden: true}),
+      ).toBeInTheDocument();
+      expectNoStop();
+    });
+
+    it('inside a MultiSelector option', async () => {
+      const user = userEvent.setup();
+      render(
+        <MultiSelector
+          label="Status"
+          value={[]}
+          onChange={() => {}}
+          options={[{value: 'busy', label: 'Busy'}]}
+          renderOption={() => dot}
+        />,
+      );
+      await user.click(screen.getByRole('combobox'));
+      expectNoStop();
+    });
+  });
+
+  it('keeps a focus stop for a dot outside a row action, in its end content', () => {
+    render(
+      <Item
+        label="Docs"
+        onClick={() => {}}
+        endContent={
+          <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+        }
+      />,
+    );
+    expect(screen.getByRole('img', {name: 'Busy'})).toHaveAttribute(
+      'tabindex',
+      '0',
+    );
+  });
+
+  it('does not repeat a tooltip that matches the label inside a control', () => {
+    render(
+      <Button
+        label="Ana"
+        onClick={() => {}}
+        endContent={
+          <StatusDot variant="success" label="Online" tooltip="Online" />
+        }
+      />,
+    );
+    expect(
+      screen.getByRole('button', {name: 'Ana Online'}),
+    ).toBeInTheDocument();
+  });
+
+  it('previews a hosted dot tooltip on hover', async () => {
+    render(
+      <Button
+        label="Ana"
+        onClick={() => {}}
+        endContent={
+          <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+        }
+      />,
+    );
+    expect(
+      await tooltipTextOnHover(screen.getByRole('img', {name: 'Busy'})),
+    ).toBe('In a meeting');
   });
 });

@@ -41,6 +41,8 @@
 import {useId, useLayoutEffect, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
+import {StaticInteractiveHost} from '../internal/StaticInteractiveHost';
 
 import {
   colorVars,
@@ -1298,7 +1300,7 @@ export function Step({
             }),
             stylex.props(styles.icon, iconColorStyle),
           )}>
-          {iconContent}
+          <StaticInteractiveHost>{iconContent}</StaticInteractiveHost>
         </div>
       );
     }
@@ -1690,7 +1692,9 @@ export function Step({
                 styles.otRowPadV(densitySpace),
                 focusOutlineStyles.focusVisible,
               )}>
-              {inner}
+              <InteractiveHostContext value={true}>
+                {inner}
+              </InteractiveHostContext>
             </button>
           ) : (
             <div
@@ -1787,7 +1791,9 @@ export function Step({
               styles.otPadBlock(densitySpace),
               focusOutlineStyles.focusVisible,
             )}>
-            {innerH}
+            <InteractiveHostContext value={true}>
+              {innerH}
+            </InteractiveHostContext>
           </button>
         ) : (
           <div
@@ -1854,8 +1860,10 @@ export function Step({
                 density === 'spacious' && styles.densitySpacious,
                 styles.densityInline(separatedDensityInline),
               )}>
-              {iconLabelNode}
-              {descriptionNode}
+              <InteractiveHostContext value={true}>
+                {iconLabelNode}
+                {descriptionNode}
+              </InteractiveHostContext>
             </button>
           ) : (
             <div
@@ -1927,8 +1935,10 @@ export function Step({
             density === 'spacious' && styles.densitySpacious,
             styles.densityInline(separatedDensityInline),
           )}>
-          {iconLabelNode}
-          {descriptionNode}
+          <InteractiveHostContext value={true}>
+            {iconLabelNode}
+            {descriptionNode}
+          </InteractiveHostContext>
         </button>
       ) : (
         <div

@@ -52,6 +52,7 @@ import {COMPACT_TOUCH_PRESENTATION_QUERY} from '../hooks/useAdaptivePresentation
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import * as stylex from '@stylexjs/stylex';
 import {Dialog} from '../Dialog/Dialog';
+import {StatusDot} from '../StatusDot/StatusDot';
 import userEvent from '@testing-library/user-event';
 import {rtlStyles} from '../utils';
 import {InternationalizationProvider} from '../i18n/InternationalizationProvider';
@@ -3478,6 +3479,61 @@ describe('PowerSearch value step (FR14–FR16)', () => {
       );
       done();
       expect(onChange).toHaveBeenCalledWith([openFilter], 'remove', 1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('adds no focus stop for a status dot in a choice row icon', () => {
+    const spy = mockModalDialogs();
+    try {
+      const iconConfig: PowerSearchConfig = {
+        ...config,
+        fields: config.fields.map(f =>
+          f.key === 'status'
+            ? {
+                ...f,
+                operators: f.operators.map(o =>
+                  o.value.type === 'enum'
+                    ? {
+                        ...o,
+                        value: {
+                          type: 'enum',
+                          values: STATUS_VALUES.map(v => ({
+                            ...v,
+                            icon: (
+                              <StatusDot
+                                variant="success"
+                                label="Busy"
+                                tooltip="In a meeting"
+                              />
+                            ),
+                          })),
+                        },
+                      }
+                    : o,
+                ),
+              }
+            : f,
+        ),
+      };
+      render(
+        <PowerSearch
+          config={iconConfig}
+          filters={[openFilter]}
+          onChange={vi.fn()}
+          presentation="bottom-sheet"
+        />,
+      );
+      openEditFlow('Status is Open');
+      const dots = within(sheet()).getAllByRole('img', {
+        name: 'Busy',
+        hidden: true,
+      });
+      expect(dots.length).toBeGreaterThan(0);
+      for (const dot of dots) {
+        expect(dot).not.toHaveAttribute('tabindex');
+      }
     } finally {
       spy.mockRestore();
     }
