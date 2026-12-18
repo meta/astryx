@@ -119,6 +119,56 @@ Consumer migration instructions belong in consumer docs and release notes.
 No component-local concept beyond the consumer props; `family:layout-regions`
 owns the shared structural-region boundary.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Toolbar
+cites: [FR1, FR2, FR4, FR7, AR1, AR2, FR3, FR5, ORD1, FR6]
+outcome:
+  role: toolbar
+  name: label-prop
+  reachable: when-enabled
+  sequential: choices
+parts:
+  root:
+    data: {size: prop.size}
+  start lane: {filled_by: startContent}
+  center lane: {filled_by: centerContent}
+  end lane: {filled_by: endContent}
+  overflow: {}
+props:
+  label: {type: text, required: true, doc: Names the toolbar (FR1).}
+  startContent: {type: content, doc: Controls at the start.}
+  centerContent: {type: content, doc: Controls in the middle.}
+  endContent: {type: content, doc: Controls at the end.}
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: Control size; inherits the nearest size, else md.
+  orientation:
+    type: enum[horizontal,vertical]
+    default: horizontal
+    doc: The arrow axis and the lane direction.
+  gap:
+    type: number-set[0,0.5,1,1.5,2,3,4,5,6,8,10]
+    doc: Space between controls.
+  variant:
+    type: named(SectionVariant:open-enum[section,transparent,muted])
+    doc: Section chrome (FR3).
+  dividers: {type: 'list[enum[top,bottom,start,end]]', doc: Divider edges (FR3).}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  roving-focus:
+    part: root
+    bind: {orientation: prop.orientation}
+  arrow-hint:
+    part: root
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Basis                                         |
