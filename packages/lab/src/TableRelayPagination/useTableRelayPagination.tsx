@@ -223,8 +223,10 @@ export function useTableRelayPagination<T extends Record<string, unknown>>(
   } | null>(null);
   const loadNextRef = useCommittedRef(loadNext);
 
-  // Syncs with the client: asks loadNext for the edges that the requested
-  // page lacks, one call at a time. A refetch drops the call in flight in a
+  // Effect: synchronizes the client with the requested page: it asks loadNext
+  // for the edges that the page lacks, one call at a time. Not a callback, ref
+  // callback or CSS because a refetch or the client's flag can change what the
+  // page lacks without an event. A refetch drops the call in flight in a
   // client such as Relay, and that call never settles. The client flag says
   // when the call ended. Without the flag, a new resetKey or a connection
   // shorter than the call's start count suggests that a refetch dropped it.
