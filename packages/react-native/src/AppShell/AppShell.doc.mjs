@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "AppShell",
   displayName: "App Shell",
+  import: "@astryxdesign/react-native",
   group: "AppShell",
   category: "Layout",
   keywords: [

@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Collapsible",
   displayName: "Collapsible",
+  import: "@astryxdesign/react-native",
   group: "Collapsible",
   category: "Container",
   keywords: [

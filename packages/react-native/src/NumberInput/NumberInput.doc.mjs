@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "NumberInput",
   displayName: "Number Input",
+  import: "@astryxdesign/react-native",
   category: "Form Controls",
   keywords: [
     "numberinput",

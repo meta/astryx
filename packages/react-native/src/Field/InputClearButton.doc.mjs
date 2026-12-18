@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "InputClearButton",
   displayName: "Input Clear Button",
+  import: "@astryxdesign/react-native",
   group: "Field",
   usage: {
     description: "The clear (×) action every input with `hasClear` draws (core InputClearButton).\n\nOn React Native (iOS and Android): it matches the web component.",

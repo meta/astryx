@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "StatusDot",
   displayName: "Status Dot",
+  import: "@astryxdesign/react-native",
   category: "Feedback & Status",
   keywords: [
     "statusdot",

@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Token",
   displayName: "Token",
+  import: "@astryxdesign/react-native",
   category: "Content",
   keywords: [
     "token",

@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "MetadataListItem",
   displayName: "Metadata List Item",
+  import: "@astryxdesign/react-native",
   group: "MetadataList",
   category: "Table & List",
   usage: {

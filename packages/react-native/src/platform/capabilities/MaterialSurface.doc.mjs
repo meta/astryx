@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "MaterialSurface",
   displayName: "Material Surface",
+  import: "@astryxdesign/react-native",
   group: "capabilities",
   usage: {
     description: "A View painted as a material surface: its fill when opaque, else the backdrop behind its children.\n\nOn React Native (iOS and Android): this library only; no examples here.",

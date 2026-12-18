@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "CheckboxInput",
   displayName: "Checkbox Input",
+  import: "@astryxdesign/react-native",
   group: "Checkbox",
   category: "Form Controls",
   keywords: [

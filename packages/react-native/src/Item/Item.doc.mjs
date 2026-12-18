@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Item",
   displayName: "Item",
+  import: "@astryxdesign/react-native",
   group: "Item",
   category: "Table & List",
   keywords: [

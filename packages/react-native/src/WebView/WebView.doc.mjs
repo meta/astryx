@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "WebView",
   displayName: "Web View",
+  import: "@astryxdesign/react-native",
   usage: {
     description: "A web page or an HTML string in a native web view: the primitive WebContent is built on.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core has no web view; the contract is this library’s own. WebContent is the inline-document pattern on top of it.\n- The web view comes from a capability engine (the platform package: WKWebView on iOS, WebView on Android). Without one it shows the page’s text for `html` and an Open in browser button for `url`.\n- No navigation chrome, downloads, file uploads or permission prompts. Android draws in software by default; `layerTypeAndroid=\"hardware\"` opts into the GPU.",
   },

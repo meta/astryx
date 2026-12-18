@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "InspectProvider",
   displayName: "Inspect Provider",
+  import: "@astryxdesign/react-native",
   group: "inspect",
   usage: {
     description: "InspectProvider and useInspectable: the opt-in component inspector.\n\nOn React Native (iOS and Android): this library only; no examples here.",

@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ToggleButtonGroup",
   displayName: "Toggle Button Group",
+  import: "@astryxdesign/react-native",
   group: "Button",
   category: "Action",
   keywords: [

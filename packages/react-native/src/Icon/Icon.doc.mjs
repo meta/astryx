@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Icon",
   displayName: "Icon",
+  import: "@astryxdesign/react-native",
   category: "Content",
   keywords: [
     "icon",

@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Blockquote",
   displayName: "Blockquote",
+  import: "@astryxdesign/react-native",
   category: "Content",
   keywords: [
     "blockquote",

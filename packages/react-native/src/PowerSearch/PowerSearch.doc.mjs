@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "PowerSearch",
   displayName: "Power Search",
+  import: "@astryxdesign/react-native",
   category: "Form Controls",
   keywords: [
     "powersearch",

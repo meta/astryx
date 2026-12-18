@@ -3,8 +3,8 @@
 // The component docs (src/**/<Name>.doc.mjs, what `astryx component <Name>` serves) against the package:
 //   - coverage: every component a public entry exports (public-exports.json; not `./internal` or `./examples`) whose own
 //     same-name source is under src/ has a doc beside that source;
-//   - import: the specifier every doc prints (its `import`, else the package root) is an entry of public-exports.json
-//     that exports the component;
+//   - import: every doc names the specifier the CLI prints (`import`), an entry of public-exports.json that exports the
+//     component (the package root where it does);
 //   - props: every doc's props (name, type, requiredness, default) are its contract's (scripts/component-docs-contract.mjs
 //     reads src/<Folder>/<Name>.contract.ts), or, for a component with no contract, the props its source declares;
 //   - examples: every code example type-checks the way an app's module compiles it: strict TypeScript, React Native's
@@ -262,14 +262,15 @@ test('every component a public entry exports with its own source under src/ has 
   assert.deepEqual(missing, []);
 });
 
-/** Whether the import a doc prints (its `import`, else the package root) is an entry that exports the component. */
+/** Whether a doc's `import` (what the CLI prints) is set and is an entry that exports the component. */
 export function importProblem(doc, snapshot) {
-  const specifier = doc.import ?? PACKAGE_NAME;
+  if (!doc.import) return `${doc.name} has no import`;
+  const specifier = doc.import;
   const entry = specifier === PACKAGE_NAME ? '.' : specifier.startsWith(`${PACKAGE_NAME}/`) ? `./${specifier.slice(PACKAGE_NAME.length + 1)}` : null;
   return entry && (snapshot.entries?.[entry] ?? {})[doc.name] ? null : `${doc.name} is not exported by ${specifier}`;
 }
 
-test("every component doc's import (its `import`, else the package root) is an entry that exports the component", async () => {
+test("every component doc names its import, an entry that exports the component", async () => {
   const snapshot = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'public-exports.json'), 'utf8'));
   const problems = [];
   for (const {file, doc} of await docsWithContracts()) {
@@ -278,7 +279,8 @@ test("every component doc's import (its `import`, else the package root) is an e
   }
   assert.deepEqual(problems, []);
   // The check itself: a component the root does not export, printed with the root import, is reported.
-  assert.equal(importProblem({name: 'StackHeader'}, snapshot), `StackHeader is not exported by ${PACKAGE_NAME}`);
+  assert.equal(importProblem({name: 'StackHeader', import: PACKAGE_NAME}, snapshot), `StackHeader is not exported by ${PACKAGE_NAME}`);
+  assert.equal(importProblem({name: 'StackHeader'}, snapshot), 'StackHeader has no import');
   assert.equal(importProblem({name: 'StackHeader', import: `${PACKAGE_NAME}/navigation`}, snapshot), null);
 });
 

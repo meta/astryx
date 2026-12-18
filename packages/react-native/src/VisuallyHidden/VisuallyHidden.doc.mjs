@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "VisuallyHidden",
   displayName: "VisuallyHidden",
+  import: "@astryxdesign/react-native",
   category: "Utility",
   keywords: [
     "visually hidden",

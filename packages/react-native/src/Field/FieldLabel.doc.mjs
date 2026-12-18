@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "FieldLabel",
   displayName: "Field Label",
+  import: "@astryxdesign/react-native",
   group: "Field",
   category: "Form Controls",
   usage: {

@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Link",
   displayName: "Link",
+  import: "@astryxdesign/react-native",
   category: "Action",
   keywords: [
     "link",

@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Thumbnail",
   displayName: "Thumbnail",
+  import: "@astryxdesign/react-native",
   category: "Content",
   keywords: [
     "thumbnail",

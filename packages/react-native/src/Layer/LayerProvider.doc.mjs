@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "LayerProvider",
   displayName: "Layer Provider",
+  import: "@astryxdesign/react-native",
   group: "Utilities",
   category: "Utility",
   usage: {

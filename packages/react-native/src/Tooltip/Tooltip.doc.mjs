@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Tooltip",
   displayName: "Tooltip",
+  import: "@astryxdesign/react-native",
   group: "Tooltip",
   category: "Overlay",
   keywords: [

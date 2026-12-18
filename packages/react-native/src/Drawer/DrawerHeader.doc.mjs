@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "DrawerHeader",
   displayName: "Drawer Header",
+  import: "@astryxdesign/react-native",
   group: "Drawer",
   category: "Overlay",
   usage: {

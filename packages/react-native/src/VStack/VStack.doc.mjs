@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "VStack",
   displayName: "V Stack",
+  import: "@astryxdesign/react-native",
   group: "Layout",
   category: "Layout",
   usage: {

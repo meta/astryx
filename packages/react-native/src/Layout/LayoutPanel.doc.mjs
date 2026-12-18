@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "LayoutPanel",
   displayName: "Layout Panel",
+  import: "@astryxdesign/react-native",
   group: "Layout",
   category: "Layout",
   usage: {

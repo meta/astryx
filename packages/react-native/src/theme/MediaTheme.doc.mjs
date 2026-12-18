@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "MediaTheme",
   displayName: "Media Theme",
+  import: "@astryxdesign/react-native",
   group: "Utilities",
   category: "Utility",
   keywords: [

@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Slider",
   displayName: "Slider",
+  import: "@astryxdesign/react-native",
   category: "Form Controls",
   keywords: [
     "slider",

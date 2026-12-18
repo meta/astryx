@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "BottomAccessory",
   displayName: "Bottom Accessory",
+  import: "@astryxdesign/react-native",
   usage: {
     description: "What a tab bar carries above itself (a mini player, a running task), on the chrome glass, as iOS 26's UITabAccessory.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Core has no tab bar accessory; drawn on the chrome glass as iOS 26’s UITabAccessory looks, not the system’s.\n- Its move between the placements is a layout swap (springing only where the engine’s glass view animates layout).",
   },

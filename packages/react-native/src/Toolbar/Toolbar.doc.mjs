@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Toolbar",
   displayName: "Toolbar",
+  import: "@astryxdesign/react-native",
   category: "Action",
   keywords: [
     "toolbar",

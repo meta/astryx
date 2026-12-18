@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "TabBar",
   displayName: "Tab Bar",
+  import: "@astryxdesign/react-native",
   usage: {
     description: "The tab bar an app draws with any router (or none), on the chrome glass; the floating pill is its own look.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core has no app-drawn tab bar; lab TabBar is its web counterpart and the API takes its shape (TabBarItem children, value / onChange / onReselect, moreValue); accessory (the circle), accessoryEdge and bottomAccessory are this library’s. The floating pill is its own look (`layout=\"pill\"`, with an IconButton as its `accessory`). TabBarItem panelId and TabBarMoreList are web-only.\n- The bar does not own navigation: the app or its router keeps the selected tab (in a tab navigator’s `tabBar`, TabBar.ForNavigation).\n- iOS: drawn on the chrome glass to the system bar’s sizes; it is not UITabBar (no system search tab, sidebar adaptation or customization). The minimize springs only where the platform’s glass view animates layout; drawn, the layout swaps.\n- Android: Material 3’s navigation bar, drawn; minimize hides the bar on scroll (both minimize values).\n\nNative additions: minimize on scroll, bottom accessory.",
   },

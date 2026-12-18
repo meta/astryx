@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ChatComposerDrawer",
   displayName: "Chat Composer Drawer",
+  import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
     description: "Use ChatComposerDrawer in the ChatComposer drawer slot for supplementary content such as attachments, context chips, or previews. Provide count only when people should be able to collapse that content.\n\nOn React Native (iOS and Android): it matches the web component.",

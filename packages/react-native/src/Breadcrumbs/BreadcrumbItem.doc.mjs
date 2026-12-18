@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "BreadcrumbItem",
   displayName: "Breadcrumb Item",
+  import: "@astryxdesign/react-native",
   group: "Breadcrumbs",
   category: "Navigation",
   usage: {

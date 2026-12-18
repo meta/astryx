@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Table",
   displayName: "Table",
+  import: "@astryxdesign/react-native",
   group: "Table",
   category: "Table & List",
   keywords: [

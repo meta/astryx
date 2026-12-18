@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ChatLayoutScrollButton",
   displayName: "Chat Layout Scroll Button",
+  import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
     description: "Floating scroll-to-bottom button that appears when the user scrolls away from the latest messages. It fades in as a compact icon button and expands to show a label when new messages arrive. ChatLayout renders this by default: pass a custom element to the scrollButton prop to override, or null to hide it entirely.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The button keeps the library Button/IconButton’s element radius instead of core’s fully rounded pill.",

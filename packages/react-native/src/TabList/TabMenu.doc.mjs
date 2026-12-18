@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "TabMenu",
   displayName: "Tab Menu",
+  import: "@astryxdesign/react-native",
   group: "Tabs",
   category: "Navigation",
   usage: {

@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "LayoutHeader",
   displayName: "Layout Header",
+  import: "@astryxdesign/react-native",
   group: "Layout",
   category: "Layout",
   keywords: [

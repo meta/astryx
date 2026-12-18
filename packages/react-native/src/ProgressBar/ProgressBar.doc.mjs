@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ProgressBar",
   displayName: "Progress Bar",
+  import: "@astryxdesign/react-native",
   category: "Feedback & Status",
   keywords: [
     "progressbar",

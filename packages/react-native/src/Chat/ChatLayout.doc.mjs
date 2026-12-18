@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ChatLayout",
   displayName: "Chat Layout",
+  import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
     description: "ChatLayout is the layout shell for full-page chat interfaces. It renders messages in normal page flow and docks the composer to the bottom with a frosted glass blur layer. Set the density prop to control spacing; it defaults to balanced. Use it to wrap ChatMessageList and ChatComposer for a complete chat experience with built-in auto-scroll and a scroll-to-bottom button.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- No frosted-glass dock: React Native core has no blur view, so the dock is an opaque body-colour surface.\n- scrollRef is web-only: the ChatMessageList FlatList is always the scroll container (core can delegate scrolling to a parent or the document).\n- The dock follows the keyboard by its overlap from RN Keyboard events, without matching the keyboard’s animation curve.\n\nNative additions: keyboard dock.",

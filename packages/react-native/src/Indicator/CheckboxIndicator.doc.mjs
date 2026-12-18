@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "CheckboxIndicator",
   displayName: "Checkbox Indicator",
+  import: "@astryxdesign/react-native",
   group: "Indicator",
   category: "Form Controls",
   usage: {

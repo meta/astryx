@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Toast",
   displayName: "Toast",
+  import: "@astryxdesign/react-native",
   group: "Toast",
   category: "Overlay",
   keywords: [

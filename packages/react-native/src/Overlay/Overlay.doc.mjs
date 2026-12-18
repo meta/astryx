@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Overlay",
   displayName: "Overlay",
+  import: "@astryxdesign/react-native",
   group: "Overlay",
   category: "Overlay",
   keywords: [

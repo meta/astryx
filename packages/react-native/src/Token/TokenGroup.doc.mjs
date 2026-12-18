@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "TokenGroup",
   displayName: "Token Group",
+  import: "@astryxdesign/react-native",
   group: "Token",
   usage: {
     description: "A named set of selectable tokens, single or multiple selection, wrapping or in one scrolling row.\n\nOn React Native (iOS and Android): this library only; no examples here.",

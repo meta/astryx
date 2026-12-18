@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Lightbox",
   displayName: "Lightbox",
+  import: "@astryxdesign/react-native",
   category: "Overlay",
   keywords: [
     "lightbox",

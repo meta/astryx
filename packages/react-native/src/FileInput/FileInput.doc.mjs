@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "FileInput",
   displayName: "File Input",
+  import: "@astryxdesign/react-native",
   category: "Form Controls",
   keywords: [
     "fileinput",

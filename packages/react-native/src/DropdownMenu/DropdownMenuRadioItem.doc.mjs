@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "DropdownMenuRadioItem",
   displayName: "Dropdown Menu Radio Item",
+  import: "@astryxdesign/react-native",
   group: "DropdownMenu",
   category: "Action",
   usage: {

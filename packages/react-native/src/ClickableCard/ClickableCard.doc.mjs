@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ClickableCard",
   displayName: "Clickable Card",
+  import: "@astryxdesign/react-native",
   group: "Card",
   category: "Container",
   keywords: [

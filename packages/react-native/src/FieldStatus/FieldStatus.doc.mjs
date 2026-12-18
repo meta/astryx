@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "FieldStatus",
   displayName: "Field Status",
+  import: "@astryxdesign/react-native",
   group: "Field",
   category: "Form Controls",
   usage: {

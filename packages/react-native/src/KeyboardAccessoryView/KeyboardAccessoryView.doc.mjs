@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "KeyboardAccessoryView",
   displayName: "Keyboard Accessory View",
+  import: "@astryxdesign/react-native",
   usage: {
     description: "The container of a composer docked at a screen's bottom, riding the software keyboard. Not React Native's deprecated `InputAccessoryView`: the content stays in the app's view hierarchy and window.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core has no keyboard-docked container (ChatLayout docks its composer itself on the web); not React Native’s deprecated InputAccessoryView — the content stays in the app’s hierarchy.\n- iOS: the content follows the keyboard frame by frame during an interactive dismissal through the platform’s keyboard dock; Android moves it at the start and end of a keyboard change (the per-frame IME inset host is a later release).\n- Inside a drawn bottom sheet: a tall sheet’s footer is a KeyboardAccessoryView (it rides the keyboard; the sheet keeps its place); a hug sheet’s footer moves with the panel, on the keyboard’s curve on iOS.\n- chrome=\"glass\" is the library’s chrome glass (the platform’s glass view where present); it paints solid while the keyboard is up and inside a sheet, never glass on another material.\n- On a tabbed screen with a floating TabBar the app wraps the accessory in a View whose bottom margin is the bar’s height (TabBar onHeightChange); the accessory does not read the tab bar itself.",
   },

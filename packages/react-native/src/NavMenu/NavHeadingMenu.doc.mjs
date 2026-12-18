@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "NavHeadingMenu",
   displayName: "Nav Heading Menu",
+  import: "@astryxdesign/react-native",
   group: "Navigation",
   category: "Navigation",
   keywords: [

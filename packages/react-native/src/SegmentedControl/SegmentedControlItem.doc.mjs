@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "SegmentedControlItem",
   displayName: "Segmented Control Item",
+  import: "@astryxdesign/react-native",
   group: "SegmentedControl",
   category: "Action",
   usage: {

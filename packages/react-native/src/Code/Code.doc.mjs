@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Code",
   displayName: "Code",
+  import: "@astryxdesign/react-native",
   group: "Code",
   category: "Content",
   keywords: [

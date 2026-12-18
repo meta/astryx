@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "TreeList",
   displayName: "Tree List",
+  import: "@astryxdesign/react-native",
   group: "TreeList",
   category: "Table & List",
   keywords: [

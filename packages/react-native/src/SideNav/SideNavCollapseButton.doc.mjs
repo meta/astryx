@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "SideNavCollapseButton",
   displayName: "Side Nav Collapse Button",
+  import: "@astryxdesign/react-native",
   group: "Navigation",
   category: "Navigation",
   usage: {

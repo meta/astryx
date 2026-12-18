@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Outline",
   displayName: "Outline",
+  import: "@astryxdesign/react-native",
   group: "Outline",
   category: "Navigation",
   keywords: [

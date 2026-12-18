@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "CodeBlock",
   displayName: "Code Block",
+  import: "@astryxdesign/react-native",
   category: "Content",
   keywords: [
     "code",

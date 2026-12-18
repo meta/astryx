@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ResizeHandle",
   displayName: "Resize Handle",
+  import: "@astryxdesign/react-native",
   group: "Resizable",
   category: "Layout",
   usage: {

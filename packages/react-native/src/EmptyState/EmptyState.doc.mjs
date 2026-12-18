@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "EmptyState",
   displayName: "Empty State",
+  import: "@astryxdesign/react-native",
   category: "Content",
   keywords: [
     "emptystate",

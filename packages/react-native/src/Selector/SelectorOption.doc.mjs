@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "SelectorOption",
   displayName: "Selector Option",
+  import: "@astryxdesign/react-native",
   group: "Selector",
   category: "Form Controls",
   usage: {

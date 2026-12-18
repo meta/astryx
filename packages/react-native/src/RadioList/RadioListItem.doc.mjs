@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "RadioListItem",
   displayName: "Radio List Item",
+  import: "@astryxdesign/react-native",
   group: "Radio",
   category: "Form Controls",
   usage: {

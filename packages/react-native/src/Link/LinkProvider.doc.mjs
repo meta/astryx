@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "LinkProvider",
   displayName: "Link Provider",
+  import: "@astryxdesign/react-native",
   group: "Utilities",
   category: "Utility",
   keywords: [

@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "AspectRatio",
   displayName: "Aspect Ratio",
+  import: "@astryxdesign/react-native",
   category: "Layout",
   keywords: [
     "aspect-ratio",

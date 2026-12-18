@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Stepper",
   displayName: "Stepper",
+  import: "@astryxdesign/react-native",
   group: "Stepper",
   category: "Navigation",
   keywords: [

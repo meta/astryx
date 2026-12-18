@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "DialogHeader",
   displayName: "Dialog Header",
+  import: "@astryxdesign/react-native",
   group: "Dialog",
   category: "Overlay",
   usage: {

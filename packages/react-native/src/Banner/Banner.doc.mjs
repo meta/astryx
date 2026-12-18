@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Banner",
   displayName: "Banner",
+  import: "@astryxdesign/react-native",
   category: "Feedback & Status",
   keywords: [
     "banner",

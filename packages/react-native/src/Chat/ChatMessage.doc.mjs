@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ChatMessage",
   displayName: "Chat Message",
+  import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
     description: "Sender context wrapper: handles avatar, name, metadata, and alignment based on sender role.\n\nOn React Native (iOS and Android): it matches the web component.",

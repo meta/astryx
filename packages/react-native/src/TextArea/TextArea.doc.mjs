@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "TextArea",
   displayName: "Text Area",
+  import: "@astryxdesign/react-native",
   category: "Form Controls",
   keywords: [
     "textarea",

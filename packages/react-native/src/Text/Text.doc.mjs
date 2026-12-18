@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Text",
   displayName: "Text",
+  import: "@astryxdesign/react-native",
   category: "Content",
   keywords: [
     "text",

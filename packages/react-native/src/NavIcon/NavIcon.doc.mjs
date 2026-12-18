@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "NavIcon",
   displayName: "Nav Icon",
+  import: "@astryxdesign/react-native",
   group: "Navigation",
   category: "Navigation",
   keywords: [

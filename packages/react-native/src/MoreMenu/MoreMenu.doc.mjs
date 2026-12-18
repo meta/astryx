@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "MoreMenu",
   displayName: "More Menu",
+  import: "@astryxdesign/react-native",
   category: "Action",
   keywords: [
     "moremenu",

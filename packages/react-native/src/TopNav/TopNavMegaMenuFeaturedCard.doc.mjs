@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "TopNavMegaMenuFeaturedCard",
   displayName: "Top Nav Mega Menu Featured Card",
+  import: "@astryxdesign/react-native",
   group: "Navigation",
   category: "Navigation",
   usage: {

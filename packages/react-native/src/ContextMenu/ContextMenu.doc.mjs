@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ContextMenu",
   displayName: "Context Menu",
+  import: "@astryxdesign/react-native",
   group: "ContextMenu",
   category: "Action",
   keywords: [

@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ScrollableArea",
   displayName: "Scrollable Area",
+  import: "@astryxdesign/react-native",
   category: "Layout",
   keywords: [
     "scroll",

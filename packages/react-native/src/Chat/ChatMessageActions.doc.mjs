@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ChatMessageActions",
   displayName: "Chat Message Actions",
+  import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
     description: "The action row under an assistant reply: Copy, Good / Bad, Regenerate, Share, then the app's own.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core Chat has no message-actions component; core puts a copy button in ChatMessageMetadata’s `footer`, which is where this row goes.\n- Copy is drawn only with a clipboard engine (React Native core has none). Share calls back: the app opens the system share sheet (no share capability seam yet).\n- No overflow menu when the row is too narrow, no version pager of its own (pass one as a child) and no shared item list with the long-press ContextMenu: the app keeps the two in step.",

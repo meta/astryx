@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "StackItem",
   displayName: "Stack Item",
+  import: "@astryxdesign/react-native",
   group: "Layout",
   category: "Layout",
   usage: {

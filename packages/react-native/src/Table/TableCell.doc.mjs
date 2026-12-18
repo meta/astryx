@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "TableCell",
   displayName: "Table Cell",
+  import: "@astryxdesign/react-native",
   group: "Table",
   category: "Table & List",
   usage: {

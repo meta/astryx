@@ -69,13 +69,14 @@
   `contentInsetAdjustmentBehavior` of `never` opts out. The screen scroll helpers pad the navigation bar on Android
   screens with no bottom bar and under chrome reported with `useReportChromeInset` too (before, only under a native or
   drawn tab bar). iOS is unchanged.
-- Component docs for the Astryx CLI: every component has a `<Name>.doc.mjs` beside its source in the CLI's
-  `ComponentDoc` shape (usage with the React Native differences from the web component, the React Native props, code
-  examples), and the integration manifest declares `components: './src'`, so `astryx component <Name>` answers for a
-  React Native app. That is every component the package exports with its own source under `src/`: the catalog
+- Component docs for the Astryx CLI: a component has a `<Name>.doc.mjs` beside its source in the CLI's
+  `ComponentDoc` shape (usage with the React Native differences from the web component, the React Native props and,
+  where the component has them, code examples), and the integration manifest declares `components: './src'`, so
+  `astryx component <Name>` answers for a React Native app. That covers every component the package exports with its
+  own source under `src/`: the catalog
   components, the library additions, the providers, surfaces and Pressable (not `./internal` or the native views under
-  `platform/`); a doc for a component the package root does not export names its entry in `import`. The ContextMenu and
-  Breadcrumbs docs name the menu parts exported there under a second name (ContextMenuItem, BreadcrumbMenuItem and
+  `platform/`). Each doc names its import: the package root, or the entry that exports the component. The ContextMenu
+  and Breadcrumbs docs name the menu parts exported there under a second name (ContextMenuItem, BreadcrumbMenuItem and
   their siblings) and the DropdownMenu part each is. A test checks that each such component has a doc, that each doc's
   import is an entry that exports the component, that each doc's props match the component's contract (or its source),
   and that each doc example compiles against the package's types on every platform it is for. The iOS Default theme's

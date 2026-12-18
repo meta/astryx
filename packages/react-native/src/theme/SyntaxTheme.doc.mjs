@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "SyntaxTheme",
   displayName: "Syntax Theme",
+  import: "@astryxdesign/react-native",
   group: "Utilities",
   category: "Utility",
   keywords: [

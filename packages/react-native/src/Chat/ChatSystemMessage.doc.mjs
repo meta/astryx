@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ChatSystemMessage",
   displayName: "Chat System Message",
+  import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
     description: "Use ChatSystemMessage for concise, non-sender content inside a chat transcript. Choose the default variant for factual status notices and the divider variant for date or section breaks. Long default content wraps within the available width. It carries no live role: inside a ChatMessageList, the log announces new notices. The divider branch includes a labelled separator.\n\nOn React Native (iOS and Android): it matches the web component.",

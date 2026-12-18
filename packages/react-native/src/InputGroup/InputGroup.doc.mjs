@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "InputGroup",
   displayName: "Input Group",
+  import: "@astryxdesign/react-native",
   group: "Field",
   category: "Form Controls",
   keywords: [

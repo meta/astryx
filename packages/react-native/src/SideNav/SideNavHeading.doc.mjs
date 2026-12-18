@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "SideNavHeading",
   displayName: "Side Nav Heading",
+  import: "@astryxdesign/react-native",
   group: "Navigation",
   category: "Navigation",
   usage: {

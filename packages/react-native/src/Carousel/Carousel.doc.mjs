@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Carousel",
   displayName: "Carousel",
+  import: "@astryxdesign/react-native",
   category: "Container",
   keywords: [
     "carousel",

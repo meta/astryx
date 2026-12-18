@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "CommandPaletteInput",
   displayName: "Command Palette Input",
+  import: "@astryxdesign/react-native",
   group: "CommandPalette",
   category: "Overlay",
   usage: {

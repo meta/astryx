@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "CommandPaletteFooter",
   displayName: "Command Palette Footer",
+  import: "@astryxdesign/react-native",
   group: "CommandPalette",
   category: "Overlay",
   usage: {

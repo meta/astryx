@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Timer",
   displayName: "Timer",
+  import: "@astryxdesign/react-native",
   category: "Content",
   keywords: [
     "timer",

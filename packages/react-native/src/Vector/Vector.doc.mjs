@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Vector",
   displayName: "Vector",
+  import: "@astryxdesign/react-native",
   usage: {
     description: "Vector: paths and shapes drawn natively by the platform's path view (CoreGraphics on iOS, Canvas on Android).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Core has no drawing primitive. Shapes are drawn by the platform vector view (`NativeVectorView`: CoreGraphics on iOS, Canvas on Android); without it or with the platform off nothing is drawn.\n- Paths, fills, strokes, dashes, linear/radial gradients, and groups with clips, masks, opacity and transforms: no text, filters, shadows, images, path animation or hit testing.",
   },

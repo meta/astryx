@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Markdown",
   displayName: "Markdown",
+  import: "@astryxdesign/react-native",
   category: "Content",
   keywords: [
     "markdown",

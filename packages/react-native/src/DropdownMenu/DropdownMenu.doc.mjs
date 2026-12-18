@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "DropdownMenu",
   displayName: "Dropdown Menu",
+  import: "@astryxdesign/react-native",
   group: "DropdownMenu",
   category: "Action",
   keywords: [

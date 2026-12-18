@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Card",
   displayName: "Card",
+  import: "@astryxdesign/react-native",
   group: "Card",
   category: "Container",
   keywords: [

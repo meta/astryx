@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "IconButton",
   displayName: "Icon Button",
+  import: "@astryxdesign/react-native",
   group: "Button",
   category: "Action",
   keywords: [

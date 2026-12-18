@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "SizeProvider",
   displayName: "Size Provider",
+  import: "@astryxdesign/react-native",
   group: "SizeContext",
   usage: {
     description: "The size cascade for unsized parts in a subtree (core SizeContext's provider).\n\nOn React Native (iOS and Android): it matches the web component.",

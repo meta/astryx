@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "AvatarStatusDot",
   displayName: "Avatar Status Dot",
+  import: "@astryxdesign/react-native",
   group: "Avatar",
   category: "Content",
   usage: {

@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Timestamp",
   displayName: "Timestamp",
+  import: "@astryxdesign/react-native",
   category: "Content",
   keywords: [
     "date",

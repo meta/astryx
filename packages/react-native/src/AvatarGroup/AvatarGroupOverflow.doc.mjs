@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "AvatarGroupOverflow",
   displayName: "Avatar Group Overflow",
+  import: "@astryxdesign/react-native",
   group: "Avatar",
   category: "Content",
   usage: {

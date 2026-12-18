@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ChatMessageMetadata",
   displayName: "Chat Message Metadata",
+  import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
     description: "Place ChatMessageMetadata below a message or in the last ChatMessageBubble metadata slot to show a timestamp, footer content, and optional delivery status. Non-rendering scalar slots (booleans and empty strings) create no separator; numeric zero remains visible. Composite React content remains caller-owned.\n\nOn React Native (iOS and Android): it matches the web component.",

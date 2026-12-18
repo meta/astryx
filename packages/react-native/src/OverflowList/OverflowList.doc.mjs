@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "OverflowList",
   displayName: "Overflow List",
+  import: "@astryxdesign/react-native",
   category: "Table & List",
   keywords: [
     "overflow",

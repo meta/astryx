@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "TopNavMegaMenu",
   displayName: "Top Nav Mega Menu",
+  import: "@astryxdesign/react-native",
   group: "Navigation",
   category: "Navigation",
   usage: {

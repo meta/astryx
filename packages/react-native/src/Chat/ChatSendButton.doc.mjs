@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ChatSendButton",
   displayName: "Chat Send Button",
+  import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
     description: "Use ChatSendButton as ChatComposer’s send control when the action should switch between sending and stopping. Inside ChatComposer it reads readiness, streaming state, and action callbacks from context; standalone usage supplies those values explicitly.\n\nOn React Native (iOS and Android): it matches the web component.",

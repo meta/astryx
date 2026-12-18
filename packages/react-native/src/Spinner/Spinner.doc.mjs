@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Spinner",
   displayName: "Spinner",
+  import: "@astryxdesign/react-native",
   category: "Feedback & Status",
   keywords: [
     "spinner",

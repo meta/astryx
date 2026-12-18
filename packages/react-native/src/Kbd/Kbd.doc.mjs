@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Kbd",
   displayName: "Kbd",
+  import: "@astryxdesign/react-native",
   category: "Content",
   keywords: [
     "kbd",

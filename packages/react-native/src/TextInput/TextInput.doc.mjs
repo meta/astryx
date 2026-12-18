@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "TextInput",
   displayName: "Text Input",
+  import: "@astryxdesign/react-native",
   category: "Form Controls",
   keywords: [
     "textinput",

@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Skeleton",
   displayName: "Skeleton",
+  import: "@astryxdesign/react-native",
   category: "Feedback & Status",
   keywords: [
     "skeleton",

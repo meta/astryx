@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "TableHeader",
   displayName: "Table Header",
+  import: "@astryxdesign/react-native",
   group: "Table",
   category: "Table & List",
   usage: {

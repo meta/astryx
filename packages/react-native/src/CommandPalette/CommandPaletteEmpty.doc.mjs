@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "CommandPaletteEmpty",
   displayName: "Command Palette Empty",
+  import: "@astryxdesign/react-native",
   group: "CommandPalette",
   category: "Overlay",
   usage: {

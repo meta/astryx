@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Calendar",
   displayName: "Calendar",
+  import: "@astryxdesign/react-native",
   category: "Form Controls",
   keywords: [
     "calendar",

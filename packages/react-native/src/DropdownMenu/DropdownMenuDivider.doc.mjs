@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "DropdownMenuDivider",
   displayName: "Dropdown Menu Divider",
+  import: "@astryxdesign/react-native",
   group: "DropdownMenu",
   category: "Action",
   usage: {

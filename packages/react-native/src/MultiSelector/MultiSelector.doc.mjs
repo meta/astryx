@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "MultiSelector",
   displayName: "Multi Selector",
+  import: "@astryxdesign/react-native",
   group: "Selector",
   category: "Form Controls",
   keywords: [

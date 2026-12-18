@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "FormLayout",
   displayName: "Form Layout",
+  import: "@astryxdesign/react-native",
   group: "Layout",
   category: "Layout",
   keywords: [

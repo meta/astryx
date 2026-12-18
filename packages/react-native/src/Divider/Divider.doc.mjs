@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Divider",
   displayName: "Divider",
+  import: "@astryxdesign/react-native",
   category: "Layout",
   keywords: [
     "divider",

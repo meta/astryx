@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "BottomSheet",
   displayName: "Bottom Sheet",
+  import: "@astryxdesign/react-native",
   group: "BottomSheet",
   category: "Overlay",
   keywords: [

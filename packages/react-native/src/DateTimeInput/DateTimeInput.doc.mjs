@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "DateTimeInput",
   displayName: "Date Time Input",
+  import: "@astryxdesign/react-native",
   group: "DateInput",
   category: "Form Controls",
   keywords: [

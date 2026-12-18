@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "TableSelectionToolbar",
   displayName: "Table Selection Toolbar",
+  import: "@astryxdesign/react-native",
   group: "Table",
   category: "Table & List",
   usage: {

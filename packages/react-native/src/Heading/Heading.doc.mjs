@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Heading",
   displayName: "Heading",
+  import: "@astryxdesign/react-native",
   group: "Text",
   category: "Content",
   usage: {

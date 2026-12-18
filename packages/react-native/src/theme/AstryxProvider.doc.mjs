@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "AstryxProvider",
   displayName: "Astryx Provider",
+  import: "@astryxdesign/react-native",
   group: "theme",
   usage: {
     description: "The library's theme root. Renders no view.\n\nOn React Native (iOS and Android): this library only; no examples here.",

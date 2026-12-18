@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "DropdownMenuCheckboxItem",
   displayName: "Dropdown Menu Checkbox Item",
+  import: "@astryxdesign/react-native",
   group: "DropdownMenu",
   category: "Action",
   usage: {

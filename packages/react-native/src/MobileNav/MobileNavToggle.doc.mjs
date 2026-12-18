@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "MobileNavToggle",
   displayName: "Mobile Nav Toggle",
+  import: "@astryxdesign/react-native",
   group: "Navigation",
   category: "Navigation",
   usage: {

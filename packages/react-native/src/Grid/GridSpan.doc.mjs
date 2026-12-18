@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "GridSpan",
   displayName: "Grid Span",
+  import: "@astryxdesign/react-native",
   group: "Layout",
   category: "Layout",
   usage: {

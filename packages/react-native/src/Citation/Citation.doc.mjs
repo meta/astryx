@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Citation",
   displayName: "Citation",
+  import: "@astryxdesign/react-native",
   group: "Citation",
   category: "Content",
   usage: {

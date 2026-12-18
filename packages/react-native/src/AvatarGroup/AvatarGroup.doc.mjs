@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "AvatarGroup",
   displayName: "Avatar Group",
+  import: "@astryxdesign/react-native",
   group: "Avatar",
   category: "Content",
   keywords: [

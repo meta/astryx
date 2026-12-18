@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "LayoutFooter",
   displayName: "Layout Footer",
+  import: "@astryxdesign/react-native",
   group: "Layout",
   category: "Layout",
   usage: {

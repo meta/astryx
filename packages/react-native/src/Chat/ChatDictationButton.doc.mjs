@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ChatDictationButton",
   displayName: "Chat Dictation Button",
+  import: "@astryxdesign/react-native",
   group: "Chat",
   category: "Chat",
   keywords: [

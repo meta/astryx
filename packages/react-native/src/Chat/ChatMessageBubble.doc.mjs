@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ChatMessageBubble",
   displayName: "Chat Message Bubble",
+  import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
     description: "Styled content container for the chat \"bubble.\" Reads sender from parent ChatMessage context to auto-style the background. Use filled for standard messages and ghost when content needs alignment without a visible boundary. Supports name/metadata slots aligned with bubble padding, and multi-bubble grouping via the group prop for consecutive messages from the same sender.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- width takes only \"fill\" (core’s \"100%\"): pixel numbers and other CSS lengths have no portable form.\n- String content renders through the library’s Markdown and inherits its gaps (syntax subset, inline links without a hit floor).\n- tone and hasTail are ahead of core (core paints both senders neutral and leaves the per-sender colour to themes; its run shape is corner radii only). The tail is a straight triangle, not the platform’s curved hook, and it reaches `space.s2` past the bubble’s edge, into the list’s inline padding. In the accent tone, Markdown links and code keep their own colours.\n\nNative additions: bubble tail.",

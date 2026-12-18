@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ChatToolCalls",
   displayName: "Chat Tool Calls",
+  import: "@astryxdesign/react-native",
   group: "Chat",
   category: "Chat",
   keywords: [

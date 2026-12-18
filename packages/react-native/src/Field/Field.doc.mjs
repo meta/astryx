@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Field",
   displayName: "Field",
+  import: "@astryxdesign/react-native",
   group: "Field",
   category: "Form Controls",
   keywords: [

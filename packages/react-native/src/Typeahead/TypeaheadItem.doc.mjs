@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "TypeaheadItem",
   displayName: "Typeahead Item",
+  import: "@astryxdesign/react-native",
   group: "Typeahead",
   category: "Form Controls",
   usage: {

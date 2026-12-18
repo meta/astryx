@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "HoverCard",
   displayName: "Hover Card",
+  import: "@astryxdesign/react-native",
   group: "HoverCard",
   category: "Overlay",
   keywords: [

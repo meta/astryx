@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Popover",
   displayName: "Popover",
+  import: "@astryxdesign/react-native",
   group: "Popover",
   category: "Overlay",
   keywords: [

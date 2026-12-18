@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "GlassSurface",
   displayName: "Glass Surface",
+  import: "@astryxdesign/react-native",
   group: "capabilities",
   usage: {
     description: "A View painted as chrome glass. With the platform's glass view the view IS the glass and its children sit inside it; otherwise a View with the material layer (or solid fill) behind its children. Layout, accessibility and touch props apply to the outer view in every paint.\n\nOn React Native (iOS and Android): this library only; no examples here.",

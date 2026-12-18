@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Pagination",
   displayName: "Pagination",
+  import: "@astryxdesign/react-native",
   category: "Navigation",
   keywords: [
     "pagination",

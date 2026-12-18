@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Theme",
   displayName: "Theme",
+  import: "@astryxdesign/react-native",
   group: "Utilities",
   category: "Utility",
   keywords: [

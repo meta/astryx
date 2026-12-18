@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "Badge",
   displayName: "Badge",
+  import: "@astryxdesign/react-native",
   category: "Feedback & Status",
   keywords: [
     "badge",

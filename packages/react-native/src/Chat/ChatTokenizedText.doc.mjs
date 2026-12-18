@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "ChatTokenizedText",
   displayName: "Chat Tokenized Text",
+  import: "@astryxdesign/react-native",
   group: "Chat",
   usage: {
     description: "Use ChatTokenizedText inside a chat message when stored plain text contains serialized token values that should be projected as inline badges or caller-rendered token content. Unmatched text is preserved exactly and empty token values are ignored so rendering always finishes.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Custom-render tokens ({value, render}) are not offered: only the portable badge config is matched and drawn.\n- Chips are inline views inside one RN Text run: their baseline alignment and line wrapping are React Native’s inline-attachment layout (not measured against core).\n- The text run is one accessibility element whose label substitutes each token’s label for its value; the chips are not separate elements.",

@@ -7,6 +7,7 @@ export default {
   type: "component",
   name: "NavHeadingMenuItem",
   displayName: "Nav Heading Menu Item",
+  import: "@astryxdesign/react-native",
   group: "NavMenu",
   usage: {
     description: "One action or destination row of a NavHeadingMenu (core NavHeadingMenuItem).\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- label and description are words: core also accepts other content (drawn as given); the hand-written contract narrows them.\n- icon takes a shared icon name, not a free-form node or icon component.",
