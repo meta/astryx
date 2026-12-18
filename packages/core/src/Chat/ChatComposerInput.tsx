@@ -637,18 +637,12 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     if (isDisabled || !editableRef.current) {
       return;
     }
-    const text = serialize(editableRef.current);
+    const key = draftKey(editableRef.current);
+    const hasTokens = key.startsWith('1');
+    const text = key.slice(2);
+    lastDraftRef.current = key;
     // Browsers may leave a trailing <br> when all content is deleted,
     // which serializes to "\n". Treat whitespace-only as empty.
-    const hasTokens =
-      editableRef.current.querySelector(
-        '[data-astryx-token], [data-astryx-dictation-interim]',
-      ) != null;
-    const key = `${hasTokens ? '1' : '0'}:${text}`;
-    if (key === lastDraftRef.current) {
-      return;
-    }
-    lastDraftRef.current = key;
     const trimmedEmpty = text.trim().length === 0 && !hasTokens;
     const nextValue = trimmedEmpty ? '' : text;
     queueEcho(nextValue);
@@ -745,7 +739,12 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     if (isDisabled) {
       return;
     }
-    emitChange();
+    if (
+      editableRef.current &&
+      draftKey(editableRef.current) !== lastDraftRef.current
+    ) {
+      emitChange();
+    }
     triggerMenu.handleInput();
   }, [isDisabled, emitChange, triggerMenu]);
 
