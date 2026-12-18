@@ -46,12 +46,50 @@ export function baselineAllowance(context) {
 }
 
 /**
+ * Whether a written baseline passes `--check` against the one found now.
+ * Without `allowStale` the two must be equal. With it, the check passes while
+ * the written baseline lists every found entry, per file, at least as many
+ * times; an entry the source no longer has is stale and only counted.
+ *
+ * @param {Record<string, string[]>} listed the written baseline
+ * @param {Record<string, string[]>} found the baseline the source gives now
+ * @param {{allowStale?: boolean}} [options]
+ * @returns {{ok: boolean, stale: number}}
+ */
+export function checkBaseline(listed, found, {allowStale = false} = {}) {
+  if (!allowStale) {
+    return {ok: JSON.stringify(listed) === JSON.stringify(found), stale: 0};
+  }
+  let ok = true;
+  let stale = 0;
+  for (const file of new Set([...Object.keys(listed), ...Object.keys(found)])) {
+    const left = new Map();
+    for (const entry of listed[file] ?? []) {
+      left.set(entry, (left.get(entry) ?? 0) + 1);
+    }
+    for (const entry of found[file] ?? []) {
+      const count = left.get(entry) ?? 0;
+      if (count === 0) {
+        ok = false;
+      } else {
+        left.set(entry, count - 1);
+      }
+    }
+    for (const count of left.values()) {
+      stale += count;
+    }
+  }
+  return {ok, stale};
+}
+
+/**
  * Lint `targets` with the repository config and an empty baseline, so every
  * violation in `scope` is reported, then write or check `baselineFile`.
  *
  * `entryFromMessage` turns a report into its baseline entry. With `unique`,
  * an entry is listed once per file; without it, once per report, so the rule
- * can allow exactly that many.
+ * can allow exactly that many. With `allowStale`, `--check` ignores entries
+ * the source no longer has (checkBaseline).
  */
 export async function runRuleBaseline({
   ruleId,
@@ -61,6 +99,7 @@ export async function runRuleBaseline({
   entryFromMessage,
   unique,
   noun,
+  allowStale = false,
   argv = process.argv,
 }) {
   const root = path.resolve(import.meta.dirname, '../..');
@@ -111,11 +150,19 @@ export async function runRuleBaseline({
 
   if (argv.includes('--check')) {
     const current = fs.readFileSync(baselineFile, 'utf8');
-    if (JSON.stringify(JSON.parse(current)) !== JSON.stringify(baseline)) {
+    const {ok, stale} = checkBaseline(JSON.parse(current), baseline, {
+      allowStale,
+    });
+    if (!ok) {
       console.error(
         `${name} baseline is out of date; run this script without --check.`,
       );
       process.exit(1);
+    }
+    if (stale > 0) {
+      console.log(
+        `${stale} ${noun} in the baseline no longer exist; running this script without --check prunes them.`,
+      );
     }
     console.log(`${name} baseline is up to date.`);
     return;
