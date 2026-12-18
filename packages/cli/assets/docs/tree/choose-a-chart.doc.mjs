@@ -64,8 +64,8 @@ export const docs = {
               '**Grouped bar chart** (see "Bar charts" in {@link generic:common-chart-types})',
             ],
             [
-              'Changes above and below zero across two dimensions, such as team and quarter',
-              '**Diverging heatmap table** (see "Bar charts" in {@link generic:common-chart-types})',
+              'Values on both sides of zero',
+              '**Diverging bar chart** (see "Bar charts" in {@link generic:common-chart-types})',
             ],
             [
               'A trend over time or another ordered x',
