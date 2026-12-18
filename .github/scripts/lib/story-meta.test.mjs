@@ -118,6 +118,20 @@ describe('comments and literals in the meta', () => {
     ).toBe('docs/lab-widget--docs');
   });
 
+  it('reads no title from a literal with an escape it does not evaluate', () => {
+    for (const title of ["'Lab/\\u0043afe'", "'Lab/\\x43afe'", "'Lab/a\\nb'"])
+      expect(
+        storyPage(
+          `export default {title: ${title}, tags: ['autodocs']};\nexport const Default = {};\n`,
+        ),
+        title,
+      ).toBeNull();
+    // An escaped backslash is its character: the `u` after it is plain text.
+    expect(
+      storyMetaFields("export default {title: 'Lab/a\\\\u0043'};\n").title,
+    ).toBe('Lab/a\\u0043');
+  });
+
   it('skips a commented tag inside the tags list', () => {
     expect(
       storyMetaFields(

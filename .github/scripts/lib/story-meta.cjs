@@ -112,7 +112,12 @@ function firstInCode(text, mask, pattern) {
   return null;
 }
 
-/** The value of the string literal at `i`, or null for any other code. */
+/**
+ * The value of the string literal at `i`, or null for any other code. Only
+ * an escaped quote or backslash is read as its character. A literal with any
+ * other escape (`\u0043`, `\n`) reads as null: the reader does not evaluate
+ * escapes, so it reads no value rather than a wrong one.
+ */
 function stringAt(text, i) {
   const char = text[i];
   if (char !== "'" && char !== '"' && char !== '`') return null;
@@ -120,6 +125,7 @@ function stringAt(text, i) {
   if (text[end] !== char || end === i) return null;
   const body = text.slice(i + 1, end);
   if (char === '`' && body.includes('${')) return null;
+  if (/\\[^'"`\\]/.test(body.replace(/\\\\/g, ''))) return null;
   return body.replace(/\\(.)/g, '$1');
 }
 
