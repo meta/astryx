@@ -2912,22 +2912,47 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         ? []
         : [{t: frame.t, x: frame.box.x + frame.box.width / 2}],
     );
+    const rest = shown[0].x;
+    const liftAt = realAt(held.releasedMs);
+    const liftPage = liftAt - origin;
+    const thumbRecord = await page.evaluate(
+      () => (window as unknown as {__thumb?: ThumbRecord}).__thumb,
+    );
+    if (thumbRecord?.lift == null) {
+      throw new Error('the page saw no second lift');
+    }
+    const liftMark = thumbRecord.lift;
+    const travelCurve = thumbRecord.curves
+      .filter(curve => curve.made < liftMark && curve.start != null)
+      .at(-1);
+    if (travelCurve?.start == null) {
+      throw new Error('the travel has no started curve');
+    }
+    const travelShift =
+      Math.abs(
+        travelCurve.frames[travelCurve.frames.length - 1][1] - TRAVEL_PX,
+      ) < 0.5
+        ? -TRAVEL_PX
+        : 0;
     // The lift reaches the switch mid-travel: after the thumb has moved 1 px,
     // and before it ends. Else the catch proves nothing about a moving thumb.
-    const rest = shown[0].x;
-    const movedAt = shown.find(frame => frame.x - rest > 1)?.t;
-    const endedAt = shown.find(frame => frame.x - rest >= TRAVEL_PX - 1)?.t;
-    const liftAt = realAt(held.releasedMs);
-    if (movedAt == null || liftAt <= movedAt) {
+    // The travel's curve places the lift, not the frames: a stall can keep
+    // every frame of that span off the screen while the travel runs on.
+    const movedPx =
+      keyframeAt(
+        travelCurve.frames.map(([ms, x]) => [ms, x + travelShift]),
+        liftPage - travelCurve.start,
+      ) + TRAVEL_PX;
+    if (movedPx <= 1) {
       throw new LiftPlacementError(
         'the held lift reached the switch before its thumb moved 1 px',
-        {liftAt, movedAt: movedAt ?? null},
+        {liftAt, movedPx},
       );
     }
-    if (endedAt != null && liftAt >= endedAt) {
+    if (movedPx >= TRAVEL_PX - 1) {
       throw new LiftPlacementError(
         'the held lift reached the switch after its travel ended',
-        {liftAt, endedAt},
+        {liftAt, movedPx},
       );
     }
     // The frames after the thaw, on the real clock: the controls stood still
@@ -2944,25 +2969,12 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       {
         min: 10,
         during: 'the travel and its catch',
-        where: frame => frame.t >= movedAt - FRAME_60_MS,
+        where: frame => frame.t >= realAt(travelCurve.start) - FRAME_60_MS,
       },
     );
     // A retarget starts at the frame that commits it, from the value on
     // screen there (spec:AST-094 FR6). The proof reads the curves the page
     // made and checks every presented frame against them.
-    const thumbRecord = await page.evaluate(
-      () => (window as unknown as {__thumb?: ThumbRecord}).__thumb,
-    );
-    if (thumbRecord?.lift == null) {
-      throw new Error('the page saw no second lift');
-    }
-    const liftMark = thumbRecord.lift;
-    const travelCurve = thumbRecord.curves
-      .filter(curve => curve.made < liftMark && curve.start != null)
-      .at(-1);
-    if (travelCurve?.start == null) {
-      throw new Error('the travel has no started curve');
-    }
     const after = thumbRecord.curves.filter(curve => curve.made >= liftMark);
     // The page's marks come after the held lift on the real clock. A mark on
     // the frozen page clock reads the frozen span earlier.
@@ -2970,7 +2982,6 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       origin + (after[0]?.made ?? Number.POSITIVE_INFINITY),
       'the first curve after the lift comes after the held lift on the real clock',
     ).toBeGreaterThan(liftAt - CLOCK_SKEW_MS);
-    const liftPage = liftAt - origin;
     // A curve read from the rest of the side the switch was on, x px from the
     // on side's rest at `at`, page ms. Before its start it shows its first
     // keyframe.
@@ -2991,12 +3002,6 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         x: at => keyframeAt(frames, at - startsAt),
       };
     };
-    const travelShift =
-      Math.abs(
-        travelCurve.frames[travelCurve.frames.length - 1][1] - TRAVEL_PX,
-      ) < 0.5
-        ? -TRAVEL_PX
-        : 0;
     const travelFit = fitSpring(
       travelCurve.frames
         .filter(([ms]) => ms < 2000)

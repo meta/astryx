@@ -286,6 +286,23 @@ const FREEZE_SCRIPT = `(() => {
         }
       }
     },
+    // Thaws in the next real frame. The held runs then restart on a frame
+    // that runs and is drawn. Out of a frame, the thaw dates them on the last
+    // frame, and a stall can leave that frame far behind: the scene then comes
+    // out of the freeze ahead by the stall. The thaw frame is the first frame
+    // drawn unfrozen, so a pending input hold counts from it.
+    thawOnFrame(done) {
+      nativeFrame(() => {
+        this.thaw();
+        const held = inputHold;
+        if (held != null && held.resumeAt == null) {
+          const frame = timelineTime.call(document.timeline);
+          held.resumeAt = now(frame == null ? rawNow() : Number(frame));
+          held.intended = held.resumeAt + held.afterMs;
+        }
+        done();
+      });
+    },
   };
 })()`;
 
@@ -432,20 +449,31 @@ export async function advanceFrozenPage(page: Page, ms: number): Promise<void> {
 }
 
 /**
- * Thaws the scene in one page task. Every animation held by the freeze plays on
- * from where it stood, one the page started while frozen from its start. The
- * page's time runs again, and the held timers and frame callbacks run in the
- * order they came due.
+ * Thaws the scene in one task of the page's next frame. Every animation held
+ * by the freeze plays on from where it stood, one the page started while
+ * frozen from its start, and the frame draws them so. The page's time runs
+ * again, and the held timers and frame callbacks run in the order they came
+ * due. A stall before that frame does not move the scene on.
  */
 export async function thawPage(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const w = window as unknown as {
-      __harnessFreeze?: {thaw(): void};
-      __harnessTimerGate?: {thaw(): void};
-    };
-    w.__harnessFreeze?.thaw();
-    w.__harnessTimerGate?.thaw();
-  });
+  await page.evaluate(
+    () =>
+      new Promise<void>(resolve => {
+        const w = window as unknown as {
+          __harnessFreeze?: {thawOnFrame(done: () => void): void};
+          __harnessTimerGate?: {thaw(): void};
+        };
+        const thawTimers = () => {
+          w.__harnessTimerGate?.thaw();
+          resolve();
+        };
+        if (w.__harnessFreeze == null) {
+          thawTimers();
+        } else {
+          w.__harnessFreeze.thawOnFrame(thawTimers);
+        }
+      }),
+  );
 }
 
 /**

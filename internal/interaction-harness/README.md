@@ -614,7 +614,8 @@ instead, and the proof acts at an instant of the scene's own time.
   (before `openStory`); then `installTimerGate` as usual. A page that never
   calls it keeps its own clock. Code that kept a bound `performance.now`
   before the install keeps the real clock.
-- `freezePage` and `thawPage` stop and start the scene in one page task.
+- `freezePage` stops the scene in one page task. `thawPage` starts it again in
+  one task of the page's next frame.
 - `freezePageOn(page, type)` freezes on the next `type` event, in that
   event's own task and before any page listener for it: the install adds one
   window capture listener for each pointer, touch, mouse, key, wheel and
@@ -655,8 +656,13 @@ the compositor agree as they did before the freeze.
 Not held yet: a run the page reverses, or a finished run it plays again,
 while frozen. A freeze holds the top document; a frame's content keeps running.
 A CSS animation a freeze held no longer follows `animation-play-state` after
-the thaw. A freeze in which no frame starts ends at the frame before it, so the page's
-clock and its runs come out of it up to a frame ahead.
+the thaw. `thawPage` thaws inside the page's next frame, so the held runs
+restart on a frame that runs and is drawn. A stall before that frame (a busy
+runner, or a browser process that does not draw) does not move the scene on.
+A thaw outside a frame, the page's own `__harnessFreeze.thaw()`, dates the runs
+on the last frame instead. A freeze in which no frame starts then ends at the
+frame before it, so the page's clock and its runs come out of it up to a frame
+ahead, and after a stall, ahead by the whole stall.
 
 The clock lives in script because no engine has a native freeze that holds
 animations. Chromium's `Emulation.setVirtualTimePolicy` stops
@@ -673,7 +679,8 @@ only at the first frame after the thaw, and a block before that frame holds the
 screen too. `holdInputUntil(page, {afterResumeMs})`, called before the thaw,
 holds the next lift instead (`pointerup` or `touchend`; `on` names others). The
 install's window capture listener runs first in the input's task and keeps the
-main thread busy until `afterResumeMs` after that first frame. Send the input
+main thread busy until `afterResumeMs` after that first frame: with
+`thawPage`, the thaw's own frame. Send the input
 once `resumed()` resolves. `landed()` then gives when the input arrived, when it
 was due, and when the page let it through. The event keeps its own `timeStamp`,
 earlier than its handling, as on a busy page. An input that arrives more than a
@@ -684,7 +691,10 @@ Choose `afterResumeMs` above the runner's time from `resumed()` to the input's
 arrival. Under load, that round trip is what makes a hold late. The page lets
 the input through at its time, or at its arrival if that came later within the
 frame. On a starved runner it can be later still, by as long as its main thread
-did not run: `landed()` gives that as `stalledMs`.
+did not run: `landed()` gives that as `stalledMs`. Chromium also delivers no
+touch while its GPU process stalls, so a stall that starts after the input is
+sent holds the input back until it ends. Such an input arrives late and fails
+by name.
 
 `navigator.scheduling.isInputPending()` cannot gate a lift. In Playwright's
 Chromium 149 it reports a queued mouse press or key at once, but never a touch

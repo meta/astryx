@@ -8903,6 +8903,59 @@ test.describe('page freeze', () => {
     expect(Math.abs(drift)).toBeLessThan(5);
   });
 
+  test('a stall right before thawPage does not move the scene on: the run restarts where it stood, on the thaw frame', async ({
+    page,
+  }) => {
+    await installPageFreeze(page);
+    await freezeFixture(page);
+    await installTimerGate(page);
+    await page.locator('#box').evaluate(async el => {
+      const run = el.animate(
+        [{transform: 'translateX(0px)'}, {transform: 'translateX(400px)'}],
+        {duration: 60_000, easing: 'linear'},
+      );
+      (window as unknown as {run?: Animation}).run = run;
+      await run.ready;
+    });
+    await freezePage(page);
+    const held = await page.evaluate(() =>
+      Number((window as unknown as {run: Animation}).run.currentTime),
+    );
+    // A 200 ms task runs right before the thaw, and no frame runs in it. So
+    // the timeline's last frame is 200 ms old when the thaw comes.
+    await page.evaluate(() => {
+      const freeze = (
+        window as unknown as {__harnessFreeze: {realNow(): number}}
+      ).__harnessFreeze;
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        const end = freeze.realNow() + 200;
+        while (freeze.realNow() < end) {
+          // the page is busy
+        }
+      };
+      channel.port2.postMessage(null);
+    });
+    await thawPage(page);
+    // The run's time in the next frame, against where it stood.
+    const next = await page.evaluate(
+      () =>
+        new Promise<number>(resolve => {
+          const freeze = (
+            window as unknown as {
+              __harnessFreeze: {frame(callback: () => void): number};
+            }
+          ).__harnessFreeze;
+          freeze.frame(() =>
+            resolve(
+              Number((window as unknown as {run: Animation}).run.currentTime),
+            ),
+          );
+        }),
+    );
+    expect(next - held).toBeLessThan(2 * (1000 / 60));
+  });
+
   test('a condition that throws rejects freezePageWhen with its error', async ({
     page,
   }) => {
