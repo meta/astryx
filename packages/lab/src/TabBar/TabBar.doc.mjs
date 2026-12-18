@@ -54,6 +54,17 @@ export const docs = {
             'Names the tab bar for assistive technology. Without it, or aria-label or aria-labelledby (which win over it and reach the tab list), the tab list is named "Tabs" in the reader\'s language.',
         },
         {
+          name: 'aria-label',
+          type: 'string',
+          description: 'Names the tab list, as label does; it wins over label.',
+        },
+        {
+          name: 'aria-labelledby',
+          type: 'string',
+          description:
+            'Names the tab list after another element; it wins over label and aria-label.',
+        },
+        {
           name: 'children',
           type: 'ReactNode',
           description:

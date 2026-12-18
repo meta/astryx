@@ -69,7 +69,24 @@ export interface TableSortableColumnConfig {
    * @default column.key — if omitted, uses the column's `key` property
    */
   sortKey?: string;
+  /**
+   * `data-*` attributes for this column's Sort button, such as a
+   * `data-testid` a test finds it by. The button keeps its own name,
+   * description, press handling, theme attributes (`data-variant`,
+   * `data-size`, `data-elevation`) and Astryx's reserved attributes.
+   *
+   * @example
+   * ```
+   * {key: 'name', header: 'Name', sortable: {buttonDataAttributes: {'data-testid': 'sort-name'}}}
+   * ```
+   */
+  buttonDataAttributes?: TableSortButtonDataAttributes;
 }
+
+/** `data-*` attributes an app puts on a column's Sort button. */
+export type TableSortButtonDataAttributes = {
+  [key: `data-${string}`]: string | undefined;
+};
 
 // =============================================================================
 // Column Alignment
@@ -714,14 +731,16 @@ export interface BaseTableProps<
    * Header cells follow the same mode: under `'wrap'` a long heading wraps in
    * a data-driven table, and in children mode its column grows to fit it.
    *
-   * - `'wrap'` (default) — text wraps and the row grows taller
+   * - `'wrap'` (default when the table is not windowed and has no columns
+   *   virtualization capability) — text wraps and the row grows taller
    * - `'truncate'` — text is clipped with an ellipsis; default-rendered cells
    *   show a tooltip on hover when truncated
    *
    * Only affects cells using the default renderer (no `renderCell`).
    * Cells with `renderCell` control their own overflow behavior.
    *
-   * @default 'wrap'
+   * @default 'wrap', or 'truncate' when the table is windowed or has a columns
+   *   virtualization capability
    */
   textOverflow?: 'wrap' | 'truncate';
   /**

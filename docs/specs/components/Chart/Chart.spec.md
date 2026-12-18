@@ -8,7 +8,7 @@ archive_reason: null
 superseded_by: null
 approved_by: null
 approved_at: null
-owners: [cixzhang]
+owners: [cixzhang, marie-lucas]
 review_triggers: [public-api, behavior, layout, theming, accessibility]
 verified_by:
   [
@@ -16,7 +16,16 @@ verified_by:
     packages/charts/src/marks/marks.test.tsx,
     apps/storybook/stories/charts/Chart.stories.tsx,
   ]
-modules: []
+modules:
+  [
+    module:Chart/axisTitle,
+    module:Chart/referenceLine,
+    module:Chart/trendLine,
+    module:Chart/utilityMarks,
+    module:Chart/webglSeriesColor,
+    module:Chart/xPlacement,
+    module:Chart/yPlacement,
+  ]
 families: []
 design_specs: []
 architecture:

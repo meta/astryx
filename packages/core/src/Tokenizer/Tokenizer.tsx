@@ -27,8 +27,6 @@
  */
 
 import React, {
-  lazy,
-  Suspense,
   use,
   useCallback,
   useEffect,
@@ -44,6 +42,7 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {BaseTypeaheadFocusContext} from '../Typeahead/BaseTypeaheadFocusContext';
+import {OpeningQueryContext} from '../Typeahead/OpeningQueryContext';
 import {
   BusyIndicatorLaneProvider,
   createBusyIndicatorLane,
@@ -76,6 +75,7 @@ import {useInputStatusIcon} from '../hooks/useInputStatusIcon';
 import {isStatusButtonPress} from '../hooks/statusButtonPress';
 import {VisuallyHidden} from '../VisuallyHidden';
 import {devPropError, warnOnce} from '../utils/devWarning';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import type {SizeValue} from '../utils/types';
@@ -117,7 +117,8 @@ import type {
   SearchableItem,
   SearchSource,
 } from '../Typeahead/types';
-import {composeEventHandlers, mergeProps} from '../utils';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {mergeProps} from '../utils/mergeProps';
 import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
 import {isFocusDetached} from '../utils/isFocusDetached';
 import {removeControlOf} from '../privateAttributes/tokenRemove.stylex';
@@ -697,7 +698,7 @@ const styles = stylex.create({
   // base values, since StyleX merges per property.
   sheetTriggerDisabled: {
     borderColor: {
-      default: colorVars['--color-border-emphasized'],
+      default: colorVars['--color-border-control'],
       '@media (forced-colors: active)': 'GrayText',
     },
     color: {
@@ -777,9 +778,13 @@ const CREATABLE_ID_PREFIX = '__xds_create__';
 // presentation loads its chunk as soon as it is active, so the first press
 // does not wait for the network, while nothing of the sheet is rendered until
 // a press (`architecture:component-style-authoring` INV7).
-const loadTokenizerBottomSheet = async () => import('./TokenizerBottomSheet');
-const LazyTokenizerBottomSheet = lazy(async () =>
-  loadTokenizerBottomSheet().then(module => ({
+const importTokenizerBottomSheet = async () => import('./TokenizerBottomSheet');
+// The preload: a failed preload is silent, and the press asks for the sheet
+// again.
+const loadTokenizerBottomSheet = async () =>
+  importTokenizerBottomSheet().catch(() => {});
+const LazyTokenizerBottomSheet = lazySurface(async () =>
+  importTokenizerBottomSheet().then(module => ({
     default: module.TokenizerBottomSheet,
   })),
 );
@@ -790,9 +795,10 @@ const LazyTokenizerBottomSheet = lazy(async () =>
  * would leave server markup incomplete and abort hydration. The closed sheet
  * has no visible markup, so it first renders right after hydration.
  */
-function TokenizerSheetHost<T extends SearchableItem>(
-  props: TokenizerBottomSheetProps<T>,
-) {
+function TokenizerSheetHost<T extends SearchableItem>({
+  onLoadFailure,
+  ...props
+}: TokenizerBottomSheetProps<T> & {onLoadFailure: () => void}) {
   const isHydrating = useIsHydrating();
   if (isHydrating) {
     return null;
@@ -803,9 +809,14 @@ function TokenizerSheetHost<T extends SearchableItem>(
     TokenizerBottomSheetProps<T>
   >;
   return (
-    <Suspense fallback={null}>
+    <LazySurfaceBoundary
+      resetKey={props.isOpen}
+      onLoadFailure={() => {
+        props.onOpenChange(false);
+        onLoadFailure();
+      }}>
       <Sheet {...props} />
-    </Suspense>
+    </LazySurfaceBoundary>
   );
 }
 
@@ -1164,6 +1175,9 @@ export function Tokenizer<T extends SearchableItem>({
   // open sheet keeps its presentation until it closes. A resolution change
   // during a task does not replace the open surface.
   const resolvedPresentation = useAdaptivePresentation(presentation);
+  // The opening query, read once at mount.
+  const openingQueryFromContext = use(OpeningQueryContext);
+  const [openingQuery] = useState(openingQueryFromContext);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   // Latched for the sheet's lifetime: a sheet stays presented after it closes
   // until BottomSheet has run its exit and handed focus back to the trigger.
@@ -1186,8 +1200,14 @@ export function Tokenizer<T extends SearchableItem>({
   // from a press until its exit completes, and a close the field forces
   // keeps the query (FR18). The ref follows every report; the press
   // snapshots it into the state the next presentation starts from.
-  const sheetQueryRef = useRef('');
-  const [sheetInitialQuery, setSheetInitialQuery] = useState('');
+  const sheetQueryRef = useRef(openingQuery ?? '');
+  // The first open after mount starts with the opening query, in whichever
+  // presentation the field mounted. A close the person makes clears it.
+  const [sheetInitialQuery, setSheetInitialQuery] = useState(
+    openingQuery ?? '',
+  );
+  // An inline input holds the opening query until the sheet first opens.
+  const [inlineOpeningQuery, setInlineOpeningQuery] = useState(openingQuery);
   const handleSheetQueryChange = useCallback(
     (query: string) => {
       sheetQueryRef.current = query;
@@ -1659,7 +1679,7 @@ export function Tokenizer<T extends SearchableItem>({
   const createEntries = useCallback(
     (query: string, results: T[]): T[] => {
       const trimmed = query.trim();
-      if (!hasCreate || trimmed === '') {
+      if (!hasCreate || isAtMax || trimmed === '') {
         return [];
       }
       const alreadyExists =
@@ -1679,7 +1699,7 @@ export function Tokenizer<T extends SearchableItem>({
         } as unknown as T,
       ];
     },
-    [hasCreate, selectedIds, selectedLabels, t],
+    [hasCreate, isAtMax, selectedIds, selectedLabels, t],
   );
 
   const emptySource: SearchSource<T> = useMemo(
@@ -2059,71 +2079,78 @@ export function Tokenizer<T extends SearchableItem>({
           <TrailingKeyDownContext value={onKeyDown}>
             <CommittedChoicesKeyContext value={committedChoices}>
               <BaseTypeaheadFocusContext value={baseTypeaheadFocus}>
-                <BaseTypeahead
-                  {...rest}
-                  ref={useMergedRefs(
-                    inputRef,
-                    // The ref type admits the sheet's trigger too; in this
-                    // presentation it receives the input.
-                    ref as React.Ref<HTMLInputElement> | undefined,
-                    handOffFocusRef,
-                  )}
-                  searchSource={isAtMax ? emptySource : filteredSource}
-                  value={null}
-                  onChange={handleAdd}
-                  renderItem={renderItem}
-                  // A space keeps :placeholder-shown available as the CSS-only empty
-                  // query signal without painting placeholder text beside tokens.
-                  placeholder={value.length === 0 ? placeholder : ' '}
-                  hasEntriesOnFocus={isAtMax ? false : hasEntriesOnFocus}
-                  maxMenuItems={maxMenuItems}
-                  menuWidth={menuWidth}
-                  minQueryLength={minQueryLength}
-                  emptySearchText={emptySearchText}
-                  isDisabled={isDisabled}
-                  // A disabled field keeps its tab stop (spec:AST-085 FR1). In
-                  // unfocusedLayer mode the placeholder is that stop.
-                  isFocusableDisabled={isDisabled}
-                  hasAutoFocus={hasAutoFocus}
-                  inputId={inputId}
-                  ariaLabelledBy={inputLabelledBy}
-                  ariaDescribedBy={
-                    [ariaDescribedByProp, ariaDescribedBy]
-                      .filter(Boolean)
-                      .join(' ') || undefined
-                  }
-                  onChangeQuery={onChangeQuery}
-                  // The resolved required state reaches the combobox, also when a
-                  // FormLayout default hides the visible marker (component:FormLayout
-                  // FR5, AR2).
-                  aria-required={isEffectivelyRequired || rest['aria-required']}
-                  // An error status is exposed on the combobox as on every other field
-                  // (WCAG 4.1.2; spec:AST-020 FR9). Without one, a caller's own
-                  // aria-required / aria-invalid still applies.
-                  aria-invalid={
-                    localStatus?.type === 'error' || rest['aria-invalid']
-                  }
-                  __queryEntries={createEntries}
-                  debounceMs={debounceMs}
-                  onKeyDown={handleKeyDown}
-                  anchorRef={wrapperRef}
-                  menu={menu}
-                  onOpenChange={onOpenChange}
-                  handleRef={baseHandleRef}
-                  size={size}
-                  inputXStyle={[
-                    isAtMax || isTruncated
-                      ? styles.inputAtMax
-                      : value.length > 0
-                        ? compactInputStyle
-                        : undefined,
-                    // With tokens, wrapperWithTokens reserves the lane for every row.
-                    // This rule is only for an empty Tokenizer; it still resolves to
-                    // zero until the lane publishes a width.
-                    !(isAtMax || isTruncated || value.length > 0) &&
-                      laneReserve,
-                  ]}
-                />
+                <OpeningQueryContext value={inlineOpeningQuery}>
+                  <BaseTypeahead
+                    {...rest}
+                    ref={useMergedRefs(
+                      inputRef,
+                      // The ref type admits the sheet's trigger too; in this
+                      // presentation it receives the input.
+                      ref as React.Ref<HTMLInputElement> | undefined,
+                      handOffFocusRef,
+                    )}
+                    searchSource={isAtMax ? emptySource : filteredSource}
+                    value={null}
+                    onChange={handleAdd}
+                    renderItem={renderItem}
+                    // A space keeps :placeholder-shown available as the CSS-only empty
+                    // query signal without painting placeholder text beside tokens.
+                    placeholder={value.length === 0 ? placeholder : ' '}
+                    hasEntriesOnFocus={isAtMax ? false : hasEntriesOnFocus}
+                    maxMenuItems={maxMenuItems}
+                    menuWidth={menuWidth}
+                    // At maxEntries no choice is eligible: no text is long
+                    // enough to search, so no popup opens to say that nothing
+                    // matches.
+                    minQueryLength={isAtMax ? Infinity : minQueryLength}
+                    emptySearchText={emptySearchText}
+                    isDisabled={isDisabled}
+                    // A disabled field keeps its tab stop (spec:AST-085 FR1). In
+                    // unfocusedLayer mode the placeholder is that stop.
+                    isFocusableDisabled={isDisabled}
+                    hasAutoFocus={hasAutoFocus}
+                    inputId={inputId}
+                    ariaLabelledBy={inputLabelledBy}
+                    ariaDescribedBy={
+                      [ariaDescribedByProp, ariaDescribedBy]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
+                    onChangeQuery={onChangeQuery}
+                    // The resolved required state reaches the combobox, also when a
+                    // FormLayout default hides the visible marker (component:FormLayout
+                    // FR5, AR2).
+                    aria-required={
+                      isEffectivelyRequired || rest['aria-required']
+                    }
+                    // An error status is exposed on the combobox as on every other field
+                    // (WCAG 4.1.2; spec:AST-020 FR9). Without one, a caller's own
+                    // aria-required / aria-invalid still applies.
+                    aria-invalid={
+                      localStatus?.type === 'error' || rest['aria-invalid']
+                    }
+                    __queryEntries={createEntries}
+                    debounceMs={debounceMs}
+                    onKeyDown={handleKeyDown}
+                    anchorRef={wrapperRef}
+                    menu={menu}
+                    onOpenChange={onOpenChange}
+                    handleRef={baseHandleRef}
+                    size={size}
+                    inputXStyle={[
+                      isAtMax || isTruncated
+                        ? styles.inputAtMax
+                        : value.length > 0
+                          ? compactInputStyle
+                          : undefined,
+                      // With tokens, wrapperWithTokens reserves the lane for every row.
+                      // This rule is only for an empty Tokenizer; it still resolves to
+                      // zero until the lane publishes a width.
+                      !(isAtMax || isTruncated || value.length > 0) &&
+                        laneReserve,
+                    ]}
+                  />
+                </OpeningQueryContext>
               </BaseTypeaheadFocusContext>
             </CommittedChoicesKeyContext>
           </TrailingKeyDownContext>
@@ -2331,6 +2358,7 @@ export function Tokenizer<T extends SearchableItem>({
                 }
                 setIsSheetPresented(true);
                 setSheetInitialQuery(sheetQueryRef.current);
+                setInlineOpeningQuery(null);
                 setIsSheetOpen(true);
               },
               // Typed for the input by the base props; here the control is the
@@ -2417,6 +2445,7 @@ export function Tokenizer<T extends SearchableItem>({
             <TokenizerSheetHost
               isOpen={isSheetOpen}
               onOpenChange={setIsSheetOpen}
+              onLoadFailure={() => setIsSheetPresented(false)}
               finalFocusRef={triggerRef}
               initialQuery={sheetInitialQuery}
               label={label}

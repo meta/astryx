@@ -330,13 +330,15 @@ jobs:
       # main then reformats that file inside the merging pull request, which
       # fails Changeset coverage there for a change it never meant to make.
       # Check the files this pull request changes, with the Prettier and the
-      # file patterns the hook uses. The docs lane skips it with the rest of
-      # full lint. The spec lane runs it: an unformatted record that lands
-      # turns every later pull request that touches it red. That lane installs
-      # no dependencies, so it installs Prettier alone, at the version the
-      # lockfile pins.
+      # file patterns the hook uses, on every lane: an unformatted file that
+      # lands turns every later pull request that touches it red. A spec-only
+      # change installs no dependencies, so for it the step installs Prettier
+      # alone, at the version the lockfile pins. A release merge-back carries
+      # the published release outputs byte for byte (spec:AST-017 FR50), so it
+      # cannot reformat a published changelog; the merge-back validator above
+      # checks those bytes instead.
       - name: Check formatting of changed files
-        if: github.event_name == 'pull_request' && steps.scope.outputs.docsite_only != 'true'
+        if: github.event_name == 'pull_request' && steps.release-merge-back-scope.outputs.required != 'true'
         env:
           MERGE_SHA: ${{ github.sha }}
         run: |

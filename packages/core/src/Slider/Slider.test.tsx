@@ -788,6 +788,64 @@ describe('Slider', () => {
 
   // --- Pointer handling ---
 
+  it('reaches an off-grid max when dragging to the endpoint', () => {
+    const onChange = vi.fn();
+    render(
+      <Slider
+        label="Volume"
+        value={0}
+        min={0}
+        max={100}
+        step={3}
+        valueDisplay="none"
+        onChange={onChange}
+      />,
+    );
+    const thumb = screen.getByRole('slider');
+    const track = controlOf(thumb);
+    track.getBoundingClientRect = () => new DOMRect(0, 0, 220, 20);
+
+    fireEvent.pointerDown(thumb, {
+      clientX: 10,
+      clientY: 10,
+      pointerId: 1,
+      pointerType: 'mouse',
+      button: 0,
+      buttons: 1,
+    });
+    fireEvent.pointerMove(track, {
+      clientX: 240,
+      clientY: 10,
+      pointerId: 1,
+      pointerType: 'mouse',
+      buttons: 1,
+    });
+    expect(onChange).toHaveBeenLastCalledWith(100);
+
+    fireEvent.pointerUp(track, {
+      clientX: 240,
+      clientY: 10,
+      pointerId: 1,
+      pointerType: 'mouse',
+    });
+  });
+
+  it('selects an off-grid max at the track endpoint but rounds interior positions', () => {
+    const onChange = vi.fn();
+    render(<Slider label="Volume" value={0} step={3} onChange={onChange} />);
+    const track = controlOf(screen.getByRole('slider'));
+    track.getBoundingClientRect = () => new DOMRect(0, 0, 220, 20);
+
+    fireEvent.pointerDown(track, {clientX: 210, clientY: 10, pointerId: 1});
+    expect(onChange).toHaveBeenLastCalledWith(100);
+
+    fireEvent.pointerMove(track, {clientX: 208, clientY: 10, pointerId: 1});
+    expect(onChange).toHaveBeenLastCalledWith(99);
+    fireEvent.pointerMove(track, {clientX: 210, clientY: 10, pointerId: 1});
+    expect(onChange).toHaveBeenLastCalledWith(100);
+    fireEvent.pointerUp(track, {pointerId: 1});
+  });
+
   it('fires onChangeEnd on pointer up after pointer down', () => {
     const handleChange = vi.fn();
     const handleChangeEnd = vi.fn();
@@ -1022,6 +1080,7 @@ describe('Slider', () => {
         value={50}
         min={0}
         max={100}
+        step={3}
         onChange={handleChange}
         marks={[{value: 100, label: '100'}]}
       />,
@@ -2386,5 +2445,89 @@ describe('Slider text value', () => {
       error.mock.calls.some(call => String(call[0]).includes('same key')),
     ).toBe(false);
     error.mockRestore();
+  });
+});
+
+describe('onChangeEnd after a pointer release', () => {
+  /** The control, measured as 200 px wide: value = (x - 10) / 1.8. */
+  function measuredTrack(thumb: HTMLElement): HTMLElement {
+    const track = controlOf(thumb);
+    track.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      right: 200,
+      bottom: 20,
+      width: 200,
+      height: 20,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    });
+    return track;
+  }
+
+  it('reports the value the owner renders when it clamps the drag', () => {
+    const onChangeEnd = vi.fn();
+    function ClampingSlider() {
+      const [value, setValue] = useState(50);
+      return (
+        <Slider
+          label="Volume"
+          value={value}
+          valueDisplay="none"
+          onChange={(next: number) => setValue(Math.min(next, 60))}
+          onChangeEnd={onChangeEnd}
+        />
+      );
+    }
+    render(<ClampingSlider />);
+    const thumb = screen.getByRole('slider');
+    const track = measuredTrack(thumb);
+    fireEvent.pointerDown(track, {clientX: 100, clientY: 10, pointerId: 1});
+    fireEvent.pointerMove(track, {clientX: 154, clientY: 10, pointerId: 1});
+    expect(onChangeEnd).not.toHaveBeenCalled();
+    fireEvent.pointerUp(track, {clientX: 154, clientY: 10, pointerId: 1});
+    expect(thumb).toHaveAttribute('aria-valuenow', '60');
+    expect(onChangeEnd).toHaveBeenCalledOnce();
+    expect(onChangeEnd).toHaveBeenCalledWith(60);
+  });
+});
+
+describe('value tooltip', () => {
+  it('shows the formatted value in a tooltip on keyboard focus', async () => {
+    const user = userEvent.setup();
+    render(
+      <Slider
+        label="Volume"
+        value={40}
+        onChange={() => {}}
+        formatValue={v => `${v}%`}
+      />,
+    );
+    await user.tab();
+    expect(screen.getByRole('slider')).toHaveFocus();
+    await waitFor(() => {
+      const tooltip = screen.getByRole('tooltip', {hidden: true});
+      expect(tooltip).toHaveAttribute('popover-open');
+      expect(tooltip).toHaveTextContent('40%');
+    });
+  });
+
+  it('renders no value tooltip with valueDisplay="text"', async () => {
+    const user = userEvent.setup();
+    render(
+      <Slider
+        label="Volume"
+        value={40}
+        onChange={() => {}}
+        formatValue={v => `${v}%`}
+        valueDisplay="text"
+      />,
+    );
+    await user.tab();
+    expect(
+      screen.queryByRole('tooltip', {hidden: true}),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('40%')).toBeInTheDocument();
   });
 });

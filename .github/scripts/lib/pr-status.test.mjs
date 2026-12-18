@@ -95,7 +95,10 @@ describe('checksCell', () => {
     expect(checksCell({visual: 'pass', a11y: null, rtl: 'fail'})).toBe(
       '✓ · — · ✗',
     );
-    expect(checksCell({visual: 'changed'})).toBe('✗ · — · —');
+    // A changed shot is for review, not a failure: ✗ means only that something needs a fix.
+    expect(checksCell({visual: 'changed'})).toBe('Δ · — · —');
+    // A stale RTL entry is a failure, marked ✗; no other mark stands for it.
+    expect(checksCell({rtl: 'fail'})).toBe('— · — · ✗');
   });
 });
 
@@ -230,7 +233,10 @@ describe('buildComponentTable', () => {
         },
       ]),
     });
-    expect(table).toMatch(/^\| \[Chat\][^\n]* \| ✗ · ✓ · ✗ \|$/m);
+    expect(table).toMatch(/^\| \[Chat\][^\n]* \| Δ · ✓ · ✗ \|$/m);
+    expect(table).toContain(
+      '✓ passed · ✗ needs a fix · Δ changed, for review in the shots below · — did not run',
+    );
     expect(table).toMatch(/^\| \[lab\/Chat\][^\n]* \| ✓ · ✓ · ✓ \|$/m);
   });
 
@@ -333,6 +339,25 @@ describe('buildComponentTable', () => {
       visualVerdict: {status: 'failed', changes: []},
     });
     expect(table).toContain('| ✗ · — · — |');
+  });
+
+  it('shows the marks legend only when the table has the checks column', () => {
+    const sizes = {'core/Card': {importGzipBytes: 2048, cssGzipBytes: null}};
+    const input = {
+      analysis: {
+        baseSha: 'a'.repeat(40),
+        componentSizes: sizes,
+        baseComponentSizes: sizes,
+      },
+      origin: '',
+    };
+    expect(buildComponentTable(input)).not.toContain('needs a fix');
+    expect(
+      buildComponentTable({
+        ...input,
+        visualVerdict: {status: 'passed', changes: []},
+      }),
+    ).toContain('✓ passed · ✗ needs a fix · Δ changed');
   });
 
   it('renders nothing when no component changed', () => {
@@ -587,9 +612,7 @@ describe('apiChangesLine', () => {
     expect(out.split('\n')[0]).toBe(
       "**API changes:** `core` +1 · ~1 · −1; `charts` not in the merge base's build",
     );
-    expect(out).toContain(
-      '<details><summary>3 API changes (advisory)</summary>',
-    );
+    expect(out).toContain('<details><summary>3 API changes</summary>');
     expect(out).toContain('| Package | Where | Signature | Usage |');
     expect(out).toContain(
       "| ~ | `core` | `. · Components · component Button` | `size = 'md'` → `size = 'sm'` | `<Button />` |",

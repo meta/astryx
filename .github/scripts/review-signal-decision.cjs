@@ -12,6 +12,26 @@ function isSafeSpace(filePath) {
   );
 }
 
+/**
+ * Whether a path is in React Native lab: `packages/react-native/` or
+ * `packages/react-native-expo/`. In React Native lab only an engineering
+ * owner's approval clears a change; the review app's approval does not.
+ */
+function isReactNativeLabPath(filePath) {
+  return /^packages\/react-native(?:-expo)?\//.test(filePath);
+}
+
+/**
+ * Whether any of `paths` (both sides of every rename included) is in React
+ * Native lab.
+ * @param {string[]} paths
+ */
+function touchesReactNativeLab(paths) {
+  return paths.some(
+    filePath => typeof filePath === 'string' && isReactNativeLabPath(filePath),
+  );
+}
+
 function classifyReviewSignalPaths(changedFiles) {
   let hasSafeBoundaryRename = false;
   const files = changedFiles.filter(file => {
@@ -95,6 +115,9 @@ async function readHeadPushedAt({github, owner, repo, sha}) {
  * The code and design review state of a head from its reviews. A review
  * counts only when it names the head and was submitted at or after
  * `headPushedAt` (readHeadPushedAt); without a push time no review counts.
+ * `engineeringOwnerOnly` marks a change only an engineering owner clears (a
+ * change in React Native lab, touchesReactNativeLab): the review app's verdict
+ * then has no effect.
  */
 function resolveReviewApprovals({
   reviews,
@@ -104,6 +127,7 @@ function resolveReviewApprovals({
   designOwners,
   reviewApp = '',
   authorHasWrite = false,
+  engineeringOwnerOnly = false,
 }) {
   const app = normalizeReviewApp(reviewApp);
   const pushedAt = Date.parse(headPushedAt ?? '');
@@ -150,9 +174,11 @@ function resolveReviewApprovals({
   }
 
   // The review app decides the engineering gate only for a write-access
-  // author, only by its latest exact-head verdict, and never over an
-  // engineering owner's exact-head request for changes.
-  const appCounts = Boolean(app) && authorHasWrite === true;
+  // author, only by its latest exact-head verdict, never over an engineering
+  // owner's exact-head request for changes, and never in React Native lab,
+  // where only an engineering owner clears a change.
+  const appCounts =
+    Boolean(app) && authorHasWrite === true && engineeringOwnerOnly !== true;
   const appApproved = appCounts && appState === 'APPROVED' && !ownerWithdrawn;
   const appWithdrawn =
     appCounts && (appState === 'CHANGES_REQUESTED' || appState === 'DISMISSED');
@@ -166,6 +192,66 @@ function resolveReviewApprovals({
     codeWithdrawn: !codeApproved && (ownerWithdrawn || appWithdrawn),
     designApproved,
   };
+}
+
+/**
+ * The review app's requests for changes that an engineering owner's approval
+ * of the current head outranks, as review ids to dismiss. An approval counts
+ * when it names the head, was submitted at or after `headPushedAt`
+ * (readHeadPushedAt), and is not the author's. Nothing is named while an
+ * engineering owner's request for changes is newer than that approval, or
+ * without a review app or a push time. Only the app's own requests submitted
+ * up to the approval are named; a person's review is never named.
+ * @returns {number[]}
+ */
+function reviewAppRequestsToDismiss({
+  reviews,
+  headSha,
+  headPushedAt,
+  engOwners,
+  author,
+  reviewApp,
+}) {
+  const app = normalizeReviewApp(reviewApp);
+  const pushedAt = Date.parse(headPushedAt ?? '');
+  if (!app || !Number.isFinite(pushedAt)) return [];
+  const owners = new Set(engOwners.map(login => login.toLowerCase()));
+  const authorLogin = String(author ?? '').toLowerCase();
+  const submittedAt = review => Date.parse(review.submitted_at ?? '');
+  const byOwner = review => {
+    const login = review.user?.login?.toLowerCase();
+    return Boolean(login) && login !== authorLogin && owners.has(login);
+  };
+  const approvals = reviews
+    .filter(
+      review =>
+        byOwner(review) &&
+        review.state === 'APPROVED' &&
+        review.commit_id === headSha &&
+        submittedAt(review) >= pushedAt,
+    )
+    .map(submittedAt);
+  if (approvals.length === 0) return [];
+  const approvedAt = Math.max(...approvals);
+  if (
+    reviews.some(
+      review =>
+        byOwner(review) &&
+        review.state === 'CHANGES_REQUESTED' &&
+        submittedAt(review) > approvedAt,
+    )
+  ) {
+    return [];
+  }
+  return reviews
+    .filter(
+      review =>
+        review.user?.login?.toLowerCase() === app &&
+        review.user?.type === 'Bot' &&
+        review.state === 'CHANGES_REQUESTED' &&
+        submittedAt(review) <= approvedAt,
+    )
+    .map(review => review.id);
 }
 
 /**
@@ -493,11 +579,14 @@ module.exports = {
   readCodeGate,
   readSpecGate,
   hasWritePermission,
+  isReactNativeLabPath,
   isSafeSpace,
   needsTrainerPass,
   normalizeReviewApp,
   ownerRemovedLabelAtHead,
   readHeadPushedAt,
   resolveReviewApprovals,
+  reviewAppRequestsToDismiss,
+  touchesReactNativeLab,
   trainerPassed,
 };

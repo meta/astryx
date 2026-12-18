@@ -23,7 +23,10 @@
  *      `@astryxdesign/build/vite` → `dist/vite.mjs`).
  *   3. TypeScript: `tsconfig.json` maps every runtime `@astryxdesign/*`
  *      dependency to the source entry its Vite alias uses, so `tsc` does not
- *      read missing `dist/` types. Every path it maps must exist.
+ *      read missing `dist/` types. Every path it maps must exist. Each
+ *      `@astryxdesign/*` import that the app compiles resolves to workspace
+ *      source, file and JSON subpaths and imports inside package sources
+ *      included.
  */
 
 import {afterAll, beforeAll, describe, it, expect, vi} from 'vitest';
@@ -278,6 +281,66 @@ describe('storybook tsconfig.json source paths', () => {
     );
     expect(missing).toEqual([]);
   });
+
+  it('resolves each @astryxdesign import that the app compiles to workspace source, never to dist/', () => {
+    // CI builds every package before it type-checks, so a mapping that works
+    // only through a package's dist/ passes there. Resolve each import with
+    // the app's own compiler options instead: file subpaths, JSON subpaths
+    // (the app resolves JSON modules), dependencies the stories import, and
+    // imports inside the package sources the app compiles. The program holds
+    // every file the app compiles, `.cts` and `.mts` files included.
+    const parsed = ts.parseJsonConfigFileContent(
+      tsconfig.config,
+      ts.sys,
+      appDir,
+    );
+    const program = ts.createProgram({
+      rootNames: parsed.fileNames,
+      options: parsed.options,
+    });
+    const fromRoot = (file: string) =>
+      path.relative(rootDir, path.resolve(file)).split(path.sep).join('/');
+    const outside = new Set<string>();
+    let imports = 0;
+    for (const file of program.getSourceFiles()) {
+      if (file.isDeclarationFile || file.fileName.includes('/node_modules/')) {
+        continue;
+      }
+      for (const {fileName: specifier} of ts.preProcessFile(
+        file.text,
+        true,
+        true,
+      ).importedFiles) {
+        if (
+          !specifier.startsWith('@astryxdesign/') ||
+          /\.(css|svg|png|jpe?g|gif|woff2?)$/.test(specifier)
+        ) {
+          continue;
+        }
+        imports += 1;
+        const resolved = ts.resolveModuleName(
+          specifier,
+          file.fileName,
+          parsed.options,
+          ts.sys,
+        ).resolvedModule?.resolvedFileName;
+        const where = resolved == null ? null : fromRoot(resolved);
+        const parts = where?.split('/') ?? [];
+        if (
+          where == null ||
+          where.startsWith('..') ||
+          parts.includes('node_modules') ||
+          parts.includes('dist')
+        ) {
+          outside.add(
+            `${specifier} from ${fromRoot(file.fileName)} -> ${where ?? 'unresolved'}`,
+          );
+        }
+      }
+    }
+    expect(imports).toBeGreaterThan(0);
+    expect([...outside]).toEqual([]);
+  }, 180_000);
 });
 
 describe('storybook main.ts preview head', () => {

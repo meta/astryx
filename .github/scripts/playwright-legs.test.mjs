@@ -124,6 +124,7 @@ describe('plan', () => {
 
 describe('storyComponentFolders', () => {
   const listed = execFileSync('git', ['-C', root, 'ls-files'], {
+    maxBuffer: 1 << 28,
     encoding: 'utf8',
   })
     .split('\n')
@@ -565,7 +566,7 @@ describe('the recorded Chromium interaction times', () => {
   const specs = execFileSync(
     'git',
     ['ls-files', '--', 'internal/interaction-harness/src', 'packages'],
-    {cwd: root, encoding: 'utf8'},
+    {maxBuffer: 1 << 28, cwd: root, encoding: 'utf8'},
   )
     .split('\n')
     .filter(isInteractionSpec);
@@ -1414,6 +1415,7 @@ describe('the interaction proof legs in ci.yml', () => {
   it('fits every leg in ten minutes at today’s recorded times, within the matrix', () => {
     // Every interaction spec in the tree, as the count steps list them.
     const specs = execFileSync('git', ['ls-files'], {
+      maxBuffer: 1 << 28,
       cwd: root,
       encoding: 'utf8',
     })
@@ -2102,6 +2104,7 @@ describe('checkoutReader', () => {
 
 describe("the Chromium selection on this repository's own proofs", () => {
   const listed = execFileSync('git', ['-C', root, 'ls-files'], {
+    maxBuffer: 1 << 28,
     encoding: 'utf8',
   })
     .split('\n')

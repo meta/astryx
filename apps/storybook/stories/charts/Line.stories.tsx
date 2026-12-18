@@ -7,8 +7,9 @@ import {
   ChartGrid,
   ChartAxis,
   compactNumber,
+  type LineOptions,
 } from '@astryxdesign/charts';
-import {Grid, useLocale} from '@astryxdesign/core';
+import {Grid} from '@astryxdesign/core';
 import {
   dailyVisitorsData,
   dailyVisitorsWithGapData,
@@ -16,22 +17,33 @@ import {
   subscriberGrowthData,
 } from './_data';
 
+/**
+ * `line()` connects the values of a series in data row order, so sort the rows
+ * by x first when the order matters. This page shows one series, dots on each
+ * point, several series, curve options and missing values. Use a line for a
+ * trend over ordered x values, such as time.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Line',
   component: Chart,
   tags: ['autodocs'],
+  parameters: {controls: {disable: true}},
 };
 export default meta;
 
+type LineCurve = NonNullable<LineOptions['curve']>;
+const LINE_CURVES: readonly LineCurve[] = [
+  'linear',
+  'monotone',
+  'natural',
+  'step',
+];
+
 function CompactAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis
-        position="left"
-        formatTick={value => compactNumber(value, locale)}
-      />
+      <ChartAxis position="left" formatTick={compactNumber} />
     </>
   );
 }
@@ -48,14 +60,20 @@ const axes = (
  * (June 7–8 and 14–15). Check: the y axis fits the data instead of starting
  * at 0, and the tooltip shows each day's count.
  */
-export const Default: StoryObj = {
-  render: () => (
+export const Default: StoryObj<{curve: LineCurve; dots: boolean}> = {
+  args: {curve: 'linear', dots: false},
+  argTypes: {
+    curve: {control: 'select', options: LINE_CURVES},
+    dots: {control: 'boolean'},
+  },
+  parameters: {controls: {disable: false, include: ['curve', 'dots']}},
+  render: ({curve, dots}) => (
     <Chart
       data={dailyVisitorsData}
       xKey="day"
       title="Daily website visitors"
       subtitle="Unique visitors per day, June 2–15"
-      series={[line('visitors', {label: 'Visitors'})]}
+      series={[line('visitors', {label: 'Visitors', curve, dots})]}
       tooltip
       grid={<ChartGrid />}
       axes={<CompactAxes />}

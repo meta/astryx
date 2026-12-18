@@ -51,8 +51,16 @@ const preloaded = {
 };
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 const STEP = 'Wait for room under the CI ceiling';
-const {AT_ONCE_STEP, WIDE_STEP, WIDEN_STEP, legWidth, liveJobs, widenOf} =
-  preloaded.count;
+const {
+  AT_ONCE_STEP,
+  SWIZZLE_STEP,
+  WIDE_STEP,
+  WIDEN_STEP,
+  legWidth,
+  liveJobs,
+  swizzleOf,
+  widenOf,
+} = preloaded.count;
 // The step each leg of a matrix with `max-parallel` runs first.
 const AT_ONCE_MARKER = 'Run at most ${{ strategy.max-parallel }} legs at once';
 // Room's step that names the jobs its run adds at full width.
@@ -100,10 +108,11 @@ describe('where runs wait', () => {
     const room = ci.jobs.room;
     expect(Object.keys(ci.jobs).slice(0, 2)).toEqual(['room', 'admission']);
     for (const job of [room, admission]) {
-      // A pull request waits on a slim runner; a dispatch, whose wait can
-      // outlast a slim job's fifteen-minute cap, on a standard one.
+      // Neither waits on slim: a dispatch's wait can outlast a slim job's
+      // fifteen-minute cap, and a pull request's would queue behind other
+      // workflows' slim jobs. A release merge-back takes the release pool.
       expect(job['runs-on']).toBe(
-        "${{ github.event_name == 'workflow_dispatch' && 'ubuntu-latest' || 'ubuntu-slim' }}",
+        "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
       );
       expect(stepOf(job).uses).toBe(
         './.ci-admission/.github/actions/ci-admission',
@@ -230,7 +239,12 @@ describe('where runs wait', () => {
       /^(always\(\) && )?\(?github\.event_name == 'workflow_dispatch' && inputs\.operation == '(release-check|webkit-weekly)'/;
     // Its every step after the runner pick reads native-swift-runner's
     // `applies`, empty when that job skipped behind admission.
-    const NO_WORK_ALONE = ['test-native-swift'];
+    const NO_WORK_ALONE = [
+      'test-native-swift',
+      'test-react-native',
+      'test-react-native-ios',
+      'test-react-native-android',
+    ];
     expect(ADMITTED.test(String(ci.jobs['run-labels'].if))).toBe(true);
     expect(String(ci.jobs['run-labels'].if)).toContain(
       "needs.admission.result == 'success'",
@@ -354,9 +368,9 @@ describe('where runs wait', () => {
       }),
     ]);
     // Room's only other steps: its checkout, its head check and stop for a
-    // superseded head (superseded-runs.test.mjs), the Node leg plan, which
-    // never fails the job, and its name for other runs' count (below), and
-    // its stop when it found no room (above).
+    // superseded head (superseded-runs.test.mjs), the Node leg plan and the
+    // swizzle leg plan, which never fail the job, and their names for other
+    // runs' count (below), and its stop when it found no room (above).
     expect(
       withoutCheckoutRetries(ci.jobs.room.steps).filter(
         step => step.name !== STEP,
@@ -370,6 +384,13 @@ describe('where runs wait', () => {
         'continue-on-error': true,
       }),
       expect.objectContaining({name: WIDEN_MARKER}),
+      expect.objectContaining({
+        name: 'Plan the swizzle legs',
+        'continue-on-error': true,
+      }),
+      expect.objectContaining({
+        name: expect.stringMatching(/ more jobs for the swizzle proof$/),
+      }),
       expect.objectContaining({name: 'Stop when CI is full'}),
     ]);
   });
@@ -477,12 +498,23 @@ describe('slim runners', () => {
   });
 
   it("reads a slim job's own limit from the branch its runner takes", () => {
-    expect(onSlim(ci.jobs.room, ci.jobs.room['timeout-minutes'])).toBe(15);
+    const dispatchOnStandard = {
+      'runs-on':
+        "${{ github.event_name == 'workflow_dispatch' && 'ubuntu-latest' || 'ubuntu-slim' }}",
+      'timeout-minutes':
+        "${{ github.event_name == 'workflow_dispatch' && 130 || 15 }}",
+    };
     expect(
-      onSlim(
-        ci.jobs['test-native-swift'],
-        ci.jobs['test-native-swift']['timeout-minutes'],
-      ),
+      onSlim(dispatchOnStandard, dispatchOnStandard['timeout-minutes']),
+    ).toBe(15);
+    const slimWhenOutOfScope = {
+      'runs-on':
+        "${{ needs.runner.outputs.applies == 'true' && 'macos-15' || 'ubuntu-slim' }}",
+      'timeout-minutes':
+        "${{ needs.runner.outputs.applies == 'true' && 30 || 15 }}",
+    };
+    expect(
+      onSlim(slimWhenOutOfScope, slimWhenOutOfScope['timeout-minutes']),
     ).toBe(15);
     // The merge base's Main shape: slim, no job limit, the default wait.
     const oldMainCommit = {
@@ -675,7 +707,7 @@ describe('peaks', () => {
     // full width while that is unknown; at full width it adds the jobs room
     // planned, read from the name of room's step.
     expect(estimateOf('ci.yml')).toContain(
-      `legWidth(jobs) === 'tight' ? ${peak} : ${peak} + widenOf(jobs)),`,
+      `(legWidth(jobs) === 'tight' ? ${peak} : ${peak} + widenOf(jobs)) + swizzleOf(jobs)),`,
     );
     expect(Number(outputs.widen)).toBe(widen);
     const named = WIDEN_MARKER.replace(
@@ -691,6 +723,21 @@ describe('peaks', () => {
       step => step.name === WIDE_STEP,
     );
     expect(marker.if).toBe("steps.rest.outputs.wide == 'true'");
+  });
+
+  it("counts an unlabelled pull request's swizzle legs, read from the name of room's step", () => {
+    const room = ci.jobs.room;
+    const hold = room.steps.find(step =>
+      step.name?.endsWith('more jobs for the swizzle proof'),
+    );
+    const named = hold.name.replace(/\$\{\{[^}]*\}\}/, '8');
+    expect(SWIZZLE_STEP.test(named)).toBe(true);
+    expect(swizzleOf([{steps: [{name: named}]}])).toBe(8);
+    expect(
+      swizzleOf([{steps: [{name: 'Hold 3 more jobs at full width'}]}]),
+    ).toBe(0);
+    // A run with no swizzle legs runs no such step and counts none.
+    expect(swizzleOf([{steps: []}])).toBe(0);
   });
 
   it('adds the jobs each opt-in label brings to a pull request', () => {
@@ -936,11 +983,13 @@ describe('ci admission', () => {
               },
             };
           },
-          listJobsForWorkflowRun: async ({run_id, per_page}) => {
-            expect(per_page).toBe(100);
+          listJobsForWorkflowRun: async ({run_id, per_page, page}) => {
+            // Pages of 100; after a 502 or 504, 30, 15 and 1 (count.mjs readAllJobs).
+            expect([100, 30, 15, 1]).toContain(per_page);
             calls += 1;
+            const jobs = runs().find(run => run.id === run_id)?.jobs ?? [];
             return {
-              data: {jobs: runs().find(run => run.id === run_id)?.jobs ?? []},
+              data: {jobs: jobs.slice((page - 1) * per_page, page * per_page)},
             };
           },
         },

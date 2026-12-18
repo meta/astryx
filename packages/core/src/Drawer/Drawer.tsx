@@ -95,12 +95,7 @@ import {
 } from '../Layout/padding.stylex';
 import type {SpacingStep, SpacingToken} from '../Layout';
 import {useDrawerDialogPresence} from './useDrawerDialogPresence';
-import {devMissingCallback} from '../utils/devWarning';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
-
-// Bundlers replace this value at build time. The declaration lets a product
-// without Node's types type-check this file.
-declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 type PointerHandler = (event: React.PointerEvent<HTMLDialogElement>) => void;
 
@@ -338,7 +333,7 @@ export interface DrawerProps extends BaseProps<HTMLDialogElement> {
 
   /**
    * Desktop width budget. A number is pixels; a string is any CSS length
-   * (`'50%'`, `'32rem'`). Below the mobile breakpoint (640px), this
+   * (`'50%'`, `'32rem'`). At or below the mobile breakpoint (640px), this
    * remains the maximum while the drawer preserves a 56px reveal of the page
    * behind — see `experimental.isFullWidthOnMobile`.
    * @default 400
@@ -353,7 +348,7 @@ export interface DrawerProps extends BaseProps<HTMLDialogElement> {
    */
   experimental?: {
     /**
-     * Cover the full viewport width on mobile (below 640px) instead of
+     * Cover the full viewport width on mobile (640px and below) instead of
      * preserving the default 56px reveal of the page behind. The reveal makes
      * the drawer read as an overlay rather than a navigation.
      * @experimental
@@ -423,7 +418,7 @@ export interface DrawerProps extends BaseProps<HTMLDialogElement> {
  * Slides in from the logical start or end edge and floats above the page
  * using the native `<dialog>` element: modal with a scrim by default, or a
  * non-modal overlay with `hasScrim={false}` that leaves the page behind
- * interactive. `width` is the desktop budget; below 640px the panel preserves
+ * interactive. `width` is the desktop budget; at 640px and below the panel preserves
  * a 56px page reveal without exceeding that budget (or fills the viewport
  * with the experimental `experimental.isFullWidthOnMobile`). Escape
  * closes the top-most open drawer; focus returns to the element that
@@ -472,16 +467,6 @@ export function Drawer({
   ref,
   ...props
 }: DrawerProps) {
-  if (
-    process.env.NODE_ENV !== 'production' &&
-    typeof onOpenChange !== 'function'
-  ) {
-    onOpenChange = devMissingCallback(
-      'Drawer',
-      'onOpenChange',
-      'is required to close the drawer, for example onOpenChange={setIsOpen}. Drawer has no onClose prop.',
-    );
-  }
   // A drawer open on the server renders closed until hydration, and opens in
   // the render after it, the first one that can enter its native host: a
   // <dialog> painted open with aria-modal before it is modal claims a state it

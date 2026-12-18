@@ -23,6 +23,9 @@ import userEvent from '@testing-library/user-event';
 import {PowerSearch} from './PowerSearch';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import type {PowerSearchConfig, PowerSearchFilter} from './types';
+import type {SearchSource, SearchableItem} from '../Typeahead/types';
+import {InternationalizationProvider} from '../i18n/InternationalizationProvider';
+import {loadValueOnlyMatches} from './valueOnlyMatchLoader';
 import {TestIcon} from '../__tests__/TestIcon';
 import {getTooltip} from '../__tests__/tooltipDescription';
 
@@ -1252,5 +1255,375 @@ describe('field menu after the search source changes', () => {
     expect(
       screen.queryByRole('img', {name: 'Loading'}),
     ).not.toBeInTheDocument();
+  });
+});
+
+// =============================================================================
+// Value-only matches (component:PowerSearch FR27–FR29, AR7)
+// =============================================================================
+
+describe('value-only matches', () => {
+  // The module loads on first intent; these cases start after that.
+  beforeAll(async () => {
+    await loadValueOnlyMatches();
+  });
+  const genres = ['Fiction', 'Fictional Worlds', 'Science Fiction', 'Fichte'];
+  /** A people source whose answers the test releases. */
+  function deferredPeople() {
+    const answers: ((items: SearchableItem[]) => void)[] = [];
+    const search = vi.fn(
+      async (_query: string) =>
+        new Promise<SearchableItem[]>(resolve => {
+          answers.push(resolve);
+        }),
+    );
+    const source: SearchSource = {search, bootstrap: () => []};
+    return {source, search, answers};
+  }
+  function makeConfig(
+    people: SearchSource,
+    extra: Partial<PowerSearchConfig> = {},
+  ): PowerSearchConfig {
+    return {
+      name: 'Books',
+      fields: [
+        {
+          key: 'title',
+          label: 'Title',
+          operators: [
+            {
+              key: 'contains',
+              label: 'contains',
+              value: {type: 'string'},
+              isValueOnlyMatchAllowed: true,
+            },
+          ],
+        },
+        {
+          key: 'genre',
+          label: 'Genre',
+          operators: [
+            {
+              key: 'is',
+              label: 'is',
+              value: {
+                type: 'enum',
+                values: genres.map(label => ({value: label, label})),
+              },
+              isValueOnlyMatchAllowed: true,
+            },
+          ],
+        },
+        {
+          key: 'owner',
+          label: 'Owner',
+          operators: [
+            {
+              key: 'is_any_of',
+              label: 'is any of',
+              value: {type: 'entity_list', searchSource: people},
+              isValueOnlyMatchAllowed: true,
+            },
+          ],
+        },
+      ],
+      ...extra,
+    };
+  }
+  function Harness({
+    config: harnessConfig,
+    onChange,
+  }: {
+    config: PowerSearchConfig;
+    onChange?: (filters: ReadonlyArray<PowerSearchFilter>) => void;
+  }) {
+    const [filters, setFilters] = useState<PowerSearchFilter[]>([]);
+    return (
+      <PowerSearch
+        config={harnessConfig}
+        filters={filters}
+        presentation="popover"
+        onChange={next => {
+          setFilters([...next]);
+          onChange?.(next);
+        }}
+      />
+    );
+  }
+  const input = () => screen.getAllByRole('combobox')[0];
+  const optionNames = () =>
+    within(listbox())
+      .getAllByRole('option', {hidden: true})
+      .map(o => o.textContent);
+  const listbox = () =>
+    document.getElementById(input().getAttribute('aria-controls')!)!;
+  const activeOption = () =>
+    document.getElementById(
+      input().getAttribute('aria-activedescendant') ?? '',
+    );
+  const politeRegion = () =>
+    document.querySelector('[data-astryx-live-region="polite"]');
+
+  it('lists the rows that need no source at once, then the source field once it answers, in one flat list', async () => {
+    const people = deferredPeople();
+    render(<Harness config={makeConfig(people.source)} />);
+    fireEvent.change(input(), {target: {value: 'fic'}});
+    await waitFor(() =>
+      expect(optionNames()).toEqual([
+        'Title contains "fic"',
+        'Genre is Fiction',
+        'Genre is Fictional Worlds',
+        'Genre is Fichte',
+        "More Genre matching 'fic'",
+      ]),
+    );
+    expect(within(listbox()).queryByRole('group', {hidden: true})).toBeNull();
+    expect(activeOption()).toHaveTextContent('Title contains "fic"');
+    const firstId = activeOption()!.id;
+    await waitFor(() => expect(people.search).toHaveBeenCalledWith('fic'));
+    expect(input()).toHaveAttribute('aria-busy', 'true');
+    act(() => people.answers[0]([{id: 'u1', label: 'Fico Diaz'}]));
+    await waitFor(() =>
+      expect(optionNames()).toContain('Owner is any of Fico Diaz'),
+    );
+    // Appended rows move neither the highlight nor its id.
+    expect(activeOption()!.id).toBe(firstId);
+    expect(activeOption()).toHaveTextContent('Title contains "fic"');
+    // One count, after the source settled, counting the More row.
+    await waitFor(() => expect(politeRegion()).toHaveTextContent('6 results'));
+  });
+
+  it('commits a chosen value row as one filter, clearing the text and closing the list', async () => {
+    const people = deferredPeople();
+    const onChange = vi.fn();
+    render(<Harness config={makeConfig(people.source)} onChange={onChange} />);
+    fireEvent.change(input(), {target: {value: 'fic'}});
+    await waitFor(() => expect(optionNames()).toContain('Genre is Fiction'));
+    fireEvent.keyDown(input(), {key: 'ArrowDown'});
+    expect(activeOption()).toHaveTextContent('Genre is Fiction');
+    fireEvent.keyDown(input(), {key: 'Enter'});
+    expect(onChange).toHaveBeenCalledWith([
+      {field: 'genre', operator: 'is', value: {type: 'enum', value: 'Fiction'}},
+    ]);
+    expect(input()).toHaveValue('');
+    expect(input()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('commits the content search on Enter while a source is pending, and nothing on a composing Enter', async () => {
+    const people = deferredPeople();
+    const onChange = vi.fn();
+    render(
+      <Harness
+        config={makeConfig(people.source, {contentSearchFieldKey: 'title'})}
+        onChange={onChange}
+      />,
+    );
+    fireEvent.change(input(), {target: {value: 'zzz'}});
+    await waitFor(() => expect(optionNames()[0]).toBe('"zzz"'));
+    expect(optionNames()).not.toContain('Title contains "zzz"');
+    fireEvent.keyDown(input(), {key: 'Enter', isComposing: true});
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(input(), {key: 'Enter'});
+    expect(onChange).toHaveBeenCalledWith([
+      {
+        field: 'title',
+        operator: 'contains',
+        value: {type: 'string', value: 'zzz'},
+      },
+    ]);
+  });
+
+  it('keeps the text on Escape, and a pending answer does not reopen the list', async () => {
+    const people = deferredPeople();
+    render(<Harness config={makeConfig(people.source)} />);
+    fireEvent.change(input(), {target: {value: 'fic'}});
+    await waitFor(() => expect(people.search).toHaveBeenCalled());
+    fireEvent.keyDown(input(), {key: 'Escape'});
+    expect(input()).toHaveValue('fic');
+    expect(input()).toHaveAttribute('aria-expanded', 'false');
+    await act(async () => people.answers[0]([{id: 'u1', label: 'Fico'}]));
+    expect(input()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('opens the editor of a More row on the text: an entity list searches it, the list closes', async () => {
+    const user = userEvent.setup();
+    const people = Array.from({length: 5}, (_, index) => ({
+      id: `p${index}`,
+      label: `Jane ${index}`,
+    }));
+    const search = vi.fn((query: string) =>
+      people.filter(person => person.label.toLowerCase().includes(query)),
+    );
+    render(<Harness config={makeConfig({search, bootstrap: () => people})} />);
+    await user.type(input(), 'jane');
+    await waitFor(() =>
+      expect(optionNames()).toContain("More Owner matching 'jane'"),
+    );
+    search.mockClear();
+    // Past Title's free-text row and Owner's three rows, the arrow keys
+    // reach Owner's More row.
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
+    expect(activeOption()).toHaveTextContent("More Owner matching 'jane'");
+    await user.keyboard('{Enter}');
+    expect(input()).toHaveValue('');
+    const editorInput = await waitFor(() => {
+      const inputs = screen.getAllByRole('combobox', {hidden: true});
+      expect(inputs.length).toBeGreaterThan(1);
+      return inputs[inputs.length - 1];
+    });
+    expect(editorInput).toHaveValue('jane');
+    await waitFor(() =>
+      expect(search).toHaveBeenCalledWith('jane', expect.anything()),
+    );
+  });
+
+  it('opens an enum field More row on the Selector, with no query', async () => {
+    const user = userEvent.setup();
+    render(<Harness config={makeConfig(deferredPeople().source)} />);
+    await user.type(input(), 'fic');
+    const more = await waitFor(() =>
+      within(listbox()).getByRole('option', {
+        name: "More Genre matching 'fic'",
+        hidden: true,
+      }),
+    );
+    await user.click(more);
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('combobox', {hidden: true}).length,
+      ).toBeGreaterThan(1),
+    );
+    expect(
+      screen
+        .getAllByRole('combobox', {hidden: true})
+        .slice(1)
+        .some(element => (element as HTMLInputElement).value === 'fic'),
+    ).toBe(false);
+  });
+
+  it('opens an enum_list field More row on its Tokenizer, searching the text', async () => {
+    const user = userEvent.setup();
+    const listConfig: PowerSearchConfig = {
+      name: 'Tags',
+      fields: [
+        {
+          key: 'tags',
+          label: 'Tags',
+          operators: [
+            {
+              key: 'any',
+              label: 'has any of',
+              value: {
+                type: 'enum_list',
+                values: ['Red', 'Rebel', 'Retro', 'Reef', 'Blue'].map(
+                  label => ({value: label.toLowerCase(), label}),
+                ),
+              },
+              isValueOnlyMatchAllowed: true,
+            },
+          ],
+        },
+      ],
+    };
+    render(<Harness config={listConfig} />);
+    await user.type(input(), 're');
+    await waitFor(() =>
+      expect(optionNames()).toEqual([
+        'Tags has any of Red',
+        'Tags has any of Rebel',
+        'Tags has any of Retro',
+        "More Tags matching 're'",
+      ]),
+    );
+    await user.click(
+      within(listbox()).getByRole('option', {
+        name: "More Tags matching 're'",
+        hidden: true,
+      }),
+    );
+    const editorInput = await waitFor(() => {
+      const inputs = screen.getAllByRole('combobox', {hidden: true});
+      expect(inputs.length).toBeGreaterThan(1);
+      return inputs[inputs.length - 1];
+    });
+    expect(editorInput).toHaveValue('re');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('option', {name: 'Reef', hidden: true}),
+      ).toBeInTheDocument(),
+    );
+  });
+
+  it('reads each row as one catalog message a locale can reorder', async () => {
+    render(
+      <InternationalizationProvider
+        locale="en"
+        overrides={{
+          en: {
+            '@astryx.powersearch.valueOnlyMatch.value':
+              '{value} ({field} {operator})',
+          },
+        }}>
+        <Harness config={makeConfig(deferredPeople().source)} />
+      </InternationalizationProvider>,
+    );
+    fireEvent.change(input(), {target: {value: 'fiction'}});
+    await waitFor(() => expect(optionNames()).toContain('Fiction (Genre is)'));
+  });
+
+  it('warns once in development for an opt-in under a field without value matches, and lists nothing for it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const people = deferredPeople();
+      const offConfig: PowerSearchConfig = {
+        name: 'off',
+        fields: [
+          {
+            key: 'owner',
+            label: 'Owner',
+            isValueMatchAllowed: false,
+            operators: [
+              {
+                key: 'is_any_of',
+                label: 'is any of',
+                value: {type: 'entity_list', searchSource: people.source},
+                isValueOnlyMatchAllowed: true,
+              },
+            ],
+          },
+        ],
+      };
+      const {rerender} = render(<Harness config={offConfig} />);
+      rerender(<Harness config={offConfig} />);
+      const messages = warn.mock.calls
+        .map(call => String(call[0]))
+        .filter(message => message.includes('isValueOnlyMatchAllowed'));
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toContain('field "owner", operator "is_any_of"');
+      fireEvent.change(input(), {target: {value: 'jane'}});
+      await new Promise(resolve => setTimeout(resolve, 200));
+      expect(people.search).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('asks a source once for a word typed within 150 ms, while the other rows show at once', async () => {
+    vi.useFakeTimers();
+    try {
+      const people = deferredPeople();
+      render(<Harness config={makeConfig(people.source)} />);
+      for (const value of ['f', 'fi', 'fic', 'fict']) {
+        fireEvent.change(input(), {target: {value}});
+        await act(async () => vi.advanceTimersByTime(40));
+      }
+      expect(people.search).not.toHaveBeenCalled();
+      expect(optionNames()).toContain('Genre is Fiction');
+      await act(async () => vi.advanceTimersByTime(150));
+      expect(people.search).toHaveBeenCalledTimes(1);
+      expect(people.search).toHaveBeenCalledWith('fict');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

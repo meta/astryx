@@ -122,10 +122,8 @@ export const CHART_SCALES: Readonly<Record<string, string>> = {
 const SCALE_STOPS = [92, 75, 55, 35, 15];
 
 /**
- * The seed each derived hue grows from: the official neutral palette's
- * category seeds (packages/themes/neutral/palette.config.json; a test keeps
- * them equal), and Core's own chart colors for the two series no category
- * has.
+ * The seed each derived hue grows from: Neutral's chromatic palette seeds
+ * (packages/themes/neutral/palette.config.json; a test keeps them equal).
  */
 export const HUE_SEEDS: Readonly<Record<string, string>> = {
   red: '#d62830',
@@ -137,8 +135,8 @@ export const HUE_SEEDS: Readonly<Record<string, string>> = {
   blue: '#0074e2',
   purple: '#980fb2',
   pink: '#b10e69',
-  brown: '#965E03',
-  indigo: '#6F8AFF',
+  brown: '#8c5927',
+  indigo: '#5b5bd6',
 };
 
 /**
@@ -177,15 +175,15 @@ function strength(color: string): number {
 }
 
 /**
- * How strong the look's colors are against Core's: the accent's strength
- * over the median of Core's hues, in steps of 0.05 (so an accent of about
+ * How strong the look's colors are against Neutral's: the accent's strength
+ * over the median of Neutral's hues, in steps of 0.05 (so an accent of about
  * the same strength leaves them as they are); 1 without a colored accent.
  */
 function strengthScale(accent: string | null | undefined): number {
-  const core = Object.values(HUE_SEEDS)
+  const neutralStrengths = Object.values(HUE_SEEDS)
     .map(strength)
     .sort((a, b) => a - b);
-  const median = core[Math.floor(core.length / 2)];
+  const median = neutralStrengths[Math.floor(neutralStrengths.length / 2)];
   return accent && hexToOklch(accent).C >= GRAY_CHROMA && median > 0
     ? Math.round(
         Math.min(1.2, Math.max(0.25, strength(accent) / median)) * 20,
@@ -194,10 +192,10 @@ function strengthScale(accent: string | null | undefined): number {
 }
 
 /**
- * The seeds of the derived hues: Core's hues at the strength of the accent,
+ * The seeds of the derived hues: Neutral's hues at the strength of the accent,
  * in steps of 0.05 so an accent of about the same strength leaves them as
  * they are, turned a little toward the accent's and a tinted neutral's hue
- * (hueLean); Core's strength without a colored accent.
+ * (hueLean); Neutral's strength without a colored accent.
  */
 export function lookSeeds(
   accent: string | null | undefined,
@@ -274,13 +272,13 @@ export function tintStops(
 
 /**
  * Whether a family is one lookSeeds grows: an id, a name and a seed at
- * Core's own lightness and hue for that id (only its strength follows the
+ * Neutral's lightness and hue for that id (only its strength follows the
  * look).
  */
 export function isLookFamily(family: unknown): boolean {
   const f = family as {id?: unknown; seed?: unknown} | null | undefined;
-  const core = typeof f?.id === 'string' ? HUE_SEEDS[f.id] : undefined;
-  if (!core || typeof f?.seed !== 'string') {
+  const seed = typeof f?.id === 'string' ? HUE_SEEDS[f.id] : undefined;
+  if (!seed || typeof f?.seed !== 'string') {
     return false;
   }
   if (!Object.keys(f).every(k => ['id', 'name', 'seed'].includes(k))) {
@@ -292,7 +290,7 @@ export function isLookFamily(family: unknown): boolean {
   } catch {
     return false;
   }
-  const b = hexToOklch(core);
+  const b = hexToOklch(seed);
   const turn = Math.abs(((a.H - b.H + 540) % 360) - 180);
   // A weak seed's hue moves a little when written as hex.
   const slack =

@@ -35,6 +35,7 @@ import {
   hasInteractiveAncestor,
   useClickableContainer,
 } from '../hooks/useClickableContainer';
+import {isNode} from '../utils/nodeType';
 import {Icon} from '../Icon';
 import {mergeProps} from '../utils/mergeProps';
 import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
@@ -518,7 +519,7 @@ export function TreeListItem({
     const ownAction =
       surfaceToggles &&
       chevron != null &&
-      event.target instanceof Node &&
+      isNode(event.target) &&
       chevron.contains(event.target)
         ? chevron
         : (linkRef.current ?? actionButtonRef.current);

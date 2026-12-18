@@ -4,8 +4,9 @@
  * @file valueText.ts
  * @output The shared default value text and the resolvers that turn one chart
  *         value into display text, with or without a declared format
- * @position Used by Chart (hidden data table) and ChartTooltip (default body),
- *           so both surfaces show the same text for the same value.
+ * @position Used by Chart (hidden data table), ChartTooltip (default body) and
+ *           ChartAxis (default tick text), so all three surfaces show the same
+ *           text for the same value.
  */
 
 import type {CalendarSystem, Locale} from '@astryxdesign/core/i18n';

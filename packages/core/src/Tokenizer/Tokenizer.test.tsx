@@ -20,11 +20,14 @@ import {
   afterEach,
 } from 'vitest';
 import {render, screen, fireEvent, act, waitFor} from '@testing-library/react';
+import * as stylex from '@stylexjs/stylex';
+import {colorVars} from '../theme/tokens.stylex';
 import {createRef, Profiler, startTransition, useRef, useState} from 'react';
 import userEvent from '@testing-library/user-event';
 import {Tokenizer, type TokenizerHandle} from './Tokenizer';
 import {Typeahead} from '../Typeahead/Typeahead';
 import {TokenizerItemRemovableContext} from './TokenizerItemRemovableContext';
+import {OpeningQueryContext} from '../Typeahead/OpeningQueryContext';
 import {InputGroup} from '../InputGroup/InputGroup';
 import {InputGroupText} from '../InputGroup/InputGroupText';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
@@ -1089,6 +1092,35 @@ describe('Tokenizer', () => {
       },
     );
 
+    it('unfocusedLayer, disabled: the placeholder draws the control edge at rest', () => {
+      const edges = stylex.create({
+        control: {borderColor: colorVars['--color-border-control']},
+        emphasized: {borderColor: colorVars['--color-border-emphasized']},
+      });
+      const atoms = (style: stylex.StyleXStyles) =>
+        stylex
+          .props(style)
+          .className!.split(' ')
+          .filter(name => !name.includes('__'));
+      render(
+        <Tokenizer
+          label="Members"
+          searchSource={userSource}
+          value={[users[0], users[1]]}
+          onChange={() => {}}
+          tokenOverflowBehavior="unfocusedLayer"
+          isDisabled
+        />,
+      );
+      const placeholder = screen.getAllByRole('group', {name: 'Members'})[0];
+      for (const name of atoms(edges.control)) {
+        expect(placeholder).toHaveClass(name);
+      }
+      for (const name of atoms(edges.emphasized)) {
+        expect(placeholder).not.toHaveClass(name);
+      }
+    });
+
     it('unfocusedLayer: RTL emits no justify-self into the inset-positioned popover', () => {
       // The popover positions itself with explicit anchor() insets
       // (positioning: 'custom'), so none of useLayer's placement-derived
@@ -2110,6 +2142,64 @@ describe('Tokenizer', () => {
 
       expect(input).toHaveAttribute('aria-expanded', 'false');
       expect(input).not.toHaveAttribute('aria-activedescendant');
+    });
+
+    // FR15: at maxEntries no choice is eligible, so the popup stays closed
+    // and never claims that nothing matches.
+    it('keeps the popup closed when text that matches is typed at maxEntries', async () => {
+      const user = userEvent.setup();
+      const {source} = countingSource();
+      render(
+        <Members
+          initial={[users[0], users[1]]}
+          maxEntries={2}
+          source={source}
+        />,
+      );
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      await user.type(input, 'ch');
+      await act(async () => {
+        await new Promise(r => setTimeout(r, 50));
+      });
+      await user.click(input);
+      await act(async () => {
+        await new Promise(r => setTimeout(r, 50));
+      });
+
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText('No results found')).not.toBeInTheDocument();
+      expect(option('Charlie')).not.toBeInTheDocument();
+    });
+
+    it('offers no Create entry at maxEntries', async () => {
+      const user = userEvent.setup();
+      function Creatable() {
+        const [value, setValue] = useState([users[0], users[1]]);
+        return (
+          <Tokenizer
+            label="Members"
+            searchSource={userSource}
+            value={value}
+            onChange={setValue}
+            maxEntries={2}
+            hasCreate
+            debounceMs={0}
+          />
+        );
+      }
+      render(<Creatable />);
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      await user.type(input, 'Zed');
+      await act(async () => {
+        await new Promise(r => setTimeout(r, 50));
+      });
+
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(
+        screen.queryByRole('option', {hidden: true}),
+      ).not.toBeInTheDocument();
     });
 
     it('still closes after a pick from typed search results', async () => {
@@ -4717,5 +4807,39 @@ describe('Tokenizer locked tokens (internal removable context)', () => {
     await user.click(screen.getByRole('combobox'));
     await user.keyboard('{Backspace}');
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('Tokenizer opening query (component:Tokenizer FR31)', () => {
+  const tags: SearchableItem[] = [
+    {id: 'design', label: 'Design'},
+    {id: 'eng', label: 'Eng'},
+    {id: 'energy', label: 'Energy'},
+  ];
+
+  it('mounts the inline input holding the opening query and searches it once focused', async () => {
+    const search = vi.fn((query: string) =>
+      tags.filter(item =>
+        item.label.toLowerCase().includes(query.toLowerCase()),
+      ),
+    );
+    render(
+      <OpeningQueryContext value="en">
+        <Tokenizer
+          label="Tags"
+          searchSource={{search, bootstrap: () => tags}}
+          value={[]}
+          onChange={() => {}}
+          debounceMs={0}
+          presentation="popover"
+        />
+      </OpeningQueryContext>,
+    );
+    const input = screen.getByRole('combobox');
+    expect(input).toHaveValue('en');
+    expect(search).not.toHaveBeenCalled();
+    act(() => input.focus());
+    await screen.findByRole('option', {name: 'Eng', hidden: true});
+    expect(search).toHaveBeenLastCalledWith('en', expect.anything());
   });
 });

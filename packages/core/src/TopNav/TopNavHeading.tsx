@@ -408,6 +408,8 @@ export function TopNavHeading({
     contentProps,
     menuRef,
     setTriggerEl,
+    confirmHoverOpen,
+    focusMenu,
     close: closeMenu,
   } = useMenuHover<HTMLDivElement>({
     show: popover.show,
@@ -533,8 +535,16 @@ export function TopNavHeading({
     <button
       type="button"
       {...stylex.props(styles.popoverHeading)}
-      // A close affordance, not the trigger: dismiss only.
-      onClick={closeMenu}>
+      // A close affordance, not the trigger. The panel overlaps the block, so
+      // the click that confirms a hover-open lands here and keeps the menu
+      // open.
+      onClick={() => {
+        if (confirmHoverOpen()) {
+          focusMenu();
+        } else {
+          closeMenu();
+        }
+      }}>
       {isRenderable(logo) && <span {...stylex.props(styles.logo)}>{logo}</span>}
       {renderTextContent(
         <Icon

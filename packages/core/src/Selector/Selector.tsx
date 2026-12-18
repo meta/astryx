@@ -92,8 +92,9 @@ import {
 } from '../hooks/useResolvedRequired';
 import {SelectorOption} from './SelectorOption';
 import {SelectorRowLayoutContext} from './SelectorRowLayoutContext';
-import {getInputARIA, isImeKeyEvent, mergeProps} from '../utils';
-import {joinAriaIDs} from '../utils/inputAria';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {devPropError, warnOnce} from '../utils/devWarning';
 import {useSize} from '../SizeContext/SizeContext';
@@ -314,11 +315,11 @@ const styles = stylex.create({
       // A mouse press; under a coarse pointer the touch press model writes
       // `data-astryx-press` instead (see interactionOverlay.stylex.ts).
       [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
       },
       [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        'scale(var(--_astryx-press-scale, 0.98))',
+        reducedMotionTransform.pressScale,
     },
   },
   // Secondary is ghost's chrome with the resting fill of a secondary
@@ -349,11 +350,11 @@ const styles = stylex.create({
     transform: {
       default: 'scale(1)',
       [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
       },
       [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        'scale(var(--_astryx-press-scale, 0.98))',
+        reducedMotionTransform.pressScale,
     },
   },
   triggerGhostDisabled: {
@@ -1662,36 +1663,28 @@ export function Selector<T extends SelectorOptionType>(
 
   // Only after keyboard input does the active option draw the focus ring; a
   // pointer highlight keeps the fill alone, as a focused menu row does.
-  // Modality changes only on a key or a press, so a hover alone still reads
-  // as keyboard. The option the mouse enters therefore draws no ring until a
-  // key moves the highlight again. Entering the option that is already
-  // active, as when a key scrolls it under a still mouse, changes nothing.
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const keyDownAfterHover = useCallback(
-    (e: React.KeyboardEvent) => {
-      setHoveredIndex(null);
-      comboboxKeyDown(e);
-    },
-    [comboboxKeyDown],
-  );
   const mouseEnterOption = useCallback(
-    (item: SelectorOptionData, index: number, isActive: boolean) => {
-      if (!isActive) {
-        setHoveredIndex(index);
-      }
-      comboboxItemMouseEnter(item, index);
-    },
+    (item: SelectorOptionData, index: number, _isActive: boolean) =>
+      comboboxItemMouseEnter(item, index),
     [comboboxItemMouseEnter],
+  );
+  const hoveredOptionOf = useCallback(
+    (_item: SelectorOptionData, index: number, isActive: boolean) =>
+      isActive ? null : index,
+    [],
   );
   const {
     isKeyboardHighlight: isHighlightFromKeyboard,
+    hoveredIndex,
+    setHoveredIndex,
     noteHighlightMove,
     onKeyDown,
     onItemMouseEnter,
   } = useKeyboardHighlight(
     triggerModality.readModality,
-    keyDownAfterHover,
+    comboboxKeyDown,
     mouseEnterOption,
+    hoveredOptionOf,
   );
   const onTriggerClick = useCallback(() => {
     comboboxTriggerClick();
@@ -1844,6 +1837,7 @@ export function Selector<T extends SelectorOptionType>(
       typeahead,
       onKeyDown,
       noteHighlightMove,
+      setHoveredIndex,
     ],
   );
 

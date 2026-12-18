@@ -20,7 +20,11 @@
 import {useCallback, useMemo, useState} from 'react';
 import type {InputStatus} from '../Field/types';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
-import {useEntryErrorReport} from '../Field/useEntryErrorReport';
+import {
+  useEntryErrorReport,
+  useGroupRejectionMessage,
+  type GroupRejectionMessage,
+} from '../Field/useEntryErrorReport';
 import {useValueReplacesEntry} from '../Field/useValueReplacesEntry';
 import {useLocale} from '../i18n/useLocale';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
@@ -380,8 +384,10 @@ export interface TypedDateField {
   isInvalid: boolean;
   /** The status the field shows. */
   fieldStatus: InputStatus | undefined;
-  /** The rejection message that the field status does not announce. */
+  /** The rejection message that no shown status announces. */
   alertMessage: string;
+  /** The ref of the alert element that shows `alertMessage`. */
+  alertRef: GroupRejectionMessage['alertRef'];
   handleChange: (text: string) => void;
   /** Commits typed text, on Enter or blur. */
   commit: () => void;
@@ -475,14 +481,15 @@ export function useTypedDateField({
   const isKeptUnreadable =
     isRejectionCommitted && typedResult?.kind === 'unreadable';
 
-  const {fieldStatus, alertMessage, reportEntryError} = useEntryErrorReport({
-    entryError,
-    rejectionMessage: errorMessage,
-    status,
-    isStatusAnnounced,
-    callerErrorPrecedence: 'withCallback',
-    onEntryErrorChange,
-  });
+  const {fieldStatus, alertMessage, alertRef, reportEntryError} =
+    useEntryErrorReport({
+      entryError,
+      rejectionMessage: errorMessage,
+      status,
+      isStatusAnnounced,
+      callerErrorPrecedence: 'withCallback',
+      onEntryErrorChange,
+    });
 
   const reset = useCallback(() => {
     setPendingInput(null);
@@ -677,6 +684,7 @@ export function useTypedDateField({
     isInvalid: shown != null,
     fieldStatus,
     alertMessage,
+    alertRef,
     handleChange,
     commit,
     handleFocus,
@@ -714,8 +722,10 @@ export interface NativeDateRejection {
   message: string | null;
   /** The status the field shows. */
   fieldStatus: InputStatus | undefined;
-  /** The rejection message that the field status does not announce. */
+  /** The rejection message that no shown status announces. */
   alertMessage: string;
+  /** The ref of the alert element that shows `alertMessage`. */
+  alertRef: GroupRejectionMessage['alertRef'];
   /** Whether a refused date waits for the next commit or shows. */
   isRefused: boolean;
   /** Holds a date that the field refuses until the next commit. */
@@ -799,10 +809,13 @@ export function useNativeDateRejection({
     setRepeat({isRejected, message: null});
   }
 
+  const {isAlertSilent, alertRef} = useGroupRejectionMessage(
+    !isStatusAnnounced && callerErrorMessage == null ? message : null,
+  );
   let alertMessage = '';
   if (message != null) {
     if (!isStatusAnnounced) {
-      alertMessage = callerErrorMessage ?? message;
+      alertMessage = isAlertSilent ? '' : (callerErrorMessage ?? message);
     } else if (
       callerErrorMessage != null &&
       callerErrorMessage === repeat.message
@@ -818,6 +831,7 @@ export function useNativeDateRejection({
         ? {type: 'error', message}
         : status,
     alertMessage,
+    alertRef,
     isRefused: refusal !== NO_REFUSAL,
     refuse,
     clear,

@@ -99,9 +99,9 @@ export interface SliderBaseProps extends Omit<
   /**
    * Explains why the slider is disabled. When set together with `isDisabled`,
    * the slider shows a tooltip with this text on hover and keyboard focus, and
-   * the thumb stays focusable (via `aria-disabled`) so the reason is
-   * discoverable by keyboard and assistive technology. Value changes stay
-   * blocked.
+   * the thumb is described by it, so the reason is discoverable by keyboard
+   * and assistive technology. A disabled thumb stays focusable with
+   * `aria-disabled` either way. Value changes stay blocked.
    *
    * Use this instead of wrapping a disabled slider in `Tooltip` — disabled
    * controls don't emit the pointer events an external tooltip needs.
@@ -158,18 +158,36 @@ export interface SliderBaseProps extends Omit<
 export interface SliderSingleProps extends SliderBaseProps {
   /** Current value (single thumb mode). */
   value: number;
-  /** Callback fired on value change during drag. */
+  /**
+   * Callback fired on each value step: through a pointer drag and a finger's
+   * coast, at once on a mouse press on the track, from the lift of a finger's
+   * or a pen's tap on the track, and on each keyboard step.
+   */
   onChange?: (value: number) => void;
-  /** Callback fired when drag ends (on pointer up or keyboard). */
+  /**
+   * Callback fired at most once when an interaction ends, usually at a
+   * pointer release (after a finger's coast or a track tap's spring settles)
+   * or a completed keyboard step. An interaction that ends without setting a
+   * value, or that a prop change interrupts, may report nothing.
+   */
   onChangeEnd?: (value: number) => void;
 }
 
 export interface SliderRangeProps extends SliderBaseProps {
   /** Current value (range mode: [min, max]). */
   value: [number, number];
-  /** Callback fired on value change during drag. */
+  /**
+   * Callback fired on each value step: through a pointer drag and a finger's
+   * coast, at once on a mouse press on the track, from the lift of a finger's
+   * or a pen's tap on the track, and on each keyboard step.
+   */
   onChange?: (value: [number, number]) => void;
-  /** Callback fired when drag ends (on pointer up or keyboard). */
+  /**
+   * Callback fired at most once when an interaction ends, usually at a
+   * pointer release (after a finger's coast or a track tap's spring settles)
+   * or a completed keyboard step. An interaction that ends without setting a
+   * value, or that a prop change interrupts, may report nothing.
+   */
   onChangeEnd?: (value: [number, number]) => void;
   /** Minimum number of steps between thumbs. */
   minStepsBetweenThumbs?: number;
@@ -956,6 +974,9 @@ export function Slider({ref, ...props}: SliderProps) {
         percent = 1 - travelFraction(clientY - rect.top, rect.height);
       }
       percent = clamp(percent, 0, 1);
+      if (percent === 1) {
+        return max;
+      }
       const raw = min + percent * (max - min);
       return clamp(snapToStep(raw, min, step), min, max);
     },
@@ -997,9 +1018,9 @@ export function Slider({ref, ...props}: SliderProps) {
       if (isDisabled) {
         return;
       }
-      // Home and End pass the bound itself (`snap: false`). The step grid is
-      // anchored at `min`, so Home always landed there; `max` may lie off the
-      // grid (max 100 with step 3 snapped End to 99, not 100).
+      // Home, End, and a pointer that selects `max` skip snapping.
+      // The step grid starts at `min`, so `max` can fall between steps.
+      // With a minimum of 0 and a step of 3, snapping rounds 100 down to 99.
       const clamped = clamp(
         snap ? snapToStep(newVal, min, step) : newVal,
         min,
@@ -1180,7 +1201,8 @@ export function Slider({ref, ...props}: SliderProps) {
       }
       draggingThumbRef.current = thumbIndex;
       setDraggingThumb(thumbIndex);
-      updateValue(thumbIndex, parks ? values[thumbIndex] : newVal);
+      const nextValue = parks ? values[thumbIndex] : newVal;
+      updateValue(thumbIndex, nextValue, nextValue !== max);
 
       // Focus the thumb that owns this drag.
       thumbs?.[thumbIndex]?.focus();
@@ -1217,6 +1239,7 @@ export function Slider({ref, ...props}: SliderProps) {
       getClosestThumb,
       updateValue,
       endDrag,
+      max,
     ],
   );
 
@@ -1268,13 +1291,13 @@ export function Slider({ref, ...props}: SliderProps) {
           const from = [...current];
           from[dragging] = current[other];
           handTo(other);
-          updateValue(other, newVal, true, from);
+          updateValue(other, newVal, newVal !== max, from);
           return;
         }
       }
-      updateValue(draggingThumbRef.current, newVal);
+      updateValue(draggingThumbRef.current, newVal, newVal !== max);
     },
-    [isDisabled, getValueFromPosition, updateValue, valuesRef],
+    [isDisabled, getValueFromPosition, updateValue, valuesRef, max],
   );
 
   const handlePointerUp = useCallback(
@@ -1294,7 +1317,8 @@ export function Slider({ref, ...props}: SliderProps) {
     values: () => valuesRef.current,
     // The value updateValue would report for this thumb.
     constrain: (index, raw) => {
-      const next = clamp(snapToStep(raw, min, step), min, max);
+      const next =
+        raw >= max ? max : clamp(snapToStep(raw, min, step), min, max);
       if (!isRange) {
         return next;
       }
@@ -1315,7 +1339,7 @@ export function Slider({ref, ...props}: SliderProps) {
         : [clamp(v0 + minGap, min, max), max];
     },
     change: (index, next, from) =>
-      updateValueRef.current(index, next, true, from),
+      updateValueRef.current(index, next, next !== max, from),
     // A finger paints the thumb pressed and opens its value tooltip.
     // `handlePointerDown` already focused it.
     press: index => {
@@ -1340,7 +1364,7 @@ export function Slider({ref, ...props}: SliderProps) {
       // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the owner must render the interaction's last value before the parts return to the stylesheet and onChangeEnd reads it
       flushSync(() => {
         if (next !== null) {
-          updateValueRef.current(index, next);
+          updateValueRef.current(index, next, next !== max);
         }
         setDraggingThumb(null);
       });
