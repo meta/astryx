@@ -20,7 +20,7 @@ import {
   useCheckIndicatorStyles,
 } from './CheckIndicator.styles';
 import {DECORATIVE} from './internal/indicator';
-import {isRenderable} from './internal/isRenderable';
+import {isRenderable} from '../internal/isRenderable';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 
 export type CheckIndicatorProps = CheckIndicatorCoreProps & RNBaseProps;

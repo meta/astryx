@@ -12,6 +12,7 @@
 //   target (HTML link target)
 //   rel (HTML link relationship)
 // diverges from upstream:
+//   isExpanded (for a menu or popover trigger: core's IconButton takes the web's aria-expanded from DropdownMenu's renderTrigger props; React Native has no aria-expanded on a library control, so the state is a prop named as the renderTrigger argument that carries it)
 //   onPress (React Native's name for core's onClick, a full equivalent; when both are given onPress runs)
 //   icon (icon slot declared ahead of upstream, DECISIONS A1; it also takes a React element (core types it ReactNode: an Astryx Icon element or an SVG component))
 //   size (library value `xl`: core's sizes stop at lg (an element-size square with a md glyph); media transport rows need a larger square and glyph)
@@ -28,7 +29,7 @@
 // library values added after core’s:
 //   size (xl)
 // icon slots that also take a React element (core's slot is ReactNode): icon, pressedIcon
-// library additions (core does not document them; offered on iOS and Android): onPress, accessibilityLabel, accessibilityHint, isPressed, onPressedChange, pressedIcon, count, countLabel, surface, isCountVisible, hint
+// library additions (core does not document them; offered on iOS and Android): isExpanded, onPress, accessibilityLabel, accessibilityHint, isPressed, onPressedChange, pressedIcon, count, countLabel, surface, isCountVisible, hint
 // type overrides: none
 // checkContract warnings: none
 // forwarded handle: none
@@ -63,6 +64,8 @@ export interface IconButtonCoreProps extends AstryxSharedBaseProps {
   width?: 'content' | 'fill';
   /** When provided, renders the button as a link element (<a> or custom link component). A disabled IconButton still renders a <button>. */
   href?: string;
+  /** Says whether the menu or popover this button opens is showing (the web's aria-expanded): screen readers hear expanded or collapsed. As a DropdownMenu `renderTrigger` control, pass the trigger's `isExpanded` and its `accessibilityHint` (the menu word); for a menu or popover the app opens itself, pass its open state. Leave it undefined for an ordinary button. */
+  isExpanded?: boolean;
   /** Called on a press: React Native's name for `onClick`, which it equals (use either). When both are given, `onPress` runs and `onClick` does not. */
   onPress?: () => void;
   /** The spoken name, in place of the label (React Native's accessibilityLabel): VoiceOver and TalkBack read it instead. Use it to tell apart buttons with the same visible words (two Approve buttons: "Approve Ana's request"). Voice Control users say the words they see, so keep the visible label in it, at its start (WCAG 2.5.3, Label in Name); a development warning names one that leaves them out. */
@@ -118,6 +121,7 @@ export const ICON_BUTTON_CONTRACT: ContractData = {
     isInterruptible: {kind: 'boolean', required: false, default: false},
     width: {kind: 'enum', required: false, values: ['content', 'fill']},
     href: {kind: 'string', required: false},
+    isExpanded: {kind: 'boolean', required: false},
     onPress: {kind: 'fn', required: false},
     accessibilityLabel: {kind: 'string', required: false},
     accessibilityHint: {kind: 'string', required: false},
@@ -147,6 +151,7 @@ export const ICON_BUTTON_CONTRACT: ContractData = {
     'rel',
   ],
   divergesFromUpstream: [
+    'isExpanded',
     'onPress',
     'icon',
     'size',
