@@ -571,10 +571,18 @@ test("every sentence a doc carries word for word from the web doc has a current 
         if (!comparable || !words.includes(comparable) || sentence.trim() === `${doc.displayName}.`) continue;
         const review = reviewed[doc.name]?.[sentence.trim()];
         if (review?.verdict !== 'native') problems.push(`${file}: web text shipped without a review that React Native does it: ${sentence.trim()}`);
-        else if (reviewStatus(sentence.trim(), review, undefined, cache).state === 'stale') problems.push(`${file}: stale review (read it again, then run node scripts/component-docs.mjs --update-reviewed-digests): ${sentence.trim()}`);
       }
     }
   }
+  // Every review is current, the shipped ones and the rest (a removed verdict, a sentence a held best practice carries).
+  let checked = 0;
+  for (const [name, entries] of Object.entries(reviewed)) {
+    for (const [sentence, review] of Object.entries(entries)) {
+      checked += 1;
+      if (reviewStatus(sentence, review, undefined, cache).state === 'stale') problems.push(`${name}: stale review (read it again, then run node scripts/component-docs.mjs --update-reviewed-digests): ${sentence}`);
+    }
+  }
+  assert.equal(checked, Object.values(reviewed).reduce((sum, entries) => sum + Object.keys(entries).length, 0));
   assert.deepEqual(problems, []);
   assert.equal(backlog.sentences, Object.values(backlog.components).flat().length);
   // The commonest docs are reviewed: none of their web sentences waits.
@@ -645,6 +653,8 @@ test('the code a review cites: the units on its lines, whole, and no more', () =
   // Any other call is a value, cited whole: a hook's function argument is not a body.
   assert.equal(signature('const style = React.useMemo(() => ({\n  color: c,\n}), [c]);\n'), 'conststyle=React.useMemo(()=>({color:c,}),[c]);');
   assert.equal(signature('const Wrapped = React.memo(\n  function W() {\n    return null;\n  },\n);\n'), 'constWrapped=React.memo(functionW()');
+  // Only a `const` bound to a function gives its signature; a `let` is cited whole.
+  assert.equal(signature('let f = () => {\n  return 1;\n};\n'), 'letf=()=>{return1;};');
   // A declaration that ends on its cited lines is cited whole.
   assert.equal(signature('function H() { return 1; }\n'), 'functionH(){return1;}');
   // A prop's type, a JSX attribute, an array element (one entry of a style list).
@@ -653,6 +663,11 @@ test('the code a review cites: the units on its lines, whole, and no more', () =
   assert.equal(cite('const s = [\n  base,\n  isOn && on,\n];\n', 3), 'isOn && on');
   // A statement spanning more lines is cited whole.
   assert.equal(cite('const y =\n  a\n    ? b\n    : c;\nconst z = 1;\n', 3), 'const y =\n  a\n    ? b\n    : c;');
+  // A `case` clause is a unit; a line of a JSX child element cites that element, not the statement around it.
+  assert.equal(cite('switch (k) {\n  case 1:\n    go();\n    break;\n  default:\n    stop();\n}\n', 2), 'case 1:\n    go();\n    break;');
+  assert.equal(cite('const x = (\n  <View>\n    <Text>\n      Hello\n    </Text>\n  </View>\n);\n', 4), '<Text>\n      Hello\n    </Text>');
+  // A comment line beside code gives itself too; a punctuation-only line adds nothing.
+  assert.equal(cite('const a = {\n  // why\n  size: 1,\n};\n', 2, 4), '  // why\nsize: 1');
   // A comment line gives itself, and lines past the end give nothing.
   assert.equal(cite('/**\n * @output a view\n */\nconst a = 1;\n', 2), ' * @output a view');
   assert.equal(cite('const a = 1;\n', 5), null);

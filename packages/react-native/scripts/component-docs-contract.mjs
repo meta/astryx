@@ -1180,9 +1180,9 @@ export function webTextDigest(sentence, cited) {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * The node kinds a cited line resolves to: a statement or declaration, or one of these smaller units (a prop's type, its
- * default, an object field, a JSX attribute or child, an export name). An array element is a unit too (one entry of a
- * style list).
+ * The node kinds a cited line resolves to: a statement or declaration, or one of these smaller units (a `case` clause, a
+ * prop's type or default, an object field, a JSX attribute, child expression, element or opening tag, an export name).
+ * An array element is a unit too (one entry of a style list).
  */
 const CITED_UNITS = new Set([
   ts.SyntaxKind.PropertySignature,
@@ -1198,6 +1198,8 @@ const CITED_UNITS = new Set([
   ts.SyntaxKind.JsxAttribute,
   ts.SyntaxKind.JsxSpreadAttribute,
   ts.SyntaxKind.JsxExpression,
+  ts.SyntaxKind.JsxElement,
+  ts.SyntaxKind.JsxFragment,
   ts.SyntaxKind.JsxOpeningElement,
   ts.SyntaxKind.JsxSelfClosingElement,
   ts.SyntaxKind.CaseClause,
@@ -1227,7 +1229,7 @@ function declarationBody(node) {
   if (ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node) || ts.isEnumDeclaration(node)) {
     return node.getChildren().find(child => child.kind === ts.SyntaxKind.OpenBraceToken) ?? null;
   }
-  if (ts.isVariableStatement(node) && node.declarationList.declarations.length === 1) {
+  if (ts.isVariableStatement(node) && node.declarationList.flags & ts.NodeFlags.Const && node.declarationList.declarations.length === 1) {
     let init = node.declarationList.declarations[0].initializer;
     while (init && !ts.isArrowFunction(init) && !ts.isFunctionExpression(init)) {
       if (ts.isParenthesizedExpression(init) || ts.isAsExpression(init) || ts.isSatisfiesExpression(init)) init = init.expression;
@@ -1267,18 +1269,26 @@ export function citeIndex(file, text) {
   return {sf, lines, units, spans: new Map()};
 }
 
+/** A line with no code token that is not blank or punctuation only: a comment, which cites its own text. */
+const citesItself = line => /[^\s{}()[\];,]/.test(line);
+
 /**
  * What lines `first`–`last` (1-based) cite, with the stretch of the file it covers (`key`), or null when the lines are
- * not in the file. Lines with code cite each unit a token on them resolves to, whole, in source order. A unit inside
- * another cited unit adds nothing. A declaration that runs past the cited lines and has a body (a function, a class, an
- * interface, an enum) cites the part before its body: its signature. Lines with no code (a comment) cite themselves.
+ * not in the file. Each unit a code token on them resolves to counts whole, in source order; a unit inside another cited
+ * unit adds nothing. A declaration that runs past the cited lines and has a body (a function, a class, an interface, an
+ * enum, or a `const` bound to a function) cites the part before its body: its signature. A line with no code token cites
+ * its own text (a comment), unless it is blank or punctuation only; lines that cite nothing else cite their own text.
  */
 function citedSpan(index, first, last) {
   const {sf, lines, units} = index;
   if (first < 1 || last < first || last > lines.length) return null;
   const found = [];
-  for (let line = first - 1; line < last; line++) for (const unit of units[line]) if (!found.includes(unit)) found.push(unit);
-  if (found.length === 0) return {text: lines.slice(first - 1, last).join('\n'), key: `lines ${first}-${last}`};
+  const comments = [];
+  for (let line = first - 1; line < last; line++) {
+    for (const unit of units[line]) if (!found.includes(unit)) found.push(unit);
+    if (units[line].length === 0 && citesItself(lines[line])) comments.push(line);
+  }
+  if (found.length === 0 && comments.length === 0) return {text: lines.slice(first - 1, last).join('\n'), key: `lines ${first}-${last}`};
   const lastEnd = sf.getPositionOfLineAndCharacter(last - 1, 0) + lines[last - 1].length;
   const outer = found
     .filter(unit => !found.some(other => other !== unit && other.getStart(sf) <= unit.getStart(sf) && other.getEnd() >= unit.getEnd()))
@@ -1289,6 +1299,11 @@ function citedSpan(index, first, last) {
     const end = body && unit.getEnd() > lastEnd ? body.getStart(sf) : unit.getEnd();
     return {start, end, text: sf.text.slice(start, end)};
   });
+  for (const line of comments) {
+    const start = sf.getPositionOfLineAndCharacter(line, 0);
+    if (!parts.some(part => part.start <= start && part.end >= start + lines[line].length)) parts.push({start, end: start + lines[line].length, text: lines[line]});
+  }
+  parts.sort((a, b) => a.start - b.start);
   return {text: parts.map(part => part.text).join('\n'), key: parts.map(part => `${part.start}-${part.end}`).join(',')};
 }
 

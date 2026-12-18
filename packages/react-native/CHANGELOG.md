@@ -4,14 +4,16 @@
 
 - **Contributor tooling: a component doc's web-text review is keyed to the code it cites.** Each review in
   `scripts/component-docs-web-text-reviewed.json` digests its sentence and only the code at its `where` lines (each
-  statement, prop type or default, object field, JSX attribute or child, array element or export name on them, whole,
-  except that a cited function, class, interface or enum header, also one wrapped in `forwardRef` or `memo`, digests
-  only its signature), not the component's whole source. A review stays current while its sentence, the code it cites
+  unit a code token on them belongs to, whole: a statement or declaration, a `case` clause, a prop's type or default,
+  an object field, a JSX attribute, child expression, element or opening tag, an array element or an export name; a
+  cited function, class, interface or enum header, or a `const` bound to a function (also through `forwardRef` or
+  `memo`), counts only as its signature; a line with no code token cites its own text (a comment) unless it is blank
+  or punctuation only), not the component's whole source. A review stays current while its sentence, the code it cites
   and the number of copies of that code in its file are unchanged, also when that code moves. An edit to the cited
-  code, or to another copy of it, and an added or removed copy make the review stale, and the docs test fails until it
-  is read again. `node scripts/component-docs.mjs --update-reviewed-digests` moves `where` to code that moved and
-  writes a new digest for each review whose cited code changed, listing each one to read again. The existing 337
-  reviews were migrated with no sentence or verdict change. No app change is needed.
+  code, or to another copy of it, and an added or removed copy make the review stale, and the docs test, which checks
+  every review, fails until it is read again. `node scripts/component-docs.mjs --update-reviewed-digests` moves
+  `where` to code that moved and writes a new digest for each review whose cited code changed, listing each one to
+  read again. The existing 337 reviews were migrated with no sentence or verdict change. No app change is needed.
 
 - **A release build is about 140 KB smaller.** The generated themes' component reports (`componentReport`: the upstream
   rules a theme declares that React Native cannot draw, takes from literal colours, restates or approximates) restate
