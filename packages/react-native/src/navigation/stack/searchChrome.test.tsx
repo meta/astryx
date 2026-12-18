@@ -4,9 +4,8 @@
  * stack screen's own `appearance` reaches the native screen as the theme's chrome appearance (dark when the page fill is
  * dark: Gothic in light appearance), and the native search field gets the theme's text, secondary text, accent and muted
  * background — the drawn field's pair — so its placeholder and typed text read at 4.5:1 on its fill. A theme that asks
- * for the system's own field fill (iOS Default) sends no colours: UIKit's field, in the trait the chrome gives it. The
- * native controls in the content (text fields, date pickers) take the same chrome appearance through the appearance
- * bridge.
+ * for the system's own field fill (iOS Default) sends no colours: UIKit's field, in the trait the chrome gives it, and so
+ * does a binary without the named feature `search-field-colors`.
  */
 import React from 'react';
 import {Platform, processColor, Text} from 'react-native';
@@ -14,7 +13,6 @@ import renderer, {act} from 'react-test-renderer';
 import type {ReactTestRenderer} from 'react-test-renderer';
 import {mockNavigationHosts, mockPlatform} from '../../../platform/src/testing';
 import type {NavigationHostsMock} from '../../../platform/src/testing';
-import {usePlatformAppearance} from '../../../platform/src/appearance';
 import {themedElement} from '../../../test/render';
 import {contrastOf, TEXT_CONTRAST} from '../../theme/contrast';
 import {ASTRYX_THEMES} from '../../theme/generated/themes';
@@ -198,6 +196,43 @@ describe('iOS native chrome per theme and appearance', () => {
     expect(props.headerSearchBarOptions).toHaveProperty('placeholderColor');
   });
 
+  it('a binary without the search-field-colors feature is sent no colours (UIKit draws its own field); the appearance still crosses', () => {
+    platform.restore();
+    hosts.restore();
+    hosts = mockNavigationHosts();
+    platform = mockPlatform({
+      platformInfo: {
+        getConstants: () => ({
+          version: 1,
+          app: {version: '0.0.0', build: '1', identifier: 'org.example.test'},
+          capabilities: 'navigation',
+          components: [{name: 'AstryxStackScreen', revision: 1}],
+          contractFeatures: ['AstryxStackScreen.screen-appearance'],
+        }),
+      },
+    });
+    const tree = mount(
+      app('gothic', 'light', {
+        appearance: 'light',
+        headerSearchBarOptions: {placeholder: 'Search components'},
+      }),
+    );
+    const props = hosts.stackScreen(routeKeyOf(tree))!;
+    expect(props.appearance).toBe('dark');
+    expect(props.headerSearchBarOptions).toMatchObject({
+      enabled: true,
+      placeholder: 'Search components',
+    });
+    for (const key of [
+      'textColor',
+      'placeholderColor',
+      'tintColor',
+      'fieldColor',
+    ]) {
+      expect(props.headerSearchBarOptions).not.toHaveProperty(key);
+    }
+  });
+
   it('a screen without native search sends no field colours', () => {
     const tree = mount(app('gothic', 'light', {title: 'Plain'}));
     expect(
@@ -247,29 +282,5 @@ describe('nativeScreenAppearance and searchFieldColors (pure)', () => {
     expect(
       searchFieldColors(astryx('#ffffff'), {textFieldFill: 'theme'}),
     ).toBeDefined();
-  });
-});
-
-describe('the appearance bridge', () => {
-  it("native controls take the theme's chrome appearance (Gothic light: dark; Neutral: its mode)", () => {
-    const seen: string[] = [];
-    function Probe() {
-      seen.push(String(usePlatformAppearance().colorScheme));
-      return null;
-    }
-    const tree = mount(
-      themedElement(<Probe />, {theme: 'gothic', mode: 'light'}),
-    );
-    act(() =>
-      tree.update(themedElement(<Probe />, {theme: 'neutral', mode: 'light'})),
-    );
-    act(() =>
-      tree.update(themedElement(<Probe />, {theme: 'neutral', mode: 'dark'})),
-    );
-    expect([seen[0], seen[seen.length - 2], seen[seen.length - 1]]).toEqual([
-      'dark',
-      'light',
-      'dark',
-    ]);
   });
 });

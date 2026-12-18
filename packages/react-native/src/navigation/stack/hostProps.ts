@@ -23,7 +23,11 @@ import {EN_US_STRINGS} from '../../i18n/strings';
 import {Platform, processColor} from 'react-native';
 import {isAndroid, isIOS} from '../../platform/constants';
 import type {ColorValue} from 'react-native';
-import {meetsRevision} from '../../../platform/src/revisionEpoch';
+import {
+  hasContractFeature,
+  meetsRevision,
+} from '../../../platform/src/revisionEpoch';
+import {platformInfoHandle} from '../../../platform/src/platformInfo/handle';
 import type {RouterStackOptions} from './options';
 import type {Astryx} from '../../theme/useAstryx';
 import type {ThemeNativeDefaults} from '../../theme/themeNative';
@@ -516,6 +520,21 @@ export function searchFieldColors(
     tintColor: c.accent,
     fieldColor: c.backgroundMuted,
   };
+}
+
+/**
+ * Whether this binary's native search field takes the colours (the named contract feature `search-field-colors` of
+ * AstryxStackScreen, iOS). A binary without it is sent none and draws UIKit's own field, as before. Without a platform
+ * info module (a test without one) it is taken as carried.
+ */
+export function searchFieldColorsSupported(): boolean {
+  if (!isIOS()) {
+    return false;
+  }
+  if (platformInfoHandle() === null) {
+    return true;
+  }
+  return hasContractFeature('AstryxStackScreen', 'search-field-colors');
 }
 
 /**

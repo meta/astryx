@@ -7,7 +7,6 @@
  */
 import React from 'react';
 import {Platform, processColor, StyleSheet, Text, View} from 'react-native';
-import {neutralTheme} from '../../theme/generated/themes';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {mockNavigationHosts, mockPlatform} from '../../../platform/src/testing';
@@ -320,6 +319,50 @@ describe('textRevision: the same text applied again', () => {
     expect(input(tree, key).props.value).toBe('typed');
     act(() => set!({text: 'pier', textRevision: 1}));
     expect(input(tree, key).props.value).toBe('pier');
+  });
+});
+
+describe("the native field's colours", () => {
+  it('cross processed (a colour inside an object prop); a value that is not a colour is left out; none without colours', () => {
+    const {toNativeSearchBarOptions} =
+      require('./hostProps') as typeof import('./hostProps');
+    expect(
+      toNativeSearchBarOptions(
+        {placeholder: 'Find'},
+        {
+          textColor: '#e8f1f6',
+          placeholderColor: '#96a0ab',
+          tintColor: '#e8f1f6',
+          fieldColor: '#24292d',
+        },
+      ),
+    ).toMatchObject({
+      placeholder: 'Find',
+      textColor: processColor('#e8f1f6'),
+      placeholderColor: processColor('#96a0ab'),
+      tintColor: processColor('#e8f1f6'),
+      fieldColor: processColor('#24292d'),
+    });
+    const partial = toNativeSearchBarOptions(
+      {},
+      {
+        textColor: 'not a colour',
+        placeholderColor: '#96a0ab',
+        tintColor: '#e8f1f6',
+        fieldColor: '#24292d',
+      },
+    );
+    expect(partial).not.toHaveProperty('textColor');
+    expect(partial.placeholderColor).toBe(processColor('#96a0ab'));
+    const none = toNativeSearchBarOptions({placeholder: 'Find'});
+    for (const key of [
+      'textColor',
+      'placeholderColor',
+      'tintColor',
+      'fieldColor',
+    ]) {
+      expect(none).not.toHaveProperty(key);
+    }
   });
 });
 

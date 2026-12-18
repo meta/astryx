@@ -69,6 +69,7 @@ import {
   isModalPresentation,
   largeTitleCollapses,
   searchFieldColors,
+  searchFieldColorsSupported,
   toNativeScreenProps,
   usesNativeSearch,
   warnRemovedItemKeys,
@@ -539,8 +540,6 @@ export function StackHostView({
                   {(shown, screenTheme) => {
                     // What the native screen and the content are given: the options resolved in the screen's appearance (as
                     // the navigator resolved them, and no `appearance` prop, where there is none or the binary lacks the feature).
-                    // The native screen's style is the screen theme's chrome appearance (nativeScreenAppearance), and its
-                    // native search field takes that theme's colours (searchFieldColors).
                     const nativeAppearance = nativeScreenAppearance(
                       screenAppearanceOf(shown),
                       screenTheme,
@@ -561,7 +560,7 @@ export function StackHostView({
                           iconWeight,
                           locale,
                           nativeSearch,
-                          nativeSearch
+                          nativeSearch && searchFieldColorsSupported()
                             ? searchFieldColors(screenTheme, themeNative)
                             : undefined,
                         )}
