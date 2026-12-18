@@ -657,6 +657,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   const focusWiring = use(BaseTypeaheadFocusContext);
   const menuFocusReturnRef = focusWiring?.menuFocusReturn;
   const pressedOpenerRef = focusWiring?.pressedOpener;
+  const fieldExit = focusWiring?.fieldExit;
   const t = useComponentTranslator();
   const placeholder =
     placeholderFromProps ?? t('@astryx.typeahead.searchPlaceholder');
@@ -892,6 +893,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // in the closure are stale (a selection cleared them) and shouldn't
   // be re-shown.
   const resultsGenRef = useRef(0);
+  const keyboardChoiceRef = useRef<{id: string; gen: number} | null>(null);
   // The typed text the shown rows answer: a search's text, '' for the focus
   // list, or text below the threshold for rows derived from it.
   const listQueryRef = useRef<string | null>(null);
@@ -1101,6 +1103,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   }, [onOpenChange, anchorRef, outsidePress, announce, t]);
 
   const handleLayerHide = useCallback(() => {
+    keyboardChoiceRef.current = null;
     isShowingRef.current = false;
     isFocusListKeptRef.current = false;
     if (keptFocusListPicksRef.current != null) {
@@ -1599,6 +1602,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // Handle query change
   const handleQueryChange = useCallback(
     (newQuery: string) => {
+      keyboardChoiceRef.current = null;
       isFocusListKeptRef.current = false;
       keptFocusListPicksRef.current = null;
       setQuery(newQuery);
@@ -1971,10 +1975,51 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     [popover, anchorRef, dismiss],
   );
 
+  const tabChoiceRef = useRef<{
+    item: T;
+    query: string;
+    generation: number;
+  } | null>(null);
+  const currentDraftChoice = useCallback(
+    (draft: string) => {
+      if (
+        !popover.isOpen ||
+        dismissedRef.current ||
+        listQueryRef.current !== draft ||
+        resultsGenRef.current !== searchGenRef.current ||
+        resultsGenRef.current < sourceGenRef.current
+      ) {
+        return undefined;
+      }
+      // A derived Create row exists only once the query has settled, or when
+      // the text is too short to search. Never create from partial results.
+      const active = displayedResults[highlightedIndex];
+      const keyboard = keyboardChoiceRef.current;
+      if (
+        active != null &&
+        keyboard?.id === active.id &&
+        keyboard.gen === searchGenRef.current
+      ) {
+        return active;
+      }
+      return queryEntryCount > 0
+        ? results[results.length - queryEntryCount]
+        : undefined;
+    },
+    [
+      popover.isOpen,
+      displayedResults,
+      highlightedIndex,
+      queryEntryCount,
+      results,
+    ],
+  );
+
   // Keyboard navigation
   const trailingKeyDown = useTrailingKeyDown();
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
+      tabChoiceRef.current = null;
       externalOnKeyDown?.(e);
       if (e.defaultPrevented) {
         return;
@@ -2057,20 +2102,32 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         return;
       }
 
+      const moveHighlight = (index: number) => {
+        const item = displayedResults[index];
+        if (
+          fieldExit != null &&
+          item != null &&
+          listQueryRef.current === queryRef.current &&
+          resultsGenRef.current === searchGenRef.current
+        ) {
+          keyboardChoiceRef.current = {id: item.id, gen: searchGenRef.current};
+        }
+        setHighlightedIndex(index);
+      };
       switch (e.key) {
         case 'ArrowDown':
           e.preventDefault();
           if (results.length > 0) {
-            setHighlightedIndex(prev =>
-              prev < results.length - 1 ? prev + 1 : 0,
+            moveHighlight(
+              highlightedIndex < results.length - 1 ? highlightedIndex + 1 : 0,
             );
           }
           break;
         case 'ArrowUp':
           e.preventDefault();
           if (results.length > 0) {
-            setHighlightedIndex(prev =>
-              prev > 0 ? prev - 1 : results.length - 1,
+            moveHighlight(
+              highlightedIndex > 0 ? highlightedIndex - 1 : results.length - 1,
             );
           }
           break;
@@ -2094,14 +2151,26 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           // hiding a top-layer popover during the focusout makes Chrome
           // abandon the in-flight focus move and drop focus to <body>, so the
           // user's Tab appears to do nothing. Selector and MultiSelector
-          // already dismiss on this keydown.
+          // already dismiss on this keydown. Save the current choice before
+          // dismissing clears the highlight, but commit only on field exit.
+          if (fieldExit != null) {
+            const draft = queryRef.current;
+            const item = currentDraftChoice(draft);
+            if (item != null) {
+              tabChoiceRef.current = {
+                item,
+                query: draft,
+                generation: searchGenRef.current,
+              };
+            }
+          }
           popover.hide();
           break;
         case 'Home':
           if (popover.isOpen) {
             e.preventDefault();
             if (results.length > 0) {
-              setHighlightedIndex(0);
+              moveHighlight(0);
             }
           }
           break;
@@ -2109,7 +2178,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           if (popover.isOpen) {
             e.preventDefault();
             if (results.length > 0) {
-              setHighlightedIndex(results.length - 1);
+              moveHighlight(results.length - 1);
             }
           }
           break;
@@ -2131,6 +2200,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       openWithKeptAnswer,
       dismiss,
       externalOnKeyDown,
+      fieldExit,
+      currentDraftChoice,
     ],
   );
 
@@ -2178,6 +2249,72 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       },
     }),
     [popover, pressedOpenerRef],
+  );
+
+  useImperativeHandle(
+    fieldExit?.handle,
+    () => (relatedTarget: EventTarget | null) => {
+      if (fieldExit == null || isDisabled || isDialogMenu) {
+        return;
+      }
+      const owner = inputRef.current?.ownerDocument;
+      const anchor = anchorRef?.current ?? fallbackAnchorRef.current;
+      if (
+        (relatedTarget == null && owner?.hasFocus() === false) ||
+        isFocusInsideOwnedLayer(relatedTarget, anchor, popover.id)
+      ) {
+        return;
+      }
+      // A control inside the field can hold focus after the input blurs. On
+      // its own exit, close the popup after the browser finishes moving focus,
+      // even if there is no choice to commit.
+      if (popover.isOpen) {
+        owner?.defaultView?.requestAnimationFrame(() => {
+          if (
+            inputRef.current != null &&
+            !isFocusInsideOwnedLayer(owner.activeElement, anchor, popover.id)
+          ) {
+            popover.hide();
+          }
+        });
+      }
+      const draft = queryRef.current;
+      const tabChoice = tabChoiceRef.current;
+      tabChoiceRef.current = null;
+      if (!draft.trim()) {
+        return;
+      }
+      const choice =
+        tabChoice?.query === draft &&
+        tabChoice.generation === searchGenRef.current
+          ? tabChoice.item
+          : currentDraftChoice(draft);
+      if (choice == null || !fieldExit.commit(choice)) {
+        return;
+      }
+      // A pick normally refocuses the input. Here focus stays outside.
+      dismiss();
+      searchGenRef.current++;
+      queryRef.current = '';
+      listQueryRef.current = null;
+      droppedQueryRef.current = null;
+      setQuery('');
+      replaceResults([]);
+      setHighlightedIndex(-1);
+      setHasSearched(false);
+      onChangeQuery?.('');
+    },
+    [
+      fieldExit,
+      isDisabled,
+      isDialogMenu,
+      anchorRef,
+      popover,
+      currentDraftChoice,
+      dismiss,
+      replaceResults,
+      onChangeQuery,
+    ],
   );
 
   const handledOpenRequestRef = useRef(openRequest);
@@ -2360,7 +2497,12 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
                 // pointer keeps its keyboard highlight, so Enter acts on
                 // the option the user was shown, not the one that
                 // happened to appear under the cursor.
-                onMouseMove={() => highlightOnHover(index)}
+                onMouseMove={() => {
+                  if (index !== highlightedIndex) {
+                    keyboardChoiceRef.current = null;
+                  }
+                  highlightOnHover(index);
+                }}
                 {...mergeProps(
                   themeProps('typeahead-option', {
                     size,

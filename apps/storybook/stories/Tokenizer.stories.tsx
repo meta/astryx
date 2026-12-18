@@ -485,6 +485,45 @@ export const CreatableWithSearch: Story = {
   name: 'Creatable + Search',
 };
 
+export const CommitOnBlur: Story = {
+  render: function CommitOnBlurStory() {
+    const [value, setValue] = useState<SearchableItem[]>([]);
+    return (
+      <>
+        <Button label="Review filters" />
+        <Tokenizer
+          label="Members"
+          searchSource={userSource}
+          value={value}
+          onChange={setValue}
+          hasCreate
+          fieldExitBehavior="commit"
+          presentation="popover"
+        />
+        <Button label="Apply filters" />
+      </>
+    );
+  },
+};
+
+export const CommitOnBlurFromToken: Story = {
+  render: () => (
+    <>
+      <Button label="Review filters" />
+      <Tokenizer
+        label="Members"
+        searchSource={userSource}
+        value={[users[1]]}
+        onChange={() => {}}
+        renderToken={() => <Button label="Member action" />}
+        hasCreate
+        fieldExitBehavior="commit"
+        presentation="popover"
+      />
+    </>
+  ),
+};
+
 // Disabled with an explanation tooltip. Hover or keyboard-focus the input to see
 // why it's disabled — the reason is announced to assistive tech via
 // aria-describedby, and the input stays focusable (input is still blocked). Use

@@ -21,11 +21,16 @@
 
 import type {RefObject} from 'react';
 import {createSharedContext} from '../utils/sharedContext';
+import type {SearchableItem} from './types';
 
 export interface BaseTypeaheadFocusWiring {
   inputReturnTarget?: () => HTMLElement | null;
   menuFocusReturn?: RefObject<boolean>;
   pressedOpener?: RefObject<HTMLElement | null>;
+  fieldExit?: {
+    handle: RefObject<((relatedTarget: EventTarget | null) => void) | null>;
+    commit: (item: SearchableItem) => boolean;
+  };
 }
 
 export const BaseTypeaheadFocusContext =

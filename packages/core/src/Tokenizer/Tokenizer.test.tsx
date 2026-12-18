@@ -1782,6 +1782,177 @@ describe('Tokenizer', () => {
     });
   });
 
+  describe('commit on blur', () => {
+    it('commits settled free text once and clears the query without taking back focus', async () => {
+      const onChange = vi.fn();
+      const onChangeQuery = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <>
+          <Tokenizer
+            label="Locations"
+            value={[]}
+            searchSource={userSource}
+            onChange={onChange}
+            onChangeQuery={onChangeQuery}
+            hasCreate
+            fieldExitBehavior="commit"
+            presentation="popover"
+          />
+          <button type="button">Apply filters</button>
+        </>,
+      );
+      const input = screen.getByRole('combobox');
+      await user.type(input, 'Unknown location');
+      await screen.findByText('Create "Unknown location"');
+      await user.tab();
+      const item = {id: 'Unknown location', label: 'Unknown location'};
+      expect(onChange).toHaveBeenCalledExactlyOnceWith([item], {
+        type: 'create',
+        item,
+      });
+      expect(onChangeQuery).toHaveBeenLastCalledWith('');
+      expect(input).toHaveValue('');
+      expect(screen.getByRole('button', {name: 'Apply filters'})).toHaveFocus();
+    });
+
+    it.each([false, true])(
+      'leaves the draft uncommitted without both options (hasCreate=%s)',
+      async hasCreate => {
+        const onChange = vi.fn();
+        const user = userEvent.setup();
+        render(
+          <>
+            <Tokenizer
+              label="Locations"
+              value={[]}
+              searchSource={userSource}
+              onChange={onChange}
+              hasCreate={hasCreate}
+              fieldExitBehavior={hasCreate ? 'keep' : 'commit'}
+              presentation="popover"
+            />
+            <button type="button">Apply filters</button>
+          </>,
+        );
+        const input = screen.getByRole('combobox');
+        await user.type(input, 'Unknown location');
+        await user.tab();
+        expect(onChange).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([false, true])(
+      'does not commit an unseen lookup result on exit (Escape=%s)',
+      async dismissBeforeAnswer => {
+        const onChange = vi.fn();
+        let answer: (items: SearchableItem[]) => void = () => {};
+        const search = vi.fn(
+          async () =>
+            new Promise<SearchableItem[]>(resolve => (answer = resolve)),
+        );
+        const user = userEvent.setup();
+        render(
+          <>
+            <Tokenizer
+              label="Members"
+              value={[]}
+              searchSource={{search, bootstrap: () => []}}
+              onChange={onChange}
+              hasCreate
+              fieldExitBehavior="commit"
+              debounceMs={0}
+              presentation="popover"
+            />
+            <button type="button">Apply filters</button>
+          </>,
+        );
+        const input = screen.getByRole('combobox');
+        await user.click(input);
+        fireEvent.change(input, {target: {value: 'Alice'}});
+        await waitFor(() => expect(search).toHaveBeenCalled());
+        if (dismissBeforeAnswer) {
+          await user.keyboard('{Escape}');
+          await act(async () => answer([users[0]]));
+          expect(input).toHaveAttribute('aria-expanded', 'false');
+        }
+        await user.tab();
+        if (!dismissBeforeAnswer) {
+          await act(async () => answer([users[0]]));
+        }
+        expect(onChange).not.toHaveBeenCalled();
+        expect(input).toHaveValue('Alice');
+        expect(
+          screen.getByRole('button', {name: 'Apply filters'}),
+        ).toHaveFocus();
+      },
+    );
+
+    it('keeps a draft when the document loses focus', async () => {
+      const onChange = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <Tokenizer
+          label="Members"
+          value={[]}
+          searchSource={userSource}
+          onChange={onChange}
+          hasCreate
+          fieldExitBehavior="commit"
+          presentation="popover"
+        />,
+      );
+      const input = screen.getByRole('combobox');
+      await user.type(input, 'New member');
+      await screen.findByText('Create "New member"');
+      const focus = vi
+        .spyOn(input.ownerDocument, 'hasFocus')
+        .mockReturnValue(false);
+      try {
+        fireEvent.blur(input, {relatedTarget: null});
+        expect(onChange).not.toHaveBeenCalled();
+        expect(input).toHaveValue('New member');
+      } finally {
+        focus.mockRestore();
+      }
+    });
+
+    it('commits the keyboard-highlighted result instead of a new free-text item', async () => {
+      const onChange = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <>
+          <Tokenizer
+            label="Members"
+            value={[]}
+            searchSource={userSource}
+            onChange={onChange}
+            hasCreate
+            fieldExitBehavior="commit"
+            debounceMs={0}
+            presentation="popover"
+          />
+          <button type="button">Apply filters</button>
+        </>,
+      );
+      const input = screen.getByRole('combobox');
+      await user.type(input, 'Ali');
+      const option = await screen.findByText('Alice');
+      await user.keyboard('{Home}');
+      expect(input).toHaveAttribute(
+        'aria-activedescendant',
+        option.closest('[role="option"]')?.id,
+      );
+      fireEvent.blur(input, {
+        relatedTarget: screen.getByRole('button', {name: 'Apply filters'}),
+      });
+      expect(onChange).toHaveBeenCalledExactlyOnceWith([users[0]], {
+        type: 'add',
+        item: users[0],
+      });
+    });
+  });
+
   describe('popover after selection', () => {
     it('does not show an empty popover after selecting an item with hasEntriesOnFocus', async () => {
       const onChange = vi.fn();

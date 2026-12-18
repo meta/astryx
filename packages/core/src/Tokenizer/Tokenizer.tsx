@@ -338,6 +338,13 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
    * @default false
    */
   hasCreate?: boolean;
+  /**
+   * Whether leaving the inline field keeps the draft or commits it. With
+   * `hasCreate`, `'commit'` accepts an explicitly keyboard-highlighted option
+   * or the available Create choice. The bottom sheet still commits only on Save.
+   * @default 'keep'
+   */
+  fieldExitBehavior?: 'keep' | 'commit';
   /** Query change callback. */
   onChangeQuery?: (query: string) => void;
   /** Fires when focus enters the tokenizer from outside. */
@@ -1033,6 +1040,7 @@ export function Tokenizer<T extends SearchableItem>({
   tokenOverflowBehavior = 'none',
   debounceMs,
   hasCreate = false,
+  fieldExitBehavior = 'keep',
   onChangeQuery,
   onFocus,
   onBlur,
@@ -1238,13 +1246,9 @@ export function Tokenizer<T extends SearchableItem>({
   // `open()` reads that control as its opener rather than the focused element.
   const tokenSlotsRef = useRef(new Set<HTMLElement>());
   const pressedTokenControlRef = useRef<HTMLElement | null>(null);
-  const baseTypeaheadFocus = useMemo(
-    () => ({
-      menuFocusReturn: isMenuFocusReturnRef,
-      pressedOpener: pressedTokenControlRef,
-    }),
-    [],
-  );
+  const fieldExitRef = useRef<
+    ((relatedTarget: EventTarget | null) => void) | null
+  >(null);
   const registerTokenSlot = useCallback((slot: HTMLElement | null) => {
     if (slot == null) {
       return undefined;
@@ -1328,6 +1332,7 @@ export function Tokenizer<T extends SearchableItem>({
           ['onOpenChange', onOpenChange],
           ['tokenOverflowBehavior', tokenOverflowBehavior],
           ['hasAutoFocus', hasAutoFocus || undefined],
+          ['fieldExitBehavior', fieldExitBehavior === 'commit' || undefined],
         ] as const
       )
         .filter(([, v]) => v !== undefined && v !== 'none')
@@ -1601,6 +1606,7 @@ export function Tokenizer<T extends SearchableItem>({
         // Focus left the field: no hand-off is owed any more.
         isFocusPendingHandOffRef.current = false;
         setIsFocusedWithin(false);
+        fieldExitRef.current?.(e.relatedTarget);
         onBlur?.(e);
         if (isLayerMode) {
           layer.hide();
@@ -1775,6 +1781,26 @@ export function Tokenizer<T extends SearchableItem>({
       announce,
       t,
     ],
+  );
+
+  const fieldExit = useMemo(
+    () =>
+      hasCreate && fieldExitBehavior === 'commit'
+        ? {
+            handle: fieldExitRef,
+            // The scoped provider and the BaseTypeahead use the same T.
+            commit: (item: SearchableItem) => handleAdd(item as T),
+          }
+        : undefined,
+    [handleAdd, hasCreate, fieldExitBehavior],
+  );
+  const baseTypeaheadFocus = useMemo(
+    () => ({
+      menuFocusReturn: isMenuFocusReturnRef,
+      pressedOpener: pressedTokenControlRef,
+      fieldExit,
+    }),
+    [fieldExit],
   );
 
   // Handle removing an item. Single removal path: both Backspace on an empty
