@@ -479,6 +479,35 @@ describe('route resolution', () => {
     );
   });
 
+  it('sends one series above and below zero to one-color bars, and links no removed diverging example', () => {
+    const rows =
+      pageBySlug
+        .get('visualization')
+        ?.sections.find(
+          section => section.id === 'match-the-data-to-a-chart-type',
+        )
+        ?.content.flatMap(block =>
+          block.type === 'table' ? (block.rows ?? []) : [],
+        ) ?? [];
+    expect(rows).toContainEqual([
+      'One series with values above and below zero',
+      '[Bar chart](/docs/visualization-chart-types#bar-charts), in one color with a zero line',
+    ]);
+    const chartTypes =
+      pageBySlug.get('visualization-chart-types')?.sections ?? [];
+    expect(
+      buildOutline(chartTypes).outline.some(item => item.id === 'bar-charts'),
+    ).toBe(true);
+    const pages = JSON.stringify([...pageBySlug.values()]);
+    for (const removed of [
+      'diverging-bar-chart',
+      'Diverging bar chart',
+      'Monthly profit and loss',
+    ]) {
+      expect(pages, removed).not.toContain(removed);
+    }
+  });
+
   it('serves the live Chart types examples as Code tab source', () => {
     const directory = new URL(
       '../components/docs/chart-types-examples/',

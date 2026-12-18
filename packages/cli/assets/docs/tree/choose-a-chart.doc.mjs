@@ -64,8 +64,8 @@ export const docs = {
               '**Grouped bar chart** (see "Bar charts" in {@link generic:common-chart-types})',
             ],
             [
-              'Values on both sides of zero',
-              '**Diverging bar chart** (see "Bar charts" in {@link generic:common-chart-types})',
+              'One series with values above and below zero',
+              '**Bar chart** (see "Bar charts" in {@link generic:common-chart-types}), in one color with a zero line',
             ],
             [
               'A trend over time or another ordered x',

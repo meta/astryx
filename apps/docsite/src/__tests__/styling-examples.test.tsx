@@ -16,7 +16,6 @@ import {afterEach, expect, it, onTestFinished, vi} from 'vitest';
 import SharePriceCandlestick from '../components/docs/foundations-examples/SharePriceCandlestick';
 import ChartStyling from '../components/docs/foundations-examples/ChartStyling';
 import ResponseTimeHeatmap from '../components/docs/foundations-examples/ResponseTimeHeatmap';
-import DivergingBarChart from '../components/docs/chart-types-examples/DivergingBarChart';
 import OrderChangeHeatmap from '../components/docs/foundations-examples/OrderChangeHeatmap';
 import {getChartColors} from '@astryxdesign/charts';
 import {resolveThemeTokens, Theme} from '@astryxdesign/core/theme';
@@ -226,29 +225,6 @@ it('shows the candlestick once, under Diverging in Color sets', () => {
     1,
   );
   expect(labels).not.toContain('Compare spending with budget');
-});
-
-it('uses semantic colors for both signs of monthly profit and loss', () => {
-  const measure = measureChart(480);
-  render(
-    <Theme theme={neutralTheme} mode="light">
-      <DivergingBarChart />
-    </Theme>,
-  );
-  measure();
-  const chart = screen.getByRole('img', {name: 'Monthly profit and loss'});
-  const {positive, negative} = getChartColors(neutralTheme).semantic;
-  expect(chart.querySelectorAll(`path[fill="${positive}"]`)).toHaveLength(3);
-  expect(chart.querySelectorAll(`path[fill="${negative}"]`)).toHaveLength(2);
-  expect(screen.getByText('$0')).toBeInTheDocument();
-  const legend = screen.getByRole('list', {name: /legend/i});
-  expect(legend).toHaveTextContent('Profit');
-  expect(legend).toHaveTextContent('Loss');
-  expect(
-    Array.from(legend.querySelectorAll('[role="listitem"]'), item =>
-      item.textContent?.trim(),
-    ),
-  ).toEqual(['Profit', 'Loss']);
 });
 
 it('keeps the eight token-backed Yellow–orange–red swatches and no Yellow–green–blue table', () => {
