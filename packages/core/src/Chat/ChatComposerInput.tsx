@@ -52,6 +52,7 @@ import {
 } from '../theme/tokens.stylex';
 import {mergeProps, isImeKeyEvent} from '../utils';
 import {useTriggerMenu} from './useTriggerMenu';
+import {linkComposerInput} from './composerInputEditable';
 import {
   useChatComposerTokensInternal,
   isCustomToken,
@@ -374,6 +375,21 @@ function serialize(node: Node): string {
 // Component
 // =============================================================================
 
+// Browsers may leave a trailing <br> when all content is deleted, which
+// serializes to "\n". Whitespace-only text with no token or partial
+// transcript counts as empty.
+function isEditableEmpty(
+  editable: HTMLElement,
+  text: string = serialize(editable),
+): boolean {
+  return (
+    text.trim().length === 0 &&
+    editable.querySelector(
+      '[data-astryx-token], [data-astryx-dictation-interim]',
+    ) == null
+  );
+}
+
 export function ChatComposerInput(props: ChatComposerInputProps) {
   const t = useComponentTranslator();
   const composerCtx = useChatComposerContext();
@@ -438,6 +454,8 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   // caret and drop the newer text. Only the oldest one matches, because a
   // parent can also set a later one on purpose, such as an empty draft.
   const pendingEchoesRef = useRef<string[]>([]);
+  const lastKnownValueRef = useRef('');
+  const refreshRef = useRef<(change: 'add' | 'remove') => void>(() => {});
   const controlledValueRef = useRef<string | undefined>(undefined);
   const queueEcho = useCallback((value: string) => {
     const committedValue = controlledValueRef.current;
@@ -541,7 +559,15 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
       serialize(editableRef.current ?? document.createElement('div')),
   };
   selfRef.current = handle;
-  useImperativeHandle(handleRef, () => handle);
+  useImperativeHandle(handleRef, () => {
+    // A handle from an earlier render stays linked, so its refresh reads the
+    // latest render's state and handlers through the ref.
+    linkComposerInput(handle, {
+      getEditable: () => editableRef.current,
+      refresh: change => refreshRef.current(change),
+    });
+    return handle;
+  });
 
   // Register a focus control with the composer shell so body-click-to-focus
   // works without the shell sniffing the input's DOM shape. Cleared on
@@ -601,6 +627,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
           placeCaretAtEnd(editable);
         }
         setIsEmpty(controlledValue.length === 0);
+        lastKnownValueRef.current = controlledValue;
       } else {
         pendingEchoes.length = 0;
       }
@@ -616,20 +643,35 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
       return;
     }
     const text = serialize(editableRef.current);
-    // Browsers may leave a trailing <br> when all content is deleted,
-    // which serializes to "\n". Treat whitespace-only as empty.
-    const hasTokens =
-      editableRef.current.querySelector(
-        '[data-astryx-token], [data-astryx-dictation-interim]',
-      ) != null;
-    const trimmedEmpty = text.trim().length === 0 && !hasTokens;
+    const trimmedEmpty = isEditableEmpty(editableRef.current, text);
     const nextValue = trimmedEmpty ? '' : text;
     queueEcho(nextValue);
+    lastKnownValueRef.current = nextValue;
     setIsEmpty(trimmedEmpty);
     emitChangeVersionRef.current += 1;
     onChange?.(nextValue);
     cleanupPortalsRef.current?.();
   }, [isDisabled, onChange, queueEcho]);
+
+  useCommittedRefInto(refreshRef, (change: 'add' | 'remove') => {
+    const editable = editableRef.current;
+    if (!editable) {
+      return;
+    }
+    const text = serialize(editable);
+    const empty = isEditableEmpty(editable, text);
+    // Added content is an empty span, so the value does not change. A
+    // disabled input emits no change, and an unchanged value needs none.
+    if (
+      change === 'add' ||
+      isDisabled ||
+      (empty ? '' : text) === lastKnownValueRef.current
+    ) {
+      setIsEmpty(empty);
+      return;
+    }
+    emitChange();
+  });
 
   // --- Token management (via hook) ---
   const tokens = useChatComposerTokensInternal({
@@ -715,6 +757,11 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
 
   const handleInput = useCallback(() => {
     if (isDisabled) {
+      // A disabled input emits no change, but content a tool removes, such as
+      // dictation's partial transcript, still decides the placeholder.
+      if (editableRef.current) {
+        setIsEmpty(isEditableEmpty(editableRef.current));
+      }
       return;
     }
     emitChange();
@@ -784,6 +831,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         restoreValueRef.current('');
         setIsEmpty(true);
         queueEcho('');
+        lastKnownValueRef.current = '';
         onChange?.('');
         return;
       }
