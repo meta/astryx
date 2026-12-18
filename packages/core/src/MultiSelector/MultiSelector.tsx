@@ -99,11 +99,11 @@ import {
   useResolvedOptionality,
 } from '../hooks/useResolvedRequired';
 import {
+  useCallerControlPartsWarning,
   useFieldInputStyling,
   type FieldInputBaseProps,
   type FieldPartStyleProps,
 } from '../Field/fieldParts';
-import {useDevWarning} from '../hooks/useDevWarning';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {mergeRefs} from '../utils/mergeRefs';
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -585,10 +585,6 @@ const selectAllSizeStyles = stylex.create({
     paddingBlock: spacingVars['--spacing-1'],
   },
 });
-
-const RENDER_TRIGGER_PARTS_MESSAGE =
-  '`container*` and `control*` styling props have no effect with `renderTrigger`: ' +
-  'no Field box or control box renders. Style the control you render instead.';
 
 const STATUS_ICON_MAP: Record<MultiSelectorStatusType, IconName> = {
   warning: 'warning',
@@ -1221,17 +1217,14 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     containerClassName,
     containerStyle,
   });
-  useDevWarning(
-    'MultiSelector',
-    RENDER_TRIGGER_PARTS_MESSAGE,
-    renderTrigger != null &&
-      (containerXstyle != null ||
-        containerClassName != null ||
-        containerStyle != null ||
-        controlXstyle != null ||
-        controlClassName != null ||
-        controlStyle != null),
-  );
+  useCallerControlPartsWarning('MultiSelector', renderTrigger != null, {
+    containerXstyle,
+    containerClassName,
+    containerStyle,
+    controlXstyle,
+    controlClassName,
+    controlStyle,
+  });
   const t = useComponentTranslator();
   const formatListParts = useListPartsFormatter();
   const localeDirection = getLocaleDirection(useLocale());
