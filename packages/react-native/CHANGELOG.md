@@ -4,9 +4,8 @@
 
 - **A prop or option an entry point does not take is a development error.** Passing a name that is not in the
   entry's types (a typo, or a name the package does not take) was silently ignored where the value is untyped (a
-  cast, a spread, JavaScript). A development build now reports each such name once per entry with `console.error`
-  (`Astryx: <entry> takes no \`<name>\`; it is ignored.`), checked against the names the entry's types take
-  (`platform/src/unknownProps.ts`). The components, hooks and imperative calls in `scripts/known-props.json` check
+  cast, a spread, JavaScript). A development build now reports each such name once per entry with `console.error`,
+  naming the entry and the name, checked against the names the entry's types take (`platform/src/unknownProps.ts`). The components, hooks and imperative calls in `scripts/known-props.json` check
   their props or options, also where a native view or module is absent; `scripts/generate-known-props.mjs` writes
   their names to `platform/src/knownProps.generated.ts` from the types (`--check` in `check:generated`). Release
   builds report nothing. `FileInput` gives the file picker its `accept` rules. `Popover`'s sheet form asks for
