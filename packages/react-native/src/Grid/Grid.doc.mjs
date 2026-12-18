@@ -37,7 +37,7 @@ export default {
       },
       {
         guidance: true,
-        description: "Always pair `minWidth` with `max`: `max` caps the count on wide screens and lets the last column shrink to a narrow container; `{minWidth}` alone overflows a phone narrower than `minWidth`.",
+        description: "Pair `minWidth` with `max` to cap the count on wide screens; one column always takes the container's width, with or without `max`.",
       },
       {
         guidance: true,

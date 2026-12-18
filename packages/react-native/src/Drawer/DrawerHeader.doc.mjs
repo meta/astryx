@@ -17,7 +17,7 @@ export default {
     {
       name: "title",
       type: "React.ReactNode",
-      description: "Drawer title, rendered as an h2. Keep it inline and non-interactive. It does not name the drawer; pass Drawer a label.",
+      description: "Drawer title, drawn as the drawer's heading. Keep it inline and non-interactive. It does not name the drawer; pass Drawer a label.",
       required: true,
     },
     {

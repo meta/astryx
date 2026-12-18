@@ -17,7 +17,7 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "Custom footer content. When omitted, renders default keyboard hints via Kbd.",
+      description: "Custom footer content. When omitted, the default key hints are drawn only when React Native reports a hardware keyboard, so on a device the footer draws nothing.",
     },
   ],
   examples: [

@@ -69,7 +69,7 @@ export default {
     {
       name: "idKey",
       type: "string",
-      description: "Canonical row identity: the name of a row property whose string or number value identifies the row. Optional legacy tables fall back to index. Virtualization requires explicit unique valid keys.",
+      description: "Canonical row identity: the name of a row property whose string or number value identifies the row. Optional legacy tables fall back to index.",
     },
     {
       name: "density",
@@ -104,7 +104,7 @@ export default {
     {
       name: "textOverflow",
       type: "'wrap' | 'truncate'",
-      description: "How body cell text behaves when it exceeds the column width. 'wrap' lets text wrap and the row grow taller; 'truncate' clips with an ellipsis (default-rendered cells show a tooltip when truncated). Header cells always truncate.",
+      description: "How body cell text behaves when it exceeds the column width. 'wrap' lets text wrap and the row grow taller; 'truncate' clips with an ellipsis (no tooltip shows the full words). Header cells always truncate.",
       default: "'wrap'",
     },
     {

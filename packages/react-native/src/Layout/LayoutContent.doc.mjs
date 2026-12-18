@@ -33,7 +33,7 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Accessible label for the landmark element. While the region scrolls, it also names the scrolling region, which otherwise takes a translated \"Content\".",
+      description: "Accessible label, read first as screen-reader-only text (React Native has no landmarks). While the region scrolls, it also names the scrolling region, which otherwise takes a translated \"Content\".",
     },
   ],
   examples: [

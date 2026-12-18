@@ -151,7 +151,7 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Accessible label for the navigation landmark.",
+      description: "Accessible label, read as leading words (React Native has no navigation landmark).",
       default: "'Pagination'",
     },
   ],

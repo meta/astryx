@@ -61,7 +61,7 @@ export default {
     {
       name: "elevation",
       type: "'none' | 'low'",
-      description: "Resting elevation of the composer body. `low` (the default) keeps today's raised look: low at rest, bumping to med on hover / focus. `none` flattens it and draws a border. Keyboard focus in the editor adds the shared focus ring in either presentation; pointer focus does not add that ring.",
+      description: "Resting elevation of the composer body. `low` (the default) keeps today's raised look: low at rest, bumping to med on any focus of the field. `none` flattens it and draws a border. No focus ring is drawn: React Native does not tell keyboard focus from touch focus.",
       default: "'low'",
     },
     {

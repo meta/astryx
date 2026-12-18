@@ -92,7 +92,7 @@ export default {
     {
       name: "maxLines",
       type: "number",
-      description: "Maximum lines before truncation. 0 means no truncation. When set, shows a tooltip if content is truncated.",
+      description: "Maximum lines before truncation. 0 means no truncation. Truncated words stay the accessible text; no tooltip shows them.",
       default: "0",
     },
     {

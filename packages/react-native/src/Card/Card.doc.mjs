@@ -47,7 +47,7 @@ export default {
       },
       {
         guidance: true,
-        description: "Let cards share a row or grid on a phone: a card shrinks to fit its track and clips content that cannot wrap at its edge. Truncate long IDs, hashes, and URLs with Text maxLines={1} (the full value shows in a tooltip), and give wide content its own scroll region: Table scrolls by itself; put code or other wide content in a ScrollableArea.",
+        description: "Let cards share a row or grid on a phone: a card shrinks to fit its track and clips content that cannot wrap at its edge. Truncate long IDs, hashes, and URLs with Text maxLines={1}, and give wide content its own scroll region: Table scrolls by itself; put code or other wide content in a ScrollableArea.",
       },
       {
         guidance: false,

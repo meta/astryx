@@ -85,7 +85,7 @@ export default {
     {
       name: "footer",
       type: "React.ReactNode",
-      description: "Footer slot. Defaults to CommandPaletteFooter showing keyboard hints.",
+      description: "Footer slot. Defaults to CommandPaletteFooter, whose key hints draw only when React Native reports a hardware keyboard (on a device, none).",
     },
     {
       name: "emptySearchText",

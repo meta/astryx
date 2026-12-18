@@ -28,7 +28,7 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Accessible label for the landmark element.",
+      description: "Accessible label, read first as screen-reader-only text (React Native has no landmarks).",
     },
   ],
   examples: [

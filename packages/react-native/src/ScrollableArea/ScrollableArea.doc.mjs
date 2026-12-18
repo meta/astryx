@@ -56,7 +56,7 @@ export default {
       },
       {
         guidance: true,
-        description: "Set `stickyContainment=\"always\"` only when a fitting viewport should intentionally remain a Sticky boundary.",
+        description: "Leave `stickyContainment` unset: it has no effect here (the library has no Sticky positioning yet).",
       },
       {
         guidance: false,
@@ -78,7 +78,7 @@ export default {
     {
       name: "label",
       type: "string",
-      description: "Accessible name for the viewport when it becomes keyboard scrollable.",
+      description: "Accessible name of the viewport: while the content overflows, it is read first as screen-reader-only text.",
       required: true,
     },
     {
