@@ -4,8 +4,9 @@
 //
 //   node scripts/component-docs.mjs --update-reviewed-digests
 //
-// Each review digests its sentence and only the code its `where` cites (component-docs-contract.mjs `citedDigest`). For
-// each review the command:
+// Each review digests its sentence and only the code its `where` cites (component-docs-contract.mjs `citedDigest`): each
+// unit a token on those lines belongs to, whole, except that a cited function, class, interface or enum header (also one
+// wrapped in `forwardRef` or `memo`) counts as its signature only. For each review the command:
 //   - leaves a current review as it is;
 //   - moves `where` to the new lines when the cited code only moved (code that repeats in its file digests with its
 //     number of copies, so an edit to one copy is a change, not a move);
