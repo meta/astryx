@@ -215,7 +215,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use status colors when a color stands for a status, such as on track, at risk, or failing, not for a series or a value.',
+          text: 'Use semantic colors when a color stands for a status, such as on track, at risk, or failing, not for a series or a value.',
         },
         {
           type: 'prose',
