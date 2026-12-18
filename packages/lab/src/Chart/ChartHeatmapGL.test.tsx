@@ -230,12 +230,16 @@ describe('ChartHeatmapGL missing values', () => {
     return boxes;
   }
 
-  it('draws no cell for a null, NaN, absent, infinite or non-number value', () => {
-    const draw = renderHeatmap(MISSING);
+  it('draws no cell for a NaN or infinite value', () => {
+    const draw = renderHeatmap([
+      {col: 'A', row: 'R', v: 0},
+      {col: 'B', row: 'R', v: Number.NaN},
+      {col: 'C', row: 'R', v: Number.POSITIVE_INFINITY},
+      {col: 'D', row: 'R', v: Number.NEGATIVE_INFINITY},
+    ]);
 
-    expect(draw.vertexCount).toBe(3 * 6);
-    expect(draw.positions).toHaveLength(3 * 12);
-    expect(draw.colors).toHaveLength(3 * 18);
+    expect(draw.vertexCount).toBe(6);
+    expect(cellColors(draw)).toEqual([[0.5, 0.5, 0.5]]);
   });
 
   it('draws no cell for a null, absent or string value', () => {
