@@ -113,6 +113,11 @@ export default {
       description: "When provided, renders the button as a link.",
     },
     {
+      name: "isExpanded",
+      type: "boolean",
+      description: "Says whether the menu or popover this button opens is showing (the web's aria-expanded): screen readers hear expanded or collapsed. As a DropdownMenu `renderTrigger` control, pass the trigger's `isExpanded` and its `accessibilityHint` (the menu word); for a menu or popover the app opens itself, pass its open state. Leave it undefined for an ordinary button.",
+    },
+    {
       name: "onPress",
       type: "() => void",
       description: "Called on a press: React Native's name for `onClick`, which it equals (use either). When both are given, `onPress` runs and `onClick` does not.",

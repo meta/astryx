@@ -133,6 +133,11 @@ export default {
       description: "When provided, makes the button a link. The destination follows the shared navigation rule described on the Link `href` prop.",
     },
     {
+      name: "isExpanded",
+      type: "boolean",
+      description: "Says whether the menu or popover this button opens is showing (the web's aria-expanded): screen readers hear expanded or collapsed. As a DropdownMenu `renderTrigger` control, pass the trigger's `isExpanded` and its `accessibilityHint` (the menu word); for a menu or popover the app opens itself, pass its open state. Leave it undefined for an ordinary button. A trigger with a state always draws the Astryx button (presentation native carries no expanded state).",
+    },
+    {
       name: "onPress",
       type: "() => void",
       description: "Called on a press: React Native's name for `onClick`, which it equals (use either). When both are given, `onPress` runs and `onClick` does not.",
