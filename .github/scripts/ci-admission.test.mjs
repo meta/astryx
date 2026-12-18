@@ -405,13 +405,13 @@ describe('where runs wait', () => {
     ]);
   });
 
-  it('leaves every required context reporting on drafts, forks, deferred pushes and spec-only pull requests', () => {
+  it('leaves every required context reporting on drafts, forks and spec-only pull requests', () => {
     // build, test and docsite-test, and the build-storybook and typecheck
     // results build reads, each state a status rule and never read admission's
     // result, so admission can change none of their verdicts short of a
     // cancelled run. Admission itself returns at once for a draft or an
     // unlabelled fork (below), and admits every other pull request, a
-    // deferred push or a spec-only change included, like any run.
+    // spec-only change included, like any run.
     for (const id of [
       'build',
       'test',

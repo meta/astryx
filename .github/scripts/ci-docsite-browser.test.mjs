@@ -40,7 +40,7 @@ describe('docsite-build', () => {
     expect(build.needs).toEqual(['room', 'admission', 'heavy-ci']);
     expect(build.if).toBe(
       gated(
-        "${{ github.event_name != 'workflow_dispatch' && !startsWith(github.base_ref, 'release/v') && !cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true' }}",
+        "${{ github.event_name != 'workflow_dispatch' && !startsWith(github.base_ref, 'release/v') && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true' }}",
         PR_CI_GATE,
       ),
     );
@@ -324,7 +324,7 @@ describe('docsite-test, the required join', () => {
       "Check the pull request's head",
       'Stop for a superseded head',
       'Not affected: no package or docsite changes',
-      'Heavy CI deferred',
+      'Lab-only: Lab tests + Storybook build',
     ]);
     expect(join['runs-on']).toBe(
       "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
