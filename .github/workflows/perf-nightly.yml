@@ -14,8 +14,9 @@
 # - build-scenes: the packages and the Sandbox, once (not `build`, which is
 #   CI's required context). measure: every scene, five
 #   samples after a warm-up, the median kept (playwright.perf.config.ts).
-#   report: compares each metric with the 7-day median of main's recorded
-#   runs; a nightly or dispatched run on main appends itself to the history
+#   report: compares each count metric with the 7-day median of main's
+#   recorded runs, and each timing metric with the 30-day median of those on
+#   the same CPU model; a nightly or dispatched run on main appends itself to the history
 #   and, when a metric is more than 10% worse (and past the metric's floor)
 #   on it and on the recorded run before it, opens the "Nightly perf
 #   regression" issue or comments on the open one,

@@ -382,6 +382,54 @@ describe('timing metrics on different CPU models', () => {
     expect(report.noBaseline).toEqual([]);
   });
 
+  it('finds a timing baseline on the same CPU model up to 30 days back, though another CPU ran the night before', () => {
+    // Two nights on different CPU models, with the same model three times in
+    // the last month: the night before ran on CPU B, this night on CPU A.
+    const history = {
+      version: 1,
+      runs: [
+        run(20, {table: SCENE}, {runner: RUNNER_A}),
+        run(16, {table: SCENE}, {runner: RUNNER_A}),
+        run(12, {table: SCENE}, {runner: RUNNER_A}),
+        run(1, {table: slow}, {runner: RUNNER_B}),
+      ],
+    };
+    const {report} = evaluateRun({
+      scenes: {table: SCENE},
+      history,
+      run: NIGHTLY,
+      runner: RUNNER_A,
+    });
+    expect(report.noBaseline).toEqual([]);
+    const baseline = baselineMedians(history, NOW, CPU_A);
+    expect(baseline.table.mountLongTaskMs).toEqual({median: 100, runs: 3});
+    // The night on CPU B never counts for CPU A's timing metrics.
+    expect(baselineMedians(history, NOW, CPU_B).table.mountLongTaskMs).toEqual({
+      median: slow.mountLongTaskMs,
+      runs: 1,
+    });
+    // Count metrics keep the 7-day window: only the night before counts.
+    expect(baseline.table.mountLayouts).toEqual({
+      median: slow.mountLayouts,
+      runs: 1,
+    });
+  });
+
+  it('leaves a timing run older than 30 days out of the baseline', () => {
+    const history = {
+      version: 1,
+      runs: [
+        run(40),
+        run(35),
+        run(31),
+        run(1, {table: SCENE}, {runner: RUNNER_B}),
+      ],
+    };
+    expect(
+      baselineMedians(history, NOW, CPU_A).table?.mountLongTaskMs,
+    ).toBeUndefined();
+  });
+
   it('compares count metrics with every CPU model', () => {
     const {report} = evaluateRun({
       scenes: {table: {...slow, interactionLayouts: 20}},
@@ -517,7 +565,7 @@ describe('renderSummary', () => {
     expect(summary).toContain('**2 metric(s) are more than 10% worse**');
     expect(summary).toContain('This run is not recorded.');
     expect(summary).toContain('20 (7d 10) ⚠️');
-    expect(summary).toContain('200 ms (7d 80 ms) ⚠️');
+    expect(summary).toContain('200 ms (30d 80 ms) ⚠️');
     expect(summary).not.toContain('⏳');
     expect(summary).not.toContain('next recorded run');
   });
