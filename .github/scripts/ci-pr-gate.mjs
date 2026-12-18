@@ -66,8 +66,6 @@ export function ungated(condition) {
   const notHeld = `${HEAVY_RUNS} && ${HEAVY_NOT_HELD} && (`;
   if (expression.startsWith(notHeld))
     expression = expression.slice(notHeld.length, -1);
-  else if (expression.startsWith(`${HEAVY_RUNS} && (`))
-    expression = expression.slice(HEAVY_RUNS.length + 5, -1);
   if (expression.startsWith(`${HEAVY_ADMITTED} && (`))
     expression = expression.slice(HEAVY_ADMITTED.length + 5, -1);
   return expression;

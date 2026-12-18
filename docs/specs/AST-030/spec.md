@@ -116,8 +116,8 @@ they are separately named.
   Native package's own manifest, configuration or root script beside a React
   Native-only change, which keeps the React Native-only route (FR33). A change
   that touches no package or docsite code (`docs`, with or without
-  `knowledge`) is docs-only: it rides the spec-only lane, is never deferred
-  (FR20), and its required contexts say "Not affected: no package or docsite
+  `knowledge`) is docs-only: it rides the spec-only lane, and its required
+  contexts say "Not affected: no package or docsite
   changes". Beside package or docsite code, `docs` never forces the full
   suite: the change runs broad CI scoped to that code, so a docsite-only
   change with any document, or a Lab-only or React Native-only change with a
@@ -158,7 +158,7 @@ they are separately named.
   every pull request whose run runs its suites. A run that does not run them
   reports each of these jobs under a waiting name, `<name> (<reason>)`: a fork
   that waits for its `ci:run` label (FR17), a full CI (FR16), a head a newer run
-  supersedes, a deferred push (FR20), or a run the per-author limits hold
+  supersedes, or a run the per-author limits hold
   (FR16, `test` only). The job prints the reason as a notice and fails no step,
   so the required name has no result at that head. It stays expected, and
   merging stays blocked. A required context fails only when a step that ran
@@ -487,9 +487,8 @@ they are separately named.
   run's head; a run that does not run them reports its waiting names (FR7).
 - **FR17 — A pull request runs CI when it is ready and a maintainer can vouch
   for it.** A draft pull request runs no CI, and marking it ready for review
-  starts its pull-request run, which runs the fast checks and defers the heavy
-  suites until the head's review-pass run (FR20); the heavy suites
-  then run what the change reaches (FR13, DEC-6). A pull request runs CI when its head branch lives in this repository,
+  starts its pull-request run, which runs every suite the change reaches
+  (FR13, FR20, DEC-6). A pull request runs CI when its head branch lives in this repository,
   which pushing needs write access for, or when it carries the
   maintainer-applied `ci:run` label. Applying or removing a label starts no run by itself; the label takes effect on the next push, a close and reopen, or marking the pull request ready. For a pull
   request that may not run CI, the required contexts (FR7) report under the
@@ -540,25 +539,19 @@ they are separately named.
   minutes added to time to green. A flag asks the reviewer to weigh the cost;
   it fails no check.
 
-- **FR20 — A push runs the fast checks; the heavy suites run when review
-  passes and before merge.** A push to a pull request into `main`, from any author (the shared agent login, engineering owners and forks alike), runs only typecheck in the CI workflow in its run's first attempt; lint keeps its own workflow. This holds unless the push's trusted classification is spec-only, docs-only (FR2), Lab-only (FR26) or React Native-only (FR33). The path-filtered workflows (FR14) are unaffected. Its heavy jobs
-  skip, and the required contexts `test`, `build` and `docsite-test` (FR7)
-  report under the waiting name `<name> (waiting for review)` with "Heavy CI
-  deferred: runs when review passes and before merge", never under their own
-  names. They stay expected, so nothing merges on that run; the PR report says
-  the same. When the review and spec gates (FR15) pass at a head, that event runs
-  every suite at that head (the review-pass run). A fork head that a
-  maintainer admitted with `ci:run` (FR17) also gets its review-pass run when
-  its spec gate passes and the review app approves that exact head. This
-  starts the suites only and clears no gate: merging still needs the review
-  gate as FR15 reads it. Each head whose gates pass
-  gets its own review-pass run, a later head as well as an earlier one. A head
-  that a queued push will replace, marked by a `pending` `astryx/push-pending`
-  status younger than 30 minutes, does not run its deferred heavy suites in its review-pass run; the replacing
-  head runs them, and a pre-merge re-run at that head still runs every suite. The review-pass run starts the newest CI run at that head again in full, and only when that run is at most six hours old: a run starts again with its own merge of the head into `main`, and an older merge can fail on a contract `main` has since changed. A head whose newest run is older gets a fresh run first: marking the pull request draft and then ready merges the same head with today's `main`, so its gates still hold (a fork head needs its `ci:run` label first), and a push or a merge of `main` does too. A head whose gates pass while it cannot run CI gets its review-pass run when it can first run CI. Such a head is a draft, or a fork head before its `ci:run` takes effect (FR17, FR29). Marking it ready or admitting its run then starts every suite at that head. Any
-  later attempt of a run (the pre-merge re-run of all jobs) also runs every
-  suite at that head. Otherwise marking the pull request ready, opening it and
-  reopening it start no heavy suite. A pull request labelled `release-critical` (DEC-30) is not deferred: every run of it runs every suite. A release merge-back and a release-branch pull request are unaffected (DEC-14, DEC-32). The heavy-suite caps (FR16) keep their own rule, and hold a review-pass run like a first run.
+- **FR20 — CI runs on every push; review is the review-required gate.** A
+  push to a pull request into `main`, from any author (the shared agent login,
+  engineering owners and forks a maintainer admitted with `ci:run`, FR17,
+  alike), runs every suite its change reaches (FR13, DEC-6) in its first
+  attempt, whatever the review state. Opening, reopening and marking the pull
+  request ready do the same. The required contexts `test`, `build` and
+  `docsite-test` (FR7) report under their own names when their suites run, and
+  a failed suite fails them. Review decides no CI run: the review gate (FR15)
+  alone says whether a head has the reviews it needs to merge. The per-author
+  limits (FR16), room and admission (FR16) and the fork label (FR17) still
+  hold a run, under the waiting names of FR7. A release merge-back, a
+  release-branch pull request and a pull request whose `release-critical`
+  label counts (DEC-30) are never held by the per-author limits (FR16).
 
 - **FR21 — Main's full unit run is about hourly and always finishes.** The
   Main workflow runs its unit suites (every Vitest project of every package,
@@ -663,8 +656,7 @@ they are separately named.
   below), no full typecheck, no
   Build-package tests, no interaction proofs, no touched-components check,
   and no visual, accessibility or RTL suite unless a maintainer's label runs
-  one (FR12), and a push defers
-  nothing (FR20). The required `build`, `test` and `docsite-test` contexts
+  one (FR12). The required `build`, `test` and `docsite-test` contexts
   report success with the notice "Lab-only: Lab tests + Storybook build",
   never a skip. A Lab component's entry files are its routes in
   `internal/shadcn-registry/routes.lock.json` and a new
@@ -807,7 +799,7 @@ they are separately named.
   guard tests; the UI lane's copyright, package-exports, CLI API type,
   token-docs, Lab readiness and knowledge-schema checks; and the Storybook
   build job, whose export check covers every published entry, the two
-  packages' canary entries included. A push defers nothing, whoever the
+  packages' canary entries included, whoever the
   author is (FR20, DEC-33); merging still waits for the review gate
   (`architecture:knowledge-contracts` DEC-25). An outside contributor's pull
   request still needs `ci:run` (FR17).
@@ -903,7 +895,7 @@ The daily minimum-Node run and the daily platform-only run, which runs path-safe
 | FR18                 | `overlay-churn-settled` on one commit, five samples per run                                                                                                                                   | medians within 1% between a standard run and a `PERF_CPU_THROTTLE=4` run on the same runner (Chromium's CPU slowed four times)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | interaction-layout medians more than 1% apart fail                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | FR18                 | `perf-trend.test.mjs` same-CPU cases                                                                                                                                                          | a run on a second CPU model whose timing metrics are about 75% higher on the same commit; a timing regression on one CPU model; a count metric across CPU models; a first run, and a run with no CPU model, with no timing baseline                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | a slower CPU model reported as a regression, a same-CPU timing regression missed, a count metric compared on one CPU model only, or a timing metric with no baseline that passes silently fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | FR19                 | `ci-impact.test.mjs`, `pr-preview.test.mjs` and the maintenance template                                                                                                                      | CI change and non-CI change; standard, non-standard and expression runners; added, removed and changed jobs; trigger change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | a CI change reports no impact, a move onto a non-standard runner or a pool or time-to-green rise past its threshold goes unflagged, or the section names a price                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| FR20                 | `ci-heavy-deferral.test.mjs` over ci.yml, lint.yml and pr-comment.yml; `ci-review-pass.test.mjs`                                                                                              | a push from the shared agent login, from an engineering owner and from a fork with `ci:run`; marked ready; opened; reopened; the review and spec gates passing at a head, and again at a later head; the gates passing on a draft or on a fork head before `ci:run`, then the head marked ready or admitted; a maintainer-admitted fork head the review app approved while the review gate waits for an engineering owner; the pre-merge re-run; a `release-critical` pull request's first push; release branch; merge-back; spec-only change; Lab-only change; a release-check and an opt-in label run, where the decision skips; a failed-jobs re-run of a deferred push; a head marked `astryx/push-pending` (fresh, older than 30 minutes, not pending)                                                                                                           | a heavy job runs on a deferred push from any author, a required context passes or skips on one, marking ready, opening or reopening starts a heavy suite at a head whose gates have not passed, a draft or not-yet-admitted head whose gates passed gets no review-pass run once it can run CI, a head whose review and spec gates pass, the first or a later one, does not run every suite, unless a fresh `astryx/push-pending` mark is on it, the pre-merge re-run defers, a `release-critical` pull request defers, a spec-only or Lab-only change defers, the report hides the deferral, or a job below the decision skips because it skipped, or a freshly marked head whose review-pass run starts its heavy suites |
+| FR20                 | `ci-every-push.test.mjs` and `ci-heavy-deferral.test.mjs` over ci.yml and lint.yml; `ci-review-pass.test.mjs`                                                                                 | a push from the shared agent login, from an engineering owner and from a fork with `ci:run`; marked ready; opened; reopened; the review and spec gates passing at a head, and again at a later head; the gates passing on a draft or on a fork head before `ci:run`, then the head marked ready or admitted; a maintainer-admitted fork head the review app approved while the review gate waits for an engineering owner; the pre-merge re-run; a `release-critical` pull request's first push; release branch; merge-back; spec-only change; Lab-only change; a release-check and an opt-in label run, where the decision skips; a failed-jobs re-run of a deferred push; a head marked `astryx/push-pending` (fresh, older than 30 minutes, not pending)                                                                                                           | a heavy job runs on a deferred push from any author, a required context passes or skips on one, marking ready, opening or reopening starts a heavy suite at a head whose gates have not passed, a draft or not-yet-admitted head whose gates passed gets no review-pass run once it can run CI, a head whose review and spec gates pass, the first or a later one, does not run every suite, unless a fresh `astryx/push-pending` mark is on it, the pre-merge re-run defers, a `release-critical` pull request defers, a spec-only or Lab-only change defers, the report hides the deferral, or a job below the decision skips because it skipped, or a freshly marked head whose review-pass run starts its heavy suites |
 | FR20                 | `ci-review-pass.test.mjs` cases for the run the review-pass run starts again                                                                                                                  | an older and a newer run at one head; a newer run still in progress; a deferred run two hours old and one more than six hours old                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | starting an older run beside a newer one, starting a run while a newer one runs, or starting a run more than six hours old again, fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | FR21                 | `ci-heavy-lanes.test.mjs` dispatch cases, `main-unit-run.test.mjs` over deploy.yml, `release-check-receipt.test.mjs`                                                                          | push run; dispatched unit run; tip with the scheduler's or a person's release-check, or a person's maintenance capture; unit run cancelled, skipped or timed out; newer recheck or person's run of the tip; a person's validation of an older commit; cut commit with and without a passing unit run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | a push runs the unit suites, a push cancels a unit run, a release-check comes without a unit run of its commit, an incomplete run goes unreported or waits a window, or a cut publishes without a passing unit run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | FR21                 | `ci-heavy-lanes.test.mjs` issue-closing cases                                                                                                                                                 | a newest unit run that succeeded with the bot's issue open; a person's issue with the same title; no open issue; a newest run that did not complete; a failed lookup; a named run whose event commit differs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | the bot's issue stays open after a success, a person's issue closes, a call runs with no open issue, the issue closes on an incomplete run, a failed lookup fails the dispatcher, or the comment names the event commit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -934,7 +926,7 @@ The daily minimum-Node run and the daily platform-only run, which runs path-safe
 | FR31                 | a replay of the `vjeux` lane's spike set: each selective plan against its full run's failures. FR31 gap: the replay validation has no committed record yet                                    | every failure a full run caught in that set                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | a failure that a full run caught is outside the selective plan                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | FR32                 | workflow contract tests for the `release-specs (changed)` job                                                                                                                                 | an added, a changed, and an unchanged release spec; a changed module a release spec imports; a spec tagged `@pr-a11y release-only`; a changed component a spec visits by story id or sandbox path, and an unresolvable visit; a Lab-only pull request; merge-guard's required-when-triggered check with a missing, skipped, and stale-head result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | a changed release spec not run, a skipped or stale result that passes, or a timing miss retried automatically                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | FR33                 | `change-scope.test.mjs` React Native-only cases; `test-scope-action.test.mjs` React Native-only case                                                                                          | a change only to the two packages, their manifests and configuration included, with and without a Changeset; a Changeset alone; the packages beside Core, Lab, the lane's script, a workflow, the lockfile, the root manifest, root configuration, another package (one whose folder name begins with `react-native` included) and a spec record; a rename from Core into the packages; an incomplete and an empty list; the scope step on a React Native-only change and on a mixed one                                                                                                                                                                                                                                                                                                                                                                              | a mixed, renamed-in, incomplete or empty change, or a Changeset alone, takes the lane; a React Native-only change misses it or runs full CI; a path-scoped job applies on the lane, or the scope step stops reporting what the lane's change touches                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| FR33                 | the CI workflow contract for the React Native jobs, the deferral step and the `test` join                                                                                                     | a React Native-only change to JavaScript only, to iOS sources, to Android sources, to the shared native sources, to the shell generator, to the package's `package.json` and to its `react-native.config.js`; a mixed change with and without the packages; a lockfile change; a change to the lane's script; a merge-queue entry; a non-generated release-branch candidate and the generated version pull request; a push; an undecided scope; a failed runner decision; a failing job                                                                                                                                                                                                                                                                                                                                                                               | a job runs outside its paths or misses a change in them; the generated version pull request runs one; a React Native-only push defers; a failing job, one that applies and does not run, or a failed runner decision leaves `test` green; or a job that does not apply fails `test`                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| FR33                 | the CI workflow contract for the React Native jobs and the `test` join                                                                                                                        | a React Native-only change to JavaScript only, to iOS sources, to Android sources, to the shared native sources, to the shell generator, to the package's `package.json` and to its `react-native.config.js`; a mixed change with and without the packages; a lockfile change; a change to the lane's script; a merge-queue entry; a non-generated release-branch candidate and the generated version pull request; a push; an undecided scope; a failed runner decision; a failing job                                                                                                                                                                                                                                                                                                                                                                               | a job runs outside its paths or misses a change in them; the generated version pull request runs one; a React Native-only push defers; a failing job, one that applies and does not run, or a failed runner decision leaves `test` green; or a job that does not apply fails `test`                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## Decision log
 
@@ -1208,10 +1200,12 @@ when the pull request is marked ready.
 
 Amended 2026-12-16 (the owner: a red ✗ only for CI that actually failed): a
 deferred required context no longer fails. Its job reports under a waiting
-name, such as `test (waiting for review)` (FR7), so the required name has no
+name, such as `test (CI is full)` (FR7), so the required name has no
 result at that head. GitHub shows it expected, and merging stays blocked. No
 commit status carries the required name, so the ambiguity that rejected
 "pending" above does not arise.
+
+Superseded by DEC-34: every push runs the heavy suites (FR20).
 
 ### DEC-15 — Main's unit suites run about hourly, in full, to completion
 
@@ -1670,6 +1664,9 @@ review-pass run clears no gate. The maintainer's label stays the gate for an
 outside author, and the workflow cannot see a reader's repository access.
 **Decider:** `cixzhang`, `2026-11-19 19:49:29 PT`
 
+Superseded by DEC-34: every push runs the heavy suites, and review is only
+the review gate (FR20).
+
 ### DEC-33 — A React Native-only change runs the React Native jobs
 
 **Reference:** `spec:AST-030/DEC-33`
@@ -1699,13 +1696,10 @@ decision that fails cannot pass as a skip (FR7).
 A React Native-only push runs its jobs at once, for every author who may run
 CI (FR17), as a Lab-only push does (FR20). A React Native lab pull request
 from an author who is not an engineering owner waits for an engineering
-owner's approval (`architecture:knowledge-contracts` DEC-25). Under deferral,
-lint would be its only check until then, and its tests and compiles would
-wait. The lane runs them at once and accepts that the compiles, up to
-forty-five minutes each, also run on heads that never merge. Merging still
-waits for the review gate. This is the one lane whose deferral exception runs
-heavy work: DEC-32's rule that heavy suites run only at heads that can merge
-does not hold for it.
+owner's approval (`architecture:knowledge-contracts` DEC-25). The lane runs
+its tests and compiles at once, as every push does (FR20, DEC-34), and accepts
+that the compiles, up to forty-five minutes each, also run on heads that never
+merge. Merging still waits for the review gate.
 
 Each compile has forty-five minutes: it builds a whole app shell, with
 CocoaPods and Xcode for iOS and Gradle for Android, and keeps no cache between
@@ -1723,6 +1717,24 @@ them meets the failure.
 Rejected: full CI for every React Native change (it spends the web suites on
 packages that no web check reads); React Native jobs outside the required
 join (a failing React Native check would not block a merge).
+
+### DEC-34 — CI runs on every push; review is the review gate
+
+**Reference:** `spec:AST-030/DEC-34`
+**Decider:** `cixzhang`, `2026-12-17 20:38 PT`
+
+CI and review answer different questions. A run says whether the change
+works; the review gate (FR15) says whether the head has the reviews it needs.
+When the heavy suites waited for review, a reviewer judged a head without its
+test results, and an author learned of a failure only after approval. So every
+push runs every suite its change reaches (FR20), and review is decided only by
+the review gate. Capacity stays bounded by the per-author limits, room and
+admission (FR16) and the fork label (FR17), each under its waiting name (FR7).
+This costs heavy runs on heads that never merge, which DEC-32 avoided.
+
+Rejected: keeping the review wait for some authors, because a test result is
+then missing at review for those heads, and a reader cannot tell which rule
+held a run.
 
 ## Open questions
 
