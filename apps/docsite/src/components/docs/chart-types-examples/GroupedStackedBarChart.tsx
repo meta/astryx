@@ -54,7 +54,7 @@ export default function GroupedStackedBarChart() {
   return (
     <Chart
       title="Orders by channel and year"
-      subtitle="Left: 2025 · Right: 2026"
+      subtitle="Average orders per week · Left: 2025 · Right: 2026"
       data={data}
       xKey="product"
       height={220}
