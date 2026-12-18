@@ -6,6 +6,8 @@ import {
   ancestorsAbove,
   focusedOutsideFrames,
   framesHolding,
+} from '../utils/frameFocus';
+import {
   isFocusStrandedByHiding,
   strandsFocusOnRemoval,
 } from './drawerFrameFocus';

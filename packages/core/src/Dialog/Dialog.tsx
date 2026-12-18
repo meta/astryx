@@ -94,12 +94,18 @@ import {
   focusForLastInput,
   focusForLastInputTemporarily,
   isLayerFocusStranded,
+  ownsFocus,
   prepareFocusRepairOnRemoval,
   restoreLayerFocus,
   revealReturnTarget,
   trackLayerFocus,
   type LayerFocusRecord,
 } from '../utils/focusReturn';
+import {
+  ancestorsAbove,
+  focusedOutsideFrames,
+  framesHolding,
+} from '../utils/frameFocus';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
 import {isHTMLElement, isNode} from '../utils/nodeType';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
@@ -823,11 +829,26 @@ export function Dialog({
       // restore reaches only an opener that is still there, with a ring
       // whatever the last input was; the shared return then picks the opener
       // or its nearest stand-in, with the ring the last input calls for.
+      // A modal dialog makes only its own document inert. In a frame, a
+      // person can focus a control on a page that holds the frame, and the
+      // browser's close then moves focus to the opener in the frame. That
+      // control gets focus back after the close.
       const record = focusRecordRef.current;
       focusRecordRef.current = null;
-      const wasStranded = record != null && isLayerFocusStranded(record);
+      const frames = framesHolding(dialog.ownerDocument);
+      const focusedOutside = focusedOutsideFrames(
+        frames,
+        ancestorsAbove(dialog.ownerDocument, frames),
+      );
+      const wasStranded =
+        focusedOutside == null &&
+        record != null &&
+        isLayerFocusStranded(record);
       if (dialog.open) {
         dialog.close();
+      }
+      if (focusedOutside != null && !ownsFocus(focusedOutside)) {
+        focusedOutside.focus({preventScroll: true});
       }
       if (record != null) {
         restoreLayerFocus(record, {wasStranded});
