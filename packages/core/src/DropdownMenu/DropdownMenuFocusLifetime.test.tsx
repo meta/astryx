@@ -125,25 +125,45 @@ describe('DropdownMenu initial focus lifetime', () => {
         expect(cancelFrame).toHaveBeenCalledWith(id);
       }
     });
-
-    it(`preserves ${input} initial focus and return after the frame runs`, () => {
-      const {trigger} = renderMenu();
-      open(trigger, input);
-      deliverFrame();
-      expect(
-        input === 'pointer'
-          ? screen.getByRole('menu')
-          : screen.getByRole('menuitem', {
-              name: input === 'first' ? 'First action' : 'Last action',
-            }),
-      ).toHaveFocus();
-      fireEvent.keyDown(screen.getByRole('menu'), {key: 'Escape'});
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-      expect(trigger).toHaveFocus();
-      deliverFrame();
-      expect(trigger).toHaveFocus();
-    });
   }
+
+  it('resets last-row focus intent after an early close before assistive-technology reopening', () => {
+    const {trigger} = renderMenu();
+    const obsolete = open(trigger, 'last');
+    fireEvent.keyDown(screen.getByRole('menu'), {key: 'Escape'});
+    expect(trigger).toHaveFocus();
+    fireEvent.click(trigger, {detail: 0});
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    act(() => obsolete.forEach(([, callback]) => callback(16)));
+    expect(trigger).toHaveFocus();
+    deliverFrame();
+    expect(screen.getByRole('menuitem', {name: 'First action'})).toHaveFocus();
+  });
+
+  it('resets pointer focus intent after an early close before programmatic reopening', () => {
+    function ControlledMenu({reopen = false}: {reopen?: boolean}) {
+      const [isOpen, setIsOpen] = useState(false);
+      return (
+        <DropdownMenu
+          button={{label: 'Actions'}}
+          items={[{label: 'First action'}, {label: 'Last action'}]}
+          isMenuOpen={reopen || isOpen}
+          onOpenChange={setIsOpen}
+        />
+      );
+    }
+    const {rerender} = render(<ControlledMenu />);
+    const trigger = screen.getByRole('button', {name: 'Actions'});
+    const obsolete = open(trigger, 'pointer');
+    fireEvent.keyDown(screen.getByRole('menu'), {key: 'Escape'});
+    expect(trigger).toHaveFocus();
+    rerender(<ControlledMenu reopen />);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    act(() => obsolete.forEach(([, callback]) => callback(16)));
+    expect(trigger).toHaveFocus();
+    deliverFrame();
+    expect(screen.getByRole('menuitem', {name: 'First action'})).toHaveFocus();
+  });
 
   it('rejects an old callback after close and reopen without consuming the new last-row focus', () => {
     const {trigger, onOpenChange} = renderMenu();

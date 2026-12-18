@@ -1129,7 +1129,6 @@ function DropdownMenuPopover({
   const shouldFocusOnOpenRef = useRef(false);
   const focusFrameRef = useRef<number | null>(null);
   const focusCycleRef = useRef(0);
-  const isLayerOpenRef = useRef(false);
   const cancelInitialFocus = useCallback(() => {
     focusCycleRef.current += 1;
     if (focusFrameRef.current != null) {
@@ -1145,9 +1144,10 @@ function DropdownMenuPopover({
   // keyboard (the modality tracker decides; the suppressed style hides the
   // pointer case, which Safari would otherwise paint after a touch pick).
   const handleLayerHide = useCallback(() => {
-    isLayerOpenRef.current = false;
     shouldFocusOnOpenRef.current = false;
     cancelInitialFocus();
+    openModalityRef.current = 'keyboard';
+    focusLastOnOpenRef.current = false;
     touchOpenRef.current = null;
     releaseEntranceRef.current?.();
     releaseEntranceRef.current = null;
@@ -1221,7 +1221,6 @@ function DropdownMenuPopover({
 
   const handleLayerShow = useCallback(() => {
     cancelInitialFocus();
-    isLayerOpenRef.current = true;
     acceptedOpenRef.current = true;
     takePressRef.current();
     holdOpeningPressRef.current();
@@ -1408,7 +1407,6 @@ function DropdownMenuPopover({
       const list = listRef.current;
       if (
         cycle !== focusCycleRef.current ||
-        !isLayerOpenRef.current ||
         list == null ||
         !list.isConnected
       ) {
