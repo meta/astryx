@@ -2,9 +2,10 @@
 
 // The package as an Astryx CLI integration (`astryx.integration.mjs` beside package.json is how `@astryxdesign/cli`
 // finds one: a project that declares this package as a dependency loads it, config entry or not). It contributes what
-// the integration contract carries — a docs topic (`astryx docs react-native`), the agent-docs lines, the command its
-// users type, and a discover source — and no code: the React Native commands are this package's own bin,
-// `astryx-react-native` (platform/cli/index.js). The contract's keys: `components`, `templates`, `codemods`, `docs`,
+// the integration contract carries — a docs topic (`astryx docs react-native`), the component docs (`astryx component
+// <Name>`: each component's `<Name>.doc.mjs` beside its source), the agent-docs lines, the command its users type, and
+// a discover source — and no code: the React Native commands are this package's own bin, `astryx-react-native`
+// (platform/cli/index.js). The contract's keys: `components`, `templates`, `codemods`, `docs`,
 // `themes`, `experimental`, `agentDocs`, `issuesUrl`, `docsiteUrl`, `cliCommand`, `providerId`, `base`; named exports
 // `debug`, `gapReport`, `discover`. The package is a base (`base`): an app that installs it and no Core reads it as its
 // base. It declares no adapters, so it serves content only (astryx.integration.test.mjs).
@@ -22,6 +23,8 @@ export default {
   base: {},
   /** Reference topics `astryx docs` serves beside the built-in ones: `platform/docs/cli/react-native.doc.mjs`. */
   docs: './platform/docs/cli',
+  /** Component docs `astryx component <Name>` serves: `src/<Folder>/<Name>.doc.mjs`, each beside its `<Name>.tsx`. */
+  components: './src',
   /** What the CLI appends to the agent block it manages in a project that installs this package. */
   agentDocs: {
     append: [

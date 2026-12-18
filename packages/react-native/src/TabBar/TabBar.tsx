@@ -1053,8 +1053,14 @@ export interface ChromeRoute {
   readonly key: string;
   readonly name: string;
   readonly params?: object | undefined;
+  /** Its nested navigator's state. A partial state (a deep link's, before the navigator mounts) leaves its routes' keys out. */
   readonly state?:
-    | {readonly index?: number; readonly routes: readonly ChromeRoute[]}
+    | {
+        readonly index?: number;
+        readonly routes: readonly (Omit<ChromeRoute, 'key'> & {
+          readonly key?: string;
+        })[];
+      }
     | undefined;
 }
 
@@ -1195,7 +1201,9 @@ export function focusedLeafKey(state: {
   readonly index?: number;
   readonly routes: readonly ChromeRoute[];
 }): string | undefined {
-  let route = state.routes[state.index ?? 0];
+  let route:
+    {readonly key?: string; readonly state?: ChromeRoute['state']} | undefined =
+    state.routes[state.index ?? 0];
   while (route?.state !== undefined && route.state.routes.length > 0) {
     route =
       route.state.routes[route.state.index ?? route.state.routes.length - 1];

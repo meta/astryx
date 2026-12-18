@@ -349,7 +349,9 @@ export const examples = defineExamples<ChatMessageListProps>({
         '      description="Ask anything to start."',
         '    />',
         '  }',
-        '/>',
+        '>',
+        '  {null}',
+        '</ChatMessageList>',
       ].join('\n'),
       render: props => (
         <Frame>
