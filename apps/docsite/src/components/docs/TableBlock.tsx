@@ -14,7 +14,7 @@ import {Card} from '@astryxdesign/core/Card';
 import {HStack} from '@astryxdesign/core/Layout';
 import {Icon, getIconRegistry} from '@astryxdesign/core/Icon';
 import type {IconName} from '@astryxdesign/core/Icon';
-import {renderInlineMarkdown} from './inlineMarkdown';
+import {renderInlineMarkdown, renderRichInlineMarkdown} from './inlineMarkdown';
 import {findTableModes} from './tableModes';
 import {tableModePlugin} from './tableModePlugin';
 
@@ -32,7 +32,7 @@ function isIconName(value: string): value is IconName {
   return semanticIconNames.has(value as IconName);
 }
 
-function renderCellContent(value: string, header: string) {
+function renderCellContent(value: string, header: string, rich?: boolean) {
   if (header === 'Name' && isIconName(value)) {
     return (
       <HStack gap={2} align="center" xstyle={styles.iconNameCell}>
@@ -44,15 +44,21 @@ function renderCellContent(value: string, header: string) {
     );
   }
 
-  return <Text>{renderInlineMarkdown(value)}</Text>;
+  return (
+    <Text>
+      {(rich ? renderRichInlineMarkdown : renderInlineMarkdown)(value)}
+    </Text>
+  );
 }
 
 export function TableBlock({
   headers,
   rows,
+  rich,
 }: {
   headers: string[];
   rows: string[][];
+  rich?: boolean;
 }) {
   const data = rows.map((row, i) => {
     const obj: Record<string, unknown> = {_idx: i};
@@ -72,7 +78,7 @@ export function TableBlock({
     // on mobile instead. The `Name` column is a fixed reference column.
     width: h === 'Name' ? pixel(220) : proportional(1),
     renderCell: (item: Record<string, unknown>) =>
-      renderCellContent((item[h] as string) ?? '', h),
+      renderCellContent((item[h] as string) ?? '', h, rich),
   }));
 
   const modes = findTableModes(headers, rows);

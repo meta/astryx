@@ -14,7 +14,10 @@
 import {Fragment, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Code} from '@astryxdesign/core/CodeBlock';
+import {Markdown} from '@astryxdesign/core/Markdown';
 import {InlineCode} from '../InlineCode';
+import {MARKDOWN_COMPONENTS} from '../MarkdownText';
+import {docsSwatchPlugins} from './docsSwatchPlugins';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {InlineSwatch} from './InlineSwatch';
 import {proseLinkStyles} from '../proseLink';
@@ -68,6 +71,20 @@ function renderLink(token: LinkToken, swatchXstyle?: StyleXStyles): ReactNode {
       )}
     </a>
   );
+}
+
+export function renderRichInlineMarkdown(text: string) {
+  return text.split('\n').map((line, index) => (
+    <Fragment key={index}>
+      {index > 0 ? <br /> : null}
+      <Markdown
+        display="inline"
+        components={MARKDOWN_COMPONENTS}
+        inlinePlugins={docsSwatchPlugins}>
+        {line}
+      </Markdown>
+    </Fragment>
+  ));
 }
 
 // Render a small inline markdown subset for authored docs: code spans, links,

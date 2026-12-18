@@ -1,0 +1,40 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+'use client';
+
+import {Chart, ChartAxis, ChartGrid, area} from '@astryxdesign/charts';
+
+const data = [
+  {week: 'Jun 1', online: 42, store: 25},
+  {week: 'Jun 8', online: 51, store: 29},
+  {week: 'Jun 15', online: 47, store: 36},
+  {week: 'Jun 22', online: 61, store: 37},
+  {week: 'Jun 29', online: 72, store: 42},
+];
+
+export default function StackedAreaChart() {
+  const series = [
+    area('online', {label: 'Online', stack: 'orders'}),
+    area('store', {label: 'In-store', stack: 'orders'}),
+  ];
+  return (
+    <Chart
+      title="Total order volume by channel"
+      subtitle="Orders per week"
+      data={data}
+      xKey="week"
+      height={220}
+      yDomain={[0, 130]}
+      grid={<ChartGrid horizontal />}
+      axes={
+        <>
+          <ChartAxis position="left" />
+          <ChartAxis position="bottom" />
+        </>
+      }
+      legend
+      tooltip
+      series={series}
+    />
+  );
+}

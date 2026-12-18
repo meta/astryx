@@ -11,8 +11,7 @@ export const docs = {
   type: 'namespace',
   name: 'visualization',
   title: 'Data visualization',
-  summary:
-    'Build theme-aware charts across SVG, Canvas, and configuration-driven renderers, like Recharts, D3, and Vega-Lite.',
+  summary: 'Decide whether you need a chart and learn about its parts.',
   keywords: [
     'charts',
     'charting',
@@ -23,8 +22,9 @@ export const docs = {
     'D3',
     'Vega-Lite',
     'Vega',
+    'chart parts',
   ],
   slots: {
-    guides: {title: 'Guides', accepts: {kinds: ['generic']}},
+    guides: {title: 'Guides', accepts: {kinds: ['generic', 'namespace']}},
   },
 };
