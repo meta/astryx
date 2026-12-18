@@ -33,6 +33,7 @@ const SKIP_DIRS = new Set(['node_modules', '__tests__']);
  * @property {string} component - the component whose doc declares it
  * @property {string[]} props - visual props the target reflects (`variant:value` keys)
  * @property {string[]} states - runtime states the target reflects (bare-name keys)
+ * @property {'primary-hover'} [hover] - guard hover with `@media (hover: hover)`
  */
 
 /**
@@ -102,9 +103,10 @@ async function scanThemingTargets(coreSrc) {
  * Every theming target the docs declare, sorted by key then component, as
  * {@link collectThemingTargets} describes.
  * @param {import('./core-component-docs.mjs').CoreComponentDoc[]} docs
+ * @param {{includeHoverPolicy?: boolean}} [options]
  * @returns {ThemingTarget[]}
  */
-export function targetsFromDocs(docs) {
+export function targetsFromDocs(docs, {includeHoverPolicy = false} = {}) {
   /** @type {Array<ThemingTarget & {parent: string|null}>} */
   const targets = [];
 
@@ -129,6 +131,9 @@ export function targetsFromDocs(docs) {
           typeof doc?.subComponentOf === 'string' ? doc.subComponentOf : null,
         props: stringList(target.visualProps),
         states: stringList(target.states),
+        ...(includeHoverPolicy && target.hover === 'primary-hover'
+          ? {hover: target.hover}
+          : {}),
       });
     }
   }

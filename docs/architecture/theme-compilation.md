@@ -16,6 +16,8 @@ applies_to:
     packages/core/src/theme/statusRoleDefaults.ts,
     packages/core/src/theme/themeAdaptations.ts,
     packages/core/src/theme/derivedVarRegistry.ts,
+    packages/core/src/theme/componentTargetHover.generated.ts,
+    scripts/generate-component-target-hover.mjs,
     packages/core/src/theme/Theme.tsx,
     packages/core/src/privateAttributes/scheme.ts,
     packages/core/src/privateAttributes/mediaDarkPage.ts,
@@ -439,6 +441,12 @@ This record does not own:
   it hands the loading theme a core whose `defineTheme` is wrapped to record each
   raw input against the theme it returned, and reports loader paths it could not
   cover so erased intent never passes as clean.
+- `theming.targets[].hover` in the canonical component docs owns the hover
+  policy. The shared compiler wraps `:hover` rules for `primary-hover` targets
+  in `@media (hover: hover)`. It does not add that query for targets without the
+  policy. The generator projects the registered keys into a static set and
+  the repository check rejects drift. Neither runtime mounting nor CLI CSS
+  generation reads component docs to apply the policy.
 - Future platform compilers consume the same `DefinedTheme` behind this boundary.
 
 ## Deciding specs

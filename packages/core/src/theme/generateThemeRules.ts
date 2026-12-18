@@ -75,7 +75,7 @@ import {withoutUnsetComponents} from './mergeComponents';
 import {PRESS_BELIEVED_SELECTOR} from '../privateAttributes/press';
 import {ROOT_SCHEME_UNNAMED, rootSchemeIs} from '../privateAttributes/scheme';
 import {mediaDarkPageIs} from '../privateAttributes/mediaDarkPage';
-import {componentTargetMetadata} from './componentTargetMetadata';
+import {primaryHoverTargets} from './componentTargetHover.generated';
 import {darkPageSides} from './invertedSurfaceSide';
 
 /**
@@ -1341,7 +1341,7 @@ function generateComponentRules(
   }: ComponentRuleOptions = {},
 ): void {
   for (const [component, rules] of Object.entries(components)) {
-    const hover = componentTargetMetadata.get(component)?.hover;
+    const primaryHoverOnly = primaryHoverTargets.has(component);
     for (const [key, styles] of Object.entries(rules)) {
       /**
        * Emit a style block on a selector: its declarations, then its
@@ -1454,7 +1454,7 @@ function generateComponentRules(
             );
             for (const rule of pseudoRules(selector, pseudo, declarations)) {
               const guardedRule =
-                hover === 'primary-hover' && HOVER_PSEUDO.test(pseudo)
+                primaryHoverOnly && HOVER_PSEUDO.test(pseudo)
                   ? `  @media (hover: hover) {\n${rule}\n  }`
                   : rule;
               parts.push(wrap(guardedRule));

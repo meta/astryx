@@ -1232,6 +1232,7 @@ export interface ThemingTarget {
   className: string;
   visualProps?: string[];
   states?: string[];
+  hover?: 'primary-hover';
 }
 
 export interface ComponentVar {
