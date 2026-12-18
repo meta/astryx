@@ -247,7 +247,7 @@ export function GridScreen({
               icon="photo"
               label={STRINGS.librarySource}
               accessibilityHint={STRINGS.librarySourceHint}
-              onClick={trigger.onClick}
+              {...trigger}
             />
           )}
         />
@@ -355,7 +355,7 @@ export function GridScreen({
                     <IconButton
                       icon="grid"
                       label={STRINGS.thumbSize}
-                      onClick={trigger.onClick}
+                      {...trigger}
                     />
                   )}
                 />,

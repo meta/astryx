@@ -57,7 +57,7 @@ import {SPRING_REST_UNITLESS} from '../theme/springs';
 import {useSpring} from '../theme/useSpring';
 import {useAstryx} from '../theme/useAstryx';
 import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
-import {toastStore} from './internal/region';
+import {ToastBody, toastStore} from './internal/region';
 import {toastCanHandle, toastLeaves, toastOwns} from './internal/swipe';
 import {TOAST_CONTRACT, type ToastCoreProps} from './Toast.contract';
 import {TOAST_SWIPE, useToastStyles} from './Toast.styles';
@@ -597,7 +597,7 @@ export function Toast({
               style={styles.card.drag}
               {...(id !== undefined ? {testID: `${id}-drag`} : null)}>
               <MediaTheme mode={side}>
-                <View style={styles.card.body}>
+                <ToastBody>
                   {words !== undefined ? (
                     <View
                       accessible
@@ -617,7 +617,7 @@ export function Toast({
                       {body}
                     </>
                   )}
-                </View>
+                </ToastBody>
                 <View style={styles.card.end}>
                   {endContent}
                   <IconButton
@@ -633,7 +633,7 @@ export function Toast({
             </NativeDrag>
           ) : (
             <MediaTheme mode={side}>
-              <View style={styles.card.body}>
+              <ToastBody>
                 {words !== undefined ? (
                   <View
                     accessible
@@ -651,7 +651,7 @@ export function Toast({
                     {body}
                   </>
                 )}
-              </View>
+              </ToastBody>
               <View style={styles.card.end}>
                 {endContent}
                 <IconButton
