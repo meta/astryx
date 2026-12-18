@@ -347,7 +347,7 @@ function isProductFile(file) {
 // style violations).
 function isIgnoredFile(file) {
   return (
-    /\.test[.-]/.test(file) ||
+    /\.test[.-][^/]*$/.test(file) ||
     /[.-]testing\.[cm]?[jt]sx?$/.test(file) ||
     /\.(?:spec|fixture|bench)\.[cm]?[jt]sx?$/.test(file) ||
     /(^|\/)(?:__fixtures__|__mocks__)\//.test(file) ||

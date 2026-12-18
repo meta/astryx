@@ -647,7 +647,7 @@ jobs:
             // snapshots, stories and examples, by the names below.
             const isCoreRuntime = (p) =>
               /^packages\/core\/src\/.+\.tsx?$/.test(p) &&
-              !/\.test[.-]/.test(p) &&
+              !/\.test[.-][^/]*$/.test(p) &&
               !/[.-]testing\.tsx?$/.test(p) &&
               !/\.(?:spec|fixture|bench|stories|examples?)\.tsx?$/.test(p) &&
               !/(?:^|\/)(?:__tests__|__fixtures__|__mocks__|__snapshots__|examples?)\//.test(p);

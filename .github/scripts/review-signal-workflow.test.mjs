@@ -1560,4 +1560,17 @@ describe('review-signal: tests, fixtures, stories and examples in Core are not a
     });
     expect(descriptions(mutations).at(-1)).toMatch(/core (?:visual )?change/);
   });
+
+  it('still gates a Core runtime file in a folder whose name has .test-', async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'designer', type: 'User'},
+      changedFiles: 2,
+      files: [
+        theme,
+        {filename: 'packages/core/src/Foo.test-utils/Bar.tsx', status: 'added'},
+      ],
+    });
+    expect(descriptions(mutations).at(-1)).toMatch(/core (?:visual )?change/);
+  });
 });
