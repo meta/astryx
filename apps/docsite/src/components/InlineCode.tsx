@@ -27,7 +27,7 @@ export function InlineCode({
   breaksBetweenPieces = false,
 }: {
   children: string;
-  /** Lets the chip break only at a space and after a hyphen. */
+  /** Lets the chip break only between words (codeBreaks.ts). */
   breaksBetweenPieces?: boolean;
 }) {
   const href = linkifyCode(children);

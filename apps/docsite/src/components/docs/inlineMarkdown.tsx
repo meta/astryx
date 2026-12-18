@@ -112,8 +112,8 @@ export function renderInlineMarkdown(
   return renderInline(text, swatchXstyle, false);
 }
 
-// The same subset for a doc table cell, where code breaks only at a space
-// and after a hyphen.
+// The same subset for a doc table cell, where code breaks only between
+// words (codeBreaks.ts).
 export function renderTableCellMarkdown(
   text: string,
   swatchXstyle?: StyleXStyles,

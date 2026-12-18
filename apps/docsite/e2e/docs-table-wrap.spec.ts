@@ -17,7 +17,12 @@ import {expect, test, type Page} from '@playwright/test';
 
 /** Pages whose doc tables fit a desktop frame. */
 const FITTING_PAGES = ['/docs/visualization', '/docs/styling-libraries'];
-const PAGES = [...FITTING_PAGES, '/docs/theme', '/docs/authoring'];
+const PAGES = [
+  ...FITTING_PAGES,
+  '/docs/theme',
+  '/docs/authoring',
+  '/docs/global',
+];
 
 /**
  * Every line break inside a word in a doc table body cell, as the nearby
@@ -67,19 +72,19 @@ function midWordBreaks(page: Page) {
         const code =
           codes[i] != null && codes[i] === codes[i - 1] ? codes[i] : null;
         // Code that a doc table renders in pieces breaks only after a
-        // hyphen, a slash, or a dot that ends a word: not after the hyphen of
-        // a "-D" flag, and not after the dot of "0.5". Other code may break
-        // after any hyphen.
+        // hyphen, a slash, or a dot that ends a word, one that follows a
+        // letter, a digit, "_" or a closing bracket (for a slash, also ">"):
+        // not after the hyphen of "-D" or "(-50%", and not after the dot of
+        // "0.5" or "~/.config". Other code may break after any hyphen.
         const isPieced = code?.querySelector('span') != null;
         const beforeLeft = text[i - 2] ?? ' ';
+        const afterWord = /[\p{L}\p{N}_)\]}]/u.test(beforeLeft);
         const endsWord = isPieced
-          ? (left === '-' && /[^\s-]/.test(beforeLeft) && right !== '-') ||
+          ? (left === '-' && afterWord && right !== '-') ||
+            (left === '.' && afterWord && /[A-Za-z]/.test(right)) ||
             (left === '/' &&
-              /[^\s/]/.test(beforeLeft) &&
-              /[^\s/]/.test(right)) ||
-            (left === '.' &&
-              /[^\s.]/.test(beforeLeft) &&
-              /[A-Za-z/]/.test(right))
+              /[\p{L}\p{N}_)\]}>]/u.test(beforeLeft) &&
+              /[^\s/]/.test(right))
           : left === '-';
         const splitsWord = code
           ? !/\s/.test(left + right) && !endsWord

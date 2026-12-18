@@ -56,6 +56,17 @@ describe('breakPieces', () => {
     expect(breakPieces('opacity 0.5')).toEqual(['opacity', ' ', '0.5']);
     expect(breakPieces('a / b')).toEqual(['a', ' ', '/', ' ', 'b']);
     expect(breakPieces('/docs')).toEqual(['/docs']);
+    expect(breakPieces('href="/docs/theme"')).toEqual([
+      'href="/docs/',
+      'theme"',
+    ]);
+    expect(breakPieces('~/.config/astryx')).toEqual(['~/.config/', 'astryx']);
+    expect(breakPieces("'./team-skills'")).toEqual(["'./team-", "skills'"]);
+    expect(breakPieces('<cache>/releases/<version>')).toEqual([
+      '<cache>/',
+      'releases/',
+      '<version>',
+    ]);
     expect(breakPieces('astryx.config.{ts,mjs}')).toEqual([
       'astryx.',
       'config.{ts,mjs}',
@@ -77,6 +88,10 @@ describe('breakPieces', () => {
       'x',
     ]);
     expect(breakPieces('--strict --next')).toEqual(['--strict', ' ', '--next']);
+    expect(breakPieces('translate(-50%)')).toEqual(['translate(-50%)']);
+    expect(breakPieces("['-D', '--x']")).toEqual(["['-D',", ' ', "'--x']"]);
+    expect(breakPieces('margin=-1')).toEqual(['margin=-1']);
+    expect(breakPieces('--gap=-4px')).toEqual(['--gap=-4px']);
   });
 
   it('returns each space as a piece of its own', () => {
