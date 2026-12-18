@@ -27,10 +27,8 @@ import {
   sizeVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
-export const fieldFocusPaint = stylex.defineConsts({
-  forcedBorder: 'Highlight',
-  shadowGeometry: 'inset 0px 0px 0px 2px',
-});
+import {fieldFocusPaint} from '../utils/focusOutline.stylex';
+
 const FOCUSED_SHADOW = `${fieldFocusPaint.shadowGeometry} ${colorVars['--color-accent-muted']}`;
 
 /**

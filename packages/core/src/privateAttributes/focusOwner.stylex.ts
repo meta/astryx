@@ -10,8 +10,8 @@
  */
 
 import * as stylex from '@stylexjs/stylex';
-import {fieldFocusPaint} from '../Field/inputStyles.stylex';
 import {colorVars, focusVars} from '../theme/tokens.stylex';
+import {fieldFocusPaint} from '../utils/focusOutline.stylex';
 
 /** Spread on the wrapper's primary control: the control the ring is for. */
 export const focusOwnerProps = {'data-astryx-focus-owner': ''} as const;
