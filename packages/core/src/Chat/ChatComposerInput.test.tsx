@@ -2988,4 +2988,32 @@ describe('ChatComposerInput external DOM mutations without input event', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith('');
   });
+
+  it('releases the content observer while disabled and resubscribes when enabled', () => {
+    const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+    const view = (isDisabled: boolean) => (
+      <ChatComposerInput
+        isDisabled={isDisabled}
+        value="Draft"
+        onChange={() => {}}
+      />
+    );
+    try {
+      const {rerender, unmount} = render(view(false));
+      expect(observe).toHaveBeenCalledTimes(1);
+
+      rerender(view(true));
+      expect(disconnect).toHaveBeenCalledTimes(1);
+
+      rerender(view(false));
+      expect(observe).toHaveBeenCalledTimes(2);
+
+      unmount();
+      expect(disconnect).toHaveBeenCalledTimes(2);
+    } finally {
+      disconnect.mockRestore();
+      observe.mockRestore();
+    }
+  });
 });

@@ -41,6 +41,7 @@ import {
 } from 'react';
 import {createPortal} from 'react-dom';
 import {useCommittedRefInto} from '../hooks/useCommittedRef';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
 import type {SearchableItem, SearchSource} from '../Typeahead/types';
 import * as stylex from '@stylexjs/stylex';
@@ -617,17 +618,32 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         }
       }
 
-      const unsubscribe = observeContent(editable, () => {
-        if (draftKey(editable) !== lastDraftRef.current) {
-          emitChangeRef.current();
-        }
-      });
       return () => {
-        unsubscribe();
         editableRef.current = null;
       };
     },
     [controlledValue],
+  );
+
+  // The content observer is its own ref callback, keyed on `isDisabled`: a
+  // disabled toggle releases the subscription without re-running the
+  // controlled-value sync in `editableCallbackRef` above.
+  const contentObserverRef = useCallback(
+    (editable: HTMLDivElement | null) => {
+      if (editable == null || isDisabled) {
+        return;
+      }
+      return observeContent(editable, () => {
+        if (draftKey(editable) !== lastDraftRef.current) {
+          emitChangeRef.current();
+        }
+      });
+    },
+    [isDisabled],
+  );
+  const mergedEditableRef = useMergedRefs(
+    editableCallbackRef,
+    contentObserverRef,
   );
 
   const cleanupPortalsRef = useRef<(() => void) | null>(null);
@@ -1000,7 +1016,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         </div>
       )}
       <div
-        ref={editableCallbackRef}
+        ref={mergedEditableRef}
         aria-label={label}
         aria-describedby={rest['aria-describedby']}
         // Explicit in both states: losing editability must not lose focus.
