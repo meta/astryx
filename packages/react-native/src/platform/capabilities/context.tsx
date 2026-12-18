@@ -19,9 +19,6 @@
  * Nestable: a nested provider inherits every prop it does not set, so a screen can turn haptics off or switch the icon
  * source for its subtree. Without a provider: platform on, haptics on, theme icons, opaque surfaces, each control's own
  * presentation default.
- *
- * `capabilities` (the engine set of the first build) is accepted for one build: `null` means `isPlatformEnabled={false}`;
- * an object is ignored with one development warning (the library calls the platform's objects itself now).
  */
 import React from 'react';
 import {

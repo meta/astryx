@@ -201,10 +201,6 @@ const ENTRIES: Record<string, Drive> = {
       extra as never,
     );
   },
-  mockPlatform: extra => {
-    // The double reports the key, then stops on it: it has no module of that name to fake.
-    expect(() => mockPlatform(extra as never)).toThrow();
-  },
   useAudioPlayer: extra =>
     hook(function useProbe() {
       useAudioPlayer(SOURCE, extra as never);
@@ -348,6 +344,17 @@ test('TokenGroup keeps its inspector name over an untyped inspectName', () => {
     'TokenGroup',
   );
   act(() => tree!.unmount());
+});
+
+test('a session handle is a session: {sessionId} reports nothing on either web view', () => {
+  ENTRIES['WebView session']!({sessionId: 's1'});
+  ENTRIES['NativeWebView session']!({sessionId: 's1'});
+  expect(error).not.toHaveBeenCalled();
+});
+
+test('mockPlatform throws on a key it has no module for, and says nothing is ignored', () => {
+  expect(() => mockPlatform({notAProp: {}} as never)).toThrow();
+  expect(error).not.toHaveBeenCalled();
 });
 
 test('a ContextMenu child keeps the screen-reader action, and an entry child reports nothing for it', () => {

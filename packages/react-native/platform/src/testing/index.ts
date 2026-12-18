@@ -103,11 +103,7 @@ import {
   tokenReachWarningsForTesting,
 } from '../theme/tokenReach';
 import type {TokenReachWarning} from '../theme/tokenReach';
-import {
-  recordedWarningsForTesting,
-  reportUnknownProps,
-  resetWarningsForTesting,
-} from '../warnings';
+import {recordedWarningsForTesting, resetWarningsForTesting} from '../warnings';
 import type {RecordedWarning} from '../warnings';
 import type {Spec as ActionSheetSpec} from '../specs/NativeAstryxActionSheet';
 import type {Spec as ClipboardSpec} from '../specs/NativeAstryxClipboard';
@@ -3445,7 +3441,6 @@ export type {RecordedWarning, TokenReachWarning};
 
 /** Scripts the native side for a test (see the file comment); call `restore()` in `afterEach`. */
 export function mockPlatform(mocks: PlatformMocks): PlatformMock {
-  reportUnknownProps('mockPlatform', mocks);
   // The `'current'` fakes are a binary of this package (revision epoch 1: every module at version 1, every named feature)
   // even where no platform info fake is installed to say so. An `'old'` module or a module shape of the test's own (its
   // own `version`) is an earlier binary (epoch 0: its numbers count by the epoch-0 rule).
