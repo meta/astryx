@@ -108,7 +108,7 @@ function bodyFrame(tree: ReactTestRenderer): {x: number; right: number} {
 }
 
 describe('Toast at large text sizes', () => {
-  it('at the largest text size the card body stays inside the screen and inside the card', () => {
+  it('at the largest text size the card body stays within the screen width and inside the card', () => {
     const tree = mount(LARGEST);
     const frame = regionFrame(region(tree));
     const inner = frame.width - 2 * cardPadding(tree);
@@ -142,7 +142,7 @@ describe('Toast at large text sizes', () => {
     );
   });
 
-  it('on the native drag view too, the body stays inside the screen at the largest text size', () => {
+  it('on the native drag view too, the body stays within the screen width at the largest text size', () => {
     createRecordingGestures();
     const tree = mount(LARGEST);
     expect(queryByTestID(tree.root, 't-drag')).not.toBeNull();
