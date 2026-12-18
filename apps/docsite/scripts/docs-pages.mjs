@@ -316,7 +316,6 @@ export const VISUALIZATION_LABEL_TARGETS = new Map(
   Object.entries({
     'Stacked bar chart': {heading: 'Stacked bar chart'},
     'Grouped bar chart': {heading: 'Grouped bar chart'},
-    'Diverging bar chart': {heading: 'Diverging bar chart'},
     'Stacked area chart': {
       example: 'Total order volume by channel',
       anchor: 'example-stacked-area-chart',

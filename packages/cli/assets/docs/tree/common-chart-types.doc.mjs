@@ -58,21 +58,6 @@ export const docs = {
         {
           type: 'heading',
           level: 3,
-          text: 'Diverging bar chart',
-        },
-        {
-          type: 'prose',
-          text: 'Use diverging bars for positive and negative values. All bars start at zero, and their direction shows the sign without relying on color.',
-        },
-        {
-          type: 'code',
-          lang: 'tsx',
-          label: 'Monthly profit and loss',
-          code: "'use client';\n\nimport {\n  Chart,\n  ChartAxis,\n  ChartGrid,\n  bar,\n  currency,\n  useChartColors,\n} from '@astryxdesign/charts';\n\nconst data = [\n  {month: 'Jan', profit: -12_000},\n  {month: 'Feb', profit: 8_000},\n  {month: 'Mar', profit: -4_000},\n  {month: 'Apr', profit: 16_000},\n  {month: 'May', profit: 12_000},\n];\n\nconst formatDollars = currency();\n\nexport default function DivergingBarChart() {\n  const {positive, negative} = useChartColors().semantic;\n  const series = [\n    bar('profit', {\n      label: 'Profit or loss',\n      color: datum => (Number(datum.profit) < 0 ? negative : positive),\n      formatValue: formatDollars,\n    }),\n  ];\n  return (\n    <Chart\n      title=\"Monthly profit and loss\"\n      subtitle=\"Illustrative data · US dollars\"\n      data={data}\n      xKey=\"month\"\n      height={220}\n      yDomain={[-20_000, 20_000]}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"left\" formatTick={formatDollars} />\n          <ChartAxis position=\"bottom\" />\n        </>\n      }\n      legend={{\n        items: [\n          {label: 'Profit', color: positive, type: 'bar'},\n          {label: 'Loss', color: negative, type: 'bar'},\n        ],\n      }}\n      tooltip\n      series={series}\n    />\n  );\n}",
-        },
-        {
-          type: 'heading',
-          level: 3,
           text: 'Stacked bar chart',
         },
         {

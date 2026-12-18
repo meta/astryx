@@ -13,6 +13,7 @@ import {linkifyCode} from '../components/codeLinkifiers';
 import {buildOutline} from '../components/docs/docOutline';
 import {chartTypeExamples} from '../components/docs/chart-types-examples/examples';
 import {docsSidebarGroups} from '../components/docsSidebarData';
+import {docs as divergingColors} from '../../../../packages/cli/assets/docs/tree/chart-diverging-colors.doc.mjs';
 
 /**
  * Every topic page the site had before the CLI's docs were split into
@@ -477,6 +478,50 @@ describe('route resolution', () => {
     expect(hrefs).toContain(
       '/docs/visualization-layout-and-interactions?tab=guidelines#layout-responsiveness-related-charts',
     );
+  });
+
+  it('sends one series above and below zero to one-color bars, and keeps no removed diverging example or red-and-green bar advice', () => {
+    const rows =
+      pageBySlug
+        .get('visualization')
+        ?.sections.find(
+          section => section.id === 'match-the-data-to-a-chart-type',
+        )
+        ?.content.flatMap(block =>
+          block.type === 'table' ? (block.rows ?? []) : [],
+        ) ?? [];
+    expect(rows).toContainEqual([
+      'One series with values above and below zero',
+      '[Bar chart](/docs/visualization-chart-types#bar-charts), in one color with a zero line',
+    ]);
+    const chartTypes =
+      pageBySlug.get('visualization-chart-types')?.sections ?? [];
+    expect(
+      buildOutline(chartTypes).outline.some(item => item.id === 'bar-charts'),
+    ).toBe(true);
+    const pages = JSON.stringify([...pageBySlug.values()]);
+    for (const removed of [
+      'diverging-bar-chart',
+      'Diverging bar chart',
+      'Monthly profit and loss',
+    ]) {
+      expect(pages, removed).not.toContain(removed);
+    }
+    // The Diverging colors reference no longer suggests red and green bars
+    // across zero, in the terminal guide or on the docsite.
+    const redAndGreen = 'Use red and green when the chart shows the sign';
+    expect(JSON.stringify(divergingColors)).not.toContain(redAndGreen);
+    expect(pages).not.toContain(redAndGreen);
+    // Both token tables stay in the Diverging section of the Tokens tab.
+    const divergingTokens = JSON.stringify(
+      pageBySlug
+        .get('visualization-chart-styling')
+        ?.sections.find(section => section.id === 'tokens-diverging'),
+    );
+    expect(divergingTokens).not.toContain(redAndGreen);
+    for (const stop of ['--color-data-blue-5', '--color-data-shamrock-5']) {
+      expect(divergingTokens, stop).toContain(stop);
+    }
   });
 
   it('serves the live Chart types examples as Code tab source', () => {
