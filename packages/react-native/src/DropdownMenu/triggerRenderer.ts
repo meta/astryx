@@ -23,7 +23,7 @@ export interface DropdownMenuTriggerProps {
   /**
    * What activating the control opens, for the control's accessibility hint (IconButton/Button `accessibilityHint`, a
    * Pressable's `accessibilityHint`): the menu word for an anchored or system menu; an empty string, which gives no
-   * hint, for a menu that opens as a dialog (a bottom sheet, or a drawn menu with a header or footer).
+   * hint, for a menu that opens as a dialog (a bottom sheet, or a drawn menu whose header or footer renders something).
    */
   readonly accessibilityHint: string;
 }

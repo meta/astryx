@@ -10,7 +10,7 @@
   `accessibilityHint` beside `isExpanded`; pass both to the IconButton or Button the trigger draws:
   `renderTrigger={t => <IconButton … onClick={t.onClick} isExpanded={t.isExpanded} accessibilityHint={t.accessibilityHint} />}`.
   The hint is the menu word for an anchored or system menu (the web's `aria-haspopup="menu"`), and none for a menu that
-  opens as a dialog: a bottom sheet, or a drawn menu with a header or footer (the web's `aria-haspopup="dialog"`).
+  opens as a dialog: a bottom sheet, or a drawn menu whose header or footer renders something (the web's `aria-haspopup="dialog"`).
   MoreMenu's and DropdownMenu's own trigger say the state and now follow the same hint rule (before, only the title look
   gave the menu word). Gaps: a trigger says the state only when its caller passes it; Avatar, Token, list rows, Link,
   ClickableCard and Thumbnail take no expanded state, so as a custom trigger they stay silent; a Pressable trigger given

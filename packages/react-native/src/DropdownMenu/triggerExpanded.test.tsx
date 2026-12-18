@@ -251,75 +251,176 @@ describe.each(['ios', 'android'] as const)('menu trigger state (%s)', os => {
     }
   });
 
-  it('a menu that opens as a dialog (bottom sheet, header or footer) gives no menu word; the state still flips', () => {
-    const seen: string[] = [];
-    const tree = mount(
-      <>
+  const DIALOG_MENUS: ReadonlyArray<{
+    menu: string;
+    id: string;
+    draw: () => React.ReactElement;
+  }> = [
+    {
+      menu: 'bottom-sheet DropdownMenu, custom IconButton trigger',
+      id: 'dialog-trigger',
+      draw: () => (
         <DropdownMenu
           id="sheet-custom"
           presentation="bottom-sheet"
           items={ITEMS}
-          renderTrigger={t => {
-            seen.push(t.accessibilityHint);
-            return (
-              <IconButton
-                label="Sheet"
-                icon="plus"
-                onClick={t.onClick}
-                isExpanded={t.isExpanded}
-                accessibilityHint={t.accessibilityHint}
-              />
-            );
-          }}
+          renderTrigger={t => (
+            <IconButton
+              id="dialog-trigger"
+              label="Sheet"
+              icon="plus"
+              onClick={t.onClick}
+              isExpanded={t.isExpanded}
+              accessibilityHint={t.accessibilityHint}
+            />
+          )}
         />
+      ),
+    },
+    {
+      menu: 'bottom-sheet DropdownMenu, own trigger',
+      id: 'dialog-trigger',
+      draw: () => (
         <DropdownMenu
-          id="sheet-built-in"
+          id="dialog-trigger"
           presentation="bottom-sheet"
           button={{label: 'Sort'}}
           items={ITEMS}
         />
-        <MoreMenu id="sheet-more" presentation="bottom-sheet" items={ITEMS} />
+      ),
+    },
+    {
+      menu: 'bottom-sheet MoreMenu',
+      id: 'dialog-trigger',
+      draw: () => (
+        <MoreMenu
+          id="dialog-trigger"
+          presentation="bottom-sheet"
+          items={ITEMS}
+        />
+      ),
+    },
+    {
+      menu: 'popover with a header, own trigger',
+      id: 'dialog-trigger',
+      draw: () => (
         <DropdownMenu
-          id="header"
+          id="dialog-trigger"
           presentation="popover"
           button={{label: 'Filter'}}
           header={<View />}
           items={ITEMS}
         />
+      ),
+    },
+    {
+      menu: 'popover with a footer, custom IconButton trigger',
+      id: 'dialog-trigger',
+      draw: () => (
         <DropdownMenu
-          id="footer"
+          id="footer-menu"
           presentation="popover"
           items={ITEMS}
           footer={<View />}
-          renderTrigger={t => {
-            seen.push(t.accessibilityHint);
-            return (
-              <IconButton label="Footer" icon="plus" onClick={t.onClick} />
-            );
-          }}
+          renderTrigger={t => (
+            <IconButton
+              id="dialog-trigger"
+              label="Footer"
+              icon="plus"
+              onClick={t.onClick}
+              isExpanded={t.isExpanded}
+              accessibilityHint={t.accessibilityHint}
+            />
+          )}
         />
-      </>,
-    );
-    expect(seen.every(hint => hint === '')).toBe(true);
-    expect(spoken(control(tree.root, 'Sheet'))).toEqual({
-      expanded: false,
-      value: collapsedWords,
-      hint: undefined,
-    });
-    for (const id of ['sheet-built-in', 'sheet-more', 'header']) {
-      expect(spoken(findByTestID(tree.root, id))).toEqual({
+      ),
+    },
+  ];
+
+  it.each(DIALOG_MENUS)(
+    'a menu that opens as a dialog gives no menu word, and the state flips open and closed: $menu',
+    ({draw}) => {
+      const tree = mount(draw());
+      const trigger = () =>
+        tree.root.findAll(
+          node =>
+            typeof node.type === 'string' &&
+            node.props.testID === 'dialog-trigger' &&
+            (node.props.accessibilityRole ?? node.props.role) !== undefined,
+        )[0]!;
+      expect(spoken(trigger())).toEqual({
         expanded: false,
         value: collapsedWords,
         hint: undefined,
       });
-    }
-    press(control(tree.root, 'Sheet'));
-    expect(spoken(control(tree.root, 'Sheet'))).toEqual({
-      expanded: true,
-      value: undefined,
-      hint: undefined,
-    });
+      press(trigger());
+      expect(spoken(trigger())).toEqual({
+        expanded: true,
+        value: undefined,
+        hint: undefined,
+      });
+      press(trigger());
+      expect(spoken(trigger())).toEqual({
+        expanded: false,
+        value: collapsedWords,
+        hint: undefined,
+      });
+    },
+  );
+
+  it('a custom trigger of a dialog menu is handed an empty accessibilityHint', () => {
+    const seen: string[] = [];
+    mount(
+      <DropdownMenu
+        id="handed"
+        presentation="bottom-sheet"
+        items={ITEMS}
+        renderTrigger={t => {
+          seen.push(t.accessibilityHint);
+          return <IconButton label="Go" icon="plus" onClick={t.onClick} />;
+        }}
+      />,
+    );
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every(hint => hint === '')).toBe(true);
   });
+
+  it.each([
+    ['header={false}', {header: false}],
+    ['footer={false}', {footer: false}],
+    ['header=""', {header: ''}],
+    ['header={true}', {header: true}],
+    ['header={null}', {header: null}],
+    ['footer={undefined}', {footer: undefined}],
+  ] as const)(
+    'a header or footer that draws nothing keeps the menu word (%s)',
+    (_name, regions) => {
+      const seen: string[] = [];
+      const tree = mount(
+        <>
+          <DropdownMenu
+            id="anchored"
+            presentation="popover"
+            button={{label: 'Sort'}}
+            items={ITEMS}
+            {...regions}
+          />
+          <DropdownMenu
+            id="anchored-custom"
+            presentation="popover"
+            items={ITEMS}
+            {...regions}
+            renderTrigger={t => {
+              seen.push(t.accessibilityHint);
+              return <IconButton label="Go" icon="plus" onClick={t.onClick} />;
+            }}
+          />
+        </>,
+      );
+      expect(spoken(findByTestID(tree.root, 'anchored')).hint).toBe('Menu');
+      expect(seen[seen.length - 1]).toBe('Menu');
+    },
+  );
 
   it('isExpanded says the state of a menu the app opens itself; undefined says none', () => {
     const tree = mount(

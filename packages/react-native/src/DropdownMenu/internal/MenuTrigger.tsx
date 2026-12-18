@@ -78,7 +78,7 @@ export interface MenuTriggerProps {
   /** Draws the frame at least the platform's touch target (44 pt iOS, 48 dp Android), for a trigger in a media control row. */
   isTargetSized?: boolean | undefined;
   isExpanded: boolean;
-  /** The menu opens as a dialog (a bottom sheet, or a drawn menu with a header or footer): no menu word as the hint. */
+  /** The menu opens as a dialog (a bottom sheet, or a drawn menu whose header or footer renders something): no menu word as the hint. */
   opensDialog: boolean;
   /** `title-inline` / `title-large`: TitleMenu's navigation-title look (DropdownMenu.styles `titleTrigger`) instead of Button's. */
   look?: 'button' | 'title-inline' | 'title-large';

@@ -73,6 +73,16 @@ export interface MenuButtonRootProps {
   children: React.ReactNode;
 }
 
+/** As core: `null`, `undefined`, booleans and the empty string draw no header or footer region. */
+function drawsRegion(node: React.ReactNode): boolean {
+  return (
+    node !== undefined &&
+    node !== null &&
+    typeof node !== 'boolean' &&
+    node !== ''
+  );
+}
+
 export function MenuButtonRoot({
   trigger,
   title,
@@ -163,11 +173,9 @@ export function MenuButtonRoot({
   const triggerRef = React.useRef<HostInstance>(null);
   useAccessibilityFocusReturn(triggerRef, open);
   // React Native has no aria-haspopup, so the hint names what opens: the menu word for an anchored or system menu, none
-  // for a menu that opens as a dialog (a bottom sheet, or a drawn menu with a header or footer).
+  // for a menu that opens as a dialog (a bottom sheet, or a drawn menu whose header or footer renders something).
   const nextKind = useNextSurfaceKind(presentation);
-  const hasRegions =
-    (header !== undefined && header !== null) ||
-    (footer !== undefined && footer !== null);
+  const hasRegions = drawsRegion(header) || drawsRegion(footer);
   const opensDialog =
     resolution.kind === 'drawn' && (hasRegions || nextKind === 'sheet');
   const menuHint = opensDialog ? '' : strings.menu;
