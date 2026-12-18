@@ -22,10 +22,8 @@ import {
 import {
   type BlockedWindow,
   blockMainThread,
-  BUSY_PROOF_LOOKAROUND_MS,
   type BusyRun,
   BusyWindowTooLateError,
-  type CastFrame,
   castStoryboard,
   CONTROL_RGB,
   countBetween,
@@ -45,7 +43,6 @@ import {
   traceRendering,
   trackMarkers,
   waitForAnimation,
-  waitForCastFrame,
   waitForRest,
   withStorybook,
   writeEvidence,
@@ -1152,29 +1149,6 @@ async function blockOnceShown(
   );
 }
 
-/**
- * The cast frames a busy settle proof reads: those within
- * `BUSY_PROOF_LOOKAROUND_MS` of the block, the last frame before them, and
- * the cast's last frame, which shows where the settle ends. A loaded runner
- * takes seconds to decode a whole cast, and the proof reads no other frame.
- */
-function framesTheProofReads(
-  frames: ReadonlyArray<CastFrame>,
-  block: BlockedWindow,
-): CastFrame[] {
-  const from = block.from - BUSY_PROOF_LOOKAROUND_MS;
-  const to = block.to + BUSY_PROOF_LOOKAROUND_MS;
-  let first = 0;
-  frames.forEach((frame, i) => {
-    if (frame.t <= from) {
-      first = i;
-    }
-  });
-  return frames.filter(
-    (frame, i) => (i >= first && frame.t <= to) || i === frames.length - 1,
-  );
-}
-
 /** The slowed settles a pooled proof judged, and what it read off them. */
 interface PooledSettles {
   readonly proof: ReturnType<typeof pooledBusyProof>;
@@ -1269,30 +1243,17 @@ async function pooledSettleProof(
       await page.waitForTimeout(150);
       block = await blockMainThread(page, 750);
     }
+    // A few frames after the block, so the screencast holds its end.
+    await frames(page, 6);
+    const castFrames = await cast.stop();
     const settle = (await trackRuns()).at(-1);
     if (settle == null) {
       throw new Error('no settle recorded');
     }
-    // The proof reads the frames just after the block, and it bounds the
-    // settle's end by the position on the cast's last frame. So the cast
-    // stops at its first frame after the settle's curve ends. In WebKit, a
-    // rendering update starts only when the compositor drew the last one. On
-    // a starved runner, a wait for a count of frames thus lasts much longer
-    // than the settle.
-    await waitForCastFrame(cast, {
-      after: Math.max(
-        block.to + BUSY_PROOF_LOOKAROUND_MS,
-        settle.from + settle.curveMs,
-      ),
-      during: 'the page settle ended',
-    });
-    const castFrames = await cast.stop();
     // One decode of each frame finds the photo's marker and the control.
-    const [tracked, control] = await trackMarkers(
-      page,
-      framesTheProofReads(castFrames, block),
-      {colors: [MARKER_RGB, CONTROL_RGB]},
-    );
+    const [tracked, control] = await trackMarkers(page, castFrames, {
+      colors: [MARKER_RGB, CONTROL_RGB],
+    });
     runs.push({
       tracked,
       control,

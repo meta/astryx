@@ -537,10 +537,12 @@ export async function trackMarkers(
   const scratch = await page.context().newPage();
   try {
     const out: TrackedFrame[][] = colors.map(() => []);
-    // Batches keep each evaluate payload moderate.
+    // Batches keep each evaluate payload moderate. All batches start
+    // together, so their waits for the test process overlap too.
+    const decodes = [];
     for (let i = 0; i < frames.length; i += 12) {
       const batch = frames.slice(i, i + 12);
-      const results = await scratch.evaluate(
+      const results = scratch.evaluate(
         async ({batch: items, palette, areas, tol, sub}) => {
           const found: {
             boxes: ({
@@ -552,11 +554,20 @@ export async function trackMarkers(
             pixels: number[];
             scale: number;
           }[] = [];
-          for (const item of items) {
-            const blob = await (
-              await fetch(`data:image/${item.format};base64,${item.data}`)
-            ).blob();
-            const bitmap = await createImageBitmap(blob);
+          // In WebKit, a routed context sends each image load, data: and
+          // blob: URLs too, to the test process and waits for its answer.
+          // The loads of a batch start together, so they wait for it once.
+          const bitmaps = await Promise.all(
+            items.map(async item =>
+              createImageBitmap(
+                await (
+                  await fetch(`data:image/${item.format};base64,${item.data}`)
+                ).blob(),
+              ),
+            ),
+          );
+          for (const [index, item] of items.entries()) {
+            const bitmap = bitmaps[index];
             const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
             const context = canvas.getContext('2d');
             if (context == null) {
@@ -737,7 +748,11 @@ export async function trackMarkers(
           sub: subpixel,
         },
       );
-      results.forEach((result, k) => {
+      decodes.push({batch, results});
+    }
+    const decoded = await Promise.all(decodes.map(({results}) => results));
+    for (const [index, {batch}] of decodes.entries()) {
+      decoded[index].forEach((result, k) => {
         const block = isDefaultMarker.some(Boolean)
           ? colorBlockPx(batch[k].data, batch[k].format)
           : null;
