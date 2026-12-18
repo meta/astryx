@@ -96,14 +96,15 @@ export interface TextProps extends Omit<BaseProps, 'children'> {
 
   /**
    * Display type. Text defaults to inline.
-   * Note: Silently overridden to 'block' when maxLines > 0 or hasCapsize is true.
+   * Note: Overridden when maxLines > 0 or hasCapsize is true. maxLines above 1
+   * renders a line-clamp box; maxLines={1} or hasCapsize renders 'block'.
    * @default 'inline'
    */
   display?: TextDisplay;
 
   /**
    * Maximum lines before truncation. 0 = no truncation.
-   * When set, shows tooltip on hover if content is truncated.
+   * When the content is cut off, a tooltip shows the full text on hover or tap.
    * @default 0
    */
   maxLines?: number;

@@ -91,7 +91,7 @@ export const docs = {
       name: 'display',
       type: "'inline' | 'block'",
       description:
-        "Display type. Silently overridden to 'block' when maxLines > 0 or hasCapsize is true.",
+        "Display type. Overridden when maxLines > 0 or hasCapsize is true: maxLines above 1 renders a line-clamp box, and maxLines={1} or hasCapsize renders 'block'.",
       default: "'inline'",
     },
     {
@@ -104,7 +104,7 @@ export const docs = {
       name: 'maxLines',
       type: 'number',
       description:
-        'Maximum lines before truncation. 0 means no truncation. When set, shows a tooltip on hover if content is truncated.',
+        'Maximum lines before truncation. 0 means no truncation. When the content is cut off, a tooltip shows the full text on hover or tap.',
       default: '0',
     },
     {
@@ -182,7 +182,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Use maxLines with a number to truncate long content; a tooltip appears automatically on hover so no text is lost.',
+          'Use maxLines with a number to truncate long content; a tooltip shows the full text on hover or tap, and the full text stays in the page for screen readers.',
       },
       {
         guidance: true,
@@ -237,7 +237,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          'Use maxLines with a number to truncate long content; a tooltip appears automatically on hover so no text is lost.',
+          'Use maxLines with a number to truncate long content; a tooltip shows the full text on hover or tap, and the full text stays in the page for screen readers.',
       },
       {
         guidance: true,
@@ -294,7 +294,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'maxLines for truncation; tooltip shows full text on hover.',
+          'maxLines for truncation; tooltip shows full text on hover or tap.',
       },
       {
         guidance: true,
