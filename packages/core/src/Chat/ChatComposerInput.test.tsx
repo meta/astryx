@@ -2838,3 +2838,403 @@ describe('ChatComposerInput empty line', () => {
     expect(editable).toHaveStyle({minHeight: '22px'});
   });
 });
+
+describe('ChatComposerInput external DOM mutations without input event', () => {
+  const flushMicrotasks = async () => {
+    await act(async () => {
+      await Promise.resolve();
+    });
+  };
+
+  it('hides the placeholder and calls onChange when textContent is set without an input event', async () => {
+    const onChange = vi.fn();
+    render(
+      <ChatComposerInput
+        label="Chat input"
+        value=""
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+    const editable = screen.getByRole('textbox', {name: 'Chat input'});
+    expect(screen.getByText('Type a message')).toBeInTheDocument();
+
+    act(() => {
+      editable.textContent = 'Hello from assistive tech';
+    });
+    await flushMicrotasks();
+
+    expect(screen.queryByText('Type a message')).not.toBeInTheDocument();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('Hello from assistive tech');
+  });
+
+  it('detects in-place Text node characterData mutations without an input event', async () => {
+    const onChange = vi.fn();
+    render(
+      <ChatComposerInput
+        label="Chat input"
+        value="Hello"
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+    const editable = screen.getByRole('textbox', {name: 'Chat input'});
+    const textNode = editable.firstChild;
+    expect(textNode).not.toBeNull();
+
+    act(() => {
+      if (textNode) {
+        textNode.nodeValue = 'Hello world';
+      }
+    });
+    await flushMicrotasks();
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('Hello world');
+  });
+
+  it('restores the placeholder and emits empty string when cleared externally without input', async () => {
+    const onChange = vi.fn();
+    render(
+      <ChatComposerInput
+        label="Chat input"
+        value="Hello"
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+    const editable = screen.getByRole('textbox', {name: 'Chat input'});
+    expect(screen.queryByText('Type a message')).not.toBeInTheDocument();
+
+    act(() => {
+      editable.textContent = '';
+    });
+    await flushMicrotasks();
+
+    expect(screen.getByText('Type a message')).toBeInTheDocument();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('');
+  });
+
+  it('does not double-emit onChange when a normal input event accompanies the DOM mutation', async () => {
+    const onChange = vi.fn();
+    render(
+      <ChatComposerInput
+        label="Chat input"
+        value=""
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+    const editable = screen.getByRole('textbox', {name: 'Chat input'});
+
+    act(() => {
+      editable.textContent = 'Typed';
+      fireEvent.input(editable);
+    });
+    await flushMicrotasks();
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('Typed');
+  });
+
+  it('ignores mutations during IME composition and emits on compositionEnd if no input follows', async () => {
+    const onChange = vi.fn();
+    render(
+      <ChatComposerInput
+        label="Chat input"
+        value=""
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+    const editable = screen.getByRole('textbox', {name: 'Chat input'});
+
+    act(() => {
+      fireEvent.compositionStart(editable);
+      editable.textContent = 'にほん';
+    });
+    await flushMicrotasks();
+    expect(onChange).not.toHaveBeenCalled();
+
+    act(() => {
+      fireEvent.compositionEnd(editable);
+    });
+    await flushMicrotasks();
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('にほん');
+  });
+
+  it('does not double-emit when compositionEnd is immediately followed by input (including microtask checkpoint)', async () => {
+    const onChange = vi.fn();
+    render(
+      <ChatComposerInput
+        label="Chat input"
+        value=""
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+    const editable = screen.getByRole('textbox', {name: 'Chat input'});
+
+    act(() => {
+      fireEvent.compositionStart(editable);
+      editable.textContent = '日本';
+      fireEvent.compositionEnd(editable);
+    });
+    await flushMicrotasks();
+
+    act(() => {
+      fireEvent.input(editable);
+    });
+    await flushMicrotasks();
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('日本');
+  });
+
+  it('does not emit onChange on controlled value resync and still detects subsequent external insertion', async () => {
+    const onChange = vi.fn();
+    const {rerender} = render(
+      <ChatComposerInput
+        label="Chat input"
+        value=""
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+
+    rerender(
+      <ChatComposerInput
+        label="Chat input"
+        value="Draft"
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+    await flushMicrotasks();
+    expect(onChange).not.toHaveBeenCalled();
+
+    rerender(
+      <ChatComposerInput
+        label="Chat input"
+        value=""
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+    await flushMicrotasks();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText('Type a message')).toBeInTheDocument();
+
+    const editable = screen.getByRole('textbox', {name: 'Chat input'});
+    act(() => {
+      editable.textContent = 'Draft';
+    });
+    await flushMicrotasks();
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('Draft');
+  });
+
+  it('ignores external DOM mutations when disabled', async () => {
+    const onChange = vi.fn();
+    render(
+      <ChatComposerInput
+        label="Chat input"
+        value=""
+        onChange={onChange}
+        isDisabled
+        placeholder="Type a message"
+      />,
+    );
+    const editable = screen.getByRole('textbox', {name: 'Chat input'});
+
+    act(() => {
+      editable.textContent = 'Blocked';
+    });
+    await flushMicrotasks();
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps observing external mutations under StrictMode', async () => {
+    const onChange = vi.fn();
+    render(
+      <StrictMode>
+        <ChatComposerInput
+          label="Chat input"
+          value=""
+          onChange={onChange}
+          placeholder="Type a message"
+        />
+      </StrictMode>,
+    );
+    const editable = screen.getByRole('textbox', {name: 'Chat input'});
+
+    act(() => {
+      editable.textContent = 'StrictMode AT';
+    });
+    await flushMicrotasks();
+
+    expect(screen.queryByText('Type a message')).not.toBeInTheDocument();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('StrictMode AT');
+  });
+
+  it('handles Chrome IME sequence and resets composing state on controlled resync mid-composition', async () => {
+    const onChange = vi.fn();
+    const {rerender} = render(
+      <ChatComposerInput
+        label="Chat input"
+        value=""
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+    const editable = screen.getByRole('textbox', {name: 'Chat input'});
+
+    act(() => {
+      fireEvent.compositionStart(editable);
+      editable.textContent = 'ni';
+      fireEvent.input(editable);
+    });
+    await flushMicrotasks();
+
+    act(() => {
+      editable.textContent = '你';
+      fireEvent.input(editable);
+      fireEvent.compositionEnd(editable);
+    });
+    await flushMicrotasks();
+
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange).toHaveBeenLastCalledWith('你');
+
+    onChange.mockClear();
+    act(() => {
+      fireEvent.compositionStart(editable);
+      editable.textContent = 'nihao';
+    });
+    rerender(
+      <ChatComposerInput
+        label="Chat input"
+        value="Reset"
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+    await flushMicrotasks();
+    expect(onChange).not.toHaveBeenCalled();
+
+    act(() => {
+      editable.textContent = 'Reset + AT';
+    });
+    await flushMicrotasks();
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('Reset + AT');
+  });
+
+  it('disconnects MutationObserver on unmount and ignores subsequent DOM mutations', async () => {
+    const onChange = vi.fn();
+    const {unmount} = render(
+      <ChatComposerInput
+        label="Chat input"
+        value=""
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+    const editable = screen.getByRole('textbox', {name: 'Chat input'});
+    unmount();
+
+    act(() => {
+      editable.textContent = 'After unmount';
+    });
+    await flushMicrotasks();
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not double-emit onChange on plain text paste', async () => {
+    const onChange = vi.fn();
+    render(
+      <ChatComposerInput
+        label="Chat input"
+        value=""
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+    const editable = screen.getByRole('textbox', {name: 'Chat input'});
+
+    act(() => {
+      fireEvent.paste(editable, {
+        clipboardData: {
+          getData: (type: string) =>
+            type === 'text/plain' ? 'Pasted text' : '',
+          files: [],
+        },
+      });
+    });
+    await flushMicrotasks();
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('Pasted text');
+  });
+
+  it('updates placeholder without emitting spurious onChange when an empty dictation interim span is inserted/removed on empty input', async () => {
+    const onChange = vi.fn();
+    render(
+      <ChatComposerInput
+        label="Chat input"
+        value=""
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+    const editable = screen.getByRole('textbox', {name: 'Chat input'});
+    expect(screen.getByText('Type a message')).toBeInTheDocument();
+
+    const span = document.createElement('span');
+    span.setAttribute('data-astryx-dictation-interim', '');
+    act(() => {
+      editable.appendChild(span);
+    });
+    await flushMicrotasks();
+
+    expect(screen.queryByText('Type a message')).not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+
+    act(() => {
+      span.remove();
+    });
+    await flushMicrotasks();
+
+    expect(screen.getByText('Type a message')).toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not emit spurious onChange on innocuous DOM mutation when controlled value is whitespace-only', async () => {
+    const onChange = vi.fn();
+    render(
+      <ChatComposerInput
+        label="Chat input"
+        value="   "
+        onChange={onChange}
+        placeholder="Type a message"
+      />,
+    );
+    const editable = screen.getByRole('textbox', {name: 'Chat input'});
+
+    act(() => {
+      editable.appendChild(document.createTextNode(' '));
+    });
+    await flushMicrotasks();
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
