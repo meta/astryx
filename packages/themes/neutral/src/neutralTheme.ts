@@ -183,7 +183,10 @@ export const neutralTheme = defineTheme({
     '--color-background-error-inverted': [red.light[40], red.dark[50]],
 
     '--color-accent': [neutral.light[10], neutral.dark[95]],
-    '--color-accent-muted': [neutral.light[85], neutral.dark[30]],
+    '--color-accent-muted': [
+      withAlpha(neutral.light[0], '0E'),
+      withAlpha(neutral.dark[100], '0C'),
+    ],
     '--color-neutral': [
       withAlpha(neutral.light[0], '0F'),
       withAlpha(neutral.dark[100], '1A'),
@@ -252,7 +255,7 @@ export const neutralTheme = defineTheme({
       withAlpha(neutral.dark[100], '1A'),
     ],
     '--color-border-emphasized': [neutral.light[85], neutral.dark[35]],
-    '--color-border-control': [neutral.light[55], neutral.dark[50]],
+    '--color-border-control': [neutral.light[85], neutral.dark[35]],
 
     // Effects
     '--color-skeleton': [neutral.light[85], neutral.dark[35]],
