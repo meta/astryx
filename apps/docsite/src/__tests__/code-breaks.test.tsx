@@ -4,8 +4,9 @@
  * @file Unit tests for the doc table code pieces.
  *
  * The expected pieces follow the doc table rule: code breaks only at a
- * space and after a hyphen that ends a word. A hyphen that starts a word
- * stays with the text after it.
+ * space and after a hyphen, a slash, or a dot that ends a word. A hyphen
+ * that starts a word stays with the text after it, and a dot inside a
+ * version or a number does not end a word.
  *
  * Run: pnpm -F @astryxdesign/docsite test
  */
@@ -31,9 +32,33 @@ describe('breakPieces', () => {
     expect(breakPieces('data-1-*')).toEqual(['data-', '1-', '*']);
   });
 
-  it('keeps slashes, dots, and brackets inside their piece', () => {
+  it('breaks after a slash and after a dot before a letter', () => {
     expect(breakPieces('@astryxdesign/core/astryx.css')).toEqual([
-      '@astryxdesign/core/astryx.css',
+      '@astryxdesign/',
+      'core/',
+      'astryx.',
+      'css',
+    ]);
+    expect(breakPieces('useTheme().token()')).toEqual([
+      'useTheme().',
+      'token()',
+    ]);
+    expect(breakPieces('https://example.com/docs/theme')).toEqual([
+      'https://example.',
+      'com/',
+      'docs/',
+      'theme',
+    ]);
+  });
+
+  it('keeps a version, a number, a lone slash, and brackets whole', () => {
+    expect(breakPieces('node 24.22.1')).toEqual(['node', ' ', '24.22.1']);
+    expect(breakPieces('opacity 0.5')).toEqual(['opacity', ' ', '0.5']);
+    expect(breakPieces('a / b')).toEqual(['a', ' ', '/', ' ', 'b']);
+    expect(breakPieces('/docs')).toEqual(['/docs']);
+    expect(breakPieces('astryx.config.{ts,mjs}')).toEqual([
+      'astryx.',
+      'config.{ts,mjs}',
     ]);
     expect(breakPieces("colorVars['--color-text']")).toEqual([
       "colorVars['--color-",
@@ -56,7 +81,8 @@ describe('breakPieces', () => {
 
   it('returns each space as a piece of its own', () => {
     expect(breakPieces('useTheme().token() data-*')).toEqual([
-      'useTheme().token()',
+      'useTheme().',
+      'token()',
       ' ',
       'data-',
       '*',

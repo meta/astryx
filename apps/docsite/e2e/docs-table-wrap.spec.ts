@@ -23,7 +23,9 @@ const PAGES = [...FITTING_PAGES, '/docs/theme', '/docs/authoring'];
  * Every line break inside a word in a doc table body cell, as the nearby
  * text with a `|` at the break. Inside one code span, a line may break only
  * at a space or after a hyphen. In code that a doc table renders in pieces,
- * the hyphen must end a word, not start a flag such as "-D". In other text, a break inside a word falls
+ * it may also break after a slash or a dot, and the hyphen, slash, or dot
+ * must end a word: not the "-" of a flag such as "-D", and not the "." of a
+ * number such as "0.5". In other text, a break inside a word falls
  * between two letters or digits, after an opening bracket, or before a
  * closing bracket, within one text node. A break where one element ends and
  * the next begins, such as between two code spans, is between words.
@@ -64,13 +66,23 @@ function midWordBreaks(page: Page) {
         const right = text[i];
         const code =
           codes[i] != null && codes[i] === codes[i - 1] ? codes[i] : null;
-        // Code that a doc table renders in pieces breaks only after a hyphen
-        // that ends a word. Other code may break after any hyphen.
+        // Code that a doc table renders in pieces breaks only after a
+        // hyphen, a slash, or a dot that ends a word: not after the hyphen of
+        // a "-D" flag, and not after the dot of "0.5". Other code may break
+        // after any hyphen.
         const isPieced = code?.querySelector('span') != null;
-        const afterHyphen =
-          left === '-' && (!isPieced || /[^\s-]/.test(text[i - 2] ?? ' '));
+        const beforeLeft = text[i - 2] ?? ' ';
+        const endsWord = isPieced
+          ? (left === '-' && /[^\s-]/.test(beforeLeft) && right !== '-') ||
+            (left === '/' &&
+              /[^\s/]/.test(beforeLeft) &&
+              /[^\s/]/.test(right)) ||
+            (left === '.' &&
+              /[^\s.]/.test(beforeLeft) &&
+              /[A-Za-z/]/.test(right))
+          : left === '-';
         const splitsWord = code
-          ? !/\s/.test(left + right) && !afterHyphen
+          ? !/\s/.test(left + right) && !endsWord
           : !nodeStarts.has(i) &&
             !/\s/.test(left + right) &&
             ((/[\p{L}\p{N}_]/u.test(left) && /[\p{L}\p{N}_]/u.test(right)) ||
