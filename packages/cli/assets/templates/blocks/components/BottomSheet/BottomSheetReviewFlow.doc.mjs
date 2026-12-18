@@ -3,10 +3,8 @@
 /** @type {import('@astryxdesign/cli/authoring').TemplateDoc} */
 export const doc = {
   type: 'block',
-  exampleFor: 'BottomSheetSwitcher',
-  alsoExampleFor: ['BottomSheet'],
-  // The published registry identity predates the rewrite; keep it.
-  registry: {slug: 'review-flow'},
+  exampleFor: 'BottomSheet',
+  registry: {aliases: ['bottom-sheet-switcher/review-flow']},
   name: 'Bottom Sheet — Review flow',
   displayName: 'Bottom Sheet — Review flow',
   description:

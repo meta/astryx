@@ -68,15 +68,6 @@
     "FR13",
     "spec:AST-013"
   ],
-  "packages/core/src/BottomSheet/BottomSheetSwitcher.tsx": ["AST-013", "FR13"],
-  "packages/core/src/BottomSheet/BottomSheetSwitcherContext.ts": [
-    "FR13",
-    "spec:AST-013"
-  ],
-  "packages/core/src/BottomSheet/bottomSheetStack.ts": [
-    "DEP-0015",
-    "spec quote"
-  ],
   "packages/core/src/Breadcrumbs/BreadcrumbItem.tsx": [
     "FR1",
     "FR5",

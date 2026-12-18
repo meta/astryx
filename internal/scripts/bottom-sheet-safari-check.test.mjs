@@ -25,14 +25,14 @@ describe('bottom-sheet-safari-check helpers', () => {
     expect(sanitizeLabel('///   ///')).toBe('run');
   });
 
-  it('selects story IDs with replace-to-switcher fallback and null for absent stories', () => {
+  it('selects story IDs and null for absent stories', () => {
     const partial = selectStoryIds([
       'core-bottomsheet--no-scrim',
-      'core-bottomsheetswitcher--hug-content',
+      'core-bottomsheetreplace--hug-content',
     ]);
     expect(partial).toEqual({
       noScrimLone: 'core-bottomsheet--no-scrim',
-      flowHug: 'core-bottomsheetswitcher--hug-content',
+      flowHug: 'core-bottomsheetreplace--hug-content',
       flowNoScrim: null,
       nonModalOverPage: null,
       ordersDrillIn: null,

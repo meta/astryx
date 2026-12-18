@@ -12,7 +12,7 @@ import {Text} from '@astryxdesign/core/Text';
 
 type Step = 'review' | 'confirm' | null;
 
-export default function BottomSheetSwitcherReviewFlow() {
+export default function BottomSheetReviewFlow() {
   // One state value names the open step; Continue and Back close one sheet
   // and open the other in the same update, which replaces it in place.
   const [step, setStep] = useState<Step>(null);

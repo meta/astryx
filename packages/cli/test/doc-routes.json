@@ -4358,7 +4358,7 @@
       "kind": "component",
       "id": "@astryxdesign/core/component",
       "provider": "@astryxdesign/core",
-      "count": 179,
+      "count": 178,
       "oldCliRoute": "astryx component <id>",
       "oldDocsiteUrl": "/components/<id>",
       "docsiteExceptions": {

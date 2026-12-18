@@ -6,15 +6,15 @@
  * @file useSettledOpen.ts
  * @input Uses React useState and useIsHydrating
  * @output Exports useSettledOpen (internal; not re-exported from hooks/index.ts)
- * @position Internal utility; read by Dialog, Drawer, BottomSheet and
- *   BottomSheetSwitcher so an overlay open on the server opens settled after
- *   hydration (spec:AST-013 FR13)
+ * @position Internal utility; read by Dialog, Drawer and BottomSheet so an
+ *   overlay open on the server opens settled after hydration
+ *   (spec:AST-013 FR13)
  *
  * An overlay open on the server renders closed until hydration, since nothing
  * can make it modal before then. It was still present on page load, so the
  * open right after hydration plays no entry motion. This hook remembers what
- * was open on the server (an open flag, or a switcher's active step) until
- * that first stops being in effect after hydration; later opens animate.
+ * was open on the server (its open flag) until that first stops being in
+ * effect after hydration; later opens animate.
  */
 
 import {useCallback, useState} from 'react';
@@ -29,10 +29,9 @@ import {useIsHydrating} from './useIsHydrating';
  * collapsed rise) calls it when that transition ends, so motion within the
  * same open (a drag's settle) animates as usual.
  *
- * @param requested What the caller asks to have open (the `isOpen` prop, or
- *   the switcher's `activeSheet` prop).
+ * @param requested What the caller asks to have open (the `isOpen` prop).
  * @param current What is open in this render, once hydrated.
- * @param none The value meaning nothing is open (`false` or `null`).
+ * @param none The value meaning nothing is open (`false`).
  */
 export function useSettledOpen<T>(
   requested: T,

@@ -25,7 +25,6 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {BottomSheet} from '../BottomSheet/BottomSheet';
 import {Dialog} from '../Dialog/Dialog';
 import {Drawer} from '../Drawer/Drawer';
-import {BottomSheetSwitcher} from '../BottomSheet/BottomSheetSwitcher';
 import {Lightbox} from '../Lightbox/Lightbox';
 import {MobileNav} from '../MobileNav/MobileNav';
 import {Popover} from '../Popover/Popover';
@@ -932,7 +931,7 @@ describe('useAnnounce inside Astryx modals (spec:AST-086 FR14)', () => {
     expect(regionIn(sheet)?.textContent ?? '').toBe('');
   });
 
-  it('hands words sent as a switcher step hands over to the entering step', async () => {
+  it('hands words sent as a step is replaced to the entering step', async () => {
     window.scrollTo = vi.fn();
     vi.stubGlobal(
       'matchMedia',
@@ -948,21 +947,25 @@ describe('useAnnounce inside Astryx modals (spec:AST-086 FR14)', () => {
       }),
     );
     function Flow() {
-      const [activeSheet, setActiveSheet] = useState<string | null>('one');
+      const [step, setStep] = useState<string | null>('one');
       return (
-        <BottomSheetSwitcher
-          activeSheet={activeSheet}
-          onActiveSheetChange={setActiveSheet}>
-          <BottomSheet sheetId="one" label="One">
+        <>
+          <BottomSheet
+            isOpen={step === 'one'}
+            onOpenChange={() => setStep(null)}
+            label="One">
             <Owner message="Overview saved" />
-            <button type="button" onClick={() => setActiveSheet('two')}>
+            <button type="button" onClick={() => setStep('two')}>
               Continue
             </button>
           </BottomSheet>
-          <BottomSheet sheetId="two" label="Two">
+          <BottomSheet
+            isOpen={step === 'two'}
+            onOpenChange={() => setStep(null)}
+            label="Two">
             <span>Step two</span>
           </BottomSheet>
-        </BottomSheetSwitcher>
+        </>
       );
     }
     render(<Flow />);
@@ -1071,23 +1074,27 @@ describe('useAnnounce inside Astryx modals (spec:AST-086 FR14)', () => {
       }),
     );
     function Flow() {
-      const [activeSheet, setActiveSheet] = useState<string | null>('one');
+      const [step, setStep] = useState<string | null>('one');
       return (
-        <BottomSheetSwitcher
-          activeSheet={activeSheet}
-          onActiveSheetChange={setActiveSheet}>
-          <BottomSheet sheetId="one" label="One">
+        <>
+          <BottomSheet
+            isOpen={step === 'one'}
+            onOpenChange={() => setStep(null)}
+            label="One">
             <Owner message="Back on one" />
-            <button type="button" onClick={() => setActiveSheet('two')}>
+            <button type="button" onClick={() => setStep('two')}>
               Continue
             </button>
           </BottomSheet>
-          <BottomSheet sheetId="two" label="Two">
-            <button type="button" onClick={() => setActiveSheet('one')}>
+          <BottomSheet
+            isOpen={step === 'two'}
+            onOpenChange={() => setStep(null)}
+            label="Two">
+            <button type="button" onClick={() => setStep('one')}>
               Back
             </button>
           </BottomSheet>
-        </BottomSheetSwitcher>
+        </>
       );
     }
     render(<Flow />);

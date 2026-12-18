@@ -50,7 +50,6 @@ verified_by:
     packages/core/src/DropdownMenu/DropdownMenu.test.tsx,
     packages/core/src/ContextMenu/ContextMenu.test.tsx,
     packages/core/src/DropdownMenu/DropdownMenuSubMenu.test.tsx,
-    packages/core/src/BottomSheet/BottomSheetSwitcher.test.tsx,
     packages/core/src/CommandPalette/CommandPalette.test.tsx,
     packages/core/src/hooks/useFocusTrap.test.tsx,
     packages/core/src/hooks/useMenuHover.test.tsx,
@@ -426,10 +425,10 @@ active-cycle registration sequence. `useFocusTrap` adapts an active trap with `o
 that stack.
 
 Tooltip, HoverCard, Dialog, Drawer, Popover, DropdownMenu, ContextMenu,
-Lightbox, MobileNav, BottomSheet, and BottomSheetSwitcher all register with the shared
+Lightbox, MobileNav, and BottomSheet all register with the shared
 stack. Tooltip and HoverCard report current DOM presence; Popover and
 DropdownMenu register through `useFocusTrap`; Dialog, Lightbox, MobileNav,
-BottomSheet, BottomSheetSwitcher, and Drawer additionally ask
+BottomSheet, and Drawer additionally ask
 `shouldDismissOnCloseRequest()` before acting on native platform close
 requests. A BottomSheet covered by, or being replaced by, another sheet of its
 stack reports itself absent to the shared stack while that lasts
@@ -525,9 +524,8 @@ ToastViewport uses `popover="manual"` for top-layer promotion. Each open modal
 Dialog, each open modal Drawer, and each open scrim BottomSheet supplies its
 `<dialog>` as an outlet
 through the private `Layer/modalOutlet.ts` registry (`spec:AST-003` FR18:
-every active native modal supplies one, a covered sheet included); a modal
-BottomSheetSwitcher flow supplies its active step's dialog, following each
-handoff. The registry orders outlets; it mounts nothing (INV14 names the
+every active native modal supplies one, a covered sheet included). The
+registry orders outlets; it mounts nothing (INV14 names the
 mounting the runtime is to own). Which outlet is the latest — the one a
 global host renders into — follows the sheet stack's order among sheets, not
 the order they were supplied in: the top sheet is the latest, so a toast
@@ -755,8 +753,7 @@ layers use Layer rendering without joining Escape/platform dismissal.
   standalone BottomSheet's exit takes this hold (`component:BottomSheet`
   FR9). A `focus: 'blur'` hold, the default, keeps the shield and makes the
   content inert at once, as a leaving AlertDialog (`component:AlertDialog`
-  FR7) and a closing BottomSheetSwitcher step (`component:BottomSheet` FR9)
-  are for their dismissal. A blur hold leaves a nested layer, its path, and a
+  FR7) is for its dismissal. A blur hold leaves a nested layer, its path, and a
   child live region live, such as a toast viewport that a leaving alert
   hosts. The component
   still decides where focus returns. DropdownMenu and the menus built on it
@@ -870,14 +867,13 @@ exists, and Dialog, Drawer, BottomSheet, Lightbox, MobileNav, ToastViewport,
 and Selector each build their own top-layer mounting, exit, backdrop, or
 presentation hold.
 BottomSheet's own includes its sheet stack's mounting — the re-show that
-keeps a document's sheets in open order, a step dialog's modal present, and
-the non-modal sheet's popover host — alongside its scrim; the ordering rules
+keeps a document's sheets in open order and the non-modal sheet's popover
+host — alongside its scrim; the ordering rules
 above are the stack's, the mounting under them is this gap's.
 
 INV17 is met through one seam, `Layer/layerClickBoundary.ts`, which every
 listed root spreads; BottomSheetPanel's root is the BottomSheet dialog that
-hosts it, so a BottomSheetSwitcher's forwarded handlers there still receive
-presses on sheet content (`component:BottomSheetSwitcher` FR9); Dialog's
+hosts it; Dialog's
 inline rendering mode layers nothing and is not a layer root. The per-component Tooltip and HoverCard guards
 (`component:Tooltip` FR11, `component:HoverCard` FR11) remain beside it until
 they are removed. Compatibility: the owner ruled on 2026-11-01 that the

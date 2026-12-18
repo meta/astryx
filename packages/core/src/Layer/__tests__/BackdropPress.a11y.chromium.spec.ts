@@ -6,10 +6,10 @@
  * @input The built A11y/BackdropPress story; real Chromium mouse and touch
  *   input
  * @output Browser evidence that a press which crosses the edge of a Dialog,
- *   Drawer, CommandPalette, BottomSheet or BottomSheetSwitcher step, either
- *   way, leaves it open, that a press on the backdrop alone still dismisses
- *   it, that a backdrop press which closes a menu open inside a Dialog,
- *   Drawer, BottomSheet or BottomSheetSwitcher step leaves the host open, and
+ *   Drawer, CommandPalette or BottomSheet, either way, leaves it open, that a
+ *   press on the backdrop alone still dismisses it, that a backdrop press
+ *   which closes a menu open inside a Dialog, Drawer or BottomSheet leaves
+ *   the host open, and
  *   that one which closes another layer open inside a Dialog (a Typeahead
  *   list, a DateInput calendar, a pinned InfoTip, a ContextMenu) does too
  * @position Chromium proof for the shared backdrop-press rule
@@ -55,12 +55,6 @@ const MEMBERS = [
     name: 'BottomSheet',
     open: 'Open sheet',
     dialog: 'Note sheet',
-    field: 'Note',
-  },
-  {
-    name: 'BottomSheetSwitcher',
-    open: 'Open switcher',
-    dialog: 'Note step',
     field: 'Note',
   },
 ] as const;

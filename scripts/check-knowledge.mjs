@@ -1414,7 +1414,11 @@ export function validateComponentModuleRelationships(
           `${record.filePath}: component record id must be ${expectedId} to match its filename.`,
         );
       }
-      const placement = componentNamePlacement(root, location, publicName);
+      // An archived record can outlive its component, so only an active
+      // record must name a live public entry.
+      const placement = activeRecord(record, activeAuthorities)
+        ? componentNamePlacement(root, location, publicName)
+        : {};
       if (placement.missingFlatExport) {
         problems.push(
           `${record.filePath}: flat-package component record ${expectedId} must match a public named export and TSX module in packages/${location.packageName}/src.`,
@@ -2445,11 +2449,10 @@ export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
       const parsed = parseAnatomyThemingBlock(content, filePath);
       problems.push(...parsed.problems);
       // Theme targets map a core component's anatomy; a platform record's
-      // block is parsed but has no core contract to check against.
-      if (parsed.mapping != null && !platform) {
-        if (isActiveRecord) {
-          delegations.push(...collectDelegations(parsed.mapping, filePath));
-        }
+      // block is parsed but has no core contract to check against, and an
+      // archived record's component can be gone.
+      if (parsed.mapping != null && !platform && isActiveRecord) {
+        delegations.push(...collectDelegations(parsed.mapping, filePath));
         const recordName = String(document.frontmatter.get('id') ?? '')
           .replace(/^(?:component|module):/, '')
           .split('/')

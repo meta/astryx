@@ -5,8 +5,10 @@ import {useEffect, useState} from 'react';
 import {BottomSheet} from '@astryxdesign/core/BottomSheet';
 import {Button} from '@astryxdesign/core/Button';
 import {CheckboxList, CheckboxListItem} from '@astryxdesign/core/CheckboxList';
+import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
 import {Divider} from '@astryxdesign/core/Divider';
 import {Heading} from '@astryxdesign/core/Heading';
+import {Layout, LayoutContent, LayoutFooter} from '@astryxdesign/core/Layout';
 import {Section} from '@astryxdesign/core/Section';
 import {HStack, VStack} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
@@ -17,12 +19,10 @@ import {Tooltip} from '@astryxdesign/core/Tooltip';
 import {useToast} from '@astryxdesign/core/Toast';
 
 /**
- * The BottomSheetSwitcher stories rebuilt with standalone sheets only: one
- * `isOpen` per step, no `BottomSheetSwitcher` and no `sheetId`. Each story
- * mirrors the switcher story of the same name (content, labels, heights,
- * steps) so the two can be compared one to one. Moving from one step to the
- * next closes one sheet and opens the next in the same update, which the
- * sheets run as a replace handoff.
+ * Multi-step flows built from standalone sheets: one `isOpen` per step,
+ * driven by one state value. Moving from one step to the next closes one
+ * sheet and opens the next in the same update, which the sheets run as a
+ * replace handoff.
  */
 const meta: Meta<typeof BottomSheet> = {
   title: 'Core/BottomSheetReplace',
@@ -126,6 +126,8 @@ interface NotificationFrequencySheetProps extends NotificationStepSheetProps {
   height: NotificationSheetHeight;
   onBack: () => void;
   onContinue: () => void;
+  /** Offer a Reset control that confirms through a Core Dialog above the step. */
+  hasResetDialog?: boolean;
 }
 
 function NotificationFrequencySheet({
@@ -135,41 +137,95 @@ function NotificationFrequencySheet({
   height,
   onBack,
   onContinue,
+  hasResetDialog = false,
 }: NotificationFrequencySheetProps) {
   const [frequency, setFrequency] = useState('daily');
+  const [isResetOpen, setIsResetOpen] = useState(false);
 
   return (
-    <BottomSheet
-      isOpen={isOpen}
-      onOpenChange={onOpenChange}
-      hasScrim={hasScrim}
-      label="Notification frequency"
-      height={height}>
-      <Section padding={4}>
-        <VStack gap={4}>
-          <VStack gap={1}>
-            <Heading level={3}>How often?</Heading>
-            <Text type="supporting" color="secondary">
-              Step 2 of 3
-            </Text>
+    <>
+      <BottomSheet
+        isOpen={isOpen}
+        onOpenChange={onOpenChange}
+        hasScrim={hasScrim}
+        label="Notification frequency"
+        height={height}>
+        <Section padding={4}>
+          <VStack gap={4}>
+            <VStack gap={1}>
+              <Heading level={3}>How often?</Heading>
+              <Text type="supporting" color="secondary">
+                Step 2 of 3
+              </Text>
+            </VStack>
+            <Divider />
+            <RadioList
+              label="Notification frequency"
+              isLabelHidden
+              value={frequency}
+              onChange={setFrequency}>
+              <RadioListItem label="Immediately" value="immediately" />
+              <RadioListItem label="Daily" value="daily" />
+              <RadioListItem label="Weekly" value="weekly" />
+            </RadioList>
+            <HStack gap={2} hAlign="end">
+              {hasResetDialog ? (
+                <Button
+                  label="Reset"
+                  variant="secondary"
+                  onClick={() => setIsResetOpen(true)}
+                />
+              ) : null}
+              <Button label="Back" variant="secondary" onClick={onBack} />
+              <Button label="Continue" onClick={onContinue} />
+            </HStack>
           </VStack>
-          <Divider />
-          <RadioList
-            label="Notification frequency"
-            isLabelHidden
-            value={frequency}
-            onChange={setFrequency}>
-            <RadioListItem label="Immediately" value="immediately" />
-            <RadioListItem label="Daily" value="daily" />
-            <RadioListItem label="Weekly" value="weekly" />
-          </RadioList>
-          <HStack gap={2} hAlign="end">
-            <Button label="Back" variant="secondary" onClick={onBack} />
-            <Button label="Continue" onClick={onContinue} />
-          </HStack>
-        </VStack>
-      </Section>
-    </BottomSheet>
+        </Section>
+      </BottomSheet>
+      {/* A sibling of the sheet, not sheet content: the Dialog is a Core
+          overlay opened from the step, and the sheet keeps its lone-Section
+          content geometry. */}
+      {hasResetDialog ? (
+        <Dialog
+          isOpen={isResetOpen}
+          onOpenChange={setIsResetOpen}
+          purpose="form">
+          <Layout
+            header={
+              <DialogHeader
+                title="Reset frequency?"
+                onOpenChange={setIsResetOpen}
+              />
+            }
+            content={
+              <LayoutContent>
+                <Text>
+                  Notifications go back to daily. You can choose again later.
+                </Text>
+              </LayoutContent>
+            }
+            footer={
+              <LayoutFooter>
+                <HStack gap={2} hAlign="end">
+                  <Button
+                    label="Keep"
+                    variant="secondary"
+                    onClick={() => setIsResetOpen(false)}
+                  />
+                  <Button
+                    label="Reset to daily"
+                    onClick={() => {
+                      setFrequency('daily');
+                      setIsResetOpen(false);
+                    }}
+                  />
+                </HStack>
+              </LayoutFooter>
+            }
+          />
+        </Dialog>
+      ) : null}
+    </>
   );
 }
 
@@ -240,11 +296,13 @@ function NotificationChannelsSheet({
 interface MultiStepReplaceExampleProps {
   height: NotificationSheetHeight;
   hasScrim?: boolean;
+  hasResetDialog?: boolean;
 }
 
 function MultiStepReplaceExample({
   height,
   hasScrim = true,
+  hasResetDialog = false,
 }: MultiStepReplaceExampleProps) {
   // One value names the open step, so moving on closes one sheet and opens
   // the next in the same update. A step that is dismissed closes the flow.
@@ -274,6 +332,7 @@ function MultiStepReplaceExample({
       <NotificationFrequencySheet
         {...stepProps('frequency')}
         height={height}
+        hasResetDialog={hasResetDialog}
         onBack={() => setStep('overview')}
         onContinue={() => setStep('channels')}
       />
@@ -309,6 +368,12 @@ export const Capped: Story = {
 export const NoScrim: Story = {
   name: 'No scrim',
   render: () => <MultiStepReplaceExample height="hug" hasScrim={false} />,
+  play: openFlow,
+};
+
+export const DialogFromStep: Story = {
+  name: 'Dialog from a step',
+  render: () => <MultiStepReplaceExample height="hug" hasResetDialog />,
   play: openFlow,
 };
 

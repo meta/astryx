@@ -11,8 +11,7 @@
  * The shim is public API. Its answer must not change now that Escape moved to
  * the shared stack: existing consumers still observe whether an
  * Escape-participating focus trap is active. Families that never trapped focus
- * stay out of this count; BottomSheetSwitcher preserves its historical modal
- * signal without registering a second dismissal owner.
+ * stay out of this count.
  *
  * SYNC: When useFocusTrap.ts changes, update tests to match new behavior
  */

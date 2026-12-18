@@ -609,7 +609,7 @@ selected-first on the next open, progressive rendering of long lists, a create
 row with a trailing Add action, and a pinned footer with a confirmed Clear all
 and Save; the rows edit a draft that Save commits (DEC-4). The sheet is a
 standalone BottomSheet driven by `isOpen`. Rejected: separate manage and add sheets (two near-duplicate lists; the person
-loses their place). Rejected: hosting the one sheet in a BottomSheetSwitcher.
+loses their place).
 
 **INV7 owner exception** (`architecture:component-style-authoring` INV7;
 `spec:AST-017/FR60`), in three parts, all beyond the FR60/DEC-29 allowance — which admits an open layer five extra elements and a closed control none — and recorded here with their measured counts as FR60 asks. _The closed field under `adaptive`._ INV7's

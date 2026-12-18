@@ -6,9 +6,7 @@
  * @file modalOutlet.ts
  * @input The open Dialog and scrim BottomSheet `<dialog>` elements
  * @output Exports useModalOutlet (a modal supplies its outlet, and withdraws
- *   it through the ref it returns), useModalOutletWithoutRef (the same for a
- *   modal with no element for that ref),
- *   getActiveModalOutlet, subscribeModalOutlets (a global host follows the
+ *   it through the ref it returns), getActiveModalOutlet, subscribeModalOutlets (a global host follows the
  *   latest one), and notifyTopLayerEntry (a non-modal surface entered the
  *   top layer above the hosts)
  * @position Private layer infrastructure; spec:AST-003 FR18
@@ -35,7 +33,6 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   type RefCallback,
   type RefObject,
@@ -68,27 +65,11 @@ function notify(change: ModalOutletChange): void {
   }
 }
 
-/**
- * Supply an outlet. The latest goes on top. One re-supplied beneath its
- * group's top — a covered switcher flow whose level became a new dialog on a
- * step change made from code, while a sheet stays on top of it — goes
- * directly beneath that top, so the sheet on top stays the latest outlet and
- * a toast raised from it still lands there, not in the covered, inert step.
- */
-function addOutlet(element: HTMLDialogElement, beneathGroupTop: boolean): void {
+/** Supply an outlet. The latest goes on top. */
+function addOutlet(element: HTMLDialogElement): void {
   const index = modalState.outlets.indexOf(element);
   if (index !== -1) {
     modalState.outlets.splice(index, 1);
-  }
-  const group = modalState.outletGroups.get(element);
-  if (beneathGroupTop && group != null) {
-    for (let other = modalState.outlets.length - 1; other >= 0; other -= 1) {
-      if (modalState.outletGroups.get(modalState.outlets[other]) === group) {
-        modalState.outlets.splice(other, 0, element);
-        notify('outlet');
-        return;
-      }
-    }
   }
   modalState.outlets.push(element);
   notify('outlet');
@@ -170,7 +151,7 @@ export function notifyTopLayerEntry(): void {
  * modal. Call it after the effect that runs `showModal()`, so the modal is
  * already in the top layer when global hosts move into it.
  *
- * `isLatest`, `group`, and `hostKey` are for a caller whose modals are ordered among
+ * `isLatest` and `group` are for a caller whose modals are ordered among
  * themselves by something other than the order they were supplied in (a
  * stack of bottom sheets that is re-shown to keep open order, or reveals a
  * sheet by closing the one above it). By default the most recently supplied
@@ -191,9 +172,8 @@ export function useModalOutlet(
   isActive: boolean,
   isLatest: boolean = true,
   group?: string,
-  hostKey?: string | null,
 ): RefCallback<HTMLElement> {
-  const withdraw = useOutletSupply(ref, isActive, isLatest, group, hostKey);
+  const withdraw = useOutletSupply(ref, isActive, isLatest, group);
   // The commit that closes the modal hides the dialog, so a host still inside
   // it paints nothing. The passive cleanup of the supply can run after the
   // next paint, or after React removes the dialog. The ref changes with
@@ -208,28 +188,6 @@ export function useModalOutlet(
 }
 
 /**
- * The same as `useModalOutlet`, for a modal that owns no element for the
- * returned ref: no element that stays mounted while the modal is open and has
- * no other ref. A layout cleanup then withdraws the outlet in the commit that
- * closes or unmounts the modal.
- */
-export function useModalOutletWithoutRef(
-  ref: RefObject<HTMLDialogElement | null>,
-  isActive: boolean,
-  isLatest: boolean = true,
-  group?: string,
-  hostKey?: string | null,
-): void {
-  const withdraw = useOutletSupply(ref, isActive, isLatest, group, hostKey);
-  // Syncs the outlet registry in the commit that closes or unmounts the
-  // modal, before the paint.
-  useLayoutEffect(
-    () => (isActive ? withdraw : undefined),
-    [isActive, withdraw],
-  );
-}
-
-/**
  * Supplies the outlet while the modal is active, and returns a stable
  * function that withdraws the supplied outlet at once.
  */
@@ -238,19 +196,7 @@ function useOutletSupply(
   isActive: boolean,
   isLatest: boolean,
   group: string | undefined,
-  hostKey: string | null | undefined,
 ): () => void {
-  // `hostKey` names which element `ref` currently resolves to, for a caller
-  // whose ref moves between dialogs while it stays active (a switcher flow
-  // whose host dialog changes on a handoff): a change re-supplies the outlet
-  // from the new element and withdraws the old one. A re-supply made while
-  // the caller is not its group's latest (read through a ref, so a flip of
-  // `isLatest` alone never re-supplies) goes beneath the group's top: the
-  // sheet covering the flow keeps the outlet. A first supply always goes on
-  // top; the stack's answer arrives a render later and the raise below
-  // settles it.
-  const isLatestRef = useRef(isLatest);
-  isLatestRef.current = isLatest;
   const suppliedRef = useRef<HTMLDialogElement | null>(null);
   // Syncs the module registry of modal outlets with this dialog while it is
   // active. It also follows the dialog's native `close` event.
@@ -260,7 +206,6 @@ function useOutletSupply(
       suppliedRef.current = null;
       return;
     }
-    const isResupply = suppliedRef.current != null;
     suppliedRef.current = element;
     if (group != null) {
       modalState.outletGroups.set(element, group);
@@ -278,12 +223,12 @@ function useOutletSupply(
       removeOutlet(element);
     };
     element.addEventListener('close', handleClose);
-    addOutlet(element, isResupply && !isLatestRef.current);
+    addOutlet(element);
     return () => {
       element.removeEventListener('close', handleClose);
       removeOutlet(element);
     };
-  }, [ref, isActive, group, hostKey]);
+  }, [ref, isActive, group]);
 
   // Becoming the latest of its group again (a sheet revealed by the close of
   // the one above it, or put back on top by its stack) raises the outlet
@@ -297,7 +242,7 @@ function useOutletSupply(
       return;
     }
     raiseWithinGroup(element);
-  }, [ref, isActive, isLatest, hostKey]);
+  }, [ref, isActive, isLatest]);
 
   return useCallback(() => {
     const supplied = suppliedRef.current;

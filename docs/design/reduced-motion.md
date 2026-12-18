@@ -103,7 +103,7 @@ the momentum that continues a throw (DR2). A transition a
 component starts when a touch drag is released, such as a swiped row sliding
 out or returning after a finger's swipe (`spec:AST-057` FR5), cross-fades as DR2 says, and so does one a trackpad, a mouse or a pen started.
 Any other transition, such as one sheet handing off to another
-(`component:BottomSheetSwitcher` FR3), cross-fades as DR2 says under every
+(`component:BottomSheet` FR15), cross-fades as DR2 says under every
 pointer.
 
 ## Accessibility intent
@@ -129,8 +129,7 @@ No normative assets are included.
 
 - `spec:AST-057` FR5 implements DR2 for a swiped row's slide out, spring back,
   and hold-out.
-- `component:BottomSheetSwitcher` FR3 and ORD1 implement DR2 for a handoff
-  between sheets.
+- `component:BottomSheet` FR15 implements DR2 for a handoff between sheets.
 
 ### Verification
 

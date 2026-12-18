@@ -55,10 +55,7 @@ const meta: Meta<typeof BottomSheet> = {
 
 export default meta;
 type Story = StoryObj<typeof BottomSheet>;
-type StandaloneBottomSheetStoryProps = Extract<
-  ComponentProps<typeof BottomSheet>,
-  {sheetId?: never}
->;
+type BottomSheetStoryProps = ComponentProps<typeof BottomSheet>;
 
 /** Keep this sheet open so the accessibility audit inspects its scroll body. */
 export const TextOnly: Story = {
@@ -82,12 +79,12 @@ export const TextOnly: Story = {
     ),
   },
   render: args => {
-    const standaloneArgs = args as StandaloneBottomSheetStoryProps;
+    const sheetArgs = args as BottomSheetStoryProps;
     const [isOpen, setIsOpen] = useState(true);
     return (
       <BottomSheet
         padding={0}
-        {...standaloneArgs}
+        {...sheetArgs}
         isOpen={isOpen}
         onOpenChange={setIsOpen}
       />
@@ -154,14 +151,10 @@ export const ContainerPadding: Story = {
     ),
   },
   render: args => {
-    const standaloneArgs = args as StandaloneBottomSheetStoryProps;
+    const sheetArgs = args as BottomSheetStoryProps;
     const [isOpen, setIsOpen] = useState(true);
     return (
-      <BottomSheet
-        {...standaloneArgs}
-        isOpen={isOpen}
-        onOpenChange={setIsOpen}
-      />
+      <BottomSheet {...sheetArgs} isOpen={isOpen} onOpenChange={setIsOpen} />
     );
   },
 };

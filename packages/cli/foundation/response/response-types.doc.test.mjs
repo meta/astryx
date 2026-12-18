@@ -13,6 +13,10 @@ import {afterAll, beforeAll, describe, it, expect} from 'vitest';
 import {doc} from './response-types.doc.mjs';
 import {runCli} from '../../test-utils/run-cli.mjs';
 import {linkThisCliAsProjectCli} from '../../test-utils/release-fixtures.mjs';
+import {
+  makeDeprecatedComponentFixture,
+  removeDeprecatedComponentFixture,
+} from '../../test-utils/deprecated-component-fixture.mjs';
 
 /**
  * Every temporary folder these tests make lives here, removed once they
@@ -119,13 +123,18 @@ describe('response-types EnumDoc names every field', () => {
   it('search, across component, hook, template, and doc results', async () => {
     const mixed = await data(['search', 'dashboard', '--limit', '50']);
     const docsOnly = await data(['search', 'tokens', '--type', 'doc']);
-    // Reaches a deprecated component, whose result carries `deprecated`.
-    const deprecated = await data([
-      'search',
-      'switcher',
-      '--type',
-      'component',
-    ]);
+    // Reaches a deprecated component, whose result carries `deprecated`: an
+    // integration in the project documents one.
+    const project = makeDeprecatedComponentFixture();
+    let deprecated;
+    try {
+      deprecated = await data(
+        ['search', 'tiles', '--type', 'component'],
+        project,
+      );
+    } finally {
+      removeDeprecatedComponentFixture(project);
+    }
     expect(new Set(mixed.data.results.map(r => r.domain))).toContain(
       'template',
     );

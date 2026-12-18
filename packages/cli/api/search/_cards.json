@@ -302,7 +302,11 @@
 "Ant Drawer",
 "Radix Dialog bottom variant",
 "swipeable panel",
-"half modal"
+"half modal",
+"multi-step bottom sheet",
+"sheet flow",
+"wizard sheet",
+"sheet stepper"
 ],
 "props":[
 "isOpen",
@@ -314,28 +318,7 @@
 "snapPoints",
 "hasScrim",
 "finalFocusRef",
-"purpose",
-"sheetId"
-]
-},
-"BottomSheetSwitcher":{
-"what":"A coordinator that manages multiple BottomSheet children as a single mutually-exclusive flow, animating handoff transitions between them inside one shared native dialog.",
-"synonyms":[
-"multi-step bottom sheet",
-"sheet flow",
-"wizard sheet",
-"stacked bottom sheets",
-"sheet stepper",
-"sheet router",
-"multi-page drawer",
-"sequential modal flow"
-],
-"props":[
-"activeSheet",
-"onActiveSheetChange",
-"hasScrim",
-"children",
-"onCancel"
+"purpose"
 ]
 },
 "BreadcrumbItem":{

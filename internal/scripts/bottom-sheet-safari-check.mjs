@@ -23,9 +23,7 @@
 // Every check records {status: pass | fail | skipped | not-driven, …}. A story
 // the deployment does not have is `skipped`; a check Safari's WebDriver cannot
 // drive reliably is `not-driven`, never faked. The stacking and replace
-// stories (core-bottomsheetstacking--*, core-bottomsheetreplace--*) ship with
-// the open-order stacking change; on a deployment without it those checks are
-// skipped and the switcher and no-scrim checks still run.
+// stories are core-bottomsheetstacking--* and core-bottomsheetreplace--*.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -42,14 +40,8 @@ export function selectStoryIds(entries) {
   const pick = (...candidates) => candidates.find(has) ?? null;
   return {
     noScrimLone: pick('core-bottomsheet--no-scrim'),
-    flowHug: pick(
-      'core-bottomsheetreplace--hug-content',
-      'core-bottomsheetswitcher--hug-content',
-    ),
-    flowNoScrim: pick(
-      'core-bottomsheetreplace--no-scrim',
-      'core-bottomsheetswitcher--no-scrim',
-    ),
+    flowHug: pick('core-bottomsheetreplace--hug-content'),
+    flowNoScrim: pick('core-bottomsheetreplace--no-scrim'),
     nonModalOverPage: pick('core-bottomsheetreplace--non-modal-over-live-page'),
     ordersDrillIn: pick('core-bottomsheetstacking--orders-drill-in'),
     deepLink: pick('core-bottomsheetstacking--deep-link-depth-three'),

@@ -6,9 +6,9 @@
  * @file BottomSheetPanel.tsx
  * @input Uses React, StyleX, theme tokens, text/provider boundaries, container padding, sheet gestures, shared scroll behavior, and the host label
  * @output Internal BottomSheetPanel with a keyboard-reachable scrolling body and motion-state types
- * @position Shared presentation layer for standalone and switcher
- *   BottomSheets. It owns the sheet surface and the body's keyboard access.
- *   The host owns dialog focus, inert state and switcher registration.
+ * @position Presentation layer of BottomSheet. It owns the sheet surface
+ *   and the body's keyboard access. The host owns dialog focus, inert state
+ *   and the sheet's place in the stack.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/BottomSheet/BottomSheet.tsx

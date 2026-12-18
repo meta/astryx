@@ -280,6 +280,8 @@ export const samples = {
       actionLabel: 'Delete',
       onAction: noop,
     }),
+  core__BottomSheet: ({C, React, defaults}) =>
+    React.createElement(C, {...defaults, isOpen: true, onOpenChange: noop}),
   core__CommandPalette: ({C, React}) => {
     const items = [
       {id: 'open', label: 'Open file'},

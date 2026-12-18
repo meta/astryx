@@ -62,11 +62,6 @@
       "aliases": []
     },
     {
-      "name": "component-bottom-sheet-switcher",
-      "path": "components/bottom-sheet-switcher",
-      "aliases": []
-    },
-    {
       "name": "component-breadcrumb-item",
       "path": "components/breadcrumb-item",
       "aliases": []
@@ -1569,11 +1564,6 @@
       "aliases": []
     },
     {
-      "name": "example-bottom-sheet-switcher-review-flow",
-      "path": "examples/bottom-sheet-switcher/review-flow",
-      "aliases": []
-    },
-    {
       "name": "example-bottom-sheet-height-variants",
       "path": "examples/bottom-sheet/height-variants",
       "aliases": []
@@ -1584,9 +1574,21 @@
       "aliases": []
     },
     {
+      "name": "example-bottom-sheet-multi-step-flow",
+      "path": "examples/bottom-sheet/multi-step-flow",
+      "aliases": []
+    },
+    {
       "name": "example-bottom-sheet-no-scrim",
       "path": "examples/bottom-sheet/no-scrim",
       "aliases": []
+    },
+    {
+      "name": "example-bottom-sheet-review-flow",
+      "path": "examples/bottom-sheet/review-flow",
+      "aliases": [
+        "examples/bottom-sheet-switcher/review-flow"
+      ]
     },
     {
       "name": "example-bottom-sheet-snap-points",
@@ -4990,11 +4992,6 @@
     {
       "name": "showcase-blockquote-default",
       "path": "showcases/blockquote/default",
-      "aliases": []
-    },
-    {
-      "name": "showcase-bottom-sheet-switcher-default",
-      "path": "showcases/bottom-sheet-switcher/default",
       "aliases": []
     },
     {
