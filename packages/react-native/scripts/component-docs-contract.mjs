@@ -1211,16 +1211,24 @@ const isCitedUnit = node =>
   ts.isTypeElement(node) ||
   (ts.isArrayLiteralExpression(node.parent) && node.parent.elements.includes(node));
 
-/** The body of a declaration that has one: a function, a class, an interface, or a `const` bound to a function. */
+/**
+ * The body of a declaration that has one: a function, a class, an interface, an enum, or a `const` bound to a function
+ * (also through a wrapper call such as `forwardRef(…)` or `memo(…)`). For a class, an interface or an enum, its opening
+ * brace.
+ */
 function declarationBody(node) {
   if (ts.isFunctionLike(node) && node.body) return node.body;
   if (ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node) || ts.isEnumDeclaration(node)) {
-    const open = node.getChildren().find(child => child.kind === ts.SyntaxKind.OpenBraceToken);
-    return open ?? null;
+    return node.getChildren().find(child => child.kind === ts.SyntaxKind.OpenBraceToken) ?? null;
   }
   if (ts.isVariableStatement(node) && node.declarationList.declarations.length === 1) {
-    const init = node.declarationList.declarations[0].initializer;
-    if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && ts.isBlock(init.body)) return init.body;
+    let init = node.declarationList.declarations[0].initializer;
+    while (init && !ts.isArrowFunction(init) && !ts.isFunctionExpression(init)) {
+      if (ts.isParenthesizedExpression(init) || ts.isAsExpression(init) || ts.isSatisfiesExpression(init)) init = init.expression;
+      else if (ts.isCallExpression(init)) init = init.arguments.find(arg => ts.isArrowFunction(arg) || ts.isFunctionExpression(arg) || ts.isCallExpression(arg));
+      else init = undefined;
+    }
+    if (init) return init.body;
   }
   return null;
 }
@@ -1250,31 +1258,60 @@ export function citeIndex(file, text) {
     for (const child of children) visit(child, own);
   };
   visit(sf, null);
-  return {sf, lines, units};
+  return {sf, lines, units, spans: new Map()};
 }
 
 /**
- * The code lines `first`–`last` (1-based) cite: each unit a token on them resolves to, whole (a statement, a prop's
- * type or default, a JSX attribute, an export name), in source order. A unit inside another cited unit adds nothing. A
- * function, class or interface whose body runs past the cited lines cites its signature, not its body. Lines with no code (a
- * comment) cite themselves. Null when the lines are not in the file.
+ * What lines `first`–`last` (1-based) cite, with the stretch of the file it covers (`key`), or null when the lines are
+ * not in the file. Lines with code cite each unit a token on them resolves to, whole, in source order. A unit inside
+ * another cited unit adds nothing. A declaration that runs past the cited lines and has a body (a function, a class, an
+ * interface, an enum) cites the part before its body: its signature. Lines with no code (a comment) cite themselves.
  */
-export function citedCode(index, first, last) {
+function citedSpan(index, first, last) {
   const {sf, lines, units} = index;
   if (first < 1 || last < first || last > lines.length) return null;
   const found = [];
   for (let line = first - 1; line < last; line++) for (const unit of units[line]) if (!found.includes(unit)) found.push(unit);
-  if (found.length === 0) return lines.slice(first - 1, last).join('\n');
+  if (found.length === 0) return {text: lines.slice(first - 1, last).join('\n'), key: `lines ${first}-${last}`};
   const lastEnd = sf.getPositionOfLineAndCharacter(last - 1, 0) + lines[last - 1].length;
-  const outer = found.filter(unit => !found.some(other => other !== unit && other.getStart(sf) <= unit.getStart(sf) && other.getEnd() >= unit.getEnd()));
-  return outer
-    .sort((a, b) => a.getStart(sf) - b.getStart(sf))
-    .map(unit => {
-      const body = declarationBody(unit);
-      const start = unit.getStart(sf);
-      return body && body.getEnd() > lastEnd ? sf.text.slice(start, body.getStart(sf)) : unit.getText(sf);
-    })
-    .join('\n');
+  const outer = found
+    .filter(unit => !found.some(other => other !== unit && other.getStart(sf) <= unit.getStart(sf) && other.getEnd() >= unit.getEnd()))
+    .sort((a, b) => a.getStart(sf) - b.getStart(sf));
+  const parts = outer.map(unit => {
+    const body = declarationBody(unit);
+    const start = unit.getStart(sf);
+    const end = body && unit.getEnd() > lastEnd ? body.getStart(sf) : unit.getEnd();
+    return {start, end, text: sf.text.slice(start, end)};
+  });
+  return {text: parts.map(part => part.text).join('\n'), key: parts.map(part => `${part.start}-${part.end}`).join(',')};
+}
+
+/** The code lines `first`–`last` (1-based) cite (`citedSpan`), or null when the lines are not in the file. */
+export function citedCode(index, first, last) {
+  return citedSpan(index, first, last)?.text ?? null;
+}
+
+/**
+ * The digest of a sentence and the code lines `first`–`last` cite, or null when the lines are not in the file. Cited
+ * code that appears more than once in its file (the same code from other lines of the same count) digests with its
+ * number of copies, so an edit to one copy, or a new copy, changes the digest.
+ */
+export function citedDigest(sentence, index, first, last) {
+  const span = citedSpan(index, first, last);
+  if (!span) return null;
+  const count = last - first + 1;
+  if (!index.spans.has(count)) {
+    const byText = new Map();
+    for (let start = 1; start + count - 1 <= index.lines.length; start++) {
+      const other = citedSpan(index, start, start + count - 1);
+      const text = reviewedSource(other.text);
+      if (!byText.has(text)) byText.set(text, new Set());
+      byText.get(text).add(other.key);
+    }
+    index.spans.set(count, byText);
+  }
+  const copies = index.spans.get(count).get(reviewedSource(span.text))?.size ?? 1;
+  return webTextDigest(sentence, copies > 1 ? `${span.text}\u0000copies:${copies}` : span.text);
 }
 
 /** A review's `where` (`src/…:line` or `src/…:first-last`) as a file and lines, or null. */
@@ -1284,10 +1321,11 @@ export function parseWhere(where) {
 }
 
 /**
- * Where a review stands against the code: `current` (its digest is the sentence and the code `where` cites), `moved`
- * (the same code is now at other lines of the same file: `where` gives them), or `stale` (the cited code changed, or its
- * file is gone: review the sentence again). A review with no `where` digests the sentence alone. `read` gives a
- * package file's text, or null; `cache` keeps each file's reading across reviews.
+ * Where a review stands against the code: `current` (its digest is the sentence and the code `where` cites:
+ * `citedDigest`), `moved` (the same code is now at other lines of the same file: `where` gives the nearest), or `stale`
+ * (the cited code changed, a copy of it was added or edited, or its file is gone: review the sentence again). A review
+ * with no `where` digests the sentence alone. `read` gives a package file's text, or null; `cache` keeps each file's
+ * reading across reviews.
  */
 export function reviewStatus(sentence, entry, read = readPackageFile, cache = new Map()) {
   const at = parseWhere(entry.where);
@@ -1299,18 +1337,14 @@ export function reviewStatus(sentence, entry, read = readPackageFile, cache = ne
   }
   const index = cache.get(at.file);
   if (!index) return {state: 'stale', digest: null};
-  const digestAt = first => {
-    const cited = citedCode(index, first, first + at.last - at.first);
-    return cited == null ? null : webTextDigest(sentence, cited);
-  };
-  const here = digestAt(at.first);
+  const span = at.last - at.first;
+  const here = citedDigest(sentence, index, at.first, at.last);
   if (here === entry.digest) return {state: 'current', where: entry.where, digest: here};
   // Moved code keeps its review: the nearest lines whose cited code gives the same digest.
-  const span = at.last - at.first;
   for (let distance = 1; distance < index.lines.length; distance++) {
     for (const first of [at.first - distance, at.first + distance]) {
       if (first < 1 || first + span > index.lines.length) continue;
-      if (digestAt(first) === entry.digest) return {state: 'moved', where: `${at.file}:${first}${span ? `-${first + span}` : ''}`, digest: entry.digest};
+      if (citedDigest(sentence, index, first, first + span) === entry.digest) return {state: 'moved', where: `${at.file}:${first}${span ? `-${first + span}` : ''}`, digest: entry.digest};
     }
   }
   return {state: 'stale', where: entry.where, digest: here};

@@ -4,17 +4,18 @@
 //
 //   node scripts/component-docs.mjs --update-reviewed-digests
 //
-// Each review digests its sentence and only the code its `where` cites (component-docs-contract.mjs `citedCode`). For
+// Each review digests its sentence and only the code its `where` cites (component-docs-contract.mjs `citedDigest`). For
 // each review the command:
 //   - leaves a current review as it is;
-//   - moves `where` to the new lines when the cited code only moved;
+//   - moves `where` to the new lines when the cited code only moved (code that repeats in its file digests with its
+//     number of copies, so an edit to one copy is a change, not a move);
 //   - writes a new digest when the cited code changed, and lists the review: read its sentence against the code at
 //     `where` again before you commit, and fix the sentence, the verdict or `where` when they no longer hold.
 // It exits 1, and writes nothing, when a review cites a file or lines that are not there.
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {reviewStatus, webTextDigest, citeIndex, citedCode, parseWhere} from './component-docs-contract.mjs';
+import {reviewStatus, webTextDigest, citeIndex, citedDigest, parseWhere} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REVIEWED = path.join(PACKAGE_ROOT, 'scripts/component-docs-web-text-reviewed.json');
@@ -27,8 +28,7 @@ function digestNow(sentence, entry) {
   const at = parseWhere(entry.where);
   const file = at && path.join(PACKAGE_ROOT, at.file);
   if (!file || !fs.existsSync(file)) return null;
-  const cited = citedCode(citeIndex(at.file, fs.readFileSync(file, 'utf8')), at.first, at.last);
-  return cited == null ? null : webTextDigest(sentence, cited);
+  return citedDigest(sentence, citeIndex(at.file, fs.readFileSync(file, 'utf8')), at.first, at.last);
 }
 
 /**

@@ -23,7 +23,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {allowedApiNames, loadWebText, nativePropTypes, splitSentences, webComparable, webTextDigest, citeIndex, citedCode, reviewStatus, notOfferedForms, notOfferedNames, propTypeReviewProblems, propsWithOtherTypes, reviewedPropTypes, webPropTypes, webPropTypesFromSources, webExports, webExportsFromSources, contractProjections, contractProps, contractWebOnly, defaultFits, nativeDefault, exportedComponents, exportFields, typePromises, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
+import {allowedApiNames, loadWebText, nativePropTypes, splitSentences, webComparable, webTextDigest, citeIndex, citedCode, citedDigest, reviewStatus, notOfferedForms, notOfferedNames, propTypeReviewProblems, propsWithOtherTypes, reviewedPropTypes, webPropTypes, webPropTypesFromSources, webExports, webExportsFromSources, contractProjections, contractProps, contractWebOnly, defaultFits, nativeDefault, exportedComponents, exportFields, typePromises, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -614,6 +614,17 @@ test('a web-text review digests only the code it cites: other edits leave it cur
   // An edit to the cited line makes it stale.
   const citedEdit = lines.map((text, index) => (index === Number(line) - 1 ? text.replace('5000', '4000') : text)).join('\n');
   assert.equal(reviewStatus(sentence, review, withFile(citedEdit)).state, 'stale');
+  // Cited code that repeats in its file: an edit to the cited copy is stale, not a move to the other copy, and so is a
+  // new copy; moving the code keeps the review.
+  const twice = 'const a = {\n  size: 1,\n};\nconst b = {\n  size: 1,\n};\n';
+  const stamped = {where: 'src/probe.ts:2', digest: citedDigest('s', citeIndex('src/probe.ts', twice), 2, 2)};
+  const readProbe = text => name => (name === 'src/probe.ts' ? text : null);
+  assert.equal(reviewStatus('s', stamped, readProbe(twice)).state, 'current');
+  assert.equal(reviewStatus('s', stamped, readProbe(twice.replace('size: 1,', 'size: 2,'))).state, 'stale');
+  assert.deepEqual(reviewStatus('s', stamped, readProbe(`// moved\n${twice}`)), {state: 'moved', where: 'src/probe.ts:3', digest: stamped.digest});
+  assert.equal(reviewStatus('s', stamped, readProbe(`${twice}const c = {\n  size: 1,\n};\n`)).state, 'stale');
+  const once = {where: 'src/probe.ts:2', digest: citedDigest('s', citeIndex('src/probe.ts', 'const a = {\n  size: 1,\n};\n'), 2, 2)};
+  assert.equal(reviewStatus('s', once, readProbe('const a = {\n  size: 1,\n};\nconst b = {\n  size: 1,\n};\n')).state, 'stale');
   // So does a cited file that is gone, and a review with no code digests its sentence alone.
   assert.equal(reviewStatus(sentence, review, () => null).state, 'stale');
   assert.equal(reviewStatus('x', {digest: webTextDigest('x', ''), verdict: 'removed'}).state, 'current');
@@ -623,8 +634,16 @@ test('the code a review cites: the units on its lines, whole, and no more', () =
   const cite = (source, first, last = first) => citedCode(citeIndex('probe.tsx', source), first, last);
   // One element of a list, not the list.
   assert.equal(cite('function f({\n  a,\n  b = 1,\n}) {\n  return a + b;\n}\n', 3), 'b = 1');
-  // A function cited on its header gives its signature; its body does not count.
-  assert.equal(cite('export function F(p: P) {\n  return p;\n}\n', 1).replace(/\s+/g, ''), 'exportfunctionF(p:P)');
+  // A declaration cited on its header gives its signature; its body does not count.
+  const signature = (source, line = 1) => cite(source, line).replace(/\s+/g, '');
+  assert.equal(signature('export function F(p: P) {\n  return p;\n}\n'), 'exportfunctionF(p:P)');
+  assert.equal(signature('export interface P {\n  a: number;\n}\n'), 'exportinterfaceP');
+  assert.equal(signature('class C extends B {\n  m() {}\n}\n'), 'classCextendsB');
+  assert.equal(signature('enum E {\n  A,\n}\n'), 'enumE');
+  assert.equal(signature('export const F = forwardRef(function F(p: P, ref) {\n  return p;\n});\n'), 'exportconstF=forwardRef(functionF(p:P,ref)');
+  assert.equal(signature('const G = memo((p: P) =>\n  p.a,\n);\n'), 'constG=memo((p:P)=>');
+  // A declaration that ends on its cited lines is cited whole.
+  assert.equal(signature('function H() { return 1; }\n'), 'functionH(){return1;}');
   // A prop's type, a JSX attribute, an array element (one entry of a style list).
   assert.equal(cite('type P = {\n  isOn?: boolean;\n  size: number;\n};\n', 2), 'isOn?: boolean;');
   assert.equal(cite('const x = <View\n  accessible\n  style={[a, b]}\n/>;\n', 3), 'style={[a, b]}');

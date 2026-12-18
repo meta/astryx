@@ -7,6 +7,8 @@
   statement, prop type or default, object field, JSX attribute or child, array element or export name on them, whole),
   not the component's whole source. An edit to other code leaves the review current, and cited code that only moves
   keeps its review. Cited code that changes makes the review stale, and the docs test fails until it is read again.
+  Cited code that appears more than once in its file also digests its number of copies, so an edit to one copy, or a
+  new copy, is a change and not a move.
   `node scripts/component-docs.mjs --update-reviewed-digests` moves `where` to code that moved and writes a new digest
   for each review whose cited code changed, listing each one to read again. The existing 337 reviews were migrated
   with no sentence or verdict change. No app change is needed.
