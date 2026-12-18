@@ -2560,20 +2560,31 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
   const FRAME_60_MS = 1000 / 60;
 
   /**
-   * A translate curve of the thumb, page ms. `made` is when it was made.
-   * `committed` is the time of the frame whose rendering update first
-   * commits it, and `committedNow` the clock while that update ran. `start`
-   * is when the browser started it, and `end` when it stopped. `frames` are
-   * its keyframes, `[ms, x px from the rest of the side the switch was on]`.
-   * A presented frame can show the curve only when both hold: its frame is
-   * the frame of `committed` or a later one, since the compositor begins its
-   * frames in order; and it was presented after `committedNow`, since the
-   * update commits the curve after it runs.
+   * The curve count box: a fixed box at the viewport's foot whose x shows how
+   * many thumb curves the page has made. The page moves it in the same task
+   * that makes a curve, so the commit that carries a curve also carries its
+   * count, and a presented frame shows the count of the curves it can show.
+   * It is its own compositor layer outside the switch, and it moves by
+   * `transform`, so it adds no layout or paint to the switch.
+   */
+  const CURVE_COUNT = {
+    rgb: [255, 128, 0] as [number, number, number],
+    side: 12,
+    step: 16,
+    bottom: 4,
+    max: 20,
+  };
+
+  /**
+   * A translate curve of the thumb, page ms. `made` is when it was made, and
+   * `count` how many thumb curves the page had made by then, this one
+   * included. `start` is when the browser started it, and `end` when it
+   * stopped. `frames` are its keyframes, `[ms, x px from the rest of the side
+   * the switch was on]`.
    */
   interface ThumbCurve {
     made: number;
-    committed: number | null;
-    committedNow: number | null;
+    count: number;
     start: number | null;
     end: number | null;
     frames: [number, number][];
@@ -2681,13 +2692,14 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
    */
   /**
    * A frame on the page clock: its time, the marker's x, how many torn frames
-   * were dropped just before it, and its cast stamp, epoch ms.
+   * were dropped just before it, and the curve count it shows (null when it
+   * shows no curve count box).
    */
   type ClockedFrame = [
     ms: number,
     px: number,
     dropsBefore: number,
-    stamp: number,
+    curveCount: number | null,
   ];
 
   async function thumbOnControlClock(
@@ -2695,9 +2707,43 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     castFrames: Parameters<typeof trackMarker>[1],
     starts: [number, number],
   ): Promise<ClockedFrame[]> {
-    const [control, ahead, tracked] = await trackMarkers(page, castFrames, {
-      colors: [controlColor(), controlColor({ahead: true}), MARKER_RGB],
-    });
+    const height = await page.evaluate(() => window.innerHeight);
+    const countTop = height - CURVE_COUNT.bottom - CURVE_COUNT.side;
+    const [control, ahead, tracked, counted] = await trackMarkers(
+      page,
+      castFrames,
+      {
+        colors: [
+          controlColor(),
+          controlColor({ahead: true}),
+          MARKER_RGB,
+          {
+            rgb: CURVE_COUNT.rgb,
+            region: {
+              x: 0,
+              y: countTop - 2,
+              width: CURVE_COUNT.side + CURVE_COUNT.max * CURVE_COUNT.step + 4,
+              height: CURVE_COUNT.side + 4,
+            },
+          },
+        ],
+      },
+    );
+    const curveCounts = new Map(
+      counted.flatMap(f =>
+        f.box == null || f.box.width <= 0
+          ? []
+          : [
+              [
+                f.t,
+                Math.round(
+                  (f.box.x + f.box.width / 2 - CURVE_COUNT.side / 2) /
+                    CURVE_COUNT.step,
+                ),
+              ] as const,
+            ],
+      ),
+    );
     const pageTime = pageTimesOnControls(control, {
       ahead,
       controlStarts: starts,
@@ -2718,7 +2764,12 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       }
       const at = pageTime.get(f.t);
       if (at != null) {
-        clocked.push([at, f.box.x + f.box.width / 2, dropsBefore, f.t]);
+        clocked.push([
+          at,
+          f.box.x + f.box.width / 2,
+          dropsBefore,
+          curveCounts.get(f.t) ?? null,
+        ]);
         dropsBefore = 0;
       }
     }
@@ -2775,7 +2826,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     // when the browser started it, and its keyframes. It notes the second
     // lift too. The marks use the page's clocks from before the freeze and the
     // timer gate replaced them, so they read real time from `origin`.
-    await page.addInitScript(() => {
+    await page.addInitScript(count => {
       const animate = Element.prototype.animate;
       const startTime = Object.getOwnPropertyDescriptor(
         Animation.prototype,
@@ -2803,22 +2854,18 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       }
       const now = performance.now.bind(performance);
       const frame = requestAnimationFrame.bind(window);
-      // The time of the frame whose rendering update runs now, if any. A
-      // curve the page makes then is committed by that frame. A message task
-      // clears it once that update has ended.
-      let renderingFrame: number | null = null;
-      const updateEnded = new MessageChannel();
-      updateEnded.port1.onmessage = () => {
-        renderingFrame = null;
+      const countBox = document.createElement('div');
+      countBox.style.cssText = `position:fixed;left:0;bottom:${count.bottom}px;width:${count.side}px;height:${count.side}px;margin:0;padding:0;border:0;background:rgb(${count.rgb.join(',')});will-change:transform;contain:strict;pointer-events:none;z-index:2147483647;`;
+      // An init script can run before the document has its root element.
+      const attach = () => {
+        (document.body ?? document.documentElement)?.appendChild(countBox);
       };
-      window.requestAnimationFrame = callback =>
-        frame(time => {
-          if (renderingFrame !== time) {
-            renderingFrame = time;
-            updateEnded.port2.postMessage(null);
-          }
-          callback(time);
-        });
+      if (document.documentElement == null) {
+        document.addEventListener('DOMContentLoaded', attach, {once: true});
+      } else {
+        attach();
+      }
+      let curvesMade = 0;
       const w = window as unknown as {__thumb?: ThumbRecord};
       const record: ThumbRecord = {armed: false, lift: null, curves: []};
       w.__thumb = record;
@@ -2840,10 +2887,18 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         }
         const effect = animation.effect as KeyframeEffect;
         const duration = Number(effect.getTiming().duration);
+        curvesMade += 1;
+        if (curvesMade > count.max) {
+          throw new Error(
+            `the curve count box shows at most ${count.max} curves`,
+          );
+        }
+        // The same task makes the curve and moves the box, and no commit
+        // splits a task, so each frame shows both or neither.
+        countBox.style.transform = `translateX(${curvesMade * count.step}px)`;
         const curve: ThumbCurve = {
           made: now(),
-          committed: renderingFrame,
-          committedNow: renderingFrame == null ? null : now(),
+          count: curvesMade,
           start: null,
           end: null,
           frames: effect
@@ -2855,14 +2910,8 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         };
         record.curves.push(curve);
         recorded.set(animation, curve);
-        // Made outside a rendering update, the curve is committed by the
-        // next one: the first frame callback after it gets that frame's time.
         const readStart = (left: number) =>
-          frame(time => {
-            if (curve.committed == null) {
-              curve.committed = time;
-              curve.committedNow = now();
-            }
+          frame(() => {
             const at = startOf?.call(animation);
             if (at != null) {
               curve.start = Number(at);
@@ -2887,7 +2936,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         animation.addEventListener('finish', ended);
         return animation;
       };
-    });
+    }, CURVE_COUNT);
     await installPageFreeze(page);
     const {driver, input, thumb, center} = await openSwitch(page, undefined, {
       belowControls: true,
@@ -2986,6 +3035,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     if (travelCurve?.start == null) {
       throw new Error('the travel has no started curve');
     }
+    const travelStart = travelCurve.start;
     const travelShift =
       Math.abs(
         travelCurve.frames[travelCurve.frames.length - 1][1] - TRAVEL_PX,
@@ -3038,7 +3088,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       {
         min: 10,
         during: 'the travel and its catch',
-        where: frame => frame.t >= origin + travelCurve.start - FRAME_60_MS,
+        where: frame => frame.t >= origin + travelStart - FRAME_60_MS,
       },
     );
     // A retarget starts at the frame that commits it, from the value on
@@ -3056,8 +3106,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     // keyframe.
     interface ShownCurve {
       start: number;
-      /** The commit's frame time and the clock after which it lands, page ms. */
-      committed: {frame: number; after: number} | null;
+      count: number;
       end: number | null;
       x(at: number): number;
     }
@@ -3069,10 +3118,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       const frames = curve.frames.map(([ms, x]) => [ms, x + shift]);
       return {
         start: startsAt,
-        committed:
-          curve.committed == null || curve.committedNow == null
-            ? null
-            : {frame: curve.committed, after: curve.committedNow},
+        count: curve.count,
         end: curve.end,
         x: at => keyframeAt(frames, at - startsAt),
       };
@@ -3118,22 +3164,20 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     // Each presented frame shows the newest curve the compositor has, at the
     // frame's own time. That is the travel, a curve started after the lift,
     // or the off side's rest after the last one ends. The curves replace one
-    // another only in order. A frame shows a curve once the rendering update
-    // that commits it has run (see `ThumbCurve`). A curve keeps the clock of
-    // the call that made it, and such a frame can have begun before the
-    // call. It then shows the curve at its first keyframe. The cast stamps a
-    // frame no earlier than it was presented. Frames begin one 60 Hz frame
-    // apart, so a frame's time read off the controls names its frame.
+    // another only in order. A frame shows a curve once the commit that
+    // carries it lands: the frame's curve count reaches the curve's count.
+    // That frame can begin before the curve's start, and then shows the
+    // curve at its first keyframe.
     const lastEnd = sequence[sequence.length - 1].end;
     const showsAt: number[] = [];
     let index = 0;
-    const canShow = (curve: ShownCurve, at: number, stamp: number) =>
-      curve.committed == null
-        ? curve.start <= at + 1
-        : Math.round((at - curve.committed.frame) / FRAME_60_MS) >= 0 &&
-          stamp >= origin + curve.committed.after;
-    for (const [t, x, , stamp] of samples) {
+    for (const [t, x, , curveCount] of samples) {
       const at = t - origin;
+      if (curveCount == null) {
+        throw new Error(
+          `the frame at ${at.toFixed(1)} ms shows no curve count box`,
+        );
+      }
       const onX = x - rest - TRAVEL_PX;
       const valueOf = (i: number) =>
         i < sequence.length ? sequence[i].x(at) : -TRAVEL_PX;
@@ -3143,7 +3187,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
           (i === 0 ||
             (i === sequence.length
               ? lastEnd != null && at >= lastEnd - FRAME_60_MS
-              : canShow(sequence[i], at, stamp))),
+              : sequence[i].count <= curveCount)),
       );
       const match = candidates.find(i => Math.abs(valueOf(i) - onX) <= 1);
       if (match == null) {
