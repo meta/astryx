@@ -980,6 +980,22 @@ describe('truncated text shows one tooltip, not two', () => {
               docs
             </a>
           </Text>
+          <Text type="body" maxLines={1}>
+            Holds a link at tabindex -2, wider than the space it has{' '}
+            <a href="/docs" tabIndex={-2}>
+              docs
+            </a>
+          </Text>
+          <Text type="body" maxLines={1}>
+            Holds an invisible link, wider than the space it has{' '}
+            <a href="/docs" style={{visibility: 'hidden'}}>
+              docs
+            </a>
+          </Text>
+          <Text type="body" maxLines={1}>
+            Holds a button role that takes no focus, wider than the space it has{' '}
+            <span role="button">Go</span>
+          </Text>
         </>,
       );
       for (const label of [
@@ -987,6 +1003,9 @@ describe('truncated text shows one tooltip, not two', () => {
         /Holds a hidden link/,
         /Holds an inert link/,
         /Holds a link out of the tab order/,
+        /Holds a link at tabindex -2/,
+        /Holds an invisible link/,
+        /Holds a button role that takes no focus/,
       ]) {
         await waitFor(() =>
           expect(

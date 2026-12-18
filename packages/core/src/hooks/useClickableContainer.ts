@@ -49,6 +49,11 @@ import {
   setPressDelegate,
 } from '../privateAttributes/pressDelegate.stylex';
 import {isElement, isHTMLElement} from '../utils/nodeType';
+import {
+  FOCUSABLE_SELECTOR,
+  isTabStop,
+  isVisiblyFocusable,
+} from './focusableSelector';
 import {containsAlongFlatTree, parentAcrossShadow} from '../utils/flatTree';
 import {markedFocusOwner} from '../privateAttributes/focusOwner.stylex';
 import {isLayerRoot} from '../privateAttributes/layerRoot.stylex';
@@ -187,29 +192,16 @@ export function focusOwnerOf(content: Element): Element | null {
 }
 
 /**
- * Whether a keyboard user can reach `control` with Tab: it is not disabled or
- * out of the tab order, and nothing between it and `content` hides it or
- * makes it inert.
+ * Whether a keyboard user can reach `control` with Tab, judged as Core's focus
+ * trap judges it (`hooks/focusableSelector`).
  */
-function isTabReachable(control: Element, content: Element): boolean {
-  if (control.matches(':disabled, [tabindex="-1"]')) {
-    return false;
-  }
-  const view = control.ownerDocument.defaultView;
-  for (
-    let node: Node | null = control;
-    node != null && node !== content;
-    node = parentAcrossShadow(node)
-  ) {
-    if (
-      isElement(node) &&
-      (node.matches('[hidden], [inert], [aria-hidden="true"]') ||
-        view?.getComputedStyle(node).display === 'none')
-    ) {
-      return false;
-    }
-  }
-  return true;
+function isTabReachable(control: Element): boolean {
+  return (
+    isHTMLElement(control) &&
+    control.matches(FOCUSABLE_SELECTOR) &&
+    isTabStop(control) &&
+    isVisiblyFocusable(control)
+  );
 }
 
 /**
@@ -224,7 +216,7 @@ export function holdsFocusTaker(content: Element): boolean {
     for (const control of scope.querySelectorAll(
       `${INTERACTIVE_SELECTORS}, ${FOCUS_ONLY_ROLES}`,
     )) {
-      if (takesFocus(control) && isTabReachable(control, content)) {
+      if (takesFocus(control) && isTabReachable(control)) {
         return true;
       }
     }
