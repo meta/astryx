@@ -24,13 +24,15 @@ import {
   type Page,
 } from '@astryxdesign/a11y-spec/playwright';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
+import {resetAuditEvidence} from '@astryxdesign/a11y-spec/evidence';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 
-const OUTPUT = path.resolve('text-audit-evidence');
+const EVIDENCE = path.resolve('text-audit-evidence');
+let OUTPUT = EVIDENCE;
 const DESKTOP = {width: 1000, height: 700};
 const TOUCH = {width: 390, height: 844};
 const LONG =
@@ -59,7 +61,7 @@ const COLOR_TOKEN: Record<string, string> = {
 };
 const WEIGHTS = ['normal', 'medium', 'semibold', 'bold'];
 
-test.describe.configure({retries: 0});
+test.describe.configure({mode: 'serial', retries: 0});
 
 let server: StaticServer;
 let checkoutSha: string;
@@ -210,6 +212,7 @@ type Check = {
   selector?: string;
   viewport?: {width: number; height: number};
   tokens?: Record<string, string>;
+  prepare?: (target: Locator) => Promise<void>;
   verify: (reading: Reading, fail: (message: string) => void) => void;
   interact?: (
     page: Page,
@@ -240,6 +243,29 @@ function same(
 }
 
 const textSelector = '#storybook-root .astryx-text';
+
+/** The role Chromium's accessibility tree gives the first element matching `selector`. */
+async function axRole(page: Page, selector: string): Promise<string | null> {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const {root} = await cdp.send('DOM.getDocument', {depth: 0});
+    const {nodeId} = await cdp.send('DOM.querySelector', {
+      nodeId: root.nodeId,
+      selector,
+    });
+    const {nodes} = await cdp.send('Accessibility.getPartialAXTree', {
+      nodeId,
+      fetchRelatives: false,
+    });
+    const node = nodes[0];
+    if (node == null) {
+      return null;
+    }
+    return node.ignored ? 'none' : String(node.role?.value ?? null);
+  } finally {
+    await cdp.detach();
+  }
+}
 
 const checks: Check[] = [
   ...BUILT_IN_TYPES.map((type): Check => ({
@@ -406,14 +432,17 @@ const checks: Check[] = [
     name: 'justify-start-default',
     story: 'body',
     args: {display: 'block'},
+    // The default sets no alignment, so the text follows a centered parent.
+    prepare: async target => {
+      await target.evaluate(element => {
+        (element.parentElement as HTMLElement).style.textAlign = 'center';
+      });
+    },
     verify: (reading, fail) => {
-      same(fail, 'text-align', reading.textAlign, 'start');
-      const lead =
-        reading.direction === 'rtl'
-          ? reading.textInline.end
-          : reading.textInline.start;
-      if (lead > 1) {
-        fail(`start text sits ${lead}px from its start edge`);
+      same(fail, 'text-align', reading.textAlign, 'center');
+      const {start, end} = reading.textInline;
+      if (Math.abs(start - end) > 2) {
+        fail(`default text does not follow its parent: ${start}px / ${end}px`);
       }
     },
   },
@@ -441,12 +470,12 @@ const checks: Check[] = [
         fail(`role ${reading.role}`);
       }
     },
-    interact: async (page, target, fail) => {
-      const snapshot = await page.locator('#storybook-root').ariaSnapshot();
-      if (/^\s*- (paragraph|heading|label)/m.test(snapshot)) {
-        fail(`span exposes a role: ${snapshot}`);
+    interact: async (page, _target, fail) => {
+      const role = await axRole(page, textSelector);
+      if (role !== 'generic' && role !== 'none') {
+        fail(`span has the role ${role} in the accessibility tree`);
       }
-      return {ariaSnapshot: snapshot, text: await target.textContent()};
+      return {axRole: role};
     },
   },
   {
@@ -460,11 +489,11 @@ const checks: Check[] = [
       }
     },
     interact: async (page, _target, fail) => {
-      const snapshot = await page.locator('#storybook-root').ariaSnapshot();
-      if (!snapshot.includes('- paragraph')) {
-        fail(`p is not a paragraph in the accessibility tree: ${snapshot}`);
+      const role = await axRole(page, textSelector);
+      if (role !== 'paragraph') {
+        fail(`p has the role ${role} in the accessibility tree`);
       }
-      return {ariaSnapshot: snapshot};
+      return {axRole: role};
     },
   },
   ...(['above', 'below'] as const).map((placement): Check => ({
@@ -573,10 +602,26 @@ const touchCheck: Check = {
   interact: async (page, target, fail) => {
     await target.tap();
     const tooltip = page.getByRole('tooltip');
-    await tooltip.waitFor({state: 'visible', timeout: 5000}).catch(() => {
+    const opened = await tooltip
+      .waitFor({state: 'visible', timeout: 5000})
+      .then(() => true)
+      .catch(() => false);
+    if (!opened) {
       fail('a tap on clipped text opens no tooltip');
-    });
-    return {tooltipLayers: await page.locator('[role="tooltip"]').count()};
+    }
+    const tip = opened ? ((await tooltip.textContent())?.trim() ?? '') : '';
+    if (opened && tip !== LONG) {
+      fail(`tooltip text "${tip}"`);
+    }
+    const describedBy = await target.getAttribute('aria-describedby');
+    if (describedBy != null) {
+      fail(`text gains aria-describedby ${describedBy}`);
+    }
+    return {
+      tooltipLayers: await page.locator('[role="tooltip"]').count(),
+      tooltipText: tip,
+      describedBy,
+    };
   },
 };
 
@@ -612,7 +657,7 @@ const runs: Run[] = [
 ];
 
 test.beforeAll(async () => {
-  fs.mkdirSync(OUTPUT, {recursive: true});
+  OUTPUT = resetAuditEvidence(EVIDENCE, test.info());
   checkoutSha = execFileSync('git', ['rev-parse', 'HEAD'], {
     encoding: 'utf8',
   }).trim();
@@ -671,6 +716,9 @@ for (const run of runs) {
       const failures: string[] = [];
       const fail = (message: string) => failures.push(message);
       const sensors = await page.evaluate(() => ({
+        theme: document
+          .querySelector('[data-astryx-theme]')
+          ?.getAttribute('data-astryx-theme'),
         mode: document.documentElement.getAttribute('data-theme'),
         direction: getComputedStyle(
           document.querySelector('#storybook-root .astryx-text') ??
@@ -684,6 +732,9 @@ for (const run of runs) {
           document.documentElement.scrollWidth -
           document.documentElement.clientWidth,
       }));
+      if (sensors.theme !== 'neutral') {
+        fail(`theme ${sensors.theme}`);
+      }
       if (sensors.mode !== run.mode) {
         fail(`mode ${sensors.mode}`);
       }
@@ -697,7 +748,13 @@ for (const run of runs) {
         fail(`page scrolls sideways by ${sensors.pageOverflow}px`);
       }
 
+      await run.check.prepare?.(target);
       const reading = await readText(target, run.check.tokens ?? {});
+      for (const [name, value] of Object.entries(reading.resolved)) {
+        if (value === '') {
+          fail(`the theme value ${name} resolves to nothing`);
+        }
+      }
       run.check.verify(reading, fail);
       const frames: {name: string; sha256: string}[] = [];
       const frame = async (name: string) => {

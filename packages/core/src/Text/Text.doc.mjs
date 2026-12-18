@@ -91,7 +91,7 @@ export const docs = {
       name: 'display',
       type: "'inline' | 'block'",
       description:
-        "Display type. Overridden when maxLines > 0 or hasCapsize is true: maxLines above 1 renders a line-clamp box, and maxLines={1} or hasCapsize renders 'block'.",
+        "Display type. Overridden when hasCapsize is true or maxLines > 0: hasCapsize renders 'block'; otherwise maxLines above 1 renders a line-clamp box and maxLines={1} renders 'block'.",
       default: "'inline'",
     },
     {

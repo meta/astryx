@@ -96,8 +96,9 @@ export interface TextProps extends Omit<BaseProps, 'children'> {
 
   /**
    * Display type. Text defaults to inline.
-   * Note: Overridden when maxLines > 0 or hasCapsize is true. maxLines above 1
-   * renders a line-clamp box; maxLines={1} or hasCapsize renders 'block'.
+   * Note: Overridden when hasCapsize is true or maxLines > 0. hasCapsize renders
+   * 'block'; otherwise maxLines above 1 renders a line-clamp box and
+   * maxLines={1} renders 'block'.
    * @default 'inline'
    */
   display?: TextDisplay;
