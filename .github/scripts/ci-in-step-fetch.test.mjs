@@ -1,0 +1,142 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file ci-in-step-fetch.test.mjs
+ * @input .github/workflows/ci.yml (build-storybook) and lint.yml (Check
+ *   Changeset coverage), aliases resolved
+ * @output Contract: a step in these places makes a git connection only where
+ *   the data is in neither the checkout nor GitHub's API. Each such command is
+ *   listed here with the reason, and in the Changeset coverage step each
+ *   network read that fails prints an `::error` that names what it could not
+ *   read
+ * @position Contract test for the repository's GitHub Actions workflows
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import {describe, expect, it} from 'vitest';
+import yaml from 'yaml';
+
+const root = path.resolve(import.meta.dirname, '../..');
+const load = file =>
+  yaml.parse(
+    fs.readFileSync(path.join(root, '.github/workflows', file), 'utf8'),
+  );
+
+/** A git command that opens a connection, or a script that fetches. */
+const NETWORK = /\bgit\b[^\n]*\b(fetch|ls-remote|pull|clone)\b|merge-base\.sh/;
+
+/**
+ * Every git connection allowed in the steps this contract covers: the step,
+ * the command and why the checkout and GitHub's API cannot give the data.
+ */
+const ALLOWED = [
+  {
+    step: 'Interaction check: fetch the base branch for the component analysis',
+    command: /git fetch origin \$\{\{ github\.base_ref \}\} --depth=50/,
+    reason:
+      'an interaction check skips the merge-base search and compares with its base tip',
+  },
+  {
+    step: 'Find the merge base',
+    command: /git fetch -q --depth=1 origin "\$sha"/,
+    reason:
+      "GitHub's compare named a merge base that the 50-commit head checkout does not hold",
+  },
+  {
+    step: 'Find the merge base',
+    command: /merge-base\.sh "\$BASE_REF"/,
+    reason: "the fallback when GitHub's compare call fails",
+  },
+  {
+    step: "Build the latest release's API surface without main's copy",
+    command: /git fetch -q --no-tags --depth=1 origin "\+refs\/tags\/\$\{TAG\}/,
+    reason:
+      "Main kept no API surface for the release, so the tag's tree is built",
+  },
+  {
+    step: 'Report API changes against the latest release',
+    command: /git fetch -q --no-tags --depth=1 origin "\$TAG_SHA"/,
+    reason: "the release tag's commit, only when the checkout lacks it",
+  },
+  {
+    step: 'Check Changeset coverage',
+    command:
+      /git fetch --no-tags --depth=1 origin "\+refs\/tags\/\$\{RELEASED\}/,
+    reason: "the released CLI JSON ids are read from the tag's tree with git",
+  },
+];
+
+/** The network command lines of a step's script, without comments. */
+const networkLines = run =>
+  String(run ?? '')
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => !line.startsWith('#') && NETWORK.test(line));
+
+/** Lines in `steps` that open a connection no entry allows. */
+const unlisted = (steps, allowed = ALLOWED) =>
+  steps.flatMap(step =>
+    networkLines(step.run)
+      .filter(
+        line =>
+          !allowed.some(
+            entry => entry.step === step.name && entry.command.test(line),
+          ),
+      )
+      .map(line => `${step.name ?? step.uses}: ${line}`),
+  );
+
+const storybook = load('ci.yml').jobs['build-storybook'].steps;
+const coverage = load('lint.yml').jobs.lint.steps.find(
+  step => step.name === 'Check Changeset coverage',
+);
+
+describe('git connections inside a step', () => {
+  it('fails a step that fetches what the checkout or the API already gives', () => {
+    expect(
+      unlisted([
+        {
+          name: 'Fetch base branch for PR analysis',
+          run: 'git fetch origin ${{ github.base_ref }} --depth=50',
+        },
+        {
+          name: 'Check Changeset coverage',
+          run: 'git fetch --no-tags --depth=2 origin "$MERGE_SHA"',
+        },
+      ]),
+    ).toEqual([
+      'Fetch base branch for PR analysis: git fetch origin ${{ github.base_ref }} --depth=50',
+      'Check Changeset coverage: git fetch --no-tags --depth=2 origin "$MERGE_SHA"',
+    ]);
+  });
+
+  it('gives every allowed connection a reason', () => {
+    for (const entry of ALLOWED)
+      expect(entry.reason.length).toBeGreaterThan(20);
+  });
+
+  it('leaves build-storybook only the listed connections', () => {
+    expect(unlisted(storybook)).toEqual([]);
+  });
+
+  it('leaves the Changeset coverage step only the release tag fetch', () => {
+    expect(coverage).toBeDefined();
+    expect(unlisted([coverage])).toEqual([]);
+    expect(coverage.run).not.toMatch(/git ls-remote/);
+  });
+
+  it('names what the Changeset coverage step could not read when a network read fails', () => {
+    const lines = coverage.run.split('\n').map(line => line.trim());
+    const reads = lines
+      .map((line, i) => [line, i])
+      .filter(([line]) => /\b(git fetch|curl)\b/.test(line));
+    expect(reads.length).toBeGreaterThan(0);
+    for (const [line, i] of reads) {
+      expect(line, line).toMatch(/^if ! /);
+      const handler = lines.slice(i, i + 4).join('\n');
+      expect(handler, line).toMatch(/echo "::error title=Changeset coverage::/);
+      expect(handler, line).toMatch(/exit 1/);
+    }
+  });
+});

@@ -1,9 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * build-storybook finds the pull request's merge base once, deep enough for a
- * branch far behind main, else from GitHub's compare; how far a branch is
- * behind never fails the job. Without a merge base the size and API
+ * build-storybook finds the pull request's merge base once, from GitHub's
+ * compare, fetching that one commit only when the head checkout lacks it; only
+ * when the compare call fails does it search the history, up to five times 200
+ * commits deep. It fetches no base branch, and how far a branch is behind
+ * never fails the job. Without a merge base the size and API
  * comparisons are skipped by name. The API change report reads that same
  * merge base instead of searching again.
  */
@@ -28,10 +30,21 @@ const skipNote = steps.find(
 const job = ci.jobs['build-storybook'];
 
 describe("build-storybook's merge base", () => {
-  it('is searched up to five times 200 commits deep', () => {
+  it("asks GitHub's compare first, and searches the history up to five times 200 commits deep only when that call fails", () => {
     expect(find.run).toMatch(
       /merge-base\.sh "\$BASE_REF" 'the size comparisons' 5\b/,
     );
+    expect(find.run.indexOf('curl ')).toBeLessThan(
+      find.run.indexOf('merge-base.sh'),
+    );
+  });
+
+  it('fetches the base branch only for an interaction check, which skips the search', () => {
+    const fetches = steps.filter(step =>
+      /git fetch origin \$\{\{ github\.base_ref \}\}/.test(step.run ?? ''),
+    );
+    expect(fetches.length).toBe(1);
+    expect(fetches[0].if).toContain("env.INTERACTION_CHECK_BASE == 'true'");
   });
 
   it('never fails the job because the branch is far behind', () => {
@@ -41,7 +54,12 @@ describe("build-storybook's merge base", () => {
 
   describe('when the step runs', () => {
     // Runs the step's own script in a scratch folder with a fake merge-base.sh, curl and git.
-    function runStep({localSha = '', compare = null, fetchOk = true}) {
+    function runStep({
+      localSha = '',
+      compare = null,
+      fetchOk = true,
+      inHistory = false,
+    }) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-base-step-'));
       const bin = path.join(dir, 'bin');
       fs.mkdirSync(path.join(dir, '.github/scripts'), {recursive: true});
@@ -52,7 +70,7 @@ describe("build-storybook's merge base", () => {
       };
       script(
         path.join(dir, '.github/scripts/merge-base.sh'),
-        localSha ? `echo ${localSha}` : 'exit 0',
+        `echo merge-base.sh >> "${dir}/calls"; ${localSha ? `echo ${localSha}` : 'exit 0'}`,
       );
       // Like curl, the body goes to the file `-o` names, else to stdout.
       script(
@@ -63,9 +81,10 @@ describe("build-storybook's merge base", () => {
             : `out=; while [ $# -gt 0 ]; do [ "$1" = -o ] && { out=$2; shift; }; shift; done; body='${typeof compare === 'string' ? compare : JSON.stringify(compare)}'; if [ -n "$out" ]; then printf '%s' "$body" > "$out"; else printf '%s' "$body"; fi`
         }`,
       );
+      // `git cat-file -e` answers whether the head checkout holds the commit.
       script(
         path.join(bin, 'git'),
-        `echo "git $*" >> "${dir}/calls"; exit ${fetchOk ? 0 : 1}`,
+        `if [ "$1" = cat-file ]; then exit ${inHistory ? 0 : 1}; fi; echo "git $*" >> "${dir}/calls"; exit ${fetchOk ? 0 : 1}`,
       );
       const output = path.join(dir, 'output');
       const summary = path.join(dir, 'summary');
@@ -104,12 +123,22 @@ describe("build-storybook's merge base", () => {
       return run;
     }
 
-    it('uses the merge base the deepened history finds, without asking GitHub', () => {
-      const run = runStep({localSha: 'a'.repeat(40)});
+    it("uses the merge base GitHub's compare names, fetching nothing when the head checkout holds it", () => {
+      const run = runStep({
+        compare: {merge_base_commit: {sha: 'a'.repeat(40)}},
+        inHistory: true,
+      });
       expect(run.status).toBe(0);
       expect(run.output).toBe(`sha=${'a'.repeat(40)}\n`);
-      expect(run.calls).not.toContain('curl');
+      expect(run.calls).toBe('curl\n');
       expect(run.summary).toBe('');
+    });
+
+    it('searches the history only when the compare call fails', () => {
+      const run = runStep({localSha: 'e'.repeat(40)});
+      expect(run.status).toBe(0);
+      expect(run.output).toBe(`sha=${'e'.repeat(40)}\n`);
+      expect(run.calls).toBe('curl\nmerge-base.sh\n');
     });
 
     it("beyond the fetched history, fetches the merge base GitHub's compare names", () => {
@@ -121,6 +150,7 @@ describe("build-storybook's merge base", () => {
       expect(run.calls).toContain(
         `git fetch -q --depth=1 origin ${'b'.repeat(40)}`,
       );
+      expect(run.calls).not.toContain('merge-base.sh');
       expect(run.stdout).toContain('::notice title=Merge base::');
       expect(run.summary).toContain(
         `Merge base ${'b'.repeat(8)} found via GitHub compare, fetched at depth 1.`,
@@ -143,7 +173,7 @@ describe("build-storybook's merge base", () => {
         );
         expect(run.stderr).not.toContain('SyntaxError');
         expect(run.summary).toContain(
-          "No merge base with main was found (GitHub's compare or the fetch of its merge base failed)",
+          "No merge base with main was found (GitHub's compare, the fetch of its merge base or the history search failed)",
         );
       }
     });
