@@ -90,8 +90,8 @@ export function announcePolite(message: string): void {
 /**
  * Announces `message` now: `polite` after current speech, `assertive` at once. Both use React Native's announcement,
  * with or without its queue option. On Android, React Native drops that option, so `assertive` writes to the
- * assertive live region of the window on top: the deepest LayerProvider or Android modal window. With no region
- * mounted, it falls back to the queued announcement. Android tells an app nothing when TalkBack has finished speaking
+ * assertive live region of the window on top: the app's root LayerProvider, or a modal window or presented surface
+ * above it. With no region mounted, it falls back to the queued announcement. Android tells an app nothing when TalkBack has finished speaking
  * (iOS has React Native's `announcementFinished` event), so there is no such signal here.
  */
 export function announce(

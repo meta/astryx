@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * LayerProvider's internal contexts (not exported from the package; the Tooltip folder imports them).
+ * LayerProvider's internal contexts (not exported from the package; other folders import them).
  * - LayerContext: present/dismiss plus `subscribeTouch`, which tells a tap-opened surface that a new touch
  *   started anywhere under the root, so it can close (touch platforms have no "click outside"), and
  *   `holdDismissShield`, which a surface that closes on an outside tap holds while it is open: the provider then lays a
@@ -19,6 +19,8 @@
  *   natively presented modal route, a modal sheet's window). That provider registers with the one under it while it is
  *   up, and a toast raised under it shows in it (`topmost`): the page beneath is covered, so a toast there would be
  *   invisible. Popovers and menus stay in their trigger's layer. A provider resets it for its own subtree.
+ * - AnnounceWindow and writeAssertive: each window's assertive announcement region on Android (below; src/internal/a11y
+ *   writes to it).
  */
 import React from 'react';
 import {Platform, StyleSheet, View} from 'react-native';
@@ -340,9 +342,10 @@ export function useLayerToastConfig(): ResolvedToastConfig {
 }
 
 // The assertive announcement channel on Android. React Native's Android announcement drops the queue option, so
-// TalkBack queues it; a change in an assertive live region stops TalkBack's current speech instead. Each window has a
-// region: every LayerProvider, and each Android window with no LayerProvider (Lightbox, the AppShell drawer). The
-// deepest window takes the words; between windows at one depth, the one mounted last does.
+// TalkBack queues it; a change in an assertive live region stops TalkBack's current speech instead. Each window has one
+// region: the app's root LayerProvider, a presented surface's LayerProvider (a modal route, a modal or native sheet),
+// ModalWindow, and Lightbox and the AppShell drawer on Android. A LayerProvider nested in a page has none. The deepest
+// window takes the words; between windows at one depth, the one mounted last does.
 
 const ANNOUNCE_CLEAR_DELAY_MS = 2000;
 
@@ -451,14 +454,24 @@ function AnnounceRegion({depth}: {depth: number}): React.JSX.Element {
   });
 }
 
-/** A window's content one window deeper, and on Android the window's assertive announcement region after it. */
+/**
+ * A window's content, and on Android the window's assertive announcement region after it, one window deeper.
+ * `isWindow={false}` (a LayerProvider that is not a window root) passes through when a window region is already above
+ * it, so a provider nested in a page never takes the page's messages.
+ */
 export function AnnounceWindow({
   children,
+  isWindow = true,
 }: {
   children: React.ReactNode;
+  isWindow?: boolean;
 }): React.JSX.Element {
-  const depth = React.useContext(AnnounceDepthContext) + 1;
+  const outer = React.useContext(AnnounceDepthContext);
   const isAndroid = Platform.select({android: true, default: false});
+  if (!isWindow && outer > 0) {
+    return React.createElement(React.Fragment, null, children);
+  }
+  const depth = outer + 1;
   return React.createElement(
     AnnounceDepthContext.Provider,
     {value: depth},

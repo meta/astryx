@@ -19,9 +19,11 @@ import {
 import {queryByTestID} from '../../test/tree';
 import {useAnnounce} from '../helpers/internal/announce';
 import {AppShell} from '../AppShell/AppShell';
+import {PresentedLayerContext} from './internal/context';
 import {LayerProvider} from './LayerProvider';
 import {Lightbox} from '../Lightbox/Lightbox';
 import {announce, useAnnounceOnChange} from '../internal/a11y';
+import {ModalWindow} from '../internal/modalWindow';
 
 const REGION = 'astryx-announce-assertive';
 
@@ -139,12 +141,33 @@ describe('assertive announcements on Android', () => {
     });
   });
 
-  it('go to the most recently mounted provider (a modal window above the page), then back when it closes', () => {
+  it('go to the root region, never to a LayerProvider nested in the page', () => {
     selectingPlatform('android', () => {
-      const page = (isModalOpen: boolean) =>
+      const tree = renderWithTheme(
+        <LayerProvider>
+          <LayerProvider>{null}</LayerProvider>
+          <LayerProvider>{null}</LayerProvider>
+        </LayerProvider>,
+      );
+      expect(regions(tree)).toHaveLength(1);
+      act(() => announce('Draft saved', 'assertive'));
+      nextFrame();
+      expect(words(tree)).toBe('Draft saved');
+    });
+  });
+
+  it('go to a presented surface above the page (a modal route or sheet), then back when it closes', () => {
+    selectingPlatform('android', () => {
+      const page = (isPresented: boolean) =>
         themedElement(
           <LayerProvider>
-            {isModalOpen ? <LayerProvider>{null}</LayerProvider> : null}
+            {isPresented ? (
+              <PresentedLayerContext.Provider value>
+                <LayerProvider>
+                  <LayerProvider>{null}</LayerProvider>
+                </LayerProvider>
+              </PresentedLayerContext.Provider>
+            ) : null}
           </LayerProvider>,
         );
       const tree = renderWithTheme(<LayerProvider>{null}</LayerProvider>);
@@ -152,7 +175,7 @@ describe('assertive announcements on Android', () => {
       expect(regions(tree)).toHaveLength(2);
       act(() => announce('Draft saved', 'assertive'));
       nextFrame();
-      // In tree order the inner provider's region comes first: it is inside the outer provider's children.
+      // In tree order the presented provider's region comes first: it is inside the page provider's children.
       const [inner, outer] = regions(tree).map(label);
       expect(outer).toBe('');
       expect(inner).toBe('Draft saved');
@@ -203,8 +226,8 @@ describe('assertive announcements on Android', () => {
   });
 });
 
-describe('assertive announcements in an Android window with no LayerProvider', () => {
-  // Lightbox and the AppShell drawer open React Native's own Modal on Android (`Platform.OS`).
+describe('assertive announcements in an Android modal window', () => {
+  // ModalWindow, Lightbox and the AppShell drawer open React Native's own Modal on Android (`Platform.OS`).
   const original = Platform.OS;
   beforeEach(() => {
     Object.defineProperty(Platform, 'OS', {
@@ -226,6 +249,22 @@ describe('assertive announcements in an Android window with no LayerProvider', (
     );
     return label(inside);
   }
+
+  it('an open ModalWindow (a Dialog, a modal Drawer) takes the words in its own window, not the page beneath', () => {
+    selectingPlatform('android', () => {
+      const tree = renderWithTheme(
+        <LayerProvider>
+          <ModalWindow isPresented animation="fade" onRequestClose={() => {}}>
+            <Text>Dialog</Text>
+          </ModalWindow>
+        </LayerProvider>,
+      );
+      expect(regions(tree)).toHaveLength(2);
+      act(() => announce('Draft saved', 'assertive'));
+      nextFrame();
+      expect(modalRegion(tree)).toBe('Draft saved');
+    });
+  });
 
   it('an open Lightbox takes the words in its own window, not the page beneath', () => {
     selectingPlatform('android', () => {
