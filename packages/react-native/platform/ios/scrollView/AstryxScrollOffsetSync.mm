@@ -138,11 +138,15 @@ NSInteger AstryxReportStaleMountedScrollOffsets(const MountingTransaction &trans
     if (!state) continue;
     if (!child.props) continue;
     if (!inserted) {
-      // React Native moves a mounted state forward only (each new state descends from the newest one). An update to a
-      // state that is not newer than the one it replaces backs it out: a commit that started before the scroll view's
-      // report kept the older offset. Any other update is left to React Native.
+      // A commit that started before the scroll view's report landed can keep the older offset (see the header). Its
+      // state is not newer than the report's. When the report mounted first, the update goes to a state that is not
+      // newer than the mounted one. When both mount in one transaction, the update keeps the mounted offset. An update
+      // that moves the offset to a newer state is React Native's own report, and is left alone.
       auto mounted = std::dynamic_pointer_cast<const ScrollViewShadowNode::ConcreteState>(mutation.oldChildShadowView.state);
-      if (!mounted || mounted == state || state->getRevision() > mounted->getRevision()) continue;
+      if (!mounted || mounted == state) continue;
+      const bool notNewer = state->getRevision() <= mounted->getRevision();
+      const bool keepsOffset = state->getData().contentOffset == mounted->getData().contentOffset;
+      if (!notNewer && !keepsOffset) continue;
     }
     windows = windows ?: AstryxWindowRoots(host);
     UIView *view = AstryxScrollComponentIn(windows, child.tag, child.props.get());

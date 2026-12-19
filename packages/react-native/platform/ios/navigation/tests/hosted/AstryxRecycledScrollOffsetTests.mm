@@ -434,16 +434,41 @@ static ShadowView AstryxScrollShadowView(const std::shared_ptr<AstryxScrollFamil
                                             family:(std::shared_ptr<AstryxScrollFamily> &)fabric
                                            initial:(std::shared_ptr<const ScrollViewShadowNode::ConcreteState> &)initial
 {
+  RCTScrollViewComponentView *view = [self reportedScrollViewIn:screen family:fabric initial:initial];
+  // React Native mounts the state its own report committed.
+  [view updateState:fabric->committed oldState:initial];
+  XCTAssertEqualWithAccuracy(AstryxShadowY(fabric), view.scrollView.contentOffset.y, 0.5, @"in sync before the later commit");
+  return view;
+}
+
+/** The same feed before React Native mounts its report: the view still holds the state it was inserted with. */
+- (RCTScrollViewComponentView *)reportedScrollViewIn:(UIViewController *)screen
+                                              family:(std::shared_ptr<AstryxScrollFamily> &)fabric
+                                             initial:(std::shared_ptr<const ScrollViewShadowNode::ConcreteState> &)initial
+{
   RCTScrollViewComponentView *view = [[RCTScrollViewComponentView alloc] initWithFrame:CGRectZero];
   fabric = AstryxMakeScrollFamily(40);
   initial = fabric->committed;
   [self insert:view into:screen.view family:fabric];
   [self settle];
-  // React Native mounts the state its own report committed.
-  [view updateState:fabric->committed oldState:initial];
   XCTAssertLessThan(view.scrollView.contentOffset.y, -50, @"the feed rests under the bar");
-  XCTAssertEqualWithAccuracy(AstryxShadowY(fabric), view.scrollView.contentOffset.y, 0.5, @"in sync before the later commit");
+  XCTAssertEqualWithAccuracy(AstryxShadowY(fabric), view.scrollView.contentOffset.y, 0.5, @"the report is committed");
   return view;
+}
+
+/** The stack host's transaction end for one Update of the scroll view, from `mounted` to `next`. */
+- (void)endTransaction:(int)number
+                  onto:(UIViewController *)screen
+                family:(const std::shared_ptr<AstryxScrollFamily> &)fabric
+                  from:(const State::Shared &)mounted
+                    to:(const State::Shared &)next
+{
+  AstryxStackHostView *host = [[AstryxStackHostView alloc] initWithFrame:CGRectMake(0, 0, 1, 1)];
+  [screen.view addSubview:host];
+  ShadowViewMutationList mutations{
+      ShadowViewMutation::UpdateMutation(AstryxScrollShadowView(fabric, mounted), AstryxScrollShadowView(fabric, next), 1)};
+  [(id<RCTMountingTransactionObserving>)host mountingTransactionDidMount:MountingTransaction{1, number, std::move(mutations), {}}
+                                                   withSurfaceTelemetry:SurfaceTelemetry{}];
 }
 
 /**
@@ -479,6 +504,52 @@ static ShadowView AstryxScrollShadowView(const std::shared_ptr<AstryxScrollFamil
   XCTAssertEqualWithAccuracy(AstryxShadowY(fabric), view.scrollView.contentOffset.y, 0.5, @"the drawn offset is reported again");
   XCTAssertEqual(fabric->stateUpdates, updates + 1);
   XCTAssertEqual(fabric->scrollEvents, events + 1);
+}
+
+/**
+ * The report and the commit that backs it out can mount in one transaction. The view then goes from the state it was
+ * inserted with straight to the backed-out state, which is newer than that one but keeps its offset 0 while UIKit draws
+ * the reported offset. The host reports the drawn offset again: one state update, one onScroll.
+ */
+- (void)testABackOutMountedWithTheReportInOneTransactionIsReportedAgain
+{
+  UIViewController *screen = [self pushScreen:@"Social"];
+  std::shared_ptr<AstryxScrollFamily> fabric;
+  std::shared_ptr<const ScrollViewShadowNode::ConcreteState> initial;
+  RCTScrollViewComponentView *view = [self reportedScrollViewIn:screen family:fabric initial:initial];
+  const int updates = fabric->stateUpdates;
+  const int events = fabric->scrollEvents;
+  auto backedOut = std::make_shared<const ScrollViewShadowNode::ConcreteState>(
+      std::make_shared<const ScrollViewState>(initial->getData()), *initial);
+  XCTAssertGreaterThan(backedOut->getRevision(), initial->getRevision(), @"newer than the mounted state");
+  fabric->committed = backedOut;
+  [view updateState:backedOut oldState:initial];
+  XCTAssertGreaterThan(std::fabs(view.scrollView.contentOffset.y - AstryxShadowY(fabric)), 1.0, @"the shadow tree holds offset 0");
+
+  [self endTransaction:122 onto:screen family:fabric from:initial to:backedOut];
+  XCTAssertEqualWithAccuracy(AstryxShadowY(fabric), view.scrollView.contentOffset.y, 0.5, @"the drawn offset is reported again");
+  XCTAssertEqual(fabric->stateUpdates, updates + 1);
+  XCTAssertEqual(fabric->scrollEvents, events + 1);
+}
+
+/** An update that keeps an offset the scroll view draws (a content change) sends nothing. */
+- (void)testAnUpdateThatKeepsTheDrawnOffsetSendsNothing
+{
+  UIViewController *screen = [self pushScreen:@"Social"];
+  std::shared_ptr<AstryxScrollFamily> fabric;
+  std::shared_ptr<const ScrollViewShadowNode::ConcreteState> initial;
+  RCTScrollViewComponentView *view = [self syncedScrollViewIn:screen family:fabric initial:initial];
+  auto mounted = fabric->committed;
+  auto data = mounted->getData();
+  data.contentBoundingRect.size.height += 120;
+  auto content = std::make_shared<const ScrollViewShadowNode::ConcreteState>(std::make_shared<const ScrollViewState>(data), *mounted);
+  fabric->committed = content;
+  [view updateState:content oldState:mounted];
+  const int updates = fabric->stateUpdates;
+  const int events = fabric->scrollEvents;
+  [self endTransaction:123 onto:screen family:fabric from:mounted to:content];
+  XCTAssertEqual(fabric->stateUpdates, updates);
+  XCTAssertEqual(fabric->scrollEvents, events);
 }
 
 /**
