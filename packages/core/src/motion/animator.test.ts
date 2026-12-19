@@ -891,9 +891,15 @@ describe('a call from rest starts at the commit, as Core Animation does', () => 
       // The frame that commits it runs at 1016 while its start is unread.
       clock = 1016;
       await commitFrame(1016, {startUnread: true});
-      expect(animation.startTime).toBe(1016);
-      await expect(handle.started).resolves.toBe(1016);
+      // The browser keeps its own start, and the page reads the curve from
+      // that frame until the browser tells it.
+      expect(animation.startTime).toBeNull();
       clock = 1116;
+      expect(animator.get('x')).toBeCloseTo(curve.value(0.1), 9);
+      // The compositor started it at 1016 and tells the page now.
+      animation.commit(1016);
+      await commitFrame(1116, {startUnread: true});
+      await expect(handle.started).resolves.toBe(1016);
       expect(animator.get('x')).toBeCloseTo(curve.value(0.1), 9);
     });
 
@@ -987,8 +993,10 @@ describe('a call from rest starts at the commit, as Core Animation does', () => 
       const [a, b] = live('translate');
       clock = 1016;
       await commitFrame(1016, {startUnread: true});
-      expect(a.startTime).toBe(1016);
-      expect(b.startTime).toBe(1016);
+      expect(a.startTime).toBeNull();
+      expect(b.startTime).toBeNull();
+      expect(first.animator.get('x', 1116)).toBeCloseTo(curve.value(0.1), 9);
+      expect(second.animator.get('x', 1116)).toBeCloseTo(curve.value(0.1), 9);
     });
 
     it('calls made in two tasks before one frame start together at that frame', async () => {
@@ -1005,8 +1013,10 @@ describe('a call from rest starts at the commit, as Core Animation does', () => 
       const [a, b] = live('translate');
       clock = 1016;
       await commitFrame(1016, {startUnread: true});
-      expect(a.startTime).toBe(1016);
-      expect(b.startTime).toBe(1016);
+      expect(a.startTime).toBeNull();
+      expect(b.startTime).toBeNull();
+      expect(first.animator.get('x', 1116)).toBeCloseTo(curve.value(0.1), 9);
+      expect(second.animator.get('x', 1116)).toBeCloseTo(curve.value(0.1), 9);
     });
 
     it('a frame source that repeats a timestamp still reads each frame anew', async () => {
@@ -1035,8 +1045,10 @@ describe('a call from rest starts at the commit, as Core Animation does', () => 
       clock = 1033;
       runFrame();
       const [a, b] = live('translate');
-      expect(a.startTime).toBe(1016);
-      expect(b.startTime).toBe(1033);
+      expect(a.startTime).toBeNull();
+      expect(b.startTime).toBeNull();
+      expect(first.animator.get('x', 1116)).toBeCloseTo(curve.value(0.1), 9);
+      expect(second.animator.get('x', 1133)).toBeCloseTo(curve.value(0.1), 9);
     });
 
     it('a call first framed in a later frame takes the time that frame runs', async () => {
@@ -1050,8 +1062,10 @@ describe('a call from rest starts at the commit, as Core Animation does', () => 
       const [a, b] = live('translate');
       clock = 1033;
       await commitFrame(1033, {startUnread: true});
-      expect(a.startTime).toBe(1016);
-      expect(b.startTime).toBe(1033);
+      expect(a.startTime).toBeNull();
+      expect(b.startTime).toBeNull();
+      expect(first.animator.get('x', 1116)).toBeCloseTo(curve.value(0.1), 9);
+      expect(second.animator.get('x', 1133)).toBeCloseTo(curve.value(0.1), 9);
     });
 
     it('a call whose first frame comes after a block keeps the start the browser gives it', async () => {
@@ -1201,10 +1215,13 @@ describe('a call from rest starts at the commit, as Core Animation does', () => 
       expect(inlineX(element)).toBeCloseTo(first, 1);
       expect(presentedOffsetOf(element).x).toBeCloseTo(0, 1);
       // The frame that commits it starts the joined call: the call is that
-      // frame's own task's.
+      // frame's own task's. The compositor starts it there and tells the
+      // page later.
       clock = 1186;
       await commitFrame(1186, {startUnread: true});
+      rebuilt.commit(1186);
       clock = 1202;
+      await commitFrame(1202, {startUnread: true});
       expect(animator.get('x')).toBeCloseTo(
         sampleAt(rebuilt, 'translate', 1202)[0],
         1,
@@ -1347,7 +1364,10 @@ describe('a call from rest starts at the commit, as Core Animation does', () => 
         const [animation] = live('translate');
         clock += 16;
         await commitFrame(clock, {startUnread: true});
-        expect(animation.startTime).toBe(clock);
+        expect(animation.startTime).toBeNull();
+        // The compositor starts it at that frame and tells the page later.
+        animation.commit(clock);
+        await commitFrame(clock + 16, {startUnread: true});
         await expect(handle.started).resolves.toBe(clock);
       });
 
@@ -1410,8 +1430,10 @@ describe('a call from rest starts at the commit, as Core Animation does', () => 
           expect(animations).toHaveLength(2);
           await commitFrame(clock, {startUnread: true});
           for (const animation of animations) {
-            expect(animation.startTime).toBe(clock);
+            expect(animation.startTime).toBeNull();
+            animation.commit(clock);
           }
+          await commitFrame(clock + 16, {startUnread: true});
           for (const handle of handles) {
             await expect(handle.started).resolves.toBe(clock);
           }
