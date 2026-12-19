@@ -258,6 +258,7 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   'internal/text-direction',
   'internal/clipboard-copy',
   'internal/shared-context',
+  'internal/table',
   'internal/tour',
 ];
 
