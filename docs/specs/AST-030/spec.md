@@ -445,10 +445,12 @@ they are separately named.
   rosters (`.github/ENGOWNERS`, `.github/DESIGNOWNERS`) on the base branch. A run the limits hold skips its
   heavy browser suites, and `test` reports under its waiting name,
   `test (held by the heavy-suite cap)` (FR7), with "Queued behind your 15
-  oldest PRs: runs at a push once it is among them, or at the pre-merge
-  re-run.", "Queued behind the shared login's 5 oldest PRs: runs at a push once
-  it is among them, or at the pre-merge re-run." or "Daily heavy-run cap
-  reached: runs at a push after the cap resets, or at the pre-merge re-run.".
+  oldest PRs: runs at a push once it is among them, at an engineering or
+  design owner's approval, or at the pre-merge re-run.", "Queued behind the
+  shared login's 5 oldest PRs: runs at a push once it is among them, at an
+  engineering or design owner's approval, or at the pre-merge re-run." or
+  "Daily heavy-run cap reached: runs at a push after the cap resets, at an
+  engineering or design owner's approval, or at the pre-merge re-run.".
   So no pull request passes the required checks without its heavy suites, and
   no check fails for a suite that did not run. A held run is not started again
   at that head, unless an engineering or design owner approves that head,
@@ -557,8 +559,11 @@ they are separately named.
   attempt, whatever the review state. Opening, reopening and marking the pull
   request ready do the same. The required contexts `test`, `build` and
   `docsite-test` (FR7) report under their own names when their suites run, and
-  a failed suite fails them. Review decides no CI run: the review gate (FR15)
-  alone says whether a head has the reviews it needs to merge. The per-author
+  a failed suite fails them. Review decides no CI run, except that an
+  engineering or design owner's approval of a head lifts the per-author limits
+  and starts a held run again in full (FR16, DEC-32's 2026-12-16 amendment):
+  the review gate (FR15) alone says whether a head has the reviews it needs to
+  merge. The per-author
   limits (FR16), room and admission (FR16) and the fork label (FR17) still
   hold a run, under the waiting names of FR7. A release merge-back, a
   release-branch pull request and a pull request whose `release-critical`
@@ -1695,7 +1700,9 @@ that cannot be read keep their rules (FR20). The review-pass run clears no gate:
 merging still needs `review-required`.
 **Decider:** `cixzhang`, `2026-12-16 16:36 PT`
 Superseded by DEC-34: every push runs the heavy suites, and review is only
-the review gate (FR20).
+the review gate (FR20). The 2026-12-16 amendment's owner route still holds: an
+engineering or design owner's approval of a head lifts the per-author limits
+(FR16) and starts a run they held again in full.
 
 ### DEC-33 — A React Native-only change runs the React Native jobs
 
@@ -1760,6 +1767,9 @@ test results, and an author learned of a failure only after approval. So every
 push runs every suite its change reaches (FR20), and review is decided only by
 the review gate. Capacity stays bounded by the per-author limits, room and
 admission (FR16) and the fork label (FR17), each under its waiting name (FR7).
+DEC-32's 2026-12-16 owner route stays: an engineering or design owner's
+approval of a head lifts the per-author limits and starts a held run again in
+full, because every owner review can run full CI.
 This costs heavy runs on heads that never merge, which DEC-32 avoided.
 
 Rejected: keeping the review wait for some authors, because a test result is
