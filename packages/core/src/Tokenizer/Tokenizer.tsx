@@ -1194,8 +1194,8 @@ export function Tokenizer<T extends SearchableItem>({
   const triggerRef = useRef<HTMLButtonElement>(null);
   // The sheet's query between presentations. The sheet is in the DOM only from
   // a press until its exit completes, and a close the field forces keeps the
-  // query. The ref follows every report; the press snapshots it into the state
-  // the next presentation starts from.
+  // query (FR18). The ref follows every report; the press snapshots it into the
+  // state the next presentation starts from.
   const sheetQueryRef = useRef(openingQuery ?? '');
   // The first open after mount starts with the opening query, in whichever
   // presentation the field mounted. A close the person makes clears it.

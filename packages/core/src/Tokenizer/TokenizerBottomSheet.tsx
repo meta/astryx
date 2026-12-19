@@ -392,7 +392,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
 
   // ---- sheet session ----
   // Starts from the field's copy, which `onChangeQuery` keeps current, so the
-  // query survives the sheet's unmount between presentations.
+  // query survives the sheet's unmount between presentations (FR18).
   const [query, setQuery] = useState(initialQuery);
   const [sourceResults, setSourceResults] = useState<T[]>([]);
   // Matches the cap hid from the last answer: the result count names every
@@ -464,8 +464,9 @@ function TokenizerSheetContent<T extends SearchableItem>({
       setIsClearConfirmationOpen(false);
       setIsDiscardConfirmationOpen(false);
       // An open lists the bootstrap set, or searches a query kept across a
-      // close the field forced, and that load is pending. A kept query below
-      // the threshold leaves nothing pending, since no search runs for it.
+      // close the field forced (FR18), and that load is pending. A kept query
+      // below the threshold leaves nothing pending, since no search runs for
+      // it.
       const willSearch = willSearchFor(trimmedQueryForSearch);
       setIsPending(willSearch);
       if (willSearch) {
@@ -482,9 +483,9 @@ function TokenizerSheetContent<T extends SearchableItem>({
   }
 
   // Done, swipe, scrim, and Escape all clear the query, so the next open lists
-  // the bootstrap set. A close the field forces, by becoming disabled while
-  // open, keeps the query. Cleared and reported from the closing event through
-  // this handle, never from render.
+  // the bootstrap set (FR18). A close the field forces, by becoming disabled
+  // while open, keeps the query. Cleared and reported from the closing event
+  // through this handle, never from render.
   useImperativeHandle(
     clearQueryRef,
     () => () => {
@@ -615,7 +616,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // A settled search may remove the row that holds focus: it was listed from
   // the previous search and is not in this one. Focus would fall to the page
   // body behind the modal; the search field takes it instead, where the next
-  // query starts.
+  // query starts (FR20).
   useEffect(() => {
     if (!isOpen || isPending || !isRowFocusedRef.current) {
       return;
@@ -902,7 +903,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
                 // reload shows its pending state and reports the change.
                 handleQueryChange('');
                 // The row this control sits on is gone with the query; the
-                // search field is where the next value starts.
+                // search field is where the next value starts (FR22).
                 searchRef.current?.focus();
               }}
             />
@@ -936,9 +937,9 @@ function TokenizerSheetContent<T extends SearchableItem>({
         ) : isSettledBlank ? null : (
           // A list of items. Each listitem carries its place in the whole set,
           // not the rendered window. So a person moving through the rows hears
-          // "n of total" and learns more exist before the list scrolls. The
-          // position attributes live on the listitem because `checkbox` does
-          // not admit them.
+          // "n of total" and learns more exist before the list scrolls (FR21).
+          // The position attributes live on the listitem because `checkbox`
+          // does not admit them.
           <div role="list" {...stylex.props(styles.rows)}>
             {renderedItems.map((item, index) => {
               const isSelected = selectedIds.has(item.id);
@@ -963,7 +964,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
                         ? () => {
                             // Focus reaching the last rendered row renders the
                             // next batch, so Tab and arrow keys reach every row
-                            // without a scroll.
+                            // without a scroll (FR21).
                             setRenderedItemCount(current =>
                               Math.min(
                                 current + LIST_RENDER_BATCH_SIZE,
