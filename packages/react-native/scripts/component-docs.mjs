@@ -7,7 +7,8 @@
 // Each review digests its sentence, the text of its `where` lines, their line offset in the whole top-level declaration
 // they sit in and that declaration (or the whole file outside any): component-docs-contract.mjs `citedDigest`. A review
 // never stays current when the code it cites changes (spacing and trailing commas aside); it also goes stale when anything else in that declaration changes
-// or when lines are added or removed above the cited lines. For each review the command:
+// or when lines are added or removed above the cited lines, unless an identical copy of the cited lines slides into
+// its place. For each review the command:
 //   - leaves a current review as it is;
 //   - moves `where` when exactly one other place in the file gives the review's digest (the same lines at the same
 //     offset in the same declaration), and lists it;

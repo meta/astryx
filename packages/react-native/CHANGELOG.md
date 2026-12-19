@@ -12,9 +12,10 @@
   it current. `node scripts/component-docs.mjs --update-reviewed-digests` gives each stale review a new `where` when
   exactly one other place in the file gives its digest (the same lines at the same offset in the same declaration), or
   else a new digest at the old `where`, and lists each one to read again, checking that `where` still names the cited
-  code. A review stays current when an identical copy of its cited lines, at the same offset in an identical
-  declaration, slides into its `where`: the cited text is unchanged. The existing 337 reviews were re-stamped with no
-  sentence or verdict change. No app change is needed.
+  code. When a review's file is gone or its lines are past the end, it lists the review, writes nothing and exits 1. A
+  review stays current when an identical copy of its cited lines, at the same offset in an identical declaration,
+  slides into its `where`: the cited text is unchanged. The existing 337 reviews were re-stamped with no sentence or
+  verdict change. No app change is needed.
 
 - **A menu, popover or tooltip in a `LayerProvider` draws in the theme of the place it opens from.** The surface's
   panel and its contents now both use the theme at its trigger, as core's layers do: a `MediaTheme`, a nested `Theme`,
