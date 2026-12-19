@@ -772,9 +772,9 @@ export function Typeahead<T extends SearchableItem>({
             {showToken && (
               <>
                 {/* The token's button is the field's Tab stop while a value
-                    shows, so it is named as the input is (the field label,
-                    with a caller aria-labelledby) plus the value, and
-                    described like the input (WCAG 2.4.6, 4.1.2). */}
+                    shows. Its name is the input's name (the field label, with a
+                    caller aria-labelledby) plus the value. Its description is
+                    the input's (WCAG 2.4.6, 4.1.2). */}
                 <span id={tokenValueId} hidden>
                   {value.label}
                 </span>
