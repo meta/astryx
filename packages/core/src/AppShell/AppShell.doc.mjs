@@ -63,7 +63,7 @@ export const docs = {
       {
         guidance: false,
         description:
-          'Add your own skip link or <main> element. AppShell already renders both, and a second main landmark makes the first ambiguous.',
+          'Add your own skip link or main landmark (a <main> element or role="main"). AppShell already renders both, and a second main landmark makes the first ambiguous.',
       },
     ],
     anatomy: [
@@ -115,7 +115,9 @@ export const docs = {
     {
       name: 'children',
       type: 'ReactNode',
-      description: 'Main content area, rendered inside a <main> element.',
+      description:
+        'Main content area, rendered in the main landmark: a div with role="main", not a <main> element.',
+      required: true,
     },
     {
       name: 'contentPadding',
@@ -138,13 +140,9 @@ export const docs = {
     },
     {
       name: 'mobileNav',
-      // Kept as the bare `ReactNode`, not widened to the true
-      // `false | MobileNavConfig | ReactNode`: the docsite playground hides a
-      // prop by exact-matching the type string against UNSUPPORTED_PROP_TYPES,
-      // and widening drops that match. This prop's slotElements happen to hide
-      // it a second way today, but the hide should not rest on that
-      // coincidence. The legal values live in the description instead (#1645).
-      type: 'ReactNode',
+      // The docsite playground hides this prop through its slotElements,
+      // which give it an element control the editor does not show.
+      type: 'false | MobileNavConfig | ReactNode',
       description:
         "Mobile navigation configuration. Accepts false (disable), a config object (tune auto behavior), or ReactNode (full custom drawer). The config object is {hasToggle?: boolean, isOpen?: boolean, onOpenChange?: (isOpen: boolean) => void, content?: ReactNode, breakpoint?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'none', defaultIsMobile?: boolean}; breakpoint defaults to 'md', resolves through the nearest Theme's widthBreakpoints, and switches to the wider layout at equality. 'none' is always non-mobile and ignores defaultIsMobile.",
       slotElements: [{__element: 'MobileNav', props: {}}],
@@ -183,6 +181,28 @@ export const docs = {
     },
   ],
   playground: {
+    // The phone layout (the menu button in the top bar, the open drawer with
+    // the top bar's links):
+    // the theme editor's census renders it, so a theme reaches the parts
+    // only that layout draws.
+    mobile: {
+      mobileNav: {defaultIsMobile: true, isOpen: true},
+      // The top bar's links, which the phone menu draws as its own rows.
+      topNav: {
+        __element: 'TopNav',
+        props: {
+          label: 'Navigation',
+          heading: {__element: 'TopNavHeading', props: {heading: 'My App'}},
+          startContent: [
+            {
+              __element: 'TopNavItem',
+              props: {label: 'Inbox', href: '#', isSelected: true},
+            },
+            {__element: 'TopNavItem', props: {label: 'Reports', href: '#'}},
+          ],
+        },
+      },
+    },
     defaults: {
       variant: 'surface',
       contentPadding: 4,
@@ -262,7 +282,8 @@ export const docsZh = {
     {
       name: 'children',
       type: 'ReactNode',
-      description: '主内容区域，渲染在 <main> 元素内部。',
+      description: '主内容区域，渲染在主地标内：一个 role="main" 的 div，而不是 <main> 元素。',
+      required: true,
     },
     {
       name: 'contentPadding',
@@ -283,9 +304,10 @@ export const docsZh = {
     },
     {
       name: 'mobileNav',
-      type: 'ReactNode',
+      type: 'false | MobileNavConfig | ReactNode',
       description:
         "移动端导航配置。接受 false（禁用）、配置对象（调整自动行为）或 ReactNode（完全自定义抽屉）。配置对象为 {hasToggle?, isOpen?, onOpenChange?, content?, breakpoint?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'none', defaultIsMobile?}；breakpoint 默认为 'md'，从最近 Theme 的 widthBreakpoints 解析，并在等于断点时切换到较宽布局；'none' 始终使用非移动端布局并忽略 defaultIsMobile。",
+      slotElements: [{__element: 'MobileNav', props: {}}],
     },
     {
       name: 'banner',
@@ -371,12 +393,12 @@ export const docsDense = {
       {
         guidance: false,
         description:
-          'Add your own skip link or <main>; AppShell renders both, and a second main landmark makes the first ambiguous.',
+          'Add your own skip link or main landmark (<main> or role="main"); AppShell renders both, and a second one makes the first ambiguous.',
       },
     ],
   },
   propDescriptions: {
-    children: 'main content area, rendered inside <main>',
+    children: 'main content area, rendered in the main landmark (div role="main", not <main>)',
     topNav: 'top nav slot, typically TopNav',
     sideNav: 'side nav slot, typically SideNav',
     mobileNav:

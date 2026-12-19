@@ -181,6 +181,29 @@ describe('themeUse', () => {
     ]);
   });
 
+  it('names the package in the re-add command when a local theme shares the removed slug', async () => {
+    addLocalTheme('mint');
+    await themeAdd('mint', {cwd: tmpDir});
+    await themeUse('mint', {cwd: tmpDir});
+    addLocalTheme('reef');
+    fs.rmSync(path.join(tmpDir, 'node_modules/@acme'), {recursive: true});
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({name: 'app'}),
+    );
+
+    const result = await themeUse('mint', {cwd: tmpDir});
+
+    expect(result.data.notes).toEqual([
+      expect.stringMatching(
+        /^Removed "ocean" from the app themes: @acme\/themes no longer provides it\. Restore it, then run `[^`]* theme add ocean` to add it again\.$/,
+      ),
+      expect.stringMatching(
+        /^Removed "reef" from the app themes: @acme\/themes no longer provides it\. Restore it, then run `[^`]* theme add reef --package @acme\/themes` to add it again\.$/,
+      ),
+    ]);
+  });
+
   it('keeps refusing when an added theme is only missing from an installed package', async () => {
     fs.rmSync(path.join(tmpDir, 'node_modules/@acme/themes/themes/reef'), {
       recursive: true,
@@ -223,5 +246,21 @@ describe('themeUse', () => {
     await expect(themeUse('ocean', {cwd: tmpDir})).rejects.toMatchObject({
       code: 'ERR_UNKNOWN_THEME',
     });
+  });
+});
+
+describe('what a receipt reads', () => {
+  it('reads no app source: a receipt is the same whether or not the app imports the module', async () => {
+    const before = await themeUse('reef', {cwd: tmpDir});
+    fs.mkdirSync(path.join(tmpDir, 'src', 'app'), {recursive: true});
+    fs.writeFileSync(
+      path.join(tmpDir, 'src', 'app', 'providers.tsx'),
+      "import {themes, defaultThemeSlug} from '../astryx-themes';\nexport const theme = themes[defaultThemeSlug];\n",
+    );
+    const after = await themeUse('reef', {cwd: tmpDir});
+    expect(Object.keys(before.data.change).sort()).toEqual(
+      Object.keys(after.data.change).sort(),
+    );
+    expect(before.data.change).not.toHaveProperty('notImported');
   });
 });

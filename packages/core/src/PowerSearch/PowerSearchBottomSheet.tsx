@@ -70,10 +70,13 @@ import {CheckboxList} from '../CheckboxList/CheckboxList';
 import {CheckboxListItem} from '../CheckboxList/CheckboxListItem';
 import {Text} from '../Text/Text';
 import {TextInput} from '../TextInput/TextInput';
-import type {SearchSource} from '../Typeahead/types';
+import type {SearchSource, SearchableItem} from '../Typeahead/types';
+import {entityListValueOf} from './searchItemValues';
+import {OpeningQueryContext} from '../Typeahead/OpeningQueryContext';
+import {TokenizerBottomSheet} from '../Tokenizer/TokenizerBottomSheet';
 import {useAnnounce, type AnnounceFn} from '../hooks/useAnnounce';
-import type {TranslatorFn} from '../i18n';
-import {useListFormatter} from '../i18n/useListFormatter';
+import {useIsHydrating} from '../hooks/useIsHydrating';
+import {useCommittedRef} from '../hooks/useCommittedRef';
 import {useLocale} from '../i18n/useLocale';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
 import {SheetConfirmation} from '../internal/SheetConfirmation';
@@ -88,27 +91,12 @@ import {isImeKeyEvent} from '../utils/ime';
 import {rtlStyles} from '../utils/rtlStyles';
 import {formatTokenValueText} from './formatTokenValue';
 
-function resolveRelativeDateLabel(
-  operatorValue: OperatorValue & {type: 'date_relative'},
-  value: string,
-  t: TranslatorFn,
-  buildRelativeDateOptions: PowerSearchSheetEditors['buildRelativeDateOptions'],
-): string {
-  return (
-    buildRelativeDateOptions(operatorValue, t).find(
-      option => option.value === value,
-    )?.label ?? value
-  );
-}
-
 // A placeholder the Filters row formats `labelValue` with, then splits on, so
 // the value segment can render bold inside the catalog's ordering. A private
 // use code point: never part of a label or value.
 const ROW_VALUE_SLOT = '\uE000';
-import type {
-  buildRelativeDateOptions,
-  PowerSearchValueEditor,
-} from './PowerSearchValueEditor';
+import type {PowerSearchValueEditor} from './PowerSearchValueEditor';
+import {buildRelativeDateOptions} from './relativeDateOptions';
 import type {NestedEditor} from './PowerSearchEditPopover';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
 import {useInternalListFocus} from '../hooks/useListFocus';
@@ -116,6 +104,8 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {groupItems} from '../utils/groupItems';
 import {
   createSheetSuggestionSource,
+  isSameConfigContent,
+  type SheetSuggestionSource,
   fieldMatchesQuery,
   createFilterIdentities,
   filterSignature,
@@ -159,7 +149,6 @@ registerEnglishFallback(english);
 export interface PowerSearchSheetEditors {
   NestedEditor: typeof NestedEditor;
   PowerSearchValueEditor: typeof PowerSearchValueEditor;
-  buildRelativeDateOptions: typeof buildRelativeDateOptions;
 }
 
 export interface PowerSearchBottomSheetProps {
@@ -510,7 +499,9 @@ const styles = stylex.create({
 // Draft state
 // =============================================================================
 
-type SheetStep = 'manage' | 'fields' | 'value';
+// `people`: a people field's "More" row opens that operator's Tokenizer
+// sheet in the value step's place, above Add filter.
+type SheetStep = 'manage' | 'fields' | 'value' | 'people';
 
 type PendingSheetFocus =
   | {readonly type: 'manager-add'}
@@ -549,6 +540,46 @@ interface FilterDraft {
   readonly field: string;
   readonly operator?: string;
   readonly value?: FilterValue;
+  /**
+   * The text a value-only "More" row carried: the opening query of the
+   * step's editor while the operator stays `openingOperator`.
+   */
+  readonly openingQuery?: string;
+  readonly openingOperator?: string;
+}
+
+/** The content search's latest list for a query, and whether it waits. */
+interface ContentAnswer {
+  readonly query: string;
+  readonly items: PowerSearchItem[];
+  readonly isPending: boolean;
+}
+
+/** The people search a "More" row opened, and the text it searches. */
+interface PeopleSearch {
+  readonly field: PowerSearchField;
+  readonly operator: PowerSearchOperator;
+  readonly source: SearchSource<SearchableItem>;
+  readonly query: string;
+  /** Remounts the sheet for each "More" row press. */
+  readonly generation: number;
+}
+
+/**
+ * A field whose "More" row in the sheet opens its people search directly:
+ * its first opted-in operator, in operator order, takes an `entity_list`
+ * value and has a `searchSource`.
+ */
+function findPeopleOperator(field: PowerSearchField): {
+  operator: PowerSearchOperator;
+  source: SearchSource<SearchableItem>;
+} | null {
+  const first = field.operators.find(
+    operator => operator.isValueOnlyMatchAllowed === true,
+  );
+  return first?.value.type === 'entity_list' && first.value.searchSource != null
+    ? {operator: first, source: first.value.searchSource}
+    : null;
 }
 
 function resolveDraftFilterIndex(
@@ -571,10 +602,30 @@ function resolveDraftFilterIndex(
   );
 }
 
+const NO_ITEMS: SearchableItem[] = [];
+
 // Below this many fields a search box is noise: the whole list is on screen.
 const SEARCHABLE_FIELD_COUNT = 8;
 // Empty-query browsing keeps the popover presentation's safety ceiling.
 const MAX_BROWSE_MENU_ITEMS = 1000;
+
+/**
+ * The rows Add filter lists for a content-search answer. A controlled config
+ * update can drop a field or an operator a stored row names; that row no
+ * longer lists.
+ */
+function listedContentRows(
+  items: ReadonlyArray<PowerSearchItem>,
+  config: InternalConfig,
+): PowerSearchItem[] {
+  return items
+    .filter(({auxiliaryData: aux}) =>
+      aux?.operatorKey == null
+        ? config.getField(aux?.fieldKey ?? '') != null
+        : config.getOperator(aux.fieldKey, aux.operatorKey) != null,
+    )
+    .slice(0, MAX_BROWSE_MENU_ITEMS);
+}
 
 // =============================================================================
 // Choice rows (enum, enum_list, date_relative)
@@ -734,7 +785,7 @@ function SheetValueEditor({
   timezoneID?: string;
   editors: PowerSearchSheetEditors;
 }) {
-  const {buildRelativeDateOptions, PowerSearchValueEditor} = editors;
+  const {PowerSearchValueEditor} = editors;
   const t = useComponentTranslator();
   const selectedValues = useMemo<ReadonlyArray<string>>(() => {
     if (filterValue?.type === 'enum' || filterValue?.type === 'date_relative') {
@@ -843,7 +894,6 @@ export function PowerSearchBottomSheet({
   const t = useComponentTranslator();
   const locale = useLocale();
   const calendar = useCalendarSystem(undefined, 'PowerSearch');
-  const formatList = useListFormatter();
   const isInteractive = !isDisabled && !isReadOnly;
 
   // ---- draft ----
@@ -947,9 +997,8 @@ export function PowerSearchBottomSheet({
   );
   const managerRowsRef = useRef(new Map<number, HTMLLIElement>());
   const fieldRowsRef = useRef(new Map<string, HTMLLIElement>());
-  const latestFiltersRef = useRef(filters);
+  const latestFiltersRef = useCommittedRef(filters);
   const pendingSheetFocusRef = useRef<PendingSheetFocus | null>(null);
-  const pendingMutationFocusRef = useRef(false);
 
   // The step an open starts on: Add filter directly when an interactive field
   // has nothing to manage yet, otherwise Filters. Neither search field takes
@@ -963,8 +1012,8 @@ export function PowerSearchBottomSheet({
   const [fieldPickerOrigin, setFieldPickerOrigin] = useState<
     'manage' | 'trigger'
   >(() => (isOpen && isEntryAddFilter ? 'trigger' : 'manage'));
-  // The current step, read by the sheets' close reports and by a removal that
-  // decides where to speak.
+  // The current step, read by the sheets' close reports and by the discard
+  // confirmation's close.
   const stepRef = useRef(step);
   useLayoutEffect(() => {
     stepRef.current = step;
@@ -973,6 +1022,9 @@ export function PowerSearchBottomSheet({
   // presented through its exit, and clearing the draft with the step would
   // blank that sheet mid-transition.
   const [draft, setDraft] = useState<FilterDraft | null>(null);
+  // Set by a people field's "More" row. Its sheet stays mounted, closed,
+  // after its exit, and the next press remounts it.
+  const [peopleSearch, setPeopleSearch] = useState<PeopleSearch | null>(null);
   const draftGenerationRef = useRef(0);
   const nextDraftGeneration = useCallback(() => {
     draftGenerationRef.current += 1;
@@ -987,9 +1039,9 @@ export function PowerSearchBottomSheet({
   // caller, and this component renders above the
   // sheets, so it cannot call the hook itself. Each step's body renders a
   // `SheetAnnouncer` inside its BottomSheet, which publishes the dialog's own
-  // `announce` here while that step is the active one; the effects below
-  // speak through it, so every message about a sheet's content is delivered
-  // in that sheet's dialog.
+  // `announce` here while that step is the active one; the handlers speak
+  // through it, so every message about a sheet's content is delivered in
+  // that sheet's dialog.
   const announceRef = useRef<AnnounceFn | null>(null);
   const handleAnnounceChange = useCallback((next: AnnounceFn | null) => {
     announceRef.current = next;
@@ -997,7 +1049,116 @@ export function PowerSearchBottomSheet({
   const announce = useCallback((message: string) => {
     announceRef.current?.(message);
   }, []);
-  const pendingAnnouncementRef = useRef<string | null>(null);
+
+  // The content search's answer for the typed query: the rows the flow holds
+  // show at once, and a search source's rows join below them when it answers.
+  // A newer query, a pick, or the flow closing ends the query; a later answer
+  // for it is dropped.
+  const [contentAnswer, setContentAnswer] = useState<ContentAnswer | null>(
+    null,
+  );
+  const contentRequestRef = useRef(0);
+  // The source of the query still waiting. A newer query, a changed config
+  // or a close cancels it.
+  const contentSourceRef = useRef<SheetSuggestionSource | null>(null);
+  // The text the content search holds, which a changed config searches again.
+  const typedContentQueryRef = useRef('');
+  const endContentQuery = useCallback(() => {
+    contentRequestRef.current += 1;
+    contentSourceRef.current?.cancel();
+    contentSourceRef.current = null;
+  }, []);
+  const searchContent = useCallback(
+    (query: string) => {
+      endContentQuery();
+      const request = contentRequestRef.current;
+      if (query.trim() === '') {
+        setContentAnswer(null);
+        return;
+      }
+      const isCurrent = () => contentRequestRef.current === request;
+      let shown: PowerSearchItem[] = [];
+      const results = suggestionSource.search(query, {
+        update: items => {
+          if (isCurrent() && items.length > 0) {
+            shown = items;
+            setContentAnswer({query, items, isPending: true});
+          }
+        },
+      });
+      if (Array.isArray(results)) {
+        setContentAnswer({query, items: results, isPending: false});
+        return;
+      }
+      contentSourceRef.current = suggestionSource;
+      setContentAnswer({query, items: shown, isPending: true});
+      const settle = (items: PowerSearchItem[]) => {
+        if (!isCurrent()) {
+          return;
+        }
+        contentSourceRef.current = null;
+        setContentAnswer({query, items, isPending: false});
+        // The count of the rows the list shows is spoken once, at settle, and
+        // only while Add filter is the open step. A query that settles with
+        // nothing shows the empty state, which speaks for itself.
+        const count = listedContentRows(items, config).length;
+        if (count > 0 && stepRef.current === 'fields') {
+          announce(t('@astryx.typeahead.resultCount', {count}));
+        }
+      };
+      void results.then(settle, () => settle(shown));
+    },
+    [announce, config, endContentQuery, suggestionSource, t],
+  );
+  // Synchronizes the content search with a replaced search source. A config
+  // whose content changed lists other rows, so the query on hand ends before
+  // paint, and none of its answer lands; the new source then answers the same
+  // text. A rebuilt config that lists the same rows leaves the query as it is.
+  const askedRef = useRef({source: suggestionSource, config});
+  useLayoutEffect(() => {
+    const asked = askedRef.current;
+    if (asked.source === suggestionSource) {
+      return;
+    }
+    askedRef.current = {source: suggestionSource, config};
+    if (
+      asked.config !== config &&
+      isSameConfigContent(asked.config.config, config.config)
+    ) {
+      return;
+    }
+    const query = typedContentQueryRef.current;
+    if (contentSourceRef.current == null && query.trim() === '') {
+      return;
+    }
+    endContentQuery();
+    const request = contentRequestRef.current;
+    void Promise.resolve().then(() => {
+      if (contentRequestRef.current === request) {
+        searchContent(query);
+      }
+    });
+  }, [config, endContentQuery, searchContent, suggestionSource]);
+  // Synchronizes the content search's source with the flow: a flow that
+  // closes for any reason, the field turning disabled included, or unmounts,
+  // ends the query, so a source still working is cancelled.
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+    return () => {
+      typedContentQueryRef.current = '';
+      endContentQuery();
+    };
+  }, [endContentQuery, isOpen]);
+  const changeContentQuery = useCallback(
+    (query: string) => {
+      typedContentQueryRef.current = query;
+      setContentQuery(query);
+      searchContent(query);
+    },
+    [searchContent],
+  );
 
   // The controlled `isOpen` opens and closes the flow; the step follows it in
   // the render that sees the change, not an effect, so the entry step's sheet
@@ -1017,6 +1178,7 @@ export function PowerSearchBottomSheet({
       const startsOnAddFilter = committedFilters.length === 0 && isInteractive;
       setFieldQuery('');
       setContentQuery('');
+      setContentAnswer(null);
       setStep(startsOnAddFilter ? 'fields' : 'manage');
       setFieldPickerOrigin(startsOnAddFilter ? 'trigger' : 'manage');
     } else {
@@ -1028,9 +1190,11 @@ export function PowerSearchBottomSheet({
 
   const closeFlow = useCallback(() => {
     pendingSheetFocusRef.current = null;
+    stepReturnTargetRef.current = null;
+    endContentQuery();
     setStep(null);
     onOpenChange(false);
-  }, [onOpenChange]);
+  }, [endContentQuery, onOpenChange]);
   // Done replays each edit in order onto the field's latest filters, so a
   // consumer gets the calls a popover session makes and keeps a filter it
   // added meanwhile.
@@ -1079,13 +1243,19 @@ export function PowerSearchBottomSheet({
   // receives it even when the first move could not land. With no control
   // named, the closing steps return focus as the flow does.
   const stepReturnTargetRef = useRef<HTMLElement | null>(null);
+  // A flow that closed, however it closed, returns focus as the flow does:
+  // a target named before the close never carries past it.
+  const isFlowOpenRef = useCommittedRef(step != null);
   const stepFinalFocusRef = useMemo<React.RefObject<HTMLElement | null>>(
     () => ({
       get current() {
-        return stepReturnTargetRef.current ?? finalFocusRef.current;
+        const named = stepReturnTargetRef.current;
+        return isFlowOpenRef.current && named?.isConnected === true
+          ? named
+          : finalFocusRef.current;
       },
     }),
-    [finalFocusRef],
+    [finalFocusRef, isFlowOpenRef],
   );
   const placeFocus = (element: HTMLElement | null | undefined) => {
     if (element == null) {
@@ -1155,15 +1325,53 @@ export function PowerSearchBottomSheet({
           row?.querySelector<HTMLButtonElement>('button'))
         : row?.querySelector<HTMLButtonElement>('button');
     placeFocus(rowButton ?? managerAddButtonRef.current);
-  }, [isRowButton]);
+  }, [isRowButton, latestFiltersRef]);
+
+  // Every step change goes through this, from the handler of the action that
+  // caused it, so its words are spoken once and focus moves once. The update
+  // is flushed, so the entering sheet is open, and then focus moves to the
+  // control the change named. A step that opens starts with no named return
+  // target; a return to Filters keeps the one it names.
+  const changeStep = useCallback(
+    (
+      next: SheetStep,
+      {
+        focus = null,
+        announcement,
+        update,
+      }: {
+        focus?: PendingSheetFocus | null;
+        announcement?: string;
+        update?: () => void;
+      } = {},
+    ) => {
+      pendingSheetFocusRef.current = focus;
+      if (next !== 'manage') {
+        stepReturnTargetRef.current = null;
+      }
+      // The words go to the dialog of the step the person acted in. When
+      // that step leaves, its dialog hands words not yet heard to the
+      // dialog that shows next; when it stays, they are spoken in it.
+      if (announcement != null) {
+        announce(announcement);
+      }
+      // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the entering sheet must be open before focus moves into it
+      flushSync(() => {
+        update?.();
+        setStep(next);
+      });
+      focusPendingSheetTarget();
+    },
+    [announce, focusPendingSheetTarget],
+  );
 
   // A controlled update that unmounts the focused control of the Filters or
   // Add filter sheet leaves focus on the page body inside the open modal.
   // Read before paint on every commit of an open step: when focus is no
   // longer inside the sheet's dialog, the nearest remaining row by the last
   // focused index takes it, else the sheet's first control, else its panel.
-  // The pending-target effects below run after and win when a step
-  // change named a control.
+  // A step change's handler moves focus after its flushed commit, so the
+  // control it names wins over this repair.
   useLayoutEffect(() => {
     const last = lastSheetFocusRef.current;
     if (step !== 'manage' && step !== 'fields') {
@@ -1201,49 +1409,6 @@ export function PowerSearchBottomSheet({
       (focusable ?? dialog).focus({preventScroll: true});
     }
   });
-
-  // Both Effects move focus inside the entering sheet — the external system
-  // is the document's focus — to the control the step named. They run after
-  // the entering sheet's own
-  // panel focus (child effects commit first), so the intended control wins,
-  // and they acquire nothing, so they need no cleanup. The filters effect is
-  // declared first so a mutation that lands in the same commit as the step
-  // change resolves its row against the new filters.
-  useEffect(() => {
-    latestFiltersRef.current = filters;
-    if (step === 'manage' && pendingMutationFocusRef.current) {
-      pendingMutationFocusRef.current = false;
-      focusPendingSheetTarget();
-    }
-  }, [filters, focusPendingSheetTarget, step]);
-
-  // A target still pending when the flow closes, such as a commit that
-  // disabled the field, never carries into the next open.
-  useEffect(() => {
-    if (step == null) {
-      stepReturnTargetRef.current = null;
-      pendingSheetFocusRef.current = null;
-      return;
-    }
-    // A step that opens starts with no named return target; a return to
-    // Filters keeps the one its commit, or its removal, has just named.
-    if (step !== 'manage') {
-      stepReturnTargetRef.current = null;
-    }
-    focusPendingSheetTarget();
-  }, [focusPendingSheetTarget, step]);
-
-  // An announcement queued by a step change — a suggestion or a removal that
-  // changed the filters — is spoken in the commit that shows the next step,
-  // so it lands in that step's dialog region rather than the one about to
-  // close. It synchronizes the live region named above and acquires nothing.
-  useEffect(() => {
-    const message = pendingAnnouncementRef.current;
-    if (step != null && message != null) {
-      pendingAnnouncementRef.current = null;
-      announce(message);
-    }
-  }, [announce, step]);
 
   // ----------------------------------------------------------------- fields --
 
@@ -1304,30 +1469,39 @@ export function PowerSearchBottomSheet({
   const isFieldPickerDirectEntry = fieldPickerOrigin === 'trigger';
   const isManageSheetOpen =
     step === 'manage' ||
-    (step === 'fields' && !isFieldPickerDirectEntry) ||
+    ((step === 'fields' || step === 'people') && !isFieldPickerDirectEntry) ||
     (step === 'value' && (draft?.mode === 'edit' || !isFieldPickerDirectEntry));
   const isFieldsSheetOpen =
-    step === 'fields' || (step === 'value' && draft?.mode === 'create');
+    step === 'fields' ||
+    step === 'people' ||
+    (step === 'value' && draft?.mode === 'create');
 
-  // The suggestions derive synchronously from the config, so a list never
-  // waits on a request: an empty list means an empty result, not a pending
-  // one. They stay listed while the value step covers Add filter.
+  // The rows the flow holds show at once; a query that waits on a source
+  // shows the rows it has, and no empty state, until it settles. They stay
+  // listed while the value step covers Add filter.
   const contentResults = useMemo(() => {
     if (!isFieldsSheetOpen || !hasContentSearch || !isInteractive) {
       return [];
     }
-    const results =
-      contentQuery.trim() === ''
-        ? suggestionSource.bootstrap()
-        : suggestionSource.search(contentQuery);
-    return results.slice(0, MAX_BROWSE_MENU_ITEMS);
+    if (contentQuery.trim() === '') {
+      return suggestionSource.bootstrap().slice(0, MAX_BROWSE_MENU_ITEMS);
+    }
+    return contentAnswer?.query === contentQuery
+      ? listedContentRows(contentAnswer.items, config)
+      : [];
   }, [
+    config,
+    contentAnswer,
     contentQuery,
     hasContentSearch,
     isFieldsSheetOpen,
     isInteractive,
     suggestionSource,
   ]);
+  const isContentPending =
+    isFieldsSheetOpen &&
+    contentAnswer?.query === contentQuery &&
+    contentAnswer.isPending;
 
   // The field's result count, while a sheet is open: the owner's own Effect
   // is quiet then, so the change is spoken here, inside the dialog. Only a
@@ -1355,6 +1529,10 @@ export function PowerSearchBottomSheet({
     [config, draft],
   );
 
+  // The server and the hydrating render write a range's days only when no
+  // clock reading is needed.
+  const isHydrating = useIsHydrating();
+
   // The two parts of a Filters row's text for `filter`: "{field} {operator}"
   // as one catalog message, and the value as the popover presentation's
   // token shows it — the same function, so the same words and the same zone
@@ -1381,32 +1559,19 @@ export function PowerSearchBottomSheet({
       if (operator == null) {
         return {label, value: null};
       }
-      // A relative-date value is stored as a key (`3d_ago`); the row reads it
-      // as the value step's choice row does ("3 days ago"), through the
-      // catalog's relative-date messages, so the sheet agrees with itself. The popover token
-      // shows the stored key (a known gap of the record).
-      const value =
-        operator.value.type === 'date_relative' &&
-        filter.value.type === 'date_relative'
-          ? resolveRelativeDateLabel(
-              operator.value,
-              filter.value.value,
-              t,
-              editors.buildRelativeDateOptions,
-            )
-          : formatTokenValueText(
-              operator.value,
-              filter.value,
-              Number.MAX_SAFE_INTEGER,
-              locale,
-              calendar,
-              t,
-              formatList,
-              timezoneID,
-            );
+      const value = formatTokenValueText(
+        operator.value,
+        filter.value,
+        Number.MAX_SAFE_INTEGER,
+        locale,
+        calendar,
+        t,
+        timezoneID,
+        !isHydrating,
+      );
       return {label, value};
     },
-    [calendar, config, editors, formatList, locale, t, timezoneID],
+    [calendar, config, locale, t, timezoneID, isHydrating],
   );
   const describeFilter = useCallback(
     (filter: PowerSearchFilter): string => {
@@ -1425,22 +1590,19 @@ export function PowerSearchBottomSheet({
     if (!isInteractive) {
       return;
     }
-    setFieldPickerOrigin('manage');
-    setFieldQuery('');
-    setContentQuery('');
-    pendingSheetFocusRef.current = null;
-    setStep('fields');
-  }, [isInteractive]);
-
-  const queueManagerAddFocus = useCallback(() => {
-    pendingSheetFocusRef.current = {type: 'manager-add'};
-  }, []);
+    changeStep('fields', {
+      update: () => {
+        setFieldPickerOrigin('manage');
+        setFieldQuery('');
+        changeContentQuery('');
+      },
+    });
+  }, [changeContentQuery, changeStep, isInteractive]);
 
   const commitSavedFilter = useCallback(
     (next: FilterDraft, filter: PowerSearchFilter) => {
       if (!isInteractive) {
-        queueManagerAddFocus();
-        setStep('manage');
+        changeStep('manage', {focus: {type: 'manager-add'}});
         return;
       }
       if (next.mode === 'edit') {
@@ -1456,36 +1618,40 @@ export function PowerSearchBottomSheet({
           // could be, or made it read-only: nothing is written, and focus
           // returns to the nearest row that is a button around where it was,
           // else Add filter.
-          pendingSheetFocusRef.current =
-            next.sourceFilter != null &&
-            next.sourceSignature != null &&
-            next.filterIndex != null
-              ? {
-                  type: 'manager-filter',
-                  sourceFilter: next.sourceFilter,
-                  sourceSignature: next.sourceSignature,
-                  preferredIndex: next.filterIndex,
-                }
-              : {type: 'manager-add'};
-          setStep('manage');
+          changeStep('manage', {
+            focus:
+              next.sourceFilter != null &&
+              next.sourceSignature != null &&
+              next.filterIndex != null
+                ? {
+                    type: 'manager-filter',
+                    sourceFilter: next.sourceFilter,
+                    sourceSignature: next.sourceSignature,
+                    preferredIndex: next.filterIndex,
+                  }
+                : {type: 'manager-add'},
+          });
           return;
         }
-        pendingSheetFocusRef.current = {
-          type: 'manager-filter',
-          sourceFilter: filter,
-          sourceSignature: filterSignature(filter),
-          preferredIndex: filterIndex,
-        };
         const updated = [...filters];
         updated[filterIndex] = filter;
-        onChange(updated, 'edit', filterIndex);
+        changeStep('manage', {
+          focus: {
+            type: 'manager-filter',
+            sourceFilter: filter,
+            sourceSignature: filterSignature(filter),
+            preferredIndex: filterIndex,
+          },
+          update: () => onChange(updated, 'edit', filterIndex),
+        });
       } else {
-        queueManagerAddFocus();
-        onChange([...filters, filter], 'add', filters.length);
+        changeStep('manage', {
+          focus: {type: 'manager-add'},
+          update: () => onChange([...filters, filter], 'add', filters.length),
+        });
       }
-      setStep('manage');
     },
-    [filters, isInteractive, onChange, queueManagerAddFocus],
+    [changeStep, filters, isInteractive, onChange],
   );
 
   // Opening a new filter can come from a field row or a content-search
@@ -1496,19 +1662,30 @@ export function PowerSearchBottomSheet({
       field: PowerSearchField,
       operator: PowerSearchOperator,
       returnFocus: 'field' | 'content-search' = 'field',
+      openingQuery?: string,
     ) => {
-      setDraft({
+      // A "More" row's text is a text field's value, and the opening query
+      // of an editor that searches.
+      const isTextField =
+        operator.value.type === 'string' && operator.value.searchSource == null;
+      const nextDraft: FilterDraft = {
         mode: 'create',
         generation: nextDraftGeneration(),
         returnFocus,
         field: field.key,
         operator: operator.key,
-        value: operator.value.type === 'empty' ? {type: 'empty'} : undefined,
-      });
-      pendingSheetFocusRef.current = null;
-      setStep('value');
+        value:
+          operator.value.type === 'empty'
+            ? {type: 'empty'}
+            : openingQuery != null && isTextField
+              ? {type: 'string', value: openingQuery}
+              : undefined,
+        openingQuery: isTextField ? undefined : openingQuery,
+        openingOperator: operator.key,
+      };
+      changeStep('value', {update: () => setDraft(nextDraft)});
     },
-    [nextDraftGeneration],
+    [changeStep, nextDraftGeneration],
   );
 
   const handleFieldSelect = useCallback(
@@ -1525,18 +1702,19 @@ export function PowerSearchBottomSheet({
           operator: operator.key,
           value: {type: 'empty'},
         };
-        pendingSheetFocusRef.current = {
-          type: 'manager-filter',
-          sourceFilter: nextFilter,
-          sourceSignature: filterSignature(nextFilter),
-          preferredIndex: filters.length,
-        };
-        pendingMutationFocusRef.current = true;
-        onChange([...filters, nextFilter], 'add', filters.length);
-        pendingAnnouncementRef.current = t('@astryx.tokenizer.tokenAdded', {
-          label: describeFilter(nextFilter),
+        changeStep('manage', {
+          focus: {
+            type: 'manager-filter',
+            sourceFilter: nextFilter,
+            sourceSignature: filterSignature(nextFilter),
+            preferredIndex: filters.length,
+          },
+          announcement: t('@astryx.tokenizer.tokenAdded', {
+            label: describeFilter(nextFilter),
+          }),
+          update: () =>
+            onChange([...filters, nextFilter], 'add', filters.length),
         });
-        setStep('manage');
         return;
       }
       const operator =
@@ -1547,6 +1725,7 @@ export function PowerSearchBottomSheet({
       openCreateEditor(field, operator);
     },
     [
+      changeStep,
       config,
       describeFilter,
       filters,
@@ -1554,6 +1733,72 @@ export function PowerSearchBottomSheet({
       isInteractive,
       onChange,
       openCreateEditor,
+      t,
+    ],
+  );
+
+  // The people sheet returns focus to the control a step change named (the
+  // added filter's row, after its Save), else to Add filter's content search.
+  const peopleFinalFocusRef = useMemo<React.RefObject<HTMLElement | null>>(
+    () => ({
+      get current() {
+        const named = stepReturnTargetRef.current;
+        return named?.isConnected === true
+          ? named
+          : (contentSearchRef.current?.querySelector('input') ?? null);
+      },
+    }),
+    [],
+  );
+  // A people sheet that closes without a Save that added a filter returns to
+  // Add filter, its text kept and its content search focused once the sheet
+  // has handed focus back.
+  const handlePeopleOpenChange = useCallback(
+    (isPeopleOpen: boolean) => {
+      if (!isPeopleOpen && stepRef.current === 'people') {
+        changeStep('fields', {focus: {type: 'content-search'}});
+      }
+    },
+    [changeStep],
+  );
+  // The people sheet's Save with at least one item adds one filter, as a
+  // suggestion that carries a value does, and closes Add filter with it.
+  const handlePeopleSave = useCallback(
+    (value: FilterValue) => {
+      if (
+        peopleSearch == null ||
+        stepRef.current !== 'people' ||
+        value.type !== 'entity_list' ||
+        value.value.length === 0
+      ) {
+        return;
+      }
+      const nextFilter: PowerSearchFilter = {
+        field: peopleSearch.field.key,
+        operator: peopleSearch.operator.key,
+        value,
+      };
+      changeContentQuery('');
+      changeStep('manage', {
+        focus: {
+          type: 'manager-filter',
+          sourceFilter: nextFilter,
+          sourceSignature: filterSignature(nextFilter),
+          preferredIndex: filters.length,
+        },
+        announcement: t('@astryx.tokenizer.tokenAdded', {
+          label: describeFilter(nextFilter),
+        }),
+        update: () => onChange([...filters, nextFilter], 'add', filters.length),
+      });
+    },
+    [
+      changeContentQuery,
+      changeStep,
+      describeFilter,
+      filters,
+      onChange,
+      peopleSearch,
       t,
     ],
   );
@@ -1572,33 +1817,61 @@ export function PowerSearchBottomSheet({
       if (field == null || operator == null) {
         return;
       }
-      setContentQuery('');
+      const {openingQuery} = item.auxiliaryData;
+      const people = openingQuery == null ? null : findPeopleOperator(field);
+      if (openingQuery != null && people != null) {
+        // A people field's "More" row skips the value step: the Tokenizer's
+        // sheet opens above Add filter, already searching the text, which
+        // Add filter keeps for a return without a filter.
+        changeStep('people', {
+          update: () =>
+            setPeopleSearch({
+              field,
+              ...people,
+              query: openingQuery,
+              generation: nextDraftGeneration(),
+            }),
+        });
+        return;
+      }
+      changeContentQuery('');
       if (filterValue != null) {
         const nextFilter: PowerSearchFilter = {
           field: field.key,
           operator: operator.key,
           value: filterValue,
         };
-        pendingSheetFocusRef.current = {
-          type: 'manager-filter',
-          sourceFilter: nextFilter,
-          sourceSignature: filterSignature(nextFilter),
-          preferredIndex: filters.length,
-        };
-        pendingMutationFocusRef.current = true;
-        onChange([...filters, nextFilter], 'add', filters.length);
         // The same announcement the popover presentation's typeahead add
         // makes, so assistive technology hears one phrase for one outcome;
         // spoken once the Filters sheet is the open dialog.
-        pendingAnnouncementRef.current = t('@astryx.tokenizer.tokenAdded', {
-          label: item.label,
+        changeStep('manage', {
+          focus: {
+            type: 'manager-filter',
+            sourceFilter: nextFilter,
+            sourceSignature: filterSignature(nextFilter),
+            preferredIndex: filters.length,
+          },
+          announcement: t('@astryx.tokenizer.tokenAdded', {
+            label: item.label,
+          }),
+          update: () =>
+            onChange([...filters, nextFilter], 'add', filters.length),
         });
-        setStep('manage');
         return;
       }
-      openCreateEditor(field, operator, 'content-search');
+      openCreateEditor(field, operator, 'content-search', openingQuery);
     },
-    [config, filters, isInteractive, onChange, openCreateEditor, t],
+    [
+      changeContentQuery,
+      changeStep,
+      config,
+      filters,
+      isInteractive,
+      nextDraftGeneration,
+      onChange,
+      openCreateEditor,
+      t,
+    ],
   );
 
   const handleFilterEdit = useCallback(
@@ -1607,7 +1880,7 @@ export function PowerSearchBottomSheet({
       if (!isInteractive || filter == null || filter.isReadOnly) {
         return;
       }
-      setDraft({
+      const nextDraft: FilterDraft = {
         mode: 'edit',
         generation: nextDraftGeneration(),
         filterIndex: index,
@@ -1616,13 +1889,15 @@ export function PowerSearchBottomSheet({
         field: filter.field,
         operator: filter.operator,
         value: filter.value,
-      });
-      pendingSheetFocusRef.current = null;
-      setStep('value');
+      };
+      changeStep('value', {update: () => setDraft(nextDraft)});
     },
-    [filters, isInteractive, nextDraftGeneration],
+    [changeStep, filters, isInteractive, nextDraftGeneration],
   );
 
+  // The popover's token × announces the same phrase. The words are spoken in
+  // the Filters sheet's dialog, also when a caller's Editor removes the filter
+  // from the value step.
   const handleRemoveFilter = useCallback(
     (index: number) => {
       const filter = filters[index];
@@ -1631,35 +1906,26 @@ export function PowerSearchBottomSheet({
       }
       const nextFilters = filters.filter((_, i) => i !== index);
       const nextIndex = nearestEditableIndex(nextFilters, index, isRowButton);
-      if (nextIndex == null) {
-        pendingSheetFocusRef.current = {type: 'manager-add'};
-      } else {
-        const nextFilter = nextFilters[nextIndex];
-        pendingSheetFocusRef.current = {
-          type: 'manager-filter',
-          sourceFilter: nextFilter,
-          sourceSignature: filterSignature(nextFilter),
-          preferredIndex: nextIndex,
-          part: 'remove',
-        };
-      }
-      pendingMutationFocusRef.current = true;
-      onChange(nextFilters, 'remove', index);
-      // The popover presentation's token × announces the same phrase. A
-      // removal from a Filters row stays in that sheet and speaks at once; a
-      // caller's Editor that removes while returning to Filters speaks once
-      // the Filters sheet is the open dialog.
-      const message = t('@astryx.tokenizer.tokenRemoved', {
-        label: describeFilter(filter),
+      const nextFilter = nextIndex == null ? undefined : nextFilters[nextIndex];
+      changeStep('manage', {
+        focus:
+          nextIndex == null || nextFilter == null
+            ? {type: 'manager-add'}
+            : {
+                type: 'manager-filter',
+                sourceFilter: nextFilter,
+                sourceSignature: filterSignature(nextFilter),
+                preferredIndex: nextIndex,
+                part: 'remove',
+              },
+        announcement: t('@astryx.tokenizer.tokenRemoved', {
+          label: describeFilter(filter),
+        }),
+        update: () => onChange(nextFilters, 'remove', index),
       });
-      if (stepRef.current === 'manage') {
-        announce(message);
-      } else {
-        pendingAnnouncementRef.current = message;
-      }
     },
     [
-      announce,
+      changeStep,
       describeFilter,
       filters,
       isInteractive,
@@ -1749,8 +2015,7 @@ export function PowerSearchBottomSheet({
 
   const returnFromValue = useCallback(() => {
     if (draft == null) {
-      queueManagerAddFocus();
-      setStep('manage');
+      changeStep('manage', {focus: {type: 'manager-add'}});
       return;
     }
     if (
@@ -1759,24 +2024,24 @@ export function PowerSearchBottomSheet({
       draft.sourceSignature != null &&
       draft.filterIndex != null
     ) {
-      pendingSheetFocusRef.current = {
-        type: 'manager-filter',
-        sourceFilter: draft.sourceFilter,
-        sourceSignature: draft.sourceSignature,
-        preferredIndex:
-          resolveDraftFilterIndex(filters, draft) ?? draft.filterIndex,
-      };
-      setStep('manage');
+      changeStep('manage', {
+        focus: {
+          type: 'manager-filter',
+          sourceFilter: draft.sourceFilter,
+          sourceSignature: draft.sourceSignature,
+          preferredIndex:
+            resolveDraftFilterIndex(filters, draft) ?? draft.filterIndex,
+        },
+      });
       return;
     }
-    if (draft.returnFocus === 'content-search') {
-      pendingSheetFocusRef.current = {type: 'content-search'};
-      setStep('fields');
-      return;
-    }
-    pendingSheetFocusRef.current = {type: 'field', fieldKey: draft.field};
-    setStep('fields');
-  }, [draft, filters, queueManagerAddFocus]);
+    changeStep('fields', {
+      focus:
+        draft.returnFocus === 'content-search'
+          ? {type: 'content-search'}
+          : {type: 'field', fieldKey: draft.field},
+    });
+  }, [changeStep, draft, filters]);
 
   const handleRemove = useCallback(() => {
     if (draft?.mode !== 'edit') {
@@ -1784,13 +2049,11 @@ export function PowerSearchBottomSheet({
     }
     const filterIndex = resolveDraftFilterIndex(filters, draft);
     if (filterIndex == null || filters[filterIndex]?.isReadOnly) {
-      queueManagerAddFocus();
-      setStep('manage');
+      changeStep('manage', {focus: {type: 'manager-add'}});
       return;
     }
     handleRemoveFilter(filterIndex);
-    setStep('manage');
-  }, [draft, filters, handleRemoveFilter, queueManagerAddFocus]);
+  }, [changeStep, draft, filters, handleRemoveFilter]);
 
   // Each step sheet is controlled by `step`; a sheet only ever asks to close
   // (a dismissal its `purpose` allows: Escape, the scrim, a swipe, a platform
@@ -1815,10 +2078,9 @@ export function PowerSearchBottomSheet({
         requestDismiss();
         return;
       }
-      queueManagerAddFocus();
-      setStep('manage');
+      changeStep('manage', {focus: {type: 'manager-add'}});
     },
-    [fieldPickerOrigin, queueManagerAddFocus, requestDismiss],
+    [changeStep, fieldPickerOrigin, requestDismiss],
   );
   const handleValueOpenChange = useCallback(
     (isSheetOpen: boolean) => {
@@ -2016,6 +2278,10 @@ export function PowerSearchBottomSheet({
     );
   }, []);
 
+  const valueEditorOpening =
+    draft?.openingQuery != null && draft.operator === draft.openingOperator
+      ? draft.openingQuery
+      : null;
   const valueEditor =
     isDraftRenderable &&
     (isDraftNested ? (
@@ -2037,19 +2303,21 @@ export function PowerSearchBottomSheet({
         xstyle={styles.nestedEditorContainer}
       />
     ) : (
-      <SheetValueEditor
-        key={`${draft.generation}-${draft.field}-${draft.operator}`}
-        operatorValue={draftOperator.value}
-        filterValue={draft.value}
-        onChange={handleDraftValueChange}
-        onUnstage={handleDraftUnstage}
-        config={config}
-        fieldLabel={draftField.label}
-        isDisabled={isEditorDisabled}
-        maxMenuItems={maxOperatorMenuItems}
-        timezoneID={timezoneID}
-        editors={editors}
-      />
+      <OpeningQueryContext value={valueEditorOpening}>
+        <SheetValueEditor
+          key={`${draft.generation}-${draft.field}-${draft.operator}`}
+          operatorValue={draftOperator.value}
+          filterValue={draft.value}
+          onChange={handleDraftValueChange}
+          onUnstage={handleDraftUnstage}
+          config={config}
+          fieldLabel={draftField.label}
+          isDisabled={isEditorDisabled}
+          maxMenuItems={maxOperatorMenuItems}
+          timezoneID={timezoneID}
+          editors={editors}
+        />
+      </OpeningQueryContext>
     ));
 
   return (
@@ -2226,7 +2494,7 @@ export function PowerSearchBottomSheet({
           onFocus={noteSheetFocus('fields')}
           onKeyDown={hasContentSearch ? handleContentListKeyDown : undefined}
           {...stylex.props(styles.sheet, styles.sheetWithFixedFooter)}>
-          {step === 'fields' && (
+          {(step === 'fields' || step === 'people') && (
             <SheetAnnouncer onAnnounceChange={handleAnnounceChange} />
           )}
           <div {...stylex.props(styles.header)}>
@@ -2245,7 +2513,8 @@ export function PowerSearchBottomSheet({
                   role="searchbox"
                   aria-controls={contentResultsId}
                   value={contentQuery}
-                  onChange={setContentQuery}
+                  onChange={changeContentQuery}
+                  isLoading={isContentPending}
                   onKeyDown={event => {
                     if (isImeKeyEvent(event.nativeEvent)) {
                       return;
@@ -2302,7 +2571,7 @@ export function PowerSearchBottomSheet({
                       />
                     ))}
                   </List>
-                ) : contentQuery.trim() !== '' ? (
+                ) : contentQuery.trim() !== '' && !isContentPending ? (
                   // The searchbox's `aria-controls` target while nothing
                   // lists. The empty state mounts only while this step is the
                   // open one and is spoken from its rendered text, once per
@@ -2325,9 +2594,10 @@ export function PowerSearchBottomSheet({
                     )}
                   </div>
                 ) : (
-                  // An empty query with no bootstrap suggestion: the results
-                  // region exists, empty, so the searchbox's `aria-controls`
-                  // always names an element in the document.
+                  // An empty query with no bootstrap suggestion, or a query
+                  // still waiting on a source with nothing to show yet: the
+                  // results region exists, empty, so the searchbox's
+                  // `aria-controls` always names an element in the document.
                   <div id={contentResultsId} />
                 )
               ) : groupedFields.length === 0 ? (
@@ -2448,8 +2718,7 @@ export function PowerSearchBottomSheet({
                     if (draft.mode === 'edit') {
                       handleRemove();
                     } else {
-                      queueManagerAddFocus();
-                      setStep('manage');
+                      changeStep('manage', {focus: {type: 'manager-add'}});
                     }
                     return;
                   }
@@ -2530,6 +2799,28 @@ export function PowerSearchBottomSheet({
           )}
         </div>
       </BottomSheet>
+
+      {peopleSearch != null && (
+        // The value editor's own sheet for the operator, rendered here so it
+        // opens directly; it stays mounted, closed, after its exit.
+        <TokenizerBottomSheet
+          key={peopleSearch.generation}
+          isOpen={step === 'people' && !isEditorDisabled}
+          onOpenChange={handlePeopleOpenChange}
+          finalFocusRef={peopleFinalFocusRef}
+          initialQuery={peopleSearch.query}
+          label={peopleSearch.field.label}
+          searchSource={peopleSearch.source}
+          value={NO_ITEMS}
+          maxEntries={undefined}
+          hasCreate={false}
+          maxMenuItems={maxOperatorMenuItems ?? 10}
+          minQueryLength={1}
+          debounceMs={150}
+          emptySearchText={undefined}
+          onCommit={items => handlePeopleSave(entityListValueOf(items))}
+        />
+      )}
 
       {isClearConfirmationOpen && (
         <SheetConfirmation

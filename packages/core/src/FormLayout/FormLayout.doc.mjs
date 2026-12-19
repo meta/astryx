@@ -98,7 +98,8 @@ export const docs = {
       {
         name: 'Form title',
         required: false,
-        description: 'Heading that describes the purpose of the form.',
+        description:
+          'Optional heading you place among the children to describe the form; FormLayout neither renders nor styles a title.',
       },
       {
         name: 'Fields',
@@ -108,7 +109,8 @@ export const docs = {
       {
         name: 'Footer',
         required: false,
-        description: 'Contains confirmation buttons such as Submit or Cancel.',
+        description:
+          'Optional action row, such as Submit or Cancel, that you place among the children; FormLayout neither renders nor styles it.',
       },
     ],
   },
@@ -199,7 +201,8 @@ export const docsZh = {
       {
         name: 'Form title',
         required: false,
-        description: 'Heading that describes the purpose of the form.',
+        description:
+          'Optional heading you place among the children to describe the form; FormLayout neither renders nor styles a title.',
       },
       {
         name: 'Fields',
@@ -209,7 +212,8 @@ export const docsZh = {
       {
         name: 'Footer',
         required: false,
-        description: 'Contains confirmation buttons such as Submit or Cancel.',
+        description:
+          'Optional action row, such as Submit or Cancel, that you place among the children; FormLayout neither renders nor styles it.',
       },
     ],
   },
@@ -264,7 +268,8 @@ export const docsDense = {
       {
         name: 'Form title',
         required: false,
-        description: 'Heading that describes the purpose of the form.',
+        description:
+          'Optional heading you place among the children to describe the form; FormLayout neither renders nor styles a title.',
       },
       {
         name: 'Fields',
@@ -274,7 +279,8 @@ export const docsDense = {
       {
         name: 'Footer',
         required: false,
-        description: 'Contains confirmation buttons such as Submit or Cancel.',
+        description:
+          'Optional action row, such as Submit or Cancel, that you place among the children; FormLayout neither renders nor styles it.',
       },
     ],
   },

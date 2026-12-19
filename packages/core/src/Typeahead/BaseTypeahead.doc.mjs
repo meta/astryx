@@ -15,6 +15,12 @@ const anatomy = [
       'Named Spinner shown beside the input while an asynchronous source is pending, unless a composed owner takes over the busy indicator lane.',
   },
   {
+    name: 'Popup surface',
+    required: false,
+    description:
+      'The layer the Dropdown opens in, above the page and anchored below the input.',
+  },
+  {
     name: 'Dropdown',
     required: false,
     description:
@@ -109,9 +115,9 @@ export const docs = {
           'Use BaseTypeahead when Typeahead or Tokenizer would suffice; the extra wrapper and styling work is only justified for truly custom compositions.',
       },
       {
-        guidance: false,
+        guidance: true,
         description:
-          'Treat Escape as cancellation of pending source work. It hides the current popup, but a late response can reopen it.',
+          'Rely on Escape to cancel pending source work: it hides the popup and calls searchSource.cancel. An answer that arrives later does not reopen the popup; it is kept for the next open.',
       },
     ],
   },
@@ -120,7 +126,7 @@ export const docs = {
       name: 'searchSource',
       type: 'SearchSource<T>',
       description:
-        'Data source providing search and bootstrap methods. `search(query, context)` may call `context.update(items)` to show matches it already has before it returns; the value it returns is the final list, and every list after the first for a query keeps the shown rows first and adds new rows after them.',
+        'Data source providing search and bootstrap methods. `search(query, context)` may call `context.update(items)` to show matches it already has before it returns; the value it returns is the final list, and every list after the first for a query keeps the shown rows first and adds new rows after them. For a static array, use createStaticSource(items, {keywords?}) from @astryxdesign/core/Typeahead: it matches the label and keywords as a case-insensitive substring, and bootstrap returns all items.',
       required: true,
     },
     {
@@ -293,7 +299,7 @@ export const docsZh = {
       name: 'searchSource',
       type: 'SearchSource<T>',
       description:
-        '提供搜索和引导方法的数据源。`search(query, context)` 可调用 `context.update(items)` 先显示已有的匹配项；返回值是最终列表，同一查询在第一个列表之后的每个列表都保留已显示的行，并只在其后追加新行。',
+        '提供搜索和引导方法的数据源。`search(query, context)` 可调用 `context.update(items)` 先显示已有的匹配项；返回值是最终列表，同一查询在第一个列表之后的每个列表都保留已显示的行，并只在其后追加新行。对于静态数组，请使用 @astryxdesign/core/Typeahead 中的 createStaticSource(items, {keywords?})：它对标签和关键词进行不区分大小写的子串匹配，bootstrap 返回全部项目。',
       required: true,
     },
     {
@@ -486,14 +492,14 @@ export const docsDense = {
           'Use BaseTypeahead when Typeahead or Tokenizer suffice; extra work only pays off for custom compositions.',
       },
       {
-        guidance: false,
+        guidance: true,
         description:
-          'Treat Escape as pending-work cancellation. It hides the popup, but a late response can reopen it.',
+          'Rely on Escape to cancel pending source work (calls searchSource.cancel); a late answer does not reopen the popup, it waits for the next open.',
       },
     ],
   },
   propDescriptions: {
-    searchSource: 'Data source w/ search+bootstrap methods.',
+    searchSource: 'Data source w/ search+bootstrap methods. Static array: createStaticSource(items, {keywords?}) from @astryxdesign/core/Typeahead (case-insensitive substring on label+keywords; bootstrap = all).',
     value: 'Currently selected item.',
     onChange: 'Fired on selection change.',
     renderItem: 'Custom dropdown item render.',

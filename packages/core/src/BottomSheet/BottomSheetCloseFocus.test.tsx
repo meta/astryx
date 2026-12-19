@@ -284,6 +284,41 @@ describe('BottomSheet close order for focus', () => {
     expect(sheet()).not.toHaveAttribute('open');
   });
 
+  it('returns focus to the opener when an autoFocus field mounts as the sheet opens', () => {
+    function SearchSheet() {
+      const [isOpen, setIsOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setIsOpen(true)}>
+            Filters
+          </button>
+          <BottomSheet isOpen={isOpen} onOpenChange={setIsOpen} label="Filters">
+            {isOpen && (
+              <>
+                <input aria-label="Search" autoFocus />
+                <button type="button" onClick={() => setIsOpen(false)}>
+                  Done
+                </button>
+              </>
+            )}
+          </BottomSheet>
+        </>
+      );
+    }
+    render(<SearchSheet />);
+    const opener = screen.getByRole('button', {name: 'Filters'});
+    act(() => opener.focus());
+    fireEvent.click(opener);
+    expect(screen.getByRole('textbox', {name: 'Search'})).toHaveFocus();
+
+    const done = screen.getByRole('button', {name: 'Done'});
+    act(() => done.focus());
+    fireEvent.click(done);
+    finishExit();
+
+    expect(opener).toHaveFocus();
+  });
+
   it('opens again usable after a close that returned focus to the opener', async () => {
     const opener = openFilters();
     const done = screen.getByRole('button', {name: 'Done'});

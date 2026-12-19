@@ -337,6 +337,20 @@ export const WithInitialValue: Story = {
 };
 
 /**
+ * A seeded document with an English paragraph and a paragraph of digits only.
+ * Each block takes the direction of its own text from the first frame; the
+ * digits have none, so they follow the page.
+ */
+export const MixedDirectionSeed: Story = {
+  args: {
+    label: 'Notes',
+    defaultValue: markdownToEditorStateJSON(
+      'An English paragraph.\n\n123 — 456',
+    ),
+  },
+};
+
+/**
  * Serialize on change and render the same content read-only with RichTextView.
  */
 export const ControlledPersistence = {
@@ -745,6 +759,22 @@ export const CodeLanguageModules: Story = {
       <div data-testid="unlisted">
         <RichTextView value={THRIFT_FENCE} />
       </div>
+    </div>
+  ),
+};
+
+const DIGIT_TASKS = markdownToEditorStateJSON('- [ ] 2026\n- [x] 2027');
+
+/**
+ * A read-only view whose task items hold only digits. Text with no strongly
+ * directional character follows the document direction, so the checkboxes
+ * sit at the inline start in both directions.
+ */
+export const ViewDigitTasks: Story = {
+  name: 'View: digit-only task items',
+  render: () => (
+    <div style={{maxWidth: 520}}>
+      <RichTextView value={DIGIT_TASKS} />
     </div>
   ),
 };

@@ -11,6 +11,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   elementPropOrigins,
+  elementPropValues,
   rendersElement,
   followedExportNames,
   moduleExportOrigin,
@@ -18,8 +19,10 @@ import {
   moduleExportSource,
   moduleExportVerdict,
   moduleExportsName,
+  resolveLocalModule,
   staticExportObject,
 } from './module-exports.mjs';
+import {recordReads} from '../fs/read-record.mjs';
 
 /** @type {string} */
 let dir;
@@ -179,6 +182,15 @@ describe('moduleExportSource', () => {
     fs.renameSync(next, file);
     expect(moduleExportSource(file, 'AcmePanel')).toBeNull();
   });
+
+  it('counts a kept read as a read of the file', () => {
+    const file = write('Kept.tsx', 'export function AcmeKept() {}\n');
+    expect(moduleExportSource(file, 'AcmeKept')).toBe(file);
+    /** @type {Map<string, string>} */
+    const seen = new Map();
+    recordReads(seen, () => moduleExportSource(file, 'AcmeKept'));
+    expect(seen.has(file)).toBe(true);
+  });
 });
 
 describe('a library of thousands of icons', () => {
@@ -325,6 +337,35 @@ describe('elementPropOrigins', () => {
     expect(elementPropOrigins(app, THEME)).toEqual([
       {file: themes, name: 'ocean'},
     ]);
+  });
+});
+
+describe('elementPropValues', () => {
+  const THEME = {sources: new Set(['@acme/core']), name: 'Theme', prop: 'mode'};
+
+  it('gives a literal as its string, any other value as true, and no prop as null', () => {
+    const app = write(
+      'Values.tsx',
+      "import {Theme as T} from '@acme/core';\nexport const A = ({m}) => <><T mode=\"light\" /><T mode={'dark'} /><T mode={m} /><T /></>;\n",
+    );
+    expect(elementPropValues(app, THEME)).toEqual([
+      'light',
+      'dark',
+      true,
+      null,
+    ]);
+  });
+
+  it('with outermost, skips an element inside another one of the module', () => {
+    const app = write(
+      'Nested.tsx',
+      'import {Theme} from \'@acme/core\';\nexport const A = () => <Theme mode="system"><Theme mode="dark" /></Theme>;\nexport const B = () => <Theme mode="light" />;\n',
+    );
+    expect(elementPropValues(app, {...THEME, outermost: true})).toEqual([
+      'system',
+      'light',
+    ]);
+    expect(elementPropValues(app, THEME)).toEqual(['system', 'dark', 'light']);
   });
 });
 
@@ -603,5 +644,19 @@ describe('a re-export of the package itself', () => {
       reason:
         'set.js re-exports Star from "@acme/icons", another package this check does not read.',
     });
+  });
+});
+
+describe('resolveLocalModule for a bundler', () => {
+  it('reads a .js-family specifier as the TypeScript file of its stem, as TypeScript does', () => {
+    const from = write('page.ts', '');
+    const ts = write('helper.ts', '');
+    const tsx = write('view.tsx', '');
+    const viaJsx = write('widget.ts', '');
+    expect(resolveLocalModule('./helper.js', from, {bundler: true})).toBe(ts);
+    expect(resolveLocalModule('./view.js', from, {bundler: true})).toBe(tsx);
+    expect(resolveLocalModule('./view.jsx', from, {bundler: true})).toBe(tsx);
+    // A .jsx name also stands for a .ts file when no .tsx file is there.
+    expect(resolveLocalModule('./widget.jsx', from, {bundler: true})).toBe(viaJsx);
   });
 });

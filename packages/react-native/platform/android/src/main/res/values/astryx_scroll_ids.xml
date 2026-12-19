@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Meta Platforms, Inc. and affiliates. -->
+<!-- View tags of core's scroll registration (scroll/AstryxScrollTarget.kt): the multiplexed scroll listener a scroll view carries. -->
+<resources>
+    <item name="astryx_scroll_hub" type="id" />
+</resources>

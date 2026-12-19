@@ -17,6 +17,7 @@ import path from 'node:path';
 
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
+import {withoutReportGate} from './ci-pr-gate.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
@@ -61,16 +62,16 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     // docsite-test from the docsite build, which both run on a Lab-only change.
     for (const name of ['test']) {
       const notice = step(name, NOTICE);
-      expect(notice?.if, name).toBe(LAB_TRUE);
+      expect(withoutReportGate(notice?.if), name).toBe(LAB_TRUE);
       expect(notice.run, name).toContain(
         '::notice title=Lab-only::Lab-only: Lab tests + Storybook build',
       );
       expect(notice.run, name).not.toMatch(/exit [1-9]/);
     }
-    expect(step('build', NOTICE).if).toBe(
+    expect(withoutReportGate(step('build', NOTICE).if)).toBe(
       "needs.build-storybook.outputs.lab_only == 'true'",
     );
-    expect(step('docsite-test', NOTICE).if).toBe(
+    expect(withoutReportGate(step('docsite-test', NOTICE).if)).toBe(
       "needs.docsite-build.outputs.lab_only == 'true'",
     );
     expect(ci.jobs['docsite-build'].outputs.lab_only).toBe(
@@ -121,7 +122,7 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     const official = step('test-node', 'Lab-only: CLI official-packages check');
     expect(official.if).toBe(`matrix.shard == 1 && ${LAB_TRUE}`);
     expect(official.run).toBe(
-      'pnpm exec vitest run scripts/check-cli-official-packages.test.mjs --maxWorkers=1',
+      'pnpm exec vitest run packages/cli/scripts/generate-official-packages.test.mjs --maxWorkers=1',
     );
     for (const s of steps('test-node').filter(s => s !== official)) {
       expect(String(s.if ?? ''), s.name ?? s.uses ?? s.run).not.toContain(
@@ -229,11 +230,11 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     }
   });
 
-  it('runs no heavy suite, and defers nothing for an agent push', () => {
+  it('runs no heavy suite', () => {
     // Interaction proofs and native Swift read `applies`, which a Lab-only
     // change turns false in the scope action itself.
     expect(read('.github/actions/test-scope/action.yml')).toContain(
-      "['spec_only', 'docsite_only', 'tooling_only', 'lab_only'].some(key => classified[key] === 'true')",
+      "['spec_only', 'docsite_only', 'tooling_only', 'lab_only', 'rn_only'].some(key => classified[key] === 'true')",
     );
     expect(String(ci.jobs['pr-touched-components'].if)).toContain(
       "needs.build-storybook.outputs.lab_only != 'true'",
@@ -250,14 +251,6 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     }
     expect(read('.github/actions/test-scope/action.yml')).toContain(
       "if (specialized && classified.lab_only !== 'true') {",
-    );
-    const decide = step(
-      'heavy-ci',
-      'Defer the heavy suites unless the change is spec-only or Lab-only',
-    );
-    expect(decide.env.LAB_ONLY).toBe('${{ steps.scope.outputs.lab_only }}');
-    expect(decide.run).toContain(
-      'if [ "$SPEC_ONLY" = true ] || [ "$LAB_ONLY" = true ]; then',
     );
   });
 
