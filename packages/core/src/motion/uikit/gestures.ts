@@ -292,10 +292,10 @@ export const UIKIT_VELOCITY = {
    * UIPanGestureRecognizer.velocity(in:) is this times the newest event's
    * instantaneous velocity plus the rest times the previous event's
    * (instantaneous velocity: position change over timestamp change between
-   * consecutive events, the touch-down counting as the first). The lift does
-   * not update it, and a finger at rest sends no events, so UIKit reports the
-   * last moving value after a pause; Astryx's release reads 0 once the finger
-   * has rested.
+   * consecutive events, the touch-down counting as the first). The lift
+   * does not update it, and a finger at rest sends no events, so UIKit
+   * reports the last moving value after a pause; Astryx's release reads 0
+   * once the finger has rested (`spec:AST-100` FR2).
    * @source measured: UIKit lab, iOS 26.2 simulator, ivar reads confirmed
    *   with HID touches, Oct 23 2026: fitted to all 69 velocity(in:) values of
    *   six HID streams (constant, accelerating, pauses before the lift) to 0.0
@@ -306,8 +306,9 @@ export const UIKIT_VELOCITY = {
    * A scrolling surface's release (paging, a wheel) is this times the
    * newest pan value plus the rest times the previous one
    * (architecture:interaction-modality INV10).
-   * @source GUESS — UIScrollView's release taken as 0.25 x the newest pan value
-   *   + 0.75 x the previous one.
+   * @source GUESS — architecture:interaction-modality INV10 states
+   *   UIScrollView's release as 0.25 x the newest pan value + 0.75 x the
+   *   previous one.
    * @measure M-G14
    */
   scrollReleaseWeight: {value: 0.25, unit: 'ratio'},

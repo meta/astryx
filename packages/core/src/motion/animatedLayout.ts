@@ -2069,7 +2069,8 @@ function flush(batch: Batch): void {
       continue;
     }
     if (entry.isMovedByApp === true) {
-      // The app moves it itself: it takes its final place at once.
+      // The app moves it itself: it takes its final place at once
+      // (`spec:AST-105` Coverage).
       continue;
     }
     // Where it showed before the change, against its new place, in its own
@@ -3244,9 +3245,10 @@ export function holdLayoutExit(
     ),
   };
   if (kept == null && !giveUpSpace(element, area, edge)) {
-    // A grid track and its gap, or a flex-row item that sets its row's height,
-    // has no end margin to free. It hides at once. The content after it takes
-    // its final place at once.
+    // A layout no end margin can free (a grid track and its gap, a flex-row
+    // item that sets its row's height): it hides at once, and the content
+    // after it takes its final place at once (`spec:AST-105` out of
+    // coverage).
     for (const changed of [...batch.changed]) {
       if (changed === element || changed.contains(element)) {
         batch.changed.delete(changed);

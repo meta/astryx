@@ -66,8 +66,8 @@ function settling(
 
 /**
  * The momentum curves of a release with `velocity` (px per second on each
- * translate axis), for `animator.decay`, which moves only `x` and `y`: momentum
- * continues a finger's throw.
+ * translate axis), for `animator.decay`, which moves only `x` and `y`:
+ * momentum continues a finger's throw (design:reduced-motion DR2).
  *
  * @example
  * ```
