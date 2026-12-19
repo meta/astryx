@@ -7,7 +7,8 @@
   tabs, and pressing Enter, so the field has already lost the focus when the tab turns inert, and its soft keyboard
   stayed up over the next tab. When a tab turns inert while no text field holds the focus and the last text field that
   held it is inside that tab, the soft keyboard now closes. A text field outside the tab keeps its keyboard, and
-  leaving by touch is unchanged. No app change is needed.
+  leaving by touch while the field still holds the focus is unchanged; a tap on another tab after Tab moved the focus
+  off the field now closes the keyboard too. No app change is needed.
 - **iOS: under a stack or tabs host, a scroll view whose offset a later commit puts back reports its drawn offset
   again.** On a surface with an Astryx stack or tabs host, UIKit can move a list's offset when the list reaches the
   window under a navigation bar (the automatic top inset), and the scroll view reports the new offset to the shadow
