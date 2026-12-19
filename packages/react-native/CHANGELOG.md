@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Android: an `assertive` announcement is spoken every time, the same words included.** After the first
+  assertive announcement in a session, the same words again were not spoken: clearing the region removed its label,
+  which left the old label on the native view, so the next write of those words was no change for TalkBack. Each
+  window's region now has two slots with an empty label when idle. An announcement writes its words into the slot the
+  previous announcement emptied, so every announcement changes a slot, and both slots are empty two seconds after the
+  last message. Polite announcements and iOS are unchanged. No app change is needed.
 - **Drawn tabs (`render="drawn"`): keyboard focus no longer reaches an unselected tab.** The drawn tabs view keeps a
   visited tab mounted and laid out when another tab is selected, so the tab keeps its state, and draws it transparent,
   out of touch and out of the accessibility tree. On Android, keyboard focus (Tab, the arrow keys, a D-pad, switch
