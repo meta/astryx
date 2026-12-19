@@ -268,7 +268,7 @@ export type ErrorBannerContent = {
   actionLabel?: string;
   onAction?: () => void;
   isActionDisabled?: boolean;
-  /** Its own retry is running: say nothing until the outcome. */
+  /** Its own retry is running: say nothing until the outcome (FR6). */
   isRetrying?: boolean;
   /** The failure was already announced elsewhere; this Banner stays silent. */
   isAnnounced?: boolean;
@@ -772,7 +772,7 @@ export function HistoryDialog({
             {/* The shared channel is not available while a native modal is
                 open. A persistent alert slot inside the dialog delivers the
                 failure. The slot mounts empty, and the Banner renders into
-                it. */}
+                it (FR3). */}
             <div role="alert">
               {!history.isLoading && history.error != null && (
                 <Banner

@@ -112,7 +112,7 @@ function focusCommentTarget(
   (next ?? article ?? rootRef.current)?.focus();
 }
 
-/** Keep post-action focus in its originating handler. */
+/** Keep post-action focus in its originating handler (runtime INV2). */
 function commitAndFocus(
   update: () => void,
   commentId: string | null,
@@ -319,7 +319,7 @@ export function useCommentsController({
 
   // Synchronize a host-driven selection with the browser's scroll position.
   // Selection/open rendering is derived directly from selectedThreadId; this
-  // Effect performs only the idempotent external DOM operation.
+  // Effect performs only the idempotent external DOM operation (runtime INV3).
   useEffect(() => {
     if (viewerSelectionRef.current === selectedThreadId) {
       return;

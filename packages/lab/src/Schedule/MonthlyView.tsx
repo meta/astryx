@@ -467,8 +467,8 @@ function ScheduleMonthlyView({
 }
 
 /**
- * One chip, in the cell where it starts. Read-only it is painted
- * decoration; with renderPopover it is the button that opens its event, or
+ * One chip, in the cell where it starts. Read-only, it is painted
+ * decoration. With renderPopover, it is the button that opens its event, or
  * static text when the event has no content.
  */
 function MonthChip({
