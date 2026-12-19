@@ -1,6 +1,7 @@
 ---
 '@astryxdesign/theme-neutral': patch
 '@astryxdesign/cli': patch
+'@astryxdesign/core': patch
 ---
 
 [feat] Share a stronger control border in Neutral
