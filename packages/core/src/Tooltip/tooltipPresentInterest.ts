@@ -9,7 +9,9 @@
  *   interaction on a tooltip's anchor that mounted the tooltip; and
  *   `TooltipDescribesContext`: whether the tooltip describes its anchor; and
  *   `TooltipDescriptionIdContext`: the id that description takes; and
- *   `tooltipIdOf`, which reads those ids
+ *   `TooltipLayerIdContext`: the layer id a sibling attachment's trigger names
+ *   in server markup; and `TooltipAnchorRefContext`: the trigger element a
+ *   sibling tooltip attaches to; and `tooltipIdOf`, which reads those ids
  * @position Internal to Core, not exported from the Tooltip entry. A
  *   truncated Text or Heading mounts its tooltip on the first hover, tap or
  *   focus, and provides that interaction here, so the tooltip answers it when
@@ -72,6 +74,32 @@ export const TooltipDescriptionIdContext = createSharedContext<string | null>(
   null,
 );
 TooltipDescriptionIdContext.displayName = 'TooltipDescriptionIdContext';
+
+/**
+ * The layer id a sibling attachment takes, so the trigger that described the
+ * tooltip in server markup names the layer the attachment later mounts. It is
+ * not exported from the package entry.
+ */
+export const TooltipLayerIdContext = createSharedContext<string | null>(
+  'TooltipLayerIdContext',
+  1,
+  null,
+);
+TooltipLayerIdContext.displayName = 'TooltipLayerIdContext';
+
+/**
+ * The trigger element a sibling tooltip attaches to. Core components that
+ * mount `TooltipAttachment` only while tooltip content is present render the
+ * trigger themselves, so they pass its ref here and the tooltip syncs its
+ * listeners with the element. It is not exported from the package entry.
+ */
+export const TooltipAnchorRefContext =
+  createSharedContext<RefObject<HTMLElement | null> | null>(
+    'TooltipAnchorRefContext',
+    1,
+    null,
+  );
+TooltipAnchorRefContext.displayName = 'TooltipAnchorRefContext';
 
 /** The suffix a tooltip's description id adds to its layer's id. */
 export const DESCRIPTION_SUFFIX = '-description';

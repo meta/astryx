@@ -21,28 +21,28 @@
 import {
   isValidElement,
   use,
+  useCallback,
   useEffect,
   useId,
   useRef,
   useState,
   useTransition,
+  type FocusEvent as ReactFocusEvent,
   type ReactNode,
 } from 'react';
 import type {BaseProps} from '../BaseProps';
 import type {Elevation, SizeValue} from '../utils/types';
 import * as stylex from '@stylexjs/stylex';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
-import {
-  TooltipAttachment,
-  useTooltipFocusInterest,
-} from '../Tooltip/useTooltip';
+import {TooltipAttachment} from '../Tooltip/useTooltip';
 import {
   DESCRIPTION_SUFFIX,
   TooltipDescribesContext,
-  TooltipPresentInterestContext,
+  type TooltipPresentInterestState,
 } from '../Tooltip/tooltipPresentInterest';
 import {useCutTextOnKeyboardFocus} from '../Text/cutTextOnKeyboardFocus';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {isElement} from '../utils/nodeType';
 import {
   colorVars,
   sizeVars,
@@ -884,7 +884,37 @@ export function Button({
   const tooltipId = useId();
   const tooltipDescriptionId = `${tooltipId}${DESCRIPTION_SUFFIX}`;
   const tooltipTriggerRef = useRef<HTMLElement | null>(null);
-  const tooltipFocus = useTooltipFocusInterest(hasTooltip);
+  // Focus can arrive while no attachment is mounted (DropdownMenu clears the
+  // trigger's tooltip while its menu is open). Record it here so the
+  // attachment that mounts when the tooltip returns answers it, as the
+  // mounted hook's own listener would have. A tooltip that was never attached
+  // leaves the trigger as it was.
+  const tooltipInterestRef = useRef<TooltipPresentInterestState>({
+    interest: null,
+    tapEvent: null,
+    isRead: false,
+  });
+  const wasTooltipAttachedRef = useRef(hasTooltip);
+  wasTooltipAttachedRef.current ||= hasTooltip;
+  const onTooltipFocus = useCallback(() => {
+    if (hasTooltip || !wasTooltipAttachedRef.current) {
+      return;
+    }
+    const state = tooltipInterestRef.current;
+    state.interest = 'focus';
+    state.tapEvent = null;
+    state.isRead = false;
+  }, [hasTooltip]);
+  const onTooltipBlur = useCallback((event: ReactFocusEvent<HTMLElement>) => {
+    const next = event.relatedTarget;
+    if (isElement(next) && event.currentTarget.contains(next)) {
+      return;
+    }
+    const state = tooltipInterestRef.current;
+    if (!state.isRead && state.interest === 'focus') {
+      state.interest = null;
+    }
+  }, []);
 
   // A label cut short by its row shows in full in a tooltip when keyboard
   // focus reaches the Button; a caller's own tooltip replaces it.
@@ -1171,12 +1201,12 @@ export function Button({
         onFocus={composeEventHandlers(
           props.onFocus,
           cutLabel.onFocus,
-          tooltipFocus.onFocus,
+          onTooltipFocus,
         )}
         onBlur={composeEventHandlers(
           props.onBlur,
           cutLabel.onBlur,
-          tooltipFocus.onBlur,
+          onTooltipBlur,
         )}
         onClick={handleClick}
         onKeyDown={handleKeyDown}>
@@ -1211,12 +1241,12 @@ export function Button({
         onFocus={composeEventHandlers(
           props.onFocus,
           cutLabel.onFocus,
-          tooltipFocus.onFocus,
+          onTooltipFocus,
         )}
         onBlur={composeEventHandlers(
           props.onBlur,
           cutLabel.onBlur,
-          tooltipFocus.onBlur,
+          onTooltipBlur,
         )}
         onClick={handleClick}
         onKeyDown={handleKeyDown}>
@@ -1232,15 +1262,14 @@ export function Button({
       {element}
       {hasTooltip ? (
         // A tooltip that repeats the name adds no description.
-        <TooltipPresentInterestContext value={tooltipFocus.interestRef}>
-          <TooltipDescribesContext value={!isTooltipName}>
-            <TooltipAttachment
-              content={tooltip}
-              id={tooltipId}
-              triggerRef={tooltipTriggerRef}
-            />
-          </TooltipDescribesContext>
-        </TooltipPresentInterestContext>
+        <TooltipDescribesContext value={!isTooltipName}>
+          <TooltipAttachment
+            content={tooltip}
+            id={tooltipId}
+            interestRef={tooltipInterestRef}
+            triggerRef={tooltipTriggerRef}
+          />
+        </TooltipDescribesContext>
       ) : null}
       {cutLabel.tooltip}
     </>

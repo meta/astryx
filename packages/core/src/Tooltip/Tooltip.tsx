@@ -27,7 +27,6 @@ import type {SizeValue} from '../utils/types';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {visibleText} from '../utils/accessibleName';
 import {
-  useAttachTooltip,
   useTooltip,
   type TooltipFocusTrigger,
   type TooltipTouchTrigger,
@@ -465,6 +464,19 @@ function UndescribedTooltipLayer({
   onHide,
 }: UndescribedTooltipProps): ReactNode {
   const tooltip = useTooltip({placement, isOpen, onHide});
-  useAttachTooltip(tooltip.ref, anchorRef);
+  const attach = tooltip.ref;
+  // Syncs the trigger listeners with the anchor's current element on every
+  // render: a Button that renders a new element (a link Button that becomes
+  // disabled) moves them to it. Attaching the same element again is a no-op.
+  useIsomorphicLayoutEffect(() => {
+    attach(anchorRef.current);
+  });
+  // Syncs the trigger listeners with this tooltip's lifetime.
+  useIsomorphicLayoutEffect(
+    () => () => {
+      attach(null);
+    },
+    [attach],
+  );
   return tooltip.renderTooltip(content);
 }

@@ -26,6 +26,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type FocusEvent as ReactFocusEvent,
   type ReactNode,
 } from 'react';
 import type {BaseProps} from '../BaseProps';
@@ -49,7 +50,12 @@ import {themeProps} from '../utils/themeProps';
 import {firstCharacter} from '../utils/characters';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {TooltipAttachment} from '../Tooltip/useTooltip';
-import {DESCRIPTION_SUFFIX} from '../Tooltip/tooltipPresentInterest';
+import {
+  DESCRIPTION_SUFFIX,
+  type TooltipPresentInterestState,
+} from '../Tooltip/tooltipPresentInterest';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {isElement} from '../utils/nodeType';
 import {useDevWarning} from '../hooks/useDevWarning';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import type {LinkComponentType} from '../Link/types';
@@ -686,6 +692,36 @@ export function Avatar({
   const tooltipId = useId();
   const tooltipDescriptionId = `${tooltipId}${DESCRIPTION_SUFFIX}`;
   const tooltipTriggerRef = useRef<HTMLElement | null>(null);
+  // Focus can reach the root while no attachment is mounted (an interactive
+  // avatar whose tooltip is off). Record it here so the attachment that mounts
+  // when the tooltip returns answers it, as the mounted hook's own listener
+  // would have; an avatar whose tooltip was never attached is left as it was.
+  const tooltipInterestRef = useRef<TooltipPresentInterestState>({
+    interest: null,
+    tapEvent: null,
+    isRead: false,
+  });
+  const wasTooltipAttachedRef = useRef(showTooltip);
+  wasTooltipAttachedRef.current ||= showTooltip;
+  const onTooltipFocus = useCallback(() => {
+    if (showTooltip || !wasTooltipAttachedRef.current) {
+      return;
+    }
+    const state = tooltipInterestRef.current;
+    state.interest = 'focus';
+    state.tapEvent = null;
+    state.isRead = false;
+  }, [showTooltip]);
+  const onTooltipBlur = useCallback((event: ReactFocusEvent<HTMLElement>) => {
+    const next = event.relatedTarget;
+    if (isElement(next) && event.currentTarget.contains(next)) {
+      return;
+    }
+    const state = tooltipInterestRef.current;
+    if (!state.isRead && state.interest === 'focus') {
+      state.interest = null;
+    }
+  }, []);
   const describedByProp =
     showTooltip && isCustomTooltip
       ? {
@@ -891,6 +927,14 @@ export function Avatar({
         data-avatar-item=""
         data-testid={testId}
         onClick={onClick}
+        onFocus={composeEventHandlers(
+          interactivePassthrough.onFocus,
+          onTooltipFocus,
+        )}
+        onBlur={composeEventHandlers(
+          interactivePassthrough.onBlur,
+          onTooltipBlur,
+        )}
         {...rootStylexProps}>
         {visualContent}
       </LinkComponent>
@@ -906,6 +950,14 @@ export function Avatar({
         data-avatar-item=""
         data-testid={testId}
         onClick={onClick}
+        onFocus={composeEventHandlers(
+          interactivePassthrough.onFocus,
+          onTooltipFocus,
+        )}
+        onBlur={composeEventHandlers(
+          interactivePassthrough.onBlur,
+          onTooltipBlur,
+        )}
         {...rootStylexProps}>
         {visualContent}
       </button>
@@ -915,6 +967,8 @@ export function Avatar({
       <div
         {...a11yProps}
         {...props}
+        onFocus={composeEventHandlers(props.onFocus, onTooltipFocus)}
+        onBlur={composeEventHandlers(props.onBlur, onTooltipBlur)}
         ref={rootRef}
         // The root is a div[role="img"], not natively focusable. When a name
         // tooltip is active, add a tab stop so keyboard users can reveal it
@@ -948,6 +1002,7 @@ export function Avatar({
         <TooltipAttachment
           content={trimmedTooltip}
           id={tooltipId}
+          interestRef={tooltipInterestRef}
           triggerRef={tooltipTriggerRef}
         />
       ) : null}
