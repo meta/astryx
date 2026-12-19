@@ -324,7 +324,7 @@ internal class NewScreenInitialFocusTest {
     // the person focuses while the feed waits.
     var pane: ScrollView? = null
     instrumentation.runOnMainSync {
-      pane = ScrollView(themed).apply { addView(ReactViewGroup(themed)) }
+      pane = ScrollView(themed).apply { addView(View(themed), FrameLayout.LayoutParams(ROW_PX, ROW_PX / 2)) }
       activity.root.addView(pane, FrameLayout.LayoutParams(ROW_PX, ROW_PX))
     }
     instrumentation.waitForIdleSync()
