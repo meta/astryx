@@ -47,7 +47,7 @@ export const WithOffset: Story = {
       }}>
       <div style={{height: 560}}>
         <Sticky
-          offsetTop={24}
+          inset={{blockStart: 24}}
           style={{
             background: 'white',
             borderBottom: '1px solid #888',

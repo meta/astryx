@@ -9,34 +9,15 @@ export const docs = {
   props: [
     {
       name: 'axis',
-      type: "'both' | 'horizontal' | 'vertical'",
-      description: 'The axes on which the element sticks.',
-      default: "'vertical'",
+      type: "'block' | 'inline' | 'both'",
+      description: 'The logical axis or axes on which the element sticks.',
+      default: "'block'",
     },
     {
-      name: 'offsetTop',
-      type: 'number',
+      name: 'inset',
+      type: 'StickyInset',
       description:
-        'Distance from the top edge when vertical positioning is enabled.',
-      default: '0',
-    },
-    {
-      name: 'offsetInlineEnd',
-      type: 'number',
-      description:
-        'Distance from the inline end when horizontal positioning is enabled.',
-    },
-    {
-      name: 'offsetBottom',
-      type: 'number',
-      description:
-        'Distance from the bottom edge when vertical positioning is enabled.',
-    },
-    {
-      name: 'offsetInlineStart',
-      type: 'number',
-      description:
-        'Distance from the inline start when horizontal positioning is enabled.',
+        'Edge distances for the enabled axes: blockStart, blockEnd, inlineStart and inlineEnd. Numbers are pixels; strings are CSS lengths. An axis with no edge set keeps its start edge at 0.',
     },
     {
       name: 'isEnabled',
@@ -80,30 +61,15 @@ export const docsZh = {
   props: [
     {
       name: 'axis',
-      type: "'both' | 'horizontal' | 'vertical'",
-      description: '元素固定的轴。',
-      default: "'vertical'",
+      type: "'block' | 'inline' | 'both'",
+      description: '元素固定的逻辑轴。',
+      default: "'block'",
     },
     {
-      name: 'offsetTop',
-      type: 'number',
-      description: '启用垂直定位时与顶部边缘的距离。',
-      default: '0',
-    },
-    {
-      name: 'offsetInlineEnd',
-      type: 'number',
-      description: '启用水平定位时与行内结束边缘的距离。',
-    },
-    {
-      name: 'offsetBottom',
-      type: 'number',
-      description: '启用垂直定位时与底部边缘的距离。',
-    },
-    {
-      name: 'offsetInlineStart',
-      type: 'number',
-      description: '启用水平定位时与行内起始边缘的距离。',
+      name: 'inset',
+      type: 'StickyInset',
+      description:
+        '已启用轴的边缘距离：blockStart、blockEnd、inlineStart 和 inlineEnd。数字以像素为单位，字符串为 CSS 长度。未设置边缘的轴保持起始边缘为 0。',
     },
     {
       name: 'isEnabled',

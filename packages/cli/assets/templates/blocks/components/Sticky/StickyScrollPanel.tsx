@@ -33,7 +33,7 @@ export default function StickyScrollPanel() {
     <Card width={360} padding={3}>
       <ScrollableArea
         axis="block"
-        height={280}
+        height={200}
         padding={2}
         role="region"
         label="Project tasks">

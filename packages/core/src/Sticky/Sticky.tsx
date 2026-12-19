@@ -3,7 +3,7 @@
 /**
  * @file Sticky.tsx
  * @input Uses React, StyleX, CSS position: sticky
- * @output Exports Sticky component and StickyProps type
+ * @output Exports Sticky component, StickyProps, StickyAxis and StickyInset types
  * @position Core implementation of sticky positioning component
  *
  * SYNC: When modified, update these files to stay in sync:
@@ -26,30 +26,35 @@ const styles = stylex.create({
   sticky: {
     position: 'sticky',
   },
-  axisVertical: {
-    top: 0,
-  },
-  axisHorizontal: {
-    insetInlineStart: 0,
-  },
-  axisBoth: {
-    top: 0,
-    insetInlineStart: 0,
-  },
 });
 
 const dynamicStyles = stylex.create({
-  top: (offset: number) => ({top: offset}),
-  insetInlineEnd: (offset: number) => ({insetInlineEnd: offset}),
-  bottom: (offset: number) => ({bottom: offset}),
-  insetInlineStart: (offset: number) => ({insetInlineStart: offset}),
+  top: (offset: number | string) => ({top: offset}),
+  bottom: (offset: number | string) => ({bottom: offset}),
+  insetInlineStart: (offset: number | string) => ({insetInlineStart: offset}),
+  insetInlineEnd: (offset: number | string) => ({insetInlineEnd: offset}),
 });
 
 // =============================================================================
 // Types
 // =============================================================================
 
-export type StickyAxis = 'both' | 'horizontal' | 'vertical';
+export type StickyAxis = 'block' | 'inline' | 'both';
+
+/**
+ * Distances the sticky element keeps from its container's edges. Numbers are
+ * pixels; strings are CSS lengths.
+ */
+export interface StickyInset {
+  /** Distance from the block-start edge. */
+  blockStart?: number | string;
+  /** Distance from the block-end edge. */
+  blockEnd?: number | string;
+  /** Distance from the inline-start edge. */
+  inlineStart?: number | string;
+  /** Distance from the inline-end edge. */
+  inlineEnd?: number | string;
+}
 
 export interface StickyProps extends BaseProps<HTMLDivElement> {
   /**
@@ -58,28 +63,19 @@ export interface StickyProps extends BaseProps<HTMLDivElement> {
   children: React.ReactNode;
 
   /**
-   * Which axis to stick the element
-   * - 'both': sticks on both vertical and horizontal axes
-   * - 'vertical': sticks only vertically (default)
-   * - 'horizontal': sticks only horizontally
-   * @default 'vertical'
+   * Logical axis or axes on which the element sticks.
+   * - 'block': sticks on the block axis (default)
+   * - 'inline': sticks on the inline axis
+   * - 'both': sticks on both axes
+   * @default 'block'
    */
   axis?: StickyAxis;
 
   /**
-   * Offset from the top edge of the container
-   * @default 0
+   * Edge distances for the axes in `axis`. An axis with no edge set here keeps
+   * the element at that axis's start edge at 0.
    */
-  offsetTop?: number;
-
-  /** Offset from the inline end when `axis` includes horizontal positioning. */
-  offsetInlineEnd?: number;
-
-  /** Offset from the bottom edge when `axis` includes vertical positioning. */
-  offsetBottom?: number;
-
-  /** Offset from the inline start when `axis` includes horizontal positioning. */
-  offsetInlineStart?: number;
+  inset?: StickyInset;
 
   /**
    * Whether the sticky effect is enabled
@@ -113,17 +109,18 @@ export interface StickyProps extends BaseProps<HTMLDivElement> {
 // =============================================================================
 
 /**
- * Keeps an element attached to the nearest scroll container while it scrolls.
+ * Keeps an element at an edge of its nearest scroll container while that
+ * container scrolls.
  *
  * StyleX styles passed through `xstyle` can customize the root element.
  *
  * @example
  * ```
- * <Sticky axis="vertical" offsetTop={0}>
+ * <Sticky axis="block" inset={{blockStart: 0}}>
  *   <Header />
  * </Sticky>
  *
- * <Sticky axis="both" offsetInlineStart={24} offsetTop={64}>
+ * <Sticky axis="both" inset={{blockStart: 64, inlineStart: 24}}>
  *   <Sidebar />
  * </Sticky>
  *
@@ -134,11 +131,8 @@ export interface StickyProps extends BaseProps<HTMLDivElement> {
  */
 export function Sticky({
   children,
-  axis = 'vertical',
-  offsetTop = 0,
-  offsetInlineEnd,
-  offsetBottom,
-  offsetInlineStart,
+  axis = 'block',
+  inset,
   isEnabled = true,
   className,
   style,
@@ -147,43 +141,43 @@ export function Sticky({
   'data-testid': testId,
   ...restProps
 }: StickyProps) {
-  const axisStyles =
-    axis === 'vertical'
-      ? styles.axisVertical
-      : axis === 'horizontal'
-        ? styles.axisHorizontal
-        : styles.axisBoth;
-  const hasVerticalAxis = axis === 'vertical' || axis === 'both';
-  const hasHorizontalAxis = axis === 'horizontal' || axis === 'both';
+  const onBlockAxis = axis === 'block' || axis === 'both';
+  const onInlineAxis = axis === 'inline' || axis === 'both';
+  const hasBlockEdge = inset?.blockStart != null || inset?.blockEnd != null;
+  const hasInlineEdge = inset?.inlineStart != null || inset?.inlineEnd != null;
+  const blockEdgeStyles = [
+    inset?.blockStart != null ? dynamicStyles.top(inset.blockStart) : null,
+    inset?.blockEnd != null ? dynamicStyles.bottom(inset.blockEnd) : null,
+  ];
+  const inlineEdgeStyles = [
+    inset?.inlineStart != null
+      ? dynamicStyles.insetInlineStart(inset.inlineStart)
+      : null,
+    inset?.inlineEnd != null
+      ? dynamicStyles.insetInlineEnd(inset.inlineEnd)
+      : null,
+  ];
+
   const stickyStylexProps = stylex.props(
-    styles.sticky,
-    isEnabled ? axisStyles : null,
-    isEnabled && hasVerticalAxis && offsetTop !== undefined
-      ? dynamicStyles.top(offsetTop)
+    isEnabled ? styles.sticky : null,
+    isEnabled && onBlockAxis
+      ? hasBlockEdge
+        ? blockEdgeStyles
+        : dynamicStyles.top(0)
       : null,
-    isEnabled && hasHorizontalAxis && offsetInlineEnd !== undefined
-      ? dynamicStyles.insetInlineEnd(offsetInlineEnd)
-      : null,
-    isEnabled && hasVerticalAxis && offsetBottom !== undefined
-      ? dynamicStyles.bottom(offsetBottom)
-      : null,
-    isEnabled && hasHorizontalAxis && offsetInlineStart !== undefined
-      ? dynamicStyles.insetInlineStart(offsetInlineStart)
+    isEnabled && onInlineAxis
+      ? hasInlineEdge
+        ? inlineEdgeStyles
+        : dynamicStyles.insetInlineStart(0)
       : null,
     xstyle,
   );
-
-  // Merge with any additional props
-  const finalStyle: React.CSSProperties = {
-    ...style,
-    ...(isEnabled ? {} : {position: 'static'}), // override to static when disabled
-  };
 
   return (
     <div
       ref={ref}
       data-testid={testId}
-      {...mergeProps(stickyStylexProps, className, finalStyle)}
+      {...mergeProps(stickyStylexProps, className, style)}
       {...restProps}>
       {children}
     </div>

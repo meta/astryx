@@ -1,6 +1,8 @@
 ---
-'@astryxdesign/core': minor
-'@astryxdesign/cli': minor
+'@astryxdesign/core': patch
+'@astryxdesign/cli': patch
 ---
 
-Fix sticky offsets and forward consumer StyleX styles.
+[component] Add `Sticky`, a wrapper that keeps its content at an edge of its nearest scroll container, and a CLI example block.
+
+@aashish254
