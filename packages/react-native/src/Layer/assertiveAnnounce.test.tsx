@@ -19,6 +19,7 @@ import {
 import {queryByTestID} from '../../test/tree';
 import {useAnnounce} from '../helpers/internal/announce';
 import {AppShell} from '../AppShell/AppShell';
+import {BottomSheet} from '../BottomSheet/BottomSheet';
 import {PresentedLayerContext} from './internal/context';
 import {LayerProvider} from './LayerProvider';
 import {Lightbox} from '../Lightbox/Lightbox';
@@ -184,6 +185,69 @@ describe('assertive announcements on Android', () => {
       nextFrame();
       expect(words(tree)).toBe('Draft deleted');
     });
+  });
+
+  it("keep a closing surface's content mounted when its provider stops being a window", () => {
+    for (const os of ['android', 'ios'] as const) {
+      selectingPlatform(os, () => {
+        const instances: object[] = [];
+        function Probe() {
+          const [instance] = React.useState(() => ({}));
+          instances.push(instance);
+          return null;
+        }
+        const page = (isPresented: boolean) =>
+          themedElement(
+            <LayerProvider>
+              <PresentedLayerContext.Provider value={isPresented}>
+                <LayerProvider>
+                  <Probe />
+                </LayerProvider>
+              </PresentedLayerContext.Provider>
+            </LayerProvider>,
+          );
+        const tree = renderWithTheme(<LayerProvider>{null}</LayerProvider>);
+        act(() => tree.update(page(true)));
+        act(() => tree.update(page(false)));
+        expect(new Set(instances).size).toBe(1);
+      });
+    }
+  });
+
+  it("keep a closing BottomSheet's content mounted through its exit", () => {
+    for (const os of ['android', 'ios'] as const) {
+      selectingPlatform(os, () => {
+        let mounts = 0;
+        function Probe() {
+          React.useEffect(() => {
+            mounts += 1;
+          }, []);
+          return <Text>Body</Text>;
+        }
+        const sheet = (isOpen: boolean) =>
+          themedElement(
+            <LayerProvider>
+              <BottomSheet
+                label="Filters"
+                isOpen={isOpen}
+                onOpenChange={() => {}}>
+                <Probe />
+              </BottomSheet>
+            </LayerProvider>,
+          );
+        const tree = renderWithTheme(<LayerProvider>{null}</LayerProvider>);
+        act(() => tree.update(sheet(true)));
+        act(() => {
+          jest.runAllTimers();
+        });
+        expect(mounts).toBe(1);
+        act(() => tree.update(sheet(false)));
+        expect(
+          tree.root.findAll(node => (node.type as unknown) === 'Modal'),
+        ).toHaveLength(1);
+        expect(mounts).toBe(1);
+      });
+    }
   });
 
   it('fall back to the announcement React Native sends when no LayerProvider is mounted', () => {

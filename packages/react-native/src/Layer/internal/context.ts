@@ -342,10 +342,10 @@ export function useLayerToastConfig(): ResolvedToastConfig {
 }
 
 // The assertive announcement channel on Android. React Native's Android announcement drops the queue option, so
-// TalkBack queues it; a change in an assertive live region stops TalkBack's current speech instead. Each window has one
-// region: the app's root LayerProvider, a presented surface's LayerProvider (a modal route, a modal or native sheet),
-// ModalWindow, and Lightbox and the AppShell drawer on Android. A LayerProvider nested in a page has none. The deepest
-// window takes the words; between windows at one depth, the one mounted last does.
+// TalkBack queues it. A change in an assertive live region stops TalkBack's current speech instead. Each window has one
+// region. The windows are the root LayerProvider, a presented surface's LayerProvider, ModalWindow, and on Android
+// Lightbox and the AppShell drawer. A LayerProvider nested in a page has none. The deepest window takes the words;
+// between windows at one depth, the one mounted last does.
 
 const ANNOUNCE_CLEAR_DELAY_MS = 2000;
 
@@ -456,8 +456,8 @@ function AnnounceRegion({depth}: {depth: number}): React.JSX.Element {
 
 /**
  * A window's content, and on Android the window's assertive announcement region after it, one window deeper.
- * `isWindow={false}` (a LayerProvider that is not a window root) passes through when a window region is already above
- * it, so a provider nested in a page never takes the page's messages.
+ * With `isWindow={false}`, it passes through when a window region is above it. A LayerProvider that is not a window
+ * root uses that, so a provider nested in a page never takes the page's messages.
  */
 export function AnnounceWindow({
   children,
@@ -468,15 +468,16 @@ export function AnnounceWindow({
 }): React.JSX.Element {
   const outer = React.useContext(AnnounceDepthContext);
   const isAndroid = Platform.select({android: true, default: false});
-  if (!isWindow && outer > 0) {
-    return React.createElement(React.Fragment, null, children);
-  }
-  const depth = outer + 1;
+  // One element shape either way, so a provider that stops being a window (a closing sheet) keeps its content mounted.
+  const hasRegion = isWindow || outer === 0;
+  const depth = hasRegion ? outer + 1 : outer;
   return React.createElement(
     AnnounceDepthContext.Provider,
     {value: depth},
     children,
-    isAndroid ? React.createElement(AnnounceRegion, {depth}) : null,
+    hasRegion && isAndroid
+      ? React.createElement(AnnounceRegion, {depth})
+      : null,
   );
 }
 
