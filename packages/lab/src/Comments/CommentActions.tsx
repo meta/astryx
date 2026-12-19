@@ -311,7 +311,7 @@ export function CommentActions({
     onReact(comment, option.key, option);
     // Closing the picker remounts Add reaction because its tooltip becomes
     // available again. Commit that handler-owned state before restoring focus
-    // to the replacement control (architecture:react-component-runtime/INV2).
+    // to the replacement control.
     flushSync(() => changePicker(false));
     const root = clusterRef.current;
     (

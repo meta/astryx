@@ -524,8 +524,8 @@ export function CircularProgress({
   const startRef = useRef<SVGPathElement | null>(null);
   // Where the arc is drawn: the value at rest, or, when a change is
   // interrupted, the point its own curve has reached. A change's cleanup
-  // records it and releases the change's animations (react-component-runtime
-  // INV3), so the next change starts from there and an unmount or a switch to
+  // records it and releases the change's animations, so the next change
+  // starts from there and an unmount or a switch to
   // indeterminate leaves nothing running. While indeterminate no value is
   // drawn (null): the ring draws its own arc, not the value it holds, so the
   // next value draws at once instead of sweeping from that held value.

@@ -115,8 +115,7 @@ export function TimeGridView({
     (_, index) => normalizedMinHour + index,
   );
   // Date-only events and timed events of a day or more are spans in the
-  // all-day row; every other timed event is a block in its day columns
-  // (component:Schedule FR21).
+  // all-day row; every other timed event is a block in its day columns.
   const allDayEvents = events.filter(isAllDaySpan);
   const allDaySegments = getAllDayEventSegments(allDayEvents, days, timezoneID);
   const allDayLevelCount = allDaySegments.reduce(
@@ -150,7 +149,7 @@ export function TimeGridView({
     stickyContainment: 'always',
   });
 
-  // Initial position (component:Schedule FR4–FR6): once per rendered range,
+  // Initial position: once per rendered range,
   // the viewport opens one hour above now when the range includes today, or
   // at the top of the hour window. The record is shared with the suspended
   // fallback's viewport, so a late loader restores the person's own offset
@@ -244,7 +243,7 @@ export function TimeGridView({
     }
   };
 
-  // Event popover (component:Schedule FR11–FR12, DEC-1, DEC-5). The grid
+  // Event popover. The grid
   // owns one popover and remembers which painted block opened it, by event id
   // and day so a multi-day event's blocks open it separately. The popover is
   // the system's standard Popover: dialog named by the event's title, modal,
@@ -401,8 +400,7 @@ export function TimeGridView({
                   timezoneID,
                 );
                 // A timed span of a day or more leads with its title and
-                // shows its start and end times when both fit
-                // (component:Schedule FR21).
+                // shows its start and end times when both fit.
                 const pill = isDayEvent(segment.event) ? (
                   <EventPill event={segment.event} isPast={isSegmentPast} />
                 ) : (
@@ -845,7 +843,7 @@ function formatEventButtonLabel(
 /**
  * "all day" for a date-only event; the start and end with their dates for a
  * timed span of a day or more, which no single day frames; otherwise the
- * start and end times (component:Schedule AR2).
+ * start and end times.
  */
 function formatTimeGridEventTime(
   event: CalendarEvent,
