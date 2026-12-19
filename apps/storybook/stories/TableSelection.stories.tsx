@@ -12,6 +12,7 @@ import {
   TableSelectionToolbar,
   useTableSelection,
   useTableSelectionState,
+  useTableSingleSelection,
 } from '@astryxdesign/core/Table';
 import type {TableColumn, TableSelectionState} from '@astryxdesign/core/Table';
 import {
@@ -225,6 +226,56 @@ export const DisabledRows: Story = {
       </div>
     );
   },
+};
+
+/**
+ * `useTableSingleSelection` with `selectionMode: 'single'` lets a person choose
+ * exactly one row. Each selectable row shows a radio; the radios form one
+ * group, so Tab reaches the group once and the arrow keys move the choice.
+ * Diana's row is locked: its radio stays focusable, and an arrow onto it moves
+ * only the focus.
+ */
+function ReviewerSingleSelection() {
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+
+  const {selectionConfig} = useTableSelectionState<User>({
+    data: users,
+    idKey: 'id',
+    selectedKeys,
+    setSelectedKeys,
+    getIsItemEnabled: item => !item.isLocked,
+    selectionMode: 'single',
+  });
+  const selectionPlugin = useTableSingleSelection<User>({
+    ...selectionConfig,
+    getRowLabel: item => item.name,
+  });
+
+  return (
+    <Table
+      aria-label="Reviewers"
+      data={users}
+      columns={columns}
+      idKey="id"
+      plugins={{selection: selectionPlugin}}
+    />
+  );
+}
+
+export const SingleSelection: Story = {
+  render: () => <ReviewerSingleSelection />,
+};
+
+/**
+ * Inside a form, the radios stay one group: none of them belongs to the form,
+ * so a locked row's radio is not split off into a group of its own.
+ */
+export const SingleSelectionInForm: Story = {
+  render: () => (
+    <form aria-label="Choose a reviewer">
+      <ReviewerSingleSelection />
+    </form>
+  ),
 };
 
 export const Compact: Story = {

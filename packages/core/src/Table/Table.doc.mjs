@@ -50,6 +50,12 @@ const anatomy = [
       'CheckboxInput rendered in the header and selectable body rows by the selection plugin.',
   },
   {
+    name: 'Selection radio',
+    required: false,
+    description:
+      'Native radio drawn by the radio indicator in each selectable body row when the table uses useTableSingleSelection.',
+  },
+  {
     name: 'Body section',
     required: true,
     description:
@@ -223,7 +229,8 @@ export const docs = {
     {
       name: 'density',
       type: "'compact' | 'balanced' | 'spacious'",
-      description: 'Row density controlling cell padding. The font size is the same at every density.',
+      description:
+        'Row density controlling cell padding. The font size is the same at every density.',
       default: "'balanced'",
     },
     {
