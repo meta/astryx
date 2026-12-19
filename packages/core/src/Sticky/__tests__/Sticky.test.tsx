@@ -9,6 +9,52 @@ import {Sticky} from '../Sticky';
 
 const customStyles = stylex.create({custom: {marginTop: 16}});
 
+/**
+ * The computed edge for each side. jsdom reports inline logical edges under
+ * their logical names and block edges as top/bottom, and keeps StyleX's
+ * `var(--x-*)` indirection, so resolve that to the value the style carries.
+ */
+function edgeValue(
+  element: HTMLElement,
+  edge: keyof ReturnType<typeof rawEdges>,
+) {
+  const raw = rawEdges(element)[edge];
+  const match = /^var\((--[\w-]+)\)$/.exec(raw);
+  const value =
+    match == null ? raw : element.style.getPropertyValue(match[1]) || raw;
+  return value === '0px' ? '0' : value;
+}
+
+function rawEdges(element: HTMLElement) {
+  const style = getComputedStyle(element);
+  return {
+    blockStart: style.insetBlockStart || style.top,
+    blockEnd: style.insetBlockEnd || style.bottom,
+    inlineStart: style.insetInlineStart,
+    inlineEnd: style.insetInlineEnd,
+  };
+}
+
+function computedEdges(element: HTMLElement) {
+  return {
+    blockStart: edgeValue(element, 'blockStart'),
+    blockEnd: edgeValue(element, 'blockEnd'),
+    inlineStart: edgeValue(element, 'inlineStart'),
+    inlineEnd: edgeValue(element, 'inlineEnd'),
+  };
+}
+
+function pinToStart(element: HTMLElement) {
+  expect(getComputedStyle(element).position).toBe('sticky');
+  expect(parseFloat(edgeValue(element, 'blockStart'))).toBe(0);
+  expect(computedEdges(element)).toEqual({
+    blockStart: edgeValue(element, 'blockStart'),
+    blockEnd: '',
+    inlineStart: '',
+    inlineEnd: '',
+  });
+}
+
 describe('Sticky component', () => {
   it('renders children with default props', () => {
     render(
@@ -28,11 +74,13 @@ describe('Sticky component', () => {
     );
 
     const stickyElement = screen.getByTestId('sticky');
-    expect(stickyElement).toHaveStyle('position: sticky');
-    expect(stickyElement.className).toContain('dynamicStyles.top');
-    expect(stickyElement.className).not.toContain(
-      'dynamicStyles.insetInlineStart',
-    );
+    pinToStart(stickyElement);
+    expect(computedEdges(stickyElement)).toEqual({
+      blockStart: '0',
+      blockEnd: '',
+      inlineStart: '',
+      inlineEnd: '',
+    });
   });
 
   it('sticks to the inline start edge when axis="inline"', () => {
@@ -43,9 +91,13 @@ describe('Sticky component', () => {
     );
 
     const stickyElement = screen.getByTestId('sticky');
-    expect(stickyElement).toHaveStyle('position: sticky');
-    expect(stickyElement.className).toContain('dynamicStyles.insetInlineStart');
-    expect(stickyElement.className).not.toContain('dynamicStyles.top');
+    expect(getComputedStyle(stickyElement).position).toBe('sticky');
+    expect(computedEdges(stickyElement)).toEqual({
+      blockStart: '',
+      blockEnd: '',
+      inlineStart: '0',
+      inlineEnd: '',
+    });
   });
 
   it('sticks to both start edges when axis="both"', () => {
@@ -56,9 +108,13 @@ describe('Sticky component', () => {
     );
 
     const stickyElement = screen.getByTestId('sticky');
-    expect(stickyElement).toHaveStyle('position: sticky');
-    expect(stickyElement.className).toContain('dynamicStyles.top');
-    expect(stickyElement.className).toContain('dynamicStyles.insetInlineStart');
+    expect(getComputedStyle(stickyElement).position).toBe('sticky');
+    expect(computedEdges(stickyElement)).toEqual({
+      blockStart: '0',
+      blockEnd: '',
+      inlineStart: '0',
+      inlineEnd: '',
+    });
   });
 
   it('applies the block start inset', () => {
@@ -68,9 +124,12 @@ describe('Sticky component', () => {
       </Sticky>,
     );
 
-    const stickyElement = screen.getByTestId('sticky');
-    expect(stickyElement.className).toContain('dynamicStyles.top');
-    expect(stickyElement.getAttribute('style')).toContain('16px');
+    expect(computedEdges(screen.getByTestId('sticky'))).toEqual({
+      blockStart: '16px',
+      blockEnd: '',
+      inlineStart: '',
+      inlineEnd: '',
+    });
   });
 
   it('pins to the block end edge only when only blockEnd is set', () => {
@@ -80,9 +139,12 @@ describe('Sticky component', () => {
       </Sticky>,
     );
 
-    const stickyElement = screen.getByTestId('sticky');
-    expect(stickyElement.className).toContain('dynamicStyles.bottom');
-    expect(stickyElement.className).not.toContain('dynamicStyles.top');
+    expect(computedEdges(screen.getByTestId('sticky'))).toEqual({
+      blockStart: '',
+      blockEnd: '0',
+      inlineStart: '',
+      inlineEnd: '',
+    });
   });
 
   it('applies both block edges when both are set', () => {
@@ -95,9 +157,12 @@ describe('Sticky component', () => {
       </Sticky>,
     );
 
-    const stickyElement = screen.getByTestId('sticky');
-    expect(stickyElement.className).toContain('dynamicStyles.top');
-    expect(stickyElement.className).toContain('dynamicStyles.bottom');
+    expect(computedEdges(screen.getByTestId('sticky'))).toEqual({
+      blockStart: '8px',
+      blockEnd: '16px',
+      inlineStart: '',
+      inlineEnd: '',
+    });
   });
 
   it('pins to the inline end edge only when only inlineEnd is set', () => {
@@ -107,12 +172,12 @@ describe('Sticky component', () => {
       </Sticky>,
     );
 
-    const stickyElement = screen.getByTestId('sticky');
-    expect(stickyElement.className).toContain('dynamicStyles.insetInlineEnd');
-    expect(stickyElement.className).not.toContain(
-      'dynamicStyles.insetInlineStart',
-    );
-    expect(stickyElement.getAttribute('style')).toContain('8px');
+    expect(computedEdges(screen.getByTestId('sticky'))).toEqual({
+      blockStart: '',
+      blockEnd: '',
+      inlineStart: '',
+      inlineEnd: '8px',
+    });
   });
 
   it('applies the inline start inset', () => {
@@ -122,9 +187,12 @@ describe('Sticky component', () => {
       </Sticky>,
     );
 
-    const stickyElement = screen.getByTestId('sticky');
-    expect(stickyElement.className).toContain('dynamicStyles.insetInlineStart');
-    expect(stickyElement.getAttribute('style')).toContain('8px');
+    expect(computedEdges(screen.getByTestId('sticky'))).toEqual({
+      blockStart: '',
+      blockEnd: '',
+      inlineStart: '8px',
+      inlineEnd: '',
+    });
   });
 
   it('keeps the start edge fallback on an axis with no inset set', () => {
@@ -137,12 +205,12 @@ describe('Sticky component', () => {
       </Sticky>,
     );
 
-    const stickyElement = screen.getByTestId('sticky');
-    expect(stickyElement.className).toContain('dynamicStyles.top');
-    expect(stickyElement.className).toContain('dynamicStyles.insetInlineEnd');
-    expect(stickyElement.className).not.toContain(
-      'dynamicStyles.insetInlineStart',
-    );
+    expect(computedEdges(screen.getByTestId('sticky'))).toEqual({
+      blockStart: '24px',
+      blockEnd: '',
+      inlineStart: '',
+      inlineEnd: '8px',
+    });
   });
 
   it('ignores the inset of an axis that is not enabled', () => {
@@ -155,12 +223,12 @@ describe('Sticky component', () => {
       </Sticky>,
     );
 
-    const stickyElement = screen.getByTestId('sticky');
-    expect(stickyElement.className).toContain('dynamicStyles.bottom');
-    expect(stickyElement.className).not.toContain(
-      'dynamicStyles.insetInlineEnd',
-    );
-    expect(stickyElement.className).not.toContain('dynamicStyles.top');
+    expect(computedEdges(screen.getByTestId('sticky'))).toEqual({
+      blockStart: '',
+      blockEnd: '8px',
+      inlineStart: '',
+      inlineEnd: '',
+    });
   });
 
   it('leaves the caller position alone when disabled', () => {
@@ -174,8 +242,13 @@ describe('Sticky component', () => {
     );
 
     const stickyElement = screen.getByTestId('sticky');
-    expect(stickyElement).toHaveStyle('position: relative');
-    expect(stickyElement.className).not.toContain('styles.sticky');
+    expect(getComputedStyle(stickyElement).position).toBe('relative');
+    expect(computedEdges(stickyElement)).toEqual({
+      blockStart: '',
+      blockEnd: '',
+      inlineStart: '',
+      inlineEnd: '',
+    });
   });
 
   it('renders with custom className', () => {
@@ -185,8 +258,7 @@ describe('Sticky component', () => {
       </Sticky>,
     );
 
-    const stickyElement = screen.getByTestId('sticky');
-    expect(stickyElement).toHaveClass('custom-class');
+    expect(screen.getByTestId('sticky')).toHaveClass('custom-class');
   });
 
   it('passes through additional props', async () => {
@@ -215,7 +287,8 @@ describe('Sticky component', () => {
       </Sticky>,
     );
 
-    const stickyElement = screen.getByTestId('sticky');
-    expect(stickyElement.className).toContain('customStyles.custom');
+    expect(getComputedStyle(screen.getByTestId('sticky')).marginTop).toBe(
+      '16px',
+    );
   });
 });

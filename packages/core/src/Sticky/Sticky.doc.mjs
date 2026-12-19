@@ -43,7 +43,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Set an offset when a fixed header or other edge control would cover the sticky element.',
+          'Set an inset when a fixed header or other edge control would cover the sticky element.',
       },
       {
         guidance: false,
@@ -93,7 +93,7 @@ export const docsZh = {
       },
       {
         guidance: true,
-        description: '如果固定页眉或其他边缘控件可能遮挡元素，请设置偏移量。',
+        description: '如果固定页眉或其他边缘控件可能遮挡元素，请设置 inset。',
       },
       {
         guidance: false,

@@ -29,8 +29,8 @@ const styles = stylex.create({
 });
 
 const dynamicStyles = stylex.create({
-  top: (offset: number | string) => ({top: offset}),
-  bottom: (offset: number | string) => ({bottom: offset}),
+  insetBlockStart: (offset: number | string) => ({insetBlockStart: offset}),
+  insetBlockEnd: (offset: number | string) => ({insetBlockEnd: offset}),
   insetInlineStart: (offset: number | string) => ({insetInlineStart: offset}),
   insetInlineEnd: (offset: number | string) => ({insetInlineEnd: offset}),
 });
@@ -58,7 +58,7 @@ export interface StickyInset {
 
 export interface StickyProps extends BaseProps<HTMLDivElement> {
   /**
-   * The child element to stick to the viewport
+   * The child element to stick to the nearest scroll container
    */
   children: React.ReactNode;
 
@@ -146,8 +146,12 @@ export function Sticky({
   const hasBlockEdge = inset?.blockStart != null || inset?.blockEnd != null;
   const hasInlineEdge = inset?.inlineStart != null || inset?.inlineEnd != null;
   const blockEdgeStyles = [
-    inset?.blockStart != null ? dynamicStyles.top(inset.blockStart) : null,
-    inset?.blockEnd != null ? dynamicStyles.bottom(inset.blockEnd) : null,
+    inset?.blockStart != null
+      ? dynamicStyles.insetBlockStart(inset.blockStart)
+      : null,
+    inset?.blockEnd != null
+      ? dynamicStyles.insetBlockEnd(inset.blockEnd)
+      : null,
   ];
   const inlineEdgeStyles = [
     inset?.inlineStart != null
@@ -163,7 +167,7 @@ export function Sticky({
     isEnabled && onBlockAxis
       ? hasBlockEdge
         ? blockEdgeStyles
-        : dynamicStyles.top(0)
+        : dynamicStyles.insetBlockStart(0)
       : null,
     isEnabled && onInlineAxis
       ? hasInlineEdge

@@ -53,7 +53,7 @@ export const WithOffset: Story = {
             borderBottom: '1px solid #888',
             padding: 12,
           }}>
-          Sticky header with a 24px top offset.
+          Sticky header with a 24px block-start inset.
         </Sticky>
         <p>Content below the sticky header.</p>
       </div>

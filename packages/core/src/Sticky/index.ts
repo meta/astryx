@@ -10,4 +10,4 @@
  */
 
 export {Sticky} from './Sticky';
-export type {StickyProps, StickyAxis} from './Sticky';
+export type {StickyProps, StickyAxis, StickyInset} from './Sticky';
