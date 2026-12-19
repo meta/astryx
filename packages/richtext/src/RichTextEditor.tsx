@@ -228,10 +228,9 @@ const styles = stylex.create({
     alignItems: 'center',
   },
   disabled: {
-    // Per #5335: `default`, not `not-allowed`. A disabled control already
-    // carries its own visual treatment, and `not-allowed` is unpaintable on
-    // the part of the library sealed behind `pointer-events: none`, so the
-    // library cannot promise it consistently.
+    // `default`, not `not-allowed`. A disabled control already has its own
+    // visual treatment. The library cannot paint `not-allowed` on the part
+    // sealed behind `pointer-events: none`, so it cannot promise it.
     cursor: {
       default: 'default',
       ':is(:disabled,[aria-disabled="true"])': 'default',
@@ -456,7 +455,7 @@ export interface RichTextEditorProps extends Omit<
   transformers?: ReadonlyArray<Transformer>;
   /**
    * Markdown plugins whose nodes this surface draws, each adopted with
-   * `createRichTextExtension` (spec:AST-064). A plugin node renders exactly as
+   * `createRichTextExtension`. A plugin node renders exactly as
    * core `Markdown` renders it, and one whose plugin is not given here shows
    * its source. Pass the extensions the content was converted with. Create
    * them in a client module: they hold the plugins' functions, so they are not
@@ -468,7 +467,7 @@ export interface RichTextEditorProps extends Omit<
    * such as `graphql` from `@astryxdesign/core/CodeBlock/languages/graphql`,
    * or made with `createCodeLanguage`. Pass the same list as `Markdown`'s
    * `codeLanguages`, so reading and editing paint and label the same
-   * languages (spec:AST-061).
+   * languages.
    */
   codeLanguages?: ReadonlyArray<CodeLanguage>;
   /** Whether to automatically focus the editor on mount. @default false */
@@ -982,7 +981,7 @@ function EditorRefBridge({
       getEditorState: () => editor.getEditorState(),
       getMarkdown: () =>
         // Untouched blocks export exactly as imported and changed blocks in
-        // canonical form (spec:AST-062). Honors the same transformers the
+        // canonical form. Honors the same transformers the
         // editor uses for shortcuts, so custom transformers round-trip. Reads
         // the state without changing it.
         editor
