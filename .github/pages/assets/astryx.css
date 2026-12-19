@@ -36,6 +36,7 @@
   @property --x-ggj8vv { syntax: "*"; inherits: false;}
   @property --x-gridAutoRows { syntax: "*"; inherits: false;}
   @property --x-gridTemplateColumns { syntax: "*"; inherits: false;}
+  @property --x-gridTemplateRows { syntax: "*"; inherits: false;}
   @property --x-height { syntax: "*"; inherits: false;}
   @property --x-inlineSize { syntax: "*"; inherits: false;}
   @property --x-insetBlockStart { syntax: "*"; inherits: false;}
@@ -766,11 +767,14 @@
   .x1qh66ti:not(#\#):not(#\#){gap:var(--spacing-6)}
   .x4t41sb:not(#\#):not(#\#){gap:var(--spacing-8)}
   .x1pidvrl:not(#\#):not(#\#){gap:var(--x-gap)}
+  .x4h4c4w:not(#\#):not(#\#){grid-column:-2 / -1}
   .x1osaytk:not(#\#):not(#\#){grid-column:1 / -1}
   .x1rlpkp8:not(#\#):not(#\#){grid-column:1 / -2}
   .xgkxs2y:not(#\#):not(#\#){grid-column:1}
+  .x1npkx4u:not(#\#):not(#\#){grid-column:2}
   .xm5moh1:not(#\#):not(#\#){grid-column:auto}
   .x623te4:not(#\#):not(#\#){grid-column:span 2}
+  .x19bwqal:not(#\#):not(#\#){grid-row:1 / -1}
   .xa1s216:not(#\#):not(#\#){grid-row:1 / span 2}
   .x1ms6mhf:not(#\#):not(#\#){grid-row:1}
   .x7sv70a:not(#\#):not(#\#){grid-row:2}
@@ -1043,6 +1047,7 @@
   .xprdx6m:not(#\#):not(#\#):not(#\#){background-color:var(--color-skeleton)}
   .xu13z74:not(#\#):not(#\#):not(#\#){background-color:var(--color-success-muted)}
   .xdsz4j9:not(#\#):not(#\#):not(#\#){background-color:var(--color-success)}
+  .xdaxpge:not(#\#):not(#\#):not(#\#){background-color:var(--color-syntax-added-marker)}
   .xjqijk9:not(#\#):not(#\#):not(#\#){background-color:var(--color-syntax-added)}
   .xzyc27v:not(#\#):not(#\#):not(#\#){background-color:var(--color-syntax-background)}
   .x11ds9ch:not(#\#):not(#\#):not(#\#){background-color:var(--color-syntax-diff-header)}
@@ -1061,7 +1066,13 @@
   .x1vrk509:not(#\#):not(#\#):not(#\#){background-image:linear-gradient(var(--color-background-muted),var(--color-background-muted))}
   .x14bno8m:not(#\#):not(#\#):not(#\#){background-image:linear-gradient(var(--color-neutral),var(--color-neutral))}
   .xpl5ynk:not(#\#):not(#\#):not(#\#){background-image:linear-gradient(var(--color-overlay-pressed),var(--color-overlay-pressed))}
+  .xhqx4lk:not(#\#):not(#\#):not(#\#){background-image:linear-gradient(var(--color-syntax-added),var(--color-syntax-added))}
+  .xibo0b1:not(#\#):not(#\#):not(#\#){background-image:linear-gradient(var(--color-syntax-removed),var(--color-syntax-removed))}
   .x18o3ruo:not(#\#):not(#\#):not(#\#){background-image:none}
+  .x18ii3yt:not(#\#):not(#\#):not(#\#){background-image:repeating-linear-gradient(to bottom,var(--color-syntax-removed-marker) 0 calc(2 * var(--border-width)),transparent calc(2 * var(--border-width)) calc(4 * var(--border-width)))}
+  .xgtxpae:not(#\#):not(#\#):not(#\#){border-block-color:var(--color-border)}
+  .xykt701:not(#\#):not(#\#):not(#\#){border-block-style:solid}
+  .xszpfcc:not(#\#):not(#\#):not(#\#){border-block-width:var(--border-width)}
   .x1mwwwfo:not(#\#):not(#\#):not(#\#){border-collapse:collapse}
   .x16uus16:not(#\#):not(#\#):not(#\#){border-end-end-radius:0}
   .x9hxrvx:not(#\#):not(#\#):not(#\#){border-end-end-radius:calc(var(--size-element-lg) / 2)}
@@ -1118,6 +1129,7 @@
   .x19415el:not(#\#):not(#\#):not(#\#){border-start-start-radius:var(--radius-full)}
   .x3qb8m:not(#\#):not(#\#):not(#\#){border-start-start-radius:var(--radius-inner)}
   .x183tx6i:not(#\#):not(#\#):not(#\#){border-start-start-radius:var(--radius-page)}
+  .xyh5bb9:not(#\#):not(#\#):not(#\#){box-decoration-break:clone}
   .xcydmya:not(#\#):not(#\#):not(#\#){box-shadow:0 0 0 2px var(--color-accent),var(--shadow-med)}
   .x1lp15jv:not(#\#):not(#\#):not(#\#){box-shadow:inset 0 0 0 1px var(--color-border-emphasized)}
   .x1er153n:not(#\#):not(#\#):not(#\#){box-shadow:inset 0 0 0 1px var(--color-border)}
@@ -1214,6 +1226,7 @@
   .x1eqhezk:not(#\#):not(#\#):not(#\#){column-gap:var(--spacing-5)}
   .x3qlgwd:not(#\#):not(#\#):not(#\#){column-gap:var(--spacing-6)}
   .xicv188:not(#\#):not(#\#):not(#\#){column-gap:var(--spacing-8)}
+  .x41o525:not(#\#):not(#\#):not(#\#){contain:inline-size}
   .xawy1a7:not(#\#):not(#\#):not(#\#){contain:layout style}
   .x63rumg:not(#\#):not(#\#):not(#\#){container-name:list-input}
   .x12h1iku:not(#\#):not(#\#):not(#\#){container-type:inline-size}
@@ -1232,6 +1245,7 @@
   .x19v85br:not(#\#):not(#\#):not(#\#){cursor:progress}
   .xyozgr7:not(#\#):not(#\#):not(#\#){cursor:row-resize}
   .x1ed109x:not(#\#):not(#\#):not(#\#){cursor:text}
+  .xzt5al7:not(#\#):not(#\#):not(#\#){direction:ltr}
   .x129wrhd:not(#\#):not(#\#):not(#\#){direction:var(--_codeblock-direction)}
   .x104kibb:not(#\#):not(#\#):not(#\#){display:-webkit-box}
   .x1lliihq:not(#\#):not(#\#):not(#\#){display:block}
@@ -1383,6 +1397,7 @@
   .x5o4joa:not(#\#):not(#\#):not(#\#){grid-template-rows:minmax(0,1fr)}
   .xy8nx85:not(#\#):not(#\#):not(#\#){grid-template-rows:repeat(6, 1fr)}
   .x1clt5hq:not(#\#):not(#\#):not(#\#){grid-template-rows:subgrid}
+  .x1xxtoay:not(#\#):not(#\#):not(#\#){grid-template-rows:var(--x-gridTemplateRows)}
   .xxydokm:not(#\#):not(#\#):not(#\#){hyphens:manual}
   .xtijo5x:not(#\#):not(#\#):not(#\#){inset-inline-end:0}
   .x1eu7cjg:not(#\#):not(#\#):not(#\#){inset-inline-end:100%}
@@ -1701,6 +1716,7 @@
   .x1b2iylo:not(#\#):not(#\#):not(#\#){text-box-edge:cap alphabetic}
   .xwgcxoh:not(#\#):not(#\#):not(#\#){text-box-trim:trim-both}
   .xycaml9:not(#\#):not(#\#):not(#\#){text-decoration-color:var(--color-border-emphasized)}
+  .xkrqix3:not(#\#):not(#\#):not(#\#){text-decoration-line:none}
   .xujl8zx:not(#\#):not(#\#):not(#\#){text-decoration-line:underline}
   .xev0dqp:not(#\#):not(#\#):not(#\#){text-decoration-style:dashed}
   .xzugeeo:not(#\#):not(#\#):not(#\#){text-indent:0}
@@ -1923,6 +1939,7 @@
   .x1594u6p:is([data-astryx-reordering] :where(.x1594u6p)):not(#\#):not(#\#):not(#\#){cursor:grabbing}
   .x5qf8wv:is([data-zoom-dragging]):not(#\#):not(#\#):not(#\#){cursor:grabbing}
   .x1kjnscg:is([data-lightbox-over-photo]):not(#\#):not(#\#):not(#\#){cursor:zoom-in}
+  .x1q06l6i:is([dir="rtl"] :where(.x1q06l6i)):not(#\#):not(#\#):not(#\#){direction:rtl}
   .x1y40yee:popover-open:not(#\#):not(#\#):not(#\#){display:flex}
   .xl3jo06:is([dir="rtl"] :where(.xl3jo06)):not(#\#):not(#\#):not(#\#){float:left}
   .x1vjmz92:is([aria-pressed="true"]):not(#\#):not(#\#):not(#\#){forced-color-adjust:none}
@@ -1964,6 +1981,7 @@
   .xbt4iw:focus-within:not(#\#):not(#\#):not(#\#){pointer-events:auto}
   .xs5wpqw:focus-visible:not(#\#):not(#\#):not(#\#){position:relative}
   .xo74pv5:focus-within:not(#\#):not(#\#):not(#\#){position:static}
+  .xmbzu5e.xmbzu5e:hover:where(:not(:disabled,[aria-disabled="true"])):not(#\#):not(#\#):not(#\#){text-decoration-line:underline}
   .xbiifmh.xbiifmh:active:where(:not(:disabled,[aria-disabled="true"],[aria-expanded="true"][aria-haspopup]:not([aria-haspopup="false"]))):not(#\#):not(#\#):not(#\#){transform:scale(calc(1 - (1 - var(--_astryx-press-scale, 0.98)) * (1 - var(--_astryx-reduced-motion, 0))))}
   .xutt1e2:active:not(:has([aria-expanded="true"])):not(#\#):not(#\#):not(#\#){transform:scale(calc(1 - (1 - var(--_astryx-press-scale, 0.98)) * (1 - var(--_astryx-reduced-motion, 0))))}
   .xaafvuh:is([dir="rtl"] :where(.xaafvuh)):not(#\#):not(#\#):not(#\#){transform:scaleX(-1) rotate(0deg)}
@@ -2105,8 +2123,10 @@
   @media (forced-colors: active){.xmzn1mo.xmzn1mo:not(#\#):not(#\#):not(#\#){border-inline-end-width:1px}}
   @media (forced-colors: active){.x1hbxdp3.x1hbxdp3:not(#\#):not(#\#):not(#\#){border-inline-start-color:ButtonText}}
   @media (forced-colors: active){.xjslfuv.xjslfuv:not(#\#):not(#\#):not(#\#){border-inline-start-color:CanvasText}}
+  @media (forced-colors: active){.xq5vj7b.xq5vj7b:not(#\#):not(#\#):not(#\#){border-inline-start-style:dashed}}
   @media (forced-colors: active){.x1gbqego.x1gbqego:not(#\#):not(#\#):not(#\#){border-inline-start-style:solid}}
   @media (forced-colors: active){.xjg5lhu.xjg5lhu:not(#\#):not(#\#):not(#\#){border-inline-start-width:1px}}
+  @media (forced-colors: active){.x1jligpn.x1jligpn:not(#\#):not(#\#):not(#\#){border-inline-start-width:calc(3 * var(--border-width))}}
   @media not all and (min-width: 1024px){.x16174yq.x16174yq:not(#\#):not(#\#):not(#\#){border-start-start-radius:0}}
   @media not all and (min-width: 1280px){.x5asj52.x5asj52:not(#\#):not(#\#):not(#\#){border-start-start-radius:0}}
   @media not all and (min-width: 1536px){.xnnrhfx.xnnrhfx:not(#\#):not(#\#):not(#\#){border-start-start-radius:0}}
@@ -2122,6 +2142,7 @@
   @media (hover: hover) and (update: fast){.xx9zy8s.xx9zy8s:not(#\#):not(#\#):not(#\#){color:red}}
   @media (pointer: coarse){.xaylksn.xaylksn:not(#\#):not(#\#):not(#\#){column-gap:var(--spacing-1)}}
   @media (max-width: 480px){.xedohl4.xedohl4:not(#\#):not(#\#):not(#\#){display:flex}}
+  @media (forced-colors: active){.x1ok2lsy.x1ok2lsy:not(#\#):not(#\#):not(#\#){display:block}}
   @media (hover: hover){.xqwu39o.xqwu39o:not(#\#):not(#\#):not(#\#){display:flex}}
   @media (pointer: coarse){.xhj50sb.xhj50sb:not(#\#):not(#\#):not(#\#){display:none}}
   @media not all and (min-width: 1024px){.xjzer9l.xjzer9l:not(#\#):not(#\#):not(#\#){display:none}}
@@ -2729,6 +2750,7 @@
   .xntxx1p:not(#\#):not(#\#):not(#\#):not(#\#){width:calc((100% + 2 * var(--border-width)) / 2)}
   .x1nv1udu:not(#\#):not(#\#):not(#\#):not(#\#){width:calc(100% + min(calc(1rem + 2 * max(4px, (24px - 1rem) / 2)),var(--container-padding-inline-start,0px)))}
   .xx6qvi6:not(#\#):not(#\#):not(#\#):not(#\#){width:calc(100% + var(--container-padding-inline-start,0px) + var(--container-padding-inline-end,0px))}
+  .x1otkg58:not(#\#):not(#\#):not(#\#):not(#\#){width:calc(3 * var(--border-width))}
   .x1y2t9nm:not(#\#):not(#\#):not(#\#):not(#\#){width:calc(44px - 8px)}
   .xeq5yr9:not(#\#):not(#\#):not(#\#):not(#\#){width:fit-content}
   .xezivpi:not(#\#):not(#\#):not(#\#):not(#\#){width:max-content}
@@ -2917,6 +2939,7 @@
   .xd54j2p:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#)::after{inset-block:0}
   .x1wa7xm8:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#)::after{inset-block:calc(calc((24px - 20px) / 2) * -1)}
   .xm4btww:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#)::before{inset-inline:0}
+  .xl64ao2:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#)::before{inset-inline:min(0px,calc((100% - 24px) / 2))}
   .xpsyfx0:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#)::-webkit-date-and-time-value{margin-block:0}
   .x1qqcexc:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#)::-webkit-date-and-time-value{margin-inline:0}
   .x1xb3ux:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#)::before{overflow:hidden}

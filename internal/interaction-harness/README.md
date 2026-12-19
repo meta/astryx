@@ -455,8 +455,13 @@ each other. So each frame of that burst takes the one cycle that puts it
 between the time before it and the first frame after the burst, and no time
 when more than one cycle does. When its stamp's own cycle is that one cycle,
 the frame keeps it. A burst with no dated frame before it or after it keeps
-its stamps' cycles. A frame stamped that late outside such a burst
-still reads whole cycles late. Without the control ahead, a late frame near
+its stamps' cycles. A renderer that stalls can also present its queued frames
+one display interval apart, too far apart for a burst. Such frames, read on
+their stamps' cycles, come after the next frame. Since the cast delivers frames
+in draw order, each frame of such a run takes the one cycle that puts it after
+the frame before it and before that next frame, and no time when no cycle or
+more than one does. A frame
+stamped that late that stays in order still reads whole cycles late. Without the control ahead, a late frame near
 the first control's turn keeps its lateness. A proof that judges every frame
 near a turn starts the control ahead too
 (`startBusyControl(page, {ahead: true})`). It passes that control's frames as

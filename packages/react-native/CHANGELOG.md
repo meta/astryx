@@ -8,6 +8,18 @@
   stayed up over the next tab. When a tab turns inert while no text field holds the focus and the last text field that
   held it is inside that tab, the soft keyboard now closes. A text field outside the tab keeps its keyboard, and
   leaving by touch is unchanged. No app change is needed.
+- **iOS: under a stack or tabs host, a scroll view whose offset a later commit puts back reports its drawn offset
+  again.** On a surface with an Astryx stack or tabs host, UIKit can move a list's offset when the list reaches the
+  window under a navigation bar (the automatic top inset), and the scroll view reports the new offset to the shadow
+  tree. In React Native 0.88 a JavaScript commit that started before that report landed could still mount the older
+  offset a moment later: it lays the list out from the older state and keeps that state when it retries. Until the
+  person scrolled, `measure` and `measureInWindow` inside the list then read the bar's height off. When a mount
+  transaction updates a scroll view to a state that is not newer than the one it replaces, or to a state that keeps the
+  replaced state's offset, and the offset UIKit draws differs from that state's, the scroll view now reports its drawn
+  offset again once that transaction ends: one state update, and one `onScroll` with the true offset when its
+  `scrollEventThrottle` allows it. Updates that move the offset to a newer state are left to React Native. A surface
+  with no stack or tabs host is not checked, and inside an app extension a mount is checked only while a stack or tabs
+  host of its surface is in a window. No app change is needed.
 - **Android: a repeated `assertive` announcement changes its live region again.** On Android, an `assertive`
   announcement of the same words as the last one now changes the window's live region again (it used to keep the old
   words, so nothing changed), and the region empties 2 s after the last message. Each window's region has two slots

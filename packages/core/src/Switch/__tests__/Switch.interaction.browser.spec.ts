@@ -3242,23 +3242,30 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       );
     const travelCount = sequence.length;
     const turns: {curve: ThumbCurve; shift: number}[] = [];
+    // A curve the page replaced before any frame read its start still sets
+    // where the next curve starts, so the reading chain runs through it, at
+    // the time the page made it. It shows on no frame.
+    let before = sequence[sequence.length - 1];
+    let firstAfter: ShownCurve | null = null;
     for (const curve of after) {
-      if (curve.start == null) {
-        continue;
-      }
-      const startsAt = curve.start;
-      const before = sequence[sequence.length - 1];
+      const startsAt = curve.start ?? curve.made;
+      const from = before;
       const shift = [0, -TRAVEL_PX].reduce((a, b) =>
-        Math.abs(curve.frames[0][1] + b - before.x(startsAt)) <
-        Math.abs(curve.frames[0][1] + a - before.x(startsAt))
+        Math.abs(curve.frames[0][1] + b - from.x(startsAt)) <
+        Math.abs(curve.frames[0][1] + a - from.x(startsAt))
           ? b
           : a,
       );
+      before = asShown(curve, startsAt, shift);
+      firstAfter ??= before;
+      if (curve.start == null) {
+        continue;
+      }
       expect(
         startsAt,
         'a curve after the lift starts after the held lift',
       ).toBeGreaterThan(liftPage - CLOCK_SKEW_MS);
-      sequence.push(asShown(curve, startsAt, shift));
+      sequence.push(before);
       turns.push({curve, shift});
     }
     if (turns.length === 0) {
@@ -3422,10 +3429,13 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       description: `${turns.length} curve(s) started after the lift; the thumb reached ${farthest} px; the largest frame step ${Math.max(...frameSteps(samples)).toFixed(2)} px`,
     });
     if (afterTravel) {
-      // It turned back from rest at the on end. The curve says so: a stall
-      // can keep the frames at the end off the screen.
+      // It turned back from rest at the on end. The first curve after the
+      // lift says so, started or not: a stall can keep the frames at the end
+      // off the screen.
       expect(
-        Math.abs(sequence[travelCount].x(sequence[travelCount].start)),
+        Math.abs(
+          (firstAfter as ShownCurve).x((firstAfter as ShownCurve).start),
+        ),
         'the turn back starts at the on end',
       ).toBeLessThanOrEqual(1);
     } else {

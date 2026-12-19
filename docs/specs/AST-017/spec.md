@@ -121,6 +121,14 @@ affects_consumer_docs: [release-process, templates]
 }
 ```
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/gestures/GestureHost.ts"]
+}
+```
+
 ## Intent
 
 Give contributors, reviewers, and release owners one durable contract for evolving
