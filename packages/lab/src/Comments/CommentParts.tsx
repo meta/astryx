@@ -770,9 +770,9 @@ export function HistoryDialog({
               message={t('@astryx.comments.historyLoading')}
             />
             {/* The shared channel is not available while a native modal is
-                open. A persistent alert slot inside the dialog delivers the
-                failure. The slot mounts empty, and the Banner renders into
-                it (FR3). */}
+                open (spec:AST-086). A persistent alert slot inside the dialog
+                delivers the failure. The slot mounts empty, and the Banner
+                renders into it (FR3). */}
             <div role="alert">
               {!history.isLoading && history.error != null && (
                 <Banner
