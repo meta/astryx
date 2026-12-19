@@ -77,7 +77,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Set isAlwaysVisible on the column that identifies each row, such as a name, so a row always stays recognizable, and start the active keys with it. The menu counts that column as shown and writes it with every change.',
+          'Set isAlwaysVisible on the column that identifies each row. Include its key in the active order to place it explicitly; otherwise Table places it by metadata order.',
       },
       {
         guidance: true,

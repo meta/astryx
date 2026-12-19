@@ -6,7 +6,7 @@ export const docs = {
   name: 'useTableColumnSettings',
   subComponentOf: 'Table',
   displayName: 'useTableColumnSettings',
-  description: 'Headless column visibility and ordering management for Table. T is the row type; TypeScript cannot infer it from the config, so it defaults to Record<string, unknown>, which a Table with typed rows rejects: pass it, as in `useTableColumnSettings<Walk>(…)` for `<Table<Walk>>`. When the column keys have a narrower type than string (a union, or keys that useTableColumnSettingsState infers from its columns), pass both: `useTableColumnSettings<Walk, WalkColumnKey>(…)`. Returns a TablePlugin that shows only the columns in activeColumnKeys, in that order. Get the toggle, show-all and reset helpers from useTableColumnSettingsState, and build the column picker options yourself.',
+  description: 'Headless column visibility and ordering management for Table. T is the row type; TypeScript cannot infer it from the config, so it defaults to Record<string, unknown>, which a Table with typed rows rejects: pass it, as in `useTableColumnSettings<Walk>(…)` for `<Table<Walk>>`. When the column keys have a narrower type than string (a union, or keys that useTableColumnSettingsState infers from its columns), pass both: `useTableColumnSettings<Walk, WalkColumnKey>(…)`. Returns a TablePlugin that preserves activeColumnKeys order and inserts omitted always-visible columns by metadata order. Get the toggle, show-all and reset helpers from useTableColumnSettingsState, and build the column picker options yourself.',
   props: [
     {
       name: 'columns',
@@ -68,7 +68,7 @@ export const docsZh = {
 export const docsDense = {
   name: 'useTableColumnSettings',
   displayName: 'useTableColumnSettings',
-  description: 'Headless column visibility/ordering. T = row type, not inferred from config (defaults to Record<string, unknown>, rejected by typed Table): pass it, e.g. `useTableColumnSettings<Walk>(…)`; narrower column-key type => pass both: `useTableColumnSettings<Walk, WalkColumnKey>(…)`. Returns a TablePlugin showing only activeColumnKeys, in order; toggle/show-all/reset helpers come from useTableColumnSettingsState; build picker options yourself.',
+  description: 'Headless column visibility/ordering. T = row type, not inferred from config (defaults to Record<string, unknown>, rejected by typed Table): pass it, e.g. `useTableColumnSettings<Walk>(…)`; narrower column-key type => pass both: `useTableColumnSettings<Walk, WalkColumnKey>(…)`. Returns a TablePlugin preserving activeColumnKeys order and inserting omitted always-visible columns by metadata order; toggle/show-all/reset helpers come from useTableColumnSettingsState; build picker options yourself.',
   propDescriptions: {
     columns: 'All available columns w/ metadata (key, label, isAlwaysVisible, group); read by useTableColumnSettingsState.',
     activeColumnKeys: 'Active column keys in display order.',

@@ -226,6 +226,26 @@ describe('TableColumnSettingsMenu', () => {
     expect(headers()).toContain('Name');
   });
 
+  it('renders omitted mandatory columns before any write and keeps the controlled order', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Fixture initialKeys={['team', 'email']} onChange={onChange} />);
+    await openMenu(user);
+
+    expect(namedItem('Name', 'Always shown')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(item('Name')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('3 of 4 shown')).toBeInTheDocument();
+    expect(headers()).toEqual(['Team', 'Name', 'Email']);
+    expect(onChange).not.toHaveBeenCalled();
+
+    await user.click(action('Hide all'));
+    expect(onChange).toHaveBeenLastCalledWith(['name']);
+    expect(headers()).toEqual(['Name']);
+  });
+
   it('keeps the last shown column when no column is always visible', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

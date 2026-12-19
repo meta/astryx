@@ -33,7 +33,7 @@ export const docs = {
       name: 'config.activeColumnKeys',
       type: 'ReadonlyArray<TColumnKey>',
       description:
-        'Currently active column keys, in display order. Only columns in this list render in the table.',
+        'Controlled keys in display order. Omitted always-visible columns use metadata order without moving other columns.',
       required: true,
     },
     {
@@ -62,7 +62,7 @@ export const docs = {
       name: 'activeColumnKeys',
       type: 'ReadonlyArray<TColumnKey>',
       description:
-        'Pass-through of currently active column keys in display order.',
+        'Effective display order, including omitted always-visible keys.',
     },
     {
       name: 'toggleColumn',
@@ -143,7 +143,7 @@ export const docsDense = {
   },
   returnDescriptions: {
     columnSettingsConfig: 'Pass directly to useTableColumnSettings.',
-    activeColumnKeys: 'Active column keys in display order.',
+    activeColumnKeys: 'Effective display order, including always-visible keys.',
     toggleColumn: 'Toggles column visibility (no-op if isAlwaysVisible).',
     isColumnActive: 'Whether column is currently active.',
     isColumnToggleable: 'Whether column can be toggled.',

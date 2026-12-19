@@ -8,7 +8,7 @@
  * @output TableColumnSettingsMenu, a menu that shows and hides Table columns,
  *   and its props
  * @position Lab control for Core's headless column settings. It writes the
- *   active keys through the state; the Table plugin stays unchanged
+ *   active keys through the state shared with the Table plugin
  */
 
 import {
@@ -132,15 +132,7 @@ export function TableColumnSettingsMenu<TColumnKey extends string = string>({
     t('@astryx.table.columnSettings.shownCount', {shown, total});
   const {columns} = state.columnSettingsConfig;
   const columnIndex = new Map(columns.map((column, i) => [column.key, i]));
-  // An always-visible column counts as shown even when the active keys leave
-  // it out, and every write includes it. The Table shows it from the first
-  // write, because its plugin reads the keys as they are.
-  const activeKeys = columns
-    .filter(column => !state.isColumnToggleable(column.key))
-    .reduce<ReadonlyArray<TColumnKey>>(
-      (keys, column) => withColumnShown(keys, column.key, columnIndex),
-      state.activeColumnKeys,
-    );
+  const activeKeys = state.activeColumnKeys;
   const activeSet = new Set(activeKeys);
   const shownCount = columns.filter(column => activeSet.has(column.key)).length;
   const totalCount = columns.length;
