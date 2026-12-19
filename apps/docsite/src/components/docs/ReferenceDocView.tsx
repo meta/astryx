@@ -20,7 +20,6 @@ import {
 } from './BestPracticesBlock';
 import {DocPageLayout} from './DocPageLayout';
 import {
-  LayoutDemoBlock,
   LegendDemoBlock,
   LegendDirectionDemoBlock,
   LiveOrdersDemoBlock,
@@ -70,17 +69,6 @@ const layoutExamples = {
     anchorId: 'inspect-orders-by-channel',
     previewWidth: 'min(540px, calc(100vw - 80px))',
     load: () => import('./foundations-examples/InspectOrders'),
-  },
-  'Explore orders': {
-    section: 'guidelines-interactions',
-    anchorId: 'explore-orders',
-    load: () => import('./foundations-examples/ExploreOrders'),
-  },
-  'Zoom range': {
-    section: 'guidelines-interactions',
-    anchorId: 'zoom-range',
-    previewWidth: 'min(520px, calc(100vw - 88px))',
-    load: () => import('./foundations-examples/OrderRange'),
   },
   'Legend direction': {
     section: 'guidelines-rtl',
@@ -316,9 +304,7 @@ export function ReferenceDocView({
                     <LegendDirectionDemoBlock key={blockIndex} entry={entry} />
                   );
                 }
-                return block.label === 'Explore orders' ? (
-                  <LayoutDemoBlock key={blockIndex} entry={entry} />
-                ) : (
+                return (
                   <ExampleBlock
                     key={blockIndex}
                     componentName="Chart"
