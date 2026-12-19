@@ -38,6 +38,8 @@ class org.astryx.platform.dragdrop.AstryxDragItemView  # the view `AstryxDragIte
 class org.astryx.platform.dragdrop.AstryxDropZoneController  # the drop zone's React-free work behind the seam (AstryxDropZoneHost): the class another engine binds to its own view
 class org.astryx.platform.dragdrop.AstryxDropZoneManager  # view manager of the native component `AstryxDropZone`, created through the package; its contract is the component spec
 class org.astryx.platform.dragdrop.AstryxDropZoneView  # the view `AstryxDropZoneManager` creates and names in its signature (React Native's component contract, not a host API)
+class org.astryx.platform.focus.AstryxInertView  # the view `AstryxInertViewManager` creates and names in its signature (React Native's component contract, not a host API)
+class org.astryx.platform.focus.AstryxInertViewManager  # view manager of the native component `AstryxInertView`, created through the package; its contract is the component spec
 class org.astryx.platform.gestures.AstryxDragSnapManager  # view manager of the native component `AstryxDragSnap`, created through the package; its contract is the component spec
 class org.astryx.platform.gestures.AstryxDragSnapView  # the view `AstryxDragSnapManager` creates and names in its signature (React Native's component contract, not a host API)
 class org.astryx.platform.gestures.AstryxGestureOwnerView  # the view `AstryxGestureOwnerViewManager` creates and names in its signature (React Native's component contract, not a host API)
@@ -1092,6 +1094,7 @@ fun org.astryx.platform.dragdrop.AstryxDropZoneManager.setAcceptsText  # `@React
 fun org.astryx.platform.dragdrop.AstryxDropZoneManager.setAutoScrollEdge  # `@ReactProp` setter React Native finds by reflection on `AstryxDropZoneManager`
 fun org.astryx.platform.dragdrop.AstryxDropZoneManager.setDropEnabled  # `@ReactProp` setter React Native finds by reflection on `AstryxDropZoneManager`
 fun org.astryx.platform.dragdrop.AstryxDropZoneManager.setDropOperation  # `@ReactProp` setter React Native finds by reflection on `AstryxDropZoneManager`
+fun org.astryx.platform.focus.AstryxInertViewManager.setInert  # `@ReactProp` setter React Native finds by reflection on `AstryxInertViewManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setCanDismiss  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setClaim  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setDetents  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
