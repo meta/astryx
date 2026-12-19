@@ -8,8 +8,8 @@
  *   `backgroundImage` linear-gradient style, registered for views under that name (New Architecture), no dependency.
  *   A renderer without gradients draws the solid first colour. The placeholder art of the component examples draws
  *   through it. Every stop carries its position (evenly spaced, where CSS would place a stop without one): Android reads
- *   a stop with no position as a null length and logs a warning for it on every draw. Never exported from the package
- *   root.
+ *   a stop with no position as a null length and logs a warning for it each time the gradient is applied to a view.
+ *   Never exported from the package root.
  */
 import type {ColorValue, ViewStyle} from 'react-native';
 

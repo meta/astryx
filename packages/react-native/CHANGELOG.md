@@ -2,16 +2,19 @@
 
 ## Unreleased
 
-- **Android: `TopNav`'s edge fades no longer log a warning on every draw.** The fades, and the placeholder art in the
-  components' examples, now give each gradient stop its position, at the place CSS gives a stop that states none
-  (evenly spaced from 0% to 100%). React Native passes a stop without a position to Android as a null length, which
-  Android rejected with an "Unsupported type for radius property: Null" warning for each stop on every draw of the
-  view. The gradients draw as before. The gradient helpers that the `create` templates copy into a new app are not
+- **Android: `TopNav`'s edge fades no longer log a warning.** The fades, and the placeholder art in the components'
+  examples, now give each gradient stop its position, at the place CSS gives a stop that states none (evenly spaced
+  from 0% to 100%). React Native passes a stop without a position to Android as a null length, which Android rejected
+  with an "Unsupported type for radius property: Null" warning for each stop each time it applied the gradient to a
+  view (a fade appears when its strip first shows hidden items, and again each time it returns as the strip scrolls).
+  The gradients draw as before. The gradient helpers that the `create` templates copy into a new app are not
   part of this change. No app change is needed.
-- **Android: the app shell's activity no longer reports a soft exception at a cold start.** `AstryxReactActivity` (the
-  generated `MainActivity`'s base) passes a window focus change on to React Native only once the React context exists.
-  The window gains focus before the React instance has loaded, and React Native's host reported "Tried to access
-  onWindowFocusChange while context is not ready" and dropped the change. Nothing in the app hears a focus change
+- **Android: the app shell's activity no longer reports a soft exception on some cold starts.** `AstryxReactActivity`
+  (the generated `MainActivity`'s base) passes a window focus change on to React Native only once the React context
+  exists. When the window gained focus before the React instance had loaded, React Native's host reported "Tried to
+  access onWindowFocusChange while context is not ready" and dropped the change. That is a race at a cold start of a
+  Debug build that loads its bundle from Metro (about one first launch in three on an Android 16 emulator); Release
+  builds showed no such report. Nothing in the app hears a focus change
   before that context exists (`AppState` registers for them with it), so the early change is still dropped, now
   without the report; later changes reach `AppState`'s `focus` and `blur` events as before. No app change is needed.
 - **A menu, popover or tooltip in a `LayerProvider` draws in the theme of the place it opens from.** The surface's

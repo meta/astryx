@@ -10,7 +10,7 @@
  *   cue that more scroll in from the side). Both stops are the surface token itself, so the fade does not pass through
  *   another colour; a colour React Native cannot resolve to a number (a PlatformColor) draws no fade. Each stop states
  *   its position (0% and 100%, where CSS places two stops without one): Android reads a stop with no position as a null
- *   length and logs a warning for it on every draw.
+ *   length and logs a warning for it each time the fade is applied to a view.
  */
 import {processColor} from 'react-native';
 import type {ColorValue} from 'react-native';
