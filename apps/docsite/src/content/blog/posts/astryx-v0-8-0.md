@@ -206,7 +206,7 @@ These components are new in Core:
 - **[`ListInput`](/components/ListInput)**: an input for a compact, ordered collection of records with consistent fields, with built-in add and remove actions and optional reordering.
 - **[`CodeDiff`](/components/CodeDiff)**: a read-only, syntax-highlighted diff of one file in unified or split view, from two versions of a file or a unified diff, with rows for review annotations.
 
-If you used them from `@astryxdesign/lab`, import them from `@astryxdesign/core` now.
+If you used them from `@astryxdesign/lab`, import them from `@astryxdesign/core` now; Lab's `DiffViewer` is now `CodeDiff`, which takes the file as one `source` prop.
 
 ![A TransferList titled Visible fields. The left panel lists Name, Owner and Status, each with a remove button and a drag handle, under a Clear button. The right panel, Available fields, lists Priority, Team, Last updated and Created, each with an add button, under an Add all button.](/blog/astryx-v0-8-0/transfer-list@2x.webp)
 
