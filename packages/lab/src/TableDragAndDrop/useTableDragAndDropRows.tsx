@@ -25,7 +25,6 @@ import {
   type CSSProperties,
   type Key,
   type ReactNode,
-  type RefObject,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {Reorderable} from '@astryxdesign/core';
@@ -38,11 +37,15 @@ import {
   type ListReorderContextValue,
   type ReorderRows,
 } from '@astryxdesign/core/internal/reorder';
-import {registerFixedHeightColumn} from '@astryxdesign/core/internal/table';
+import {
+  getTableRowKey,
+  registerFixedHeightColumn,
+} from '@astryxdesign/core/internal/table';
 import {
   pixel,
   type TableColumn,
   type TablePlugin,
+  type TableRenderContext,
 } from '@astryxdesign/core/Table';
 import {mergeProps, mergeRefs} from '@astryxdesign/core/utils';
 import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
@@ -102,8 +105,7 @@ interface RowRegistry {
     index: number,
     count: number,
   ): (row: HTMLTableRowElement | null) => void;
-  /** Keeps Table's scroll area ref, which is stable. */
-  setScrollArea(area: RefObject<HTMLDivElement | null>): void;
+  setContext(context: TableRenderContext): void;
 }
 
 /**
@@ -134,7 +136,7 @@ function fitRowPreview(preview: HTMLElement, row: HTMLElement): void {
 function createRowRegistry(): RowRegistry {
   const indexes = new WeakMap<Element, number>();
   let rowCount = 0;
-  let scrollArea: RefObject<HTMLDivElement | null> | null = null;
+  let context: TableRenderContext | null = null;
   return {
     rows: {
       read: table =>
@@ -145,17 +147,19 @@ function createRowRegistry(): RowRegistry {
         indexes.has(element) && table.contains(element),
       indexOf: row => indexes.get(row) ?? -1,
       count: () => rowCount,
+      keyAt: index =>
+        context == null ? undefined : getTableRowKey(context, index),
       fitPreview: fitRowPreview,
     },
-    getTable: () => scrollArea?.current?.querySelector('table') ?? null,
+    getTable: () => context?.viewport.current?.querySelector('table') ?? null,
     rowRef: (index, count) => row => {
       if (row != null) {
         indexes.set(row, index);
         rowCount = count;
       }
     },
-    setScrollArea: area => {
-      scrollArea = area;
+    setContext: next => {
+      context = next;
     },
   };
 }
@@ -338,7 +342,7 @@ export function useTableDragAndDropRows<T extends Record<string, unknown>>({
       // a first row, so a table that starts empty still drags.
       transformScrollWrapper: (props, context) => {
         if (context != null) {
-          registry.setScrollArea(context.viewport);
+          registry.setContext(context);
         }
         return props;
       },

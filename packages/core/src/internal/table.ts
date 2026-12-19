@@ -3,8 +3,8 @@
 /**
  * @file table.ts
  * @input Table's fixed-height column admission (Table/tableColumnAdmission.ts)
- * @output `@astryxdesign/core/internal/table`: `registerFixedHeightColumn`,
- *   which admits a column that a Lab Table plugin adds to row windowing
+ * @output `@astryxdesign/core/internal/table`: fixed-height column admission
+ *   and canonical row keys for Lab plugins
  * @position An internal entry for Core and Lab, outside the public API,
  *   versioned in lockstep with Core. Core's own plugins import the admission
  *   module by relative path.
@@ -14,6 +14,8 @@
 
 import {registerFixedHeightColumn as admitColumn} from '../Table/tableColumnAdmission';
 import type {TableColumn} from '../Table/types';
+
+export {getTableRowKey} from '../Table/tableIdentity';
 
 /**
  * Admits `column` to row windowing: its cells keep the fixed row height, so

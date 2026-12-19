@@ -410,6 +410,30 @@ describe('useTableDragAndDropRows', () => {
     );
   });
 
+  it('honors a fixed suffix that extends beyond the mounted rows', async () => {
+    const many = Array.from({length: 200}, (_, index) => ({
+      id: `f${index + 1}`,
+      name: `Fruit ${index + 1}`,
+    }));
+    const onReorder = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Fruits
+        initial={many}
+        onReorder={onReorder}
+        isWindowed
+        isReorderable={key => key === 'f1' || key === 'f2'}
+      />,
+    );
+    expect(screen.queryByText('Fruit 200')).toBeNull();
+    expect(screen.getByText('Fruit 3')).toBeInTheDocument();
+    handleOf('Fruit 2').focus();
+    await user.keyboard('{Enter}{ArrowDown}');
+    expect(onReorder).not.toHaveBeenCalled();
+    await user.keyboard('{ArrowUp}');
+    expect(onReorder).toHaveBeenCalledExactlyOnceWith({key: 'f2', to: 0});
+  });
+
   it('keeps rows windowed, and reports and announces moves in the full order', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const many = Array.from({length: 200}, (_, index) => ({
