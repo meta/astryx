@@ -4936,8 +4936,9 @@ jobs:
       # The weekly full WebKit run on main (webkit-weekly.yml).
       WEBKIT_WEEKLY: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'webkit-weekly' }}
       # The specs a shared-code change runs. Besides them, a change runs each
-      # interaction spec it edits, and every interaction spec in a component
-      # folder whose code it changes (`playwright-legs.mjs select`).
+      # interaction spec it edits, every interaction spec in a component
+      # folder whose code it changes, and, for a motion change, every spec of
+      # a component whose code reaches it (`playwright-legs.mjs select`).
       WEBKIT_SPEC_PATHS: >-
         packages/core/src/gestures/
         packages/core/src/motion/__tests__/animatedLayout.interaction
@@ -5145,9 +5146,16 @@ jobs:
           if [ -n "${LAB_SPECS:-}" ]; then
             cp "$LAB_SPECS" "$selected"
           else
+            # A motion change also runs the specs of the components whose code
+            # reaches it, which the import graph finds in the packages' sources.
+            ROOT=()
+            if [ -n "${CHANGED_FILES:-}" ] && grep -q '^packages/core/src/motion/' "$CHANGED_FILES" 2>/dev/null; then
+              mapfile -t SOURCES < <(grep -oE '^packages/[^/]+/src/' "$RUNNER_TEMP/interaction-legs/listed.txt" | sort -u)
+              git -C .test-scope sparse-checkout add "${SOURCES[@]}" && ROOT=(--root .test-scope)
+            fi
             node "$RUNNER_TEMP/interaction-legs/.github/scripts/playwright-legs.mjs" select \
               --listed "$RUNNER_TEMP/interaction-legs/listed.txt" \
-              "${CHANGED[@]}" \
+              "${CHANGED[@]}" "${ROOT[@]}" \
               --shared "$WEBKIT_SHARED_PATHS" \
               -- "${SPEC_PATHS[@]}" > "$selected"
           fi
@@ -5593,8 +5601,9 @@ jobs:
       # The weekly full WebKit run on main (webkit-weekly.yml).
       WEBKIT_WEEKLY: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'webkit-weekly' }}
       # The specs a shared-code change runs. Besides them, a change runs each
-      # interaction spec it edits, and every interaction spec in a component
-      # folder whose code it changes (`playwright-legs.mjs select`).
+      # interaction spec it edits, every interaction spec in a component
+      # folder whose code it changes, and, for a motion change, every spec of
+      # a component whose code reaches it (`playwright-legs.mjs select`).
       WEBKIT_SPEC_PATHS: >-
         packages/core/src/gestures/
         packages/core/src/motion/__tests__/animatedLayout.interaction
@@ -5760,9 +5769,16 @@ jobs:
           if [ -n "${LAB_SPECS:-}" ]; then
             cp "$LAB_SPECS" "$selected"
           else
+            # A motion change also runs the specs of the components whose code
+            # reaches it, which the import graph finds in the packages' sources.
+            ROOT=()
+            if [ -n "${CHANGED_FILES:-}" ] && grep -q '^packages/core/src/motion/' "$CHANGED_FILES" 2>/dev/null; then
+              mapfile -t SOURCES < <(grep -oE '^packages/[^/]+/src/' "$RUNNER_TEMP/interaction-legs/listed.txt" | sort -u)
+              git -C .test-scope sparse-checkout add "${SOURCES[@]}" && ROOT=(--root .test-scope)
+            fi
             node "$RUNNER_TEMP/interaction-legs/.github/scripts/playwright-legs.mjs" select \
               --listed "$RUNNER_TEMP/interaction-legs/listed.txt" \
-              "${CHANGED[@]}" \
+              "${CHANGED[@]}" "${ROOT[@]}" \
               --shared "$WEBKIT_SHARED_PATHS" \
               -- "${SPEC_PATHS[@]}" > "$selected"
           fi

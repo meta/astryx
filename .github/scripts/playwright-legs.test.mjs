@@ -26,6 +26,7 @@ import {
   RECORDED_SPECS,
   recordLog,
   selectProofs,
+  motionSpecs,
   testsReader,
   storyScopeFor,
 } from './playwright-legs.mjs';
@@ -1830,6 +1831,106 @@ describe('what a WebKit run covers for a change', () => {
       folderSpecs(listed, ['packages/core/src/DateInput/DateInput.tsx']),
     ).not.toContain('packages/core/src/DateInput/DateInput.tsx');
   });
+});
+
+describe('what a WebKit run covers for a motion change', () => {
+  const listed = [
+    'packages/core/src/motion/animator.ts',
+    'packages/core/src/hooks/useLateLift.ts',
+    'packages/core/src/Switch/Switch.tsx',
+    'packages/core/src/Switch/__tests__/Switch.interaction.browser.spec.ts',
+    'packages/core/src/Slider/Slider.tsx',
+    'packages/core/src/Slider/__tests__/SliderTouch.interaction.browser.spec.ts',
+    'packages/core/src/Form/Form.tsx',
+    'packages/core/src/Form/__tests__/Form.interaction.browser.spec.ts',
+    'packages/core/src/DateInput/DateInput.tsx',
+    'packages/core/src/DateInput/__tests__/DateInputWheel.interaction.browser.spec.ts',
+  ];
+  // Switch reaches the animator through a shared hook, and Slider imports it
+  // itself. Form renders Switch, and DateInput uses no motion code.
+  const importers = new Map([
+    [
+      'packages/core/src/motion/animator.ts',
+      new Set([
+        'packages/core/src/hooks/useLateLift.ts',
+        'packages/core/src/Slider/Slider.tsx',
+      ]),
+    ],
+    [
+      'packages/core/src/hooks/useLateLift.ts',
+      new Set(['packages/core/src/Switch/Switch.tsx']),
+    ],
+    [
+      'packages/core/src/Switch/Switch.tsx',
+      new Set(['packages/core/src/Form/Form.tsx']),
+    ],
+  ]);
+  const shared = /^packages\/core\/src\/motion\//;
+  const filters = ['packages/core/src/motion/__tests__/animator.interaction'];
+  const select = (changed, graph = importers) =>
+    selectProofs({listed, changed, shared, filters, importers: graph});
+
+  it('runs the spec of every component whose own code reaches the changed motion file', () => {
+    expect(select(['packages/core/src/motion/animator.ts'])).toEqual([
+      ...filters,
+      'packages/core/src/Slider/__tests__/SliderTouch.interaction.browser.spec.ts',
+      'packages/core/src/Switch/__tests__/Switch.interaction.browser.spec.ts',
+    ]);
+  });
+
+  it('leaves out a component that only renders one that does, and one with no motion code', () => {
+    const selected = select(['packages/core/src/motion/animator.ts']);
+    expect(selected).not.toContain(
+      'packages/core/src/Form/__tests__/Form.interaction.browser.spec.ts',
+    );
+    expect(selected).not.toContain(
+      'packages/core/src/DateInput/__tests__/DateInputWheel.interaction.browser.spec.ts',
+    );
+  });
+
+  it("runs only the lane's own paths for a motion test, or without the import graph", () => {
+    expect(
+      select(['packages/core/src/motion/__tests__/animator.test.ts']),
+    ).toEqual(filters);
+    expect(select(['packages/core/src/motion/animator.ts'], null)).toEqual(
+      filters,
+    );
+  });
+
+  it("selects Switch's proof for an animator change on this repository", () => {
+    const tree = execFileSync('git', ['-C', root, 'ls-files'], {
+      maxBuffer: 1 << 28,
+      encoding: 'utf8',
+    })
+      .split('\n')
+      .filter(Boolean);
+    expect(
+      motionSpecs({
+        listed: tree,
+        changed: ['packages/core/src/motion/animator.ts'],
+        importers: importerGraph(root),
+      }),
+    ).toContain(
+      'packages/core/src/Switch/__tests__/Switch.interaction.browser.spec.ts',
+    );
+  });
+});
+
+describe('the WebKit selection reads the import graph in ci.yml', () => {
+  for (const [jobId, name] of [
+    ['interaction-legs', 'Count the WebKit legs'],
+    ['pr-interaction-webkit', "Count this run's WebKit legs"],
+  ]) {
+    it(`${jobId}: follows a motion change to its components`, () => {
+      const run = step(ci.jobs[jobId], name).run;
+      // The graph needs the packages' sources, which the scope checkout
+      // leaves out until a change asks for them.
+      expect(run).toContain(
+        'git -C .test-scope sparse-checkout add "${SOURCES[@]}"',
+      );
+      expect(run).toContain('--root .test-scope');
+    });
+  }
 });
 
 describe('what a Chromium run covers for a pull request', () => {
