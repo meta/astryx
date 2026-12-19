@@ -11,7 +11,6 @@ import {neutralPaletteRefs} from './neutralPaletteRefs.generated';
 
 const {
   blue,
-  brown,
   cyan,
   green,
   indigo,
@@ -27,16 +26,17 @@ const withAlpha = (color: string, alpha: string) => `${color}${alpha}`;
 
 // Keep chart roles portable while choosing both mode values from Neutral’s tonal palette.
 const chartColors = {
-  '--color-data-categorical-blue': [blue.light[55], blue.dark[65]],
-  '--color-data-categorical-orange': [orange.light[60], orange.dark[70]],
-  '--color-data-categorical-purple': [purple.light[50], purple.dark[60]],
-  '--color-data-categorical-green': [green.light[55], green.dark[70]],
-  '--color-data-categorical-pink': [pink.light[60], pink.dark[75]],
-  '--color-data-categorical-cyan': [cyan.light[50], cyan.dark[60]],
-  '--color-data-categorical-red': [red.light[60], red.dark[65]],
-  '--color-data-categorical-teal': [teal.light[55], teal.dark[65]],
-  '--color-data-categorical-brown': [brown.light[45], brown.dark[60]],
-  '--color-data-categorical-indigo': [indigo.light[60], indigo.dark[75]],
+  '--color-data-categorical-blue': [blue.light[60], blue.dark[55]],
+  '--color-data-categorical-orange': [orange.light[60], orange.dark[55]],
+  '--color-data-categorical-purple': [purple.light[65], purple.dark[55]],
+  '--color-data-categorical-green': [green.light[60], green.dark[55]],
+  '--color-data-categorical-pink': [pink.light[60], pink.dark[55]],
+  '--color-data-categorical-cyan': [cyan.light[60], cyan.dark[65]],
+  '--color-data-categorical-red': [red.light[60], red.dark[55]],
+  '--color-data-categorical-teal': [teal.light[50], teal.dark[55]],
+  // Keep the published key while the categorical swatch paints yellow.
+  '--color-data-categorical-brown': [yellow.light[60], yellow.dark[70]],
+  '--color-data-categorical-indigo': [indigo.light[60], indigo.light[60]],
   '--color-data-neutral': [neutral.light[55], neutral.dark[65]],
 
   '--color-data-blue-1': [blue.light[90], blue.dark[90]],

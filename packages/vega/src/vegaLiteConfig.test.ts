@@ -49,15 +49,15 @@ describe('buildVegaLiteConfig', () => {
     const config = buildVegaLiteConfig(token);
     expect(config.range?.category).toEqual([
       'resolved(--color-data-categorical-blue)',
-      'resolved(--color-data-categorical-orange)',
-      'resolved(--color-data-categorical-purple)',
-      'resolved(--color-data-categorical-green)',
       'resolved(--color-data-categorical-pink)',
+      'resolved(--color-data-categorical-brown)',
+      'resolved(--color-data-categorical-indigo)',
+      'resolved(--color-data-categorical-orange)',
       'resolved(--color-data-categorical-cyan)',
       'resolved(--color-data-categorical-red)',
       'resolved(--color-data-categorical-teal)',
-      'resolved(--color-data-categorical-brown)',
-      'resolved(--color-data-categorical-indigo)',
+      'resolved(--color-data-categorical-purple)',
+      'resolved(--color-data-categorical-green)',
     ]);
   });
 

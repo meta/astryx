@@ -31,7 +31,7 @@ const EXPECTED = {
   '--color-data-gray-1': ['#E2E2E2', '#E2E2E2'],
   '--color-data-yellow-1': ['#FFE193', '#FAE19E'],
   '--color-data-neutral': ['#848484', '#9E9E9E'],
-  '--color-data-categorical-blue': ['#1E81F0', '#5AA0F8'],
+  '--color-data-categorical-blue': ['#348FFD', '#3E84DC'],
 };
 
 describe('swatchValue', () => {

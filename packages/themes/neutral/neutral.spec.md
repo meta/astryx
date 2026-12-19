@@ -122,9 +122,10 @@ implementation or Neutral mapping depends on this alias.
 
 Neutral defines complete light and dark ramps for neutral, red, orange, yellow,
 green, teal, cyan, blue, purple, pink, brown, and indigo. The public
-`neutralPalettes` export includes all twelve families. Brown and indigo supply
-the existing categorical chart roles, and the palette generator uses their
-Neutral seeds (`#8c5927` and `#5b5bd6`). The committed request, generated module,
+`neutralPalettes` export includes all twelve families. The categorical Brown
+key uses Yellow ramp values. The categorical Indigo key uses the same Indigo
+light-ramp stop in both modes. The palette generator uses Neutral seeds for
+Brown (`#8c5927`) and Indigo (`#5b5bd6`). The committed request, generated module,
 and receipt make the `astryx-oklch-v1` result reproducible. `spec:AST-018` owns
 the cross-theme authoring and validation contract. Regeneration is an explicit
 reviewed palette change and never occurs during a normal theme build.
