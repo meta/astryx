@@ -679,8 +679,8 @@ export function formatEventTimeRange(
 }
 
 /**
- * An event's start and end with their dates, such as "May 11 at 9:00 AM – May
- * 13 at 9:00 AM" in en-US, for a timed span of a day or more.
+ * An event's start and end with their dates, for a timed span of a day or
+ * more. In en-US: "May 11 at 9:00 AM – May 13 at 9:00 AM".
  */
 export function formatEventDateTimeRange(
   event: CalendarInstantEvent,

@@ -840,9 +840,9 @@ function formatEventButtonLabel(
 }
 
 /**
- * The time text of an event. A date-only event shows "all day". A timed span
- * of a day or more shows its start and end with their dates, because no
- * single day frames it. Any other event shows its start and end times.
+ * A date-only event shows "all day". A timed span of a day or more shows its
+ * start and end with their dates, because no single day frames it. Any other
+ * event shows its start and end times.
  */
 function formatTimeGridEventTime(
   event: CalendarEvent,
