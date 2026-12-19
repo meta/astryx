@@ -117,6 +117,16 @@
       "id": "pink",
       "name": "Pink",
       "seed": "#b10e69"
+    },
+    {
+      "id": "brown",
+      "name": "Brown",
+      "seed": "#8c5927"
+    },
+    {
+      "id": "indigo",
+      "name": "Indigo",
+      "seed": "#5b5bd6"
     }
   ]
 }

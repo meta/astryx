@@ -5,7 +5,8 @@
 /**
  * @file Calendar.tsx
  * @input Uses React useState, useMemo, useCallback, hooks
- * @output Exports Calendar component and related types
+ * @output Exports Calendar component and related types, and MonthGrid, the
+ *   one-month day grid the DateRangeInput sheet also renders
  * @position Core implementation; forwards DOM ref and exposes navigation via
  *   handleRef
  *
@@ -28,10 +29,12 @@ import {
 } from 'react';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
-import {Button} from '../Button';
-import {Icon} from '../Icon';
-import {useAnnounce, useGridFocus} from '../hooks';
-import {useCalendarConstraints, type CalendarDay} from './hooks';
+import {Button} from '../Button/Button';
+import {Icon} from '../Icon/Icon';
+import {useAnnounce} from '../hooks/useAnnounce';
+import {useGridFocus} from '../hooks/useGridFocus';
+import {useCalendarConstraints} from './hooks/useCalendarConstraints';
+import type {CalendarDay} from './hooks/useCalendarDays';
 import {useCalendarDays} from './hooks/useCalendarDays';
 import {
   calendarStyles,
@@ -46,34 +49,39 @@ import {
   plainDateToDate,
   plainDateAddDays,
   plainDateDayOfWeek,
-  plainDateDiffDays,
   plainDateIsAfter,
   plainDateIsBefore,
   plainDateIsEqual,
   plainDateGetWeekNumber,
   plainDateWeekFieldName,
   plainDateFormatDayNumber,
-  DATE_FORMAT_WITH_WEEKDAY,
 } from '../utils/plainDate';
 import {
   type CalendarMonth,
   type CalendarSystem,
   calendarAddMonths,
   calendarMonthOf,
-  calendarShiftMonths,
-  calendarShiftYears,
   calendarYearMonthOf,
-  formatCalendarDate,
   formatCalendarMonthLabel,
   isInCalendarMonth,
 } from '../utils/calendarSystem';
-import {mergeProps, composeEventHandlers, rtlStyles} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {rtlStyles} from '../utils/rtlStyles';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {useToday} from '../hooks/useToday';
 import {getInitialFocusDate} from './getInitialFocusDate';
 import {getWeekdayHeaders} from './getWeekdayHeaderNames';
+import {
+  type NavigationUnit,
+  cancelsRangeStart,
+  formatDateLabel,
+  pickRangeDay,
+  rangePickMessage,
+  resolveKeyTarget,
+} from './calendarPicking';
 import {
   computeDayCellState,
   computeRangeRounding,
@@ -101,9 +109,9 @@ import type {
 } from '../utils/dateTypes';
 import {normalizeDayOfWeek} from '../utils/dateTypes';
 import {themeProps} from '../utils/themeProps';
-import {useLocale} from '../i18n';
+import {useLocale} from '../i18n/useLocale';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
-import {VisuallyHidden} from '../VisuallyHidden';
+import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -115,9 +123,6 @@ registerEnglishFallback(english);
 // The month math needs a date before the opening month is known (server
 // render, hydration). The grid it lays out is hidden.
 const UNKNOWN_MONTH_STAND_IN = plainDateFromISO('1970-01-01');
-
-/** How a month navigation moves the focused day: by its row offset in days, or by whole calendar months or years. */
-type NavigationUnit = 'days' | 'months' | 'years';
 
 /** Imperative handle for Calendar handleRef */
 export interface CalendarHandle {
@@ -251,28 +256,6 @@ interface CalendarRangeProps extends CalendarBaseProps {
 }
 
 export type CalendarProps = CalendarSingleProps | CalendarRangeProps;
-
-function firstEnabledDayOfMonth(
-  month: CalendarMonth,
-  isDisabled: (pd: PlainDate) => boolean,
-): PlainDate | null {
-  for (let offset = 0; offset < month.length; offset += 1) {
-    const pd = plainDateAddDays(month.start, offset);
-    if (!isDisabled(pd)) {
-      return pd;
-    }
-  }
-  return null;
-}
-
-/** A day's full label, such as "Friday, Aban 8, 1405 AP", in the calendar. */
-function formatDateLabel(
-  date: PlainDate,
-  calendar: CalendarSystem,
-  locale: string,
-): string {
-  return formatCalendarDate(calendar, date, DATE_FORMAT_WITH_WEEKDAY, locale);
-}
 
 /**
  * ISO 8601 numbers a week by its Thursday. For any week start, the row's
@@ -560,54 +543,18 @@ export function Calendar({ref, ...props}: CalendarProps) {
       // itself (ArrowUp from February 3 reaches January 27 at a January
       // minimum), and a direction with no enabled day left changes nothing
       // rather than dropping focus.
-      const currentPd = plainDateFromISO(focusedDate);
-      const inRange = (pd: PlainDate) =>
-        !(minDateForKeys && plainDateIsBefore(pd, minDateForKeys)) &&
-        !(maxDateForKeys && plainDateIsAfter(pd, maxDateForKeys));
-      let targetPd: PlainDate;
-      if (unit === 'months' || unit === 'years') {
-        // A page or a year step keeps the day of the calendar month and clamps
-        // it to the target month's length. A month with no enabled day is no
-        // target, the same as for an arrow.
-        const candidate =
-          unit === 'years'
-            ? calendarShiftYears(calendar, currentPd, delta)
-            : calendarShiftMonths(calendar, currentPd, delta);
-        if (!inRange(candidate)) {
-          return;
-        }
-        if (isRootDateDisabled(candidate)) {
-          const firstEnabled = firstEnabledDayOfMonth(
-            calendarMonthOf(calendar, candidate),
-            isRootDateDisabled,
-          );
-          if (firstEnabled == null) {
-            return;
-          }
-          targetPd = firstEnabled;
-        } else {
-          targetPd = candidate;
-        }
-      } else {
-        // Walk the arrow's direction to the first enabled day, up to a year
-        // away; past `min`/`max` or with every day disabled, nothing moves.
-        const step = delta * (offset ?? 7);
-        let candidate = plainDateAddDays(currentPd, step);
-        let found: PlainDate | null = null;
-        while (Math.abs(plainDateDiffDays(currentPd, candidate)) <= 366) {
-          if (!inRange(candidate)) {
-            return;
-          }
-          if (!isRootDateDisabled(candidate)) {
-            found = candidate;
-            break;
-          }
-          candidate = plainDateAddDays(candidate, step);
-        }
-        if (found == null) {
-          return;
-        }
-        targetPd = found;
+      const targetPd = resolveKeyTarget({
+        from: plainDateFromISO(focusedDate),
+        delta,
+        offset,
+        unit,
+        calendar,
+        min: minDateForKeys,
+        max: maxDateForKeys,
+        isDateDisabled: isRootDateDisabled,
+      });
+      if (targetPd == null) {
+        return;
       }
 
       // Focus moves to the target; the months change only when the target's
@@ -647,14 +594,8 @@ export function Calendar({ref, ...props}: CalendarProps) {
   // Escape key handler to cancel range selection
   const handleCalendarKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (
-        mode === 'range' &&
-        rangeSelectionStart !== null &&
-        e.key === 'Escape'
-      ) {
+      if (mode === 'range' && cancelsRangeStart(e, rangeSelectionStart)) {
         setRangeSelectionStart(null);
-        e.preventDefault();
-        e.stopPropagation();
       }
     },
     [mode, rangeSelectionStart],
@@ -672,62 +613,15 @@ export function Calendar({ref, ...props}: CalendarProps) {
           plainDateToDate(date),
         );
       } else {
-        // Range mode
-        if (rangeSelectionStart === null) {
-          // First click - start the range. Nothing else about this pick is
-          // perceivable non-visually (WCAG 1.3.1) — the grid doesn't move, so
-          // the month-change announcement stays silent — so speak the range
-          // progress through the same polite live region.
-          setRangeSelectionStart(iso);
-          announce(
-            t('@astryx.calendar.rangeStartAnnounce', {
-              date: formatDateLabel(date, calendar, locale),
-            }),
-          );
-        } else {
-          // Second click - complete the range
-          const startPd = plainDateFromISO(rangeSelectionStart);
-
-          // Clicking the anchor again commits a one-day range when the minimum
-          // span allows it. For longer minimum spans, the repeated click clears
-          // the in-progress start instead: the anchor is the only nearby day
-          // that remains enabled, so this preserves an escape hatch for moving
-          // the start without violating the configured minimum.
-          if (plainDateIsEqual(date, startPd) && (minRangeSpan ?? 1) > 1) {
-            setRangeSelectionStart(null);
-            announce(
-              t('@astryx.calendar.rangeClearedAnnounce', {
-                date: formatDateLabel(date, calendar, locale),
-              }),
-            );
-            return;
-          }
-
-          let start: ISODateString;
-          let end: ISODateString;
-
-          // Ensure start <= end
-          if (plainDateIsBefore(date, startPd)) {
-            start = iso;
-            end = rangeSelectionStart;
-          } else {
-            start = rangeSelectionStart;
-            end = iso;
-          }
-
-          const range: DateRange = {start, end};
-          setInternalValue(range);
+        const pick = pickRangeDay(rangeSelectionStart, date, minRangeSpan);
+        if (pick.kind === 'complete') {
+          setInternalValue(pick.range);
           setRangeSelectionStart(null);
-          (onChange as CalendarRangeProps['onChange'])?.(range);
-          // Completed-range announcement, in chronological order (matches the
-          // swapped {start, end} above even for a reverse pick).
-          announce(
-            t('@astryx.calendar.rangeCompleteAnnounce', {
-              start: formatDateLabel(plainDateFromISO(start), calendar, locale),
-              end: formatDateLabel(plainDateFromISO(end), calendar, locale),
-            }),
-          );
+          (onChange as CalendarRangeProps['onChange'])?.(pick.range);
+        } else {
+          setRangeSelectionStart(pick.kind === 'start' ? pick.start : null);
         }
+        announce(rangePickMessage(pick, date, t, calendar, locale));
       }
     },
     [
@@ -849,10 +743,10 @@ export function Calendar({ref, ...props}: CalendarProps) {
 Calendar.displayName = 'Calendar';
 
 // =============================================================================
-// MonthGrid (Private)
+// MonthGrid
 // =============================================================================
 
-interface MonthGridProps {
+export interface MonthGridProps {
   month: CalendarMonth;
   calendar: CalendarSystem;
   value: ISODateString | DateRange | undefined;
@@ -884,9 +778,18 @@ interface MonthGridProps {
   ) => void;
   pendingFocus?: ISODateString | null;
   onPendingFocusHandled?: () => void;
+  /**
+   * Keeps the weekday `columnheader` row for assistive technology but draws
+   * none, for a host that draws one weekday row above several months.
+   */
+  isWeekdayRowHidden?: boolean;
 }
 
-function MonthGrid({
+/**
+ * One month's day grid. Calendar renders one per shown month, and the
+ * DateRangeInput sheet renders one per month in its scroll.
+ */
+export function MonthGrid({
   month,
   calendar,
   value,
@@ -909,6 +812,7 @@ function MonthGrid({
   onNavigateNext,
   pendingFocus,
   onPendingFocusHandled,
+  isWeekdayRowHidden = false,
 }: MonthGridProps) {
   const locale = useLocale();
 
@@ -1210,7 +1114,11 @@ function MonthGrid({
             <div
               key={dayOfWeek}
               role="columnheader"
-              {...stylex.props(monthGridStyles.dayName)}>
+              {...stylex.props(
+                isWeekdayRowHidden
+                  ? monthGridStyles.dayNameHidden
+                  : monthGridStyles.dayName,
+              )}>
               {name}
             </div>
           ))}

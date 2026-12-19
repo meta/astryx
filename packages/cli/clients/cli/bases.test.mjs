@@ -488,19 +488,6 @@ const DECLARED = {
   'experimental export': ['render.page'],
   'experimental export --reverse': ['render.reverse'],
   'experimental import': ['render.reverse'],
-  'experimental theme compile': ['themes.compile'],
-  'experimental theme add': ['themes.appModule'],
-  'experimental theme use': ['themes.appModule'],
-  'experimental theme remove': ['themes.appModule'],
-  'experimental theme template': ['themes.template'],
-  'experimental theme targets': ['themes.targets'],
-  'experimental theme editor new': ['themes.targets', 'themes.compile'],
-  'experimental theme editor set': ['themes.targets', 'themes.compile'],
-  'experimental theme editor undo': ['themes.compile'],
-  'experimental theme editor show': ['themes.compile'],
-  'experimental theme editor how': ['themes.targets'],
-  'experimental theme preview add': ['themes.appModule'],
-  'experimental theme preview app': ['setup.guide', 'themes.appModule'],
 };
 
 describe('command declarations', () => {
@@ -549,9 +536,6 @@ describe('a project whose only base is not Core', () => {
       expect(theme.stdout.trimEnd().split('\n').at(-1)).toBe(
         '6 commands hidden: the active base @acme/native-ui does not provide the steps they need.',
       );
-      const hiddenGroup = astryx(['--json', 'experimental', 'theme', 'editor'], dir);
-      expect(hiddenGroup.status).toBe(1);
-      expect(hiddenGroup.json().code).toBe('ERR_BASE_CAPABILITY');
       const manifestOptions = astryx(['--json', 'manifest'], dir).json().data.commands
         .find(c => c.name === 'template').options;
       expect(manifestOptions.find(o => o.flag.includes('--skeleton')).available).toBe(false);
@@ -561,22 +545,13 @@ describe('a project whose only base is not Core', () => {
       expect(rootText).not.toContain('theme build reports');
       const rootJson = astryx(['--json', 'help'], dir).json();
       expect(JSON.stringify(rootJson.data)).not.toContain('experimental theme editor');
-      const themeLab = astryx(['experimental', 'theme', '--help'], dir).stdout;
-      expect(themeLab).not.toContain('experimental theme editor');
-      expect(themeLab).not.toContain('experimental theme preview');
       const experimentalJson = astryx(['experimental', '--help', '--json'], dir).json();
       expect(JSON.stringify(experimentalJson.data.subcommands)).not.toContain('editor set');
       const themeJson = astryx(['theme', '--help', '--json'], dir).json();
       expect(themeJson.data.description).not.toContain('experimental theme editor');
-      const groupJson = astryx(['--json', 'experimental', 'theme'], dir);
-      expect(groupJson.json().data.commands.map(c => c.name)).not.toContain('compile');
       const bare = astryx(['--json', '--base', '@acme/nope'], dir);
       expect(bare.status).toBe(1);
       expect(bare.json().code).toBe('ERR_BASE_NOT_FOUND');
-      const experimental = astryx(['experimental', 'theme', '--help'], dir);
-      expect(experimental.stdout).not.toContain('experimental theme targets');
-      expect(experimental.stdout).not.toContain('experimental theme editor how');
-      expect(experimental.stdout).toContain('component <Name>');
       const component = astryx(['component', '--help'], dir);
       expect(component.stdout).not.toContain('component Button');
       const search = astryx(['search', '--help'], dir);
@@ -1073,7 +1048,7 @@ describe('help reads the base --base names, and a bare group help', () => {
       );
       expect(template.stdout).toContain('acme astryx template');
       const onCore = astryx(['theme', '--help'], dir);
-      expect(onCore.stdout).toContain('experimental theme editor');
+      expect(onCore.stdout).toMatch(/^ {2}build /m);
     },
     SLOW,
   );

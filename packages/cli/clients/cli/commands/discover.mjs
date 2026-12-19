@@ -28,6 +28,7 @@ import {
 } from '../formatters/index.mjs';
 import {cliError, rejectEmptyArgument} from '../lib/cli-error.mjs';
 import {definitionCoverageText} from '../../../foundation/text/definition-coverage.mjs';
+import {defaultVariantText} from '../../../foundation/text/default-variant.mjs';
 import {
   answersQueries,
   discover as discoverApi,
@@ -43,6 +44,7 @@ import {defineCommand} from '../lib/define-command.mjs';
 import {resultSet} from '../../../foundation/debug/index.mjs';
 import {doc as discoverCommand} from './discover.doc.mjs';
 import {doc as discoverFn} from '../../../api/discover/discover.doc.mjs';
+import {limitArg} from '../lib/limit-arg.mjs';
 
 // Max items to list inline per package before summarizing with "+N more".
 const MAX_ITEMS_SHOWN = 10;
@@ -66,6 +68,7 @@ const ITEM_FIELDS = [
   'themes',
   'codemods',
   'agentDocs',
+  'skills',
   'iconSets',
 ];
 
@@ -412,8 +415,7 @@ export function registerDiscover(program) {
             type: /** @type {any} */ (options.type),
             installed: options.installed,
             available: options.available,
-            // Number(), not parseInt(): the API refuses `1.5` and `5abc` itself.
-            limit: options.limit != null ? Number(options.limit) : undefined,
+            limit: options.limit != null ? limitArg(options.limit) : undefined,
           });
         } catch (e) {
           const err =
@@ -637,8 +639,12 @@ export function registerDiscover(program) {
 
           case 'discover.item': {
             const d = result.data;
+            const shown =
+              d.kind === 'icon-set'
+                ? {...d, default: defaultVariantText(d.default)}
+                : d;
             emit(
-              record(withIconSetCoverage(d, iconSetCoverageOf(result)), {
+              record(withIconSetCoverage(shown, iconSetCoverageOf(result)), {
                 omit: ['install', 'experimental'],
                 // An icon set is experimental (spec:AST-017 FR27): its name
                 // carries the mark, as in the list.

@@ -36,6 +36,22 @@ import {REPO_ROOT} from '../../test-utils/repo-root.mjs';
 // here, while the file is collected, so no test carries it.
 await warmIntegrationChecks();
 
+// Whether the disk the fixtures sit on finds a file under another letter
+// case, as macOS and Windows disks do by default. The cases about a doc and
+// its source that differ only in case expect Linux's disk, where the two do
+// not pair; validate-integration-case-disk.test.mjs covers the other disk.
+const CASE_INSENSITIVE_DISK = (() => {
+  const probe = fs.mkdtempSync(path.join(REPO_ROOT, '.astryx-case-probe-'));
+  try {
+    fs.writeFileSync(path.join(probe, 'a'), '');
+    return fs.existsSync(path.join(probe, 'A'));
+  } finally {
+    fs.rmSync(probe, {recursive: true, force: true});
+  }
+})();
+const PAIRS_ON_THIS_DISK =
+  'the disk pairs them here; validate-integration-case-disk.test.mjs covers it';
+
 let tmpDir;
 let copies = 0;
 
@@ -1051,7 +1067,8 @@ describe('component doc files', () => {
     expect(await allOf(fixed)).toEqual([]);
   });
 
-  it('gives one finding for a doc whose name differs from its source only in case', async () => {
+  it('gives one finding for a doc whose name differs from its source only in case', async context => {
+    context.skip(CASE_INSENSITIVE_DISK, PAIRS_ON_THIS_DISK);
     const dir = writePackage({
       [MANIFEST]: manifest({components: './components'}),
       'components/Acmewidget.doc.mjs': componentDoc('AcmeWidget'),
@@ -1292,7 +1309,8 @@ describe('a theme folder with a helper', () => {
 });
 
 describe('a hidden doc beside a source whose name differs only in case', () => {
-  it('keeps the source warning 0.7.2 gives where the hidden doc does not pair, as on Linux', async () => {
+  it('keeps the source warning 0.7.2 gives where the hidden doc does not pair, as on Linux', async context => {
+    context.skip(CASE_INSENSITIVE_DISK, PAIRS_ON_THIS_DISK);
     const dir = writePackage({
       [MANIFEST]: manifest({components: './components'}),
       'components/Acmewidget.doc.mjs': componentDoc('AcmeWidget').replace(

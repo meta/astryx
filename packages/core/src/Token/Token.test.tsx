@@ -12,10 +12,34 @@
 import {describe, it, expect, vi} from 'vitest';
 import {render, screen, fireEvent} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {createRef, type ComponentPropsWithRef} from 'react';
 import {Token} from './Token';
+import {LinkProvider} from '../Link/LinkProvider';
+import {InteractiveRoleContext} from '../InteractiveRoleContext/InteractiveRoleContext';
+import {PRESSABLE_ATTRIBUTE} from '../utils/pressFeedback';
 import type {TokenColor} from './Token';
 
 describe('Token', () => {
+  it.each([
+    ['static', {}],
+    ['clickable', {onClick: () => {}}],
+    ['link', {href: '#tag'}],
+  ])(
+    'gives a %s token label in one script its own direction, and leaves a mixed label to the page',
+    (_, props) => {
+      render(
+        <div dir="ltr">
+          <Token label="Design" {...props} />
+          <Token label="עיצוב" {...props} />
+          <Token label="iPhone של דנה" {...props} />
+        </div>,
+      );
+      expect(screen.getByText('Design')).toHaveAttribute('dir', 'ltr');
+      expect(screen.getByText('עיצוב')).toHaveAttribute('dir', 'rtl');
+      expect(screen.getByText('iPhone של דנה')).not.toHaveAttribute('dir');
+    },
+  );
+
   it('renders with label', () => {
     render(<Token label="Tag" />);
     expect(screen.getByText('Tag')).toBeInTheDocument();
@@ -110,6 +134,21 @@ describe('Token', () => {
     fireEvent.click(removeButton);
     expect(handleRemove).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['static', {}],
+    ['clickable', {onClick: vi.fn()}],
+    ['link', {href: '/test'}],
+  ])(
+    'marks the remove button of a %s token as its own pressable surface',
+    (_, props) => {
+      render(<Token label="Removable" onRemove={vi.fn()} {...props} />);
+      const removeButton = screen.getByRole('button', {
+        name: 'Remove Removable',
+      });
+      expect(removeButton).toHaveAttribute(PRESSABLE_ATTRIBUTE);
+    },
+  );
 
   it.each([
     ['static', {}],
@@ -369,6 +408,55 @@ describe('Token accessibility', () => {
     expect(onRemove).not.toHaveBeenCalled();
   });
 
+  it('keeps a link token with a rejected destination out of the tab order before and after disablement (spec:AST-085 FR1)', async () => {
+    const user = userEvent.setup();
+    // Spread so the JSX stays lint-clean: the test is about this URL.
+    const rejected = {href: 'javascript:alert(1)'};
+    const view = (isDisabled: boolean) => (
+      <>
+        <button type="button">Before</button>
+        <Token label="Script" {...rejected} isDisabled={isDisabled} />
+        <Token
+          label="Script remove"
+          {...rejected}
+          isDisabled={isDisabled}
+          onRemove={() => {}}
+        />
+        <button type="button">After</button>
+      </>
+    );
+    const anchorOf = (label: string) =>
+      screen.getByText(label).closest('a') as HTMLAnchorElement;
+    const tabStops = async () => {
+      screen.getByRole('button', {name: 'Before'}).focus();
+      const stops: Element[] = [];
+      for (let index = 0; index < 4; index++) {
+        await user.tab();
+        if (document.activeElement === document.body) {
+          break;
+        }
+        stops.push(document.activeElement as Element);
+      }
+      return stops;
+    };
+
+    const {rerender} = render(view(false));
+    for (const label of ['Script', 'Script remove']) {
+      expect(anchorOf(label), label).not.toHaveAttribute('tabindex');
+      expect(await tabStops(), label).not.toContain(anchorOf(label));
+    }
+
+    rerender(view(true));
+    for (const label of ['Script', 'Script remove']) {
+      const anchor = anchorOf(label);
+      expect(anchor, label).toHaveAttribute('aria-disabled', 'true');
+      expect(anchor, label).not.toHaveAttribute('href');
+      // Focusable, as a disabled control stays, but out of the tab order.
+      expect(anchor, label).toHaveAttribute('tabindex', '-1');
+      expect(await tabStops(), label).not.toContain(anchor);
+    }
+  });
+
   it("passes other keys to a disabled link token's onKeyDown, but not Enter or Space", async () => {
     const user = userEvent.setup();
     const onKeyDown = vi.fn();
@@ -512,6 +600,74 @@ describe('Token link onClick', () => {
 
     fireEvent.click(link);
     expect(handleClick).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [
+      'a disclosure summary',
+      <details key="summary">
+        <summary>Nested</summary>
+        More
+      </details>,
+    ],
+    [
+      'a checkbox',
+      <input key="checkbox" type="checkbox" aria-label="Nested" />,
+    ],
+  ])(
+    'does not call a clickable token onClick for a click on %s in its end content',
+    (_name, endContent) => {
+      const handleClick = vi.fn();
+      render(
+        <Token label="Tag" onClick={handleClick} endContent={endContent} />,
+      );
+      fireEvent.click(
+        screen.queryByRole('checkbox', {name: 'Nested'}) ??
+          screen.getByText('Nested'),
+      );
+      expect(handleClick).not.toHaveBeenCalled();
+    },
+  );
+
+  it('calls a clickable token onClick for a click on a read-only checkbox in its end content, as its press paints the token', () => {
+    const handleClick = vi.fn();
+    render(
+      <Token
+        label="Tag"
+        onClick={handleClick}
+        endContent={
+          <input
+            type="checkbox"
+            aria-label="Read-only"
+            aria-readonly="true"
+            readOnly
+          />
+        }
+      />,
+    );
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Read-only'}));
+    expect(handleClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call a link-and-remove token onClick for a click on a disclosure summary in its end content', () => {
+    const handleClick = vi.fn();
+    render(
+      <Token
+        label="Tag"
+        href="/test"
+        onClick={handleClick}
+        onRemove={() => {}}
+        endContent={
+          <details>
+            <summary>Nested</summary>
+            More
+          </details>
+        }
+      />,
+    );
+    stopNavigation(screen.getByRole('link', {name: 'Tag'}));
+    fireEvent.click(screen.getByText('Nested'));
+    expect(handleClick).not.toHaveBeenCalled();
   });
 
   it('calls a caller onClick once when the surface of a removable token is clicked', () => {
@@ -852,5 +1008,202 @@ describe('popup state on a clickable token (FR10)', () => {
     expect(button).toHaveAttribute('aria-haspopup', 'dialog');
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(button.parentElement).not.toHaveAttribute('aria-haspopup');
+  });
+
+  it('passes aria-pressed to the inner button, so the token is a toggle', () => {
+    render(<Token label="Open" onClick={() => {}} aria-pressed={true} />);
+    const button = screen.getByRole('button', {name: 'Open', pressed: true});
+    expect(button.parentElement).not.toHaveAttribute('aria-pressed');
+  });
+});
+
+/** A router link that keeps no ref and refuses to render without a destination. */
+function RouterLink({ref: _ref, ...props}: ComponentPropsWithRef<'a'>) {
+  if (props.href == null) {
+    throw new Error('RouterLink requires a destination');
+  }
+  return <a {...props} data-router-link="true" />;
+}
+
+describe('Token: a focused link that becomes disabled keeps focus', () => {
+  it('keeps focus and the ref on the link across disablement and back', async () => {
+    const user = userEvent.setup();
+    const ref = createRef<HTMLElement>();
+    const fixture = (isDisabled: boolean) => (
+      <>
+        <button type="button">Before</button>
+        <Token
+          ref={ref}
+          label="Tag"
+          href="#destination"
+          isDisabled={isDisabled}
+        />
+        <button type="button">After</button>
+      </>
+    );
+    const {rerender} = render(fixture(false));
+    let link = screen.getByRole('link', {name: 'Tag'});
+    await user.tab();
+    await user.tab();
+    expect(link).toHaveFocus();
+
+    rerender(fixture(true));
+    link = screen.getByRole('link', {name: 'Tag'});
+    expect(ref.current).toBe(link);
+    expect(link).toHaveFocus();
+    expect(link).toHaveAttribute('aria-disabled', 'true');
+    expect(link).not.toHaveAttribute('href');
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'After'})).toHaveFocus();
+    await user.tab({shift: true});
+    expect(link).toHaveFocus();
+
+    rerender(fixture(false));
+    link = screen.getByRole('link', {name: 'Tag'});
+    expect(ref.current).toBe(link);
+    expect(link).toHaveFocus();
+    expect(link).toHaveAttribute('href', '#destination');
+  });
+
+  it('keeps focus with a ref-less router link and a Remove button', async () => {
+    const user = userEvent.setup();
+    const ref = createRef<HTMLElement>();
+    const fixture = (isDisabled: boolean) => (
+      <LinkProvider component={RouterLink}>
+        <Token
+          ref={ref}
+          label="Tag"
+          href="#destination"
+          onRemove={() => {}}
+          isDisabled={isDisabled}
+        />
+      </LinkProvider>
+    );
+    const {rerender} = render(fixture(false));
+    const root = ref.current;
+    let link = screen.getByRole('link', {name: 'Tag'});
+    await user.tab();
+    expect(link).toHaveFocus();
+
+    rerender(fixture(true));
+    link = screen.getByRole('link', {name: 'Tag'});
+    expect(ref.current).toBe(root);
+    expect(link).toHaveFocus();
+    expect(link).not.toHaveAttribute('data-router-link');
+    expect(link).toHaveAttribute('aria-disabled', 'true');
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'Remove Tag'})).toHaveFocus();
+    await user.tab({shift: true});
+    expect(link).toHaveFocus();
+
+    rerender(fixture(false));
+    link = screen.getByRole('link', {name: 'Tag'});
+    expect(link).toHaveFocus();
+    expect(link).toHaveAttribute('data-router-link', 'true');
+  });
+
+  for (const customLink of [false, true]) {
+    for (const removable of [false, true]) {
+      it(`keeps focus without rendering a disabled router link: custom=${customLink}, removable=${removable}`, () => {
+        const router = vi.fn(RouterLink);
+        const fixture = (isDisabled: boolean) => {
+          const token = (
+            <Token
+              label="Tag"
+              href="#destination"
+              isDisabled={isDisabled}
+              onRemove={removable ? () => {} : undefined}
+            />
+          );
+          return customLink ? (
+            <LinkProvider component={router}>{token}</LinkProvider>
+          ) : (
+            token
+          );
+        };
+        const {rerender} = render(fixture(false));
+        screen.getByRole('link', {name: 'Tag'}).focus();
+        router.mockClear();
+        rerender(fixture(true));
+        expect(screen.getByRole('link', {name: 'Tag'})).toHaveFocus();
+        expect(router).not.toHaveBeenCalled();
+        rerender(fixture(false));
+        expect(screen.getByRole('link', {name: 'Tag'})).toHaveFocus();
+      });
+    }
+  }
+
+  it('keeps focus when a link with onClick becomes a disabled button and back', () => {
+    const fixture = (isDisabled: boolean) => (
+      <Token
+        label="Tag"
+        href="#destination"
+        onClick={() => {}}
+        isDisabled={isDisabled}
+      />
+    );
+    const {rerender} = render(fixture(false));
+    const before = screen.getByText('Tag').closest('a, button') as HTMLElement;
+    before.focus();
+    expect(before).toHaveFocus();
+    rerender(fixture(true));
+    const disabled = screen
+      .getByText('Tag')
+      .closest('a, button') as HTMLElement;
+    expect(disabled).toHaveFocus();
+    expect(disabled).toHaveAttribute('aria-disabled', 'true');
+    rerender(fixture(false));
+    expect(screen.getByText('Tag').closest('a, button')).toHaveFocus();
+  });
+
+  it('keeps focus when a link inside a trigger becomes disabled and back', () => {
+    const fixture = (isDisabled: boolean) => (
+      <InteractiveRoleContext value="button">
+        <Token label="Tag" href="#destination" isDisabled={isDisabled} />
+      </InteractiveRoleContext>
+    );
+    const {rerender} = render(fixture(false));
+    (screen.getByText('Tag').closest('a, button') as HTMLElement).focus();
+    rerender(fixture(true));
+    const disabled = screen
+      .getByText('Tag')
+      .closest('a, button') as HTMLElement;
+    expect(disabled).toHaveFocus();
+    expect(disabled).toHaveAttribute('aria-disabled', 'true');
+    rerender(fixture(false));
+    expect(screen.getByText('Tag').closest('a, button')).toHaveFocus();
+  });
+
+  it('keeps focus on Remove when a link with onClick becomes disabled and back', () => {
+    const fixture = (isDisabled: boolean) => (
+      <Token
+        label="Tag"
+        href="#destination"
+        onClick={() => {}}
+        onRemove={() => {}}
+        isDisabled={isDisabled}
+      />
+    );
+    const {rerender} = render(fixture(false));
+    screen.getByRole('button', {name: 'Remove Tag'}).focus();
+    rerender(fixture(true));
+    const remove = screen.getByRole('button', {name: 'Remove Tag'});
+    expect(remove).toHaveFocus();
+    expect(remove).toHaveAttribute('aria-disabled', 'true');
+    rerender(fixture(false));
+    expect(screen.getByRole('button', {name: 'Remove Tag'})).toHaveFocus();
+  });
+
+  it('leaves focus that moved elsewhere where it is', () => {
+    const fixture = (isDisabled: boolean) => (
+      <>
+        <Token label="Tag" href="#destination" isDisabled={isDisabled} />
+        <button type="button">Other</button>
+      </>
+    );
+    const {rerender} = render(fixture(false));
+    screen.getByRole('button', {name: 'Other'}).focus();
+    rerender(fixture(true));
+    expect(screen.getByRole('button', {name: 'Other'})).toHaveFocus();
   });
 });

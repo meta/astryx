@@ -18,7 +18,7 @@ const anatomy = [
     name: 'Icon-rendered start icon',
     required: false,
     description:
-      'Optional leading semantic icon or icon component rendered through Icon.',
+      'Optional leading icon, by built-in meaning or icon component, rendered through Icon.',
   },
   {
     name: 'Caller-rendered start content',
@@ -43,6 +43,12 @@ const anatomy = [
     required: false,
     description:
       'Shared clear action that removes the selected item when hasClear is enabled.',
+  },
+  {
+    name: 'Status icon',
+    required: false,
+    description:
+      'Error, warning, or success icon at the end of the input. With statusVariant tooltip it is a button that reveals the status message.',
   },
   {
     name: 'Popup surface',
@@ -125,7 +131,7 @@ export const docs = {
       name: 'searchSource',
       type: 'SearchSource<T>',
       description:
-        'Data source providing search and bootstrap methods. `search(query, context)` may call `context.update(items)` to show matches it already has before it returns; the value it returns is the final list, and every list after the first for a query keeps the shown rows first and adds new rows after them.',
+        'Data source providing search and bootstrap methods. `search(query, context)` may call `context.update(items)` to show matches it already has before it returns; the value it returns is the final list, and every list after the first for a query keeps the shown rows first and adds new rows after them. For a static array, use createStaticSource(items, {keywords?}) from @astryxdesign/core/Typeahead: it matches the label and keywords as a case-insensitive substring, and bootstrap returns all items.',
       required: true,
     },
     {
@@ -144,6 +150,7 @@ export const docs = {
       name: 'placeholder',
       type: 'string',
       description: 'Input placeholder text.',
+      default: "'Search…' (localized)",
     },
     {
       name: 'hasEntriesOnFocus',
@@ -154,7 +161,7 @@ export const docs = {
     {
       name: 'hasClear',
       type: 'boolean',
-      description: 'Show clear button to deselect the current value.',
+      description: 'Show clear button to deselect the current value. It also sets what Backspace or Delete does on the selected token: clear the value when true, start editing when false.',
       default: 'true',
     },
     {
@@ -267,6 +274,12 @@ export const docs = {
       description: 'Callback when the dropdown opens or closes.',
     },
     {
+      name: 'onKeyDown',
+      type: '(e: KeyboardEvent<HTMLElement>) => void',
+      description:
+        "Key handler. It receives keys from the input and from the field's other controls, such as the clear button and the selected-value token. On the input it runs after the built-in key handling, so it cannot cancel navigation or selection there. Keys on the clear button and the token reach it first, except Backspace and Delete on the token, which clear or start editing the value before it runs. preventDefault() on Enter on the clear button cancels the clear.",
+    },
+    {
       name: 'menu',
       type: 'BaseTypeaheadMenu',
       description:
@@ -287,7 +300,7 @@ export const docs = {
     {
       name: 'startIcon',
       type: 'ReactNode | IconType',
-      description: 'Icon displayed at the start of the input; pass a semantic icon name such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
+      description: 'Icon displayed at the start of the input; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
     },
     {
       name: 'containerXstyle',
@@ -343,6 +356,14 @@ export const docs = {
     anatomy,
     description:
       'A searchable input for selecting a single item from a large or dynamic dataset. Results appear as the user types, with support for async data sources, debounced search, and custom item rendering. Use it when the option list is too large for a Selector dropdown.',
+    accessibility: [
+      {
+        name: 'Keyboard',
+        category: 'Keyboard',
+        description:
+          'Backspace or Delete on the selected-value token clears it and announces the change when hasClear is true; otherwise it starts editing. A click or Enter on the token also starts editing: the input fills with the label, all selected. Escape while editing, with the list closed, restores the token and focuses it.',
+      },
+    ],
     bestPractices: [
       {
         guidance: true,
@@ -386,7 +407,7 @@ export const docs = {
       {
         guidance: false,
         description:
-          'Wrap a disabled Typeahead in Tooltip to explain why it is disabled; disabled triggers swallow the hover events the wrapper needs. Use the disabledMessage prop instead.',
+          'Wrap a disabled Typeahead in Tooltip to explain why it is disabled; a wrapper Tooltip does not describe the field. Use the disabledMessage prop instead, which attaches the reason to the input through aria-describedby.',
       },
     ],
   },
@@ -397,6 +418,14 @@ export const docsZh = {
   usage: {
     description:
       'A searchable input for selecting a single item from a large or dynamic dataset. Results appear as the user types, with support for async data sources, debounced search, and custom item rendering. Use it when the option list is too large for a Selector dropdown.',
+    accessibility: [
+      {
+        name: '键盘',
+        category: 'Keyboard',
+        description:
+          'hasClear 为 true 时，在已选值标记上按 Backspace 或 Delete 会清除该值并播报；否则会进入编辑。点击标记或在标记上按 Enter 也会进入编辑：输入框填入标签文本并全部选中。编辑时在列表关闭的情况下按 Escape 会恢复标记并使其获得焦点。',
+      },
+    ],
     bestPractices: [
       {
         guidance: true,
@@ -419,6 +448,11 @@ export const docsZh = {
           'For a remote source, show the matches the page already has at once: call `context.update(local)` in `search`, pass `debounceMs={0}`, delay the server request in the source, and return the server answer with the shown rows first.',
       },
       {
+        guidance: true,
+        description:
+          '当 Typeahead 需要单行的前缀或后缀附加内容时，放在 InputGroup 中使用。',
+      },
+      {
         guidance: false,
         description:
           'Use for short, static option lists; use Selector for better discoverability.',
@@ -435,7 +469,7 @@ export const docsZh = {
       {
         guidance: false,
         description:
-          'Wrap a disabled Typeahead in Tooltip to explain why it is disabled; disabled triggers swallow the hover events the wrapper needs. Use the disabledMessage prop instead.',
+          '用 Tooltip 包裹禁用的 Typeahead 来说明禁用原因；外层 Tooltip 不会为字段提供描述。请改用 disabledMessage 属性，它通过 aria-describedby 把原因关联到输入框。',
       },
     ],
   },
@@ -448,6 +482,14 @@ export const docsDense = {
   usage: {
     description:
       'A searchable input for selecting a single item from a large or dynamic dataset. Results appear as the user types, with support for async data sources, debounced search, and custom item rendering. Use it when the option list is too large for a Selector dropdown.',
+    accessibility: [
+      {
+        name: 'Keyboard',
+        category: 'Keyboard',
+        description:
+          'Backspace/Delete on the selected token: clears + announces w/ hasClear, else starts editing. Click/Enter on token edits (input filled w/ label, selected). Escape while editing w/ list closed restores + focuses the token.',
+      },
+    ],
     bestPractices: [
       {
         guidance: true,
@@ -491,7 +533,7 @@ export const docsDense = {
       {
         guidance: false,
         description:
-          'Wrap a disabled Typeahead in Tooltip to explain why it is disabled; disabled triggers swallow the hover events the wrapper needs. Use the disabledMessage prop instead.',
+          'Wrap a disabled Typeahead in Tooltip to explain why it is disabled; a wrapper Tooltip does not describe the field. Use the disabledMessage prop instead, which attaches the reason to the input through aria-describedby.',
       },
     ],
   },
