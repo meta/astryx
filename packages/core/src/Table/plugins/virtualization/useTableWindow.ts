@@ -474,17 +474,17 @@ export function useTableWindow<T>({
     isPositiveFinite(snapshot.viewportHeight) &&
     snapshot.viewportHeight + 1 >= snapshot.startOffset + plan.totalHeight;
   const [warnings] = useState(createDevWarnings);
-  // This is an Effect because it reads layout after the shared scroll
-  // geometry commits a new height: no event or ref callback sees that commit,
-  // and render must not read layout. It writes only to the development
-  // console.
-  // It reruns when the measured height changes, since a sized parent can lose
-  // its height while every row still shows.
+  // Effect: synchronizes the development console with the scroll area's
+  // committed layout. Not a callback, ref callback or CSS because the read
+  // must follow the shared scroll geometry's committed height, which no event
+  // or ref callback sees, and render must not read layout. It reruns when the
+  // measured height changes, since a sized parent can lose its height while
+  // every row still shows.
   useEffect(() => {
     // Development diagnostic: only a scroll area as tall as what its content
     // box holds means the parent gives no height. A sized parent at least a
     // pixel taller than its content, inside any horizontal scrollbar, leaves
-    // space below, and one that clips the Load more row scrolls.
+    // space below. A parent that clips the Load more row scrolls.
     const area = viewport.current;
     // The content box useScrollableArea renders inside the scroll area.
     const content = area?.firstElementChild as HTMLElement | null | undefined;
