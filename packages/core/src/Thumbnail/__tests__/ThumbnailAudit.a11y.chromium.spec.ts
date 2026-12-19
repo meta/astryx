@@ -539,8 +539,8 @@ for (const item of cases) {
     });
 
     // Open's ring is the container's outline, and Remove draws its own.
-    // The container also outlines Remove (the record's gap); the receipt
-    // records it.
+    // The container also outlines Remove today. The receipt records this
+    // ring, and the check does not fail on it.
     const focused = observed.thumbnails[0];
     if (item.drive === 'focus-open') {
       check(focused.container.outline, 'container shows no ring for Open');
