@@ -239,16 +239,15 @@ describe('ci.yml checkout steps', () => {
     }
   });
 
-  it('never give a second try the subfolder the first try left behind', () => {
+  it('never give a second try the folder the first try left behind', () => {
     // A timed-out first try can leave a half-written repository, or its git
     // still running; a second try in the same folder then fails on its index
-    // or its HEAD. A workspace retry (path .) is left as it is.
+    // or its HEAD. The workspace (path .) is a folder like any other.
     expect(twoTries.length).toBeGreaterThan(0);
     const wrong = twoTries
       .filter(({first, between, again}) => {
         const folder = first.with?.path ?? '.';
-        if ((again.with?.path ?? '.') !== folder || folder === '.')
-          return between.length !== 0;
+        if ((again.with?.path ?? '.') !== folder) return between.length !== 0;
         const [clear] = between;
         return !(
           between.length === 1 &&
@@ -270,6 +269,23 @@ describe('ci.yml checkout steps', () => {
       .map(file => [file, fs.statSync(path.join(dir, file)).size])
       .filter(([, size]) => size >= 500_000);
     expect(large).toEqual([]);
+  });
+
+  it('write one clear script in every workflow that clears a folder', () => {
+    const files = [
+      ...new Set(
+        twoTries
+          .filter(({between}) => between.some(step => step.name === CLEAR))
+          .map(({where}) => where.split(' ')[0]),
+      ),
+    ];
+    expect(files).toEqual(expect.arrayContaining(['ci.yml', 'deploy.yml']));
+    for (const file of files) {
+      const workflow = yaml.parse(
+        fs.readFileSync(path.join(root, '.github/workflows', file), 'utf8'),
+      );
+      expect(workflow.env?.CLEAR_FIRST_TRY, file).toBe(ci.env.CLEAR_FIRST_TRY);
+    }
   });
 
   /** The workflow's clear script, and the run line of each clear step. */
@@ -310,8 +326,9 @@ describe('ci.yml checkout steps', () => {
         const result = runClear(run, workspace, script);
         expect(result.status, result.stderr).toBe(0);
         expect(fs.readdirSync(target), folder).toEqual([]);
+        // The workspace itself stays, empty; a subfolder's siblings stay.
         expect(fs.readdirSync(workspace).sort(), folder).toEqual(
-          ['.other', folder].sort(),
+          folder === '.' ? [] : ['.other', folder].sort(),
         );
       } finally {
         fs.rmSync(workspace, {recursive: true, force: true});

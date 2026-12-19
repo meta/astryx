@@ -68,7 +68,10 @@ permissions: {}
 # first try failed, and the job stops with "checkout failed twice" when both
 # tries failed. A checkout in a job of eight minutes or less, and a
 # full-history checkout, keep one try: their jobs have no time for a second
-# (ci-checkout-timeout.test.mjs owns the bounds).
+# (ci-checkout-timeout.test.mjs owns the bounds). Before a second try, a step
+# clears the folder the first try left, the workspace included
+# (CLEAR_FIRST_TRY, below). No step after a workspace clear reads what an
+# earlier step put in the workspace (ci-workspace-clear.test.mjs).
 #
 # A step that repeats word for word is written once, with an anchor
 # (`- &name`), and every other copy is an alias of it (`- *name`). Edit the
@@ -958,6 +961,11 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - &clear-workspace-after-checkout-2
+        name: Clear the first try's folder
+        if: steps.checkout_2.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
+
       - name: Check out the repository (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -1104,6 +1112,11 @@ jobs:
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
+
+      - &clear-workspace-after-checkout
+        name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
 
       - &check-out-the-repository-second-try
         name: Check out the repository (second try)
@@ -1359,6 +1372,7 @@ jobs:
         with:
           fetch-depth: 2
 
+      - *clear-workspace-after-checkout-2
       - &check-out-the-change-for-the-tests-that--2
         name: Check out the change for the tests that read its records (second try)
         id: checkout_2_again
@@ -1410,6 +1424,11 @@ jobs:
         continue-on-error: true
         with:
           fetch-depth: 2
+
+      - &clear-workspace-after-checkout-3
+        name: Clear the first try's folder
+        if: steps.checkout_3.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
 
       - name: Check out the repository (second try)
         id: checkout_3_again
@@ -1542,6 +1561,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout-2
       - name: Check out the repository (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -1655,6 +1675,7 @@ jobs:
       # leg runs this project's readers; the lister needs only git and Node,
       # so a change no test here reads sets up nothing.
       - *check-out-the-change-for-the-tests-that-
+      - *clear-workspace-after-checkout-2
       - *check-out-the-change-for-the-tests-that--2
       - *stop-when-the-checkout-failed-twice-3
       - name: List the tests that read a changed record
@@ -1690,6 +1711,7 @@ jobs:
         with:
           fetch-depth: 2
 
+      - *clear-workspace-after-checkout-3
       - name: Check out the repository (second try)
         id: checkout_3_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
@@ -1814,6 +1836,7 @@ jobs:
         with:
           fetch-depth: 2
 
+      - *clear-workspace-after-checkout-2
       - name: Check out the repository (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -1984,6 +2007,7 @@ jobs:
         with:
           fetch-depth: 2
 
+      - *clear-workspace-after-checkout-2
       - name: Check out the repository (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -2034,6 +2058,7 @@ jobs:
         with:
           fetch-depth: 2
 
+      - *clear-workspace-after-checkout
       - name: Check out the repository (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -2094,6 +2119,7 @@ jobs:
       contents: read
     steps:
       - *check-out-the-repository
+      - *clear-workspace-after-checkout
       - *check-out-the-repository-second-try
       - *stop-when-the-checkout-failed-twice
       - uses: ./.github/actions/setup
@@ -2177,6 +2203,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout
       - name: Check out the repository (second try)
         id: checkout_again
         if: (needs.native-swift-runner.outputs.applies == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -2296,6 +2323,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout
       - name: Check out the repository (second try)
         id: checkout_again
         if: (needs.react-native-runner.outputs.js == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -2346,6 +2374,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout
       - name: Check out the repository (second try)
         id: checkout_again
         if: (needs.react-native-runner.outputs.ios == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -2395,6 +2424,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout
       - name: Check out the repository (second try)
         id: checkout_again
         if: (needs.react-native-runner.outputs.android == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -2450,6 +2480,7 @@ jobs:
       contents: read
     steps:
       - *check-out-the-repository
+      - *clear-workspace-after-checkout
       - *check-out-the-repository-second-try
       - *stop-when-the-checkout-failed-twice
       - uses: ./.github/actions/setup
@@ -2696,6 +2727,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout-3
       - name: Check out the repository (second try)
         id: checkout_3_again
         if: env.WITHHELD == '' && ((steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped')
@@ -2928,6 +2960,7 @@ jobs:
           # the analysis silently reported zero changed components.
           fetch-depth: 50
 
+      - *clear-workspace-after-checkout-2
       - name: Checkout (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -3546,6 +3579,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - *clear-workspace-after-checkout-2
       - name: Checkout (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -3719,6 +3753,7 @@ jobs:
         with:
           fetch-depth: 2
 
+      - *clear-workspace-after-checkout
       - name: Checkout (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -3791,6 +3826,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - *clear-workspace-after-checkout
       - &checkout-second-try
         name: Checkout (second try)
         id: checkout_again
@@ -3853,6 +3889,7 @@ jobs:
           fi
 
       - *checkout
+      - *clear-workspace-after-checkout
       - *checkout-second-try
       - *stop-when-the-checkout-failed-twice
       - name: Setup Node and pnpm
@@ -3920,6 +3957,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - *clear-workspace-after-checkout-2
       - &checkout-second-try-2
         name: Checkout (second try)
         id: checkout_2_again
@@ -4075,6 +4113,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - *clear-workspace-after-checkout-2
       - name: Checkout (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.has_components == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -4157,6 +4196,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - *clear-workspace-after-checkout
       - name: Checkout (second try)
         id: checkout_again
         if: (env.RUNS == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -4292,6 +4332,7 @@ jobs:
       contents: read
     steps:
       - *checkout
+      - *clear-workspace-after-checkout
       - *checkout-second-try
       - *stop-when-the-checkout-failed-twice
       - *setup-node-and-pnpm-2
@@ -4900,6 +4941,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - *clear-workspace-after-checkout-3
       - &checkout-second-try-3
         name: Checkout (second try)
         id: checkout_3_again
@@ -5217,6 +5259,7 @@ jobs:
       # The daily heavy-run cap counts this step (spec:AST-030 FR16).
       - *heavy-suite-runs
       - *checkout-3
+      - *clear-workspace-after-checkout-3
       - *checkout-second-try-3
       - *stop-when-the-checkout-failed-twice-7
       # The container runs as root over a workspace the runner owns, and git
@@ -5369,6 +5412,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - *clear-workspace-after-checkout
       - &checkout-second-try-4
         name: Checkout (second try)
         id: checkout_again
@@ -5450,6 +5494,7 @@ jobs:
       contents: read
     steps:
       - *checkout-4
+      - *clear-workspace-after-checkout
       - *checkout-second-try-4
       - *stop-when-the-checkout-failed-twice
       - &trust-the-checkout-in-the-container
@@ -5527,6 +5572,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
+      - *clear-workspace-after-checkout
       - name: Checkout (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -5665,6 +5711,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout-2
       - name: Check out the repository (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -5751,6 +5798,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout-2
       - &checkout-second-try-5
         name: Checkout (second try)
         id: checkout_2_again
@@ -5915,6 +5963,7 @@ jobs:
       - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-component-scope
       - *checkout-5
+      - *clear-workspace-after-checkout-2
       - *checkout-second-try-5
       - *stop-when-the-checkout-failed-twice-6
       # Stable visual scope: Core and the non-private shipped themes take
@@ -6409,6 +6458,7 @@ jobs:
       - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-component-scope
       - *checkout-2
+      - *clear-workspace-after-checkout-2
       - *checkout-second-try-2
       - *stop-when-the-checkout-failed-twice-6
       - name: Verify RTL checkout
@@ -6600,6 +6650,7 @@ jobs:
       - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-component-scope
       - *checkout-2
+      - *clear-workspace-after-checkout-2
       - *checkout-second-try-2
       - *stop-when-the-checkout-failed-twice-6
       - name: Setup Node and pnpm
@@ -6759,6 +6810,7 @@ jobs:
         with:
           persist-credentials: false
 
+      - *clear-workspace-after-checkout-2
       - name: Checkout (second try)
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -7072,6 +7124,7 @@ jobs:
         with:
           persist-credentials: false
 
+      - *clear-workspace-after-checkout-2
       - name: Check out the selection scripts (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -7180,6 +7233,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
+      - *clear-workspace-after-checkout-3
       - name: Check out the head that built the Storybook (second try)
         id: checkout_3_again
         if: (steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
@@ -7429,6 +7483,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
+      - *clear-workspace-after-checkout-2
       - name: Check out the head that built the Storybook (second try)
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -7748,6 +7803,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
+      - *clear-workspace-after-checkout-2
       - name: Check out the head that built the Storybook (second try)
         id: checkout_2_again
         if: (steps.leg.outputs.runs == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
