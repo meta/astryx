@@ -108,7 +108,15 @@ describe('main validation checkouts', () => {
           ? {...first.step.with, path: '.ci-admission-retry'}
           : first.step.with,
       );
-      expect(again.index, id).toBe(first.index + 1);
+      // A retry into the first try's folder comes right after the step that
+      // clears it.
+      const sameFolder =
+        (again.step.with?.path ?? '.') === (first.step.with?.path ?? '.');
+      expect(again.index, id).toBe(first.index + (sameFolder ? 2 : 1));
+      if (sameFolder)
+        expect(job.steps[first.index + 1].name, id).toBe(
+          "Clear the first try's folder",
+        );
       expect(String(again.step.if), id).toContain(
         "steps.checkout.outcome != 'success'",
       );

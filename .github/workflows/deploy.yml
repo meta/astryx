@@ -192,6 +192,13 @@ jobs:
         with:
           ref: ${{ needs.main-commit.outputs.sha }}
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the commit under test (second try)
         id: checkout-again
         if: steps.checkout.outcome != 'success'
@@ -254,6 +261,13 @@ jobs:
         with:
           ref: ${{ needs.main-commit.outputs.sha }}
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the commit under test (second try)
         id: checkout-again
         if: steps.checkout.outcome != 'success'
@@ -308,6 +322,13 @@ jobs:
         with:
           ref: ${{ needs.main-commit.outputs.sha }}
           fetch-depth: 2
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the commit under test (second try)
         id: checkout-again
@@ -378,6 +399,13 @@ jobs:
         continue-on-error: true
         with:
           ref: ${{ needs.main-commit.outputs.sha }}
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the commit under test (second try)
         id: checkout-again

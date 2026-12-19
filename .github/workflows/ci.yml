@@ -1020,6 +1020,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -1058,6 +1065,13 @@ jobs:
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
+
+      - name: Clear the first try's folder
+        if: (steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_2_again
@@ -1205,6 +1219,13 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the repository (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -1296,6 +1317,13 @@ jobs:
           sparse-checkout: .github/actions/superseded-runs
           path: .superseded-runs
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped')
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .superseded-runs
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the superseded-runs action (second try)
         id: checkout_again
@@ -1439,6 +1467,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -1482,6 +1517,13 @@ jobs:
         continue-on-error: true
         with:
           fetch-depth: 2
+
+      - name: Clear the first try's folder
+        if: (matrix.shard == 1 && steps.scope.outputs.spec_only == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the change for the tests that read its records (second try)
         id: checkout_2_again
@@ -1532,6 +1574,13 @@ jobs:
         continue-on-error: true
         with:
           fetch-depth: 2
+
+      - name: Clear the first try's folder
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_3_again
@@ -1661,6 +1710,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -1688,6 +1744,13 @@ jobs:
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
+
+      - name: Clear the first try's folder
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_2_again
@@ -1785,6 +1848,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -1834,6 +1904,13 @@ jobs:
         with:
           fetch-depth: 2
 
+      - name: Clear the first try's folder
+        if: (matrix.shard == 1 && steps.scope.outputs.spec_only == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the change for the tests that read its records (second try)
         id: checkout_2_again
         if: (matrix.shard == 1 && steps.scope.outputs.spec_only == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -1881,6 +1958,13 @@ jobs:
         continue-on-error: true
         with:
           fetch-depth: 2
+
+      - name: Clear the first try's folder
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_3_again
@@ -2004,6 +2088,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -2033,6 +2124,13 @@ jobs:
         continue-on-error: true
         with:
           fetch-depth: 2
+
+      - name: Clear the first try's folder
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_2_again
@@ -2180,6 +2278,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -2209,6 +2314,13 @@ jobs:
         continue-on-error: true
         with:
           fetch-depth: 2
+
+      - name: Clear the first try's folder
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_2_again
@@ -2264,6 +2376,13 @@ jobs:
         continue-on-error: true
         with:
           fetch-depth: 2
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_again
@@ -2334,6 +2453,13 @@ jobs:
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_again
@@ -2426,6 +2552,13 @@ jobs:
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
+
+      - name: Clear the first try's folder
+        if: (needs.native-swift-runner.outputs.applies == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_again
@@ -2557,6 +2690,13 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - name: Clear the first try's folder
+        if: (needs.react-native-runner.outputs.js == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the repository (second try)
         id: checkout_again
         if: (needs.react-native-runner.outputs.js == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -2617,6 +2757,13 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - name: Clear the first try's folder
+        if: (needs.react-native-runner.outputs.ios == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the repository (second try)
         id: checkout_again
         if: (needs.react-native-runner.outputs.ios == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -2675,6 +2822,13 @@ jobs:
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
+
+      - name: Clear the first try's folder
+        if: (needs.react-native-runner.outputs.android == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_again
@@ -2735,6 +2889,13 @@ jobs:
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_again
@@ -2937,6 +3098,13 @@ jobs:
           path: .superseded-runs
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped')
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .superseded-runs
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the superseded-runs action (second try)
         id: checkout_again
         if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped')
@@ -3005,6 +3173,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: env.WITHHELD == '' && (steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped')
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_2_again
         if: env.WITHHELD == '' && (steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped')
@@ -3051,6 +3226,13 @@ jobs:
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
+
+      - name: Clear the first try's folder
+        if: env.WITHHELD == '' && ((steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped')
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_3_again
@@ -3259,6 +3441,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -3307,6 +3496,13 @@ jobs:
           # can find a merge base — depth 1 breaks it ("no merge base") and
           # the analysis silently reported zero changed components.
           fetch-depth: 50
+
+      - name: Clear the first try's folder
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -3922,6 +4118,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -3960,6 +4163,13 @@ jobs:
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Clear the first try's folder
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -4090,6 +4300,13 @@ jobs:
           path: .superseded-runs
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped')
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .superseded-runs
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the superseded-runs action (second try)
         id: checkout_again
         if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped')
@@ -4182,6 +4399,13 @@ jobs:
         with:
           fetch-depth: 2
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Checkout (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -4258,6 +4482,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Checkout (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -4327,6 +4558,13 @@ jobs:
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_again
@@ -4403,6 +4641,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -4433,6 +4678,13 @@ jobs:
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -4580,6 +4832,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -4611,6 +4870,13 @@ jobs:
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Clear the first try's folder
+        if: (steps.scope.outputs.has_components == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -4709,6 +4975,13 @@ jobs:
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Clear the first try's folder
+        if: (env.RUNS == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_again
@@ -4851,6 +5124,13 @@ jobs:
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_again
@@ -5310,6 +5590,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -5438,6 +5725,13 @@ jobs:
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Clear the first try's folder
+        if: (steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_3_again
@@ -5662,6 +5956,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -5812,6 +6113,13 @@ jobs:
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Clear the first try's folder
+        if: (steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_3_again
@@ -6000,6 +6308,13 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Checkout (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -6102,6 +6417,13 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Checkout (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -6200,6 +6522,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_again
@@ -6323,6 +6652,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -6375,6 +6711,13 @@ jobs:
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
+
+      - name: Clear the first try's folder
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_2_again
@@ -6461,6 +6804,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -6489,6 +6839,13 @@ jobs:
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
+
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -6541,6 +6898,13 @@ jobs:
           path: .head-visual-baseline
           sparse-checkout: .github/visual-baseline
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: (steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .head-visual-baseline
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the head's visual baseline (second try)
         id: checkout_3_again
@@ -6656,6 +7020,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -6684,6 +7055,13 @@ jobs:
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
+
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -6736,6 +7114,13 @@ jobs:
           path: .head-visual-baseline
           sparse-checkout: .github/visual-baseline
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: (github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .head-visual-baseline
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the head's visual baseline (second try)
         id: checkout_3_again
@@ -7211,6 +7596,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -7241,6 +7633,13 @@ jobs:
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -7449,6 +7848,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -7479,6 +7885,13 @@ jobs:
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -7660,6 +8073,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -7693,6 +8113,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Checkout (second try)
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -7724,6 +8151,13 @@ jobs:
             .github/visual-baseline/manifest.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .head-baseline
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the head's accessibility baseline (second try)
         id: checkout_3_again
@@ -7953,6 +8387,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -8010,6 +8451,13 @@ jobs:
         continue-on-error: true
         with:
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the selection scripts (second try)
         id: checkout_2_again
@@ -8118,6 +8566,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: (steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the head that built the Storybook (second try)
         id: checkout_3_again
@@ -8327,6 +8782,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the workflow's scripts (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -8371,6 +8833,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the head that built the Storybook (second try)
         id: checkout_2_again
@@ -8677,6 +9146,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
+      - name: Clear the first try's folder
+        if: (steps.leg.outputs.runs == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .test-scope
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
       - name: Check out the scope action (second try)
         id: checkout_again
         if: (steps.leg.outputs.runs == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -8712,6 +9188,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: (steps.leg.outputs.runs == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          CHECKOUT_PATH: .
+        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the head that built the Storybook (second try)
         id: checkout_2_again

@@ -69,6 +69,36 @@ const unwrap = (/** @type {unknown} */ condition) =>
 const retried = (/** @type {string} */ job) =>
   !UNBOUNDED.has(job) && BOUND[job] === undefined && !shortJob(job);
 
+const CLEAR = "Clear the first try's folder";
+
+/** Every two-try checkout in every workflow: its first try, the steps between, and its retry. */
+const twoTries = fs
+  .readdirSync(path.join(root, '.github/workflows'))
+  .filter(file => /\.ya?ml$/.test(file))
+  .flatMap(file => {
+    const workflow = yaml.parse(
+      fs.readFileSync(path.join(root, '.github/workflows', file), 'utf8'),
+    );
+    return Object.entries(workflow.jobs ?? {}).flatMap(([job, spec]) => {
+      const steps = /** @type {any[]} */ (spec.steps ?? []);
+      return steps.flatMap((again, i) => {
+        if (!String(again.uses ?? '').startsWith('actions/checkout@'))
+          return [];
+        const match = /^(.+)[_-]again$/.exec(String(again.id ?? ''));
+        if (!match) return [];
+        const first = steps.findIndex(step => step.id === match[1]);
+        return [
+          {
+            where: `${file} ${job} ${again.id}`,
+            first: steps[first],
+            between: steps.slice(first + 1, i),
+            again,
+          },
+        ];
+      });
+    });
+  });
+
 describe('ci.yml checkout steps', () => {
   it('exist', () => {
     expect(checkouts.length).toBeGreaterThan(0);
@@ -109,11 +139,16 @@ describe('ci.yml checkout steps', () => {
         if (!String(step.uses ?? '').startsWith('actions/checkout@')) return;
         if (String(step.id ?? '').endsWith('_again')) return;
         const where = `${job} step ${i + 1}`;
-        const again = steps[i + 1];
-        const stop = steps[i + 2];
+        const clear = steps[i + 1]?.name === CLEAR ? steps[i + 1] : undefined;
+        const again = steps[i + (clear ? 2 : 1)];
+        const stop = steps[i + (clear ? 3 : 2)];
         const id = step.id;
         const ok =
           typeof id === 'string' &&
+          // A retry into the same folder starts from a cleared folder.
+          (clear !== undefined) ===
+            ((again?.with?.path ?? '.') === (step.with?.path ?? '.')) &&
+          (!clear || clear.if === again.if) &&
           step['continue-on-error'] === true &&
           again?.id === `${id}_again` &&
           again.uses === step.uses &&
@@ -199,6 +234,62 @@ describe('ci.yml checkout steps', () => {
         } finally {
           fs.rmSync(cwd, {recursive: true, force: true});
         }
+      }
+    }
+  });
+
+  it('never give a second try the folder the first try left behind', () => {
+    // A timed-out first try can leave a half-written repository; a second
+    // try in the same folder then fails on its index or its HEAD.
+    expect(twoTries.length).toBeGreaterThan(0);
+    const wrong = twoTries
+      .filter(({first, between, again}) => {
+        const folder = first.with?.path ?? '.';
+        if ((again.with?.path ?? '.') !== folder) return between.length !== 0;
+        const [clear] = between;
+        return !(
+          between.length === 1 &&
+          clear.name === CLEAR &&
+          clear.if === again.if &&
+          clear['continue-on-error'] === true &&
+          clear.env?.CHECKOUT_PATH === folder
+        );
+      })
+      .map(({where}) => where);
+    expect(wrong).toEqual([]);
+  });
+
+  it('clear only the first try’s folder, its hidden files included', () => {
+    const runs = new Set(
+      twoTries.flatMap(({between}) =>
+        between.filter(step => step.name === CLEAR).map(step => step.run),
+      ),
+    );
+    expect(runs.size).toBe(1);
+    const [run] = runs;
+    for (const folder of ['.test-scope', '.']) {
+      const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'clear-try-'));
+      try {
+        const target = path.join(workspace, folder);
+        fs.mkdirSync(path.join(target, '.git'), {recursive: true});
+        fs.writeFileSync(path.join(target, '.git/index.lock'), '');
+        fs.writeFileSync(path.join(target, 'file'), '');
+        if (folder !== '.') fs.mkdirSync(path.join(workspace, '.other'));
+        const result = spawnSync('bash', ['-ec', run], {
+          cwd: os.tmpdir(),
+          env: {
+            ...process.env,
+            GITHUB_WORKSPACE: workspace,
+            CHECKOUT_PATH: folder,
+          },
+          encoding: 'utf8',
+        });
+        expect(result.status, result.stderr).toBe(0);
+        expect(fs.readdirSync(target), folder).toEqual([]);
+        if (folder !== '.')
+          expect(fs.readdirSync(workspace), folder).toEqual(['.other', folder]);
+      } finally {
+        fs.rmSync(workspace, {recursive: true, force: true});
       }
     }
   });
