@@ -148,9 +148,9 @@ function ScheduleMonthlyView({
     layout.overflow.map(day => [day.dayIndex, day.count]),
   );
   const eventsByDay = getMonthEventsByDay(events, days, timezoneID);
-  // Every chip that covers each day, in level order: a chip renders in the
-  // cell where it starts, and with renderPopover each later day it covers
-  // names it as static text.
+  // Every chip that covers each day, in level order. A chip renders in the
+  // cell where it starts. With renderPopover, each later day it covers names
+  // it as static text.
   const chipsByDay = new Map<number, MonthChipPlacement[]>();
   for (const chip of layout.chips) {
     for (let column = chip.columnStart; column <= chip.columnEnd; column += 1) {
@@ -261,11 +261,11 @@ function ScheduleMonthlyView({
       title={<ScheduleRangeMonthTitle start={monthStart} end={monthEnd} />}
       titleLabel={monthTitle}
       isLoading={isLoading}>
-      {/* A table, not an interactive grid: weekday
-          column headers, week row headers, cells named by their full date,
-          and no arrow-key promise, so a busy day's "+N more" is an ordinary
-          Tab stop. The table scrolls horizontally at narrow viewports and a
-          month without a busy day has no focusable descendants, so it is
+      {/* A table, not an interactive grid. It has weekday column headers,
+          week row headers and cells named by their full date. It makes no
+          arrow-key promise, so a busy day's "+N more" is an ordinary Tab
+          stop. The table scrolls horizontally at narrow viewports. A month
+          without a busy day has no focusable descendants, so the table is
           focusable itself for keyboard scrolling (axe:
           scrollable-region-focusable). */}
       <div

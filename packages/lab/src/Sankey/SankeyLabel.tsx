@@ -43,7 +43,6 @@ function onSurfaceColor(
 ): string {
   if (cssOverride) {
     // Quick heuristic: if the override looks dark, use on-dark
-    // Check for common dark patterns (hex starting 0-3, rgb(0-80,...), black, etc.)
     const c = cssOverride.toLowerCase().trim();
     const isDark =
       c === 'black' ||

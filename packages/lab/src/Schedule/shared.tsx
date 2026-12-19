@@ -924,10 +924,10 @@ export const styles = stylex.create({
     gap: spacingVars['--spacing-0-5'],
     minWidth: 0,
   },
-  // A chip lives in the cell of its first day in the week and paints across
-  // its days from there, on its level: it starts a chip inset into that cell
-  // and ends a chip inset plus one border short of its last day's edge, so
-  // it clears each day's end border the way the cells do. It rises above the
+  // A chip lives in the cell of its first day in the week. It paints across
+  // its days from there, on its level. It starts a chip inset into that cell.
+  // It ends a chip inset plus one border short of its last day's edge. So it
+  // clears each day's end border, as the cells do. It rises above the
   // cells it crosses inside the isolated surface.
   monthChip: (span: number, level: number) => ({
     position: 'absolute',
@@ -1050,9 +1050,9 @@ export const styles = stylex.create({
     opacity: 0.8,
   },
   // A chip that leads with its title is one line tall. Its title and time
-  // wrap as a flex row, so the time drops to a second, clipped line whenever
-  // the whole title and the time do not fit side by side: layout, not
-  // script, decides whether the time shows.
+  // wrap as a flex row. When the whole title and the time do not fit side by
+  // side, the time drops to a second, clipped line. Layout, not script,
+  // decides whether the time shows.
   titleFirstLine: {
     display: 'flex',
     flexWrap: 'wrap',
