@@ -590,8 +590,9 @@ function readControlClock(control: readonly TrackedFrame[]): {
  * their neighbours date them (`placeAfterCaptureGaps`). Each takes the one
  * cycle that puts it between the time before it and the first frame after
  * the burst, which can be its stamp's own cycle. It gets no time when more
- * than one cycle does, and a burst with no dated frame before it or after it
- * keeps its stamps' cycles. A frame stamped 400 ms
+ * than one cycle does. With no dated frame before the burst, `notBefore`
+ * stands in for the time before it; a burst with no time before it, or with
+ * no dated frame after it, keeps its stamps' cycles. A frame stamped 400 ms
  * late or more outside such a burst still reads whole cycles late. Each control
  * counts from its start (`controlStarts`), or else from the origin that most
  * of its frames' stamps agree with (`controlClock`). A frame with no reading
@@ -628,6 +629,12 @@ export interface ControlTimesOptions {
    * screencast.
    */
   readonly vernierAhead?: readonly TrackedFrame[];
+  /**
+   * No frame of `control` was drawn before this time, epoch ms. A burst
+   * after a capture gap with no dated frame before it, the cast's first
+   * frames included, is placed after this time.
+   */
+  readonly notBefore?: number;
 }
 
 /** Each frame's control position, by its stamp. */
@@ -683,18 +690,24 @@ function phaseOnLeg(
  * delivers frames in the order they were drawn, so each such frame's time lies
  * between the time before it and the time of the first frame after the burst.
  * The one cycle that puts it there dates it, and it can be the stamp's own
- * cycle. When more than one cycle does, the frame gets no time. A burst with
- * no dated frame before it or after it keeps its stamps' cycles.
+ * cycle. When more than one cycle does, the frame gets no time. With no
+ * dated frame before it, `notBefore` stands in for the time before it, and
+ * the cast's first frames are a burst when they come half a cycle or more
+ * after `notBefore`. A burst with no time before it or no dated frame after it
+ * keeps its stamps' cycles.
  */
 function placeAfterCaptureGaps(
   times: Map<number, number>,
   stamps: readonly number[],
+  notBefore: number | undefined,
 ): void {
   const cycle = 2 * CONTROL_LEG_MS;
   const order = [...new Set(stamps)].sort((a, b) => a - b);
-  let i = 1;
+  const opensOnBurst =
+    notBefore != null && order.length > 0 && order[0] - notBefore >= cycle / 2;
+  let i = opensOnBurst ? 0 : 1;
   while (i < order.length) {
-    if (order[i] - order[i - 1] < cycle / 2) {
+    if (i > 0 && order[i] - order[i - 1] < cycle / 2) {
       i += 1;
       continue;
     }
@@ -710,6 +723,7 @@ function placeAfterCaptureGaps(
     for (let j = i - 1; j >= 0 && before == null; j--) {
       before = times.get(order[j]);
     }
+    before ??= notBefore;
     if (after != null && before != null) {
       const next = times.get(after) as number;
       for (let j = i; j < end; j++) {
@@ -736,7 +750,7 @@ function placeAfterCaptureGaps(
 /** `pageTimesOnControls`, with `fine`: the stamps each vernier dated. */
 function controlTimes(
   control: readonly TrackedFrame[],
-  {ahead, controlStarts, vernier, vernierAhead}: ControlTimesOptions,
+  {ahead, controlStarts, vernier, vernierAhead, notBefore}: ControlTimesOptions,
 ): {times: Map<number, number>; fine: Map<number, VernierDating>} {
   const cycle = 2 * CONTROL_LEG_MS;
   const firstClock = readControlClock(control);
@@ -783,6 +797,7 @@ function controlTimes(
   placeAfterCaptureGaps(
     times,
     [...control, ...(ahead ?? [])].map(frame => frame.t),
+    notBefore,
   );
   const fine = new Map<number, VernierDating>();
   const vernierStart = controlStarts?.[0] ?? firstClock.origin;

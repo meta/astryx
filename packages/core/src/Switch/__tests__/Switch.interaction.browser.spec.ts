@@ -2561,24 +2561,25 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
 
   /**
    * The curve count box: a fixed box at the viewport's foot whose x shows how
-   * many thumb curves the page has made. The page moves it in the same task
-   * that makes a curve, so the commit that carries a curve also carries its
-   * count, and a presented frame shows the count of the curves it can show.
+   * many animations the page has made on the thumb, of any property. The page
+   * moves it in the same task that makes one, so the commit that carries an
+   * animation also carries its count, and a presented frame shows the count
+   * of the animations it can show.
    * It is its own compositor layer outside the switch, and it moves by
    * `transform`, so it adds no layout or paint to the switch.
    */
   const CURVE_COUNT = {
     rgb: [255, 128, 0] as [number, number, number],
     side: 12,
-    step: 16,
+    step: 8,
     bottom: 4,
-    max: 20,
+    max: 48,
   };
 
   /**
    * A translate curve of the thumb, page ms. `made` is when it was made, and
-   * `count` how many thumb curves the page had made by then, this one
-   * included. `start` is when the browser started it, and `end` when it
+   * `count` how many animations the page had made on the thumb by then, of
+   * any property, this one included. `start` is when the browser started it, and `end` when it
    * stopped. `frames` are its keyframes, `[ms, x px from the rest of the side
    * the switch was on]`.
    */
@@ -2590,13 +2591,18 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     frames: [number, number][];
   }
 
-  /** The thumb's curves, and when the page saw the second lift, page ms. */
+  /**
+   * The thumb's curves, when the page made each of its animations (the
+   * animation counted `n` at `made[n - 1]`), and when the page saw the second
+   * lift, page ms.
+   */
   interface ThumbRecord {
     armed: boolean;
     lift: number | null;
     curves: ThumbCurve[];
     /** When each frame callback of the page ran from the lift on. */
     ticks: number[];
+    made: number[];
   }
 
   /** A critically damped spring fitted to a curve's keyframes, x in px. */
@@ -2708,6 +2714,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     page: Page,
     castFrames: Parameters<typeof trackMarker>[1],
     starts: [number, number],
+    notBefore?: number,
   ): Promise<ClockedFrame[]> {
     const height = await page.evaluate(() => window.innerHeight);
     const countTop = height - CURVE_COUNT.bottom - CURVE_COUNT.side;
@@ -2749,6 +2756,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     const pageTime = pageTimesOnControls(control, {
       ahead,
       controlStarts: starts,
+      notBefore,
     });
     const shown = tracked.filter(
       (f): f is typeof f & {box: NonNullable<typeof f.box>} =>
@@ -2877,6 +2885,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         lift: null,
         curves: [],
         ticks: [],
+        made: [],
       };
       w.__thumb = record;
       const tick = () => {
@@ -2895,8 +2904,20 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       addEventListener('touchend', onLift, {capture: true, passive: true});
       Element.prototype.animate = function (keyframes, options) {
         const animation = animate.call(this, keyframes, options);
+        if (!this.classList.contains('astryx-switch-thumb')) {
+          return animation;
+        }
+        curvesMade += 1;
+        if (curvesMade > count.max) {
+          throw new Error(
+            `the curve count box shows at most ${count.max} animations`,
+          );
+        }
+        // The same task makes the animation and moves the box, and no commit
+        // splits a task, so each frame shows both or neither.
+        countBox.style.transform = `translateX(${curvesMade * count.step}px)`;
+        record.made.push(now());
         if (
-          !this.classList.contains('astryx-switch-thumb') ||
           !Array.isArray(keyframes) ||
           !keyframes.some(k => 'translate' in k)
         ) {
@@ -2904,15 +2925,6 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         }
         const effect = animation.effect as KeyframeEffect;
         const duration = Number(effect.getTiming().duration);
-        curvesMade += 1;
-        if (curvesMade > count.max) {
-          throw new Error(
-            `the curve count box shows at most ${count.max} curves`,
-          );
-        }
-        // The same task makes the curve and moves the box, and no commit
-        // splits a task, so each frame shows both or neither.
-        countBox.style.transform = `translateX(${curvesMade * count.step}px)`;
         const curve: ThumbCurve = {
           made: now(),
           count: curvesMade,
@@ -3124,11 +3136,14 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     // The frames after the thaw, on the real clock: the controls stood still
     // with the scene, so their origins move by the frozen span. A frame
     // presented before the thaw frame shows the scene before the thaw, even
-    // when a stall presents it late, so it is left out.
+    // when a stall presents it late, so it is left out. No frame left was
+    // drawn before the thaw frame, so a burst that opens the cast after a
+    // capture gap is dated after it.
     const samples = await thumbOnControlClock(
       page,
       castFrames.filter(frame => frame.t >= resumeAt),
       [controls[0] + frozenMs, controls[1] + frozenMs],
+      resumeAt,
     );
     // The frames from the travel's start to its return's end, or the run
     // fails as starved.
@@ -3154,6 +3169,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     // on side's rest at `at`, page ms. Before its start it shows its first
     // keyframe.
     interface ShownCurve {
+      made: number;
       start: number;
       count: number;
       end: number | null;
@@ -3166,6 +3182,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     ): ShownCurve => {
       const frames = curve.frames.map(([ms, x]) => [ms, x + shift]);
       return {
+        made: curve.made,
         start: startsAt,
         count: curve.count,
         end: curve.end,
@@ -3181,12 +3198,23 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       travelCurve.start,
     );
     expect(travelFit.residual, 'the travel plays TRAVEL').toBeLessThan(0.5);
-    // The curves the browser started after the lift, in the order they were
-    // made. A curve read from the other side's rest takes the reading that
-    // meets the curve before it.
-    const sequence: ShownCurve[] = [
-      asShown(travelCurve, travelCurve.start, travelShift),
-    ];
+    // The travel, and each rebuild of it before the lift: a late commit
+    // restarts the travel's spring at its frame on a new curve. Then the
+    // curves the browser started after the lift, in the order they were made.
+    // A curve read from the other side's rest takes the reading that meets
+    // the curve before it.
+    const sequence: ShownCurve[] = thumbRecord.curves
+      .filter(curve => curve.made < liftMark && curve.start != null)
+      .map(curve =>
+        asShown(
+          curve,
+          curve.start as number,
+          Math.abs(curve.frames[curve.frames.length - 1][1] - TRAVEL_PX) < 0.5
+            ? -TRAVEL_PX
+            : 0,
+        ),
+      );
+    const travelCount = sequence.length;
     const turns: {curve: ThumbCurve; shift: number}[] = [];
     for (const curve of after) {
       if (curve.start == null) {
@@ -3217,9 +3245,23 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     // carries it lands: the frame's curve count reaches the curve's count.
     // That frame can begin before the curve's start, and then shows the
     // curve at its first keyframe.
+    //
+    // A frame can also hold the thumb still. From the commit that changes an
+    // element's compositor animations until that commit activates, Chromium
+    // shows the element at its last presented value, while the other layers
+    // move on. A page that adds an animation to a moving box, with a heavy
+    // raster in the same commit, shows the box still for the whole raster,
+    // whether or not it cancels the old animation; with no change to the
+    // box's animations it moves on. So a frame whose count is c, presented
+    // after the page made animation c+1, can show the curve it last showed
+    // at a value that curve showed between that frame and animation c+1.
+    // The first frame that carries the new count shows a curve that starts
+    // from the held value.
     const lastEnd = sequence[sequence.length - 1].end;
     const showsAt: number[] = [];
     let index = 0;
+    let movingAt = -Infinity;
+    let stillThumb: {value: number; count: number; index: number} | null = null;
     for (const [t, x, , curveCount] of samples) {
       const at = t - origin;
       if (curveCount == null) {
@@ -3239,18 +3281,87 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
               : sequence[i].count <= curveCount)),
       );
       const match = candidates.find(i => Math.abs(valueOf(i) - onX) <= 1);
+      const nextMade = thumbRecord.made[curveCount];
+      if (
+        match == null &&
+        nextMade != null &&
+        nextMade <= at &&
+        index < sequence.length &&
+        (stillThumb == null || stillThumb.count === curveCount)
+      ) {
+        // The commit can come after frames that still move, so the held
+        // value lies between the last moving frame and animation c+1, in
+        // either order.
+        const shown = sequence[index];
+        const from = Math.max(Math.min(movingAt, nextMade), shown.start);
+        const to = Math.max(movingAt, nextMade);
+        let nearest = Math.abs(shown.x(to) - onX);
+        for (let ms = from; ms < to; ms += 0.5) {
+          nearest = Math.min(nearest, Math.abs(shown.x(ms) - onX));
+        }
+        // Chromium shows a held element at one value, so a thumb that moves
+        // during a hold fails.
+        if (stillThumb != null && Math.abs(onX - stillThumb.value) > 1) {
+          throw new UnprescribedFrameError(
+            `the frame at ${at.toFixed(1)} ms shows ${onX} px during a hold at ${stillThumb.value} px`,
+          );
+        }
+        if (nearest <= 1) {
+          if (stillThumb == null) {
+            stillThumb = {value: onX, count: curveCount, index};
+            test.info().annotations.push({
+              type: 'thumb held for a commit',
+              description: `from the frame at ${at.toFixed(1)} ms, the thumb holds at ${onX} px with count ${curveCount} while the page has made animation ${curveCount + 1}`,
+            });
+          }
+          showsAt.push(index);
+          continue;
+        }
+      }
       if (match == null) {
         throw new UnprescribedFrameError(
           `the frame at ${at.toFixed(1)} ms shows ${onX} px, which no curve the page made shows then: ${candidates.map(i => valueOf(i).toFixed(2)).join(', ')} px`,
         );
       }
+      if (stillThumb != null) {
+        // The commit that ends the hold carries a curve that starts from the
+        // held value. Else the thumb jumps when the hold ends.
+        const still = stillThumb;
+        const resumed = sequence.find(
+          (curve, i) =>
+            i > still.index &&
+            curve.count > still.count &&
+            curve.count <= curveCount,
+        );
+        if (resumed == null) {
+          throw new UnprescribedFrameError(
+            `the frame at ${at.toFixed(1)} ms ends a hold at ${still.value} px with no new curve`,
+          );
+        }
+        expect(
+          Math.abs(resumed.x(resumed.start) - still.value),
+          'the curve after a hold starts from the held value',
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(onX - still.value),
+          `the frame at ${at.toFixed(1)} ms, the first after a hold at ${still.value} px, shows the new curve starting from the held value`,
+        ).toBeLessThanOrEqual(1);
+        stillThumb = null;
+      }
       index = match;
+      movingAt = at;
       showsAt.push(match);
     }
+    // A hold still open when the cast ends never met its new curve, so the
+    // run cannot show that the turn continued from the held value.
+    expect(
+      stillThumb,
+      'a hold ends with its new curve before the cast ends (a cast that ends mid-hold is inconclusive)',
+    ).toBeNull();
     // Each turn back that the frames show starts within 1 px of the newest
     // curve the browser started before it. It plays TRACKING or TRAVEL, to
     // the off side.
-    for (let i = 1; i < sequence.length; i++) {
+    for (let i = travelCount; i < sequence.length; i++) {
       if (!showsAt.includes(i)) {
         continue;
       }
@@ -3261,7 +3372,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         ),
         'a turn back starts where the screen stood',
       ).toBeLessThanOrEqual(1);
-      const {curve, shift} = turns[i - 1];
+      const {curve, shift} = turns[i - travelCount];
       const frames = curve.frames
         .filter(([ms]) => ms < 2000)
         .map(([ms, x]) => [ms, x + shift]);
@@ -3288,7 +3399,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       // It turned back from rest at the on end. The curve says so: a stall
       // can keep the frames at the end off the screen.
       expect(
-        Math.abs(sequence[1].x(sequence[1].start)),
+        Math.abs(sequence[travelCount].x(sequence[travelCount].start)),
         'the turn back starts at the on end',
       ).toBeLessThanOrEqual(1);
     } else {
@@ -3330,7 +3441,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       // screen is the frame that commits it: a compositor stall can show
       // the travel farther on first, and the turn then starts from there.
       expect(
-        showsAt.some(index => index >= 1),
+        showsAt.some(index => index >= travelCount),
         'a frame shows a curve made after the lift',
       ).toBe(true);
     }
