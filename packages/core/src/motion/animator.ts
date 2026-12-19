@@ -633,6 +633,18 @@ interface StartGroup {
    */
   framed?: boolean;
   /**
+   * Made in an animation-frame callback of an animator's own (a presented
+   * call's second frame): the browser commits its animations in that frame,
+   * so the frame after it is not the one that starts them.
+   */
+  madeInFrame?: boolean;
+  /**
+   * The time of the first frame after the call, when that frame commits it
+   * on time: the call's clock. The browser's start, once told, keeps this
+   * clock unless the browser started the call late (syncGroup).
+   */
+  clock?: number;
+  /**
    * Its call asked for `start: 'next-frame'`: the call ran in an input
    * event's own task. Its task mark carries that to the calls it holds.
    */
@@ -641,10 +653,10 @@ interface StartGroup {
   task?: TaskMark;
   /**
    * Per channel, when its animation's first frame ran without a known start.
-   * The browser had not told the start yet. The compositor starts the
-   * animation within about a frame of this time, or later when a slow raster
-   * holds the frame back. Until the browser tells its start, a read of the
-   * channel takes the curve from here.
+   * That frame came too late to stand for the start, and the browser had not
+   * told it yet. The compositor starts the animation within about a frame of
+   * this time. Until the browser tells its start, a read of the channel takes
+   * the curve from here.
    */
   latest?: Map<Channel, number>;
   /** A later call in the same task that took over its curves. */
@@ -2944,6 +2956,7 @@ export function createMotionEngine(
     if (group.nextFrame === true) {
       group.task.nextFrame = true;
     }
+    group.madeInFrame = frameDepth > 0;
     queueMicrotask(() => {
       group.fresh = false;
     });
@@ -2965,15 +2978,39 @@ export function createMotionEngine(
       group.framed = true;
       // Chromium's compositor starts a composited animation when it
       // activates the frame that commits it, and tells the page that start a
-      // frame or more later (longer under load). A slow raster can hold that
-      // activation back past this frame. So the call keeps the browser's
-      // start: on screen the motion starts where the element stands when the
-      // activation comes. Until the browser tells the start, reads take the
-      // curve from this frame (frameTime), as below.
+      // frame or more later (longer under load). Until then the call would
+      // read as not started while the screen moves it, and a retarget or a
+      // rebase would replay its curve from the start. A call made in a task,
+      // still waiting in the first frame after it, takes the time this frame
+      // runs as its clock. All calls the frame commits take one read of it
+      // (frameTime). That read is not the frame timestamp, which after a
+      // block is the frame time from before the block. Only when this frame
+      // is the one that commits it: not for a call made in a frame callback,
+      // whose frame committed it already, nor when a block ran between the
+      // call and this frame (more than LATE_START_MS), after which this frame
+      // cannot tell a call made in a task from one a page's own frame
+      // callback made; those keep the browser's start. The clock is not
+      // written as the start here: a slow raster can hold the activation
+      // back, and the browser's start tells whether it did (syncGroup).
       if (group.resolved) {
         return;
       }
       const at = frameTime(frame, now);
+      if (
+        group.madeInFrame !== true &&
+        // A call made in an input event's own task says so with
+        // `start: 'next-frame'`. This frame commits such a call however
+        // late it comes. A later listener's block then holds the motion
+        // back instead of skipping into it.
+        (group.task?.nextFrame === true ||
+          at - (group.task?.first ?? group.provisional) <= LATE_START_MS) &&
+        group.animations.some(
+          animation =>
+            animation.startTime == null && animation.playState === 'running',
+        )
+      ) {
+        group.clock = at;
+      }
       // The browser's start is still unread. The compositor starts the call
       // near this frame, so each moving channel's reads take the curve from
       // now until the browser tells its start.
@@ -3047,10 +3084,25 @@ export function createMotionEngine(
     }
     for (const animation of group.animations) {
       if (animation.startTime != null) {
-        resolveGroup(
-          group,
-          startAfterBlock(group, Number(animation.startTime)),
-        );
+        const start = startAfterBlock(group, Number(animation.startTime));
+        const {clock} = group;
+        // A browser start more than LATE_START_MS after the call is a late
+        // activation: the screen showed the element at rest until then, so
+        // the call starts there. A sooner start keeps the call's clock.
+        const call =
+          group.task?.nextFrame === true
+            ? clock
+            : (group.task?.first ?? group.provisional);
+        if (clock != null && call != null && start - call <= LATE_START_MS) {
+          for (const other of group.animations) {
+            if (other.playState !== 'idle') {
+              other.startTime = clock;
+            }
+          }
+          resolveGroup(group, clock);
+          return;
+        }
+        resolveGroup(group, start);
         return;
       }
     }
