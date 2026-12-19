@@ -84,7 +84,8 @@ export interface ThumbnailProps extends BaseProps<HTMLDivElement> {
   label?: string;
   /**
    * Callback when the remove button is clicked.
-   * When provided, an overlaid close button appears in the top-right corner.
+   * When provided, an overlaid close button appears in the top inline-end
+   * corner (top right in left-to-right text, top left in right-to-left).
    */
   onRemove?: (e: React.MouseEvent) => void;
   /**
@@ -299,10 +300,9 @@ const styles = stylex.create({
     // without sampling pixel brightness.
     backgroundColor: colorVars['--color-overlay'],
     color: colorVars['--color-on-dark'],
-    '--_thumbnail-hit-inset': {
-      default: '0px',
-      '@media (pointer: coarse)': '-2px',
-    },
+    // The invisible hit area grows the 20px button to a 24px target for
+    // every pointer.
+    '--_thumbnail-hit-inset': '-2px',
     '::after': {
       content: '""',
       position: 'absolute',
@@ -494,19 +494,23 @@ export function Thumbnail({
     <div
       ref={ref}
       data-testid={testId}
-      role="group"
       aria-label={accessibleName}
       {...mergeProps(
-        themeProps('thumbnail'),
+        themeProps('thumbnail', {disabled: isDisabled ? 'disabled' : null}),
         stylex.props(styles.root, isDisabled && styles.disabled, xstyle),
         className,
         style,
       )}
-      {...props}>
+      {...props}
+      // The group role is the component's own semantics, so a caller role
+      // cannot replace it.
+      role="group">
       <div
         {...(isInteractive ? pressable : undefined)}
         {...mergeProps(
-          focusOutlineProps.focusWithin(
+          // The container draws Open's ring only. Remove draws its own, so
+          // focus on Remove shows one ring.
+          focusOutlineProps.focusWithinFirstChild(
             styles.imageContainer,
             isInteractive && styles.interactive,
             isInteractive && styles.overlay,
