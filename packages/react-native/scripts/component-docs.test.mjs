@@ -660,7 +660,8 @@ test('a web-text review digests the lines it cites and their declaration: an edi
   assert.equal(proposedWhere('s', stamp(twinLines, 2), readProbe(shiftedTwins)), 'src/probe.ts:3');
   assert.equal(proposedWhere('s', atSecond, readProbe(twinLines.replace('a();\n};', 'b();\n};'))), null);
   // A copy elsewhere does not touch the review; an edit in another declaration does not either, while it adds or
-  // removes no lines above the cited ones (those move the review: stale, with a proposed new line).
+  // removes no lines above the cited ones (those move the review: stale, with a proposed new line when exactly one
+  // place gives its digest).
   const two = 'const a = {\n  size: 1,\n};\nconst b = {\n  size: 1,\n};\n';
   assert.equal(state(stamp(two, 2), two.replace(/size: 1,(?![\s\S]*size: 1,)/, 'size: 2,')), 'current');
   assert.equal(state(stamp(two, 5), two.replace('size: 1,', 'size: 1,\n  more: 2,')), 'stale');

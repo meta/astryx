@@ -11,7 +11,7 @@
 //   - leaves a current review as it is;
 //   - moves `where` when exactly one other place in the file gives the review's digest (the same lines at the same
 //     offset in the same declaration), and lists it;
-//   - otherwise writes a new digest at `where`, and lists it.
+//   - otherwise writes a new digest at the old `where`, and lists it: `where` may now name other code.
 // Read each listed sentence against the code at its `where` before you commit, and fix the sentence, the verdict or
 // `where` when they no longer hold. It exits 1, and writes nothing, when a review cites a file that is gone or lines past
 // its end.
@@ -79,7 +79,7 @@ function main() {
     process.exit(1);
   }
   if (moved.length) console.log(`Moved (exactly one other place gives the review's digest; read each at its new \`where\` before you commit):\n${moved.map(line => `  ${line}`).join('\n')}`);
-  if (restamped.length) console.log(`Stale (cited code or its declaration changed): read each sentence against its code again before you commit:\n${restamped.map(line => `  ${line}`).join('\n')}`);
+  if (restamped.length) console.log(`Stale (cited code or its declaration changed): check that each \`where\` still names the cited code, then read the sentence against it before you commit:\n${restamped.map(line => `  ${line}`).join('\n')}`);
   if (moved.length || restamped.length) fs.writeFileSync(REVIEWED, `${JSON.stringify(next, null, 2)}\n`);
   console.log(`${restamped.length} review(s) re-stamped, ${moved.length} moved, ${Object.values(record.components).reduce((sum, entries) => sum + Object.keys(entries).length, 0) - restamped.length - moved.length} current.`);
 }
