@@ -10,7 +10,10 @@
  */
 
 import fs from 'node:fs';
+import {createRequire} from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import yaml from 'yaml';
 
@@ -1092,14 +1095,145 @@ describe('the workflow', () => {
     expect(job.if).toContain(
       "startsWith(github.event.comment.body, '/approve-spec')",
     );
-    const checkout = job.steps.find(step =>
-      step.uses?.startsWith('actions/checkout'),
+    // No git checkout: main's helper comes through the API.
+    expect(
+      job.steps.filter(step => step.uses?.startsWith('actions/checkout')),
+    ).toEqual([]);
+    const load = job.steps.find(step => step.name === "Load main's helper");
+    expect(job.steps.indexOf(load)).toBe(0);
+    expect(load['timeout-minutes']).toBe(3);
+    expect(load.env).toEqual({
+      HELPER_DIR: '${{ runner.temp }}/heavy-turn',
+      DEFAULT_BRANCH: '${{ github.event.repository.default_branch }}',
+    });
+    expect(
+      job.steps.find(
+        step => step.name === 'Start the heavy suites where review passed',
+      ).env.HEAVY_MODULE,
+    ).toBe('${{ runner.temp }}/heavy-turn/.github/scripts/lib/heavy-turn.mjs');
+  });
+
+  describe("main's helper", () => {
+    const load = workflow.jobs.start.steps.find(
+      step => step.name === "Load main's helper",
     );
-    expect(checkout.with).toEqual({
-      ref: '${{ github.event.repository.default_branch }}',
-      'sparse-checkout': '.github/scripts/lib',
-      path: '.heavy-turn',
-      'persist-credentials': false,
+    const repoFile = file => fs.readFileSync(path.join(root, file));
+
+    /** heavy-turn.mjs and every local file it imports or requires, repository-relative. */
+    function helperFiles() {
+      const found = new Set();
+      const visit = file => {
+        if (found.has(file)) return;
+        found.add(file);
+        const text = repoFile(file).toString('utf8');
+        const specifiers = [
+          ...text.matchAll(/from '(\.\.?\/[^']+)'/g),
+          ...text.matchAll(
+            /createRequire\(import\.meta\.url\)\(\s*'(\.\.?\/[^']+)'/g,
+          ),
+          ...text.matchAll(/require\('(\.\.?\/[^']+)'\)/g),
+        ].map(([, specifier]) => specifier);
+        for (const specifier of specifiers)
+          visit(path.posix.join(path.posix.dirname(file), specifier));
+      };
+      visit('.github/scripts/lib/heavy-turn.mjs');
+      return [...found].sort();
+    }
+
+    /** Runs the step's script against a stub API that serves this checkout's files. */
+    async function loadHelper({branch = 'main', fail = null} = {}) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'heavy-turn-'));
+      const requests = [];
+      const github = {
+        rest: {
+          repos: {
+            getContent: async params => {
+              requests.push(params);
+              if (params.path === fail) throw new Error('Not Found');
+              return {
+                data: {
+                  type: 'file',
+                  encoding: 'base64',
+                  content: repoFile(params.path).toString('base64'),
+                },
+              };
+            },
+          },
+        },
+      };
+      process.env.HELPER_DIR = dir;
+      process.env.DEFAULT_BRANCH = branch;
+      const run = new AsyncFunction(
+        'github',
+        'context',
+        'require',
+        load.with.script,
+      )(
+        github,
+        {
+          repo: {owner: 'o', repo: 'r'},
+          payload: {
+            pull_request: {number: 1, head: {sha: 'head1', ref: 'topic'}},
+          },
+        },
+        createRequire(import.meta.url),
+      );
+      return {dir, requests, run};
+    }
+
+    it('lists exactly heavy-turn.mjs and every file it imports, transitively', async () => {
+      // A file heavy-turn.mjs or its imports start to need, or one they stop
+      // needing, makes the list wrong; the helper would fail in the job.
+      const {dir, requests, run} = await loadHelper();
+      try {
+        await run;
+        expect(requests.map(request => request.path).sort()).toEqual(
+          helperFiles(),
+        );
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    });
+
+    it('reads each file from the default branch, never the pull request, and runs from the copy', async () => {
+      const {dir, requests, run} = await loadHelper();
+      try {
+        await run;
+        for (const request of requests)
+          expect(request).toEqual({
+            owner: 'o',
+            repo: 'r',
+            path: request.path,
+            ref: 'main',
+          });
+        // The helper runs from the copy: its own imports resolve beside it.
+        const copy = await import(
+          pathToFileURL(path.join(dir, '.github/scripts/lib/heavy-turn.mjs'))
+            .href
+        );
+        expect(typeof copy.startHeavy).toBe('function');
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    });
+
+    it('reads the default branch when the event names none, and fails on a file it cannot read', async () => {
+      const unnamed = await loadHelper({branch: ''});
+      try {
+        await unnamed.run;
+        for (const request of unnamed.requests)
+          expect(request.ref).toBeUndefined();
+      } finally {
+        fs.rmSync(unnamed.dir, {recursive: true, force: true});
+      }
+      const missing = await loadHelper({
+        fail: '.github/scripts/lib/workflow-run-pulls.mjs',
+      });
+      try {
+        await expect(missing.run).rejects.toThrow('Not Found');
+      } finally {
+        fs.rmSync(missing.dir, {recursive: true, force: true});
+      }
     });
   });
 
@@ -1179,8 +1313,8 @@ describe('the workflow', () => {
       info: m => logs.info.push(m),
       warning: m => logs.warning.push(m),
     };
-    const step = workflow.jobs.start.steps.find(s =>
-      s.uses?.startsWith('actions/github-script'),
+    const step = workflow.jobs.start.steps.find(
+      s => s.name === 'Start the heavy suites where review passed',
     );
     process.env.HEAVY_MODULE = HEAVY_MODULE;
     process.env.ENG_OWNERS = '@owner1 @owner2';
@@ -1447,8 +1581,8 @@ describe('the workflow', () => {
     // For a fork's review the Review signal job is the one with a write
     // token, so a failed API call is retried rather than lost.
     expect(
-      workflow.jobs.start.steps.find(step =>
-        step.uses?.startsWith('actions/github-script'),
+      workflow.jobs.start.steps.find(
+        step => step.name === 'Start the heavy suites where review passed',
       ).with.retries,
     ).toBe(3);
     // A fork's run lists no pull request, so its head names its group.

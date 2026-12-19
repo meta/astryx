@@ -121,7 +121,7 @@ export const doc = {
     },
     {
       code: 1,
-      when: 'an unknown --agent (ERR_UNKNOWN_AGENT) or feature, an --agent-docs-path outside the project, a --features list of only commas and spaces, or options that cannot be combined (ERR_INVALID_ARGUMENT); at the project root, an agent file 0.7.1 also wrote there that resolves outside the project (ERR_PATH_TRAVERSAL, nothing written); with --user, a folder of the computer-level agent text the user cannot write (ERR_WRITE_FAILED)',
+      when: 'an unknown --agent (ERR_UNKNOWN_AGENT) or feature, an --agent-docs-path outside the project, a --features list of only commas and spaces, or options that cannot be combined (ERR_INVALID_ARGUMENT); at the project root, an agent file 0.7.1 also wrote there that resolves outside the project or whose location cannot be checked (ERR_PATH_TRAVERSAL, nothing written); with --user, a folder of the computer-level agent text the user cannot write (ERR_WRITE_FAILED)',
     },
   ],
   related: ['doctor', 'upgrade', 'build', 'theme'],
@@ -148,7 +148,7 @@ export const doc = {
         'when init runs below the project root, a project-root agent file that resolves outside the project; the project\'s Claude Code file (root CLAUDE.md, or .claude/CLAUDE.md when there is no root one) when it resolves outside the project and is a block-less import of an existing AGENTS.md, which 0.7.1 left alone; ' +
         'and a .claude/CLAUDE.md that resolves outside the project and that 0.7.1 did not write: beside a CLAUDE.md the project ignores, the one --agent claude adds or a block-less import of an existing AGENTS.md; with --agent claude beside a CLAUDE.md, one whose block it would remove. ' +
         'Exit 1 with ERR_INVALID_ARGUMENT covers --remove combined with install options, --user combined with --features, --all, --agent or --agent-docs-path, --all with --features, and a --features list of only commas and spaces. ' +
-        'ERR_PATH_TRAVERSAL applies when init runs at the project root and an agent file 0.7.1 also wrote there resolves outside the project (docsError path-safety).',
+        'ERR_PATH_TRAVERSAL applies when init runs at the project root and an agent file 0.7.1 also wrote there resolves outside the project or its location cannot be checked (docsError path-safety).',
     },
     {
       type: 'prose',
