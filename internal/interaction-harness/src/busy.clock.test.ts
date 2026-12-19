@@ -265,7 +265,8 @@ describe('pageTimesOnControls', () => {
     expect(
       Math.abs((kept.get(start + 2510) ?? 0) - (start + 1010)),
     ).toBeGreaterThan(700);
-    // After a thaw at 1000, three cycles fit before 2565: no time.
+    // After a thaw at 1000, two cycles fit before 2565 (1010 and 1810): no
+    // time.
     const after = dated(start + 1000);
     expect(after.has(start + 2510)).toBe(false);
     expect(after.has(start + 2512)).toBe(false);

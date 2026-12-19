@@ -2578,8 +2578,8 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
 
   /**
    * A translate curve of the thumb, page ms. `made` is when it was made, and
-   * `count` how many thumb curves the page had made by then, this one
-   * included. `start` is when the browser started it, and `end` when it
+   * `count` how many animations the page had made on the thumb by then, of
+   * any property, this one included. `start` is when the browser started it, and `end` when it
    * stopped. `frames` are its keyframes, `[ms, x px from the rest of the side
    * the switch was on]`.
    */
@@ -3298,6 +3298,13 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         let nearest = Math.abs(shown.x(to) - onX);
         for (let ms = from; ms < to; ms += 0.5) {
           nearest = Math.min(nearest, Math.abs(shown.x(ms) - onX));
+        }
+        // Chromium shows a held element at one value, so a thumb that moves
+        // during a hold fails.
+        if (stillThumb != null && Math.abs(onX - stillThumb.value) > 1) {
+          throw new UnprescribedFrameError(
+            `the frame at ${at.toFixed(1)} ms shows ${onX} px during a hold at ${stillThumb.value} px`,
+          );
         }
         if (nearest <= 1) {
           if (stillThumb == null) {

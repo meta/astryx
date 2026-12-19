@@ -590,8 +590,9 @@ function readControlClock(control: readonly TrackedFrame[]): {
  * their neighbours date them (`placeAfterCaptureGaps`). Each takes the one
  * cycle that puts it between the time before it and the first frame after
  * the burst, which can be its stamp's own cycle. It gets no time when more
- * than one cycle does, and a burst with no dated frame before it or after it
- * keeps its stamps' cycles. A frame stamped 400 ms
+ * than one cycle does. With no dated frame before the burst, `notBefore`
+ * stands in for the time before it; a burst with no time before it, or with
+ * no dated frame after it, keeps its stamps' cycles. A frame stamped 400 ms
  * late or more outside such a burst still reads whole cycles late. Each control
  * counts from its start (`controlStarts`), or else from the origin that most
  * of its frames' stamps agree with (`controlClock`). A frame with no reading
