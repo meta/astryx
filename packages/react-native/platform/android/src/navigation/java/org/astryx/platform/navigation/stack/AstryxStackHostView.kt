@@ -63,6 +63,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.EditText
+import android.widget.HorizontalScrollView
+import android.widget.ScrollView
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
@@ -77,6 +79,8 @@ import androidx.fragment.app.FragmentTransaction
 import androidx.transition.Fade
 import androidx.transition.Transition
 import com.facebook.react.uimanager.PixelUtil
+import com.facebook.react.uimanager.ReactOverflowView
+import com.facebook.react.uimanager.ViewProps
 import com.google.android.material.transition.MaterialSharedAxis
 import org.astryx.platform.appearance.AstryxNightMode
 import org.astryx.platform.appearance.AstryxWindowStatusBars
@@ -750,24 +754,50 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
   private fun isDescendant(view: View, ancestor: View): Boolean =
       generateSequence(view.parent) { it.parent }.any { it === ancestor }
 
-  /** [view]'s whole frame in the root view's coordinates, through its own and each ancestor's transform (unclipped). */
-  private fun frameInRoot(view: View, out: RectF) {
-    out.set(0f, 0f, view.width.toFloat(), view.height.toFloat())
+  /**
+   * Whether [view] is wholly in view: its whole frame, through its own and each ancestor's transform, inside the bounds
+   * of every ancestor that clips it and inside the window. React Native's views and scroll views clip their overflow
+   * while they draw, and the stack's containers do not clip their children, so the window's visible rect
+   * ([seen]) alone stops only at the window: a row past the edge of a list that ends above a bar would count as seen.
+   */
+  private fun whollyInView(view: View, seen: android.graphics.Rect, frame: RectF): Boolean {
+    frame.set(0f, 0f, view.width.toFloat(), view.height.toFloat())
     var at: View = view
     while (true) {
-      if (!at.matrix.isIdentity) at.matrix.mapRect(out)
-      out.offset(at.left.toFloat(), at.top.toFloat())
-      val parent = at.parent as? View ?: break
-      out.offset(-parent.scrollX.toFloat(), -parent.scrollY.toFloat())
+      if (!at.matrix.isIdentity) at.matrix.mapRect(frame)
+      frame.offset(at.left.toFloat(), at.top.toFloat())
+      val parent = at.parent as? ViewGroup ?: break
+      // The frame is in the parent's content coordinates (before its scroll): inside what the parent shows of them?
+      if (clipsChildren(parent)) {
+        val inset = parent.clipToPadding
+        val left = parent.scrollX + (if (inset) parent.paddingLeft else 0) - 1f
+        val top = parent.scrollY + (if (inset) parent.paddingTop else 0) - 1f
+        val right = parent.scrollX + parent.width - (if (inset) parent.paddingRight else 0) + 1f
+        val bottom = parent.scrollY + parent.height - (if (inset) parent.paddingBottom else 0) + 1f
+        if (frame.left < left || frame.top < top || frame.right > right || frame.bottom > bottom) return false
+      }
+      frame.offset(-parent.scrollX.toFloat(), -parent.scrollY.toFloat())
       at = parent
     }
+    return seen.width() >= frame.width() - 1 && seen.height() >= frame.height() - 1
   }
+
+  /** A group that shows only its own bounds of its children: a scroll view, or a view whose overflow is hidden or clipped. */
+  private fun clipsChildren(group: ViewGroup): Boolean =
+      group is ScrollView ||
+          group is HorizontalScrollView ||
+          group.clipChildren ||
+          (group as? ReactOverflowView)?.overflow.let { it == ViewProps.HIDDEN || it == ViewProps.SCROLL } ||
+          group.canScrollVertically(1) ||
+          group.canScrollVertically(-1) ||
+          group.canScrollHorizontally(1) ||
+          group.canScrollHorizontally(-1)
 
   /**
    * The screen's focusable view nearest the top of what it shows, then its start edge (StackPlan.initialFocus), in the
-   * screen's content (not the app bar), by where it is seen in the window. Only a view wholly in view: not below the
-   * fold of a list or cut off by its edge (a scroll view would scroll a focused child whole into sight), not moved or
-   * clipped out of sight (a closed drawer), not under a transparent ancestor, and at least [MIN_FOCUS_TARGET_DP] on each
+   * screen's content (not the app bar), by where it is seen in the window. Only a view wholly in view (whollyInView):
+   * not below the fold of a list or cut off by its edge, or by a bar the list ends above (a scroll view would scroll a
+   * focused child whole into sight), not moved or clipped out of sight (a closed drawer), not under a transparent ancestor, and at least [MIN_FOCUS_TARGET_DP] on each
    * side (not a visually hidden label). Never a text field (the initial focus
    * opens no keyboard), nor a view group that takes focus only while nothing inside it can (a scroll view: focused, it
    * would hand focus to whichever of its children turns focusable next).
@@ -785,8 +815,7 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
       if (view is ViewGroup && view.descendantFocusability == ViewGroup.FOCUS_AFTER_DESCENDANTS) continue
       if (StatusBarVisibility.drawsNothing(generateSequence(view) { (it.parent as? View)?.takeIf { parent -> parent !== screen } }.map { it.alpha })) continue
       if (!view.getGlobalVisibleRect(seen) || seen.width() < minPx || seen.height() < minPx) continue
-      frameInRoot(view, frame)
-      if (seen.width() < frame.width() - 1 || seen.height() < frame.height() - 1) continue
+      if (!whollyInView(view, seen, frame)) continue
       views.add(view)
       frames.add(StackPlan.FocusFrame(seen.top, seen.left, seen.right))
     }

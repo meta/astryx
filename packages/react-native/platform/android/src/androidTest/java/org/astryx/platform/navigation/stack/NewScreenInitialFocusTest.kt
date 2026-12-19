@@ -358,8 +358,16 @@ internal class NewScreenInitialFocusTest {
     val (first, rows) = plainScreen("first", firstRows)
     push(first, 0)
     instrumentation.runOnMainSync { rows.last().requestFocus() }
-    // The list ends half a row above the window's bottom: its last row in view is cut off by that edge.
+    // The list ends half a row above the window's bottom, over a bottom bar: its last row in view is cut off by the list's
+    // edge. Like React Native's scroll view, the list clips its rows while it draws (the containers around it clip
+    // nothing), so the window's visible rect alone shows the whole row.
     val feed = feedScreen("feed", headerLater = true, scrollHeight = windowHeight - ROW_PX / 2)
+    instrumentation.runOnMainSync {
+      feed.scroll.clipChildren = false
+      val bar = ReactViewGroup(themed)
+      feed.screen.addView(bar)
+      bar.layout(0, windowHeight - ROW_PX / 2, windowWidth, windowHeight)
+    }
     push(feed.screen, 1)
     val cut = feed.rows[firstRows - 1]
     becomeFocusable(listOf(cut))
