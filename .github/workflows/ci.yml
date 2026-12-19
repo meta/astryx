@@ -4865,10 +4865,24 @@ jobs:
         uses: actions/checkout@v7
         timeout-minutes: 3
         with:
+          # The cone of the three folders, written out, plus every interaction
+          # spec, so the leg count reads the specs from this checkout's one
+          # fetch instead of one network fetch a spec.
           sparse-checkout: |
-            .github/actions/test-scope
-            .github/scripts
-            scripts/lib
+            /*
+            !/*/
+            /.github/
+            !/.github/*/
+            /.github/actions/
+            !/.github/actions/*/
+            /scripts/
+            !/scripts/*/
+            /.github/actions/test-scope/
+            /.github/scripts/
+            /scripts/lib/
+            *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
+          sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
 
@@ -5123,17 +5137,31 @@ jobs:
       # everything is in scope when it cannot decide.
       # The workflow's own commit: the scope action, and the leg planner with
       # the shared splitter it imports and the recorded times (in .github, a
-      # parent of the action, so the checkout's cone holds it).
+      # parent of the action, so the checkout holds it).
       - name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
         with:
+          # The cone of the three folders, written out, plus every interaction
+          # spec, so the leg count reads the specs from this checkout's one
+          # fetch instead of one network fetch a spec.
           sparse-checkout: |
-            .github/actions/test-scope
-            .github/scripts
-            scripts/lib
+            /*
+            !/*/
+            /.github/
+            !/.github/*/
+            /.github/actions/
+            !/.github/actions/*/
+            /scripts/
+            !/scripts/*/
+            /.github/actions/test-scope/
+            /.github/scripts/
+            /scripts/lib/
+            *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
+          sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
 
@@ -5144,10 +5172,24 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
+          # The cone of the three folders, written out, plus every interaction
+          # spec, so the leg count reads the specs from this checkout's one
+          # fetch instead of one network fetch a spec.
           sparse-checkout: |
-            .github/actions/test-scope
-            .github/scripts
-            scripts/lib
+            /*
+            !/*/
+            /.github/
+            !/.github/*/
+            /.github/actions/
+            !/.github/actions/*/
+            /scripts/
+            !/scripts/*/
+            /.github/actions/test-scope/
+            /.github/scripts/
+            /scripts/lib/
+            *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
+          sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
 
@@ -5474,17 +5516,31 @@ jobs:
       # everything is in scope when it cannot decide.
       # The workflow's own commit: the scope action, and the leg planner with
       # the shared splitter it imports and the recorded times (in .github, a
-      # parent of the action, so the checkout's cone holds it).
+      # parent of the action, so the checkout holds it).
       - name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
         with:
+          # The cone of the three folders, written out, plus every interaction
+          # spec, so the leg count reads the specs from this checkout's one
+          # fetch instead of one network fetch a spec.
           sparse-checkout: |
-            .github/actions/test-scope
-            .github/scripts
-            scripts/lib
+            /*
+            !/*/
+            /.github/
+            !/.github/*/
+            /.github/actions/
+            !/.github/actions/*/
+            /scripts/
+            !/scripts/*/
+            /.github/actions/test-scope/
+            /.github/scripts/
+            /scripts/lib/
+            *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
+          sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
 
@@ -5495,10 +5551,24 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
+          # The cone of the three folders, written out, plus every interaction
+          # spec, so the leg count reads the specs from this checkout's one
+          # fetch instead of one network fetch a spec.
           sparse-checkout: |
-            .github/actions/test-scope
-            .github/scripts
-            scripts/lib
+            /*
+            !/*/
+            /.github/
+            !/.github/*/
+            /.github/actions/
+            !/.github/actions/*/
+            /scripts/
+            !/scripts/*/
+            /.github/actions/test-scope/
+            /.github/scripts/
+            /scripts/lib/
+            *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
+          sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
 
