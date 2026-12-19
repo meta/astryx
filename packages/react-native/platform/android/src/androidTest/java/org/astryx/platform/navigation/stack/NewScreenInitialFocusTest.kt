@@ -313,6 +313,46 @@ internal class NewScreenInitialFocusTest {
   }
 
   @Test
+  fun aFocusedScrollViewBesideTheStackKeepsItsFocus() {
+    instrumentation.setInTouchMode(false)
+    val (first, rows) = plainScreen("first", firstRows)
+    push(first, 0)
+    instrumentation.runOnMainSync { rows.last().requestFocus() }
+    val feed = feedScreen("feed", headerLater = true)
+    push(feed.screen, 1)
+    // A pane beside the stack: a scroll view with no focusable child (read-only text scrolled with the arrow keys) that
+    // the person focuses while the feed waits.
+    var pane: ScrollView? = null
+    instrumentation.runOnMainSync {
+      pane = ScrollView(themed).apply { addView(ReactViewGroup(themed)) }
+      activity.root.addView(pane, FrameLayout.LayoutParams(ROW_PX, ROW_PX))
+    }
+    instrumentation.waitForIdleSync()
+    instrumentation.runOnMainSync { assertTrue("the pane takes focus", pane!!.requestFocus()) }
+    becomeFocusable(feed.rows)
+    instrumentation.runOnMainSync { feed.header.isFocusable = true }
+    settle()
+    assertSame("the pane keeps its focus", pane, focused())
+    assertEquals("the feed did not scroll", 0, scrollY(feed.scroll))
+  }
+
+  @Test
+  fun aControlWhollyInViewInsideAScaledScreenTakesTheFocus() {
+    instrumentation.setInTouchMode(false)
+    instrumentation.runOnMainSync { activity.window.decorView.findFocus()?.clearFocus() }
+    // The feed's screen is drawn at 90 % (a scale transform on a container): its header's control is still wholly in
+    // view, at 90 % of its size.
+    val feed = feedScreen("feed")
+    instrumentation.runOnMainSync {
+      feed.screen.scaleX = 0.9f
+      feed.screen.scaleY = 0.9f
+    }
+    push(feed.screen, 0)
+    becomeFocusable(feed.rows)
+    assertFeedAtTop(feed)
+  }
+
+  @Test
   fun aControlCutOffByTheListsEdgeTakesNoFocusAndTheListStaysAtItsTop() {
     instrumentation.setInTouchMode(false)
     val (first, rows) = plainScreen("first", firstRows)

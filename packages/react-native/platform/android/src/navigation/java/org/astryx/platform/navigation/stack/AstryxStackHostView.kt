@@ -56,6 +56,7 @@ import org.astryx.platform.seam.AstryxStackHostSeamColorScheme
 import org.astryx.platform.seam.AstryxStackHostSeamStackBackPreventedEventSource
 import org.astryx.platform.seam.AstryxStackHostSeamStackPopStartEventSource
 import android.content.Context
+import android.graphics.RectF
 import android.util.Log
 import android.os.Build
 import android.view.View
@@ -85,7 +86,6 @@ import org.astryx.platform.navigation.AstryxTabReselectTarget
 import org.astryx.platform.navigation.BarModeTracker
 import org.astryx.platform.navigation.NavigationTheme
 import org.astryx.platform.navigation.tabs.AstryxTabScreenView
-import kotlin.math.abs
 
 public class AstryxStackHostView(context: Context, internal val engine: AstryxNavigationEngine) : ViewGroup(context), AstryxStackHostHost {
   // Props (AstryxStackHostHost: the manager writes each changed prop here, then calls didUpdateProps).
@@ -713,8 +713,9 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
    * and nothing in the window has the focus, focuses its view nearest its top (initialFocusTarget). A focus anywhere in
    * the window stays where it is: an autofocus, a nested stack's own new screen, the platform's search from the window's
    * top when the focused view left with the outgoing screen, or wherever the person moved it while the screen waited.
-   * A scroll view that took the focus itself is no focus for this: it would hand it to whichever of its children turns
-   * focusable next. With nothing to focus yet, the screen keeps holding the offers and looks again when a view in it
+   * A scroll view that took the focus itself, in the screen or around it, is no focus for this: it would hand it to
+   * whichever of its children turns focusable next (a focused scroll view anywhere else keeps its focus). With nothing to
+   * focus yet, the screen keeps holding the offers and looks again when a view in it
    * becomes focusable or a frame is drawn (focusOfferHeld).
    */
   private fun giveInitialFocus() {
@@ -724,7 +725,7 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
       return
     }
     val focused = rootView.findFocus()
-    if (focused != null && !(focused is ViewGroup && focused.descendantFocusability == ViewGroup.FOCUS_AFTER_DESCENDANTS)) {
+    if (focused != null && !handsFocusInto(focused, screen)) {
       releaseFocusOffers()
       return
     }
@@ -738,6 +739,28 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
     }
     releaseFocusOffers()
     target.requestFocus(View.FOCUS_DOWN)
+  }
+
+  /** A view group that took the focus itself and passes it to the next descendant that turns focusable, in or around [screen]. */
+  private fun handsFocusInto(focused: View, screen: View): Boolean =
+      focused is ViewGroup &&
+          focused.descendantFocusability == ViewGroup.FOCUS_AFTER_DESCENDANTS &&
+          (isDescendant(focused, screen) || isDescendant(screen, focused))
+
+  private fun isDescendant(view: View, ancestor: View): Boolean =
+      generateSequence(view.parent) { it.parent }.any { it === ancestor }
+
+  /** [view]'s whole frame in the root view's coordinates, through its own and each ancestor's transform (unclipped). */
+  private fun frameInRoot(view: View, out: RectF) {
+    out.set(0f, 0f, view.width.toFloat(), view.height.toFloat())
+    var at: View = view
+    while (true) {
+      if (!at.matrix.isIdentity) at.matrix.mapRect(out)
+      out.offset(at.left.toFloat(), at.top.toFloat())
+      val parent = at.parent as? View ?: break
+      out.offset(-parent.scrollX.toFloat(), -parent.scrollY.toFloat())
+      at = parent
+    }
   }
 
   /**
@@ -756,12 +779,14 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
     val views = ArrayList<View>()
     val frames = ArrayList<StackPlan.FocusFrame>()
     val seen = android.graphics.Rect()
+    val frame = RectF()
     for (view in found) {
       if (view === screen || view is EditText) continue
       if (view is ViewGroup && view.descendantFocusability == ViewGroup.FOCUS_AFTER_DESCENDANTS) continue
       if (StatusBarVisibility.drawsNothing(generateSequence(view) { (it.parent as? View)?.takeIf { parent -> parent !== screen } }.map { it.alpha })) continue
       if (!view.getGlobalVisibleRect(seen) || seen.width() < minPx || seen.height() < minPx) continue
-      if (seen.width() < (view.width * abs(view.scaleX)).toInt() - 1 || seen.height() < (view.height * abs(view.scaleY)).toInt() - 1) continue
+      frameInRoot(view, frame)
+      if (seen.width() < frame.width() - 1 || seen.height() < frame.height() - 1) continue
       views.add(view)
       frames.add(StackPlan.FocusFrame(seen.top, seen.left, seen.right))
     }
