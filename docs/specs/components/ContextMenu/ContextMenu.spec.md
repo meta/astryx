@@ -152,9 +152,21 @@ Consumer props, content modes, and presentation policy remain documented in
   mounted. A menu never opened mounts no pointer menu surface, only its layer's
   inert marker: the surface mounts at the first open and stays mounted after
   it, so a page with many context menus (a table with one per cell) carries no
-  closed menu surfaces. The touch sheet's code (its frame and its data-driven
-  action list) loads after mount, and only while the menu resolves to the
-  sheet presentation, so a pointer menu carries none of it.
+  closed menu surfaces. The menu's own code (its rows with their keyboard,
+  pointer and dismissal handling, in both presentations) loads at the
+  trigger's first intent: a mouse or pen that enters the trigger, a press,
+  focus, or an open request (`architecture:component-import-boundaries`
+  INV1, INV2). The trigger's long press and `contextmenu` handling load with
+  the trigger. An open request made before the code arrives opens the menu
+  once, at the same point, when it does (INV4). After a failed load, whichever
+  intent or open request started it, each right-click or long press on every
+  ContextMenu of the page is the browser's own and asks for the code again,
+  and the press after a load that succeeds opens the menu (INV6). A browser's
+  own `import()` keeps a module that failed to load, so the menu comes back
+  only where the app's module loader fetches it again. The touch sheet's code
+  (its frame and its data-driven action list) loads after mount, and only
+  while the menu resolves to the sheet presentation, so a pointer menu
+  carries none of it.
 
 ## Accessibility contract
 
