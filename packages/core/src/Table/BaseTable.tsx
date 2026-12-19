@@ -99,6 +99,7 @@ import {devError} from '../utils/devWarning';
 import {
   describeTableAccessibilityInertness,
   describeTableAccessibilitySource,
+  hasUniqueTableKeys,
   resolveTableAccessibility,
   type TableAccessibilityRuntimePlugin,
 } from './tableAccessibility';
@@ -791,19 +792,29 @@ function BaseTableInner<T extends Record<string, unknown>>({
     `Windowing disabled: ${windowFallbackReason}. Rendering all rows.`,
     windowFallbackReason != null,
   );
-  // The module's runtime decides whether it is active on this Table, from the
-  // facts Table passes it, and returns the plugins with its own appended. It
-  // checks the keys privately: the rows keep their released keys and status.
+  // Plain public modules have no private admission method. They use the same
+  // flat-grid prerequisites and never make a tree mode active on their own.
   const elementPlugins =
-    modulePlugin?.admit?.(
-      mode,
-      admission.rowModel,
-      windowAdmitted,
-      rest.role,
-      data,
-      idKey,
-      plugins,
-    ) ?? plugins;
+    modulePlugin == null
+      ? plugins
+      : modulePlugin.admit != null
+        ? (modulePlugin.admit(
+            mode,
+            admission.rowModel,
+            windowAdmitted,
+            rest.role,
+            data,
+            idKey,
+            plugins,
+          ) ?? plugins)
+        : accessibilityModule?.mode === 'grid' &&
+            mode === 'data' &&
+            admission.rowModel === 'flat' &&
+            !windowAdmitted &&
+            rest.role == null &&
+            hasUniqueTableKeys(data ?? [], idKey)
+          ? internByIdentity([...plugins, modulePlugin])
+          : plugins;
   const isModuleActive = elementPlugins !== plugins;
   const activeMode = (isModuleActive && accessibilityModule?.mode) || 'default';
   const logicalPositionColumns = useMemo(

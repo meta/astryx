@@ -387,11 +387,33 @@ function createGridController() {
     }
   }
 
+  function releaseDepartedControls(row: HTMLTableRowElement) {
+    const controls = rows.get(row)?.controls;
+    if (controls == null) {
+      return;
+    }
+    for (const [element, original] of controls) {
+      if (!containsAlongFlatTree(row, element)) {
+        // The caller can give a moved control a new value outside this row.
+        if (element.getAttribute('tabindex') === '-1') {
+          writeTabIndex(element, original);
+        }
+        controls.delete(element);
+      }
+    }
+  }
+
   /** Takes the row's cell controls out of the Tab order and keeps them out. */
-  function manageControls(row: HTMLTableRowElement) {
+  function manageControls(
+    row: HTMLTableRowElement,
+    shouldReleaseDeparted = true,
+  ) {
     const record = rows.get(row);
     if (record == null) {
       return;
+    }
+    if (shouldReleaseDeparted) {
+      releaseDepartedControls(row);
     }
     const shadowRoots: ShadowRoot[] = [];
     for (const element of queryRow(row, FOCUSABLE_SELECTOR, shadowRoots)) {
@@ -406,9 +428,7 @@ function createGridController() {
       observeShadowRoot(root);
     }
     for (const [element, original] of record.controls) {
-      if (!containsAlongFlatTree(row, element)) {
-        record.controls.delete(element);
-      } else if (!isCandidate(row, element)) {
+      if (!isCandidate(row, element)) {
         // A control that is disabled or hidden now gets its own value back,
         // and is managed again when it can take focus.
         writeTabIndex(element, original);
@@ -463,8 +483,12 @@ function createGridController() {
     for (const [element, changes] of tabIndexChanges) {
       noteOwnValue(element, changes);
     }
+    // Release the old row before a destination row saves the control's value.
     for (const row of changed) {
-      manageControls(row);
+      releaseDepartedControls(row);
+    }
+    for (const row of changed) {
+      manageControls(row, false);
     }
   }
 

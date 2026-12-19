@@ -421,6 +421,38 @@ describe('tableAccessibilityGrid: one Tab stop (FR7)', () => {
     expect(action).toHaveFocus();
   });
 
+  it.each([null, '0'])(
+    'restores a moved control with authored tabindex %s',
+    async original => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <button type="button">Before</button>
+          <GridTable columns={controlColumns} />
+          <button type="button">After</button>
+        </>,
+      );
+      const edit = screen.getByRole('button', {name: 'Edit Bob'});
+      const after = screen.getByRole('button', {name: 'After'});
+      if (original != null) {
+        await act(async () => edit.setAttribute('tabindex', original));
+      }
+      expect(edit).toHaveAttribute('tabindex', '-1');
+
+      await act(async () => after.before(edit));
+
+      expect(edit.getAttribute('tabindex')).toBe(original);
+      await user.tab();
+      expect(screen.getByRole('button', {name: 'Before'})).toHaveFocus();
+      await user.tab();
+      expect(rowNamed('Alice')).toHaveFocus();
+      await user.tab();
+      expect(edit).toHaveFocus();
+      await user.tab();
+      expect(after).toHaveFocus();
+    },
+  );
+
   it('restores control and row attributes when the plugin goes away', () => {
     function Toggle({isOn}: {isOn: boolean}) {
       return (
@@ -1587,6 +1619,28 @@ describe('Table accessibility slot (FR1, FR2, FR4, FR5)', () => {
     expect(
       second.querySelectorAll('tbody tr')[0].getAttribute('tabindex'),
     ).toBe('0');
+  });
+
+  it('applies an admitted public grid module without a private runtime method', () => {
+    const module: TableAccessibilityModule = {
+      mode: 'grid',
+      plugin: () => ({
+        transformTable: props => ({
+          ...props,
+          htmlProps: {...props.htmlProps, role: 'grid'},
+        }),
+      }),
+    };
+    const view = render(<GridTable accessibility={module} />);
+    expect(screen.getByRole('grid', {name: 'People'})).toBeTruthy();
+
+    view.rerender(<GridTable accessibility={module} idKey={null} />);
+    expect(screen.getByRole('table', {name: 'People'})).toBeTruthy();
+
+    view.rerender(
+      <GridTable accessibility={module} data={[people[0], people[0]]} />,
+    );
+    expect(screen.getByRole('table', {name: 'People'})).toBeTruthy();
   });
 
   it('accepts a module written by hand, and keeps the stop when a new value has the same runtime', () => {
