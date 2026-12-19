@@ -677,23 +677,23 @@
   },
   "@astryx.listInput.defaultItemName": {
     "defaultMessage": "елемент",
-    "description": "The noun for one record in a lab ListInput when the app gives no noun of its own. The other ListInput messages put it in their `{itemName}` placeholder, as in \"Add item\" and \"Remove item 2\". Give the form of the noun that fits there."
+    "description": "The noun for one record in a ListInput when the app gives no noun of its own. The other ListInput messages put it in their `{itemName}` placeholder, as in \"Add item\" and \"Remove item 2\". Give the form of the noun that fits there."
   },
   "@astryx.listInput.emptyTitle": {
     "defaultMessage": "Ще не додано: {itemName}",
-    "description": "EmptyState title shown inside a lab ListInput when its collection has no records. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). The noun can be any word, so the message uses it as given, with no plural ending or article. Write your translation so that it also needs none (e.g. \"No guest added yet\")."
+    "description": "EmptyState title shown inside a ListInput when its collection has no records. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). The noun can be any word, so the message uses it as given, with no plural ending or article. Write your translation so that it also needs none (e.g. \"No guest added yet\")."
   },
   "@astryx.listInput.emptyDescription": {
     "defaultMessage": "Кожен доданий елемент ({itemName}) відображатиметься тут.",
-    "description": "EmptyState supporting text shown inside a lab ListInput when its collection has no records, above the button that adds one. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). Use it as given, with no plural ending or article (e.g. \"Each guest you add appears here.\")."
+    "description": "EmptyState supporting text shown inside a ListInput when its collection has no records, above the button that adds one. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). Use it as given, with no plural ending or article (e.g. \"Each guest you add appears here.\")."
   },
   "@astryx.listInput.addItem": {
     "defaultMessage": "Додати {itemName}",
-    "description": "Accessible label on the button that appends a new record to a lab ListInput. `{itemName}` is the consumer's singular noun for one record (e.g. \"guest\")."
+    "description": "Accessible label on the button that appends a new record to a ListInput. `{itemName}` is the consumer's singular noun for one record (e.g. \"guest\")."
   },
   "@astryx.listInput.removeItem": {
     "defaultMessage": "Видалити {itemName} {position, number}",
-    "description": "Accessible label and tooltip on the button that deletes one record from a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"Remove guest 2\")."
+    "description": "Accessible label and tooltip on the button that deletes one record from a ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"Remove guest 2\")."
   },
   "@astryx.listInput.removeUnavailable": {
     "defaultMessage": "Видалення недоступне, коли список вимкнено",
@@ -701,139 +701,51 @@
   },
   "@astryx.listInput.reorderItem": {
     "defaultMessage": "Змінити порядок: {itemName} {position, number}",
-    "description": "Accessible label on the drag-handle button that reorders one record in a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"Reorder guest 2\")."
+    "description": "Accessible label on the drag-handle button that reorders one record in a ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"Reorder guest 2\")."
   },
   "@astryx.listInput.itemName": {
     "defaultMessage": "{itemName} {position, number}",
-    "description": "The name of one record in a lab ListInput, which its reorder handle (\"Reorder guest 2\") and the reorder announcements use. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"guest 2\")."
+    "description": "The name of one record in a ListInput, which its reorder handle (\"Reorder guest 2\") and the reorder announcements use. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"guest 2\")."
   },
   "@astryx.listInput.fieldLabelWithPosition": {
     "defaultMessage": "{header}, {itemName} {position, number} з {total, number}",
-    "description": "Accessible name for a field inside a lab ListInput row after the first row, disambiguating repeated column labels. `{header}` is the column's own label (e.g. \"Name\"); `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are the row's 1-based index and the total row count (e.g. \"Name, guest 2 of 3\")."
+    "description": "Accessible name for a field inside a ListInput row after the first row, disambiguating repeated column labels. `{header}` is the column's own label (e.g. \"Name\"); `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are the row's 1-based index and the total row count (e.g. \"Name, guest 2 of 3\")."
   },
   "@astryx.listInput.reorderInstructions": {
     "defaultMessage": "Використовуйте Arrow Up або Arrow Down, щоб перемістити цей елемент на одну позицію. Натисніть Space або Enter, щоб підняти його для розширеного перевпорядкування за допомогою клавіатури.",
-    "description": "Visually-hidden instructions describing how to use a lab ListInput row's keyboard reorder handle, referenced via aria-describedby from every reorder button."
+    "description": "Visually-hidden instructions describing how to use a ListInput row's keyboard reorder handle, referenced via aria-describedby from every reorder button."
   },
   "@astryx.listInput.announceAdded": {
     "defaultMessage": "Додано {itemName} {position, number}.",
-    "description": "Screen-reader-only live announcement after a new record is appended to a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is the new record's 1-based row number."
+    "description": "Screen-reader-only live announcement after a new record is appended to a ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is the new record's 1-based row number."
   },
   "@astryx.listInput.announceRemoved": {
     "defaultMessage": "Видалено {itemName} {position, number}.",
-    "description": "Screen-reader-only live announcement after a record is deleted from a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is the removed record's former 1-based row number."
+    "description": "Screen-reader-only live announcement after a record is deleted from a ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is the removed record's former 1-based row number."
   },
   "@astryx.listInput.announceGrabbed": {
     "defaultMessage": "Піднято {itemName} {position, number}. Використовуйте стрілки для переміщення, Space або Enter, щоб опустити, і Escape, щоб скасувати.",
-    "description": "Screen-reader-only live announcement when a lab ListInput record's keyboard reorder handle enters extended \"lift\" mode. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number."
+    "description": "Screen-reader-only live announcement when a ListInput record's keyboard reorder handle enters extended \"lift\" mode. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number."
   },
   "@astryx.listInput.announceMovedToPosition": {
     "defaultMessage": "{itemName} переміщено на позицію {position, number} з {total, number}.",
-    "description": "Screen-reader-only live announcement each time a lab ListInput record's reorder position changes (arrow-key step, keyboard lift-mode preview, or pointer drag). `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are the record's new 1-based position and the total row count."
+    "description": "Screen-reader-only live announcement each time a ListInput record's reorder position changes (arrow-key step, keyboard lift-mode preview, or pointer drag). `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are the record's new 1-based position and the total row count."
   },
   "@astryx.listInput.announceReorderCancelled": {
     "defaultMessage": "Зміну порядку скасовано.",
-    "description": "Screen-reader-only live announcement when a lab ListInput reorder in progress is cancelled (Escape key, blur, or the collection becoming disabled/loading mid-drag)."
+    "description": "Screen-reader-only live announcement when a ListInput reorder in progress is cancelled (Escape key, blur, or the collection becoming disabled/loading mid-drag)."
   },
   "@astryx.listInput.announceReturnedToPosition": {
     "defaultMessage": "{itemName} повернуто на позицію {position, number}.",
-    "description": "Screen-reader-only live announcement when a lab ListInput reorder is committed without the record's position actually changing. `{itemName}` is the consumer's singular noun for one record; `{position}` is its unchanged 1-based row number."
+    "description": "Screen-reader-only live announcement when a ListInput reorder is committed without the record's position actually changing. `{itemName}` is the consumer's singular noun for one record; `{position}` is its unchanged 1-based row number."
   },
   "@astryx.listInput.announceDropped": {
     "defaultMessage": "{itemName} розміщено на позиції {position, number} з {total, number}.",
-    "description": "Screen-reader-only live announcement when a lab ListInput reorder is committed with the record's position actually changing. `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are its new 1-based position and the total row count."
+    "description": "Screen-reader-only live announcement when a ListInput reorder is committed with the record's position actually changing. `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are its new 1-based position and the total row count."
   },
   "@astryx.listInput.announceAlreadyAtBoundary": {
     "defaultMessage": "{itemName} уже {boundary, select, first {на початку списку} last {у кінці списку} other {}}.",
     "description": "Screen-reader-only live announcement when an arrow-key reorder attempt has no effect because the record is already at that end of the list. `{itemName}` is the consumer's singular noun for one record; `{boundary}` is always exactly \"first\" or \"last\"."
-  },
-  "@astryx.diffViewer.label": {
-    "defaultMessage": "Diff",
-    "description": "Accessible name of a lab DiffViewer's scrollable code area when the file has no path to name it."
-  },
-  "@astryx.diffViewer.renamedPath": {
-    "defaultMessage": "{oldPath} → {newPath}",
-    "description": "File path shown in a lab DiffViewer header when the file was renamed. `{oldPath}` and `{newPath}` are file paths and must stay untranslated; keep the arrow pointing from the old path to the new one."
-  },
-  "@astryx.diffViewer.statusAdded": {
-    "defaultMessage": "Додано",
-    "description": "Badge in a lab DiffViewer file header marking a file that the change creates."
-  },
-  "@astryx.diffViewer.statusDeleted": {
-    "defaultMessage": "Видалено",
-    "description": "Badge in a lab DiffViewer file header marking a file that the change removes."
-  },
-  "@astryx.diffViewer.statusRenamed": {
-    "defaultMessage": "Перейменовано",
-    "description": "Badge in a lab DiffViewer file header marking a file that the change moves to a new path."
-  },
-  "@astryx.diffViewer.addedCount": {
-    "defaultMessage": "+{count, number}",
-    "description": "Compact count of added lines shown in a lab DiffViewer file header, e.g. \"+12\". Hidden from screen readers, which hear `@astryx.diffViewer.stats` instead."
-  },
-  "@astryx.diffViewer.removedCount": {
-    "defaultMessage": "−{count, number}",
-    "description": "Compact count of removed lines shown in a lab DiffViewer file header, e.g. \"−3\" (a minus sign). Hidden from screen readers, which hear `@astryx.diffViewer.stats` instead."
-  },
-  "@astryx.diffViewer.stats": {
-    "defaultMessage": "{added, plural, one {# рядок додано} few {# рядки додано} many {# рядків додано} other {# рядка додано}}, {removed, plural, one {# рядок видалено} few {# рядки видалено} many {# рядків видалено} other {# рядка видалено}}",
-    "description": "Screen-reader text for the line counts in a lab DiffViewer file header, e.g. \"12 lines added, 3 lines removed\"."
-  },
-  "@astryx.diffViewer.added": {
-    "defaultMessage": "Додано",
-    "description": "Screen-reader text marking one line of a lab DiffViewer as added by the change; sighted readers see a + sign and a tinted row."
-  },
-  "@astryx.diffViewer.removed": {
-    "defaultMessage": "Видалено",
-    "description": "Screen-reader text marking one line of a lab DiffViewer as removed by the change; sighted readers see a - sign and a tinted row."
-  },
-  "@astryx.diffViewer.lineNumberButton": {
-    "defaultMessage": "{side, select, old {Початковий рядок {line, number}} other {Змінений рядок {line, number}}}",
-    "description": "Accessible label of a clickable line number in a lab DiffViewer (callers use it, for example, to start a comment on that line). `side` is `old` for the file before the change and `new` for the file after it; `line` is the line number in that version."
-  },
-  "@astryx.diffViewer.columnOldLine": {
-    "defaultMessage": "Номер початкового рядка",
-    "description": "Screen-reader-only header of a lab DiffViewer column holding line numbers in the file before the change. Pairs with `@astryx.diffViewer.lineNumberButton` (\"Original line …\")."
-  },
-  "@astryx.diffViewer.columnNewLine": {
-    "defaultMessage": "Номер зміненого рядка",
-    "description": "Screen-reader-only header of a lab DiffViewer column holding line numbers in the file after the change. Pairs with `@astryx.diffViewer.lineNumberButton` (\"Changed line …\")."
-  },
-  "@astryx.diffViewer.columnChange": {
-    "defaultMessage": "Зміна",
-    "description": "Screen-reader-only header of a lab DiffViewer column that marks each line as added or removed (noun: the kind of change)."
-  },
-  "@astryx.diffViewer.columnCode": {
-    "defaultMessage": "Код",
-    "description": "Screen-reader-only header of the source-code column in a lab DiffViewer's single-column (unified) view."
-  },
-  "@astryx.diffViewer.columnOldCode": {
-    "defaultMessage": "Початковий код",
-    "description": "Screen-reader-only header of the source-code column for the file before the change, in a lab DiffViewer's side-by-side (split) view."
-  },
-  "@astryx.diffViewer.columnNewCode": {
-    "defaultMessage": "Змінений код",
-    "description": "Screen-reader-only header of the source-code column for the file after the change, in a lab DiffViewer's side-by-side (split) view."
-  },
-  "@astryx.diffViewer.binary": {
-    "defaultMessage": "Двійковий файл не показано",
-    "description": "Message in place of line changes in a lab DiffViewer when the file is binary and has no text diff."
-  },
-  "@astryx.diffViewer.noChanges": {
-    "defaultMessage": "Немає змін у вмісті",
-    "description": "Message in a lab DiffViewer when a file changed only its path or mode, so there are no line changes to show."
-  },
-  "@astryx.diffViewer.largeChange": {
-    "defaultMessage": "Велика зміна: {count, plural, one {# рядок} few {# рядки} many {# рядків} other {# рядка}}",
-    "description": "Label of a folded block in a lab DiffViewer. The change was too large to compare line by line, so the block shows its old lines as removed and its new lines as added, folded until the reader opens it. `{count}` is the number of removed plus added lines in the block; some can be the same on both sides, because the block was not compared. Keep it short: it shares one row with the Show full diff button."
-  },
-  "@astryx.diffViewer.showFullDiff": {
-    "defaultMessage": "Показати повний diff",
-    "description": "Button beside `@astryx.diffViewer.largeChange` in a lab DiffViewer that shows the folded lines of a large change. Pairs with `@astryx.diffViewer.hideFullDiff`."
-  },
-  "@astryx.diffViewer.hideFullDiff": {
-    "defaultMessage": "Приховати повний diff",
-    "description": "Button beside `@astryx.diffViewer.largeChange` in a lab DiffViewer that folds the lines of a large change again after `@astryx.diffViewer.showFullDiff` showed them."
   },
   "@astryx.markdownHeadingLinks.copied": {
     "defaultMessage": "Посилання скопійовано",
