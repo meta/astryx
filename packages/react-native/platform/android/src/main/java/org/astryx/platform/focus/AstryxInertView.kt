@@ -10,12 +10,18 @@
 //
 // While inert the view blocks focus for its descendants (FOCUS_BLOCK_DESCENDANTS): the focus search does not collect
 // them and a request to focus one of them is refused, while each keeps its own focusable state. A focus already inside
-// when the view turns inert is cleared, so the window gives it to a view outside (out of touch mode the window focuses
-// its first focusable view; in touch mode nothing holds focus). Not inert, the view takes its descendant focus rule back
-// and is a plain View. Touch and the accessibility tree are the caller's props. Emulator evidence only.
+// when the view turns inert is cleared, as the web blurs a control in a panel it hides, in touch mode too: a text field
+// focused there blurs (its onBlur runs) and the soft keyboard it opened closes. Out of touch mode the window then gives
+// the focus to its first focusable view outside the subtree. In touch mode nothing takes it; Android 9 and older would
+// move it to the window's first focusable view (possibly another text field), so there the window's root blocks focus
+// for that one clear, as React Native's text input does. Not inert, the view takes its descendant focus rule back and
+// is a plain View. Touch and the accessibility tree are the caller's props. Emulator evidence only.
 package org.astryx.platform.focus
 
+import android.content.Context
+import android.os.Build
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.annotations.ReactProp
@@ -34,11 +40,30 @@ public class AstryxInertView(context: ThemedReactContext) : ReactViewGroup(conte
       field = value
       if (value) {
         descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-        findFocus()?.takeIf { it !== this }?.clearFocus()
+        releaseFocusInside()
       } else {
         descendantFocusability = activeFocusability
       }
     }
+
+  /** Clears a focus held by a view inside, without handing it to another view in touch mode, and closes the soft keyboard a text field there opened. */
+  private fun releaseFocusInside() {
+    val focused = findFocus()?.takeIf { it !== this } ?: return
+    val editor = focused.onCheckIsTextEditor()
+    val token = focused.windowToken
+    val root = rootView as? ViewGroup
+    if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P && isInTouchMode && root != null && root !== this) {
+      val rootFocusability = root.descendantFocusability
+      root.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+      focused.clearFocus()
+      root.descendantFocusability = rootFocusability
+    } else {
+      focused.clearFocus()
+    }
+    if (editor && token != null) {
+      (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(token, 0)
+    }
+  }
 
   /** The engine-neutral seam (org.astryx.platform.seam): `inert` writes this view's state. */
   internal val host: AstryxInertViewHost =

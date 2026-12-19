@@ -4,8 +4,9 @@
 // a D-pad or switch access). Tab A is shown; tab B is the unselected tab, laid out on top of it at opacity 0 and hidden
 // from assistive technology, as the drawn tabs view keeps it. Android moves keyboard focus by geometry over every
 // focusable view in the window, so Tab from tab A's top control reached tab B's tiles (a grid right under it). In
-// AstryxInertView with `inert`, tab B's tiles never take the focus, a focus held inside leaves when it turns inert,
-// TalkBack's tree skips it, and turning it active restores everything. Runs on an emulator:
+// AstryxInertView with `inert`, tab B's tiles never take the focus, a focus held inside leaves when it turns inert (in
+// touch mode a focused text field blurs and no other field takes the focus), TalkBack's tree skips it, and turning it
+// active restores everything. Runs on an emulator:
 // `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through `am instrument`.
 package org.astryx.platform.focus
 
@@ -13,6 +14,7 @@ import android.content.Intent
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.test.platform.app.InstrumentationRegistry
 import com.facebook.react.soloader.OpenSourceMergedSoMapping
@@ -195,6 +197,41 @@ internal class InertViewFocusTest {
   }
 
   @Test
+  fun inTouchModeAFieldInsideBlursAndNoOtherFieldTakesTheFocus() {
+    // A tap or TalkBack selects another tab while a text field in the tab being left has the focus.
+    instrumentation.setInTouchMode(true)
+    val a = tabA()
+    val inert = AstryxInertView(themed)
+    val b = tabB(inert)
+    lateinit var fieldA: EditText
+    lateinit var fieldB: EditText
+    instrumentation.runOnMainSync {
+      fieldA = EditText(activity)
+      fieldA.id = A_FIELD
+      fieldA.layout(0, 4 * ROW, width, 5 * ROW)
+      a.layer.addView(fieldA)
+      fieldB = EditText(activity)
+      fieldB.id = B_FIELD
+      fieldB.layout(0, 3 * ROW, width, 4 * ROW)
+      b.layer.addView(fieldB)
+    }
+    mount(a, b)
+    focus(fieldB)
+    instrumentation.runOnMainSync { inert.inert = true }
+    instrumentation.waitForIdleSync()
+    var focusedB = true
+    var focusedA = true
+    instrumentation.runOnMainSync {
+      focusedB = fieldB.isFocused
+      focusedA = fieldA.isFocused
+    }
+    assertFalse("the field in the inert tab blurs", focusedB)
+    assertFalse("no other field takes the focus in touch mode", focusedA)
+    val now = focused()
+    assertFalse("nothing in the inert tab holds the focus (now ${now?.id})", now === fieldB || now in b.tiles)
+  }
+
+  @Test
   fun selectingTheTabRestoresItsFocus() {
     instrumentation.setInTouchMode(false)
     val a = tabA()
@@ -233,5 +270,7 @@ internal class InertViewFocusTest {
     const val A_TOP = 100
     const val A_ROW = 200
     const val B_TILE = 300
+    const val A_FIELD = 400
+    const val B_FIELD = 401
   }
 }

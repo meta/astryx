@@ -2,9 +2,8 @@
 /**
  * The drawn tabs view (`render="drawn"`): visited tabs as full-size layers, the focused one shown, and the app's
  * `tabBar` floating over their bottom edge (its height reaches each tab's `useScreenInsets()`). Unfocused visited tabs stay mounted, laid out and unhidden by
- * `<Activity>` (so they keep their state), but are transparent and inert, as the web hides an inactive tab panel: not
- * touchable, out of the accessibility tree and out of keyboard focus (platform/src/focus/InertView.tsx; Android moves
- * keyboard focus by geometry, so without that Tab reached a hidden tab's controls).
+ * `<Activity>`, so they keep their state. They are transparent and inert (platform/src/focus/InertView.tsx), as the
+ * web hides an inactive tab panel: no touch, no screen reader and no keyboard focus.
  *
  * The focused tab's `bottomAccessory` has one owner. A tab bar that draws it (the default drawn bar, or a custom `tabBar`
  * that renders the library's `TabBar` with a `bottomAccessory`) lays it out with the bar, above it as the system tab

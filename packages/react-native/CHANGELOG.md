@@ -8,7 +8,9 @@
   access) moves by position over every focusable view in the window, so Tab from a control near the top of the
   selected tab could land on a control of the hidden tab, and no visible control showed the focus. An unselected tab
   is now inert, as the web hides an inactive tab panel: no touch, no screen reader and no keyboard focus. Selecting
-  it restores all three. TalkBack and VoiceOver already skipped it and still do. A new Android native view,
+  it restores all three. TalkBack and VoiceOver already skipped it and still do. On Android a control focused in the
+  tab being left now loses the focus when another tab is selected, by touch or TalkBack too: a text field there blurs
+  (its `onBlur` runs) and its soft keyboard closes, and no other field takes the focus. A new Android native view,
   `AstryxInertView` (prop `inert`), blocks keyboard focus for its subtree while `inert`. iOS does not register it, and
   a binary without it renders a plain View with the touch and accessibility props, as before. No app change is
   needed.
