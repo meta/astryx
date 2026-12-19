@@ -412,6 +412,77 @@ describe('ci.yml checkout steps', () => {
     }
   });
 
+  it('stop a left-behind git from /proc, with no pgrep on the path', async ({
+    skip,
+  }) => {
+    // A runner image without procps: the script reads /proc on its own.
+    if (!fs.existsSync('/proc/self/cwd')) skip('this machine has no /proc');
+    const {script, runs} = clearScript();
+    const run = runs.find(each => each.includes(' - .test-scope '));
+    const workspace = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'clear-proc-')),
+    );
+    const bin = path.join(workspace, 'bin');
+    const tools = path.join(workspace, 'tools');
+    const target = path.join(workspace, '.test-scope');
+    const sibling = path.join(workspace, '.other');
+    for (const dir of [bin, tools, target, sibling]) fs.mkdirSync(dir);
+    const which = name =>
+      spawnSync('bash', ['-c', `command -v ${name}`], {
+        encoding: 'utf8',
+      }).stdout.trim();
+    // Only what the step needs: no pgrep, no lsof.
+    for (const tool of [
+      'bash',
+      'cat',
+      'readlink',
+      'find',
+      'rm',
+      'sed',
+      'sleep',
+    ])
+      fs.symlinkSync(which(tool), path.join(tools, tool));
+    const stand = name => {
+      const file = path.join(bin, name);
+      fs.copyFileSync(which('sleep'), file);
+      fs.chmodSync(file, 0o755);
+      return file;
+    };
+    const git = stand('git');
+    const helper = stand('git-remote-https');
+    const children = [
+      spawn(git, ['60'], {cwd: target, stdio: 'ignore'}),
+      spawn(helper, ['60'], {cwd: target, stdio: 'ignore'}),
+      spawn(git, ['60'], {cwd: sibling, stdio: 'ignore'}),
+    ];
+    const [inside, insideHelper, outside] = children;
+    const exited = child =>
+      Promise.race([
+        new Promise(resolve => child.once('exit', () => resolve(true))),
+        new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+      ]);
+    try {
+      await new Promise(resolve => setTimeout(resolve, 200));
+      const result = spawnSync('bash', ['-euo', 'pipefail', '-c', run], {
+        cwd: workspace,
+        env: {
+          PATH: tools,
+          GITHUB_WORKSPACE: workspace,
+          CLEAR_FIRST_TRY: script,
+        },
+        encoding: 'utf8',
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(await exited(inside)).toBe(true);
+      expect(await exited(insideHelper)).toBe(true);
+      expect(outside.exitCode).toBeNull();
+      expect(fs.readdirSync(target)).toEqual([]);
+    } finally {
+      for (const child of children) child.kill();
+      fs.rmSync(workspace, {recursive: true, force: true});
+    }
+  });
+
   it('end both tries before their job does', () => {
     const late = checkouts
       .filter(({job, step}) => {
