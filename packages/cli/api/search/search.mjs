@@ -37,10 +37,9 @@ import {runTree} from '../../foundation/route/route.mjs';
 import {SEARCH_TREE} from './tree.mjs';
 import {linkSearchResponse} from '../component/_adapter.mjs';
 
-// The domains a search covers (the command handler lists them), the command
-// that lists each one (the handler's no-match line), and what build reads
-// from search: its word vocabulary, the components a search read, and the
-// keywords of Core's components.
+// The command handler lists the search domains and points a no-match search
+// at each one's listing. Build reads search's word vocabulary, the components
+// a search read, and Core's component keywords.
 export {
   LISTING_COMMANDS,
   SEARCH_DOMAINS,

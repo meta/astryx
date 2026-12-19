@@ -279,7 +279,9 @@ async function discoverAnswers(query, type) {
  * @param {boolean} partial - components, hooks and templates were not searched
  */
 function browseCommand(type, partial) {
-  if (!type) return partial ? 'docs' : 'component --list';
+  if (!type) {
+    return partial ? LISTING_COMMANDS.doc : LISTING_COMMANDS.component;
+  }
   return LISTING_COMMANDS[type];
 }
 
