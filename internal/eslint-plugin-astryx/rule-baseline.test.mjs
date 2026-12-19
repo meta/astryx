@@ -5,7 +5,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
-import {checkBaseline, entriesAt, grownEntries} from './rule-baseline.mjs';
+import {
+  changedSince,
+  checkBaseline,
+  entriesAt,
+  grownEntries,
+} from './rule-baseline.mjs';
 
 const listed = {
   'packages/core/src/A.tsx': ['AST-001', 'AST-001', 'FR3'],
@@ -79,7 +84,7 @@ describe('a site a change adds against its merge base', () => {
     ]);
   });
 
-  it('is not found for a site the merge base had, moved, or removed', () => {
+  it('is not found for a site the merge base had, removed or moved within its file', () => {
     expect(
       grownEntries(
         {
@@ -92,6 +97,24 @@ describe('a site a change adds against its merge base', () => {
         },
       ),
     ).toEqual([]);
+  });
+
+  it('lists a file the working tree changes, before it is committed', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rule-baseline-'));
+    const git = (...args) =>
+      execFileSync('git', ['-C', root, ...args], {encoding: 'utf8'});
+    try {
+      git('init', '-q');
+      fs.writeFileSync(path.join(root, 'A.tsx'), '// one\n');
+      fs.writeFileSync(path.join(root, 'B.tsx'), '// two\n');
+      git('add', '-A');
+      git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base');
+      const base = git('rev-parse', 'HEAD').trim();
+      fs.writeFileSync(path.join(root, 'A.tsx'), '// one, see FR3\n');
+      expect(changedSince(root, base)).toEqual(['A.tsx']);
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
   });
 
   it('reads each file as the merge base has it, and a new file has none', async () => {

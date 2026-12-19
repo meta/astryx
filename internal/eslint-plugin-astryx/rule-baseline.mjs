@@ -119,6 +119,24 @@ export function grownEntries(base, head) {
 }
 
 /**
+ * The files the working tree changes against the commit `base`, committed or
+ * not, so a local run sees an edit before it is committed.
+ *
+ * @param {string} root
+ * @param {string} base
+ * @returns {string[]}
+ */
+export function changedSince(root, base) {
+  return execFileSync(
+    'git',
+    ['-C', root, 'diff', '--name-only', '--no-renames', base],
+    {encoding: 'utf8'},
+  )
+    .split('\n')
+    .filter(Boolean);
+}
+
+/**
  * Each of `files` as the commit `ref` has it, linted by `lintText(text,
  * filePath)` into its entries. A file `ref` does not have has none.
  *
@@ -224,13 +242,9 @@ export async function runRuleBaseline({
     if (allowStale && baseAt !== -1) {
       const base = argv[baseAt + 1];
       const listed = JSON.parse(current);
-      const files = execFileSync(
-        'git',
-        ['-C', root, 'diff', '--name-only', '--no-renames', base, 'HEAD'],
-        {encoding: 'utf8'},
-      )
-        .split('\n')
-        .filter(file => listed[file] && baseline[file]);
+      const files = changedSince(root, base).filter(
+        file => listed[file] && baseline[file],
+      );
       const atBase = await entriesAt({
         root,
         ref: base,
