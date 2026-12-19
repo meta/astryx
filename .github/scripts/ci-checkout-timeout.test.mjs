@@ -145,10 +145,10 @@ describe('ci.yml checkout steps', () => {
         const id = step.id;
         const ok =
           typeof id === 'string' &&
-          // A retry into the same subfolder starts from a cleared folder.
+          // A retry into the same folder, the workspace included, starts
+          // from a cleared folder.
           (clear !== undefined) ===
-            ((again?.with?.path ?? '.') === (step.with?.path ?? '.') &&
-              (step.with?.path ?? '.') !== '.') &&
+            ((again?.with?.path ?? '.') === (step.with?.path ?? '.')) &&
           (!clear || clear.if === `steps.${id}.outcome == 'failure'`) &&
           step['continue-on-error'] === true &&
           again?.id === `${id}_again` &&
