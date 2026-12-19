@@ -4,8 +4,9 @@
  * build-storybook finds the pull request's merge base once, from GitHub's
  * compare, fetching that one commit only when the head checkout lacks it; only
  * when the compare call fails does it search the history, up to five times 200
- * commits deep. It fetches no base branch, and how far a branch is behind
- * never fails the job. Without a merge base the size and API
+ * commits deep. It fetches the base branch only for an interaction check or
+ * when the compare call fails, and how far a branch is behind never fails the
+ * job. Without a merge base the size and API
  * comparisons are skipped by name. The API change report reads that same
  * merge base instead of searching again.
  */
