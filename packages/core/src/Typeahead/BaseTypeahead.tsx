@@ -1494,9 +1494,9 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   }, [searchSource, applyBootstrapResults, setLoading]);
 
   // A list shown before the caller's committed values changed is no longer
-  // current (component:Tokenizer FR13). While the list is open, it reloads the
-  // same query, its typed text or the focus list, from the source those values
-  // now filter. A closed list stays closed; opening it loads that source.
+  // current (component:Tokenizer FR13, spec:AST-092 FR4). While the list is
+  // open, it reloads the same query, its typed text or the focus list, from
+  // the source those values now filter. A closed list stays closed; opening it loads that source.
   // Decided from the state at the moment the committed values change, with no
   // remembered outcome:
   // - at the limit: close, whatever the query (FR15);

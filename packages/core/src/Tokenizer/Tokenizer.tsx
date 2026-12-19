@@ -2321,10 +2321,10 @@ export function Tokenizer<T extends SearchableItem>({
             aria-disabled={isDisabled || undefined}
             // The description follows the inline input's order: the caller's
             // ids, the field description, the status message, then the disabled
-            // reason. The hidden count and the token labels follow, each by id.
-            // The algorithm separates referenced elements, so no list
-            // punctuation is written here. A default token is display-only and
-            // is its own label. A custom token can hold controls, so a hidden
+            // reason (`spec:AST-085` FR5). The hidden count and the token labels
+            // follow, each by id. The algorithm separates referenced elements,
+            // so no list punctuation is written here (AR6). A default token is
+            // display-only and is its own label. A custom token can hold controls, so a hidden
             // copy of its item label stands in.
             aria-describedby={
               [

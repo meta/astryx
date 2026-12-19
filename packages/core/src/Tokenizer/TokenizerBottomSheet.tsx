@@ -349,9 +349,10 @@ function TokenizerSheetContent<T extends SearchableItem>({
   const isRowFocusedRef = useRef(false);
   // The Clear all confirmation is in the DOM only while it is open. Dialog
   // has no exit animation, so its close is its unmount, and the close handler
-  // then moves focus back into the sheet. After a clear, Clear all is
-  // aria-disabled but keeps focus: focus on the search field would open the
-  // on-screen keyboard over the cleared rows. A confirmed clear is announced
+  // then moves focus back into the sheet
+  // (`architecture:react-component-runtime` INV2). After a clear, Clear all is
+  // aria-disabled but keeps focus (FR24, `spec:AST-085` FR4). Focus on the
+  // search field would open the on-screen keyboard over the cleared rows. A confirmed clear is announced
   // once the confirmation has closed, so the words reach the sheet on top.
   const [isClearConfirmationOpen, setIsClearConfirmationOpen] = useState(false);
   const [isDiscardConfirmationOpen, setIsDiscardConfirmationOpen] =
@@ -1028,7 +1029,8 @@ function TokenizerSheetContent<T extends SearchableItem>({
           size="lg"
           isDisabled={draftValue.length === 0}
           // With a tooltip, Button uses aria-disabled, so Clear all stays
-          // focusable after a clear and says why it does nothing.
+          // focusable after a clear and says why it does nothing
+          // (`spec:AST-085` FR1; FR24).
           tooltip={
             draftValue.length === 0
               ? t('@astryx.tokenizer.nothingToClear')

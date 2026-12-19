@@ -22,7 +22,7 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:overlay-dismissal]
+families: [family:input-fields/FR7, family:overlay-dismissal]
 design_specs: []
 architecture:
   [
@@ -41,6 +41,7 @@ system_specs:
     spec:AST-059/FR2,
     spec:AST-059/FR7,
     spec:AST-085,
+    spec:AST-085/FR1,
     spec:AST-085/FR2,
     spec:AST-086,
     spec:AST-086/FR8,

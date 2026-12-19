@@ -10,8 +10,8 @@
  *   Tokenizer passes a key for its committed values through it, and whether
  *   those values reached its limit. When the key changes while the list is
  *   open, BaseTypeahead reloads the list. So a committed value leaves it and a
- *   removed one returns (component:Tokenizer FR13). At the limit it closes the
- *   list instead (FR15). A source that is only rebuilt in render does not
+ *   removed one returns (component:Tokenizer FR13, spec:AST-092 FR4). At the
+ *   limit it closes the list instead (FR15). A source that is only rebuilt in render does not
  *   change the key and reloads nothing.
  */
 
