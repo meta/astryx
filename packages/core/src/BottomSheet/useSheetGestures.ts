@@ -2055,7 +2055,7 @@ export function useSheetGestures({
         // is the panel's own stylesheet's to honor (its transform transition
         // collapses under the preference), not an inline `none` here: the
         // shorthand would also silence the panel's opacity transition, the
-        // reduced-motion cross-fade on a coarse pointer.
+        // reduced-motion cross-fade.
         transition:
           isOpen && (isDragging || isScrollAreaReconciling)
             ? 'none'

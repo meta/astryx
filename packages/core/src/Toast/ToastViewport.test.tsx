@@ -1923,7 +1923,7 @@ describe('Toast native motion contract', () => {
     expect(screen.queryByText('Bubbled transition')).not.toBeInTheDocument();
   });
 
-  it('keeps reduced motion transitions eventful for exit cleanup', () => {
+  it('keeps reduced motion transitions eventful for exit cleanup, and fades the card', () => {
     const toastSource = readFileSync(
       'packages/core/src/Toast/Toast.tsx',
       'utf8',
@@ -1933,11 +1933,19 @@ describe('Toast native motion contract', () => {
       'utf8',
     );
 
+    // The card fades in place: opacity only, 200 ms.
     expect(toastSource).toContain(
+      "'@media (prefers-reduced-motion: reduce)': 'opacity'",
+    );
+    expect(toastSource).toContain(
+      "'@media (prefers-reduced-motion: reduce)': '200ms'",
+    );
+    // The row still ends with an event, after the card's fade.
+    expect(viewportSource).toContain(
       "'@media (prefers-reduced-motion: reduce)': '0.01ms'",
     );
     expect(viewportSource).toContain(
-      "'@media (prefers-reduced-motion: reduce)': '0.01ms'",
+      "'@media (prefers-reduced-motion: reduce)': '200ms'",
     );
   });
 

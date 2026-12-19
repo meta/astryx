@@ -95,7 +95,7 @@ export const reducedMotionCrossFade = {
   /**
    * The Reduced Motion cross-fade, in ms, on `curves.move`: under
    * Reduce Motion an entrance, exit, presentation switch or state change
-   * becomes an opacity-only cross-fade of this length on a coarse pointer
+   * becomes an opacity-only cross-fade of this length on every pointer
    * (design:reduced-motion DR2 caps it at 200 ms, by owner decision DEC-1
    * of 2026-10-24, departing from UIKit's own navigation cross-fade,
    * measured below at 0.5 s). Not a role: nothing lengthens it (DR4).

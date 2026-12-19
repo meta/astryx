@@ -277,8 +277,7 @@ describe('touch presentation', () => {
     // - one that names the pointer or the touch callout (any word of either
     //   query, any case), or a compact size with its breakpoint, is one of
     //   the resolver's own spellings or a query the presentation does not
-    //   decide (a second pointer, a fine pointer, Reduce Motion split by
-    //   pointer);
+    //   decide (a second pointer, a fine pointer, Reduce Motion);
     // - one within three characters of any of those spellings, case aside,
     //   is that spelling exactly: a capital, a digit or a typo anywhere, in
     //   the at-rule, a feature or a value, fails.
@@ -287,8 +286,7 @@ describe('touch presentation', () => {
       touchKeys.iosSupports,
       '@media (any-pointer: coarse)',
       '@media (pointer: fine)',
-      reducedMotionKeys.fade,
-      reducedMotionKeys.instant,
+      reducedMotionKeys.reduce,
     ]);
     const references = new Set<string>([...pointerKeys, touchKeys.compact]);
     // AppShell's standard width points are width-only queries, not the
