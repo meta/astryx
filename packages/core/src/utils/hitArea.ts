@@ -26,9 +26,9 @@
 // and its hit area must never take a neighbor's taps. Each side grows toward
 // the minimum and stops at half the gap to the nearest neighbor on that side,
 // so a tap always goes to the nearer target. CSS cannot see the neighbors, so a
-// live control measures them. It measures only under a coarse primary pointer
-// and only on screen, in one read pass per frame within a 4 ms budget. Until
-// the first pass the insets are 0, so first paint never overlaps anything.
+// live control measures: only under a coarse primary pointer (AST-094), only on
+// screen, and in one read pass per frame within a 4 ms budget. Until the first
+// pass the insets are 0, so first paint never overlaps anything.
 // The insets are lengths in the control's own box, so a pass measures in its
 // layout px. A layer that opens from a smaller scale then keeps the insets of
 // the size it settles at.

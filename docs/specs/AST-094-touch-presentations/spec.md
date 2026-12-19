@@ -40,7 +40,6 @@ verified_by:
     "packages/core/src/hooks/useLongPress.ts",
     "packages/core/src/utils/clickGuard.ts",
     "packages/core/src/utils/coarsePointer.ts",
-    "packages/core/src/utils/hitArea.ts",
     "packages/core/src/utils/presentation.ts",
     "packages/core/src/utils/pressFeedback.ts",
     "packages/core/src/utils/selectionLock.ts",
