@@ -30,7 +30,8 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:input-fields, family:overlay-dismissal]
+families:
+  [family:input-fields, family:overlay-dismissal, family:input-fields/FR10]
 design_specs: []
 architecture:
   [

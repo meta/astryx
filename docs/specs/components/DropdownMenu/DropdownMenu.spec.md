@@ -35,6 +35,8 @@ architecture:
     architecture:component-theming-surface,
     architecture:interaction-modality,
     architecture:layer-runtime,
+    architecture:component-style-authoring/INV7,
+    architecture:interaction-modality/INV1,
   ]
 contributing: []
 system_specs:

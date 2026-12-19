@@ -30,6 +30,7 @@ architecture:
     architecture:react-component-runtime,
     architecture:component-style-authoring,
     architecture:knowledge-contracts,
+    architecture:react-component-runtime/INV10,
   ]
 contributing: []
 system_specs:

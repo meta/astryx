@@ -17,7 +17,7 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:input-fields]
+families: [family:input-fields, family:input-fields/FR8]
 design_specs: []
 architecture: [architecture:component-theming-surface]
 contributing: []

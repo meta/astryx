@@ -21,13 +21,20 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:input-fields, family:overlay-dismissal]
-design_specs: []
+families:
+  [family:input-fields, family:overlay-dismissal, family:input-fields/FR10]
+design_specs:
+  [
+    design:reduced-motion/DR1,
+    design:reduced-motion/DR2,
+    design:reduced-motion/DR3,
+  ]
 architecture:
   [
     architecture:public-component-api,
     architecture:component-theming-surface,
     architecture:layer-runtime,
+    architecture:interaction-modality/INV3,
   ]
 contributing: []
 system_specs:

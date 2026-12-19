@@ -20,7 +20,7 @@ verified_by:
   ]
 modules: []
 families: [family:layout-regions]
-design_specs: []
+design_specs: [design:reduced-motion/DR2]
 architecture:
   [architecture:component-theming-surface, architecture:theme-application]
 contributing: []

@@ -37,7 +37,7 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:input-fields, family:overlay-dismissal]
+families: [family:input-fields, family:overlay-dismissal, family:buttons/FR4]
 design_specs: [design:reduced-motion/DR2, design:reduced-motion/DR3]
 architecture:
   [

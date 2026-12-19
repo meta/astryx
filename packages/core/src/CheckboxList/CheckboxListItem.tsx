@@ -164,8 +164,8 @@ const ERROR_STATUS: InputStatus = {type: 'error'};
  * ItemDescriptionContext; this reads it from inside the slot Item renders. The
  * row cannot wrap the description in an id'd element instead — that turns a
  * plain string into a ReactNode and drops the single-line truncation ListItem
- * documents — and a public `descriptionId` prop would add a prop for which
- * the caller decides nothing Item cannot derive.
+ * documents — and a public `descriptionId` prop would ask the caller for an
+ * id that Item already derives.
  *
  * This component owns `aria-describedby`, so the prop is omitted rather than
  * accepted and overwritten: a caller passing one would otherwise lose the id

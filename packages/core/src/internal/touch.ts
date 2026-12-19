@@ -11,11 +11,11 @@
  * @position An internal entry reserved for Astryx's own packages:
  *   undocumented, outside the public API and its compatibility promise
  *   (spec:AST-017 FR21), versioned in lockstep with Core, and allowed only in
- *   Core and Lab by the `@astryx/no-core-internal-import` lint rule.
- *   Core components import the
+ *   Core and Lab by the `@astryx/no-core-internal-import` lint rule
+ *   (architecture:react-component-runtime INV13). Core components import the
  *   same modules by relative path. Named re-exports only, never a gathering
- *   object: a bundler keeps one copy per page and only what a component uses.
- *   Importing it attaches no
+ *   object: a bundler keeps one copy per page and only what a component uses
+ *   (architecture:component-style-authoring INV6). Importing it attaches no
  *   listeners: a recognizer listens only once a component starts it under a
  *   coarse pointer.
  *

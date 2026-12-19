@@ -26,7 +26,7 @@ verified_by:
   ]
 modules: []
 families: []
-design_specs: []
+design_specs: [design:bidirectionality/DR4]
 architecture:
   [
     architecture:public-component-api,

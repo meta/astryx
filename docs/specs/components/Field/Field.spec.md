@@ -22,7 +22,7 @@ verified_by:
     apps/storybook/rtl-audit/verified-not-applicable.json,
   ]
 modules: []
-families: [family:input-fields]
+families: [family:input-fields, family:input-fields/FR10]
 design_specs: []
 architecture:
   [

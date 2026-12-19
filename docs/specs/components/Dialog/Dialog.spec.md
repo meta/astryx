@@ -22,13 +22,19 @@ verified_by:
   ]
 modules: [module:Dialog/DialogHeader]
 families: [family:overlay-dismissal]
-design_specs: []
+design_specs:
+  [
+    design:reduced-motion/DR1,
+    design:reduced-motion/DR2,
+    design:reduced-motion/DR4,
+  ]
 architecture:
   [
     architecture:interaction-modality,
     architecture:layer-runtime,
     architecture:public-component-api,
     architecture:react-component-runtime,
+    architecture:interaction-modality/INV1,
   ]
 contributing: []
 system_specs:
