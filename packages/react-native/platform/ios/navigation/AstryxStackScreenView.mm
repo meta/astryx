@@ -22,6 +22,7 @@
 #import "AstryxStackScreenSurfaceView.h"
 #import "AstryxHeaderSlotView.h"
 #import "AstryxHeaderSlotSurfaceView.h"
+#import "AstryxScrollOffsetSync.h"
 
 #import <React/RCTConstants.h>
 #import <React/RCTConversions.h>
@@ -124,6 +125,8 @@ static void AstryxBarEdgeToNativeDriver(UIView *view, NSString *routeKey, double
   if ((self = [super initWithFrame:frame])) {
     _props = AstryxStackScreenShadowNode::defaultSharedProps();
     _surface = [[AstryxStackScreenSurfaceView alloc] initWithFrame:frame];
+    // A reused scroll view in this screen while no window holds it (AstryxScrollOffsetSync.h).
+    AstryxScrollOffsetSyncTrackScreen(self);
     _fabricEvents = [[AstryxStackScreenFabricEvents alloc] initWithScreen:self];
     _surface.eventSink = _fabricEvents;
     _surface.layoutHandler = self;

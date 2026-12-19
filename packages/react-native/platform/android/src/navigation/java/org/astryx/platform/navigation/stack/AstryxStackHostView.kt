@@ -40,6 +40,10 @@
 // sheets, menus, Modal and the keyboard keep priority and the router pops (without the gesture) or the app goes to the
 // background. See AstryxFragmentBackBridge for why the host keeps its own back callback.
 //
+// Focus: out of touch mode (a keyboard, D-pad, switch access) the screen a push, a replace or a reset brings on top holds
+// the window's offers of focus to its views until it takes its initial focus from its own top: when its change settles,
+// or when a control first appears in it (focusNewTop). A pop leaves the revealed screen the focus the platform gives it; touch mode is unchanged.
+//
 // Process death: the host fragment is never restored (StackRestore): a re-created one removes itself and its back stack;
 // the remounted JavaScript tree builds the stack again.
 //
@@ -52,11 +56,15 @@ import org.astryx.platform.seam.AstryxStackHostSeamColorScheme
 import org.astryx.platform.seam.AstryxStackHostSeamStackBackPreventedEventSource
 import org.astryx.platform.seam.AstryxStackHostSeamStackPopStartEventSource
 import android.content.Context
+import android.graphics.RectF
 import android.util.Log
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.widget.EditText
+import android.widget.HorizontalScrollView
+import android.widget.ScrollView
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
@@ -71,6 +79,8 @@ import androidx.fragment.app.FragmentTransaction
 import androidx.transition.Fade
 import androidx.transition.Transition
 import com.facebook.react.uimanager.PixelUtil
+import com.facebook.react.uimanager.ReactOverflowView
+import com.facebook.react.uimanager.ViewProps
 import com.google.android.material.transition.MaterialSharedAxis
 import org.astryx.platform.appearance.AstryxNightMode
 import org.astryx.platform.appearance.AstryxWindowStatusBars
@@ -396,6 +406,7 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
     pendingWillShow = null
     restoreStatusBar()
     unregisterFromParentHost()
+    releaseFocusOffers()
     deleted = true
     mountListener?.close()
     mountListener = null
@@ -570,6 +581,7 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
     val transaction = manager.beginTransaction().setReorderingAllowed(true).replace(R.id.astryx_stack_container, incoming, screen.stackTag)
     if (current.isEmpty()) rootTag = screen.stackTag else transaction.addToBackStack(screen.stackTag)
     commit(manager, transaction)
+    focusNewTop(screen)
   }
 
   private fun pop(manager: FragmentManager, current: List<String>, desired: List<String>, animated: Boolean) {
@@ -603,6 +615,7 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
       manager.popBackStack(current.last(), FragmentManager.POP_BACK_STACK_INCLUSIVE)
       commit(manager, manager.beginTransaction().setReorderingAllowed(true).replace(R.id.astryx_stack_container, incoming, screen.stackTag).addToBackStack(screen.stackTag))
     }
+    focusNewTop(screen)
   }
 
   /** A reset: keep the common prefix, pop the rest, push the new screens — no animation. */
@@ -640,6 +653,173 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
     }
     begin(incoming, leaving.toMutableSet().apply { if (keep == 0) fragmentOf(manager, current.firstOrNull())?.let { add(it) } }, animated = false)
     executePending(manager)
+    incoming?.screen?.let { focusNewTop(it) }
+  }
+
+  /**
+   * Out of touch mode (a hardware keyboard, D-pad, Tab, switch access) a window with nothing focused offers its focus to
+   * the first view that becomes focusable, and a focused scroll view hands it to the first of its children that does,
+   * wherever that is: in a screen that is still mounting, that was a view far down its list (a text React Native makes
+   * focusable once its state arrives), and the scroll view scrolled it into sight, so the screen opened scrolled (with a
+   * collapsing header, its bars hidden). A screen a change brings on top (a push, a replace, a reset, the stack's first
+   * screen) holds those offers (AstryxScreenContainer.holdsFocusOffers) until it has its initial focus from its own top
+   * (giveInitialFocus): when the change settles, or, while it shows no control wholly in view yet (content that loads,
+   * moves or fades in later), when one is. Until then no control in it takes the focus and it stays at its top, as a new
+   * web page leaves the focus at the document's start. A focus anywhere else in the window (the person moved it to the
+   * back button, a tab bar or a pane beside the stack) ends the wait and stays where it is. Touch mode is unchanged
+   * (nothing is held or taken), and so is a pop: the revealed screen gets the focus the platform gives it.
+   */
+  private var initialFocusScreen: AstryxStackScreenView? = null
+  /**
+   * The held screen's change settled with nothing to focus: each held offer and each drawn frame looks again (one look
+   * per frame), so a control that turns focusable, or comes into view after it did, is found.
+   */
+  private var initialFocusWaits = false
+  private var initialFocusLookPosted = false
+  private var initialFocusFrames: ViewTreeObserver? = null
+  private val initialFocusFrameLook = ViewTreeObserver.OnPreDrawListener {
+    focusOfferHeld()
+    true
+  }
+
+  private fun focusNewTop(screen: AstryxStackScreenView) {
+    releaseFocusOffers()
+    if (!isAttachedToWindow || isInTouchMode) return
+    screen.container.holdsFocusOffers = true
+    screen.container.onHeldFocusOffer = ::focusOfferHeld
+    initialFocusScreen = screen
+  }
+
+  /** The held screen's container offers focus again; returns that screen. */
+  private fun releaseFocusOffers(): AstryxStackScreenView? {
+    val screen = initialFocusScreen ?: return null
+    initialFocusScreen = null
+    initialFocusWaits = false
+    initialFocusFrames?.let { if (it.isAlive) it.removeOnPreDrawListener(initialFocusFrameLook) }
+    initialFocusFrames = null
+    screen.container.holdsFocusOffers = false
+    screen.container.onHeldFocusOffer = null
+    return screen
+  }
+
+  /** A view in the held screen became focusable, or a frame is drawn, after its change settled: look again. */
+  private fun focusOfferHeld() {
+    if (!initialFocusWaits || initialFocusLookPosted) return
+    initialFocusLookPosted = true
+    post {
+      initialFocusLookPosted = false
+      if (initialFocusWaits) giveInitialFocus()
+    }
+  }
+
+  /**
+   * The screen the change brought on top, if it is still the top, on screen (a stack in an unselected tab takes nothing)
+   * and nothing in the window has the focus, focuses its view nearest its top (initialFocusTarget). A focus anywhere in
+   * the window stays where it is: an autofocus, a nested stack's own new screen, the platform's search from the window's
+   * top when the focused view left with the outgoing screen, or wherever the person moved it while the screen waited.
+   * A scroll view that took the focus itself, in the screen or around it, is no focus for this: it would hand it to
+   * whichever of its children turns focusable next (a focused scroll view anywhere else keeps its focus). With nothing to
+   * focus yet, the screen keeps holding the offers and looks again when a view in it
+   * becomes focusable or a frame is drawn (focusOfferHeld).
+   */
+  private fun giveInitialFocus() {
+    val screen = initialFocusScreen ?: return
+    if (deleted || isInTouchMode || !screen.isAttachedToWindow || topScreen() !== screen || !screen.isShown || drawsNothing()) {
+      releaseFocusOffers()
+      return
+    }
+    val focused = rootView.findFocus()
+    if (focused != null && !handsFocusInto(focused, screen)) {
+      releaseFocusOffers()
+      return
+    }
+    val target = initialFocusTarget(screen)
+    if (target == null) {
+      if (!initialFocusWaits) {
+        initialFocusWaits = true
+        initialFocusFrames = viewTreeObserver.also { it.addOnPreDrawListener(initialFocusFrameLook) }
+      }
+      return
+    }
+    releaseFocusOffers()
+    target.requestFocus(View.FOCUS_DOWN)
+  }
+
+  /** A view group that took the focus itself and passes it to the next descendant that turns focusable, in or around [screen]. */
+  private fun handsFocusInto(focused: View, screen: View): Boolean =
+      focused is ViewGroup &&
+          focused.descendantFocusability == ViewGroup.FOCUS_AFTER_DESCENDANTS &&
+          (isDescendant(focused, screen) || isDescendant(screen, focused))
+
+  private fun isDescendant(view: View, ancestor: View): Boolean =
+      generateSequence(view.parent) { it.parent }.any { it === ancestor }
+
+  /**
+   * Whether [view] is wholly in view: its whole frame, through its own and each ancestor's transform, inside the bounds
+   * of every ancestor that clips it and inside the window. React Native's views and scroll views clip their overflow
+   * while they draw, and the stack's containers do not clip their children, so the window's visible rect
+   * ([seen]) alone stops only at the window: a row past the edge of a list that ends above a bar would count as seen.
+   */
+  private fun whollyInView(view: View, seen: android.graphics.Rect, frame: RectF): Boolean {
+    frame.set(0f, 0f, view.width.toFloat(), view.height.toFloat())
+    var at: View = view
+    while (true) {
+      if (!at.matrix.isIdentity) at.matrix.mapRect(frame)
+      frame.offset(at.left.toFloat(), at.top.toFloat())
+      val parent = at.parent as? ViewGroup ?: break
+      // The frame is in the parent's content coordinates (before its scroll): inside what the parent shows of them?
+      if (clipsChildren(parent)) {
+        val inset = parent.clipToPadding
+        val left = parent.scrollX + (if (inset) parent.paddingLeft else 0) - 1f
+        val top = parent.scrollY + (if (inset) parent.paddingTop else 0) - 1f
+        val right = parent.scrollX + parent.width - (if (inset) parent.paddingRight else 0) + 1f
+        val bottom = parent.scrollY + parent.height - (if (inset) parent.paddingBottom else 0) + 1f
+        if (frame.left < left || frame.top < top || frame.right > right || frame.bottom > bottom) return false
+      }
+      frame.offset(-parent.scrollX.toFloat(), -parent.scrollY.toFloat())
+      at = parent
+    }
+    return seen.width() >= frame.width() - 1 && seen.height() >= frame.height() - 1
+  }
+
+  /** A group that shows only its own bounds of its children: a scroll view, or a view whose overflow is hidden or clipped. */
+  private fun clipsChildren(group: ViewGroup): Boolean =
+      group is ScrollView ||
+          group is HorizontalScrollView ||
+          group.clipChildren ||
+          (group as? ReactOverflowView)?.overflow.let { it == ViewProps.HIDDEN || it == ViewProps.SCROLL } ||
+          group.canScrollVertically(1) ||
+          group.canScrollVertically(-1) ||
+          group.canScrollHorizontally(1) ||
+          group.canScrollHorizontally(-1)
+
+  /**
+   * The screen's focusable view nearest the top of what it shows, then its start edge (StackPlan.initialFocus), in the
+   * screen's content (not the app bar), by where it is seen in the window. Only a view wholly in view (whollyInView):
+   * not below the fold of a list or cut off by its edge, or by a bar the list ends above (a scroll view would scroll a
+   * focused child whole into sight), not moved or clipped out of sight (a closed drawer), not under a transparent ancestor, and at least [MIN_FOCUS_TARGET_DP] on each
+   * side (not a visually hidden label). Never a text field (the initial focus
+   * opens no keyboard), nor a view group that takes focus only while nothing inside it can (a scroll view: focused, it
+   * would hand focus to whichever of its children turns focusable next).
+   */
+  private fun initialFocusTarget(screen: AstryxStackScreenView): View? {
+    val found = ArrayList<View>()
+    screen.addFocusables(found, View.FOCUS_DOWN)
+    val minPx = PixelUtil.toPixelFromDIP(MIN_FOCUS_TARGET_DP)
+    val views = ArrayList<View>()
+    val frames = ArrayList<StackPlan.FocusFrame>()
+    val seen = android.graphics.Rect()
+    val frame = RectF()
+    for (view in found) {
+      if (view === screen || view is EditText) continue
+      if (view is ViewGroup && view.descendantFocusability == ViewGroup.FOCUS_AFTER_DESCENDANTS) continue
+      if (StatusBarVisibility.drawsNothing(generateSequence(view) { (it.parent as? View)?.takeIf { parent -> parent !== screen } }.map { it.alpha })) continue
+      if (!view.getGlobalVisibleRect(seen) || seen.width() < minPx || seen.height() < minPx) continue
+      if (!whollyInView(view, seen, frame)) continue
+      views.add(view)
+      frames.add(StackPlan.FocusFrame(seen.top, seen.left, seen.right))
+    }
+    return StackPlan.initialFocus(frames, rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL)?.let { views[it] }
   }
 
   private fun popEntries(manager: FragmentManager, firstLeavingTag: String) {
@@ -902,6 +1082,7 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
     applyStatusBar()
     tellAppearance(topScreen()?.options?.appearance ?: ScreenAppearance.UNSPECIFIED)
     if (changed) notifyStackObserver()
+    giveInitialFocus()
   }
 
   /** Tells the nearest ancestor that follows this stack (a tab screen) that it settled on a different stack. */
@@ -1479,6 +1660,8 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
     private const val CHROME_CROSS_FRAMES = 40
     /** backPreview 'shrink': the leaving screen's full corner radius (Material 3's large shape). */
     private const val SHRINK_CORNER_DP = 28f
+    /** The smallest view a new screen's initial focus goes to, dp (initialFocusTarget). */
+    private const val MIN_FOCUS_TARGET_DP = 2f
     private const val TAG = "AstryxStackHost"
     // The transition watchdog: well past a 300 ms transition at the animator duration scale (base + scale × per-scale).
     private const val WATCHDOG_BASE_MS = 1500L

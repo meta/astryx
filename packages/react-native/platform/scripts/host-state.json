@@ -1335,6 +1335,12 @@
       "symbol": "AstryxHandledTransaction",
       "scope": "process",
       "reason": "The mount transaction being delivered to its observers right now, by address, surface id and number, so that the stack and tabs hosts that all observe one transaction re-report a stale scroll offset once. It holds no runtime data and is compared on all three fields, so a transaction of another host (another runtime's surface) never matches it."
+    },
+    {
+      "file": "ios/scrollView/AstryxScrollOffsetSync.mm",
+      "symbol": "AstryxScrollOffsetScreens",
+      "scope": "process",
+      "reason": "Every stack and tab screen view of every host, held weakly and only read to find, by tag and the very props object its runtime gave it, a scroll view a mount transaction inserted into a tree no window holds yet. It holds no runtime data, and the props match means another runtime's scroll view with the same tag is never reported."
     }
   ]
 }
