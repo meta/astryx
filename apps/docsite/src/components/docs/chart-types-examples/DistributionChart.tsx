@@ -17,12 +17,12 @@ const data = [
   {method: 'Express', days: 2},
   {method: 'Express', days: 2},
   {method: 'Express', days: 3},
-  {method: 'Pickup', days: 0},
-  {method: 'Pickup', days: 0},
   {method: 'Pickup', days: 1},
   {method: 'Pickup', days: 1},
   {method: 'Pickup', days: 2},
   {method: 'Pickup', days: 2},
+  {method: 'Pickup', days: 3},
+  {method: 'Pickup', days: 3},
 ];
 
 export default function DistributionChart() {

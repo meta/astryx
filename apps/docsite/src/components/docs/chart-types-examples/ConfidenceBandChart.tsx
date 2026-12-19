@@ -12,10 +12,16 @@ import {
 } from '@astryxdesign/charts';
 
 const data = [
-  {week: 'Jul 6', estimate: 92, low: 83, high: 101},
-  {week: 'Jul 13', estimate: 101, low: 88, high: 114},
-  {week: 'Jul 20', estimate: 110, low: 94, high: 126},
-  {week: 'Jul 27', estimate: 117, low: 97, high: 137},
+  {week: 'Jul 6', estimate: 94, low: 84, high: 104},
+  {week: 'Jul 13', estimate: 98, low: 89, high: 107},
+  {week: 'Jul 20', estimate: 96, low: 85, high: 107},
+  {week: 'Jul 27', estimate: 86, low: 73, high: 99},
+  {week: 'Aug 3', estimate: 103, low: 91, high: 115},
+  {week: 'Aug 10', estimate: 122, low: 105, high: 139},
+  {week: 'Aug 17', estimate: 116, low: 101, high: 131},
+  {week: 'Aug 24', estimate: 106, low: 96, high: 116},
+  {week: 'Aug 31', estimate: 108, low: 100, high: 116},
+  {week: 'Sep 7', estimate: 113, low: 102, high: 124},
 ];
 
 export default function ConfidenceBandChart() {
@@ -27,7 +33,7 @@ export default function ConfidenceBandChart() {
   return (
     <Chart
       title="Estimated weekly orders"
-      subtitle="Orders per week · Pointwise 95% confidence band"
+      subtitle="Orders per week · Weeks of Jul 6–Sep 7 · Pointwise 95% confidence band"
       data={data}
       xKey="week"
       height={220}
