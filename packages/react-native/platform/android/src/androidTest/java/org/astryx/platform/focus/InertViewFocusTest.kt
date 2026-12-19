@@ -5,15 +5,18 @@
 // from assistive technology, as the drawn tabs view keeps it. Android moves keyboard focus by geometry over every
 // focusable view in the window, so Tab from tab A's top control reached tab B's tiles (a grid right under it). In
 // AstryxInertView with `inert`, tab B's tiles never take the focus, a focus held inside leaves when it turns inert (in
-// touch mode a focused text field blurs and no other field takes the focus), TalkBack's tree skips it, and turning it
-// active restores everything. Runs on an emulator:
+// touch mode a focused text field blurs, its soft keyboard closes and no other field takes the focus), TalkBack's tree
+// skips it, and turning it active restores everything. Runs on an emulator:
 // `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through `am instrument`.
 package org.astryx.platform.focus
 
+import android.content.Context
 import android.content.Intent
+import android.os.ParcelFileDescriptor
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,6 +33,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -229,6 +233,52 @@ internal class InertViewFocusTest {
     assertFalse("no other field takes the focus in touch mode", focusedA)
     val now = focused()
     assertFalse("nothing in the inert tab holds the focus (now ${now?.id})", now === fieldB || now in b.tiles)
+  }
+
+  /** Whether the input method window is shown, as the system's input method service reports it (`mInputShown`). */
+  private fun imeShown(): Boolean {
+    val pfd = instrumentation.uiAutomation.executeShellCommand("dumpsys input_method")
+    val text = ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
+    return Regex("mInputShown=(true|false)").find(text)?.groupValues?.get(1) == "true"
+  }
+
+  /** Polls [imeShown] until it equals [shown] or [timeoutMs] passes; returns the last reading. */
+  private fun awaitIme(shown: Boolean, timeoutMs: Long = 5000): Boolean {
+    val deadline = System.currentTimeMillis() + timeoutMs
+    var now = imeShown()
+    while (now != shown && System.currentTimeMillis() < deadline) {
+      Thread.sleep(200)
+      instrumentation.waitForIdleSync()
+      now = imeShown()
+    }
+    return now
+  }
+
+  @Test
+  fun inTouchModeTheSoftKeyboardOfAFieldInsideCloses() {
+    // The keyboard a text field in the tab being left opened closes when the tab turns inert.
+    instrumentation.setInTouchMode(true)
+    val a = tabA()
+    val inert = AstryxInertView(themed)
+    val b = tabB(inert)
+    lateinit var field: EditText
+    instrumentation.runOnMainSync {
+      field = EditText(activity)
+      field.id = B_FIELD
+      field.layout(0, 3 * ROW, width, 4 * ROW)
+      b.layer.addView(field)
+    }
+    mount(a, b)
+    focus(field)
+    instrumentation.runOnMainSync {
+      val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+      imm.showSoftInput(field, 0)
+    }
+    // A device or image with no soft keyboard (a hardware keyboard configured) cannot show one: skip, not fail.
+    assumeTrue("the soft keyboard showed for the focused field", awaitIme(shown = true))
+    instrumentation.runOnMainSync { inert.inert = true }
+    instrumentation.waitForIdleSync()
+    assertFalse("the soft keyboard closed when the tab turned inert", awaitIme(shown = false))
   }
 
   @Test
