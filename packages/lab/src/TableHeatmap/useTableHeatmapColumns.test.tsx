@@ -146,11 +146,15 @@ describe('useTableHeatmapColumns', () => {
         heat={SALES}
       />,
     );
-    expect(styleOf(cellOf('High', 'sales'))).toContain('var(--color-data-blue-5)');
+    expect(styleOf(cellOf('High', 'sales'))).toContain(
+      'var(--color-data-blue-5)',
+    );
     expect(styleOf(cellOf('Middle', 'sales'))).toContain(
       'var(--color-data-blue-3)',
     );
-    expect(styleOf(cellOf('Low', 'sales'))).toContain('var(--color-data-blue-1)');
+    expect(styleOf(cellOf('Low', 'sales'))).toContain(
+      'var(--color-data-blue-1)',
+    );
   });
 
   it('scales inside and clamps outside a fixed domain whose span overflows', () => {
