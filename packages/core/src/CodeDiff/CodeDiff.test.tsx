@@ -331,6 +331,44 @@ describe('CodeDiff', () => {
     expect(container.querySelector('table')).not.toBeNull();
   });
 
+  it('opens and closes from Enter and Space, and focus stays on the toggle', async () => {
+    const user = userEvent.setup();
+    const {container} = render(<CodeDiff source={{patch: patchOf(FILE)}} />);
+    const toggle = screen.getByRole('button', {name: 'src/greet.ts'});
+    toggle.focus();
+
+    await user.keyboard('{Enter}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(container.querySelector('table')).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+
+    await user.keyboard(' ');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(container.querySelector('table')).not.toBeNull();
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('reaches the toggle, then endContent, then the line-number buttons with Tab', async () => {
+    const user = userEvent.setup();
+    render(
+      <CodeDiff
+        source={{patch: patchOf(FILE)}}
+        endContent={<button type="button">Viewed</button>}
+        onLineNumberClick={() => {}}
+      />,
+    );
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', {name: 'src/greet.ts'}),
+    );
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', {name: 'Viewed'}),
+    );
+    await user.tab();
+    expect(document.activeElement).toBe(lineButtons()[0]);
+  });
+
   it('starts collapsed with defaultIsOpen false', async () => {
     const user = userEvent.setup();
     const {container} = render(
