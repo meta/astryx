@@ -1085,8 +1085,8 @@ export function CodeBlock({
   // the polite copy announcement (a swapped aria-label alone is not reliably
   // announced) — shared with Timestamp via the same hook.
   // A failed write shows a cross for as long as a copy shows the check, and
-  // is named and announced as the localized failure (Owner decision, Nov 6
-  // 2026). The error itself goes only to `onCopyError`.
+  // is named and announced as the localized failure. The error itself goes
+  // only to `onCopyError`.
   const {
     copy,
     isCopied: copied,

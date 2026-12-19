@@ -2,5 +2,5 @@
 '@astryxdesign/core': patch
 ---
 
-[chore] Source comments in Core components A to L drop their record, claim, pull request and date citations. Published files change only in comment text; no behavior change.
+[chore] Source comments in Core components A to L, except Layer and the other folders separate cleanups cover, drop the record, claim, pull request and date citations the comment-provenance baseline lists, plus a few it misses. Two claim citations stay because no record can hold them yet, and two lint-directive reasons keep theirs. Published files change only in comment text; no behavior change.
 @cixzhang

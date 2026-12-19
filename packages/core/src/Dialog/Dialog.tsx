@@ -18,9 +18,9 @@
  * Initial focus is applied after showModal; an explicit descendant request
  * takes priority over a header's default title request.
  *
- * Under reduced motion the entrance never travels or scales
- * (docs/design/reduced-motion.md): on a touch screen the dialog fades in
- * where it lands, in 200 ms or less; with a mouse it appears at once.
+ * Under reduced motion the entrance never travels or scales: on a touch screen
+ * the dialog fades in where it lands, in 200 ms or less; with a mouse it
+ * appears at once.
  *
  * Initial focus and the focus returned on close follow the last input: the
  * shared focus indicator is hidden after a pointer press and shown after a key
@@ -246,8 +246,7 @@ const styles = stylex.create({
     opacity: 0,
     // Under reduced motion on a touch screen the entrance is the shared
     // reduced-motion cross-fade, 200 ms on easeInOut whatever the theme's
-    // duration. Moves to
-    // reducedMotionFadeConsts once that is on main.
+    // duration.
     // A theme that reduces motion for everyone shows the dialog at once.
     animationDuration: {
       default: `calc(${durationVars['--duration-medium-max']} * ${reducedMotionTransform.factor})`,
