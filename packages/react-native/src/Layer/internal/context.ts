@@ -462,8 +462,8 @@ function AnnounceRegion({depth}: {depth: number}): React.JSX.Element {
       }
     };
   }, [depth]);
-  // Two slots, written in turn: a message lands in the slot that the message before it emptied, so even the same
-  // words are a change when the clear and the write reach the native view together.
+  // Two slots, written in turn. A message goes into the slot that the message before it emptied. So the same words
+  // again are still a change, even when the clear and the write reach the native view together.
   return React.createElement(
     View,
     {
