@@ -116,15 +116,21 @@ describe('neutral off Switch', () => {
 
     expect(spinner).toContain('--spinner-color: var(--color-background-body);');
 
-    expect(rule).toContain('--color-background-gray: transparent;');
+    const thumbRule = css
+      .split('.astryx-switch-thumb:not([data-checked]) {\n')[1]
+      ?.split('}')[0];
     expect(rule).toContain(
+      '--color-background-gray: var(--color-background-surface);',
+    );
+    expect(rule).not.toContain('--color-background-surface:');
+    expect(thumbRule).toContain(
       '--color-background-surface: var(--color-icon-secondary);',
     );
     expect(rule).toContain(
       'box-shadow: inset 0 0 0 1px var(--color-border-control);',
     );
     expect(rule).toContain(
-      `--color-border-control: ${lightDark(neutralPalettes.neutral.light[40], neutralPalettes.neutral.dark[70])};`,
+      `--color-border-control: ${lightDark(neutralPalettes.neutral.light[55], neutralPalettes.neutral.dark[50])};`,
     );
 
     const edge = lightDarkPair(

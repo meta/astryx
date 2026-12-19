@@ -483,10 +483,17 @@ export const neutralTheme = defineTheme({
       base: {
         '--color-background-gray': 'var(--color-border-emphasized)',
         ':not([data-checked])': {
-          '--color-background-gray': 'transparent',
-          '--color-border-control': `light-dark(${neutral.light[40]}, ${neutral.dark[70]})`,
-          '--color-background-surface': 'var(--color-icon-secondary)',
+          '--color-background-gray': 'var(--color-background-surface)',
+          '--color-border-control': `light-dark(${neutral.light[55]}, ${neutral.dark[50]})`,
           boxShadow: 'inset 0 0 0 1px var(--color-border-control)',
+        },
+      },
+    },
+
+    'switch-thumb': {
+      base: {
+        ':not([data-checked])': {
+          '--color-background-surface': 'var(--color-icon-secondary)',
         },
       },
     },
