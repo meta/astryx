@@ -120,6 +120,10 @@ export function skipsWhenMissing(run, script) {
  * @param {string} file
  */
 export function sparseIncludes(patterns, file) {
+  // No checkout uses these; a pattern with one fails here, not quietly.
+  const unread = patterns.find(line => /\*\*|\?|\[/.test(line));
+  if (unread)
+    throw new Error(`sparseIncludes does not read the pattern ${unread}`);
   const decide = (target, isDir) => {
     let included;
     for (const line of patterns) {
@@ -502,6 +506,13 @@ describe('pull-request jobs that check out the head', () => {
           ],
         }),
       ).toEqual([`Run from the scope checkout: ${script}`]);
+    });
+
+    it('refuses a pattern it does not read: **, ? or [...]', () => {
+      for (const pattern of ['/packages/**/x.mjs', '/a?.mjs', '/[ab].mjs'])
+        expect(() => sparseIncludes(['/*', pattern], 'a.mjs'), pattern).toThrow(
+          /does not read the pattern/,
+        );
     });
 
     it('agrees with git on which files the patterns check out', () => {
