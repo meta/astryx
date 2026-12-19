@@ -15,13 +15,17 @@
 // the focus to its first focusable view outside the subtree. In touch mode nothing takes it. Android 8.1 and older, and
 // Android 9 for an app that targets below API 28, would move it to the window's first focusable view (possibly another
 // text field), so up to Android 9 the window's root blocks focus for that one clear, as React Native's text input does.
-// Not inert, the view takes its descendant focus rule back and is a plain View. Touch and the accessibility tree are
+// A keyboard user leaves a tab from the tab bar or from a button in the tab, so a text field inside has already lost
+// the focus when the tab turns inert, but the soft keyboard it opened stays up: when the last text field that held the
+// window's focus is inside and no text field holds it now, the view closes the soft keyboard too. Not inert, the view takes its descendant focus rule back and is a plain View. Touch and the accessibility tree are
 // the caller's props. Emulator evidence only.
 package org.astryx.platform.focus
 
 import android.content.Context
 import android.os.Build
+import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.inputmethod.InputMethodManager
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.ThemedReactContext
@@ -41,15 +45,57 @@ public class AstryxInertView(context: ThemedReactContext) : ReactViewGroup(conte
       field = value
       if (value) {
         descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-        releaseFocusInside()
+        if (!releaseFocusInside()) closeKeyboardLeftInside()
+        editorFocusInside = false
       } else {
         descendantFocusability = activeFocusability
       }
     }
 
-  /** Clears a focus held by a view inside, without handing it to another view in touch mode, and closes the soft keyboard a text field there opened. */
-  private fun releaseFocusInside() {
-    val focused = findFocus()?.takeIf { it !== this } ?: return
+  /** Whether the last text field that held the window's focus is inside this view (read when it turns inert). */
+  private var editorFocusInside = false
+
+  private val focusListener =
+      ViewTreeObserver.OnGlobalFocusChangeListener { _, newFocus ->
+        if (newFocus != null && newFocus.onCheckIsTextEditor()) editorFocusInside = isInside(newFocus)
+      }
+
+  override fun onAttachedToWindow() {
+    super.onAttachedToWindow()
+    viewTreeObserver.addOnGlobalFocusChangeListener(focusListener)
+  }
+
+  override fun onDetachedFromWindow() {
+    viewTreeObserver.removeOnGlobalFocusChangeListener(focusListener)
+    super.onDetachedFromWindow()
+  }
+
+  private fun isInside(view: View): Boolean {
+    var parent = view.parent
+    while (parent != null) {
+      if (parent === this) return true
+      parent = parent.parent
+    }
+    return false
+  }
+
+  /**
+   * A text field inside lost the focus (a keyboard user moved to the tab bar, or to a button in the tab that switches
+   * tabs) and left its soft keyboard up: closes it, unless a text field holds the focus now.
+   */
+  private fun closeKeyboardLeftInside() {
+    if (!editorFocusInside) return
+    if (rootView.findFocus()?.onCheckIsTextEditor() == true) return
+    val token = windowToken ?: return
+    (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(token, 0)
+  }
+
+  /**
+   * Clears a focus held by a view inside, without handing it to another view in touch mode, and closes the soft keyboard
+   * of a text field that held it. Returns whether it closed that keyboard.
+   */
+  private fun releaseFocusInside(): Boolean {
+    val focused = findFocus()?.takeIf { it !== this } ?: return false
     val editor = focused.onCheckIsTextEditor()
     val token = focused.windowToken
     val root = rootView as? ViewGroup
@@ -63,7 +109,9 @@ public class AstryxInertView(context: ThemedReactContext) : ReactViewGroup(conte
     }
     if (editor && token != null) {
       (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(token, 0)
+      return true
     }
+    return false
   }
 
   /** The engine-neutral seam (org.astryx.platform.seam): `inert` writes this view's state. */

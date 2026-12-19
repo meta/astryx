@@ -5,8 +5,9 @@
 // from assistive technology, as the drawn tabs view keeps it. Android moves keyboard focus by geometry over every
 // focusable view in the window, so Tab from tab A's top control reached tab B's tiles (a grid right under it). In
 // AstryxInertView with `inert`, tab B's tiles never take the focus, a focus held inside leaves when it turns inert (in
-// touch mode a focused text field blurs, its soft keyboard closes and no other field takes the focus), TalkBack's tree
-// skips it, and turning it active restores everything. Runs on an emulator:
+// touch mode a focused text field blurs, its soft keyboard closes and no other field takes the focus; left by keyboard
+// from the tab bar or a control in the tab, the soft keyboard a field inside left up closes, and a field outside keeps
+// its own), TalkBack's tree skips it, and turning it active restores everything. Runs on an emulator:
 // `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through `am instrument`.
 package org.astryx.platform.focus
 
@@ -279,6 +280,96 @@ internal class InertViewFocusTest {
     instrumentation.runOnMainSync { inert.inert = true }
     instrumentation.waitForIdleSync()
     assertFalse("the soft keyboard closed when the tab turned inert", awaitIme(shown = false))
+  }
+
+  /** Shows the soft keyboard for [field] (focused already); skips the test when this device shows none. */
+  private fun showKeyboard(field: EditText) {
+    instrumentation.runOnMainSync {
+      val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+      imm.showSoftInput(field, 0)
+    }
+    assumeTrue("the soft keyboard showed for the focused field", awaitIme(shown = true))
+  }
+
+  @Test
+  fun byKeyboardTheSoftKeyboardOfAFieldInsideClosesWhenTheTabTurnsInert() {
+    // A keyboard user leaves a tab whose text field has the keyboard up: Tab to the tab bar (the focus leaves the field),
+    // then Enter on another tab.
+    instrumentation.setInTouchMode(false)
+    val a = tabA()
+    val inert = AstryxInertView(themed)
+    val b = tabB(inert)
+    lateinit var field: EditText
+    instrumentation.runOnMainSync {
+      field = EditText(activity)
+      field.id = B_FIELD
+      field.layout(0, 3 * ROW, width, 4 * ROW)
+      b.layer.addView(field)
+    }
+    mount(a, b)
+    focus(field)
+    showKeyboard(field)
+    focus(a.top)
+    assertTrue("the keyboard stays up after the focus leaves the field for a control outside", awaitIme(shown = true))
+    instrumentation.runOnMainSync { inert.inert = true }
+    instrumentation.waitForIdleSync()
+    assertFalse("the soft keyboard closed when the tab turned inert", awaitIme(shown = false))
+  }
+
+  @Test
+  fun byKeyboardFromAControlInsideTheSoftKeyboardOfAFieldInsideCloses() {
+    // The keyboard user moved from the field to a button in the same tab that switches tabs, then pressed Enter.
+    instrumentation.setInTouchMode(false)
+    val a = tabA()
+    val inert = AstryxInertView(themed)
+    val b = tabB(inert)
+    lateinit var field: EditText
+    instrumentation.runOnMainSync {
+      field = EditText(activity)
+      field.id = B_FIELD
+      field.layout(0, 3 * ROW, width, 4 * ROW)
+      b.layer.addView(field)
+    }
+    mount(a, b)
+    focus(field)
+    showKeyboard(field)
+    focus(b.tiles.first())
+    assertTrue("the keyboard stays up after the focus moves to a control in the tab", awaitIme(shown = true))
+    instrumentation.runOnMainSync { inert.inert = true }
+    instrumentation.waitForIdleSync()
+    assertFalse("the soft keyboard closed when the tab turned inert", awaitIme(shown = false))
+    assertFalse("the control in the inert tab lost the focus", focused() in b.tiles)
+  }
+
+  @Test
+  fun aSoftKeyboardForAFieldOutsideStaysWhenTheTabTurnsInert() {
+    // The focus moved from a text field inside to one outside: that field's keyboard is not the tab's to close.
+    instrumentation.setInTouchMode(false)
+    val a = tabA()
+    val inert = AstryxInertView(themed)
+    val b = tabB(inert)
+    lateinit var fieldA: EditText
+    lateinit var fieldB: EditText
+    instrumentation.runOnMainSync {
+      fieldA = EditText(activity)
+      fieldA.id = A_FIELD
+      fieldA.layout(0, 4 * ROW, width, 5 * ROW)
+      a.layer.addView(fieldA)
+      fieldB = EditText(activity)
+      fieldB.id = B_FIELD
+      fieldB.layout(0, 3 * ROW, width, 4 * ROW)
+      b.layer.addView(fieldB)
+    }
+    mount(a, b)
+    focus(fieldB)
+    focus(fieldA)
+    showKeyboard(fieldA)
+    instrumentation.runOnMainSync { inert.inert = true }
+    instrumentation.waitForIdleSync()
+    assertTrue("the keyboard of the field outside stays up", awaitIme(shown = false, timeoutMs = 1500))
+    var focusedA = false
+    instrumentation.runOnMainSync { focusedA = fieldA.isFocused }
+    assertTrue("the field outside keeps the focus", focusedA)
   }
 
   @Test
