@@ -791,18 +791,13 @@ jobs:
   # code and theme, nothing sent to a document the code navigated to), and
   # only the production build has the opaque-origin sandbox at all. The
   # spec-only lane validates spec records here, where it always has.
-  # Whether this push defers the heavy suites (spec:AST-030 FR20, DEC-32): a
-  # pull request's run into main, from any author, in its first attempt, runs
-  # only the fast checks (lint, typecheck): on a push, and when the pull
-  # request is opened, reopened or marked ready. The heavy jobs skip, and the
-  # required checks wait, reported under other names, until review passes:
-  # at the first
-  # head whose review and spec gates pass, or that an engineering or design
-  # owner approves, ci-review-pass.yml runs the run
-  # again in full, and so does merge-guard before merge (any later attempt
-  # runs everything). A spec-only, docs-only or Lab-only change is never deferred, nor a
-  # release merge-back, a release-branch pull request or a pull request whose
-  # release-critical label someone with write access applied last.
+  # The per-author heavy-suite caps (spec:AST-030 FR16) for a pull request's
+  # run into main: its first attempt, and a later attempt the workflow token
+  # started. Every push runs the heavy suites whatever the review state
+  # (FR20); the review is the review-required gate. A release merge-back, a
+  # release-branch pull request, a pull request whose release-critical label
+  # someone with write access applied last, and a head an engineering or
+  # design owner approved are never capped.
   # Every other run skips this job at once, so it delays nothing; every job
   # below it carries a status check, so the skip never skips them. It needs
   # only room, beside admission, so the Storybook build it gates still starts
@@ -815,13 +810,12 @@ jobs:
     permissions:
       # actions: read lets the per-author caps count the author's heavy runs.
       actions: read
-      # checks: read lets the review read when the head was pushed.
+      # checks: read lets the caps read when the head was pushed, so only an
+      # owner's approval of this head exempts it.
       checks: read
       contents: read
       pull-requests: read
-      statuses: read
     outputs:
-      deferred: ${{ steps.decide.outputs.deferred }}
       held: ${{ steps.caps.outputs.held }}
       held_reason: ${{ steps.caps.outputs.reason }}
     steps:
@@ -843,141 +837,13 @@ jobs:
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
 
-      # A release-critical label counts only when someone with write access
-      # applied it last (DEC-30), as admission and the heavy-suite caps check.
-      - name: Read whether the release-critical label counts
-        id: release
-        if: contains(github.event.pull_request.labels.*.name, 'release-critical')
-        uses: actions/github-script@v9
-        env:
-          RUN_LABELS_MODULE: ${{ github.workspace }}/.test-scope/.github/scripts/run-labels.cjs
-        with:
-          script: |
-            const {pathToFileURL} = await import('node:url');
-            let counts = false;
-            try {
-              const {decideRunLabel} = await import(pathToFileURL(process.env.RUN_LABELS_MODULE).href);
-              counts = await decideRunLabel({github, context, core: {...core, notice: () => {}}, suite: 'release-critical', label: 'release-critical'});
-            } catch (error) {
-              core.warning(`Could not check who applied release-critical: ${error.message}`);
-            }
-            core.setOutput('counts', String(counts === true));
-
-      # A head already reviewed when its run starts would get its review-pass
-      # run at once, so it runs every suite in this run instead. Review signal writes the gate a moment after the
-      # push: look for up to three minutes.
-      - name: Read whether the review gate already passes at this head
-        id: gate
-        if: github.run_attempt == '1' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.release.outputs.counts != 'true'
-        uses: actions/github-script@v9
-        env:
-          HEAVY_MODULE: ${{ github.workspace }}/.test-scope/.github/scripts/lib/heavy-turn.mjs
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          ENG_OWNERS: ${{ vars.ENGOWNERS }}
-          DESIGN_OWNERS: ${{ vars.DESIGNOWNERS }}
-          REVIEW_APP: ${{ vars.REVIEW_APP }}
-        with:
-          script: |
-            const {pathToFileURL} = await import('node:url');
-            let passes = false;
-            let pending = false;
-            try {
-              const turn = await import(pathToFileURL(process.env.HEAVY_MODULE).href);
-              // A fork's run gets no repository variables: there, and only there,
-              // read the checked-in rosters on the base branch, which the pull
-              // request cannot change. Elsewhere an empty variable names nobody
-              // (an unset REVIEW_APP turns the review app off).
-              const pull = context.payload.pull_request;
-              const fork = turn.isForkPull(pull, context.repo.owner, context.repo.repo);
-              // At the base branch, not the base sha: a pull request opened before
-              // a roster file existed keeps that older base sha.
-              const roster = path => turn.baseRoster({github, ...context.repo, ref: pull.base.ref, path});
-              const engOwnersText = fork ? await roster('.github/ENGOWNERS') : process.env.ENG_OWNERS;
-              const designOwnersText = fork ? await roster('.github/DESIGNOWNERS') : process.env.DESIGN_OWNERS;
-              const reviewApp = fork ? await roster('.github/REVIEW_APP') : process.env.REVIEW_APP;
-              let status = null;
-              let reason = 'not read';
-              for (let look = 0; look < 12; look += 1) {
-                status = await turn.reviewStatus({github, ...context.repo, sha: process.env.HEAD_SHA});
-                if (status != null && status.state !== 'pending') break;
-                await new Promise(resolve => setTimeout(resolve, 15_000));
-              }
-              // The heavy turn (DEC-32): a review of this exact head, never
-              // the author's own push. It clears no gate.
-              passes =
-                status != null &&
-                (await turn.heavyReviewPasses({
-                  github,
-                  ...context.repo,
-                  pull: context.payload.pull_request,
-                  engOwners: turn.ownerHandles(engOwnersText),
-                  designOwners: turn.ownerHandles(designOwnersText),
-                  reviewApp,
-                  onReason: text => (reason = text),
-                }));
-              // A head a queued push will replace defers its heavy suites to
-              // the replacing head (DEC-32, heavy-turn.mjs pushPending).
-              if (passes) {
-                const waiting = await turn.pushPending({github, ...context.repo, sha: process.env.HEAD_SHA});
-                if (waiting) {
-                  passes = false;
-                  pending = true;
-                  core.info(`A push is pending at this head (${waiting.description || 'no reason given'}): its heavy suites wait for the new head.`);
-                }
-              }
-              // One line a reader can check the decision against.
-              core.info(
-                `Review gate: fork=${fork}; rosters ${fork ? `from ${pull.base.ref}` : 'from the repository variables'} (review app ${turn.reviewAppOn(reviewApp) ? 'on' : 'off'}, ${turn.ownerHandles(engOwnersText).filter(Boolean).length} owners); review-required=${status?.state ?? 'absent'}; heavy turn: ${status == null ? 'not asked (no review-required status)' : reason}; push pending=${pending}; passes=${passes}.`,
-              );
-            } catch (error) {
-              core.warning(`Could not read the review gate: ${error.message}`);
-            }
-            core.setOutput('passes', String(passes));
-            core.setOutput('push_pending', String(pending));
-
-      - name: Defer the heavy suites unless the change is spec-only, docs-only or Lab-only
-        id: decide
-        env:
-          SPEC_ONLY: ${{ steps.scope.outputs.spec_only }}
-          LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
-          RN_ONLY: ${{ steps.scope.outputs.rn_only }}
-          RELEASE_CRITICAL: ${{ steps.release.outputs.counts }}
-          REVIEW_PASSES: ${{ steps.gate.outputs.passes }}
-          PUSH_PENDING: ${{ steps.gate.outputs.push_pending }}
-        run: |
-          # A review-pass run (a later attempt) never defers; this job runs
-          # for it only for the per-author caps below.
-          if [ "$GITHUB_RUN_ATTEMPT" != 1 ]; then
-            echo 'deferred=false' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # A docs-only change arrives as spec-only: it builds and tests nothing.
-          # A Lab-only change runs only fast work, so nothing is deferred (FR26),
-          # and a React Native-only change runs the React Native lane instead of
-          # the web test legs, beside Storybook, the guards and the scoped UI legs.
-          # Nor is a pull request whose release-critical label counts (DEC-30),
-          # or a head whose review gate already passes (DEC-32).
-          if [ "$SPEC_ONLY" = true ] || [ "$LAB_ONLY" = true ] || [ "$RN_ONLY" = true ] || [ "$RELEASE_CRITICAL" = true ] || [ "$REVIEW_PASSES" = true ]; then
-            echo 'deferred=false' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo 'deferred=true' >> "$GITHUB_OUTPUT"
-          # A head a queued push will replace waits for that push (DEC-32), not for a review.
-          if [ "$PUSH_PENDING" = true ]; then
-            echo "::notice title=Heavy CI deferred::Heavy CI deferred: a push will replace this head (astryx/push-pending), so the replacing head runs the heavy suites."
-            echo "Heavy CI deferred: a push will replace this head; the replacing head runs the heavy suites." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          echo "::notice title=Heavy CI deferred::Heavy CI deferred: runs when review passes and before merge. It starts on its own once an engineering or design owner approves this exact head, or once the review app approves it (in React Native lab, not for a write-access author who is not an engineering owner, unless a maintainer admitted the fork with its ci:run label) and the spec gate passes, while this run is at most six hours old. After that, mark the pull request draft, then ready, for a fresh run on the current main (a fork head needs its ci:run label first); a push or a main merge also works."
-          echo "Heavy CI deferred: runs when review passes and before merge." >> "$GITHUB_STEP_SUMMARY"
-
       # The per-author caps hold the heavy suites of a run that would run them
       # (spec:AST-030 FR16). The capped jobs skip, and `test` reports under its
       # waiting name with the reason, so no check turns red for a suite that
       # did not run.
       - name: Per-author heavy-suite caps
         id: caps
-        if: steps.decide.outputs.deferred != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.rn_only != 'true'
+        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.rn_only != 'true'
         uses: ./.test-scope/.github/actions/heavy-caps
         with:
           eng-owners: ${{ vars.ENGOWNERS }}
@@ -985,7 +851,7 @@ jobs:
 
   docsite-build:
     needs: [room, admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (github.event_name != 'workflow_dispatch' && !startsWith(github.base_ref, 'release/v') && !cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true') }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (github.event_name != 'workflow_dispatch' && !startsWith(github.base_ref, 'release/v') && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true') }}
     # The Next.js production build uses every core it gets.
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -1270,7 +1136,7 @@ jobs:
   # build passed and every browser leg passed, or the build's scope found no
   # browser contract to run. A skipped or cancelled leg otherwise fails it.
   docsite-test:
-    name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'docsite-test (waiting for the ci:run label)' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'docsite-test (CI is full)' || needs.room.outputs.superseded == 'true' && 'docsite-test (superseded head)' || needs.heavy-ci.outputs.deferred == 'true' && 'docsite-test (waiting for review)' || 'docsite-test' }}
+    name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'docsite-test (waiting for the ci:run label)' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'docsite-test (CI is full)' || needs.room.outputs.superseded == 'true' && 'docsite-test (superseded head)' || 'docsite-test' }}
     needs: [room, admission, heavy-ci, docsite-build, docsite-browser]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && !cancelled()) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
@@ -1280,7 +1146,7 @@ jobs:
       pull-requests: read
     env:
       # Why this run reports no `docsite-test` check, or empty when it runs its suites.
-      WITHHELD: "${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'Waiting for a maintainer''s ci:run label: an outside contributor''s pull request runs CI once a maintainer adds it (spec:AST-030 FR17).' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'CI is full: re-run all jobs or push later. The run found no room under the CI ceiling.' || needs.room.outputs.superseded == 'true' && 'Superseded head: a newer run of this pull request is for another head. The newest run reports this check.' || needs.heavy-ci.outputs.deferred == 'true' && 'Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20).' || '' }}"
+      WITHHELD: "${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'Waiting for a maintainer''s ci:run label: an outside contributor''s pull request runs CI once a maintainer adds it (spec:AST-030 FR17).' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'CI is full: re-run all jobs or push later. The run found no room under the CI ceiling.' || needs.room.outputs.superseded == 'true' && 'Superseded head: a newer run of this pull request is for another head. The newest run reports this check.' || '' }}"
     steps:
       # A run that does not run its suites reports this job under another
       # name (see the job's name), so the required check waits as expected
@@ -1338,21 +1204,12 @@ jobs:
           exit 1
 
       # No package or docsite code changed (spec:AST-030 FR2): nothing here
-      # has work, so the check passes at once and says why. This is its own
-      # success, never the deferral path below.
+      # has work, so the check passes at once and says why.
       - name: 'Not affected: no package or docsite changes'
         if: env.WITHHELD == '' && (needs.docsite-build.outputs.docs_only == 'true')
         run: |
           echo "::notice title=Not affected::Not affected: no package or docsite changes: this change touches only documentation, records or release notes, so there is nothing to build or test."
           echo "Not affected: no package or docsite changes. This change touches only documentation, records or release notes, so there is nothing to build or test." >> "$GITHUB_STEP_SUMMARY"
-
-      # A push defers the heavy suites until review passes (spec:AST-030 FR20).
-      # The job reports under its waiting name, and this notice is the
-      # deferral the heavy turn and the PR report read.
-      - name: Heavy CI deferred
-        if: needs.heavy-ci.outputs.deferred == 'true'
-        run: |
-          echo "::notice title=Heavy CI deferred::Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20)."
 
       - name: 'Lab-only: Lab tests + Storybook build'
         if: env.WITHHELD == '' && (needs.docsite-build.outputs.lab_only == 'true')
@@ -1382,7 +1239,6 @@ jobs:
             [ "$BROWSER" = false ] && [ "$BROWSER_RESULT" = skipped ] || exit 1
           fi
 
-
   # Tests run as two parallel lanes joined by `test` below.
   #
   # They used to be one `pnpm test` on a 2-core runner, which ran both Vitest
@@ -1407,7 +1263,7 @@ jobs:
   test-ui:
     name: test-ui (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
     # One runner ran the whole UI project in ~16 minutes and set the PR's wall
     # time. Vitest's --shard gives each leg an equal share of the files; the
     # two slowest files (~3.5 minutes each) bound a leg, so more legs stop
@@ -1651,7 +1507,7 @@ jobs:
   # nothing and uploads nothing, as its legs skip their work.
   build-core:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -1737,7 +1593,7 @@ jobs:
   test-node:
     name: test-node (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [room, admission, heavy-ci, build-core]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
     # One runner ran the Node project in ~12 minutes. Vitest's --shard splits
     # the files across the legs; `test` joins them.
     strategy:
@@ -1994,7 +1850,7 @@ jobs:
   # as the Node tests; `test` requires it.
   node-browser-contracts:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -2168,7 +2024,7 @@ jobs:
   # this job, and the legs whenever the scope is not `none`.
   swizzle-proof-scope:
     needs: [admission, heavy-ci, run-labels]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
@@ -2251,7 +2107,7 @@ jobs:
   swizzle-proof:
     name: swizzle-proof (${{ matrix.slice }}/${{ strategy.job-total }})
     needs: [admission, heavy-ci, run-labels, swizzle-proof-scope]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' && (needs.swizzle-proof-scope.outputs.mode == 'affected' || needs.swizzle-proof-scope.outputs.mode == 'all')))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' && (needs.swizzle-proof-scope.outputs.mode == 'affected' || needs.swizzle-proof-scope.outputs.mode == 'all')))) }}
     strategy:
       fail-fast: false
       # One leg per swizzle-proof.<n>.test.mjs file. The ci:run-swizzle label
@@ -2375,7 +2231,7 @@ jobs:
   # every test job; anything undecidable picks macOS.
   native-swift-runner:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -2400,7 +2256,7 @@ jobs:
 
   test-native-swift:
     needs: [admission, heavy-ci, native-swift-runner]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
     runs-on: ${{ needs.native-swift-runner.outputs.applies == 'true' && 'macos-15' || 'ubuntu-latest' }}
     # The Linux branch only reports that Swift is out of scope, inside the
     # fifteen-minute job budget.
@@ -2483,7 +2339,7 @@ jobs:
   # device.
   react-native-runner:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -2530,7 +2386,7 @@ jobs:
   # out of scope.
   test-react-native:
     needs: [admission, heavy-ci, react-native-runner]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
     runs-on: ubuntu-latest
     # Out of scope, the leg only reports that; in scope or not, it stops at
     # fifteen minutes.
@@ -2590,7 +2446,7 @@ jobs:
   # platform's XCTest targets.
   test-react-native-ios:
     needs: [admission, heavy-ci, react-native-runner]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
     runs-on: ${{ needs.react-native-runner.outputs.ios == 'true' && 'macos-15' || 'ubuntu-latest' }}
     # The Linux branch only reports that the leg is out of scope, inside the
     # fifteen-minute job budget.
@@ -2649,7 +2505,7 @@ jobs:
   # Gradle wrapper is validated against Gradle's published checksums first.
   test-react-native-android:
     needs: [admission, heavy-ci, react-native-runner]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
     runs-on: ubuntu-latest
     # Out of scope, the leg only reports that, inside the fifteen-minute job
     # budget.
@@ -2806,7 +2662,7 @@ jobs:
   # own copy. The test join fails when it fails.
   no-new-effects:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.admission.result == 'success' && github.event_name == 'pull_request') }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.admission.result == 'success' && github.event_name == 'pull_request') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -2887,7 +2743,7 @@ jobs:
   # report (each skips its own work outside its scope), so this join projects
   # their combined result without creating another surface lane.
   test:
-    name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'test (waiting for the ci:run label)' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'test (CI is full)' || needs.room.outputs.superseded == 'true' && 'test (superseded head)' || needs.heavy-ci.outputs.deferred == 'true' && 'test (waiting for review)' || needs.heavy-ci.outputs.held == 'true' && 'test (held by the heavy-suite cap)' || 'test' }}
+    name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'test (waiting for the ci:run label)' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'test (CI is full)' || needs.room.outputs.superseded == 'true' && 'test (superseded head)' || needs.heavy-ci.outputs.held == 'true' && 'test (held by the heavy-suite cap)' || 'test' }}
     needs:
       [
         room,
@@ -2920,7 +2776,7 @@ jobs:
       pull-requests: read
     env:
       # Why this run reports no `test` check, or empty when it runs its suites.
-      WITHHELD: "${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'Waiting for a maintainer''s ci:run label: an outside contributor''s pull request runs CI once a maintainer adds it (spec:AST-030 FR17).' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'CI is full: re-run all jobs or push later. The run found no room under the CI ceiling.' || needs.room.outputs.superseded == 'true' && 'Superseded head: a newer run of this pull request is for another head. The newest run reports this check.' || needs.heavy-ci.outputs.deferred == 'true' && 'Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20).' || needs.heavy-ci.outputs.held == 'true' && format('Held by the heavy-suite cap: {0}', needs.heavy-ci.outputs.held_reason) || '' }}"
+      WITHHELD: "${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'Waiting for a maintainer''s ci:run label: an outside contributor''s pull request runs CI once a maintainer adds it (spec:AST-030 FR17).' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'CI is full: re-run all jobs or push later. The run found no room under the CI ceiling.' || needs.room.outputs.superseded == 'true' && 'Superseded head: a newer run of this pull request is for another head. The newest run reports this check.' || needs.heavy-ci.outputs.held == 'true' && format('Held by the heavy-suite cap: {0}', needs.heavy-ci.outputs.held_reason) || '' }}"
     steps:
       # A run that does not run its suites reports this job under another
       # name (see the job's name), so the required check waits as expected
@@ -2977,30 +2833,6 @@ jobs:
           echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
           exit 1
 
-      # The PR report says why the heavy checks did not run. Recorded here,
-      # in a job a failed-jobs re-run repeats, so its attempt has the record.
-      - name: Record the deferral for the PR report
-        if: needs.heavy-ci.outputs.deferred == 'true'
-        run: |
-          printf '{"headSha":"%s","runId":"%s","runAttempt":"%s"}\n' \
-            "${{ github.event.pull_request.head.sha }}" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > heavy-ci-deferred.json
-
-      - name: Upload the deferral for the PR report
-        if: needs.heavy-ci.outputs.deferred == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: heavy-ci-deferred-${{ github.run_attempt }}
-          path: heavy-ci-deferred.json
-          retention-days: 7
-
-      # A push defers the heavy suites until review passes (spec:AST-030 FR20).
-      # The job reports under its waiting name, and this notice is the
-      # deferral the heavy turn and the PR report read.
-      - name: Heavy CI deferred
-        if: needs.heavy-ci.outputs.deferred == 'true'
-        run: |
-          echo "::notice title=Heavy CI deferred::Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20)."
-
       - name: Check out the scope action
         if: env.WITHHELD == ''
         id: checkout_2
@@ -3035,8 +2867,7 @@ jobs:
         uses: ./.test-scope/.github/actions/test-scope
 
       # No package or docsite code changed (spec:AST-030 FR2): nothing here
-      # has work, so the check passes at once and says why. This is its own
-      # success, never the deferral path below.
+      # has work, so the check passes at once and says why.
       - name: 'Not affected: no package or docsite changes'
         if: env.WITHHELD == '' && (steps.scope.outputs.docs_only == 'true')
         run: |
@@ -3168,7 +2999,6 @@ jobs:
           A11Y_DEPENDENT_AUDITS_COUNT: ${{ needs.a11y-dependent-audits-plan.outputs.count }}
         run: node .github/scripts/ci-test-join.mjs
 
-
   # Build the packages and Storybook, and analyze components (parallel with
   # test). Uploads the storybook preview and analysis artifacts for downstream
   # jobs. Sandbox previews come from the exact-head Vercel deployment, so CI
@@ -3183,7 +3013,7 @@ jobs:
   # sparse checkout, and a lookup that fails denies the suite.
   run-labels:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check'))) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -3222,7 +3052,7 @@ jobs:
     # the run; every job that uses its build also needs admission, so the heavy
     # legs still wait for room (spec:AST-030 FR16, DEC-16).
     needs: [room, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && ((github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check' || inputs.operation == 'webkit-weekly' && github.ref == 'refs/heads/main' || inputs.operation == 'interaction-full' && github.ref == 'refs/heads/main') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true')) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && ((github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check' || inputs.operation == 'webkit-weekly' && github.ref == 'refs/heads/main' || inputs.operation == 'interaction-full' && github.ref == 'refs/heads/main') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true')) }}
     # Every browser lane waits for this job, and the package builds and the
     # Storybook build run side by side (build-packages-and-storybook.mjs).
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '4-core-ubuntu' || 'ubuntu-latest' }}
@@ -4063,9 +3893,9 @@ jobs:
   # gate passes. A skipped build-storybook job (a draft) skips this gate too;
   # a fork pull request without `ci:run` still reports here.
   build:
-    name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'build (waiting for the ci:run label)' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'build (CI is full)' || needs.room.outputs.superseded == 'true' && 'build (superseded head)' || needs.heavy-ci.outputs.deferred == 'true' && 'build (waiting for review)' || 'build' }}
+    name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'build (waiting for the ci:run label)' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'build (CI is full)' || needs.room.outputs.superseded == 'true' && 'build (superseded head)' || 'build' }}
     needs: [room, admission, heavy-ci, build-storybook, typecheck]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && !cancelled() && (needs.build-storybook.result != 'skipped' || needs.room.outputs.full == 'true' || needs.room.outputs.superseded == 'true' || needs.heavy-ci.outputs.deferred == 'true' || github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && !cancelled() && (needs.build-storybook.result != 'skipped' || needs.room.outputs.full == 'true' || needs.room.outputs.superseded == 'true' || github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')))) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     # contents and pull-requests read the pull request's head.
     permissions:
@@ -4073,7 +3903,7 @@ jobs:
       pull-requests: read
     env:
       # Why this run reports no `build` check, or empty when it runs its suites.
-      WITHHELD: "${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'Waiting for a maintainer''s ci:run label: an outside contributor''s pull request runs CI once a maintainer adds it (spec:AST-030 FR17).' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'CI is full: re-run all jobs or push later. The run found no room under the CI ceiling.' || needs.room.outputs.superseded == 'true' && 'Superseded head: a newer run of this pull request is for another head. The newest run reports this check.' || needs.heavy-ci.outputs.deferred == 'true' && 'Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20).' || '' }}"
+      WITHHELD: "${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'Waiting for a maintainer''s ci:run label: an outside contributor''s pull request runs CI once a maintainer adds it (spec:AST-030 FR17).' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'CI is full: re-run all jobs or push later. The run found no room under the CI ceiling.' || needs.room.outputs.superseded == 'true' && 'Superseded head: a newer run of this pull request is for another head. The newest run reports this check.' || '' }}"
     steps:
       # A run that does not run its suites reports this job under another
       # name (see the job's name), so the required check waits as expected
@@ -4131,21 +3961,12 @@ jobs:
           exit 1
 
       # No package or docsite code changed (spec:AST-030 FR2): nothing here
-      # has work, so the check passes at once and says why. This is its own
-      # success, never the deferral path below.
+      # has work, so the check passes at once and says why.
       - name: 'Not affected: no package or docsite changes'
         if: env.WITHHELD == '' && (needs.build-storybook.outputs.docs_only == 'true')
         run: |
           echo "::notice title=Not affected::Not affected: no package or docsite changes: this change touches only documentation, records or release notes, so there is nothing to build or test."
           echo "Not affected: no package or docsite changes. This change touches only documentation, records or release notes, so there is nothing to build or test." >> "$GITHUB_STEP_SUMMARY"
-
-      # A push defers the heavy suites until review passes (spec:AST-030 FR20).
-      # The job reports under its waiting name, and this notice is the
-      # deferral the heavy turn and the PR report read.
-      - name: Heavy CI deferred
-        if: needs.heavy-ci.outputs.deferred == 'true'
-        run: |
-          echo "::notice title=Heavy CI deferred::Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20)."
 
       - name: 'Lab-only: Lab tests + Storybook build'
         if: env.WITHHELD == '' && (needs.build-storybook.outputs.lab_only == 'true')
@@ -4159,7 +3980,6 @@ jobs:
           echo "typecheck:       ${{ needs.typecheck.result }}"
           [ "${{ needs.build-storybook.result }}" = "success" ] || exit 1
           [ "${{ needs.typecheck.result }}" = "success" ] || exit 1
-
 
   # A pull request that removes public API or makes a prop required needs a [breaking]
   # Changeset naming the package (scripts/release/changeset-coverage.mjs
@@ -5008,7 +4828,7 @@ jobs:
   interaction-legs:
     name: interaction-legs
     needs: [room, admission, heavy-ci, webkit-weekly-request]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && ((github.event_name != 'workflow_dispatch' || inputs.operation == 'interaction-full' && github.ref == 'refs/heads/main' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && ((github.event_name != 'workflow_dispatch' || inputs.operation == 'interaction-full' && github.ref == 'refs/heads/main' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -5045,10 +4865,24 @@ jobs:
         uses: actions/checkout@v7
         timeout-minutes: 3
         with:
+          # The cone of the three folders, written out, plus every interaction
+          # spec, so the leg count reads the specs from this checkout's one
+          # fetch instead of one network fetch a spec.
           sparse-checkout: |
-            .github/actions/test-scope
-            .github/scripts
-            scripts/lib
+            /*
+            !/*/
+            /.github/
+            !/.github/*/
+            /.github/actions/
+            !/.github/actions/*/
+            /scripts/
+            !/scripts/*/
+            /.github/actions/test-scope/
+            /.github/scripts/
+            /scripts/lib/
+            *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
+          sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
 
@@ -5280,7 +5114,7 @@ jobs:
   pr-interaction:
     name: pr-interaction (${{ matrix.leg }}/${{ strategy.job-total }})
     needs: [room, admission, heavy-ci, build-storybook, interaction-legs]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.heavy-ci.outputs.held != 'true' && ((github.event_name != 'workflow_dispatch' || inputs.operation == 'interaction-full' && github.ref == 'refs/heads/main') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.held != 'true' && ((github.event_name != 'workflow_dispatch' || inputs.operation == 'interaction-full' && github.ref == 'refs/heads/main') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
     # Frame evidence measures timing: four cores, one Playwright worker.
     # The legs share the spec files by their recorded times
     # (playwright-legs.mjs), as few legs as keep each leg's setup and proofs
@@ -5303,17 +5137,31 @@ jobs:
       # everything is in scope when it cannot decide.
       # The workflow's own commit: the scope action, and the leg planner with
       # the shared splitter it imports and the recorded times (in .github, a
-      # parent of the action, so the checkout's cone holds it).
+      # parent of the action, so the checkout holds it).
       - name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
         with:
+          # The cone of the three folders, written out, plus every interaction
+          # spec, so the leg count reads the specs from this checkout's one
+          # fetch instead of one network fetch a spec.
           sparse-checkout: |
-            .github/actions/test-scope
-            .github/scripts
-            scripts/lib
+            /*
+            !/*/
+            /.github/
+            !/.github/*/
+            /.github/actions/
+            !/.github/actions/*/
+            /scripts/
+            !/scripts/*/
+            /.github/actions/test-scope/
+            /.github/scripts/
+            /scripts/lib/
+            *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
+          sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
 
@@ -5324,10 +5172,24 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
+          # The cone of the three folders, written out, plus every interaction
+          # spec, so the leg count reads the specs from this checkout's one
+          # fetch instead of one network fetch a spec.
           sparse-checkout: |
-            .github/actions/test-scope
-            .github/scripts
-            scripts/lib
+            /*
+            !/*/
+            /.github/
+            !/.github/*/
+            /.github/actions/
+            !/.github/actions/*/
+            /scripts/
+            !/scripts/*/
+            /.github/actions/test-scope/
+            /.github/scripts/
+            /scripts/lib/
+            *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
+          sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
 
@@ -5576,7 +5438,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-
   # The gesture, motion and harness interaction proofs in WebKit, the engine
   # of every iOS browser, for the code where WebKit and Chromium differ on
   # touch: the gesture host and recognizers, the motion runtime, the touch and
@@ -5603,7 +5464,7 @@ jobs:
         interaction-legs,
         webkit-weekly-request,
       ]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.heavy-ci.outputs.held != 'true' && ((github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.held != 'true' && ((github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
     # Frame evidence measures timing: four cores, one Playwright worker.
     # The leg count plans as many legs as keep each one's setup and proofs
     # within ten minutes, as the Chromium proofs' count does, at most ten;
@@ -5655,17 +5516,31 @@ jobs:
       # everything is in scope when it cannot decide.
       # The workflow's own commit: the scope action, and the leg planner with
       # the shared splitter it imports and the recorded times (in .github, a
-      # parent of the action, so the checkout's cone holds it).
+      # parent of the action, so the checkout holds it).
       - name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
         with:
+          # The cone of the three folders, written out, plus every interaction
+          # spec, so the leg count reads the specs from this checkout's one
+          # fetch instead of one network fetch a spec.
           sparse-checkout: |
-            .github/actions/test-scope
-            .github/scripts
-            scripts/lib
+            /*
+            !/*/
+            /.github/
+            !/.github/*/
+            /.github/actions/
+            !/.github/actions/*/
+            /scripts/
+            !/scripts/*/
+            /.github/actions/test-scope/
+            /.github/scripts/
+            /scripts/lib/
+            *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
+          sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
 
@@ -5676,10 +5551,24 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
+          # The cone of the three folders, written out, plus every interaction
+          # spec, so the leg count reads the specs from this checkout's one
+          # fetch instead of one network fetch a spec.
           sparse-checkout: |
-            .github/actions/test-scope
-            .github/scripts
-            scripts/lib
+            /*
+            !/*/
+            /.github/
+            !/.github/*/
+            /.github/actions/
+            !/.github/actions/*/
+            /scripts/
+            !/scripts/*/
+            /.github/actions/test-scope/
+            /.github/scripts/
+            /scripts/lib/
+            *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
+          sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
 
@@ -5954,7 +5843,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-
   # The weekly full WebKit run's verdict, as an artifact named for it. The
   # artifacts record every weekly result; no release check reads them, since
   # a release runs the full suite itself (spec:AST-030 DEC-24).
@@ -6183,7 +6071,7 @@ jobs:
   # for room like the other heavy legs (FR16).
   pr-firefox-hover:
     needs: [room, admission, heavy-ci, build-storybook, interaction-legs]
-    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && !cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true' && needs.build-storybook.result == 'success' && needs.interaction-legs.outputs.firefox == 'true' }}
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true' && needs.build-storybook.result == 'success' && needs.interaction-legs.outputs.firefox == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The Playwright image the WebKit legs use: Firefox and its system
@@ -6306,7 +6194,7 @@ jobs:
   # contracts, and the vibe-tests fixtures that need the same Playwright setup.
   test-build:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.heavy-ci.outputs.held != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.held != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
@@ -6426,7 +6314,6 @@ jobs:
       - name: Verify guest fixture contrast
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true' && matrix.part == 'fixtures'
         run: pnpm -F @astryxdesign/vibe-tests fixtures:contrast
-
 
   # The full visual plan first loads every Core story to learn which theming
   # targets it renders, and that scout is most of the job's time. It runs here
@@ -7937,7 +7824,7 @@ jobs:
   pr-component-a11y-contracts:
     name: Component accessibility contracts
     needs: [room, admission, heavy-ci, build-storybook]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
     # One core per Playwright worker, as the release contract legs run.
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -8226,7 +8113,7 @@ jobs:
   # release check's runner.
   release-specs-plan:
     needs: [room, admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
@@ -8312,7 +8199,7 @@ jobs:
   release-specs:
     name: release-specs (shard ${{ matrix.shard }}/${{ matrix.of }})
     needs: [room, admission, heavy-ci, build-storybook, release-specs-plan]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true' && needs.release-specs-plan.outputs.has_specs == 'true')) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true' && needs.release-specs-plan.outputs.has_specs == 'true')) }}
     # The gating release check runs its contracts on four cores; timing
     # budgets hold only on that runner.
     runs-on: 4-core-ubuntu
@@ -8488,7 +8375,7 @@ jobs:
   release-specs-changed:
     name: release-specs (changed)
     needs: [room, admission, heavy-ci, release-specs-plan, release-specs]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true' && needs.release-specs-plan.outputs.has_specs == 'true')) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true' && needs.release-specs-plan.outputs.has_specs == 'true')) }}
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
@@ -8515,7 +8402,7 @@ jobs:
   # It waits for the Storybook build, which the legs need anyway.
   a11y-dependent-audits-plan:
     needs: [room, admission, heavy-ci, build-storybook]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true')) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -8626,7 +8513,7 @@ jobs:
     name: Dependent audits (${{ matrix.leg }}/${{ strategy.job-total }})
     needs:
       [room, admission, heavy-ci, a11y-dependent-audits-plan, build-storybook]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true' && (needs.a11y-dependent-audits-plan.result != 'success' || needs.a11y-dependent-audits-plan.outputs.count != '0'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true' && (needs.a11y-dependent-audits-plan.result != 'success' || needs.a11y-dependent-audits-plan.outputs.count != '0'))) }}
     # An empty count (the plan skipped) compares as 0.
     runs-on: ubuntu-latest
     timeout-minutes: 15
