@@ -1145,13 +1145,24 @@ describe('the workflow', () => {
       return {dir, requests, run};
     }
 
-    it('reads heavy-turn.mjs and every file it imports from the default branch, never the pull request', async () => {
+    it('lists exactly heavy-turn.mjs and every file it imports, transitively', async () => {
+      // A file heavy-turn.mjs or its imports start to need, or one they stop
+      // needing, makes the list wrong; the helper would fail in the job.
       const {dir, requests, run} = await loadHelper();
       try {
         await run;
         expect(requests.map(request => request.path).sort()).toEqual(
           helperFiles(),
         );
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    });
+
+    it('reads each file from the default branch, never the pull request, and runs from the copy', async () => {
+      const {dir, requests, run} = await loadHelper();
+      try {
+        await run;
         for (const request of requests)
           expect(request).toEqual({
             owner: 'o',
