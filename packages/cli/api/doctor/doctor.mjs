@@ -1670,7 +1670,7 @@ export function checkSkillPlaces(ctx) {
       ...base,
       status: 'warn',
       message: `Not checked: ${report.linkedOut.join(' ')}`,
-      fix: `Make each folder a real folder inside the project, or choose another place with ${init('--to <places>')}.`,
+      fix: `Make each folder a real folder inside the project that Astryx can open, or choose another place with ${init('--to <places>')}.`,
     };
   }
   const missing = report.files.filter(file => file.state === 'absent');
