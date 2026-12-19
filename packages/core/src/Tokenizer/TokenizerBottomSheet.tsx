@@ -347,21 +347,12 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // so the hand-off below fires only when it was a row that a settled search
   // removed — not the search field or a footer action.
   const isRowFocusedRef = useRef(false);
-  // The Clear all confirmation is in the DOM only from the Clear all press
-  // until it closes — mounted open, as the sheet itself is mounted from the
-  // trigger's press — so an open sheet with no confirmation pending carries
-  // no closed dialog. Dialog has an entrance animation and no exit, so a
-  // close is its unmount; the close handler commits that unmount at once and
-  // then places focus itself, now that the modal is gone and the sheet's
-  // content can take focus again. After a clear, Clear all is aria-disabled
-  // but stays focusable, so it keeps focus. Focus on the search field opens
-  // the on-screen keyboard over the cleared rows. A confirmed clear is
-  // announced too — a change the person hears about, as an add or a remove
-  // is — after the confirmation's dialog has gone, so the sheet is the modal
-  // on top and the words are delivered inside it, not into a covered sheet.
-  // Every announcement the sheet makes goes through `useAnnounce`, called
-  // inside the sheet's dialog, so `useAnnounce` routes the words into it
-  // while the sheet is open.
+  // The Clear all confirmation is in the DOM only while it is open. Dialog
+  // has no exit animation, so its close is its unmount, and the close handler
+  // then moves focus back into the sheet. After a clear, Clear all is
+  // aria-disabled but keeps focus: focus on the search field would open the
+  // on-screen keyboard over the cleared rows. A confirmed clear is announced
+  // once the confirmation has closed, so the words reach the sheet on top.
   const [isClearConfirmationOpen, setIsClearConfirmationOpen] = useState(false);
   const [isDiscardConfirmationOpen, setIsDiscardConfirmationOpen] =
     useState(false);

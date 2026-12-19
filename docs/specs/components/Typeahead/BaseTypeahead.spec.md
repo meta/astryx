@@ -34,9 +34,12 @@ contributing: []
 system_specs:
   [
     spec:AST-020/FR15,
+    spec:AST-056/AR1,
+    spec:AST-056/FR1,
     spec:AST-058,
     spec:AST-058/FR9,
     spec:AST-059/FR2,
+    spec:AST-059/FR7,
     spec:AST-085,
     spec:AST-085/FR2,
     spec:AST-086,
