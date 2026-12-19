@@ -297,4 +297,30 @@ describe('useTooltip — hover group', () => {
     tick(200);
     expect(showB).toHaveBeenCalledTimes(1);
   });
+
+  it('a tooltip that keyboard focus opened stays out of a hand-off that is still in progress', () => {
+    const hideA = vi.fn();
+    const showC = vi.fn();
+    render(
+      <>
+        <Trigger label="A" onHide={hideA} />
+        <Trigger label="B" />
+        <Trigger label="C" onShow={showC} />
+      </>,
+    );
+    moveOnto(button('B'));
+    tick(200);
+    const matches = button('A').matches.bind(button('A'));
+    vi.spyOn(button('A'), 'matches').mockImplementation(
+      selector => selector === ':focus-visible' || matches(selector),
+    );
+    act(() => button('A').focus());
+
+    moveOff(button('B'));
+    moveOnto(button('A'));
+    moveOff(button('A'));
+    moveOnto(button('C'));
+    expect(showC).toHaveBeenCalledTimes(1);
+    expect(hideA).not.toHaveBeenCalled();
+  });
 });
