@@ -435,8 +435,8 @@ function iconNameFile(): string {
 }
 
 /**
- * Generates the Swift binding (AST-082 FR5). Returns file name to contents,
- * relative to the generated Swift folder.
+ * Returns file name to contents, relative to the generated Swift folder
+ * (AST-082 FR5).
  */
 export function generateSwift(
   contracts: readonly ComponentContract[],
