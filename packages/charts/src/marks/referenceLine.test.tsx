@@ -533,30 +533,30 @@ const dataPath = (plot: Element) =>
   plot.querySelector('path')!.getAttribute('d');
 
 // NUMERIC's values span 0..6 on x 0..10. With no reference, a line chart pads
-// 0..6 by 8% to -0.48..6.48, and nice() rounds that to -0.5..6.5.
+// 0..6 by 8% to -0.48..6.48. The shared tick target rounds that to -2..8.
 const renderAuto = (series: SeriesDef[], data = NUMERIC) =>
   renderPlot(series, {data, xKey: 'x'});
 
 describe('referenceLine and an automatic axis range', () => {
   it('grows the automatic y range to a y above the data', () => {
     const {plot} = renderAuto([line('v'), referenceLine({y: 20})]);
-    // 0..20 pads to -1.6..21.6; nice() (step 2) gives -2..22, so
-    // y = 244 × (22 - 20) / 24.
-    expect(horizontalYs(plot)[0]).toBeCloseTo(244 * (2 / 24), 6);
+    // 0..20 pads to -1.6..21.6. The shared tick target gives -5..25,
+    // so y = 244 × (25 - 20) / 30.
+    expect(horizontalYs(plot)[0]).toBeCloseTo(244 * (5 / 30), 6);
   });
 
   it('grows the automatic y range to a y below the data', () => {
     const {plot} = renderAuto([line('v'), referenceLine({y: -5})]);
-    // -5..6 pads to -5.88..6.88; nice() (step 1) gives -6..7.
-    expect(horizontalYs(plot)[0]).toBeCloseTo(244 * (12 / 13), 6);
+    // -5..6 pads to -5.88..6.88. The shared tick target gives -6..8.
+    expect(horizontalYs(plot)[0]).toBeCloseTo(244 * (13 / 14), 6);
   });
 
   it('includes y2 in the automatic y range', () => {
     const {plot} = renderAuto([line('v'), referenceLine({y: 8, y2: 12})]);
-    // 0..12 pads to -0.96..12.96; nice() (step 1) gives -1..13.
+    // 0..12 pads to -0.96..12.96. The shared tick target gives -5..15.
     expect(horizontalYs(plot)).toEqual([
-      expect.closeTo(244 * (5 / 14), 6),
-      expect.closeTo(244 * (1 / 14), 6),
+      expect.closeTo(244 * (7 / 20), 6),
+      expect.closeTo(244 * (3 / 20), 6),
     ]);
   });
 
@@ -815,7 +815,7 @@ describe('referenceLine domain hint', () => {
     const copy = {...referenceLine({y: 20})};
     const {plot} = renderAuto([line('v'), copy]);
     expect(dataPath(plot)).not.toBe(basePath);
-    expect(horizontalYs(plot)[0]).toBeCloseTo(244 * (2 / 24), 6);
+    expect(horizontalYs(plot)[0]).toBeCloseTo(244 * (5 / 30), 6);
   });
 
   it('ignores the hint on a definition retyped as another mark', () => {
@@ -844,7 +844,7 @@ describe('referenceLine domain hint', () => {
       width: 520,
       height: 244,
     });
-    // 0..20 pads to -1.6..21.6 and nice() gives -2..22, as in the same-copy test.
-    expect(layout.yScale.domain()).toEqual([-2, 22]);
+    // The shared tick target gives the same range as in the same-copy test.
+    expect(layout.yScale.domain()).toEqual([-5, 25]);
   });
 });
