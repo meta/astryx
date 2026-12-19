@@ -3345,6 +3345,12 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       movingAt = at;
       showsAt.push(match);
     }
+    // A hold still open when the cast ends never met its new curve, so the
+    // run cannot show that the turn continued from the held value.
+    expect(
+      stillThumb,
+      'a hold ends with its new curve before the cast ends (a cast that ends mid-hold is inconclusive)',
+    ).toBeNull();
     // Each turn back that the frames show starts within 1 px of the newest
     // curve the browser started before it. It plays TRACKING or TRAVEL, to
     // the off side.
