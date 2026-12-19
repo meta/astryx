@@ -2,7 +2,7 @@
 
 /**
  * @file ci-pending-not-red.test.mjs
- * @input ci.yml and lint.yml, and the heavy turn's deferral reader
+ * @input ci.yml and lint.yml
  * @output Tests that a required context never fails, and never passes, for a
  *   run that did not run its suites: a fork waiting for its ci:run label, a
  *   full CI, a superseded head and a push the heavy-suite cap holds report

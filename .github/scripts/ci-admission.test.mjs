@@ -137,8 +137,8 @@ describe('where runs wait', () => {
       expect(room.outputs[key]).toBe(`\${{ steps.room.outputs.${key} }}`);
     // Every job but the Storybook build reaches admission, directly or through
     // the jobs it needs, never only through the build.
-    // heavy-ci, the agent-push deferral decision (spec:AST-030 FR20), is one
-    // slim job beside admission that the build needs. superseded-runs, one
+    // heavy-ci, which reads the scope and the heavy-suite caps (spec:AST-030
+    // FR16), is one slim job beside admission that the build needs. superseded-runs, one
     // slim job, starts with the run so that a waiting run still cancels its
     // older heads' runs (superseded-runs.test.mjs); `peak` counts it (below).
     const BESIDE = 'build-storybook';
@@ -549,8 +549,8 @@ describe('peaks', () => {
     const closure = new Set();
     const visit = name => {
       for (const need of needsOf(ci.jobs[name])) {
-        // heavy-ci decides an agent push's deferral and skips for a
-        // release-check (spec:AST-030 FR20).
+        // heavy-ci applies the heavy-suite caps and skips for a
+        // release-check (spec:AST-030 FR16).
         if (
           ['maintenance-request', 'room', 'admission', 'heavy-ci'].includes(
             need,
@@ -672,8 +672,8 @@ describe('peaks', () => {
       '${{ needs.room.outputs.wide }}',
     );
     expect(ci.jobs.room.outputs.wide).toBe('${{ steps.room.outputs.wide }}');
-    // The jobs that need only the waits (and heavy-ci, the deferral decision
-    // that runs only for an agent push; spec:AST-030 FR20) start together the
+    // The jobs that need only the waits (and heavy-ci, which applies the
+    // heavy-suite caps; spec:AST-030 FR16) start together the
     // moment admission ends; the Storybook build may still be running then.
     const waits = ['room', 'admission', 'heavy-ci'];
     const first = Object.keys(ci.jobs).filter(

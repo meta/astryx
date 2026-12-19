@@ -977,8 +977,8 @@ Storybook story for anything you added or altered.
 - **Heavy browser suites are shared per author.** They run for an author's
   fifteen oldest open pull requests, up to a hundred such runs a day. A pull
   request past either limit shows `test (held by the heavy-suite cap)` with the
-  reason, and runs at a review-pass run once it is within them, or in full at
-  its pre-merge re-run.
+  reason, and runs at a push once it is within them, or in full at its
+  pre-merge re-run.
   Engineering owners listed in `.github/ENGOWNERS` are not limited.
 - **CI runs on every push; review is its own gate.** A pull request's run
   into `main`, from any author, runs every suite its change reaches on each
