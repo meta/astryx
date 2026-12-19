@@ -3156,15 +3156,15 @@ export const paintedSurface: SurfaceClip = (element, area, edge) => {
 
 /**
  * The changed element's exit: content that disappears keeps its place on screen
- * but gives up its space (a negative end margin measured against the layout
- * without it, so the content after it glides up at once to exactly where it
- * ends, and it still scrolls and clips with its container), is inert (no focus,
- * no pointer, nothing read), conceals upward from its bottom edge on the same
- * motion, and then `done` runs, when the component hides or unmounts it. Under
- * Reduce Motion with a coarse primary pointer it fades instead. Call it in the
- * layout effect of the commit that closes the element, after the change's
- * `animate()` reported it measured, in the same task: the glide reads the
- * layout once the element has given up its space.
+ * but gives up its space. A negative end margin, measured against the layout
+ * without it, frees that space: the content after it glides up at once to
+ * exactly where it ends, and it still scrolls and clips with its container. It
+ * is inert (no focus, no pointer, nothing read) and conceals upward from its
+ * bottom edge on the same motion. Then `done` runs, when the component hides or
+ * unmounts it. Under Reduce Motion with a coarse primary pointer it fades
+ * instead. Call it in the layout effect of the commit that closes the element,
+ * after the change's `animate()` reported it measured, in the same task: the
+ * glide reads the layout once the element has given up its space.
  *
  * It conceals to its block-end edge by default, or to the `edge` it is given,
  * and its edge rides the glide of the content on that side once it starts; a

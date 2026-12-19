@@ -11,9 +11,9 @@
  *
  * `getSnapshotBeforeUpdate` runs in the commit, after render and before any DOM
  * mutation of that commit, so the layout it reads is the old one. Unlike a read
- * during render, it runs only for a render that commits, once (a StrictMode
- * replay or a render React throws away never reaches it), and it keeps render
- * pure. Only a class component has it.
+ * during render, it runs once, only for a render that commits. A StrictMode
+ * replay or a discarded render never reaches it. It keeps render pure. Only a
+ * class component has it.
  *
  * SYNC: When modified, update Collapsible.tsx and TreeList.tsx.
  */
