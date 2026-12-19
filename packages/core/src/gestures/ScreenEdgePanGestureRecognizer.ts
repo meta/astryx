@@ -16,21 +16,21 @@
  * direction: under RTL the leading edge is the right one, as the
  * interactive pop gesture's is.
  *
- * Attach it to the edge zone: an element that lies within the band at its
- * edge. There the pan takes the horizontal axis from the browser, which has
- * nothing to scroll in so thin a band, so a touch in the band decides at
- * UIKit's 15 px screen-edge hysteresis. On any other view, whose
- * `touch-action` cannot claim per touch, it leaves the browser every touch
- * behavior, so the author's scrolling there is untouched, and a touch in the
- * band decides at 10 px like every other claim. The edges' physical sides and
- * the edge zone are measured once, together, and serve both the element's
- * `touch-action` and the touch-down decision; the host reports a layout change
- * (layoutChanged), and a changed answer is announced (onTouchBehaviorChange) so
- * `touch-action` follows it. The writing direction is read again at each
- * touch-down: a view switched to RTL in place, with no resize, is measured
- * again there and the change announced, so a `leading` back swipe follows the
- * new leading edge. That touch landed under the touch-action from before, so it
- * decides at 10 px unless that one claimed the axis.
+ * Attach it to the edge zone: an element that lies within the band at its edge.
+ * There the pan takes the horizontal axis from the browser, which has nothing
+ * to scroll in so thin a band, so a touch in the band decides at UIKit's 15 px
+ * screen-edge hysteresis. On any other view, `touch-action` cannot claim per
+ * touch. There the pan leaves the browser every touch behavior, so the author's
+ * scrolling is untouched. A touch in the band decides at 10 px, like every
+ * other claim. The edges' physical sides and the edge zone are measured
+ * once, together, and serve both the element's `touch-action` and the
+ * touch-down decision; the host reports a layout change (layoutChanged), and a
+ * changed answer is announced (onTouchBehaviorChange) so `touch-action` follows
+ * it. The writing direction is read again at each touch-down: a view switched
+ * to RTL in place, with no resize, is measured again there and the change
+ * announced, so a `leading` back swipe follows the new leading edge. That touch
+ * landed under the touch-action from before, so it decides at 10 px unless that
+ * one claimed the axis.
  */
 
 import {UIKIT_PAN, UIKIT_SCREEN_EDGE_PAN} from '../motion/uikit/gestures';
@@ -97,9 +97,8 @@ export class ScreenEdgePanGestureRecognizer extends PanGestureRecognizer {
   /** The physical edge the current gesture started from. */
   activeEdge: PhysicalEdge | null = null;
   /**
-   * @internal Set by the host while attached: called when the edge-zone
-   * answer changes, so the element's `touch-action` follows it
-   * (spec:AST-094 FR19).
+   * @internal Set by the host while attached: called when the edge-zone answer
+   *   changes, so the element's `touch-action` follows it (spec:AST-094 FR19).
    */
   onTouchBehaviorChange: (() => void) | null = null;
   /** The hysteresis where the pan takes its axis (UIKit's 15 px). */
@@ -112,9 +111,9 @@ export class ScreenEdgePanGestureRecognizer extends PanGestureRecognizer {
       maximumNumberOfTouches: 1,
       hysteresis: UIKIT_SCREEN_EDGE_PAN.hysteresis.value,
       ...options,
-      // A finger's only. Under a mouse, a trackpad or
-      // a pen, the screen-edge pan stays off, whatever a caller passes. It
-      // takes no wheel or trackpad scrolling.
+      // A finger's only. Under a mouse, a trackpad or a pen, the screen-edge
+      // pan stays off, whatever a caller passes. It takes no wheel or trackpad
+      // scrolling.
       allowedPointerTypes: ['touch'],
       allowedScrollTypes: [],
     });
@@ -125,10 +124,10 @@ export class ScreenEdgePanGestureRecognizer extends PanGestureRecognizer {
   }
 
   /**
-   * The pan takes the horizontal axis only in its edge zone, a view within
-   * the band of an edge it watches; elsewhere it leaves the browser every
-   * touch behavior, so the author's scrolling is untouched, never claiming
-   * across a whole wider element (spec:AST-094 FR18).
+   * The pan takes the horizontal axis only in its edge zone, a view within the
+   * band of an edge it watches; elsewhere it leaves the browser every touch
+   * behavior, so the author's scrolling is untouched, never claiming across a
+   * whole wider element (spec:AST-094 FR18).
    */
   override get nativeTouchBehavior(): NativeTouchBehavior {
     const {watched, zone} = this.measured();
@@ -145,8 +144,8 @@ export class ScreenEdgePanGestureRecognizer extends PanGestureRecognizer {
 
   /**
    * @internal Whether the edge zone depends on the viewport's width: the pan
-   * watches the right side, whose band moves with the viewport, so the host
-   * reports a viewport resize to it as well as its own box's.
+   *   watches the right side, whose band moves with the viewport, so the host
+   *   reports a viewport resize to it as well as its own box's.
    */
   get watchesViewport(): boolean {
     return this.measured().watched.includes('right');
@@ -192,12 +191,13 @@ export class ScreenEdgePanGestureRecognizer extends PanGestureRecognizer {
         return;
       }
       this.activeEdge = edge;
-      // On an element within the band, which takes the axis across the edge,
-      // a touch decides at UIKit's 15 px; on any other, which leaves the
-      // browser that axis, at 10 px, before the browser commits to a
-      // scroll. The answer is the one this
-      // touch's touch-action was derived from: a touch that measured again
-      // decides at 10 px unless the layout in force claimed the axis.
+      // On an element within the band, which takes the axis across the edge, a
+      // touch decides at UIKit's 15 px. On any other element, which leaves the
+      // browser that axis, it decides at 10 px, before the browser commits to a
+      // scroll. The answer
+      // is the one this touch's touch-action was derived from: a touch that
+      // measured again decides at 10 px unless the layout in force claimed the
+      // axis.
       const offZone = !claimedAxis || !this.measured().zone.has(edge);
       this.hysteresis = offZone
         ? Math.min(this.edgeHysteresis, UIKIT_PAN.hysteresis.value)

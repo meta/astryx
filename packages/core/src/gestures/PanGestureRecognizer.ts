@@ -32,9 +32,9 @@
  * - `firstMoveDecides`: a one-way pan holds the touch from a first move its
  *   own way. Any other first move fails it, so the page keeps the touch.
  *
- * Who gets the drag is decided once, when it begins: a drag that began as
- * the browser's scroll stays the browser's to the lift and rubber-bands at
- * the content's edge, as a UIKit scroll view keeps it.
+ * Who gets the drag is decided once, when it begins: a drag that began as the
+ * browser's scroll stays the browser's to the lift and rubber-bands at the
+ * content's edge, as a UIKit scroll view keeps it.
  */
 
 import {UIKIT_PAN} from '../motion/uikit/gestures';
@@ -70,9 +70,8 @@ export interface PanGestureRecognizerOptions extends GestureRecognizerOptions<Pa
    * For a pan limited to an axis: how much the movement along the axis must
    * exceed the movement across it to begin. Above 1, movement that is still
    * between the two lines when the pan reaches its hysteresis fails it: a pan
-   * that competes with native scrolling decides within 10 px.
-   * Below 1, the pan claims drags up to
-   * atan(1 / axisRatio) off its axis.
+   * that competes with native scrolling decides within 10 px. Below 1, the pan
+   * claims drags up to atan(1 / axisRatio) off its axis.
    * @default 1
    */
   axisRatio?: number;
@@ -387,9 +386,9 @@ export class PanGestureRecognizer extends GestureRecognizer {
       return;
     }
     if (verdict === 'wait') {
-      // Past its 10 px begin and still no clear axis: a pan that competes
-      // with native scrolling must decide by then, so
-      // it leaves the touch to the browser.
+      // Past its 10 px begin and still no clear axis: a pan that competes with
+      // native scrolling must decide by then, so it leaves the touch to the
+      // browser.
       this.setState('failed');
       return;
     }
@@ -427,9 +426,9 @@ export class PanGestureRecognizer extends GestureRecognizer {
   /**
    * Inside a tap's wobble the moves stay the browser's, so WebKit keeps the
    * tap's click. Past it, at an edge where the browser would only rubber-band,
-   * the pan holds the finger before it begins.
-   * A move the content can still scroll stays the browser's, and so does every
-   * move while a second finger is down (a pinch).
+   * the pan holds the finger before it begins. A move the content can still
+   * scroll stays the browser's, and so does every move while a second finger is
+   * down (a pinch).
    */
   protected override keepsTouch(touchId: number): boolean {
     const touch = this.touches.get(touchId);

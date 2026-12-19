@@ -13,18 +13,17 @@
  * FOR EVERY POINTER
  *
  * - Recognizers and press consumers attach for a mouse, a pen and a finger
- *   alike. Where the primary pointer is coarse
- *   the host listens while something enabled could take a touch. Where it
- *   is fine, each element with an enabled recognizer or consumer keeps one
- *   passive `pointerdown` listener and the page has none; a press on it (a
- *   mouse's primary button, a pen, or a finger, whose `pointerdown` comes
- *   before its `touchstart`) installs the host's page listeners, which go
- *   once that press's contacts end and the arena has decided them, a tap
- *   that waits on a double tap included. After the last detach the
- *   host holds nothing: no listener, note, frame or timer (releaseWhenIdle).
- *   Under every pointer, an element whose recognizer claims a moving finger
- *   also keeps its blocking `touchmove`, a listener counted apart from
- *   the press's one.
+ *   alike. Where the primary pointer is coarse the host listens while something
+ *   enabled could take a touch. Where it is fine, each element with an enabled
+ *   recognizer or consumer keeps one passive `pointerdown` listener and the
+ *   page has none; a press on it (a mouse's primary button, a pen, or a finger,
+ *   whose `pointerdown` comes before its `touchstart`) installs the host's page
+ *   listeners, which go once that press's contacts end and the arena has
+ *   decided them, a tap that waits on a double tap included. After the last
+ *   detach the host holds nothing: no listener, note, frame or timer
+ *   (releaseWhenIdle). Under every pointer, an element whose recognizer claims
+ *   a moving finger also keeps its blocking `touchmove`, a listener counted
+ *   apart from the press's one.
  * - A press consumer takes a mouse press as a press: PressTracker's
  *   fine-pointer profile paints at once and brakes no scroll.
  * - The host follows the query (a tablet docking or undocking a mouse):
@@ -34,15 +33,15 @@
  * INPUT CHANNELS
  *
  * - Fingers begin and end with Touch Events: they are the only cancelable
- *   channel (a pointer event's preventDefault cannot stop a scroll or a
- *   click), they keep arriving after the browser takes a pan (which a
- *   watcher following the scroll to the lift needs), and every event lists all
- *   the fingers at once. A finger's movement is sampled from ONE channel: its
- *   `pointermove`s, once its pointerdown has paired with its touchstart (by
- *   target and position), since Chromium sends no `touchmove` until a finger
- *   has travelled about 16 px while a tap fails and a pan begins at 10; touch
- *   events sample only a finger no pointer event reported. The other channel
- *   keeps its control duties but feeds no sample.
+ *   channel (a pointer event's preventDefault cannot stop a scroll or a click),
+ *   they keep arriving after the browser takes a pan (which a watcher following
+ *   the scroll to the lift needs), and every event lists all the fingers at
+ *   once. A finger's movement is sampled from ONE channel: its `pointermove`s,
+ *   once its pointerdown has paired with its touchstart (by target and
+ *   position), since Chromium sends no `touchmove` until a finger has travelled
+ *   about 16 px while a tap fails and a pan begins at 10; touch events sample
+ *   only a finger no pointer event reported. The other channel keeps its
+ *   control duties but feeds no sample.
  * - A finger's events go to the element it landed on even after that
  *   element leaves the document, and then never reach the document. Each
  *   tracked finger's target therefore gets its own listeners, and a finger
@@ -80,25 +79,24 @@
  *   (touchAction.ts), never wider than the element's own value (a caller's
  *   explicit `touch-action` stays in force), set inline when they attach and
  *   restored when they detach.
- * - While a finger or a pen is down, text selection and the touch callout
- *   are off only where the hold does something: on the
- *   elements of recognizers that bring a `selectionLock`, and on a non-text
- *   input under the finger inside them (WebKit's own style makes every
- *   input selectable); restored when the contact ends. A finger or a pen
- *   takes it under any primary pointer; a mouse never does.
+ * - While a finger or a pen is down, text selection and the touch callout are
+ *   off only where the hold does something: on the elements of recognizers that
+ *   bring a `selectionLock`, and on a non-text input under the finger inside
+ *   them (WebKit's own style makes every input selectable); restored when the
+ *   contact ends. A finger or a pen takes it under any primary pointer; a mouse
+ *   never does.
  * - Each element with a recognizer that can claim a touch while it moves (a
- *   pan, a swipe, a long press that then drags, a pinch) gets a
- *   NON-passive `touchmove` listener that cancels the event only while a
- *   recognizer owns one of its touches (a pan claims when it begins, at
- *   UIKit's 10 pt). Nothing else is ever cancelled, so a
- *   touch nobody claims scrolls exactly as it would without the system. The
- *   known cost: a scroll that BEGINS on such an element waits for a busy main
- *   thread (measured in iOS Safari; a passive listener would hand every
- *   diagonal to the scroll instead). Elements whose recognizers only claim
- *   at the lift (taps), recognizers that never claim (`claimsTouches` false)
- *   and press consumers get no blocking listener, and the listener a
- *   finger's target gets at touch-down is passive for them too, so a scroll
- *   starting on them never waits.
+ *   pan, a swipe, a long press that then drags, a pinch) gets a NON-passive
+ *   `touchmove` listener that cancels the event only while a recognizer owns
+ *   one of its touches (a pan claims when it begins, at UIKit's 10 pt). Nothing
+ *   else is ever cancelled, so a touch nobody claims scrolls exactly as it
+ *   would without the system. The known cost: a scroll that BEGINS on such an
+ *   element waits for a busy main thread (measured in iOS Safari; a passive
+ *   listener would hand every diagonal to the scroll instead). Elements whose
+ *   recognizers only claim at the lift (taps), recognizers that never claim
+ *   (`claimsTouches` false) and press consumers get no blocking listener, and
+ *   the listener a finger's target gets at touch-down is passive for them too,
+ *   so a scroll starting on them never waits.
  * - The browser took a finger on `pointercancel`, on its first uncancelable
  *   `touchmove` where it could pan, or on a scroll above it once the finger
  *   has travelled the slop; a scroll under a finger that has not moved is
@@ -113,8 +111,8 @@
  *   consumer holds the menu closed (`holdsContextMenu`), is cancelled. So a
  *   long press never also opens the browser's menu.
  * - When the app loses focus (a window blur, a hidden page), every touch in
- *   flight is cancelled, as in UIKit; a finger the browser keeps alive lifts
- *   on nothing: its `touchend` is cancelled.
+ *   flight is cancelled, as in UIKit; a finger the browser keeps alive lifts on
+ *   nothing: its `touchend` is cancelled.
  *
  * SSR-safe: nothing touches `window` or `document` until something attaches.
  *
@@ -200,9 +198,9 @@ interface Registration {
   readonly recognizers: GestureRecognizer[];
   consumer: TouchConsumer | null;
   /**
-   * Where fingers come from their pointer events, whether the element
-   * carries the host's blocking `touchend` handler, which cancels a claimed
-   * finger's lift.
+   * Where fingers come from their pointer events, whether the element carries
+   * the host's blocking `touchend` handler, which cancels a claimed finger's
+   * lift.
    */
   hasTouchEndListener: boolean;
   /** Whether the element carries the host's shared blocking touchmove handler. */
@@ -248,11 +246,10 @@ export interface GestureHostOptions {
    */
   presentedHitTesting?: 'auto' | 'always' | 'never';
   /**
-   * Whether the primary pointer is coarse (a phone, a tablet). Gestures
-   * attach for every pointer; where it is fine, an
-   * element that uses a gesture keeps one passive `pointerdown` listener
-   * (beside a claiming recognizer's blocking `touchmove`) and the
-   * page's listeners last only a press.
+   * Whether the primary pointer is coarse (a phone, a tablet). Gestures attach
+   * for every pointer; where it is fine, an element that uses a gesture keeps
+   * one passive `pointerdown` listener (beside a claiming recognizer's blocking
+   * `touchmove`) and the page's listeners last only a press.
    * @default `(pointer: coarse)` on the document's window
    */
   isPrimaryPointerCoarse?: () => boolean;
@@ -262,14 +259,14 @@ export interface AttachOptions {
   /**
    * Let the host set the element's styles: its `touch-action`, and the
    * selection and callout lock a hold that does something keeps while it is
-   * held. With false the caller keeps both for this
-   * recognizer, and the host still styles the element for its others.
+   * held. With false the caller keeps both for this recognizer, and the host
+   * still styles the element for its others.
    * @default true
    */
   manageStyle?: boolean;
   /**
-   * Accepted and ignored: every attachment reads each event's pointer.
-   * Kept so that older callers still compile.
+   * Accepted and ignored: every attachment reads each event's pointer. Kept so
+   * that older callers still compile.
    * @deprecated
    */
   perEventPointer?: boolean;
@@ -751,9 +748,9 @@ export class GestureHost {
   /** Touch.identifier → arena id, for live fingers. */
   private readonly touchIds = new Map<number, number>();
   /**
-   * Fingers cancelled because the app lost focus, kept until the browser
-   * ends them: a browser that keeps such a touch alive must not let its
-   * lift click act.
+   * Fingers cancelled because the app lost focus, kept until the browser ends
+   * them: a browser that keeps such a touch alive must not let its lift click
+   * act.
    */
   private readonly cancelledFingers = new Set<number>();
   /**
@@ -776,9 +773,9 @@ export class GestureHost {
   /** Fingers whose target listener is the blocking one. */
   private readonly blockingFingers = new Set<number>();
   /**
-   * Fingers a participant could claim (a recognizer that claims touches, or
-   * a press consumer): only their target's `touchend` may need cancelling,
-   * so a touch only watchers follow gets a passive one (spec:AST-094 FR20).
+   * Fingers a participant could claim (a recognizer that claims touches, or a
+   * press consumer): only their target's `touchend` may need cancelling, so a
+   * touch only watchers follow gets a passive one (spec:AST-094 FR20).
    */
   private readonly claimingFingers = new Set<number>();
   /** Touch events already handled (the document's and the target's listeners both see one). */
@@ -789,9 +786,8 @@ export class GestureHost {
   private readonly pointerKinds = new Map<number, PointerKind>();
   /**
    * The boxes the host watches for screen-edge pans (syncLayoutWatch): each
-   * element with an enabled one, and the root for one whose band moves with
-   * the viewport, and the one observer
-   * that watches them.
+   * element with an enabled one, and the root for one whose band moves with the
+   * viewport, and the one observer that watches them.
    */
   private readonly layoutWatched = new Set<Element>();
   private layoutObserver: ResizeObserver | null = null;
@@ -825,10 +821,9 @@ export class GestureHost {
     {x: number; y: number; time: number}
   >();
   /**
-   * Where fingers come from their pointer events, where claimed fingers
-   * lifted and when: the `touchend` that follows each `pointerup` is
-   * cancelled. A record no `touchend` consumed expires
-   * (CLAIMED_LIFT_MS).
+   * Where fingers come from their pointer events, where claimed fingers lifted
+   * and when: the `touchend` that follows each `pointerup` is cancelled. A
+   * record no `touchend` consumed expires (CLAIMED_LIFT_MS).
    */
   private readonly claimedLifts: (PlacedContact & {time: number})[] = [];
   /** The one timer that drops claimed lifts whose `touchend` never came. */
@@ -895,23 +890,23 @@ export class GestureHost {
   private readonly wheelsSeen = new WeakSet<Event>();
   private isInstalled = false;
   /**
-   * Whether the primary pointer is coarse, read when
-   * something first attaches and kept current while anything is attached.
+   * Whether the primary pointer is coarse, read when something first attaches
+   * and kept current while anything is attached.
    */
   private isCoarse = false;
   private stopWatchingPointer: (() => void) | null = null;
   /** The input stream subscriptions while installed. */
   private unsubscribers: (() => void)[] = [];
   /**
-   * Where the primary pointer is fine, each element that uses a gesture
-   * listens for a press itself; the page's listeners last that press.
+   * Where the primary pointer is fine, each element that uses a gesture listens
+   * for a press itself; the page's listeners last that press.
    */
   private readonly armedElements = new Map<Element, () => void>();
   private isArmedPress = false;
   /**
-   * Whether the installed listeners include the cancelable ones (the
-   * document's touchend, contextmenu and the window's click): only while a
-   * participant that can claim is attached.
+   * Whether the installed listeners include the cancelable ones (the document's
+   * touchend, contextmenu and the window's click): only while a participant
+   * that can claim is attached.
    */
   private isClaimingInstalled = false;
   /** The input stream subscriptions syncClaimingListeners keeps. */
@@ -997,8 +992,8 @@ export class GestureHost {
     const edgePan = asScreenEdgePan(recognizer);
     if (edgePan != null) {
       // A new answer may also move the band the pan watches onto or off the
-      // right side, whose band moves with the viewport (an in-place switch
-      // of direction): the layout watch follows.
+      // right side, whose band moves with the viewport (an in-place switch of
+      // direction): the layout watch follows.
       edgePan.onTouchBehaviorChange = () => {
         this.refresh(element, registration);
         this.syncLayoutWatch();
@@ -1036,8 +1031,8 @@ export class GestureHost {
         this.endWheel(wheel.last);
       }
       this.refresh(element, registration);
-      // Even when the element keeps other attachments: one left disabled
-      // keeps no listener or observer.
+      // Even when the element keeps other attachments: one left disabled keeps
+      // no listener or observer.
       this.syncListeners();
       this.cleanup(element, registration);
     };
@@ -1047,11 +1042,11 @@ export class GestureHost {
    * Watch the box of each element with an enabled screen-edge pan, and the
    * root's for a pan that watches the right side, whose band moves with the
    * viewport: a resize may move an element into or out of its edge band, and
-   * the pan then measures again and re-derives the element's touch-action.
-   * The host sets touch-action for every pointer, so it
-   * watches under any primary pointer. One ResizeObserver serves every
-   * element and goes with the last one, and no listener is added; an
-   * engine without ResizeObserver keeps each pan's first measurement.
+   * the pan then measures again and re-derives the element's touch-action. The
+   * host sets touch-action for every pointer, so it watches under any primary
+   * pointer. One ResizeObserver serves every element and goes with the last
+   * one, and no listener is added; an engine without ResizeObserver keeps each
+   * pan's first measurement.
    */
   private syncLayoutWatch(): void {
     const wanted = new Set<Element>();
@@ -1127,8 +1122,8 @@ export class GestureHost {
       // A keepsTouch consumer's blocking touchmove goes with it, even while
       // the element keeps its recognizers.
       this.refresh(element, registration);
-      // Even when the element keeps a recognizer: one left disabled keeps
-      // no listener or observer.
+      // Even when the element keeps a recognizer: one left disabled keeps no
+      // listener or observer.
       this.syncListeners();
       this.cleanup(element, registration);
     };
@@ -1183,15 +1178,15 @@ export class GestureHost {
   }
 
   /**
-   * Where a contact lands among what is drawn. iOS WebKit hit-tests an
-   * element that a compositor animation moves where the animation started:
-   * a finger on a settling sheet lands on whatever sat under the sheet's
-   * start (the scrim, which closes it), and a finger where the sheet was
-   * lands on the sheet. UIKit keeps an interruptible animation hit-testable
-   * where it is drawn (UIViewPropertyAnimator). The touch goes to what was
-   * drawn under the finger when it landed (`time`, its event's timestamp),
-   * even when a busy main thread hands it over later, and content that slid
-   * under the finger since takes nothing.
+   * Where a contact lands among what is drawn. iOS WebKit hit-tests an element
+   * that a compositor animation moves where the animation started: a finger on
+   * a settling sheet lands on whatever sat under the sheet's start (the scrim,
+   * which closes it), and a finger where the sheet was lands on the sheet.
+   * UIKit keeps an interruptible animation hit-testable where it is drawn
+   * (UIViewPropertyAnimator). The touch goes to what was drawn under the finger
+   * when it landed (`time`, its event's timestamp), even when a busy main
+   * thread hands it over later, and content that slid under the finger since
+   * takes nothing.
    */
   private presentedTarget(
     native: EventTarget | null,
@@ -1504,26 +1499,25 @@ export class GestureHost {
   }
 
   /**
-   * The element's blocking `touchmove`. For every pointer a claiming
-   * recognizer keeps it: a finger's claim cancels its moves here, a
-   * listener counted outside the one-listener budget a fine pointer's
-   * element keeps for its press (syncArmed). A kept press needs it only
-   * while a press is held: a phone's before every touch (Safari honours a
-   * blocking listener only when registered before the touch began), a fine
-   * pointer's only during an armed press, whose `pointerdown` comes before
-   * the touch it brings.
+   * The element's blocking `touchmove`. For every pointer a claiming recognizer
+   * keeps it: a finger's claim cancels its moves here, a listener counted
+   * outside the one-listener budget a fine pointer's element keeps for its
+   * press (syncArmed). A kept press needs it only while a press is held: a
+   * phone's before every touch (Safari honours a blocking listener only when
+   * registered before the touch began), a fine pointer's only during an armed
+   * press, whose `pointerdown` comes before the touch it brings.
    */
   private syncTouchMoveListener(
     element: Element,
     registration: Registration,
   ): void {
-    // Where fingers come from their pointer events (Pointer Events input, or
-    // a window with no ontouchstart), a claimed finger's touchend is not the
+    // Where fingers come from their pointer events (Pointer Events input, or a
+    // window with no ontouchstart), a claimed finger's touchend is not the
     // host's own document listener's to cancel, so the element cancels it.
-    // Under a coarse pointer always: touch emulation turned on after
-    // load hides ontouchstart yet sends touches. Under a fine one wherever
-    // the browser sends Touch Events, as a touchscreen laptop does;
-    // elsewhere no touchend ever comes, and the element keeps no listener.
+    // Under a coarse pointer always: touch emulation turned on after load hides
+    // ontouchstart yet sends touches. Under a fine one wherever the browser
+    // sends Touch Events, as a touchscreen laptop does; elsewhere no touchend
+    // ever comes, and the element keeps no listener.
     const needsEndListener =
       this.readsFingersFromPointerEvents() &&
       (this.isCoarse || this.sendsTouchEvents()) &&
@@ -1547,9 +1541,9 @@ export class GestureHost {
       (registration.consumer?.keepsTouch != null &&
         registration.consumer.isEnabled?.() !== false &&
         (this.isCoarse || this.isArmedPress));
-    // The blocking listener sits on the element itself (a scroll that
-    // starts elsewhere never waits on it), but every element shares the
-    // host's one handler, which routes through the arena.
+    // The blocking listener sits on the element itself (a scroll that starts
+    // elsewhere never waits on it), but every element shares the host's one
+    // handler, which routes through the arena.
     if (needsListener && !registration.hasTouchMoveListener) {
       element.addEventListener('touchmove', this.onBlockingTouchMove, {
         passive: false,
@@ -1582,8 +1576,8 @@ export class GestureHost {
   }
 
   private applyStyle(element: HTMLElement, registration: Registration): void {
-    // A disabled recognizer leaves the browser everything.
-    // Every pointer gets it: a touchscreen laptop's finger as a phone's.
+    // A disabled recognizer leaves the browser everything. Every pointer gets
+    // it: a touchscreen laptop's finger as a phone's.
     const active = registration.recognizers.filter(
       recognizer =>
         recognizer.isEnabled && !registration.unstyled.has(recognizer),
@@ -1628,9 +1622,8 @@ export class GestureHost {
   }
 
   /**
-   * The touch-action to write inline, if any. The author's value (a
-   * trigger's own `touch-action: none`) stays in force and the host never
-   * allows more:
+   * The touch-action to write inline, if any. The author's value (a trigger's
+   * own `touch-action: none`) stays in force and the host never allows more:
    * - an inline value is the style's own, read with no recalc, and the host
    *   writes what both allow, inline; a CSS-wide keyword (`initial`,
    *   `inherit`, `unset`, `revert`, `revert-layer`) names no touch-action of
@@ -1763,16 +1756,15 @@ export class GestureHost {
 
   /**
    * Safari honours a blocking `touchmove` only where it was registered before
-   * the touch began, on the engine's own target, and on iOS WebKit a finger
-   * on an element a compositor animation moves lands, for the engine, on
-   * whatever sits under the motion's start (see presentedTarget). So while an
-   * element a recognizer that claims moving touches lives in (or around) is
-   * moving, the blocking listener subscribes to the window's capturing
-   * `touchmove` through the shared input stream with `{cancels: true}`,
-   * which sees every touch on the page whatever the engine targets and makes
-   * that one listener non-passive. It leaves when the motion
-   * ends: only while it is subscribed does a scroll starting anywhere wait on
-   * the main thread.
+   * the touch began, on the engine's own target, and on iOS WebKit a finger on
+   * an element a compositor animation moves lands, for the engine, on whatever
+   * sits under the motion's start (see presentedTarget). So while an element a
+   * recognizer that claims moving touches lives in (or around) is moving, the
+   * blocking listener subscribes to the window's capturing `touchmove` through
+   * the shared input stream with `{cancels: true}`, which sees every touch on
+   * the page whatever the engine targets and makes that one listener
+   * non-passive. It leaves when the motion ends: only while it is subscribed
+   * does a scroll starting anywhere wait on the main thread.
    */
   private syncMoverBlocking(): void {
     const isWatching = this.isInstalled && this.hitTestsLayout();
@@ -1826,13 +1818,13 @@ export class GestureHost {
   }
 
   /**
-   * Where the primary pointer is fine, each element with an enabled
-   * recognizer or press consumer listens for a press itself: one passive
-   * `pointerdown` listener on the element. The host's page listeners come at
-   * that press and go once its contacts end and the arena drops their last
-   * record (onIdle: a decision that waited on a timer), so an idle page has
-   * none. A finger on a touchscreen whose primary pointer is fine sends its
-   * `pointerdown` before its `touchstart`, so the host hears both.
+   * Where the primary pointer is fine, each element with an enabled recognizer
+   * or press consumer listens for a press itself: one passive `pointerdown`
+   * listener on the element. The host's page listeners come at that press and
+   * go once its contacts end and the arena drops their last record (onIdle: a
+   * decision that waited on a timer), so an idle page has none. A finger on a
+   * touchscreen whose primary pointer is fine sends its `pointerdown` before
+   * its `touchstart`, so the host hears both.
    */
   private syncArmed(): void {
     const wanted = new Set<Element>();
@@ -1896,9 +1888,9 @@ export class GestureHost {
     this.syncKeptPresses();
     this.install();
     // A finger's or a pen's press brings the cancelable touchend and the
-    // contextmenu canceller, as wherever the host installs, so a claimed
-    // lift clicks nothing and a claimed hold opens no browser menu. A
-    // mouse's press needs neither.
+    // contextmenu canceller, as wherever the host installs, so a claimed lift
+    // clicks nothing and a claimed hold opens no browser menu. A mouse's press
+    // needs neither.
     if (press.pointerType !== 'mouse') {
       this.syncClaimingListeners();
     }
@@ -1964,10 +1956,9 @@ export class GestureHost {
   }
 
   /**
-   * In the microtask after the last detach, unless something attached again
-   * in the same task (a component that remounts mid-press keeps its notes):
-   * nothing the host holds outlives it, no note and no pending frame or
-   * timer.
+   * In the microtask after the last detach, unless something attached again in
+   * the same task (a component that remounts mid-press keeps its notes):
+   * nothing the host holds outlives it, no note and no pending frame or timer.
    */
   private releaseWhenIdle(): void {
     queueMicrotask(() => {
@@ -2093,8 +2084,8 @@ export class GestureHost {
       return false;
     }
     // A retainer (a finger-scroll watch) listens only where the pointer is
-    // coarse: it follows a finger's scroll, which a fine pointer's page
-    // leaves to the browser.
+    // coarse: it follows a finger's scroll, which a fine pointer's page leaves
+    // to the browser.
     if (this.isCoarse && this.retainers > 0) {
       return true;
     }
@@ -2109,8 +2100,8 @@ export class GestureHost {
         break;
       }
     }
-    // Where the primary pointer is fine, only while a press an element armed
-    // is held (syncArmed).
+    // Where the primary pointer is fine, only while a press an element armed is
+    // held (syncArmed).
     return isUsed && (this.isCoarse || this.isArmedPress);
   }
 
@@ -2253,17 +2244,17 @@ export class GestureHost {
   }
 
   /**
-   * Turn text selection and the touch callout off, for as long as this
-   * finger or pen is down, only on the elements whose hold does something:
-   * a long press's (a menu, a hold-repeat), those of recognizers created
-   * with a `selectionLock` (a slider's thumb, a switch's drag, a tab bar's
-   * zero-delay lens) and that of a press tracker created with one (a
-   * stepper's hold-repeat). Anything whose hold does nothing, a plain
-   * press-tracked control or row included, keeps the browser's long-press
-   * selection. Restored when the contact ends. Callers
-   * lock for a finger or a pen under any primary pointer, never for a mouse
-   * (locksSelectionFor), and only once the arena has admitted the contact:
-   * `recognizers` and `consumer` are the ones that took it.
+   * Turn text selection and the touch callout off, for as long as this finger
+   * or pen is down, only on the elements whose hold does something: a long
+   * press's (a menu, a hold-repeat), those of recognizers created with a
+   * `selectionLock` (a slider's thumb, a switch's drag, a tab bar's zero-delay
+   * lens) and that of a press tracker created with one (a stepper's
+   * hold-repeat). Anything whose hold does nothing, a plain press-tracked
+   * control or row included, keeps the browser's long-press selection. Restored
+   * when the contact ends. Callers lock for a finger or a pen under any primary
+   * pointer, never for a mouse (locksSelectionFor), and only once the arena has
+   * admitted the contact: `recognizers` and `consumer` are the ones that took
+   * it.
    */
   private lockSelection(
     id: number,
@@ -3261,17 +3252,17 @@ export class GestureHost {
   };
 
   /**
-   * Cancel a `touchmove` while a recognizer owns one of its fingers. A touch
-   * no recognizer owns keeps its moves: nothing is
-   * cancelled before a recognizer begins, or for a touch it does not track,
-   * unless a recognizer holds that finger already (a scroll-edge pan pulling
-   * away from an edge every scroller under it is at).
+   * Cancel a `touchmove` while a recognizer owns one of its fingers. A touch no
+   * recognizer owns keeps its moves: nothing is cancelled before a recognizer
+   * begins, or for a touch it does not track, unless a recognizer holds that
+   * finger already (a scroll-edge pan pulling away from an edge every scroller
+   * under it is at).
    */
   /**
-   * Under `inputMode: 'pointer-events'` a finger comes from its pointer
-   * events, so its touches carry no id of ours: the live finger it is, the
-   * nearest pointer-fed finger on the same target. Its touchmoves can then
-   * be cancelled once a recognizer claims it.
+   * Under `inputMode: 'pointer-events'` a finger comes from its pointer events,
+   * so its touches carry no id of ours: the live finger it is, the nearest
+   * pointer-fed finger on the same target. Its touchmoves can then be cancelled
+   * once a recognizer claims it.
    */
   private pointerFingerAt(touch: Touch): number | undefined {
     let best: GestureTouch | null = null;
@@ -3304,8 +3295,8 @@ export class GestureHost {
   /**
    * Cancel the `touchend` of a finger a recognizer owned when it lifted
    * (`inputMode: 'pointer-events'`): its `pointerup` came first, at the same
-   * place on the same target. Records older than
-   * CLAIMED_LIFT_MS are dropped first: their touchend never came.
+   * place on the same target. Records older than CLAIMED_LIFT_MS are dropped
+   * first: their touchend never came.
    */
   private readonly onClaimedTouchEnd = (event: Event): void => {
     const end = event as TouchEvent;
@@ -3357,11 +3348,10 @@ export class GestureHost {
         (this.arena.isClaimed(id) ||
           // A kept press keeps its finger under any pointer.
           this.arena.consumerOf(id)?.keepsTouch?.(id) === true ||
-          // A recognizer that holds the finger before it begins: a
-          // scroll-edge pan pulling away from an edge, only
-          // while this is the one finger on the screen: with a second one
-          // down anywhere, even off the recognizer's element, the moves stay
-          // the browser's, for its pinch.
+          // A recognizer that holds the finger before it begins: a scroll-edge
+          // pan pulling away from an edge, only while this is the one finger on
+          // the screen: with a second one down anywhere, even off the
+          // recognizer's element, the moves stay the browser's, for its pinch.
           (event.touches.length === 1 &&
             this.arena
               .participantsOf(id)
@@ -3669,9 +3659,9 @@ export class GestureHost {
   }
 
   /**
-   * Keeps one `touchmove` listener on a watched target: the blocking one
-   * while a finger on it could be claimed as it moves, a passive one
-   * otherwise, so a scroll starting there never waits on the main thread.
+   * Keeps one `touchmove` listener on a watched target: the blocking one while
+   * a finger on it could be claimed as it moves, a passive one otherwise, so a
+   * scroll starting there never waits on the main thread.
    */
   private swapTargetTouchMove(
     target: EventTarget,
@@ -3693,10 +3683,10 @@ export class GestureHost {
   }
 
   /**
-   * Keeps one `touchend` listener on a watched target: the cancelable one
-   * while a finger on it has a participant that could claim (a lift whose
-   * click must not happen cancels its `touchend`), a passive one while only
-   * watchers follow its fingers.
+   * Keeps one `touchend` listener on a watched target: the cancelable one while
+   * a finger on it has a participant that could claim (a lift whose click must
+   * not happen cancels its `touchend`), a passive one while only watchers
+   * follow its fingers.
    */
   private swapTargetTouchEnd(
     target: EventTarget,
@@ -4009,9 +3999,9 @@ export class GestureHost {
     if (!clicked && needsSuppression(dispositions)) {
       armClickGuard(this.doc, {takesLateMouse: event.pointerType === 'touch'});
     }
-    // A finger read from its pointer events: the touchend that follows the
-    // lift is cancelled when a gesture took it, which the lift itself may
-    // decide (a hold whose time came with it), or when its tap was retargeted.
+    // A finger read from its pointer events: the touchend that follows the lift
+    // is cancelled when a gesture took it, which the lift itself may decide (a
+    // hold whose time came with it), or when its tap was retargeted.
     if (
       event.pointerType === 'touch' &&
       (clicked || needsSuppression(dispositions))
@@ -4022,12 +4012,12 @@ export class GestureHost {
 
   /**
    * Note a claimed finger's lift, so the `touchend` that follows its
-   * `pointerup` is cancelled. Only where an element's listener can take
-   * that touchend: elsewhere none comes, and the note would hold its node for
+   * `pointerup` is cancelled. Only where an element's listener can take that
+   * touchend: elsewhere none comes, and the note would hold its node for
    * nothing. At most CLAIMED_LIFT_LIMIT wait, the oldest going first, and one
-   * timer drops each once CLAIMED_LIFT_MS has passed; the host's
-   * uninstall keeps them, as it can run in the microtask after the pointerup,
-   * before the touchend that comes later in the same task.
+   * timer drops each once CLAIMED_LIFT_MS has passed; the host's uninstall
+   * keeps them, as it can run in the microtask after the pointerup, before the
+   * touchend that comes later in the same task.
    */
   private noteClaimedLift(event: PointerEvent): void {
     if (
@@ -4287,12 +4277,11 @@ export class GestureHost {
       if (
         isNode(touch.target) &&
         containsAlongFlatTree(scroller, touch.target) &&
-        // Only a pan this finger drove takes the touch: the browser starts
-        // one only once the finger has travelled the take distance. A scroll
-        // under a finger that has not
-        // (scrollIntoView, a transcript pinned to its end, scroll
-        // anchoring) is the page's own: the touch, and the click it earns,
-        // stay where they are.
+        // Only a pan this finger drove takes the touch: the browser starts one
+        // only once the finger has travelled the take distance. A scroll under
+        // a finger that has not (scrollIntoView, a transcript pinned to its
+        // end, scroll anchoring) is the page's own: the touch, and the click it
+        // earns, stay where they are.
         Math.hypot(touch.x - touch.startX, touch.y - touch.startY) >=
           UIKIT_PRESS.slop.value
       ) {
@@ -4320,12 +4309,11 @@ export class GestureHost {
   }
 
   /**
-   * A second finger landed somewhere (wherever: often on a plain row): a
-   * pan that takes one finger only and has not claimed its touch fails, so
-   * the two fingers stay the browser's pinch (WCAG 1.4.4) instead of the
-   * pan claiming them midway. A drag a recognizer has claimed keeps its
-   * finger: a second finger never cancels or redirects it, and no claim is
-   * released here.
+   * A second finger landed somewhere (wherever: often on a plain row): a pan
+   * that takes one finger only and has not claimed its touch fails, so the two
+   * fingers stay the browser's pinch (WCAG 1.4.4) instead of the pan claiming
+   * them midway. A drag a recognizer has claimed keeps its finger: a second
+   * finger never cancels or redirects it, and no claim is released here.
    */
   private failUnclaimedLoneFingerPans(): void {
     for (const recognizer of [...this.arena.involvedRecognizers]) {

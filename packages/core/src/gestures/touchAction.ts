@@ -33,9 +33,9 @@ import type {GestureRecognizer, NativeTouchBehavior} from './GestureRecognizer';
 import {internals} from './recognizerInternals';
 
 /**
- * The intersection of what each touch recognizer leaves the browser. A
- * watcher (`claimsTouches: false`) never takes a touch, so it leaves the
- * browser everything: its direction restricts no scroll.
+ * The intersection of what each touch recognizer leaves the browser. A watcher
+ * (`claimsTouches: false`) never takes a touch, so it leaves the browser
+ * everything: its direction restricts no scroll.
  */
 export function combinedNativeBehavior(
   recognizers: ReadonlyArray<GestureRecognizer>,

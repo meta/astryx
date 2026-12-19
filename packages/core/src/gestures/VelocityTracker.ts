@@ -3,8 +3,7 @@
 /**
  * @file VelocityTracker.ts
  * @input Timestamped positions of a moving contact, and the release time
- * @output Exports VelocityTracker, the one velocity tracker every continuous
- *   recognizer uses
+ * @output Exports VelocityTracker
  * @position Pure math under packages/core/src/gestures; no DOM
  *
  * What a release hands to a spring or a deceleration: the finger's velocity
@@ -56,8 +55,7 @@ function blend(weight: number, current: Point, previous: Point): Point {
 }
 
 /**
- * The one velocity tracker every continuous recognizer uses
- * (spec:AST-100 FR1).
+ * The one velocity tracker every continuous recognizer uses (spec:AST-100 FR1).
  */
 export class VelocityTracker {
   private readonly stillness: number;
@@ -185,8 +183,8 @@ export class VelocityTracker {
 
   /**
    * A scrolling surface's release velocity in px/s (paging, a wheel): 0.25
-   * times the newest pan value plus 0.75 times the previous one, with the
-   * same stillness and two-moved-sample rules.
+   * times the newest pan value plus 0.75 times the previous one, with the same
+   * stillness and two-moved-sample rules.
    */
   scrollVelocity(releaseTime: number): Point {
     if (!this.releases(releaseTime)) {

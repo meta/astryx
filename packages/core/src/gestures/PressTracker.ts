@@ -4,9 +4,9 @@
  * @file PressTracker.ts
  * @input Touches the arena delivers to a pressable view (TouchConsumer)
  * @output Exports createPressTracker and its PressTracker interface
- *   (UIControl's touch tracking, built by a factory), its options, the
- *   control event type, and PRESS_PROFILES (a control's and a table cell's
- *   tracking and release clock)
+ *   (UIControl's touch tracking, built by a factory), its options, the control
+ *   event type, and PRESS_PROFILES (a control's and a table cell's tracking and
+ *   release clock)
  * @position View-level consumer of packages/core/src/gestures: what a
  *   UIControl does with the touches no gesture recognizer took
  *
@@ -29,11 +29,11 @@
  * Two profiles (PRESS_PROFILES) cover what UIKit does:
  *
  * - `control` (a button, a switch): as above.
- * - `cell` (a table or collection row): the highlight waits the
- *   content-touch delay inside a scroll view and comes on at once outside one,
- * travel past the pan hysteresis cancels the press
- *   for good (the scroll view took the touch), and a quicker tap highlights
- *   at the lift straight into the release, with no flash.
+ * - `cell` (a table or collection row): the highlight waits the content-touch
+ *   delay inside a scroll view and comes on at once outside one, travel past
+ *   the pan hysteresis cancels the press for good (the scroll view took the
+ *   touch), and a quicker tap highlights at the lift straight into the release,
+ *   with no flash.
  *
  * And UIControl's iOS 6 rule: a single-finger single tap recognizer on an
  * ANCESTOR does not beat the control's own action for a touch on it (the
@@ -125,9 +125,9 @@ export interface PressTrackerOptions {
   isEnabled?: () => boolean;
   /**
    * Whether this finger is braking a scroll it set moving (see
-   * GestureHost.isScrollBraking): a native list highlights nothing for one,
-   * and the control does not track it at all. Asked only for a finger: a
-   * mouse or a pen never brakes.
+   * GestureHost.isScrollBraking): a native list highlights nothing for one, and
+   * the control does not track it at all. Asked only for a finger: a mouse or a
+   * pen never brakes.
    */
   isBraking?: (touch: GestureTouch) => boolean;
 }

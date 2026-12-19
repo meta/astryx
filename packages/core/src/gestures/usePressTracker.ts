@@ -40,8 +40,8 @@ export type UsePressTrackerOptions = Omit<
   'getBounds' | 'view'
 > & {
   /**
-   * Accepted and ignored: every attachment reads each event's pointer.
-   * Kept so that older callers still compile.
+   * Accepted and ignored: every attachment reads each event's pointer. Kept so
+   * that older callers still compile.
    * @deprecated
    */
   perEventPointer?: boolean;
@@ -49,10 +49,9 @@ export type UsePressTrackerOptions = Omit<
 
 /**
  * Track presses on the element behind `ref` with UIControl semantics. The
- * callbacks are read through a ref, like a recognizer's listener. Releasing
- * the element (unmount, or a replaced node) ends any press without calling
- * them: that release runs in an Effect, which never calls a caller's
- * callback.
+ * callbacks are read through a ref, like a recognizer's listener. Releasing the
+ * element (unmount, or a replaced node) ends any press without calling them:
+ * that release runs in an Effect, which never calls a caller's callback.
  */
 export function usePressTracker(
   ref: RefObject<Element | null>,
@@ -73,10 +72,10 @@ export function usePressTracker(
   const isUnmountedRef = useIsUnmountedRef();
   const {perEventPointer = false} = options;
   // Calls a caller callback: never while an Effect releases the tracker or
-  // after unmount. While any gesture hook's isEnabled sync runs (turning off
-  // a recognizer the press waits on resolves the press in that arena pass,
-  // inside the Effect), the call waits for a microtask after it, in order,
-  // so the press still ends, un-highlighted, outside the Effect.
+  // after unmount. While any gesture hook's isEnabled sync runs (turning off a
+  // recognizer the press waits on resolves the press in that arena pass, inside
+  // the Effect), the call waits for a microtask after it, in order, so the
+  // press still ends, un-highlighted, outside the Effect.
   const [deliver] = useState(() => (call: () => void) => {
     if (isReleasingRef.current || isUnmountedRef.current) {
       return;

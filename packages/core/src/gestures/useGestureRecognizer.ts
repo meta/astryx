@@ -48,15 +48,15 @@ export interface UseGestureRecognizerOptions {
   /** Let the host set touch-action (and long-press callout) styles. @default true */
   manageStyle?: boolean;
   /**
-   * Accepted and ignored: every attachment reads each event's pointer.
-   * Kept so that older callers still compile.
+   * Accepted and ignored: every attachment reads each event's pointer. Kept so
+   * that older callers still compile.
    * @deprecated
    */
   perEventPointer?: boolean;
   /**
    * The element is an action group, sibling actions a held pointer slides
-   * across: the host serves it where the
-   * primary pointer is fine too (`AttachOptions.actionGroup`).
+   * across: the host serves it where the primary pointer is fine too
+   * (`AttachOptions.actionGroup`).
    * @default false
    */
   actionGroup?: boolean;
@@ -138,11 +138,11 @@ export function useGestureRecognizer<R extends GestureRecognizer>(
     });
   }, [recognizer, isEnabled]);
 
-  // Syncs the document's gesture host with the element behind `ref`. A
-  // disabled gesture is not attached at all: no listener and no
-  // `touch-action` of its own on the element (spec:AST-094 FR24). A replaced
-  // node is released and the new one attached; detaching cancels a gesture in
-  // progress from a layout effect, and that cancel reaches no caller callback.
+  // Syncs the document's gesture host with the element behind `ref`. A disabled
+  // gesture is not attached at all: no listener and no `touch-action` of its
+  // own on the element (spec:AST-094 FR24). A replaced node is released and the
+  // new one attached; detaching cancels a gesture in progress from a layout
+  // effect, and that cancel reaches no caller callback.
   useAttachment(
     ref,
     element => {

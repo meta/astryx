@@ -16,9 +16,9 @@
  * - Participation. A new touch is offered to every recognizer on its hit
  *   path, innermost first; each one that accepts it tracks it until it ends.
  * - Exclusivity. Two recognizers that share a touch are not active at once
- *   unless both allow it (`shouldRecognizeSimultaneously`). The first
- *   to recognize fails the other possible ones; a recognizer that tries to
- *   begin while a conflicting one is active fails instead.
+ *   unless both allow it (`shouldRecognizeSimultaneously`). The first to
+ *   recognize fails the other possible ones; a recognizer that tries to begin
+ *   while a conflicting one is active fails instead.
  * - Failure requirements. A recognizer that requires another to fail waits
  *   (still `possible`) until that one fails, then recognizes; if that one
  *   recognizes, it fails. An idle recognizer holds nothing up.
@@ -127,9 +127,9 @@ export interface GestureArenaOptions {
   /** A click deferred at touch end resolved: replay it, or drop it. */
   onDeferredClick?: (touch: GestureTouch, allowed: boolean) => void;
   /**
-   * The arena dropped its last touch, as after a lifted touch's decision
-   * waited on a timer (a tap waiting on a double tap): its host may stop
-   * listening now.
+   * The arena dropped its last touch, as after a lifted touch's decision waited
+   * on a timer (a tap waiting on a double tap): its host may stop listening
+   * now.
    */
   onIdle?: () => void;
   /**
@@ -297,9 +297,9 @@ export class GestureArena {
           internals(recognizer).arena = this;
           if (!this.active.includes(recognizer)) {
             // Resolution follows `active`, so a recognizer joins ahead of any
-            // that sits further out on this touch's path: when two recognize
-            // on the same event the innermost wins, whichever finger
-            // brought the outer one in first.
+            // that sits further out on this touch's path: when two recognize on
+            // the same event the innermost wins, whichever finger brought the
+            // outer one in first.
             const outer = this.active.findIndex(
               other => input.recognizers.indexOf(other) > depth,
             );
@@ -509,10 +509,10 @@ export class GestureArena {
   /**
    * The browser took these contacts for its own pan or zoom: their pointer
    * stream is gone (`pointercancel`) and no click will follow. Possible
-   * recognizers sharing them fail and active ones are cancelled, as UIKit
-   * fails everything a scroll view's pan beats, except a recognizer that
-   * keeps observing the touch. Such a watcher never claims it: a drag the
-   * browser took stays the browser's.
+   * recognizers sharing them fail and active ones are cancelled, as UIKit fails
+   * everything a scroll view's pan beats, except a recognizer that keeps
+   * observing the touch. Such a watcher never claims it: a drag the browser
+   * took stays the browser's.
    */
   browserTookOver(ids: ReadonlyArray<number>, time: number): void {
     this.noteArrival(
@@ -602,11 +602,11 @@ export class GestureArena {
 
   /**
    * Runs `body`, code outside input that stops recognizers (an Effect that
-   * turns one off or detaches it), without resolving what those stops
-   * unblock: the recognitions waiting on them, the touches they held from
-   * a view, the resets. A pass a microtask later resolves all of it, at the
-   * last event's time, so the listeners and consumers it reaches hear it
-   * outside the caller's frame and read the recognized state.
+   * turns one off or detaches it), without resolving what those stops unblock:
+   * the recognitions waiting on them, the touches they held from a view, the
+   * resets. A pass a microtask later resolves all of it, at the last event's
+   * time, so the listeners and consumers it reaches hear it outside the
+   * caller's frame and read the recognized state.
    */
   deferResolution(body: () => void): void {
     this.deferDepth += 1;
@@ -790,8 +790,8 @@ export class GestureArena {
    * them, so a finger still resting there can pinch-zoom the page. A gesture
    * that cancels itself on a finger's move (a long press past its tolerance)
    * keeps that finger until it lifts: the drag goes on, and the page never
-   * takes it over midway, as UIKit's scroll view never
-   * takes a touch another recognizer had.
+   * takes it over midway, as UIKit's scroll view never takes a touch another
+   * recognizer had.
    */
   private releaseClaim(
     recognizer: GestureRecognizer,
@@ -1188,8 +1188,8 @@ export class GestureArena {
           entry[1].deadline <= upTo &&
           (due == null ||
             entry[1].deadline < due[1].deadline ||
-            // Same instant: the innermost (earlier in `active`) goes first,
-            // as the innermost rule decides a tie on one event.
+            // Same instant: the innermost (earlier in `active`) goes first, as
+            // the innermost rule decides a tie on one event.
             (entry[1].deadline === due[1].deadline &&
               this.rank(entry[0]) < this.rank(due[0])))
         ) {
