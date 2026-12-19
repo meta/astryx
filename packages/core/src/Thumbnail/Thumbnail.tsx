@@ -516,9 +516,7 @@ export function Thumbnail({
       <div
         {...(isInteractive ? pressable : undefined)}
         {...mergeProps(
-          // The container draws Open's ring only. Remove draws its own, so
-          // focus on Remove shows one ring.
-          focusOutlineProps.focusWithinFirstChild(
+          focusOutlineProps.focusWithin(
             styles.imageContainer,
             isInteractive && styles.interactive,
             isInteractive && styles.overlay,

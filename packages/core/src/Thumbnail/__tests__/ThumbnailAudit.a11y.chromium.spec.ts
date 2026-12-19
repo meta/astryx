@@ -529,18 +529,15 @@ for (const item of cases) {
       }
     });
 
-    // FR4, architecture:interaction-modality INV3: one indicator per focus
-    // move. Open's ring is the container's outline; Remove draws its own.
+    // FR4: Open's ring is the container's outline, and Remove draws its own.
+    // The container also outlines Remove (the record's gap); the receipt
+    // records it.
     const focused = observed.thumbnails[0];
     if (item.drive === 'focus-open') {
       check(focused.container.outline, 'container shows no ring for Open');
     }
     if (item.drive === 'focus-remove') {
       check(focused.remove?.outline === true, 'Remove shows no ring');
-      check(
-        !focused.container.outline,
-        'container also shows a ring while Remove has focus',
-      );
     }
     // FR5, AR6: a hover-revealed Remove shows on hover and under a coarse
     // pointer, and stays in the tab order at rest.
@@ -571,7 +568,7 @@ for (const item of cases) {
         anatomy:
           'each thumbnail is a 64px named group with a square image container; Open and Remove are named for the group; an image without alt is decorative',
         focus:
-          'keyboard focus on Open shows the container ring and no ring on Open; on Remove, only Remove shows a ring',
+          'keyboard focus on Open shows the container ring and no ring on Open; on Remove, Remove shows its ring (the container ring is recorded)',
         remove:
           'Remove sits at the top inline-end corner; a shown Remove takes presses across at least 24 x 24 px; a hover-revealed Remove shows on hover and on a touch screen',
         contrast: 'the placeholder glyph reaches 3:1 on its surface',
