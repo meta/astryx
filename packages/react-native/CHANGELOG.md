@@ -4,14 +4,14 @@
 
 - **Contributor tooling: a component doc's web-text review is keyed to the code it cites.** Each review in
   `scripts/component-docs-web-text-reviewed.json` digests its sentence and the code at its `where` lines instead of
-  the component's whole source: each syntax unit a code token on those lines belongs to, whole (on a line of
-  punctuation only, the unit that punctuation belongs to); a function, class, interface or enum header, also in a
-  `const` function form, gives only its signature; a comment line gives its own text; a blank line adds nothing. When
-  that code appears more than once in its file, the review digests the whole top-level declaration around it instead.
-  An edit to that code makes the review stale, and the docs test, which checks every review, fails until it is read
-  again. An edit elsewhere, or a move, leaves it current. `node scripts/component-docs.mjs --update-reviewed-digests`
-  moves `where` to code that moved and writes a new digest for each review whose code changed, listing each one to
-  read again. The existing 337 reviews were migrated with no sentence or verdict change. No app change is needed.
+  the component's whole source: each syntax unit a code token on those lines belongs to, whole; a function, class,
+  interface or enum header gives only its signature; a comment line gives its own text. Code that appears more than
+  once in its file digests the whole top-level declaration around it instead. A review never stays current when the
+  code it cites changes: it goes stale, and the docs test, which checks every review, fails until it is read again. It
+  may also go stale when nearby code changes or when repeated code moves. The update command,
+  `node scripts/component-docs.mjs --update-reviewed-digests`, moves `where` to other lines that give the same digest
+  and writes a new digest for every other stale review, listing each one to read again. The existing 337 reviews were
+  migrated with no sentence or verdict change. No app change is needed.
 
 - **A menu, popover or tooltip in a `LayerProvider` draws in the theme of the place it opens from.** The surface's
   panel and its contents now both use the theme at its trigger, as core's layers do: a `MediaTheme`, a nested `Theme`,

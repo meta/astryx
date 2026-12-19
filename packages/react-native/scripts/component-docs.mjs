@@ -7,11 +7,12 @@
 // Each review digests its sentence and the code at its `where` lines (component-docs-contract.mjs `citedDigest`): each
 // syntax unit a code token on those lines belongs to, whole; a function, class, interface or enum header gives only its
 // signature; a comment line gives its own text. Code that appears more than once in its file digests the whole top-level
-// declaration around it instead. For each review the command:
+// declaration around it instead. A review never stays current when the code it cites changes; it may also go stale when
+// nearby code changes or when repeated code moves. For each review the command:
 //   - leaves a current review as it is;
-//   - moves `where` to the new lines when the cited code only moved;
-//   - writes a new digest when the cited code changed, and lists the review: read its sentence against the code at
-//     `where` again before you commit, and fix the sentence, the verdict or `where` when they no longer hold.
+//   - moves `where` to other lines of the same file that give the same digest;
+//   - writes a new digest for any other stale review, and lists it: read its sentence against the code at `where` again
+//     before you commit, and fix the sentence, the verdict or `where` when they no longer hold.
 // It exits 1, and writes nothing, when a review cites a file or lines that are not there.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -76,7 +77,7 @@ function main() {
     process.exit(1);
   }
   if (moved.length) console.log(`Moved (cited code unchanged, \`where\` updated):\n${moved.map(line => `  ${line}`).join('\n')}`);
-  if (restamped.length) console.log(`Cited code changed: read each sentence against its code again before you commit:\n${restamped.map(line => `  ${line}`).join('\n')}`);
+  if (restamped.length) console.log(`Stale (cited or nearby code changed): read each sentence against its code again before you commit:\n${restamped.map(line => `  ${line}`).join('\n')}`);
   if (moved.length || restamped.length) fs.writeFileSync(REVIEWED, `${JSON.stringify(next, null, 2)}\n`);
   console.log(`${restamped.length} review(s) re-stamped, ${moved.length} moved, ${Object.values(record.components).reduce((sum, entries) => sum + Object.keys(entries).length, 0) - restamped.length - moved.length} current.`);
 }
