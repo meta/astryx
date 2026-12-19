@@ -9,7 +9,8 @@
  * template copy; `--check` compares both without writing.
  * @input Neutral's theme source and committed full palette.
  * @output The selected runtime palette-reference module and matching CLI copy.
- * @position Repository maintenance command and Neutral build drift guard.
+ * @position Install (prepare), Neutral build and CLI pack step. The outputs
+ * are never committed.
  */
 
 import {realpathSync, existsSync} from 'node:fs';
