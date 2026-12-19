@@ -21,6 +21,7 @@
 
 import {useCallback, useMemo, useRef} from 'react';
 import {useIsomorphicLayoutEffect} from '../../../hooks/useIsomorphicLayoutEffect';
+import {includeRequiredColumnKeys} from './includeRequiredColumnKeys';
 import type {ColumnSettingsOption} from './useTableColumnSettings';
 
 // =============================================================================
@@ -62,9 +63,8 @@ export interface UseTableColumnSettingsStateConfig<
   columns: ReadonlyArray<ColumnSettingsOption<TColumnKey>>;
 
   /**
-   * Currently active column keys, in display order.
-   * Only columns with keys in this array are shown in the table.
-   * The array order determines column display order.
+   * Controlled column keys in display order. An omitted always-visible
+   * column uses its metadata order without moving the other columns.
    */
   activeColumnKeys: ReadonlyArray<TColumnKey>;
 
@@ -103,7 +103,7 @@ export interface UseTableColumnSettingsStateReturn<
    */
   columnSettingsConfig: UseTableColumnSettingsStateConfig<TColumnKey>;
 
-  /** Currently active column keys (pass-through from config). */
+  /** Effective display order, including omitted always-visible keys. */
   activeColumnKeys: ReadonlyArray<TColumnKey>;
 
   /**
@@ -173,7 +173,11 @@ export interface UseTableColumnSettingsStateReturn<
 export function useTableColumnSettingsState<TColumnKey extends string = string>(
   config: UseTableColumnSettingsStateConfig<TColumnKey>,
 ): UseTableColumnSettingsStateReturn<TColumnKey> {
-  const {columns, activeColumnKeys} = config;
+  const {columns} = config;
+  const activeColumnKeys = useMemo(
+    () => includeRequiredColumnKeys(config.activeColumnKeys, columns),
+    [config.activeColumnKeys, columns],
+  );
 
   // Keep config in a ref so callbacks always read the latest version.
   const configRef = useRef(config);
