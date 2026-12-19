@@ -6,13 +6,13 @@
  *   Changeset coverage), aliases resolved
  * @output Contract: a command on its own line of a step's `run:` script in
  *   these places, continued lines included, makes a git connection only where
- *   the data is in neither the checkout nor GitHub's API. A second command
- *   chained onto that line, and a github-script step's code, are not read. Each such command is listed here with the reason. A script a step
- *   runs has its own tests: analyze-pr.js fetches nothing with --exact-base,
- *   which build-storybook passes with the merge base. In the Changeset
- *   coverage step each
- *   network read that fails prints an `::error` that names what it could not
- *   read
+ *   the data is in neither the checkout nor GitHub's API. Each such command is
+ *   listed here with the reason. A command after a trailing comment that ends
+ *   in a backslash, a second command chained onto a line, and a github-script
+ *   step's code are not read. A script a step runs has its own tests:
+ *   analyze-pr.js fetches nothing with --exact-base, which build-storybook
+ *   passes with the merge base. In the Changeset coverage step each network
+ *   read that fails prints an `::error` that names what it could not read
  * @position Contract test for the repository's GitHub Actions workflows
  */
 
