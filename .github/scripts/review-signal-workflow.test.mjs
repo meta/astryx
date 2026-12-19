@@ -617,6 +617,19 @@ describe("a comment's run, which reports on main's head, never turns it red for 
     expect(gates(older).at(-1)).toMatchObject({state: 'pending'});
   });
 
+  it("fails the gate above the limit on an engineering owner's request for changes at the head", async () => {
+    const rejected = await runSignal({
+      eventName: 'issue_comment',
+      reviews: [{...ownerApproval[0], state: 'CHANGES_REQUESTED'}],
+      ...huge,
+    });
+    expect(gates(rejected).at(-1)).toMatchObject({
+      sha: HEAD,
+      state: 'failure',
+      description: 'Changes requested by @engineer at this version.',
+    });
+  });
+
   it("clears an engineering owner's own pull request, and gives the review app no effect above the limit", async () => {
     const own = await runSignal({
       eventName: 'issue_comment',
@@ -903,7 +916,7 @@ describe('a pull request the review app opens waits for a trainer pass (spec:AST
     });
   });
 
-  it("keeps it pending when the trainer's approval is for an older head, or was withdrawn", async () => {
+  it("keeps it pending when the trainer's approval is for an older head, and fails it on a request for changes at the head", async () => {
     expect(
       (await gate({reviews: [review('engineer', 'APPROVED', OLD_BASE)]})).last
         .state,
@@ -914,6 +927,19 @@ describe('a pull request the review app opens waits for a trainer pass (spec:AST
           reviews: [
             review('engineer', 'APPROVED'),
             review('engineer', 'CHANGES_REQUESTED'),
+          ],
+        })
+      ).last,
+    ).toMatchObject({
+      state: 'failure',
+      description: 'Changes requested by @engineer at this version.',
+    });
+    expect(
+      (
+        await gate({
+          reviews: [
+            review('engineer', 'CHANGES_REQUESTED'),
+            review('engineer', 'DISMISSED'),
           ],
         })
       ).last.state,

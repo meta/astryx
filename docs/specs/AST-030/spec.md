@@ -419,8 +419,8 @@ they are separately named.
   job keeps a per-pull-request cancel group. Each writer of `review-required`
   composes both halves and links a spec wait to the spec decision's details.
   Comments that are not owner commands start no runner, and no scheduled job
-  reads approvals. The code half of `review-required` stays pending until a
-  review decides the head. An approval that counts passes it. An engineering
+  reads approvals. While a pull request needs code review, the code half of
+  `review-required` stays pending until a review decides the head. An approval that counts passes it. An engineering
   owner's request for changes at that exact head fails it, and so does the
   review app's for an author with write access, until an approval that counts
   outranks it (DEC-35). A dismissal leaves it pending, and a push to a new head
@@ -1744,8 +1744,9 @@ held a run.
 **Reference:** `spec:AST-030/DEC-35`
 **Decider:** `cixzhang`, `2026-12-17 12:38 PT`
 
-The review gate stays pending until a review decides the head. An approval
-passes it, and a request for changes fails it: a rejected head shows as
+While a pull request needs code review, the review gate stays pending until a
+review decides the head. An approval passes it, and a request for changes fails
+it: a rejected head shows as
 rejected, not as a head still waiting for a reviewer. Only a review that can
 clear the gate can fail it: an engineering owner's, or the review app's for an
 author with write access (FR15). An engineering owner's approval of the same

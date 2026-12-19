@@ -397,6 +397,7 @@ jobs:
               // effect without the full file list. The spec half is the
               // spec-owner job's, which holds an unread list pending.
               let ownerCleared = authorIsEng;
+              let rejectedBy = null;
               if (!ownerCleared) {
                 try {
                   const reviews = await github.paginate(github.rest.pulls.listReviews, {
@@ -405,14 +406,16 @@ jobs:
                   const headPushedAt = await reviewDecision.readHeadPushedAt({
                     github, owner, repo, sha: pr.head.sha,
                   });
-                  ownerCleared = reviewDecision.resolveReviewApprovals({
+                  const approvals = reviewDecision.resolveReviewApprovals({
                     reviews,
                     headSha: pr.head.sha,
                     headPushedAt,
                     engOwners,
                     designOwners,
                     engineeringOwnerOnly: true,
-                  }).codeApproved;
+                  });
+                  ownerCleared = approvals.codeApproved;
+                  rejectedBy = approvals.codeRejectedBy;
                 } catch (e) {
                   core.warning(`Could not resolve exact-head reviews; the code half stays pending: ${e.message}`);
                 }
@@ -423,9 +426,12 @@ jobs:
                   ? (authorIsEng
                       ? `Engineering-owner PR above GitHub's ${limit}-file limit.`
                       : reviewDecision.OWNER_CLEARED_TEXT)
+                  : rejectedBy
+                  ? reviewDecision.rejectedDescription(rejectedBy)
                   // The prefix marks the code half as owed: the spec-owner job
                   // and review-clear read a pending gate as code review only by it.
                   : `Waiting on code review: above GitHub's ${limit}-file limit; not classified.`,
+                !ownerCleared && Boolean(rejectedBy),
               );
               const hasCode = pr.labels.some((l) => l.name === CODE);
               if (!ownerCleared && !hasCode) {
@@ -585,6 +591,7 @@ jobs:
               }
               if (reviewDecision.needsTrainerPass({author, reviewApp: process.env.REVIEW_APP})) {
                 let passed = false;
+                let rejectedBy = null;
                 try {
                   const reviews = await github.paginate(github.rest.pulls.listReviews, {
                     owner, repo, pull_number: pr.number, per_page: 100,
@@ -593,15 +600,28 @@ jobs:
                     github, owner, repo, sha: pr.head.sha,
                   });
                   passed = reviewDecision.trainerPassed({reviews, headSha: pr.head.sha, headPushedAt, engOwners});
+                  // An engineering owner's request for changes fails the gate.
+                  rejectedBy = reviewDecision.resolveReviewApprovals({
+                    reviews,
+                    headSha: pr.head.sha,
+                    headPushedAt,
+                    engOwners,
+                    designOwners: [],
+                    engineeringOwnerOnly: true,
+                  }).codeRejectedBy;
                 } catch (e) {
                   core.warning(`Could not read exact-head reviews; the trainer pass stays pending: ${e.message}`);
                 }
                 core.info(`@${author} is the review app — trainer pass ${passed ? 'given' : 'pending'}.`);
+                const rejected = !passed && Boolean(rejectedBy);
                 await publishReviewGate(
                   !passed,
                   passed
                     ? reviewDecision.OWNER_CLEARED_TEXT
+                    : rejected
+                    ? reviewDecision.rejectedDescription(rejectedBy)
                     : reviewDecision.TRAINER_WAITING_TEXT,
+                  rejected,
                 );
                 return;
               }
