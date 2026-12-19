@@ -17,13 +17,11 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families:
-  [family:input-fields, family:input-fields/FR8, family:input-fields/FR10]
+families: [family:input-fields]
 design_specs: []
 architecture: [architecture:component-theming-surface]
 contributing: []
-system_specs:
-  [spec:AST-085/FR1, spec:AST-085/FR6, spec:AST-086/FR6, spec:AST-086/FR8]
+system_specs: []
 ---
 
 # FileInput component contract
