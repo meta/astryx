@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Contributor tooling: a component doc's web-text review is keyed to the code it cites.** Each review in
+  `scripts/component-docs-web-text-reviewed.json` digests its sentence, the text of its `where` lines and the whole
+  top-level declaration they sit in (or the whole file outside any), instead of the component's whole source. A review
+  never stays current when the code it cites changes (spacing and trailing commas aside): it goes stale, and the docs
+  test, which checks every review, fails until it is read again. It also goes stale when anything else in that
+  declaration changes, or when lines are added or removed above the cited lines (its `where` moved). An edit to
+  another declaration (including a comment on the same line after it) that leaves the cited lines where they are keeps
+  it current. `node scripts/component-docs.mjs --update-reviewed-digests` gives each stale review a new `where` when
+  exactly one other place in the file gives its digest (the same lines at the same offset in the same declaration), or
+  else a new digest at the old `where`, and lists each one to read again, checking that `where` still names the cited
+  code. When a review's file is gone or its lines are past the end, it lists the review, writes nothing and exits 1. A
+  review stays current when an identical copy of its cited lines, at the same offset in an identical declaration,
+  slides into its `where`: the cited text is unchanged. The existing 337 reviews were re-stamped with no sentence or
+  verdict change. No app change is needed.
+
 - **A menu, popover or tooltip in a `LayerProvider` draws in the theme of the place it opens from.** The surface's
   panel and its contents now both use the theme at its trigger, as core's layers do: a `MediaTheme`, a nested `Theme`,
   a component's token scope (such as a `Card` variant's), a stack screen's `appearance` and a size scope. This covers
