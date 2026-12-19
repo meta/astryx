@@ -467,8 +467,9 @@ describe('ci.yml checkout steps', () => {
   it('without /proc, clear the workspace itself and keep its own shell running', async ({
     skip,
   }) => {
-    // A macOS runner has no /proc, so the script takes its pgrep and lsof
-    // branch. There, pgrep also finds the script's own shell in the workspace.
+    // Forces the pgrep and lsof branch that runs where there is no /proc.
+    // Linux procps pgrep lists the script's own shell, whose folder is the
+    // workspace; macOS pgrep leaves out its ancestors.
     for (const tool of ['pgrep', 'lsof'])
       if (spawnSync('bash', ['-c', `command -v ${tool}`]).status !== 0)
         skip(`this machine has no ${tool}`);
