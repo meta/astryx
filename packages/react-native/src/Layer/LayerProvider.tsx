@@ -10,7 +10,7 @@
  *   reaches the view under it; while a modal surface is open (a picker's option list) the host is the
  *   accessibility modal (iOS `accessibilityViewIsModal`: VoiceOver ignores the app beside it); LayerContext, LayerFrameContext (safe bounds ending at the docked software keyboard) and TooltipHostContext for the subtree, and the gesture-owner
  *   registry (a nested provider passes its parent's through); on Android, the window's assertive announcement region
- *   when it is a window root (the app's, a presented surface's; internal/context)
+ *   when it is a window root (the app's, a presented surface's)
  * @position Mounted once by the app inside AstryxProvider (and InsetsProvider); nearest provider wins (core passes a
  *   nested provider through). `toast` places the toast region; core
  *   `inset` (numbers or CSS lengths) is not in the generated contract yet.
