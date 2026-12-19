@@ -583,10 +583,11 @@ describe('ci.yml RTL package sharding', () => {
       'a11y-contracts-shard',
       'pr-rtl-shard',
     ]) {
+      // The exact-head checkout is at the workspace root, not in a scope folder.
       const checkout = workflow.jobs[name].steps.find(
         candidate =>
           candidate.uses?.startsWith('actions/checkout@') &&
-          candidate.with?.path !== '.test-scope',
+          candidate.with?.path === undefined,
       );
       expect(checkout?.with?.ref, `${name} checkout is not exact-head`).toBe(
         exactRef,

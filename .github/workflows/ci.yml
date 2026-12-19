@@ -7215,7 +7215,7 @@ jobs:
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
-          path: .test-scope
+          path: .test-scope-primary
           persist-credentials: false
 
       - name: Check out the scope action (second try)
@@ -7226,7 +7226,8 @@ jobs:
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
-          path: .test-scope
+          # A timed-out checkout can leave its index or cleanup in flight.
+          path: .test-scope-retry
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
@@ -7234,6 +7235,12 @@ jobs:
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
+
+      - name: Use the successful scope checkout
+        if: steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success'
+        env:
+          CHECKOUT_PATH: ${{ steps.checkout.outcome == 'success' && '.test-scope-primary' || '.test-scope-retry' }}
+        run: ln -s "$CHECKOUT_PATH" .test-scope
 
       - name: Decide this job's component scope
         id: scope

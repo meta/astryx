@@ -121,7 +121,9 @@ describe('ci.yml checkout steps', () => {
             JSON.stringify(
               step.with?.path === '.ci-admission-primary'
                 ? {...step.with, path: '.ci-admission-retry'}
-                : step.with,
+                : step.with?.path === '.test-scope-primary'
+                  ? {...step.with, path: '.test-scope-retry'}
+                  : step.with,
             ) &&
           again['continue-on-error'] === true &&
           again['timeout-minutes'] === step['timeout-minutes'] &&
@@ -199,6 +201,46 @@ describe('ci.yml checkout steps', () => {
         } finally {
           fs.rmSync(cwd, {recursive: true, force: true});
         }
+      }
+    }
+  });
+
+  it('uses only the successful sparse checkout for the RTL shard scope action', () => {
+    const steps = /** @type {any[]} */ (ci.jobs['pr-rtl-shard'].steps);
+    const first = steps.find(step => step.id === 'checkout');
+    const again = steps.find(step => step.id === 'checkout_again');
+    expect(again.with.path, 'retry needs a fresh Git index').not.toBe(
+      first.with.path,
+    );
+
+    const scope = steps.find(step => step.id === 'scope');
+    const select = steps[steps.indexOf(scope) - 1];
+    expect(select.if).toBe(
+      "steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success'",
+    );
+    expect(select.env.CHECKOUT_PATH).toBe(
+      `\${{ steps.checkout.outcome == 'success' && '${first.with.path}' || '${again.with.path}' }}`,
+    );
+
+    for (const checkoutPath of [first.with.path, again.with.path]) {
+      const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-rtl-scope-'));
+      try {
+        for (const folder of [first.with.path, again.with.path]) {
+          const action = path.join(cwd, folder, '.github/actions/test-scope');
+          fs.mkdirSync(action, {recursive: true});
+          fs.writeFileSync(path.join(action, 'action.yml'), folder);
+        }
+        const result = spawnSync('bash', ['-ec', select.run], {
+          cwd,
+          env: {...process.env, CHECKOUT_PATH: checkoutPath},
+          encoding: 'utf8',
+        });
+        expect(result.status, result.stderr).toBe(0);
+        expect(
+          fs.readFileSync(path.join(cwd, scope.uses, 'action.yml'), 'utf8'),
+        ).toBe(checkoutPath);
+      } finally {
+        fs.rmSync(cwd, {recursive: true, force: true});
       }
     }
   });
