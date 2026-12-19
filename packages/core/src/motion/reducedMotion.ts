@@ -6,8 +6,8 @@
  *   mark (reducesMotion), the primary pointer, the motion tables
  * @output reducedMotionFade (the fade the animator would play, for motion it
  *   does not drive), playReducedMotionDip, and the queries a transition spells
- * @position The one Reduced Motion policy for code beside the animator: a raw
- *   Web Animations fade, a CSS transition
+ * @position The one Reduced Motion policy (design:reduced-motion) for code
+ *   beside the animator: a raw Web Animations fade, a CSS transition
  *
  * Under Reduce Motion nothing moves, scales or springs. On a coarse primary
  * pointer, or for a change started by a touch drag's release on any pointer
@@ -81,7 +81,7 @@ export interface ReducedMotionFade {
 export function reducedMotionFade(
   element?: Element | null,
   options: {
-    /** The change starts from the release of a touch drag. */
+    /** The change starts from the release of a touch drag (DR2). */
     touchRelease?: boolean;
   } = {},
 ): ReducedMotionFade | null {
