@@ -569,7 +569,7 @@ they are separately named.
   once per approval (FR16, DEC-32's 2026-12-16 amendment). The approval starts
   nothing for a draft, for a newest run more than six hours old (it needs a
   fresh run: mark the pull request draft and then ready, or push), for a head
-  marked `astryx/push-pending`, or for a fork head CI has not run on, and it
+  marked `astryx/push-pending` (a `pending` status younger than 30 minutes), or for a fork head CI has not run on, and it
   counts for nothing when the reviews or the head's push time cannot be read.
   Otherwise the review gate (FR15) alone says whether a head has the reviews
   it needs to merge. The per-author

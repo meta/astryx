@@ -612,6 +612,42 @@ describe('an owner approval starts the full suites (Cindy, 2026-12-16: "for desi
     expect(reruns).toEqual([]);
   });
 
+  it("starts a held run two hours old again at an owner's approval, never one more than six hours old", async () => {
+    const heldJobs = [
+      {
+        name: 'test (held by the heavy-suite cap)',
+        steps: [{name: 'Heavy CI deferred', conclusion: 'skipped'}],
+      },
+    ];
+    const start = async createdAt => {
+      const pr = pull(1, 'h1');
+      const stub = stubGithub({
+        pulls: [pr],
+        runs: [ciRun(10, 'h1', {created_at: createdAt})],
+        jobs: {10: heldJobs},
+        statuses: {h1: specPending},
+        reviews: {1: [ownerApproval('owner1', 'h1')]},
+      });
+      const said = await turn.startHeavy({
+        ...REVIEW,
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pr,
+      });
+      return [stub.calls.reRunWorkflow, said];
+    };
+    // Two hours old: the owner's approval starts it again in full.
+    const [fresh, freshSaid] = await start('2026-11-17T12:00:00Z');
+    expect(fresh).toEqual([10]);
+    expect(freshSaid).toMatch(/started run 10 again in full/);
+    // More than six hours old: its merge with main is stale, so it needs a
+    // fresh run and the approval starts nothing.
+    const [stale, staleSaid] = await start('2026-11-17T07:59:00Z');
+    expect(stale).toEqual([]);
+    expect(staleSaid).toMatch(/more than 6 hours ago/);
+  });
+
   it('starts a held run again at most once per owner approval, so a hold of the re-run never repeats it', async () => {
     const heldJobs = [
       {
