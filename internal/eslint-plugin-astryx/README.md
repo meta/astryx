@@ -352,7 +352,9 @@ rewrites the list from the source and prunes entries whose site is gone.
 `--check` fails on a site the list does not hold; an entry whose site is gone
 passes until a rewrite prunes it. With `--base <commit>`, as a pull request's
 lint runs it, `--check` also fails on a site a changed file adds against that
-commit, so an entry allows only a site the commit had.
+commit, so an entry allows only a site the commit had. The list names files by
+path, so a renamed file's sites are no longer allowed: remove its citations
+when you rename it.
 
 ### `@astryx/no-core-internal-import`
 

@@ -83,6 +83,10 @@ export function checkBaseline(listed, found, {allowStale = false} = {}) {
   return {ok, stale};
 }
 
+/** A renamed file keeps its baseline under the old path, so its sites fail. */
+const RENAMED =
+  'if this file was renamed, remove its spec citations (they are no longer allowed)';
+
 /**
  * The sites a change adds against its merge base, per file and entry: how
  * many more times `head` lists an entry than `base` does. A stale entry still
@@ -210,7 +214,9 @@ export async function runRuleBaseline({
     });
     if (!ok) {
       console.error(
-        `${name} baseline is out of date; run this script without --check.`,
+        allowStale
+          ? `${name}: a file has a site the baseline does not list; remove it. A renamed file's baseline stays with its old path: ${RENAMED}.`
+          : `${name} baseline is out of date; run this script without --check.`,
       );
       process.exit(1);
     }
@@ -243,7 +249,7 @@ export async function runRuleBaseline({
           );
         }
         console.error(
-          `${name}: a baseline entry allows only a site the merge base had; remove the new ones.`,
+          `${name}: a baseline entry allows only a site the merge base had; remove the new ones, and ${RENAMED}.`,
         );
         process.exit(1);
       }
