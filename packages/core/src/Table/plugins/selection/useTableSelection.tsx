@@ -153,8 +153,6 @@ interface SelectionStore<T extends Record<string, unknown>> {
 
 /** What a selection control in a body cell needs. Internal. */
 export interface SelectionCellControlProps {
-  /** The name the controls of one Table share, when they need one. */
-  groupName: string | undefined;
   label: string;
   isSelected: boolean;
   isDisabled: boolean;
@@ -170,7 +168,7 @@ export interface SelectionCellControlProps {
 export interface SelectionControls {
   header: ReactNode;
   Cell: ComponentType<SelectionCellControlProps>;
-  groupName?: string;
+  Scope?: ComponentType<{children: ReactNode}>;
 }
 
 /**
@@ -377,10 +375,9 @@ function SelectionCellContentInner<T extends Record<string, unknown>>({
       ? t('@astryx.table.selection.selectRowNamed', {label: rowLabel})
       : t('@astryx.table.selection.selectRow');
 
-  const {Cell, groupName} = store.controls;
+  const {Cell} = store.controls;
   return (
     <Cell
-      groupName={groupName}
       label={label}
       isSelected={isSelected}
       isDisabled={!enabled}
@@ -491,9 +488,10 @@ export function useTableSelection<T extends Record<string, unknown>>(
     (): TablePlugin<T> => ({
       rowModel: 'flat',
       transformTableContext(children: ReactNode) {
+        const {Scope} = store.controls;
         return (
           <SelectionStoreContext value={store}>
-            {children}
+            {Scope == null ? children : <Scope>{children}</Scope>}
           </SelectionStoreContext>
         );
       },

@@ -9,7 +9,14 @@
 
 import {afterEach, describe, expect, expectTypeOf, it, vi} from 'vitest';
 import {useState} from 'react';
-import {act, cleanup, render, renderHook, screen} from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  renderHook,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Table} from '../../Table';
 import type {TableColumn} from '../../types';
@@ -235,6 +242,49 @@ describe('useTableSingleSelection', () => {
     expect(new Set(second).size).toBe(1);
     expect(first[0]).not.toBe('');
     expect(first[0]).not.toBe(second[0]);
+  });
+
+  it('gives each Table its own radio group when both reuse one plugin', async () => {
+    const user = userEvent.setup();
+    const onSelectItem = vi.fn();
+    function SharedSelectionTables() {
+      const selection = useTableSingleSelection<Plan>({
+        getIsItemSelected: plan => plan.id === 'basic',
+        getRowLabel: plan => plan.name,
+        onSelectItem,
+      });
+      return (
+        <>
+          {['First', 'Second'].map(name => (
+            <Table
+              key={name}
+              aria-label={name}
+              data={plans.slice(0, 2)}
+              columns={columns}
+              idKey="id"
+              plugins={{selection}}
+            />
+          ))}
+        </>
+      );
+    }
+    render(<SharedSelectionTables />);
+    const first = within(screen.getByRole('table', {name: 'First'}));
+    const second = within(screen.getByRole('table', {name: 'Second'}));
+    const firstRadios = first.getAllByRole<HTMLInputElement>('radio');
+    const secondRadios = second.getAllByRole<HTMLInputElement>('radio');
+    expect(firstRadios[0].name).not.toBe('');
+    expect(firstRadios[0].name).toBe(firstRadios[1].name);
+    expect(secondRadios[0].name).toBe(secondRadios[1].name);
+    expect(secondRadios[0].name).not.toBe(firstRadios[0].name);
+    expect(firstRadios[0]).toBeChecked();
+    expect(secondRadios[0]).toBeChecked();
+    await user.click(secondRadios[1]);
+    expect(firstRadios[0]).toBeChecked();
+    expect(onSelectItem).toHaveBeenCalledWith({
+      item: plans[1],
+      isSelected: true,
+    });
   });
 
   it('keeps every radio out of a surrounding form, so they stay one group', () => {

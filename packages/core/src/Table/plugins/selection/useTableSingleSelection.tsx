@@ -14,7 +14,7 @@
  * - /packages/core/src/Table/index.ts (exports)
  */
 
-import {useId, useMemo} from 'react';
+import {createContext, use, useId, type ReactNode} from 'react';
 import {VisuallyHidden} from '../../../VisuallyHidden/VisuallyHidden';
 import type {TablePlugin} from '../../types';
 import {
@@ -62,16 +62,24 @@ function SingleSelectionHeader() {
   );
 }
 
+const RadioGroupContext = createContext('');
+RadioGroupContext.displayName = 'TableSelectionRadioGroup';
+
+function RadioGroup({children}: {children: ReactNode}) {
+  const groupName = useId();
+  return <RadioGroupContext value={groupName}>{children}</RadioGroupContext>;
+}
+
 function RadioCell({
-  groupName,
   label,
   isSelected,
   isDisabled,
   select,
 }: SelectionCellControlProps) {
+  const groupName = use(RadioGroupContext);
   return (
     <SelectionRadio
-      name={groupName ?? ''}
+      name={groupName}
       label={label}
       isChecked={isSelected}
       isDisabled={isDisabled}
@@ -79,6 +87,12 @@ function RadioCell({
     />
   );
 }
+
+const RADIO_CONTROLS: SelectionControls = {
+  header: <SingleSelectionHeader />,
+  Cell: RadioCell,
+  Scope: RadioGroup,
+};
 
 const ignoreSelectAll = () => {};
 const isNeverAllSelected = () => false;
@@ -97,20 +111,11 @@ const isNeverAllSelected = () => false;
 export function useTableSingleSelection<T extends Record<string, unknown>>(
   config: UseTableSingleSelectionConfig<T>,
 ): TablePlugin<T> {
-  const groupName = useId();
-  const controls = useMemo(
-    (): SelectionControls => ({
-      header: <SingleSelectionHeader />,
-      Cell: RadioCell,
-      groupName,
-    }),
-    [groupName],
-  );
   const selectionConfig: UseTableSelectionConfigWithControls<T> = {
     ...config,
     onSelectAll: ignoreSelectAll,
     getIsAllSelected: isNeverAllSelected,
-    [SELECTION_CONTROLS]: controls,
+    [SELECTION_CONTROLS]: RADIO_CONTROLS,
   };
   return useTableSelection(selectionConfig);
 }
