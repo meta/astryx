@@ -7,7 +7,7 @@
  * React Native for (the region's props, the fake AccessibilityInfo's calls), not what TalkBack reads.
  */
 import React from 'react';
-import {AccessibilityInfo} from 'react-native';
+import {AccessibilityInfo, Platform, Text} from 'react-native';
 import {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {fakeAccessibilityInfo} from '../../../test/fakeAccessibilityInfo';
@@ -18,7 +18,9 @@ import {
 } from '../../../test/render';
 import {queryByTestID} from '../../../test/tree';
 import {useAnnounce} from '../../helpers/internal/announce';
+import {AppShell} from '../../AppShell/AppShell';
 import {LayerProvider} from '../LayerProvider';
+import {Lightbox} from '../../Lightbox/Lightbox';
 import {announce, useAnnounceOnChange} from '../../internal/a11y';
 
 const REGION = 'astryx-announce-assertive';
@@ -197,6 +199,71 @@ describe('assertive announcements on Android', () => {
       expect(words(tree)).toBe('Back online');
       act(() => speak('Synced'));
       expect(calls()).toEqual([['Synced', {queue: true}]]);
+    });
+  });
+});
+
+describe('assertive announcements in an Android window with no LayerProvider', () => {
+  // Lightbox and the AppShell drawer open React Native's own Modal on Android (`Platform.OS`).
+  const original = Platform.OS;
+  beforeEach(() => {
+    Object.defineProperty(Platform, 'OS', {
+      value: 'android',
+      configurable: true,
+    });
+  });
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', {
+      value: original,
+      configurable: true,
+    });
+  });
+
+  function modalRegion(tree: ReactTestRenderer): string {
+    const modal = tree.root.find(node => (node.type as unknown) === 'Modal');
+    const inside = modal.find(
+      node => typeof node.type === 'string' && node.props.testID === REGION,
+    );
+    return label(inside);
+  }
+
+  it('an open Lightbox takes the words in its own window, not the page beneath', () => {
+    selectingPlatform('android', () => {
+      const tree = renderWithTheme(
+        <LayerProvider>
+          <Lightbox
+            isOpen
+            onOpenChange={() => {}}
+            media={[{src: 'one.png', alt: 'First'}]}
+          />
+        </LayerProvider>,
+      );
+      expect(regions(tree)).toHaveLength(2);
+      act(() => announce('Photo saved', 'assertive'));
+      nextFrame();
+      expect(modalRegion(tree)).toBe('Photo saved');
+      const page = regions(tree).filter(
+        region => label(region) !== 'Photo saved',
+      );
+      expect(page.map(label)).toEqual(['']);
+    });
+  });
+
+  it('an open AppShell drawer takes the words in its own window, not the page beneath', () => {
+    selectingPlatform('android', () => {
+      const tree = renderWithTheme(
+        <LayerProvider>
+          <AppShell
+            mobileNav={{isOpen: true, onOpenChange: () => {}}}
+            sideNav={<Text>Side</Text>}>
+            <Text>Page</Text>
+          </AppShell>
+        </LayerProvider>,
+      );
+      expect(regions(tree)).toHaveLength(2);
+      act(() => announce('Signed out', 'assertive'));
+      nextFrame();
+      expect(modalRegion(tree)).toBe('Signed out');
     });
   });
 });

@@ -10,12 +10,7 @@
  * @position Accessibility runtime (rn-library.md section 3.2, A §4.3, §4.5, §4.6). The only library file
  *   allowed to call AccessibilityInfo. These helpers set what the view exposes; they say nothing about what
  *   VoiceOver or TalkBack read.
- * Announcements: `polite` is React Native's announcement with the queue option (VoiceOver speaks it after current
- *   speech; TalkBack queues every announcement). `assertive` on iOS is the same announcement without the queue; on
- *   Android, where React Native drops the queue option, it changes the assertive live region of the nearest mounted
- *   LayerProvider (src/Layer/internal/announceRegion.tsx), which TalkBack reads at once, stopping its current speech; with
- *   no LayerProvider mounted it falls back to the queued announcement. Android gives an app no signal when TalkBack
- *   has finished speaking (iOS has React Native's `announcementFinished` event), so the library reports none.
+ *   An Android `assertive` announcement goes to the top window's live region (Layer/internal/announceRegion).
  */
 import React from 'react';
 import {AccessibilityInfo, Platform} from 'react-native';
@@ -92,7 +87,13 @@ export function announcePolite(message: string): void {
   AccessibilityInfo.announceForAccessibilityWithOptions(message, {queue: true});
 }
 
-/** Announces `message` now: `polite` queued after current speech, `assertive` interrupting it. */
+/**
+ * Announces `message` now: `polite` after current speech, `assertive` at once. Both use React Native's announcement,
+ * with or without its queue option. On Android, React Native drops that option, so `assertive` writes to the
+ * assertive live region of the window on top: the deepest LayerProvider or Android modal window. With no region
+ * mounted, it falls back to the queued announcement. Android tells an app nothing when TalkBack has finished speaking
+ * (iOS has React Native's `announcementFinished` event), so there is no such signal here.
+ */
 export function announce(
   message: string,
   priority: 'polite' | 'assertive' = 'polite',

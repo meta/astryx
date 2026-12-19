@@ -5,11 +5,9 @@
  * @input A message (and its politeness) a caller wants spoken now
  * @output `useAnnounce()`: core's imperative hook (core `hooks/useAnnounce`), returning `announce(message, politeness?)`
  * @position Root API (src/helpers: core's shape under core's name). `announce` speaks through src/internal/a11y:
- *   `polite` queues behind current speech (React Native's announcement), `assertive` interrupts it (iOS: the
- *   announcement without the queue; Android: the nearest LayerProvider's assertive live region, as core's assertive
- *   region, else the queued announcement). Core routes an announcement into an open dialog's region; on native a
- *   polite message is spoken from wherever it is called, and an Android assertive message goes to the region of the
- *   window on top. The library's own declarative hook is `useAnnounceOnChange`. Native limits against core:
+ *   `polite` queues behind current speech, `assertive` interrupts it (on Android through the top window's assertive
+ *   live region). Core routes an announcement into an open dialog's region; on native a polite message is spoken
+ *   from wherever it is called. The library's own declarative hook is `useAnnounceOnChange`. Native limits against core:
  *   `hasReplace` is accepted and does nothing (speech already queued cannot be withdrawn); an empty message does not
  *   cancel queued speech; polite messages have no same-frame de-duplication; a whitespace-only message is not spoken;
  *   Android reports no signal when TalkBack has finished speaking.
