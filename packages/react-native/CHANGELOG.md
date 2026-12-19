@@ -1,0 +1,315 @@
+# @astryxdesign/react-native
+
+## Unreleased
+
+- **Android: a repeated `assertive` announcement changes its live region again.** On Android, an `assertive`
+  announcement of the same words as the last one now changes the window's live region again (it used to keep the old
+  words, so nothing changed), and the region empties 2 s after the last message. Each window's region has two slots
+  with an empty label when idle; an announcement writes its words into the slot the previous one emptied. Limits: the
+  same words sent twice within one frame are joined into one change, and a change that comes about a second after the
+  last one is still made, whatever speech is already queued. Polite announcements and iOS are unchanged. No app
+  change is needed.
+- **Drawn tabs (`render="drawn"`): keyboard focus no longer reaches an unselected tab.** The drawn tabs view keeps a
+  visited tab mounted and laid out when another tab is selected, so the tab keeps its state, and draws it transparent,
+  out of touch and out of the accessibility tree. On Android, keyboard focus (Tab, the arrow keys, a D-pad, switch
+  access) moves by position over every focusable view in the window, so Tab from a control near the top of the
+  selected tab could land on a control of the hidden tab, and no visible control showed the focus. An unselected tab
+  is now inert, as the web hides an inactive tab panel: no touch, no screen reader and no keyboard focus. Selecting
+  it restores all three. TalkBack and VoiceOver already skipped it and still do. On Android a control focused in the
+  tab being left now loses the focus when another tab is selected. In touch mode (a tap or TalkBack) a text field
+  there blurs (its `onBlur` runs), its soft keyboard closes and no other field takes the focus; after a hardware key
+  press the window focuses its first focusable view outside the tab. A new Android native view,
+  `AstryxInertView` (prop `inert`), blocks keyboard focus for its subtree while `inert`. iOS does not register it, and
+  a binary without it renders a plain View with the touch and accessibility props, as before. No app change is
+  needed.
+- **Android: an `assertive` announcement interrupts TalkBack.** `announce(message, 'assertive')` from `useAnnounce()`,
+  `useAnnounceOnChange(message, {priority: 'assertive'})` and the components that announce assertively (an error
+  `Toast`, a `FieldStatus` error) now change an assertive live region that each window keeps on Android.
+  TalkBack stops its current speech and reads the words at once, as the web's assertive live region does. React
+  Native's Android announcement drops the queue option, so an assertive message waited behind TalkBack's current
+  speech, such as the readout of a newly focused element. The window on top takes the words: each window has one
+  region (the app's root `LayerProvider`, a modal route or sheet, a `Dialog` or modal `Drawer`, an open `Lightbox` or
+  `AppShell` mobile drawer), and a `LayerProvider` nested in a page has none. Messages of one frame are joined, the same
+  words again are spoken again, and the region is emptied two seconds after the last message. Without a mounted
+  `LayerProvider` (`AstryxAppRoot` mounts one), an assertive message still waits like a polite one. Polite
+  announcements and iOS are unchanged. Android gives an app no signal when TalkBack has finished speaking, so there is
+  no Android counterpart of iOS's `announcementFinished` event. No app change is needed.
+- **Android: a screen a stack brings on top while a keyboard, D-pad or switch access is in use opens at its top.** Out of
+  touch mode the window gave its focus to the first view that turned focusable while a new screen was still mounting,
+  often a row far down a long list, and the list scrolled to it, so the screen opened scrolled (a feed at a large text
+  size opened with its bars hidden). A screen a stack pushes, replaces or shows first now holds those offers until it has
+  its initial focus from its top: when its change settles, it focuses its control nearest its top that is wholly in view
+  (never a text field); while it shows no such control yet (content that loads, moves or fades in later), no control in
+  it takes focus and it stays at its top until one is in view, which then takes the focus. A focus anywhere else in the
+  window stays where it is: an autofocus, a nested stack's own new screen, or a control beside the stack the person
+  moved to. Touch input is unchanged, and so is a pop: the revealed screen gets the focus the platform gives it (its
+  first control, not the one that pushed). No app change is needed.
+- **Android: `TopNav`'s edge fades no longer log a warning.** The fades, and the placeholder art in the components'
+  examples, now give each gradient stop its position, at the place CSS gives a stop that states none (evenly spaced
+  from 0% to 100%). React Native passes a stop without a position to Android as a null length, which Android rejected
+  with an "Unsupported type for radius property: Null" warning for each stop each time it applied the gradient to a
+  view (a fade appears when its strip first shows hidden items, and again each time it returns as the strip scrolls).
+  The gradients draw as before. The gradient helpers that the `create` templates copy into a new app are not part of
+  this change. No app change is needed.
+- **Android: the app shell's activity no longer reports a soft exception on some cold starts.** `AstryxReactActivity`
+  (the generated `MainActivity`'s base) passes a window focus change on to React Native only once the React context
+  exists. When the window gained focus before the React instance had loaded, React Native's host reported "Tried to
+  access onWindowFocusChange while context is not ready" and dropped the change. That is a race at a cold start of a
+  Debug build that loads its bundle from Metro (about one first launch in three on an Android 16 emulator); Release
+  builds showed no such report. Nothing in the app hears a focus change before that context exists (`AppState`
+  registers for them with it), so the early change is still dropped, now without the report; later changes reach
+  `AppState`'s `focus` and `blur` events as before. No app change is needed.
+- **Contributor tooling: a component doc's web-text review is keyed to the code it cites.** Each review in
+  `scripts/component-docs-web-text-reviewed.json` digests its sentence, the text of its `where` lines and the whole
+  top-level declaration they sit in (or the whole file outside any), instead of the component's whole source. A review
+  never stays current when the code it cites changes (spacing and trailing commas aside): it goes stale, and the docs
+  test, which checks every review, fails until it is read again. It also goes stale when anything else in that
+  declaration changes, or when lines are added or removed above the cited lines (its `where` moved). An edit to
+  another declaration (including a comment on the same line after it) that leaves the cited lines where they are keeps
+  it current. `node scripts/component-docs.mjs --update-reviewed-digests` gives each stale review a new `where` when
+  exactly one other place in the file gives its digest (the same lines at the same offset in the same declaration), or
+  else a new digest at the old `where`, and lists each one to read again, checking that `where` still names the cited
+  code. When a review's file is gone or its lines are past the end, it lists the review, writes nothing and exits 1. A
+  review stays current when an identical copy of its cited lines, at the same offset in an identical declaration,
+  slides into its `where`: the cited text is unchanged. The existing 337 reviews were re-stamped with no sentence or
+  verdict change. No app change is needed.
+
+- **A menu, popover or tooltip in a `LayerProvider` draws in the theme of the place it opens from.** The surface's
+  panel and its contents now both use the theme at its trigger, as core's layers do: a `MediaTheme`, a nested `Theme`,
+  a component's token scope (such as a `Card` variant's), a stack screen's `appearance` and a size scope. This covers
+  `DropdownMenu`, `MoreMenu`, `ContextMenu` and their sub-menus, the menus built on them (`TabList`'s overflow menu,
+  `TopNav`'s menus, a drawn `AppHeader`'s menus), `Popover`, `HoverCard`, `Tooltip`, the `Selector` and `Tokenizer`
+  lists and `TopNavMegaMenu`. The drawn menus and `HoverCard` took their panel's colours from the trigger's theme but
+  drew their contents in the `LayerProvider`'s theme: under `<MediaTheme mode="dark">` in a light app, their labels
+  were near-black on a dark panel (about 1.0:1 to 1.8:1). The other surfaces drew wholly in the `LayerProvider`'s theme
+  and now follow the trigger's theme too. This entry does not change toasts, `Drawer` and `BottomSheet`. No app change
+  is needed.
+
+- **A release build is about 140 KB smaller.** The generated themes' component reports (`componentReport`: the upstream
+  rules a theme declares that React Native cannot draw, takes from literal colours, restates or approximates) restate
+  the same long upstream selectors in many entries; each generated theme module now writes every string its report
+  repeats once, as a report constant, instead of once per entry (a first app with `AstryxAppRoot` and one `Button`, iOS,
+  minified: about 140 KB less). The tokens and component rules stay written out, so the same strings still appear where
+  they use them (41 strings in 576 places across the seven themes) and a module can carry such a string more than once.
+  The themes hold the same values. Development's unknown-prop reports now run only inside `if (__DEV__)` at every call
+  site, so a release build carries none of those calls (a further 2.4 KB). No app change is needed.
+
+- **A toast in a `LayerProvider`'s region stays within the screen's width at large text sizes.** In the region, a card's
+  words keep a minimum width that grows with the text size. Above about 2.7 times the default size that minimum was
+  wider than the card, so the words ran past the screen's edge (at iOS's largest size, about 55 pt past a 402 pt
+  screen). In the region, the words' minimum width now never exceeds the card's inner width. When the text size makes
+  the words' minimum width and the card's padding wider than the region's usual maximum (six `space.s12` steps, 288 dp),
+  the region takes the full width between its `space.s4` gutters in every position. The words wrap inside the card. A
+  region narrower than the words' minimum width and the card's padding now also wraps the words inside the card, at any
+  text size. Elsewhere nothing changes, and a `Toast` rendered outside a `LayerProvider` keeps its earlier layout. This
+  bounds the card's width only: a card tall enough (many wrapped lines at the largest text sizes) can still run past the
+  region's far edge. No app change is needed.
+- **iOS: the native search field keeps its fill through quick theme switches.** After a switch from a theme that
+  sends the field a fill to one that does not (or to iOS Default), the field could draw no capsule at all until a
+  relaunch. The field's fill now follows the current theme alone: the theme's fill, else UIKit's own system fill. It is
+  written again when the theme's colours or the interface style change and when the screen lays out or appears. No app
+  change is needed.
+
+- **A prop or option an entry point does not take is a development error.** Passing a name that is not in the
+  entry's types (a typo, or a name the package does not take) was silently ignored where the value is untyped (a
+  cast, a spread, JavaScript). A development build now reports each such name once per entry with `console.error`,
+  naming the entry and the name, checked against the names the entry's types take (`reportUnknownProps` in
+  `platform/src/warnings.ts`, the platform's development-warning seam: `/testing`'s `recordedWarnings()` and
+  `resetWarnings()` see it). A component entry also takes React's `key` and `ref`, the inspector's tag, and the
+  `accessibilityActions` and `onAccessibilityAction` a ContextMenu hands the child it wraps, so those names are not
+  reported there. The components, hooks and imperative calls in `scripts/known-props.json` check their
+  props or options, also where a native view or module is absent; `scripts/generate-known-props.mjs` writes their
+  names to `platform/src/knownProps.generated.ts` from the types (`--check` in `check:generated`). The table loads
+  only in development, so a release bundle carries neither it nor the check. `FileInput` gives the file picker its
+  `accept` rules. `Popover`'s sheet form asks for `closeButton: 'hidden'` (it draws the same sheet).
+- **The tab bottom accessory grows to fit larger text, and the system accessory says when content does not fit.**
+  On drawn tabs and in `BottomAccessory`, the accessory's surface (iOS's glass capsule, Android's card) is now at least
+  its usual height (48 pt above the bar, 44 pt beside a minimized bar, 56 dp on Android) instead of exactly that height.
+  Content that needs more room, such as a status bar at the largest text sizes, makes the surface taller, and the tab
+  bar and the screens' bottom insets make room for it, so its words are no longer cut off. A taller iOS capsule keeps
+  the usual capsule's corner radius. At the default text size nothing changes. iOS's system tab accessory
+  (`render="system"`) keeps the height iOS gives it (48 pt at every text size; Android's system host gives 48 dp), so
+  `useDockedBar` takes a new `onOverflowChange(isOverflowing)` option: it is called with `true` when the bar's content
+  is taller than that accessory and with `false` once it fits again, so an app can show the content another way. No
+  app change is needed.
+
+- **Android: the tab bottom accessory's card sits the theme's `s4` space from the screen edges.** On drawn tabs the
+  card above the tab bar now keeps the theme's `s4` space (16 dp in most themes; 24 dp in Matcha and Y2K) from each
+  side of the screen, the same edge as the bar's floating action button and iOS's accessory line, instead of the
+  theme's `s3` space (12 dp in most themes). The card is narrower by twice the difference. No app change is needed.
+
+- **iOS: a reused scroll view that an update inserts on a surface with an Astryx stack or tabs host measures where it
+  is drawn.** When React Native reuses a scroll view that was removed while its screen was still on screen (under a
+  navigation bar with automatic insets), the scroll position it draws could stay unknown to React Native until the
+  person scrolled, so `measure` and `measureInWindow` placed everything in the list off by that distance (for example a
+  floating button stepping aside onto the wrong control). When an update ends, the stack and tabs hosts now tell React
+  Native the real position of each scroll view the update inserted on their surface: one in a window, and one in a
+  stack or tab screen that no window holds yet (the first screen of a stack that mounts inside a full-screen route,
+  which its stack puts on screen at its next layout; a route still waiting to be presented; a tab that is not selected;
+  a screen under the top one). In an app, the host that handles the update looks in every window, also when it is in
+  no window itself (behind a full-screen presentation), so a reused scroll view on screen in a full-screen route or
+  `Modal` with no stack or tabs host of its own is covered too. Such a reused scroll view may get one `onScroll` with
+  its true offset (when its `scrollEventThrottle` allows); one whose position React Native already knows gets none.
+  Limits, until React Native fixes this itself: a scroll view that is in no window and in no stack or tab screen when
+  it is inserted (for example inside a full-screen `Modal` that holds no stack or tabs host and is still waiting to be
+  presented) is not checked; inside an app extension, an update is checked only when a stack or tabs host of its
+  surface is in a window; and a React Native `ScrollView` on a surface with no Astryx stack or tabs host stays
+  affected. No app change is needed.
+
+- **iOS: the native search field keeps a visible fill in every theme.** The native header search field takes the
+  theme's muted background as its fill only where it shows on the page (its lightness step from the page reaches the drawn
+  search field's edge floor); elsewhere UIKit's own field fill stays. Before, a theme whose muted background is its page
+  colour (Neutral, Matcha) drew no capsule at all, only the magnifier and placeholder. The placeholder stays at 4.5:1 on
+  the field's fill in every published theme. No app change is needed.
+
+- **A docked bar on drawn tabs fills its accessory surface.** On drawn tabs (iOS's glass capsule and Android's card),
+  the bar a tab gets from `useDockedBar` now takes the accessory surface's full width. Before, the surface sized the
+  bar to its content, so anything in it laid out with `flex: 1` (a title over a progress line, say) got no width at
+  all: the surface drew empty and its text was missing for screen readers too. iOS's system tab accessory, the
+  floating `DockedBarBand` and other accessory content keep their layout. An app that set a width on its bar content
+  to work around this can drop it.
+
+- **iOS: the native bars, the native header search field and the native text fields follow the theme's chrome
+  appearance.** A stack screen's own `appearance` reaches the native screen as the theme's chrome appearance (dark when
+  the page fill is dark), as the stack and tabs hosts' `colorScheme` already does, so a dark-page theme in light
+  appearance gets dark navigation and tab bars and search field instead of UIKit's light ones over its dark page. The
+  native text field (`TextInput`), the native search field of `SearchInput` and the native date pickers are told the
+  same chrome appearance. The native header search field takes the theme's colours: primary text, secondary text for
+  the placeholder and magnifier, the accent as tint and the muted background as its fill; a theme that asks for the
+  system's own field fill keeps UIKit's colours. Android is unchanged. No app change is needed.
+
+- **IconButton and Button take `aria-expanded` and `aria-haspopup`.** `aria-expanded?: boolean` sets
+  `accessibilityState.expanded`; with `aria-expanded={false}` the button also says "collapsed" on iOS.
+  `aria-haspopup?: 'menu' | 'dialog'`: `'menu'` gives the hint "Menu", after the button's own hint (IconButton `hint`
+  or `accessibilityHint`, Button `accessibilityHint`) and before a tooltip's words; `'dialog'` gives no menu word. A
+  Button with either prop draws the Astryx button even with `presentation="native"`. DropdownMenu's `renderTrigger`
+  hands `{onClick, 'aria-haspopup', 'aria-expanded', isDisabled}`, with `'aria-haspopup'` `'dialog'` for a bottom
+  sheet or a drawn menu whose header or footer renders something and `'menu'` otherwise; spread them onto the control:
+  `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}`. It no longer hands
+  `isExpanded` or `accessibilityState`; read `aria-expanded` instead. Outside an AppHeader, an IconButton or Button
+  trigger says the state when it spreads the handed props or sets `aria-expanded` itself, and MoreMenu's and
+  DropdownMenu's own trigger set the expanded state; their hint is their own hint when they have one, else, when they
+  have a `tooltip` different from their label, the tooltip's words, else "Menu", or no hint for a menu that opens as a
+  dialog; with the menu closed, that trigger also says "collapsed" on iOS. Inside an AppHeader, the header decides how
+  a trigger is drawn and what it says; this entry does not cover that. The create templates' menu triggers do not pass
+  the state yet.
+
+- **Breaking: linking capabilities changes no build setting.** `astryx_capabilities` in the Podfile (which the config
+  plugin and the shell write) adds the listed capabilities' native code and nothing else:
+  - The package no longer compiles JavaScript ahead of time with Static Hermes or replaces React Native's Release
+    Hermes engine: the generated iOS bundle phase is React Native's own, the Podfile helper sets up no compiler or
+    engine, and `platform/scripts/hermes/` is gone (`astryx.executables` lists three files). Release builds bundle
+    and run exactly as React Native (or Expo) does. An app with its own ahead-of-time step adds it to its own project;
+    the scene delegate runs an app's native code on the new runtime before React Native loads the bundle
+    (`+[AstryxSceneDelegate addRuntimeInitializer:]`). `create` no longer adds an engine package.
+  - How React Native's iOS core is built is the app's own setting: `ios.prebuiltCore` in the app's config
+    (`package.json` `astryx`, or the Expo plugin's options) is written as its own Podfile line,
+    `astryx_react_native_core(prebuilt: …)`. Without the key, React Native's default applies (the prebuilt core);
+    before, linking built the core from source. `create` writes `"ios": {"prebuiltCore": false}` into new apps, so
+    tool-made apps keep the source build, which compiles out the prebuilt Release core's assertions (an iOS watchdog
+    stop when a long list unmounts). A developer's `RCT_USE_PREBUILT_RNCORE` for one `pod install` still wins.
+  - Migration: an app that relied on the source build adds `"astryx": {"ios": {"prebuiltCore": false}}` (Expo:
+    `ios: {prebuiltCore: false}` in the plugin options); a hand-written Podfile calls
+    `astryx_react_native_core(prebuilt: false)` before `use_react_native!`. `astryx_capabilities(…)` takes the
+    capability list only: `prebuilt_core:`, `hermes:` and `static_hermes:` are dropped outright (pod install stops on
+    them), so remove them. `ios.hermes` in the options has no effect.
+- **The native controls and the navigation hosts link in every app.** The `controls` capability (native button, text
+  field, date pickers, slider, segmented control, paste control, swipe row, drag snap, zoom pager, pan and zoom
+  surface, pinch source) and the `navigation` capability (the native stack and tab hosts) build with core: on iOS
+  into `AstryxPlatform/Core` (no `AstryxPlatform/Controls` or `AstryxPlatform/Navigation` subspec, and no
+  `AstryxPlatform-Controls` or `AstryxPlatform-Navigation` Swift package product), on Android in the platform
+  module's always-built sources, with Material 3, AndroidX Fragment and AndroidX Transition among core's libraries.
+  `./controls`, `AstryxPlatform.linkState('controls' | 'navigation')` and the linked list keep the names; listing
+  either in a capability list is accepted and links nothing more. The opt-in capabilities are `camera`, `media`,
+  `microphone`, `pdf`, `photos` and `web`. Size: a created release app that listed neither grows by about 3.05 MB
+  (Android APK, arm64, no R8; Material 3 is most of it) and 2.24 MB (iOS executable); an app that listed both is
+  unchanged.
+- The hermetic export helper (`platform/shell/hermetic.js`, `hermetic-ios.sh`, `hermetic-android.sh`) is no longer in
+  the package.
+- First canary in this repository: the components, the router, the theme, the native platform layer for iOS and
+  Android, and the `astryx rn` commands. The package is a lab package: it publishes to the `canary` tag only, at the
+  version of `@astryxdesign/core` for the same commit.
+- The stack navigator (`createStack`, its options and option helpers, `StackHeader` and its parts, the screen scroll
+  helpers, `StackActions`, `stackRouter` and the stack types) ships in `./navigation` with the rest of the router: the
+  package is in lab as a whole, so it has no `./unstable/*` entries.
+- Neutral on iOS and Android: every text role (headings 1 to 6, large, body, label, supporting, code) takes the size and
+  line height of Neutral's touch text at every width, and `size.elementSm/Md/Lg` are 28 / 36 / 44 on both platforms;
+  inside the header and tab bars Neutral's controls keep their bar sizes.
+- Neutral on iOS: a md Button that the library draws (the default presentation) is 34.333 tall, from the new optional
+  token `size.buttonMd` (custom property `--size-button-md`); Android keeps 40. A glass Button (`surface="glass"`)
+  keeps its touch-target capsule (44 on iOS, 48 on Android), and inside the header and tab bars Neutral's controls keep
+  their bar sizes. Other md controls keep `size.elementMd`; a theme that sets no `size.buttonMd` draws Button md at
+  `size.elementMd` on iOS and 40 on Android. In a connected group (ButtonGroup, InputGroup) a md Button takes the
+  group's control height, `size.elementMd`, in every theme: on Android it is 32 in Stone and the other themes with a 32
+  field (was 40, taller than the field).
+- iOS native button: the fitting size rounds up to the device pixel instead of whole points, so the medium button
+  reports 34.333 pt at 3x.
+- The default drawn header gives AppHeader a stack screen's `headerLargeTitleEnabled` as `titleDisplayMode` (false:
+  inline, true: large; unset keeps the large default), and `AppHeader.ForNavigation` gives it the chrome's header
+  `large` / `inline` as `titleDisplayMode` (`floating` stays the variant). A drawn stack screen under the default
+  header with `headerLargeTitleEnabled: false`, and `AppHeader.ForNavigation` under an `inline` chrome, draw the inline
+  title.
+- Android: `ListGroupedPage` pads its content's bottom by the same rule as `ScreenScroll`, `useScreenScrollProps` and
+  `useScreenContentStyle`: the screen's bottom inset (the navigation bar where the screen's frame reaches it, a tab bar
+  over that edge) less chrome laid out in flow below the scroll view (a keyboard composer); outside a screen, the
+  window's bottom inset plus the app's chrome over that edge. The last group ends above the navigation bar when scrolled
+  to the end; with 3-button navigation it stopped inside the bar. Inside a router screen, a sheet that stops short of
+  the bottom and a page above a composer get no extra room. The caller's bottom padding in its `contentContainerStyle`
+  (`paddingBottom`, `paddingBlockEnd`, `paddingBlock` or `paddingVertical`, in React Native's order) counts as room it
+  already has: a number is compared (the larger of that number and the page's gap plus room is used); a non-numeric one
+  (a percentage) stays as given, with no room added, and a `padding` shorthand does not set the bottom; a
+  `contentInsetAdjustmentBehavior` of `never` opts out. The screen scroll helpers pad the navigation bar on Android
+  screens with no bottom bar and under chrome reported with `useReportChromeInset` too (before, only under a native or
+  drawn tab bar). iOS is unchanged.
+- Component docs for the Astryx CLI: a component has a `<Name>.doc.mjs` beside its source in the CLI's
+  `ComponentDoc` shape (usage with the React Native differences from the web component, the React Native props and,
+  where the component has them, code examples), and the integration manifest declares `components: './src'`, so
+  `astryx component <Name>` answers for a React Native app. That covers every component the package exports with its
+  own source under `src/`: the catalog components, the library additions, the providers, surfaces and Pressable (not
+  `./internal` or the native views under `platform/`). Each doc names its import: the package root, or the entry that
+  exports the component. A component neither `@astryxdesign/core` nor `@astryxdesign/lab` exports says "this library
+  only" and lists notes, if any, rather than differences. The ContextMenu and Breadcrumbs docs name the menu parts exported
+  there under a second name (ContextMenuItem, BreadcrumbMenuItem and their siblings) and the DropdownMenu part each is.
+  A web-doc sentence that names web code this package does not have is left out and recorded in
+  `scripts/component-docs-dropped.json`, with the fact it carried, reviewed by hand (restated in the doc, or web-only
+  with a reason), and the web names it used are listed under the doc's differences as not offered. A test checks that
+  each such component has a doc, that each doc's import is an entry that exports the component, that each doc's props
+  and defaults match the component's contract (or its source, or the component's own props type where that type
+  restates a prop) in React Native terms, that every documented prop whose React Native type differs in any way from the
+  web component's prop (both read by the TypeScript checker all the way down, including function return types and every
+  object key; the web's from `scripts/component-docs-web-prop-types.json`,
+  itself checked against `@astryxdesign/core` and `@astryxdesign/lab` in this repository) has a hand-reviewed entry in
+  `scripts/component-docs-prop-types-reviewed.json` for its current types, saying its words fit the React Native type or
+  how they were rewritten, that no prop's default is a value its type rejects, that no "not offered" or "is web-only" name
+  in a difference is a prop of the component or a name the package exports (a list led by "core's" names core's forms
+  and is not checked), that no difference calls a form the component's own props type takes not offered (an object
+  form written in braces, or a prop's config object, read from the component's own type), that only a component core or lab exports says it matches or differs from it, and that each doc
+  example compiles against the package's types on every platform it is for, and that every sentence a doc carries word
+  for word from the web component's doc (a purpose, best-practice or prop sentence; the web doc is
+  `@astryxdesign/core`'s in this repository) has a hand review for its words and the component's current source saying
+  React Native does what it says, with the code line (`scripts/component-docs-web-text-reviewed.json`). Web sentences
+  not yet reviewed are omitted (a prop with no reviewed words reads as its name; a purpose waiting for review reads as the component's own one-line
+  summary, and a best practice with any waiting sentence is left out whole, so none reads in part) and listed in
+  `scripts/component-docs-web-text-backlog.json`; they come back in reviewed batches. Reviewed so far: Button,
+  IconButton, Text, Heading, TextInput, Card, Dialog, DialogHeader, DropdownMenu, DropdownMenuItem, Table, TabList, Tab
+  and Toast in full, and single sentences of Avatar (its `status` prop), Banner and SelectableCard (their summaries)
+  and PowerSearchFilterEditor (its save-button label). It checks these code names in each doc's words: hooks; theme, registry,
+  factory and parser functions; plugins; backticked calls; camelCase names; the web props each contract lists, as a
+  camelCase name, `prop.key`, `prop="…"` (also of a component the sentence names), or a word right after pass,
+  provide, supply, set or add; types with two capitals where a sentence says to import, type, cast, pass or use them;
+  types with a leading acronym; `as` casts; browser types (any name with HTML or SVG in it); ARIA attributes; HTML
+  elements in prose (div, a span item, an anchor element); names a sentence calls exported; and JSX with its props.
+  Each must be something an app can use: an export of a public entry, React or React Native; a prop of a documented
+  component's public type, or a field or string value of a prop's type; a key of an exported object; or a React
+  Native host prop or style key. Other words pass too: a sentence that says a name is absent here (not offered, web-only,
+  or has no effect) or that starts "On the web"; a name a sentence attributes to core or the web ("core's
+  useTableSortable"), which compares rather than instructs; a JavaScript built-in (`Intl.…`, `Date.…` and the like); a
+  type named for an app's own code (`My…`); a platform or product name (iOS, VoiceOver, SwiftUI); and the native API
+  a prop maps to (an Apple framework type such as a `UI…`, `NS…` or `WK…` name, and three native property names a
+  prop is passed to: showsCancelButton, allowedExternalSchemes and selectedDetentIdentifier). It also checks each recorded sentence: every name is listed as not offered, none is an
+  internal name, and each carries its reviewed fact. The iOS Default theme's words move to
+  `iosDefaultTheme.words.mjs`, outside the component docs.
+- `ChromeRoute` (TabBar.ForNavigation's navigator state): a nested route's `key` is optional. A nested navigator's
+  partial state (a deep link's, before that navigator mounts) leaves its routes' keys out, so a tab navigator's
+  `tabBar` render prop passes its props straight to `TabBar.ForNavigation`. Code that reads
+  `route.state.routes[i].key` handles `undefined`.

@@ -84,6 +84,7 @@ import {
   guideEntry,
   overlayLanguages,
   projectTree,
+  templateLinkProblems,
 } from '../docs/_adapter.mjs';
 import {typedEdges} from '../docs/node/node.mjs';
 import {detailView} from '../../foundation/doc-compiler/lenses.mjs';
@@ -113,6 +114,8 @@ import {
 import {
   keptFileCheck,
   THEME_WIRING_CODEC,
+  CORE_PROPS_CODEC,
+  BUTTON_ACTIONS_CODEC,
   alignCommand,
   addCliCommandFor,
   dependencyInstallFor,
@@ -126,6 +129,8 @@ import {
   computerIntegrationsOutside,
   findIconImports,
   findIconPlaceholders,
+  findButtonsWithoutAction,
+  findUnknownCoreProps,
   iconFeatureGate,
   iconUseCommand,
   placeholderFixes,
@@ -144,9 +149,18 @@ import {
   readTextFile,
   doctorStylesheetImports,
   doctorStylesheetAtRules,
+  doctorElementPropValues,
+  doctorHtmlSetsScheme,
+  doctorNotPageCode,
+  doctorPageColorSignals,
   builtProjectRoot,
+  readSkillPlaces,
 } from './_adapter.mjs';
-import {checkBuilt, linksCoreStylesheet} from './built-checks.mjs';
+import {
+  checkBuilt,
+  linksCoreStylesheet,
+  stylesheetLinkHrefs,
+} from './built-checks.mjs';
 import {coreOnlyDocNames} from '../../foundation/bases/core-docs.mjs';
 import {coreBase} from '../../foundation/bases/core.mjs';
 import {
@@ -184,6 +198,8 @@ import {
  * @property {string|null} [projectCore] - The Core release the project names
  *   (installed, else locked, else declared), as the daily hint reads it.
  * @property {string|null} configPath - Resolved astryx.config.mjs path, or null.
+ * @property {import('./_adapter.mjs').SkillPlacesReport|null} [skillPlaces]
+ *   The project's skill places, or null when they could not be read.
  * @property {import('../../foundation/integrations/integrations.mjs').LoadedIntegration[]|null} [integrations]
  *   Every integration the project loaded, or null when the project could not be
  *   read at all.
@@ -203,10 +219,14 @@ import {
  *   Combined project-level integration issues, including cross-package template replacement warnings.
  * @property {Error|null} [configError] - Error thrown while resolving the config
  *   path (e.g. multiple config files present), surfaced by checkConfig as a FAIL.
- * @property {{sets: Array<{name: string, package: string}>, withdrawn: Array<{name: string, package: string, reason: string}>, choice: {status: 'selected'|'none'|'ambiguous'|'missing'|'withdrawn', reason: string, configured?: string, set?: {name: string, package: string, data: {variants?: string[]}}, variant?: string, backups?: Array<{selector: string, status: 'selected'|'ambiguous'|'missing'|'withdrawn', reason: string}>, order?: Array<{name: string, package: string}>}}|null} [iconSets]
+ * @property {{sets: Array<{name: string, package: string, replacedKeys?: Array<{key: string, definition: string}>}>, withdrawn: Array<{name: string, package: string, reason: string}>, choice: {status: 'selected'|'none'|'ambiguous'|'missing'|'withdrawn', reason: string, configured?: string, set?: {name: string, package: string, data: {variants?: string[]}}, variant?: string, backups?: Array<{selector: string, status: 'selected'|'ambiguous'|'missing'|'withdrawn', reason: string}>, order?: Array<{name: string, package: string}>}}|null} [iconSets]
  *   The project's icon sets (AST-084 FR17), or null when they could not be
  *   read or the icon feature gate is off.
  *   Experimental: may change or be removed in a patch release.
+ * @property {{found: Array<{file: string, line: number, column: number, component: 'Button' | 'IconButton', label: string | null, note: string | null}>, files: number, incomplete: boolean, domListener?: string}|null} [buttonActions]
+ *   The Core buttons in the project's own source that do nothing when
+ *   pressed, and how many source files were read; null outside a project on
+ *   Core, or when the scan could not run.
  * @property {Array<{file: string, local: string, meanings: string[] | null, uses: number}>|null} [iconPlaceholders]
  *   Each file in the project's own source that uses the placeholder component
  *   the CLI writes for a missing icon, read only where the icon feature gate
@@ -216,6 +236,10 @@ import {
  *   Each file in the project's own source with icon imports that do not
  *   match its icon sets, read only when the placeholders are; null otherwise.
  *   Experimental: may change or be removed in a patch release.
+ * @property {{found: import('../../foundation/discovery/unknown-core-props.mjs').UnknownCoreProp[], uses: number, skipped: string | null}|null} [coreProps]
+ *   The props the project's own source gives Core components that they do
+ *   not take, with how many props it read, or why it checked none; null when
+ *   the project reads no Core or the scan failed.
  * @property {string|null} [projectError] - Why the CLI could not load the
  *   project from its config, when it could not. Checks that need the loaded
  *   project quote it when they skip, so a skip says what was found.
@@ -563,37 +587,63 @@ function sourceBuildOf(root) {
 }
 
 /**
- * The first project file that loads Core's component styles: a stylesheet
- * that `@import`s them, a module that imports them, or a page that links
- * them. Each is read as a syntax tree or its tags, so comments never count.
+ * The first project file that loads one of Core's stylesheets (its component
+ * styles unless `spec` names another): a stylesheet that `@import`s it, a
+ * module that imports it, or a page that `links` it. Each is read as a
+ * syntax tree or its tags, so comments never count. A file `skip` names
+ * never counts. With `markup`, an `.astro` or `.mdx` page that imports it
+ * or links it counts too.
  * @param {string} root
+ * @param {string} [spec]
+ * @param {(page: string) => boolean} [links]
+ * @param {{skip?: (file: string) => boolean, markup?: boolean}} [options]
  * @returns {{file: string | null, unparsed: number}}
  */
-function coreStylesheetLoad(root) {
+function coreStylesheetLoad(
+  root,
+  spec = CORE_STYLESHEET,
+  links = linksCoreStylesheet,
+  {skip = () => false, markup = false} = {},
+) {
   let unparsed = 0;
   for (const file of listProjectSourceFiles(root, '', {
     stylesheets: true,
     pages: true,
+    markup,
   })) {
+    if (skip(file)) continue;
     let source;
     try {
       source = readTextFile(file);
     } catch {
       continue;
     }
-    if (!source.includes('astryx.css')) continue;
+    if (!source.includes(path.posix.basename(spec))) continue;
     if (file.endsWith('.css')) {
-      if (doctorStylesheetImports(source).has(CORE_STYLESHEET)) {
+      if (doctorStylesheetImports(source).has(spec)) {
         return {file, unparsed};
       }
       continue;
     }
     if (/\.html?$/u.test(file)) {
-      if (linksCoreStylesheet(source)) return {file, unparsed};
+      if (links(source)) return {file, unparsed};
+      continue;
+    }
+    if (/\.(?:astro|mdx)$/u.test(file)) {
+      const page = pageText(file, source);
+      const text = page.markup.replace(
+        /<!--[\s\S]*?-->|\/\*[\s\S]*?\*\//gu,
+        ' ',
+      );
+      const imported = new RegExp(
+        `^\\s*import\\s+(?:[^'"\\n]*\\s+from\\s+)?['"]${spec.replace(/[./]/gu, '\\$&')}['"]`,
+        'mu',
+      );
+      if (links(text) || imported.test(page.imports)) return {file, unparsed};
       continue;
     }
     try {
-      if (moduleSpecifiers(source).has(CORE_STYLESHEET)) {
+      if (moduleSpecifiers(source).has(spec)) {
         return {file, unparsed};
       }
     } catch {
@@ -640,6 +690,289 @@ export function checkCoreStylesheets(ctx) {
     status: 'warn',
     message: `Found nothing in project source, stylesheets or pages that imports or links ${CORE_STYLESHEET}, Core's component styles. Without them, Astryx components render unstyled.${unparsed ? ` ${unparsed} source file(s) that name it could not be parsed.` : ''}`,
     fix: "Import Core's stylesheets once, in the app's global stylesheet: `@import '@astryxdesign/core/reset.css';` then `@import '@astryxdesign/core/astryx.css';`. Or import both in the app's entry module, reset.css first.",
+  };
+}
+
+const RESET_STYLESHEET = '@astryxdesign/core/reset.css';
+
+/**
+ * A page's link to Core's reset, from a package CDN or an installed copy.
+ * Core ships the file in `src/`.
+ */
+const RESET_STYLESHEET_HREF =
+  /@astryxdesign\/core(?:@[^/"'\s]+)?\/(?:(?:src|dist)\/)?reset\.css(?:[?#"'\s]|$)/u;
+
+/**
+ * Markup that gives `<html>` a fixed scheme: a `data-theme` of `light` or
+ * `dark` (which reset.css maps), or a value the app's code picks; or an
+ * inline `color-scheme` of `light` or `dark`. The `data-theme` value is
+ * captured, because the reset matches it in lowercase only.
+ */
+const HTML_DATA_THEME =
+  /<html\b[^>]*\b(?:data-theme\s*=\s*(?:(?<q>["'])(?<theme>light|dark)\k<q>|\{\s*(?:(?<q2>["'`])(?<theme2>light|dark)\k<q2>\s*\}|[^"'`\s}]))|style\s*=[^>]*color-?scheme["']?\s*:\s*["']?(?:only\s+)?(?:light|dark)(?:\s+only)?\s*(?:["';}]|$))/giu;
+
+/**
+ * Whether page markup gives `<html>` a fixed scheme (see HTML_DATA_THEME).
+ * @param {string} markup
+ */
+function markupFixesScheme(markup) {
+  for (const match of markup.matchAll(HTML_DATA_THEME)) {
+    const theme = match.groups?.theme ?? match.groups?.theme2;
+    if (theme === undefined || theme === 'light' || theme === 'dark') {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Markdown text without its fenced code blocks, as CommonMark reads them: a
+ * fence opens with three or more backticks or tildes at any indent (a
+ * backtick run followed by another backtick on its line is a code span, not
+ * a fence), and closes with a run of the same character at least as long,
+ * or at the end.
+ * @param {string} source
+ */
+function withoutFences(source) {
+  /** @type {string[]} */
+  const kept = [];
+  /** @type {string | null} */
+  let fence = null;
+  for (const line of source.split(/\r?\n/u)) {
+    const opener = /^[ \t]*(`{3,}|~{3,})(.*)$/u.exec(line);
+    const run = opener?.[1];
+    if (fence === null) {
+      if (run && !(run[0] === '`' && opener[2].includes('`'))) fence = run;
+      else kept.push(line);
+    } else if (
+      run &&
+      run[0] === fence[0] &&
+      run.length >= fence.length &&
+      line.trim() === run
+    ) {
+      fence = null;
+    }
+  }
+  return kept.join('\n');
+}
+
+/**
+ * The text of an `.astro` or `.mdx` page that is the page itself: an Astro
+ * page's frontmatter and markup, an MDX page without its fenced code
+ * samples (at any indent, as in a list item) and inline code.
+ * @param {string} file
+ * @param {string} source
+ * @returns {{imports: string, markup: string}}
+ */
+function pageText(file, source) {
+  if (file.endsWith('.astro')) {
+    const front = /^---\r?\n([\s\S]*?)\r?\n---/u.exec(source);
+    return {
+      imports: front ? front[1] : '',
+      markup: front ? source.slice(front[0].length) : source,
+    };
+  }
+  const text = withoutFences(source).replace(/`[^`\n]*`/gu, ' ');
+  return {imports: text, markup: text};
+}
+
+/** next-themes, whose provider writes the resolved scheme to `<html>`. */
+const NEXT_THEMES = new Set(['next-themes']);
+
+/**
+ * Whether a project file is no page of the app: test, story or fixture code,
+ * Storybook's own config, whose `Theme` and stylesheets style stories, or
+ * build output (`out/`, `storybook-static/`, `.output/`, `.vercel/`), which
+ * holds Core's compiled stylesheets.
+ * @param {string} root
+ * @param {string} file
+ */
+function notAppPage(root, file) {
+  const relative = path.relative(root, file).split(path.sep).join('/');
+  return (
+    doctorNotPageCode(relative) ||
+    /(?:^|\/)(?:\.storybook|storybook-static|out|\.output|\.vercel)\//u.test(
+      relative,
+    )
+  );
+}
+
+/** The modules Core's `Theme` provider is imported from. */
+const THEME_SOURCES = new Set([
+  '@astryxdesign/core',
+  '@astryxdesign/core/theme',
+]);
+
+/**
+ * The first project file whose markup sets the page's scheme: an `<html>`
+ * element with a `data-theme` that reset.css maps to `color-scheme` or an
+ * inline `color-scheme`, a next-themes `ThemeProvider` that writes the
+ * scheme to `<html>` (unless `enableColorScheme={false}`), or the
+ * outermost Core `Theme` of a module with `mode` `light`, `dark` or a value
+ * the app's state picks. Only the root `Theme` sets `data-theme` on
+ * `<html>`, and it finds out it is the root when it runs, so a `Theme`
+ * inside another `Theme` of the same module never counts. Comments, test,
+ * story and fixture files, and Storybook's config never count. Modules, and
+ * MDX pages that parse as JSX, are read as JSX trees; `.html`, `.astro` and
+ * `.mdx` pages are also matched as text for `<html>`.
+ * @param {string} root
+ * @returns {string | null}
+ */
+function markupSchemeFile(root) {
+  for (const file of listProjectSourceFiles(root, '', {
+    pages: true,
+    markup: true,
+  })) {
+    if (notAppPage(root, file)) continue;
+    let source;
+    try {
+      source = readTextFile(file);
+    } catch {
+      continue;
+    }
+    if (/\.(?:html?|astro|mdx)$/u.test(file)) {
+      const page = /\.(?:astro|mdx)$/u.test(file)
+        ? pageText(file, source).markup
+        : source;
+      const markup = page.replace(
+        /<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|(^|[^:])\/\/[^\n]*/gu,
+        '$1 ',
+      );
+      if (
+        /data-theme|color-?scheme/iu.test(source) &&
+        markupFixesScheme(markup)
+      ) {
+        return file;
+      }
+      if (!file.endsWith('.mdx')) continue;
+    }
+    if (
+      /data-theme|color-?scheme/iu.test(source) &&
+      doctorHtmlSetsScheme(file)
+    ) {
+      return file;
+    }
+    if (
+      source.includes('next-themes') &&
+      doctorElementPropValues(file, {
+        sources: NEXT_THEMES,
+        name: 'ThemeProvider',
+        prop: 'enableColorScheme',
+      }).some(value => value !== false)
+    ) {
+      return file;
+    }
+    if (
+      !source.includes('@astryxdesign/core') ||
+      !source.includes('Theme') ||
+      !source.includes('mode')
+    ) {
+      continue;
+    }
+    const modes = doctorElementPropValues(file, {
+      sources: THEME_SOURCES,
+      name: 'Theme',
+      prop: 'mode',
+      outermost: true,
+    });
+    if (
+      modes.some(mode => mode === true || mode === 'light' || mode === 'dark')
+    ) {
+      return file;
+    }
+  }
+  return null;
+}
+
+/**
+ * The page's color scheme matches the colors the app paints. Core's reset
+ * sets `color-scheme: light dark`, so the page follows the OS light/dark
+ * setting: in OS dark mode, text with no color of its own turns light. An
+ * app whose own colors are fixed light ones, or switch on a dark class,
+ * then shows light text on light surfaces. Read from the project's own
+ * stylesheets and the stylesheets they import (never Astryx's or
+ * Tailwind's), and from its markup; never run.
+ * @param {DoctorContext} ctx
+ * @returns {DoctorCheck | null}
+ */
+export function checkPageColorScheme(ctx) {
+  if (!ctx.coreDir) return null;
+  const root = projectRootOf(ctx);
+  const {file: reset} = coreStylesheetLoad(
+    root,
+    RESET_STYLESHEET,
+    page =>
+      stylesheetLinkHrefs(page).some(href => RESET_STYLESHEET_HREF.test(href)),
+    {skip: file => notAppPage(root, file), markup: true},
+  );
+  if (!reset) return null;
+  const id = 'page-color-scheme';
+  const label = "Page color scheme matches the app's colors";
+  const shown = (/** @type {string} */ file) => {
+    const at = file.lastIndexOf(`${path.sep}node_modules${path.sep}`);
+    return at === -1
+      ? path.relative(root, file) || file
+      : file
+          .slice(at + '/node_modules/'.length)
+          .split(path.sep)
+          .join('/');
+  };
+  const where = (/** @type {{file: string, line: number}} */ place) =>
+    `${shown(place.file)}:${place.line}`;
+  const loads = `${shown(reset)} loads ${RESET_STYLESHEET}, which makes the page follow the OS light/dark setting.`;
+  const signals = doctorPageColorSignals(
+    listProjectSourceFiles(root, '', {stylesheets: true}).filter(
+      file => file.endsWith('.css') && !notAppPage(root, file),
+    ),
+  );
+  if (signals.scheme) {
+    return {
+      id,
+      label,
+      status: 'pass',
+      message: `${where(signals.scheme)} sets the page's color-scheme.`,
+    };
+  }
+  const markup = markupSchemeFile(root);
+  if (markup) {
+    return {
+      id,
+      label,
+      status: 'pass',
+      message: `${shown(markup)} sets the page's scheme in its markup.`,
+    };
+  }
+  if (signals.darkClass) {
+    return {
+      id,
+      label,
+      status: 'warn',
+      message: `${loads} The app's colors switch on a dark class (${where(signals.darkClass)}), so in OS dark mode its text can turn light on its light surfaces.`,
+      fix: "Add `:where(html:not([data-theme])) { color-scheme: light; } .dark { color-scheme: dark; }` after the imports, using the app's own dark class on <html>, or render the root Theme with the app's mode.",
+    };
+  }
+  if (signals.followsOs) {
+    return {
+      id,
+      label,
+      status: 'pass',
+      message: `${loads} The app's own colors follow it too (${where(signals.followsOs)}).`,
+    };
+  }
+  if (signals.lightSurface) {
+    return {
+      id,
+      label,
+      status: 'warn',
+      message: `${loads} The app paints fixed light colors (${where(signals.lightSurface)}), so in OS dark mode its text can turn light on them.`,
+      fix: 'Add `:where(html:not([data-theme])) { color-scheme: light; }` after the imports, or render the root Theme with `mode="light"`. To support dark mode instead, give those colors dark values with light-dark().',
+    };
+  }
+  return {
+    id,
+    label,
+    status: 'pass',
+    message: `${loads} The app's stylesheets paint no fixed light colors of their own.`,
   };
 }
 
@@ -1152,6 +1485,21 @@ export function checkAgentDocs(ctx) {
       ? `${refusal} Move the project into a folder of its own, or edit the Astryx block in its agent file by hand.`
       : initFix;
 
+  // A project that keeps its Astryx guidance as a skill (astryx.config
+  // `skills.to` without `agents-md`): its agent files are its own text, and
+  // the skill-places check judges its skill files.
+  const places = ctx.skillPlaces?.places ?? ['agents-md'];
+  if (ctx.skillPlaces && !places.includes('agents-md')) {
+    const astryx = ctx.skillPlaces.files.filter(
+      file => file.state === 'current' || file.state === 'differs' || file.state === 'edited',
+    );
+    return {
+      id: 'agent-docs',
+      label: 'AI agent docs',
+      status: astryx.length > 0 ? 'pass' : 'info',
+      message: `The project keeps its Astryx guidance as a skill (astryx.config skills.to: ${places.join(', ')})${astryx.length > 0 ? `, in ${astryx.map(file => file.path).join(', ')}` : ''}; the skill-places check reports whether each file is there and current.`,
+    };
+  }
   if (present.length === 0) {
     return {
       id: 'agent-docs',
@@ -1228,6 +1576,149 @@ export function checkAgentDocs(ctx) {
     label: 'AI agent docs',
     status: 'pass',
     message: `Astryx agent docs section present in ${withMarkers.map(shown).join(', ')}.`,
+  };
+}
+
+/**
+ * The project's skill places (astryx.config `skills.to`): each file of a
+ * saved `skills` or folder place against this release's project skill, a
+ * project that holds both the block and the skill (agents read Astryx twice),
+ * and a project skill named `astryx`, the computer-level skill's name, which
+ * an agent shows in place of one of the two. Left out of a project that keeps
+ * only the AGENTS.md block and has no project skill.
+ * @param {DoctorContext} ctx
+ * @returns {DoctorCheck | null}
+ */
+export function checkSkillPlaces(ctx) {
+  const report = ctx.skillPlaces;
+  if (!report) return null;
+  const blockOnly = report.places.length === 1 && report.places[0] === 'agents-md';
+  if (
+    blockOnly &&
+    report.skillFiles.length === 0 &&
+    report.plainNamed.length === 0 &&
+    report.skillProblems.length === 0
+  ) {
+    return null;
+  }
+  const base = {id: 'skill-places', label: 'Astryx skill places'};
+  const init = (/** @type {string} */ args) => `\`${formatCliCommand(`astryx init ${args}`.trim(), ctx.cwd)}\``;
+  const saved = report.places.join(',');
+  if (report.renderError) {
+    return {
+      ...base,
+      status: 'warn',
+      message: `The Astryx skill could not be rendered, so its files were not checked: ${firstLine(report.renderError)}`,
+      fix: `Fix what the message names, then run ${init('')}.`,
+    };
+  }
+  if (report.plainNamed.length > 0) {
+    return {
+      ...base,
+      status: 'warn',
+      message: `${report.plainNamed.join(', ')} ${report.plainNamed.length === 1 ? 'is a project skill' : 'are project skills'} named \`astryx\`, the name of the computer-level skill, so an agent that has both shows only one, and Claude Code shows the computer one.`,
+      fix: `Delete ${report.plainNamed.length === 1 ? 'it' : 'them'}; ${init('--to skills')} writes the project skill as \`astryx-project\`.`,
+    };
+  }
+  const leftOutNote =
+    report.skillProblems.length > 0
+      ? ` Skills left out: ${report.skillProblems.map(problem => `${problem.package}: ${problem.message}`).join(' ')}`
+      : '';
+  const savesBlock = report.places.includes('agents-md');
+  const savesSkill = report.places.some(place => place !== 'agents-md');
+  // Both saved is the person's choice: the note in the pass line says so.
+  const doubled =
+    report.blockFiles.length > 0 && report.skillFiles.length > 0 && !(savesBlock && savesSkill);
+  if (doubled) {
+    return {
+      ...base,
+      status: 'warn',
+      message: `The Astryx guidance is here twice: as the block in ${report.blockFiles.join(', ')} and as the skill in ${report.skillFiles.join(', ')}, so agents read it twice.`,
+      fix: savesSkill
+        ? `The project saves ${saved}: remove the Astryx block from ${report.blockFiles.join(', ')} by hand, or run ${init('--to agents-md')} to keep only the block (it removes the skill copies).`
+        : `The project saves agents-md: delete ${report.skillFiles.join(', ')}, or run ${init('--to skills')} to keep only the skill (it removes the block).`,
+    };
+  }
+  // The two copies of a place are one skill: one a person's own and the other
+  // Astryx's means agents read two different texts.
+  // Grouped by place and skill: the project skill and each integration skill
+  // have copies of their own.
+  /** @param {{place: string, skill?: string}} file */
+  const copiesOf = file => `${file.place}\0${file.skill ?? ''}`;
+  const splitKeys = [...new Set(report.files.map(copiesOf))].filter(key => {
+    const states = report.files.filter(file => copiesOf(file) === key).map(file => file.state);
+    return (
+      states.some(state => state === 'edited' || state === 'foreign') &&
+      states.some(state => state === 'current' || state === 'differs' || state === 'absent')
+    );
+  });
+  if (splitKeys.length > 0) {
+    const files = report.files.filter(file => splitKeys.includes(copiesOf(file)));
+    const names = splitKeys.map(key => {
+      const [place, skill] = key.split('\0');
+      return skill ? `${skill} in ${place}` : place;
+    });
+    return {
+      ...base,
+      status: 'warn',
+      message: `The copies of ${names.join(', ')} differ: ${files.map(file => `${file.path} (${file.state === 'edited' ? 'edited' : file.state === 'foreign' ? 'not written by Astryx' : file.state === 'absent' ? 'missing' : 'Astryx\'s'})`).join(', ')}, so agents read different texts.`,
+      fix: 'Make the copies the same: copy your file over the other, or delete both and run ' + init('') + '.',
+    };
+  }
+  if (report.linkedOut.length > 0) {
+    return {
+      ...base,
+      status: 'warn',
+      message: `Not checked: ${report.linkedOut.join(' ')}`,
+      fix: `Make each folder a real folder inside the project that Astryx can open, or choose another place with ${init('--to <places>')}.`,
+    };
+  }
+  const missing = report.files.filter(file => file.state === 'absent');
+  const stale = report.files.filter(file => file.state === 'differs');
+  const kept = report.files.filter(file => file.state === 'edited' || file.state === 'foreign');
+  const leftoverNote =
+    report.leftovers.length > 0
+      ? ` Skills Astryx wrote for an integration this project no longer has: ${report.leftovers.join(', ')}; \`${formatCliCommand('upgrade --from <old version> --apply', ctx.cwd)}\` or ${init('')} removes them.`
+      : '';
+  const keptNote =
+    kept.length > 0
+      ? ` Kept as they are (edited, or not written by Astryx): ${kept.map(file => file.path).join(', ')}.`
+      : '';
+  const bothNote =
+    report.blockFiles.length > 0 && report.skillFiles.length > 0
+      ? ` The project saves both the block and the skill (${saved}), so agents that read both get it twice.`
+      : '';
+  const codexNote = report.computerSkill && report.skillsFolderFiles.length > 0
+    ? ' This computer also has the computer-level `astryx` skill, so Codex lists both skills.'
+    : '';
+  if (missing.length > 0 || stale.length > 0 || report.leftovers.length > 0) {
+    const missingNote =
+      missing.length > 0 ? ` An Astryx skill is missing from ${missing.map(file => file.path).join(', ')}.` : '';
+    const staleNote =
+      stale.length > 0 ? ` The Astryx skill is from another release in ${stale.map(file => file.path).join(', ')}.` : '';
+    return {
+      ...base,
+      status: 'warn',
+      message: `${(missingNote + staleNote).trim()}${keptNote}${leftoverNote}${codexNote}${leftOutNote}`,
+      fix: `Run ${init('')}: it writes every saved place again, and is the refresh after an integration changes (\`${formatCliCommand('upgrade --from <old version> --apply', ctx.cwd)}\` also refreshes them after an Astryx update).${leftOutNote ? ' For a skill left out, its package fixes the `skill` its note names.' : ''}`,
+    };
+  }
+  const current = report.files.filter(file => file.state === 'current');
+  if (leftOutNote) {
+    return {
+      ...base,
+      status: 'warn',
+      message: `${leftOutNote.trim()}${keptNote}${codexNote}`,
+      fix: 'Its package fixes the `skill` each note names; until then agents get no line or skill for it.',
+    };
+  }
+  return {
+    ...base,
+    status: kept.length > 0 && current.length === 0 ? 'info' : 'pass',
+    message:
+      current.length > 0
+        ? `The Astryx skill matches this release in ${current.map(file => file.path).join(', ')}.${keptNote}${leftoverNote}${bothNote}${codexNote}`
+        : `Saved places: ${report.places.join(', ')}.${keptNote}${bothNote}${codexNote}`,
   };
 }
 
@@ -1443,7 +1934,8 @@ export function checkIntegrationCoreRange(ctx) {
  * names a set, main or backup, that is not installed, that is installed but
  * withdrawn (with why), or that two packages ship under one name; and when
  * more than one set is installed and the list leaves one out. Warns for each
- * other installed set that was withdrawn, with why.
+ * other installed set that was withdrawn, with why, and for each `map` key
+ * of an installed set that names a replaced definition.
  * Icon sets are experimental (spec:AST-017 FR27): only a project where the
  * icon feature gate is on gets the check, so every other report is unchanged.
  * @param {DoctorContext} ctx
@@ -1542,6 +2034,23 @@ export function checkIconSets(ctx) {
       fix: 'Run `astryx integration check` in the package that ships the set, or install its module.',
     };
   }
+  // A `map` key that names a replaced definition still maps its successor,
+  // so nothing breaks; the set's own package renames the key.
+  const renamed = sets.flatMap(set =>
+    (set.replacedKeys ?? []).map(
+      each =>
+        `${set.package}/${set.name} maps "${each.key}", which "${each.definition}" replaced`,
+    ),
+  );
+  if (renamed.length > 0) {
+    return {
+      id,
+      label,
+      status: 'warn',
+      message: `${renamed.join(' | ')}. Each entry maps the meaning that replaced it.`,
+      fix: 'In the package that ships the set, rename each map key to the meaning that replaced it (any `astryx experimental icon map` run there writes it), or install a release of the package that has.',
+    };
+  }
   return {
     id,
     label,
@@ -1620,7 +2129,111 @@ export function checkIconPlaceholders(ctx) {
     label,
     status: 'warn',
     message: `${uses} placeholder icon${uses === 1 ? '' : 's'} in copied code: no set in your list has ${meanings.length > 0 ? `"${meanings.join('", "')}"` : 'these icons'}. ${where}.`,
-    fix: `Add a backup set that has each meaning (\`astryx discover --type icon-set\` lists sets and the definitions they map): \`${backupFix}\`; or, if you author your main set, map it there: \`${mapFix}\`. Then copy the template again, or replace each use of the placeholder (\`${found[0].local}\`) with the icon \`astryx experimental icon <meaning>\` prints, and delete its declaration. A built-in meaning (\`astryx experimental icon --definitions\` marks them) also renders from the theme by name: \`<Icon icon="<name>" />\`. Otherwise, use your own icon component (\`astryx docs icons custom-icons\`).`,
+    fix: `Add a backup set that has each meaning (\`astryx discover --type icon-set\` lists sets and the meanings they map): \`${backupFix}\`; or, if you author your main set, map it there: \`${mapFix}\`. Then copy the template again, or replace each use of the placeholder (\`${found[0].local}\`) with the icon \`astryx experimental icon <meaning>\` prints, and delete its declaration. A built-in meaning (\`astryx experimental icon --definitions\` marks them) also renders from the theme by name: \`<Icon icon="<name>" />\`. Otherwise, use your own icon component (\`astryx docs icons custom-icons\`).`,
+  };
+}
+
+/** How many props the warning names before it counts the rest. */
+const PROPS_NAMED = 8;
+
+/**
+ * The props the project's own source gives Core components that the
+ * component does not take (see `findUnknownCoreProps`): each with its file,
+ * line and component, and a documented prop with the same words when there
+ * is one. A prop a component does not take does nothing, and unless the build
+ * type-checks, no build step reports it.
+ * When the project has no TypeScript to read Core's types with, the check
+ * says it did not run.
+ * @param {DoctorContext} ctx
+ * @returns {DoctorCheck | null}
+ */
+export function checkCoreProps(ctx) {
+  const scan = ctx.coreProps;
+  if (scan == null) return null;
+  const id = 'core-props';
+  const label = 'Core props';
+  if (scan.skipped) return {id, label, status: 'info', message: `Not checked: ${scan.skipped}`};
+  const count = scan.found.length;
+  if (count === 0) {
+    return {
+      id,
+      label,
+      status: 'pass',
+      message: `No prop was found that a Core component does not take (${scan.uses} prop${scan.uses === 1 ? '' : 's'} read).`,
+    };
+  }
+  const named = scan.found
+    .slice(0, PROPS_NAMED)
+    .map(
+      use =>
+        `${use.file}:${use.line} ${use.component} has no \`${use.prop}\`${use.suggestion ? ` (did you mean \`${use.suggestion}\`?)` : ''}`,
+    );
+  const rest = count - named.length;
+  return {
+    id,
+    label,
+    status: 'warn',
+    message: `${count} prop${count === 1 ? '' : 's'} a Core component does not take: ${named.join(', ')}${rest > 0 ? `, and ${rest} more` : ''}.`,
+    fix: 'Give each component a prop it takes: `astryx component <Name>` lists them. A prop the component does not take does nothing.',
+  };
+}
+
+/** The most buttons a warning names before it counts the rest. */
+const BUTTONS_NAMED = 8;
+
+/**
+ * The Core buttons in the project's own source that do nothing when pressed:
+ * a `Button` or `IconButton` from `@astryxdesign/core` with no `onClick`,
+ * `clickAction`, `href`, or `submit` or `reset` type, or with an empty
+ * handler or a link that goes nowhere (`#`), where nothing around it acts on
+ * a press (see
+ * foundation/discovery/button-actions.mjs). A warning: a person who presses
+ * one gets nothing, and the build still works. Each is named by its file,
+ * line and label.
+ * @param {DoctorContext} ctx
+ * @returns {DoctorCheck | null}
+ */
+export function checkButtonActions(ctx) {
+  const scan = ctx.buttonActions;
+  if (scan == null) return null;
+  const id = 'button-actions';
+  const label = 'Button actions';
+  const count = scan.found.length;
+  if (scan.incomplete) {
+    return {
+      id,
+      label,
+      status: 'info',
+      message: `Not checked: the project has more source files than doctor reads (${scan.files} read), so it cannot tell where each component is rendered.`,
+    };
+  }
+  if (scan.domListener) {
+    return {
+      id,
+      label,
+      status: 'info',
+      message: `Not checked: \`${scan.domListener}\` may listen for a press through the DOM, so a script may act on a button in a way doctor cannot read.`,
+    };
+  }
+  if (count === 0) {
+    return {
+      id,
+      label,
+      status: 'pass',
+      message: `No Astryx button that does nothing when pressed (${scan.files} source file${scan.files === 1 ? '' : 's'} read).`,
+    };
+  }
+  const named = scan.found.slice(0, BUTTONS_NAMED).map(
+    button =>
+      `${button.file}:${button.line} ${button.label == null ? button.component : `"${button.label}"`}${button.note ? ` (${button.note})` : ''}`,
+  );
+  const rest = count - named.length;
+  return {
+    id,
+    label,
+    status: 'warn',
+    message: `${count} button${count === 1 ? '' : 's'} ${count === 1 ? 'does' : 'do'} nothing when pressed: ${named.join(', ')}${rest > 0 ? `, and ${rest} more` : ''}.`,
+    fix: 'Give each one an action: `onClick` (or `clickAction` for async work), a real `href` in place of a placeholder, or `type="submit"` inside a form. If it has no action yet, disable it with `isDisabled` or remove it: an empty handler still does nothing.',
   };
 }
 
@@ -1789,6 +2402,35 @@ export function checkPackageManager(ctx) {
   };
 }
 
+const TWIN_PROVIDER_FIX =
+  'Both manifests declare the same `providerId`. If they are one ' +
+  'integration installed under two names, keep one of the two ' +
+  'dependencies; if they are different integrations, give each its ' +
+  'own `providerId` in astryx.integration.*.';
+const NAMED_PROVIDER_FIX =
+  'Give each integration its own `providerId` in astryx.integration.*. ' +
+  "A renamed package may keep its predecessor's ID only when the " +
+  'predecessor is no longer installed.';
+
+/**
+ * The fix for a set of provider conflicts: the two-case advice for conflicts
+ * where both manifests declare the ID, the rename advice for the rest, and
+ * both, each named, when the project has some of each.
+ * @param {ReadonlyArray<import('../../foundation/integrations/integrations.mjs').LoadedIntegration>} conflicts
+ * @returns {string}
+ */
+function providerConflictFix(conflicts) {
+  const twins = conflicts.filter(
+    integration => integration.__providerConflict?.bothDeclare,
+  ).length;
+  if (twins === conflicts.length) return TWIN_PROVIDER_FIX;
+  if (twins === 0) return NAMED_PROVIDER_FIX;
+  return (
+    `Where both manifests declare the ID: ${TWIN_PROVIDER_FIX} ` +
+    `For the other conflicts: ${NAMED_PROVIDER_FIX}`
+  );
+}
+
 /**
  * Check 6b — every contributing integration owns its provider identity.
  *
@@ -1829,10 +2471,7 @@ export function checkProviderIdentity(ctx) {
       message: conflicts
         .map(integration => integration.__providerConflict?.message)
         .join(' '),
-      fix:
-        'Give each integration its own `providerId` in astryx.integration.*. ' +
-        "A renamed package may keep its predecessor's ID only when the " +
-        'predecessor is no longer installed.',
+      fix: providerConflictFix(conflicts),
     };
   }
 
@@ -2131,9 +2770,10 @@ export async function checkDocsTree(_ctx, options = {}) {
         }
       }
       // Every link between docs names a doc that exists (spec:AST-047 FR9):
-      // typed fields, reference and workflow blocks, and inline links. A
-      // reference block also includes all it names. A run whose base is not
-      // Core leaves Core's docs out; a link to one of them is not a problem.
+      // typed fields, reference and workflow blocks, and inline links, a
+      // template description's included. A reference block also includes all
+      // it names. A run whose base is not Core leaves Core's docs out; a link
+      // to one of them is not a problem.
       for (const node of tree.nodes.values()) {
         for (const edge of typedEdges(tree, node).unresolved) {
           problems.push(`${node.route}: ${edge}`);
@@ -2144,6 +2784,7 @@ export async function checkDocsTree(_ctx, options = {}) {
       const absent = target =>
         CORE_DOC_PROVIDERS.has(target.provider) && coreDocs.has(target.name);
       problems.push(...(await docsLinkProblems(catalog, tree, {absent})));
+      problems.push(...(await templateLinkProblems(catalog, {absent})));
       problems.push(
         ...(await docsLinkProblems(catalog, tree, {references: true, absent})),
       );
@@ -2359,6 +3000,8 @@ export function checkInstallGuidance(ctx) {
  *   the person's choices about the computer-level agent text
  * @property {string | null} [agentTextCommand] the command the skill file
  *   tells agents to run, or null
+ * @property {Array<{path: string, state: import('../../foundation/agent-docs/managed-skill-file.mjs').ManagedFileState}>} [agentTextFolders]
+ *   each folder outside a project that `init --to <folder>` saved
  * @property {string | null} [agentTextInstall] the install step the skill
  *   file records for when that command is not found, or null
  * @property {string} [cwd] the folder doctor runs in, for the printed fix
@@ -2380,6 +3023,13 @@ export function checkInstallGuidance(ctx) {
  *   the integrations installed beside the running CLI
  * @property {string[]} [loadedComputerIntegrations] the names of those that
  *   loaded outside a project
+ * @property {Array<{package: string, severity: string, message: string}>} [computerIntegrationIssues]
+ *   the issues in the contributions of those that loaded
+ * @property {((name: string) => string | null) | null} [integrationUpdate]
+ *   the command that updates one of them, beside a CLI installed for the
+ *   computer
+ * @property {boolean} [integrationsUpdateWithTool] they sit in a tool's
+ *   package set, which updates them
  * @property {string[]} [folderIntegrations] the names of the integrations the
  *   folder loads itself, whose copies win over the computer's
  */
@@ -2607,11 +3257,30 @@ export function checkComputerAgentText(ctx) {
     label: 'Computer-level agent text',
     status: /** @type {const} */ ('info'),
   };
+  const folders =
+    ctx.agentTextFolders ??
+    (state ? state.folders : []);
+  const staleFolders = folders.filter(f => f.state === 'differs');
+  const deletedFolders = folders.filter(f => f.state === 'absent');
+  const keptFolders = folders.filter(f => f.state === 'edited' || f.state === 'foreign');
+  const folderNote =
+    (folders.length > 0
+      ? ` Also in the folders \`init --to\` saved: ${folders.map(f => f.path).join(', ')}.`
+      : '') +
+    (staleFolders.length > 0
+      ? ` From another release there: ${staleFolders.map(f => f.path).join(', ')}; the CLI installed for the computer refreshes them after its next upgrade, and \`${formatCliCommand('init --to <folder>', ctx.cwd)}\` writes one now.`
+      : '') +
+    (deletedFolders.length > 0
+      ? ` Deleted there, so not refreshed: ${deletedFolders.map(f => f.path).join(', ')}; \`${formatCliCommand('init --to <folder>', ctx.cwd)}\` writes one again.`
+      : '') +
+    (keptFolders.length > 0
+      ? ` Kept as they are (edited, or not written by Astryx): ${keptFolders.map(f => f.path).join(', ')}.`
+      : '');
   if (!settings.install) {
     return {
       ...base,
       message:
-        'The computer-level agent text is turned off (`astryx init --user --remove-agents`), so the CLI installed for the computer does not write it.',
+        `The computer-level agent text is turned off (\`astryx init --user --remove-agents\`), so the CLI installed for the computer does not write it.${folderNote}`,
       fix: `To turn it back on, run \`${formatCliCommand('astryx init --user', ctx.cwd)}\`.`,
     };
   }
@@ -2637,6 +3306,7 @@ export function checkComputerAgentText(ctx) {
     .filter(l => l.state === 'absent' || l.state === 'differs')
     .map(home);
   const linkNote =
+    folderNote +
     (linked.length > 0 ? ` Linked into: ${linked.join(', ')}.` : '') +
     (copied.length > 0 ? ` Copied into: ${copied.join(', ')}.` : '') +
     (skipped.length > 0
@@ -2690,7 +3360,9 @@ export function checkComputerAgentText(ctx) {
 /**
  * The integrations installed for the computer (spec AST-081 FR12). Outside a
  * project: each one that loads, and a warning for each that is skipped
- * because its peer ranges exclude the answering release, or fails to load.
+ * because its peer ranges exclude the answering release, fails to load, or
+ * has issues in its contributions. The everyday commands print one line for
+ * such issues that points here.
  * @param {ComputerContext} ctx
  * @returns {DoctorCheck}
  */
@@ -2717,10 +3389,23 @@ export function checkComputerIntegrations(ctx) {
   const used = rest.filter(c => !c.incompatible && loaded.has(c.name));
   const skipped = rest.filter(c => c.incompatible);
   const failed = rest.filter(c => !c.incompatible && !loaded.has(c.name));
+  /** @type {Map<string, string[]>} the issue messages of each package */
+  const issuesOf = new Map();
+  for (const issue of ctx.computerIntegrationIssues ?? []) {
+    issuesOf.set(issue.package, [
+      ...(issuesOf.get(issue.package) ?? []),
+      issue.message,
+    ]);
+  }
+  const withIssues = used.filter(c => issuesOf.has(c.name));
   const notes = [
     used.length > 0
       ? `Used outside a project: ${used.map(label).join(', ')}.`
       : '',
+    ...withIssues.map(c => {
+      const messages = issuesOf.get(c.name) ?? [];
+      return `${label(c)} has ${messages.length} integration issue${messages.length === 1 ? '' : 's'}: ${messages.join(' ')}`;
+    }),
     ...shadowed.map(
       c =>
         `${label(c)} is not used here: this folder loads its own copy of ${c.name}.`,
@@ -2737,11 +3422,28 @@ export function checkComputerIntegrations(ctx) {
         `run \`${formatCliCommand(`astryx doctor integration validate ${c.name}`, ctx.cwd)}\``,
     ),
   ];
+  // The issues are in the package's own files: its maintainer fixes them, so
+  // anyone else needs a newer release.
+  const advice = withIssues.map(c => {
+    const one = (issuesOf.get(c.name) ?? []).length === 1;
+    const command = ctx.integrationUpdate?.(c.name) ?? null;
+    const how = command
+      ? ` To get one, run \`${command}\`.`
+      : ctx.integrationsUpdateWithTool
+        ? ' It updates with the tool that runs this CLI.'
+        : '';
+    return `If you maintain ${c.name}, the ${one ? 'fix in the issue is' : 'fixes in the issues are'} yours. Otherwise, a newer release of ${c.name} needs to fix ${one ? 'it' : 'them'}.${how}`;
+  });
+  const fix = [
+    ...(fixes.length > 0 ? [`To fix: ${fixes.join('; ')}.`] : []),
+    ...advice,
+  ].join(' ');
   return {
     ...base,
-    status: skipped.length + failed.length > 0 ? 'warn' : 'pass',
+    status:
+      withIssues.length + skipped.length + failed.length > 0 ? 'warn' : 'pass',
     message: notes.join(' '),
-    ...(fixes.length > 0 ? {fix: `To fix: ${fixes.join('; ')}.`} : {}),
+    ...(fix ? {fix} : {}),
   };
 }
 
@@ -2849,7 +3551,7 @@ export function checkGatherCache(ctx) {
     label: 'Kept catalog cache',
     status: 'info',
     brief: `${entries} (${size}) in ${summary.dir}. \`${formatCliCommand('doctor --json', ctx.cwd)}\` lists every kept item and the size limits. To clear the caches, run: ${removeFolderCommand(kept)}.`,
-    message: `search, build, component, template, theme, discover, docs and doctor keep what they gather (search's catalogs, each integration's check results, template discovery's records, the component list and whether the installed Core still matches the stored one, Core's and integrations' components with the doc parts the component matcher scores, Core hooks' declared keywords, integrations' theme records, what theme build checks a theme against in Core's component docs, the JavaScript theme build compiles from a theme's local TypeScript or JSX modules, what theme build finds when it checks a theme's pseudo-class keys and token names, the lookup commands' not-found hint's name summaries, npm's list of the files an integration package packs, the CLI's own docs tree, discover's record of the integrations a project loads and what each adds, and what it searches in its sources' saved copies, which search's discover line reads, and doctor's docs checks and theme-wiring scan) in ${summary.dir} (${entries}, ${size})${summary.pnp ? ", but not in a run under Yarn Plug'n'Play's loader, such as `yarn astryx`, which gathers every time" : ''}; each is used only while nothing it read has changed, the installed CLI's own files judged by its build id and folder (an upgrade, a reinstall or a copy in another folder changes them; in-place edits aren't supported), and deleting the folder clears it. A lookup command's not-found path may also create the folder, for its name index, and so may an integration package's \`integration check\` of itself, for npm's list. On Linux, when a debug handler is set, runs also keep the locale and time zone here. The folder holds at most ${summary.limitBytes / (1024 * 1024)} MB, dropping oldest entries first; the transpile cache in ${summary.transpiledDir} keeps its copies in ${SUBFOLDERS} subfolders, each holding at most 1/${SUBFOLDERS} of that, and drops the copies made longest ago first.`,
+    message: `search, build, component, template, theme, discover, docs and doctor keep what they gather (search's catalogs, each integration's check results, template discovery's records, the component list and whether the installed Core still matches the stored one, Core's and integrations' components with the doc parts the component matcher scores, Core hooks' declared keywords, integrations' theme records, what theme build checks a theme against in Core's component docs, the JavaScript theme build compiles from a theme's local TypeScript or JSX modules, what theme build finds when it checks a theme's pseudo-class keys, token names and settings the browser won't show as written, the lookup commands' not-found hint's name summaries, npm's list of the files an integration package packs, the CLI's own docs tree, what template reads from a template's source to name the components it uses, discover's record of the integrations a project loads and what each adds, and what it searches in its sources' saved copies, which search's discover line reads, doctor's docs checks and theme-wiring scan, what doctor's Core-props check finds in the project's source files, keyed by the folders it lists and the files it reads, and by the TypeScript, Core and project-config versions it used, and what doctor's Core-button check finds in the project's source files, keyed by the folders it lists and the files it reads, and by the installed packages and Node.js version it used) in ${summary.dir} (${entries}, ${size})${summary.pnp ? ", but not in a run under Yarn Plug'n'Play's loader, such as `yarn astryx`, which gathers every time" : ''}; each is used only while nothing it read has changed, the installed CLI's own files judged by its build id and folder (an upgrade, a reinstall or a copy in another folder changes them; in-place edits aren't supported), and deleting the folder clears it. A lookup command's not-found path may also create the folder, for its name index, and so may an integration package's \`integration check\` of itself, for npm's list. On Linux, when a debug handler is set, runs also keep the locale and time zone here. The folder holds at most ${summary.limitBytes / (1024 * 1024)} MB, dropping oldest entries first; the transpile cache in ${summary.transpiledDir} keeps its copies in ${SUBFOLDERS} subfolders, each holding at most 1/${SUBFOLDERS} of that, and drops the copies made longest ago first.`,
   };
 }
 
@@ -2918,6 +3620,7 @@ export const SYNC_CHECKS = [
   checkNodeVersion,
   checkCoreInstalled,
   checkCoreStylesheets,
+  checkPageColorScheme,
   checkBaseInstalled,
   checkVersionAlignment,
   checkImplicitIntegrations,
@@ -2928,7 +3631,10 @@ export const SYNC_CHECKS = [
   checkIconSets,
   checkIconPlaceholders,
   checkIconImports,
+  checkButtonActions,
+  checkCoreProps,
   checkAgentDocs,
+  checkSkillPlaces,
   checkPeerDeps,
   checkPackageManager,
   checkCliCommand,
@@ -2946,6 +3652,7 @@ export const SYNC_CHECKS = [
 const CORE_CHECKS = new Set([
   checkCoreInstalled,
   checkCoreStylesheets,
+  checkPageColorScheme,
   checkVersionAlignment,
   checkPeerDeps,
 ]);
@@ -3122,11 +3829,20 @@ export async function runChecks(options = {}) {
     }
   }
 
+  /** @type {DoctorContext['skillPlaces']} */
+  let skillPlaces = null;
+  try {
+    skillPlaces = await readSkillPlaces(cwd);
+  } catch {
+    // Unreadable places leave the skill-places check out.
+  }
+
   /** @type {DoctorContext} */
   const ctx = {
     cwd,
     nodeVersion: process.versions.node,
     coreDir,
+    skillPlaces,
     ownCli: projectHasOwnCli(cwd),
     projectCore: projectCoreVersion(cwd),
     addedThemePackages: addedThemePackages(cwd),
@@ -3144,6 +3860,8 @@ export async function runChecks(options = {}) {
     // Set after the docs checks, below.
     iconPlaceholders: null,
     iconImports: null,
+    buttonActions: null,
+    coreProps: null,
     base: project?.base.ok ? project.base.base : coreBase(),
   };
   const readsCore = ctx.base?.core !== false;
@@ -3173,6 +3891,39 @@ export async function runChecks(options = {}) {
     } catch {
       // A scan that fails leaves the icon facts unknown.
       ctx.iconSets = null;
+    }
+  }
+
+  // The props scan reads the app's source, Core's docs, and Core's types
+  // with the project's TypeScript, and runs nothing, so it is kept like the
+  // docs checks; a scan that fails leaves the check out.
+  if (readsCore) {
+    try {
+      const projectDir = findPackageRoot(cwd) ?? cwd;
+      ctx.coreProps = await keptFileCheck(
+        {name: 'core-props', ...where},
+        () => findUnknownCoreProps(projectDir),
+        CORE_PROPS_CODEC,
+      );
+    } catch {
+      ctx.coreProps = null;
+    }
+  }
+
+  // A project on Core scans its own source for buttons that do nothing. The
+  // scan reads only files and folders and runs nothing, so it is kept like
+  // the docs checks.
+  if (readsCore) {
+    try {
+      const projectDir = findPackageRoot(cwd) ?? cwd;
+      ctx.buttonActions = await keptFileCheck(
+        {name: 'button-actions', ...where},
+        async () => findButtonsWithoutAction(projectDir),
+        BUTTON_ACTIONS_CODEC,
+      );
+    } catch {
+      // A scan that fails leaves the check out.
+      ctx.buttonActions = null;
     }
   }
 

@@ -64,7 +64,10 @@ const styles = stylex.create({
     justifyContent: 'center',
     height: 120,
     borderRadius: radiusVars['--radius-element'],
-    backgroundColor: colorVars['--color-background-muted'],
+    // The story frame paints the body color. The card fill and a 1 px ring
+    // show where the carousel starts and ends, so a person swipes on it.
+    backgroundColor: colorVars['--color-background-card'],
+    boxShadow: `inset 0 0 0 1px ${colorVars['--color-border']}`,
     color: colorVars['--color-text-primary'],
     fontFamily: typographyVars['--font-family-body'],
     fontSize: 24,
@@ -143,7 +146,7 @@ export const Default: Story = {
   render: () => (
     <div {...stylex.props(styles.constrainedWidth)}>
       <p {...stylex.props(styles.label)}>Scroll or hover for arrows →</p>
-      <Carousel gap={1} aria-label="Photo thumbnails">
+      <Carousel gap={1} label="Photo thumbnails">
         {IMAGES.map(img => (
           <Thumbnail
             key={img.id}
@@ -164,7 +167,7 @@ export const WithRemove: Story = {
     return (
       <div {...stylex.props(styles.constrainedWidth)}>
         <p {...stylex.props(styles.label)}>{items.length} attachments</p>
-        <Carousel gap={1} aria-label="Attached files">
+        <Carousel gap={1} label="Attached files">
           {items.map(img => (
             <Thumbnail
               key={img.id}
@@ -192,7 +195,7 @@ export const FewItems: Story = {
   render: () => (
     <div {...stylex.props(styles.constrainedWidth)}>
       <p {...stylex.props(styles.label)}>No overflow — no fade, no buttons</p>
-      <Carousel gap={1} aria-label="Small gallery">
+      <Carousel gap={1} label="Small gallery">
         {IMAGES.slice(0, 3).map(img => (
           <Thumbnail
             key={img.id}
@@ -220,7 +223,7 @@ export const Cards: Story = {
     return (
       <div style={{maxWidth: 500}}>
         <p {...stylex.props(styles.label)}>Cards in a carousel</p>
-        <Carousel gap={2} hasSnap aria-label="Feature cards">
+        <Carousel gap={2} hasSnap label="Feature cards">
           {cards.map(card => (
             <Card key={card.id} xstyle={styles.card}>
               <div {...stylex.props(styles.cardInner)}>
@@ -240,7 +243,7 @@ export const NoButtons: Story = {
   render: () => (
     <div {...stylex.props(styles.constrainedWidth)}>
       <p {...stylex.props(styles.label)}>Scroll only — no arrow buttons</p>
-      <Carousel gap={1} hasButtons={false} aria-label="Scroll-only gallery">
+      <Carousel gap={1} hasButtons={false} label="Scroll-only gallery">
         {IMAGES.map(img => (
           <Thumbnail
             key={img.id}
@@ -259,7 +262,7 @@ export const WithSnap: Story = {
   render: () => (
     <div {...stylex.props(styles.constrainedWidth)}>
       <p {...stylex.props(styles.label)}>Snaps to items on scroll</p>
-      <Carousel gap={2} hasSnap aria-label="Snapping gallery">
+      <Carousel gap={2} hasSnap label="Snapping gallery">
         {IMAGES.map(img => (
           <Thumbnail
             key={img.id}
@@ -278,7 +281,7 @@ export const LargeGap: Story = {
   render: () => (
     <div {...stylex.props(styles.constrainedWidth)}>
       <p {...stylex.props(styles.label)}>gap=4 (16px)</p>
-      <Carousel gap={4} aria-label="Spaced gallery">
+      <Carousel gap={4} label="Spaced gallery">
         {IMAGES.map(img => (
           <Thumbnail
             key={img.id}
@@ -312,7 +315,7 @@ export const ColorSwatches: Story = {
     return (
       <div style={{maxWidth: 360}}>
         <p {...stylex.props(styles.label)}>Any content works as children</p>
-        <Carousel gap={1.5} aria-label="Color swatches">
+        <Carousel gap={1.5} label="Color swatches">
           {colors.map(color => (
             <div
               key={color}
@@ -334,7 +337,7 @@ export const Loop: Story = {
       <p {...stylex.props(styles.label)}>
         Next at the end wraps to the start — buttons stay active at both edges
       </p>
-      <Carousel gap={1} hasLoop hasSnap aria-label="Looping gallery">
+      <Carousel gap={1} hasLoop hasSnap label="Looping gallery">
         {IMAGES.map(img => (
           <Thumbnail
             key={img.id}
@@ -362,7 +365,7 @@ export const ImperativeControl: Story = {
           gap={1}
           hasSnap
           hasButtons={false}
-          aria-label="Externally controlled gallery">
+          label="Externally controlled gallery">
           {IMAGES.map(img => (
             <Thumbnail
               key={img.id}
@@ -405,7 +408,7 @@ export const WithPadding: Story = {
         padding=3 puts the gutter inside the scroll area, and scroll-padding
         keeps snap points on the content edge
       </p>
-      <Carousel gap={1} padding={3} hasSnap aria-label="Padded gallery">
+      <Carousel gap={1} padding={3} hasSnap label="Padded gallery">
         {IMAGES.map(img => (
           <Thumbnail
             key={img.id}
@@ -424,7 +427,7 @@ export const NarrowContainer: Story = {
   render: () => (
     <div {...stylex.props(styles.narrowWidth)}>
       <p {...stylex.props(styles.label)}>240px container</p>
-      <Carousel gap={1} aria-label="Narrow gallery">
+      <Carousel gap={1} label="Narrow gallery">
         {IMAGES.map(img => (
           <Thumbnail
             key={img.id}
@@ -446,7 +449,7 @@ export const LongTextItems: Story = {
         One very long item among short ones, and a word with no break
         opportunity
       </p>
-      <Carousel gap={2} aria-label="Text items">
+      <Carousel gap={2} label="Text items">
         <Card xstyle={styles.card}>
           <div {...stylex.props(styles.cardInner)}>
             <p {...stylex.props(styles.cardDesc)}>Short</p>
@@ -481,7 +484,7 @@ export const SingleItem: Story = {
       <p {...stylex.props(styles.label)}>
         One child: no overflow, no fade, no buttons
       </p>
-      <Carousel gap={1} aria-label="Single item">
+      <Carousel gap={1} label="Single item">
         <Thumbnail
           src={IMAGES[0].src}
           alt={IMAGES[0].label}
@@ -519,7 +522,7 @@ function PagingCarousel({
         gap={layout === '1-up' ? 0 : 2}
         hasLoop={hasLoop}
         hasSnap={hasSnap}
-        aria-label="Numbered items">
+        label="Numbered items">
         {Array.from({length: count}, (_, i) => (
           <div
             key={i}

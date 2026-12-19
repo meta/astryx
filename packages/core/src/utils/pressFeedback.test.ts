@@ -32,6 +32,7 @@ import {
   pressFadeMs,
 } from './pressFeedback';
 import {setPressHeld} from '../privateAttributes/pressHeld.stylex';
+import {setPressDelegate} from '../privateAttributes/pressDelegate.stylex';
 import {
   isTrackedByGroup,
   pressGroupItemProps,
@@ -387,6 +388,43 @@ describe('the press reaches the surface the finger landed on', () => {
       new KeyboardEvent('keyup', {key: ' ', bubbles: true, cancelable: true}),
     );
     expect(button.getAttribute(PRESSED_ATTRIBUTE)).toBe('fading');
+  });
+
+  it("paints a finger press on the control a row delegates to on the row: that press is the row's", () => {
+    const control = pressable('a');
+    rows[0].appendChild(control);
+    setPressDelegate(control, true);
+    press(control, 'pointerdown', 10, 10);
+    vi.advanceTimersByTime(PRESS_ONSET_MS * 2);
+    expect(rows[0].getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
+    expect(control.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  });
+
+  it('paints nothing for a finger on a disabled control a row delegates to: the row does not light around it', () => {
+    const control = pressable('button');
+    control.setAttribute('aria-disabled', 'true');
+    rows[0].appendChild(control);
+    setPressDelegate(control, true);
+    press(control, 'pointerdown', 10, 10);
+    vi.advanceTimersByTime(PRESS_ONSET_MS * 2);
+    expect(rows[0].hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+    expect(control.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  });
+
+  it('paints a Space press on a focused button a row delegates to on the button itself, where the controller paints Space presses', () => {
+    coarsePrimaryPointer();
+    const control = pressable('button');
+    rows[0].appendChild(control);
+    setPressDelegate(control, true);
+    control.focus();
+    control.dispatchEvent(
+      new KeyboardEvent('keydown', {key: ' ', bubbles: true, cancelable: true}),
+    );
+    expect(control.getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
+    expect(rows[0].hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+    control.dispatchEvent(
+      new KeyboardEvent('keyup', {key: ' ', bubbles: true, cancelable: true}),
+    );
   });
 
   it('leaves a Space press to `:active` where the primary pointer is fine', () => {
@@ -953,6 +991,26 @@ describe('the release', () => {
       rows[0].classList.remove('slow-row', 'quick-row');
       remove();
       vi.unstubAllGlobals();
+    }
+  });
+
+  it("under a theme's reducedMotion: 'always' mark, with the setting off, a finger's release keeps DR2's bound", () => {
+    // The root theme's mark on <html>; Theme writes it for 'always'.
+    document.documentElement.setAttribute('data-astryx-reduced-motion', '');
+    const remove = addRules('.slow-row { --duration-exit: 333ms; }');
+    try {
+      rows[0].classList.add('slow-row');
+      press(rows[0], 'pointerdown', 10, 10);
+      vi.advanceTimersByTime(PRESS_ONSET_MS);
+      press(rows[0], 'pointerup', 10, 10);
+      vi.advanceTimersByTime(REDUCED_FADE_MS - 1);
+      expect(rows[0].getAttribute(PRESSED_ATTRIBUTE)).toBe('fading');
+      vi.advanceTimersByTime(1);
+      expect(rows[0].hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+    } finally {
+      rows[0].classList.remove('slow-row');
+      remove();
+      document.documentElement.removeAttribute('data-astryx-reduced-motion');
     }
   });
 

@@ -7,12 +7,13 @@
  *   time across turns and gaps, whatever the stamps say, also for frames
  *   stamped late and put out of order. A frame near a turn, or one that
  *   repeats the position before it, gets no reading. Includes the cases of
- *   the animator spec's former clock.
- * @position Unit test of ./busy's controlClock
+ *   the animator spec's former clock. With the control ahead, a frame
+ *   stamped late after a stall is dated on its own leg.
+ * @position Unit test of ./busy's controlClock and pageTimesOnControls
  */
 
 import {describe, expect, it} from 'vitest';
-import {controlClock} from './busy';
+import {controlClock, pageTimesOnControls} from './busy';
 import {inPresentationOrder, type TrackedFrame} from './frames';
 
 const FRAME = 1000 / 60;
@@ -157,5 +158,142 @@ describe('controlClock', () => {
       50,
       6,
     );
+  });
+});
+
+describe('pageTimesOnControls', () => {
+  it('dates a frame stamped late after a stall on the leg the control ahead shows', () => {
+    // The frame drawn at 1050 ms comes after a stall, stamped 300 ms late.
+    // The first control is then 250 ms into its cycle, on its way out. On its
+    // way back it shows the same place at 550 ms, nearer the stamp. The
+    // control ahead, 200 ms ahead, is near its far end only on the way out.
+    const start = 5000;
+    const drawn = [
+      ...frameTimes(600, 1040),
+      1050,
+      ...frameTimes(1350 + FRAME, 1800),
+    ];
+    const stampOf = (ms: number) => start + ms + (ms === 1050 ? 300 : 0);
+    const box = (x: number) => ({x, y: 0, width: 12, height: 12});
+    const first = drawn.map(ms => ({
+      t: stampOf(ms),
+      box: box(xAt(ms)),
+      pixels: 144,
+    }));
+    const ahead = drawn.map(ms => ({
+      t: stampOf(ms),
+      box: box(xAt(ms + 200)),
+      pixels: 144,
+    }));
+    const times = pageTimesOnControls(first, {
+      ahead,
+      controlStarts: [start, start - 200],
+    });
+    expect(times.get(stampOf(1050))).toBeCloseTo(start + 1050, 6);
+    for (const ms of drawn) {
+      expect(times.get(stampOf(ms)) ?? start + ms).toBeCloseTo(start + ms, 6);
+    }
+  });
+
+  it('dates frames drawn before a capture gap and presented after it between their neighbours, not a cycle off', () => {
+    // The cast stops for 1.5 s. Its first two frames after that were drawn
+    // just after the last frame before it, and carry the stamps of their
+    // presentation, 1.5 s late and 2 ms apart. Fresh frames follow.
+    const start = 5000;
+    const box = (x: number) => ({x, y: 0, width: 12, height: 12});
+    const shots = [
+      ...frameTimes(600, 1040).map(ms => ({at: ms, stamp: ms})),
+      {at: 1050, stamp: 2550},
+      {at: 1050 + FRAME, stamp: 2552},
+      ...frameTimes(2565, 2800).map(ms => ({at: ms, stamp: ms})),
+    ];
+    const first = shots.map(({at, stamp}) => ({
+      t: start + stamp,
+      box: box(xAt(at)),
+      pixels: 144,
+    }));
+    const ahead = shots.map(({at, stamp}) => ({
+      t: start + stamp,
+      box: box(xAt(at + 200)),
+      pixels: 144,
+    }));
+    const times = pageTimesOnControls(first, {
+      ahead,
+      controlStarts: [start, start - 200],
+    });
+    for (const [stamp, at] of [
+      [2550, 1050],
+      [2552, 1050 + FRAME],
+    ]) {
+      const late = times.get(start + stamp);
+      expect(late == null || Math.abs(late - (start + at)) < 1e-6).toBe(true);
+    }
+    for (const {at, stamp} of shots) {
+      if (stamp !== 2550 && stamp !== 2552) {
+        expect(times.get(start + stamp) ?? start + at).toBeCloseTo(
+          start + at,
+          6,
+        );
+      }
+    }
+  });
+
+  it('places a burst that opens the cast after notBefore, and leaves it undated when more than one cycle fits', () => {
+    // The cast's first two frames were drawn just after the thaw at 1000 and
+    // are presented 1.5 s late. Fresh frames follow from 2565 on.
+    const start = 5000;
+    const box = (x: number) => ({x, y: 0, width: 12, height: 12});
+    const shots = [
+      {at: 1010, stamp: 2510},
+      {at: 1010 + FRAME, stamp: 2512},
+      ...frameTimes(2565, 2800).map(ms => ({at: ms, stamp: ms})),
+    ];
+    const track = (aheadMs: number) =>
+      shots.map(({at, stamp}) => ({
+        t: start + stamp,
+        box: box(xAt(at + aheadMs)),
+        pixels: 144,
+      }));
+    const dated = (notBefore?: number) =>
+      pageTimesOnControls(track(0), {
+        ahead: track(200),
+        controlStarts: [start, start - 200],
+        notBefore,
+      });
+    // Without notBefore, the stamps keep their cycle: a cycle or more off.
+    const kept = dated();
+    expect(
+      Math.abs((kept.get(start + 2510) ?? 0) - (start + 1010)),
+    ).toBeGreaterThan(700);
+    // After a thaw at 1000, two cycles fit before 2565 (1010 and 1810): no
+    // time.
+    const after = dated(start + 1000);
+    expect(after.has(start + 2510)).toBe(false);
+    expect(after.has(start + 2512)).toBe(false);
+    // Drawn just after a thaw at 2000 instead, one cycle fits: its own.
+    const lateShots = [
+      {at: 2010, stamp: 2510},
+      {at: 2010 + FRAME, stamp: 2512},
+      ...frameTimes(2565, 2800).map(ms => ({at: ms, stamp: ms})),
+    ];
+    const lateTrack = (aheadMs: number) =>
+      lateShots.map(({at, stamp}) => ({
+        t: start + stamp,
+        box: box(xAt(at + aheadMs)),
+        pixels: 144,
+      }));
+    const lateTimes = pageTimesOnControls(lateTrack(0), {
+      ahead: lateTrack(200),
+      controlStarts: [start, start - 200],
+      notBefore: start + 2000,
+    });
+    expect(lateTimes.get(start + 2510)).toBeCloseTo(start + 2010, 6);
+    expect(lateTimes.get(start + 2512)).toBeCloseTo(start + 2010 + FRAME, 6);
+    for (const {at, stamp} of lateShots.slice(2)) {
+      expect(lateTimes.get(start + stamp) ?? start + at).toBeCloseTo(
+        start + at,
+        6,
+      );
+    }
   });
 });

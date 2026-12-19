@@ -30,6 +30,7 @@ import {
 } from 'react';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
+import {avatarRing} from './avatarRing.stylex';
 import {
   colorVars,
   typographyVars,
@@ -48,6 +49,7 @@ import {themeProps} from '../utils/themeProps';
 import {firstCharacter} from '../utils/characters';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {TooltipAttachment} from '../Tooltip/useTooltip';
+import {DESCRIPTION_SUFFIX} from '../Tooltip/tooltipPresentInterest';
 import {useDevWarning} from '../hooks/useDevWarning';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import type {LinkComponentType} from '../Link/types';
@@ -98,7 +100,7 @@ type AvatarNamedSize = 'xsm' | 'sm' | 'md' | 'lg' | 'xl';
  * Numeric size options (in pixels)
  */
 type AvatarNumericSize =
-  16 | 20 | 24 | 32 | 36 | 40 | 48 | 60 | 64 | 72 | 96 | 128 | 144 | 180;
+  16 | 20 | 24 | 28 | 32 | 36 | 40 | 48 | 60 | 64 | 72 | 96 | 128 | 144 | 180;
 
 /**
  * Avatar size - can be a named size or a specific pixel value
@@ -293,11 +295,9 @@ const dynamicStyles = stylex.create({
   },
 });
 
-const BORDER_WIDTH = 2;
-
 const groupStyles = stylex.create({
   ring: {
-    borderWidth: BORDER_WIDTH,
+    borderWidth: avatarRing.width,
     borderStyle: 'solid',
     borderColor: colorVars['--color-background-surface'],
     backgroundColor: colorVars['--color-background-surface'],
@@ -684,13 +684,15 @@ export function Avatar({
   const isCustomTooltip = typeof tooltip === 'string';
 
   const tooltipId = useId();
+  const tooltipDescriptionId = `${tooltipId}${DESCRIPTION_SUFFIX}`;
   const tooltipTriggerRef = useRef<HTMLElement | null>(null);
   const describedByProp =
     showTooltip && isCustomTooltip
       ? {
           'aria-describedby':
-            [props['aria-describedby'], tooltipId].filter(Boolean).join(' ') ||
-            undefined,
+            [props['aria-describedby'], tooltipDescriptionId]
+              .filter(Boolean)
+              .join(' ') || undefined,
         }
       : null;
 

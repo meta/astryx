@@ -36,7 +36,7 @@ export const docs = {
     {
       name: 'type',
       type: "'single' | 'multiple'",
-      description: 'Selection mode. Single allows one active button, multiple allows many.',
+      description: 'Selection mode. Single allows one active button, multiple allows many. In single mode, pressing the active button deselects it and calls onChange(null).',
       default: "'single'",
     },
     {
@@ -89,7 +89,7 @@ export const docsZh = {
   propDescriptions: {
     children: 'ToggleButton 子元素；每个成员都需要 value。分组控制按下状态，并忽略成员的 isPressed、onPressedChange 和 pressedChangeAction。激活成员只调用分组的 onChange，不启动成员的 Action 过渡。',
     label: '分组的无障碍标签 (aria-label)。',
-    type: '选择模式。single 允许单个激活，multiple 允许多个。',
+    type: '选择模式。single 允许单个激活，multiple 允许多个。在 single 模式下，按下已激活的按钮会取消选中，并调用 onChange(null)。',
     value: '当前选中的值。类型取决于选择模式。',
     onChange: '选择变更时的回调。',
     orientation: '按钮组的布局方向。',
@@ -107,7 +107,7 @@ export const docsDense = {
   propDescriptions: {
     children: 'ToggleButton children; each member needs a value. Group owns pressed state; member isPressed/onPressedChange/pressedChangeAction are ignored. Selection uses group onChange, with no member Action transition.',
     label: 'a11y label (aria-label)',
-    type: 'selection mode: single or multiple',
+    type: 'selection mode: single or multiple; in single, pressing the active btn deselects it -> onChange(null)',
     value: 'selected value(s); type depends on mode',
     onChange: 'selection change cb',
     orientation: 'layout direction',

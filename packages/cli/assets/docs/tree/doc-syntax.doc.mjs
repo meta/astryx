@@ -62,6 +62,11 @@ export const docs = {
               '`npm pkg set name=x` (only with npm: why)',
             ],
             [
+              '`{@@swatch --color-text-primary light}`',
+              "a color token's value in one mode",
+              '{@swatch --color-text-primary light}, and {@swatch --color-text-primary dark} for `dark`, each with a swatch before it on the docsite',
+            ],
+            [
               '`{@@@pm install x}`',
               'a token shown as written',
               '`{@@pm install x}`',
@@ -72,6 +77,10 @@ export const docs = {
           type: 'prose',
           text: 'In prose a token prints as a code span; in a code span or code block it prints as the command alone. `--json` carries the same commands, a `{@@command}` token as the bare command that starts with astryx, which a reader that shows the doc prefixes itself.',
         },
+        {
+          type: 'prose',
+          text: "A `{@@swatch}` token names a color token and a mode, `light` or `dark`, and prints that token's color in the theme the docs show, as `#RRGGBB`, or `#RRGGBBAA` when the color is translucent. It works in prose, list items and table cells; in a heading, a code span or a code block it shows as written. A read shows the color without its mode, so write the mode in the words around it, such as a Light mode column header. Doctor names a swatch token that names no color token or mode.",
+        },
       ],
     },
     {
@@ -80,7 +89,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: "A `{@@pm}` token is a verb, its names, and the flags it takes. Each row below runs the same way in every package manager; the CLI writes the reader's own.",
+          text: "A `{@@pm}` token is a verb, its names, and the flags it takes. Each row below runs the same way in every package manager; the CLI writes the reader's own. Write the package name alone in a `{@@pm}` install. When a docs, component or template page is read in a project that names a Core release, the CLI shows `@astryxdesign/core`, `@astryxdesign/cli` and each package Astryx releases with Core, such as a theme, at that release, saved exactly when the project pins Core exactly and every package the step adds is one of these. Every other package stays as you wrote it.",
         },
         {
           type: 'table',

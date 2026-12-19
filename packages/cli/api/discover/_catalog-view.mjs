@@ -61,10 +61,9 @@ export function hasKind(entry, kind) {
 }
 
 /**
- * Where a catalog package stands against the project. An entry the official
- * list supplied is checked against the project's own package.json
- * (`officialDeclared`); any other entry against the folder discover runs in
- * (`declared`).
+ * Where a catalog package stands against the project. Both declaration sets
+ * come from the nearest package.json. Official entries use `officialDeclared`
+ * when supplied; other entries use `declared`.
  * @param {CatalogPackage} pkg
  * @param {Set<string>} installedNames
  * @param {Set<string>} declared
@@ -84,6 +83,23 @@ export function catalogState(pkg, installedNames, declared, officialDeclared) {
   );
   if (installedAs != null) return {state: 'alias', installedAs};
   return {state: 'available'};
+}
+
+/**
+ * A catalog package as discover may show it: an installed package's icon
+ * sets, under its own name or an alias, are read only where icon features are
+ * on (spec:AST-084 FR17), whichever version is shown.
+ * @param {CatalogPackage} entry
+ * @param {{installed: boolean, iconSets?: boolean}} options `installed`: the
+ *   project has the package, under its name or an alias
+ * @returns {CatalogPackage}
+ */
+export function shownEntry(entry, {installed, iconSets}) {
+  if (!installed || iconSets) return entry;
+  return {
+    ...entry,
+    contributions: entry.contributions.filter(c => c.kind !== 'icon-set'),
+  };
 }
 
 /**
@@ -110,6 +126,9 @@ export function catalogEntry(pkg, version) {
     ...(version ? {version} : {}),
     ...(pkg.description ? {description: pkg.description} : {}),
     ...others,
+    // Icon sets are experimental (spec:AST-017 FR27): the entry names the
+    // field that lists them, so a consumer can leave them out.
+    ...(others.iconSets ? {experimentalFields: ['iconSets']} : {}),
   };
 }
 

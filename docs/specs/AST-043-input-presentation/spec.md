@@ -32,7 +32,10 @@ answers:
 
 This spec gives the three date/time inputs a `presentation` prop whose values
 distinguish every surface, preserves today's default and deprecated-prop
-behavior exactly, and deprecates — but does not remove — `nativePicker`. No
+behavior exactly, and deprecates — but does not remove — `nativePicker`.
+`DateRangeInput` takes three of these values with its own default,
+`adaptive-bottom-sheet`, which moves its coarse-pointer default from the
+popover to a bottom sheet (`component:DateRangeInput` FR7, DEC-2). No
 existing record owns this cross-component vocabulary (searched: component
 contracts, `architecture:public-component-api`, `family:input-fields`,
 `nativePicker` / `presentation` / `AdaptivePresentation` in code and records).
@@ -40,7 +43,8 @@ contracts, `architecture:public-component-api`, `family:input-fields`,
 ## Non-goals
 
 - Any surface's appearance, anatomy, or interaction — unchanged and owned by
-  each component, except the new surfaces DEC-3 approves. Eligibility/fallback
+  each component, except the new surfaces DEC-3 approves and DateRangeInput's
+  sheet (`component:DateRangeInput` DEC-2). Eligibility/fallback
   behavior changes only as FR2 states (for `native`).
 - Renaming menu/selector `presentation` or their `adaptive` (OQ1).
 - Removing `nativePicker` — its concrete mapping remains owned here, while the
@@ -75,6 +79,13 @@ contracts, `architecture:public-component-api`, `family:input-fields`,
   is a compile-time error, with no runtime surface defined for it. Their five
   values are `popover | bottom-sheet | native | adaptive-bottom-sheet |
 adaptive-native`; only `TimeInput` accepts all six.
+
+  `DateRangeInput` takes the same prop with three of these values,
+  `popover | bottom-sheet | adaptive-bottom-sheet`, default
+  `adaptive-bottom-sheet`: its Astryx desktop surface is the range Calendar
+  popover and its Astryx sheet the BottomSheet range calendar. No native
+  control picks a range, so it takes no `native` or `adaptive-native` value
+  and no `nativePicker` (`component:DateRangeInput` FR7).
 
   Coarse uses the inputs' existing pointer test, no width condition. Forced
   values (`popover` on coarse, `bottom-sheet` where not reached today, and
@@ -132,6 +143,8 @@ adaptive-native`; only `TimeInput` accepts all six.
   exported types, and Storybook controls MUST show FR1 values/default (six
   values on `TimeInput`, five on `DateInput`/`DateTimeInput`) and
   `nativePicker` only as deprecated with its FR3 replacement.
+  `DateRangeInput`'s consumer docs, exported types, and Storybook controls
+  MUST show its three values and its default.
 
 ### Platform support
 
@@ -146,6 +159,8 @@ adaptive-native`; only `TimeInput` accepts all six.
   deprecate `nativePicker` (FR1–FR4); docs/types (FR5); DEC-3 new surfaces;
   implementing PR adds the `spec:AST-017` FR8 migration + nonbreaking
   Changeset. Menu/selector components: unchanged.
+- `packages/core/src/DateRangeInput`: add `presentation` with its three values
+  and the bottom sheet (FR1, `component:DateRangeInput` FR7); docs/types (FR5).
 
 ## Verification
 
@@ -154,7 +169,7 @@ adaptive-native`; only `TimeInput` accepts all six.
 | FR1      | Unit tests per input + real-browser check  | Per-component values × fine/coarse, incl. forced + `TimeInput` sheet; `text-input` type-rejected outside `TimeInput`                  | Wrong/substituted surface fails                                                                   |
 | FR2      | Unit tests, native requested               | Seconds, step≠default, presets, no usable native: explicit `native` stays native; `adaptive-native` and deprecated `always` fall back | Any eligibility fallback under explicit `native`, or none under `adaptive-native`/`always`, fails |
 | FR3–FR4  | Unit tests: default, deprecated, dual-prop | Omitted; `touch`/`always`/`never` per component; both props, any order                                                                | Mapping drift (incl. `TimeInput:never→sheet`) or `nativePicker` winning fails                     |
-| FR5      | Doc/type consistency tests                 | All 3 components, en + zh                                                                                                             | Documented-but-untyped value/default fails                                                        |
+| FR5      | Doc/type consistency tests                 | The 3 date/time inputs, en + zh; DateRangeInput, en                                                                                   | Documented-but-untyped value/default fails                                                        |
 
 ## Decision log
 
@@ -174,9 +189,10 @@ sheet vs text field), one `astryx` value (same loss), shared `'adaptive'`
 **Decider:** imdreamrunner, 2026-09-24
 
 `adaptive-native` is today's default renamed; `nativePicker` stays working
-(FR3/FR4) — removal is the breaking event, not the rename. Rejected:
-defaulting to `adaptive-bottom-sheet`, and `nativePicker` winning over
-`presentation`.
+(FR3/FR4) — removal is the breaking event, not the rename. Rejected for these
+three inputs: defaulting to `adaptive-bottom-sheet`, and `nativePicker` winning
+over `presentation`. `DateRangeInput` has no native surface and defaults to
+`adaptive-bottom-sheet` (`component:DateRangeInput` DEC-2).
 
 ### DEC-3 — Forced surfaces and `TimeInput` sheet approved
 
