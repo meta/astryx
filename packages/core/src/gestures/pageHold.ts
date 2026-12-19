@@ -183,7 +183,7 @@ function createHolds(doc: Document): PageHolds {
 
 /**
  * Follow the primary pointer while held, once: the holds listen while it is
- * coarse and not while it is fine.
+ * coarse and not while it is fine (`spec:AST-094` FR24).
  */
 function followPointer(doc: Document, holds: PageHolds): void {
   if (holds.stopWatchingPointer == null) {
@@ -195,7 +195,7 @@ function followPointer(doc: Document, holds: PageHolds): void {
 
 /**
  * Turn the holds' listeners on or off: on only while one is held and the
- * primary pointer is coarse.
+ * primary pointer is coarse (`spec:AST-094` FR19, FR24).
  */
 function listen(doc: Document, holds: PageHolds, on: boolean): void {
   const view = doc.defaultView;

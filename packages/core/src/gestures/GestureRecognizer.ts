@@ -64,14 +64,15 @@ export interface GestureRecognizerOptions<R = GestureRecognizer> {
   /** Hold the view's touch-began until this recognizer fails. @default false */
   delaysTouchesBegan?: boolean;
   /**
-   * For a hold that does something (a slider's thumb, a switch's or a segmented
-   * control's drag): the lock that turns text selection and the touch callout
-   * off on this recognizer's element for each held press. Pass `lockSelection`
-   * from utils/selectionLock.ts; the host calls it and never imports it, so a
-   * component without such a hold does not bundle it. Content under a sheet's
-   * or a pager's pan stays selectable, so there is none by default; a mouse
-   * keeps desktop selection either way. A long press brings its own when it has
-   * a hold (a `minimumPressDuration` above 0); `null` brings none.
+   * For a hold that does something (a slider's thumb, a switch's or a
+   * segmented control's drag): the lock that turns text selection and the
+   * touch callout off on this recognizer's element for each held press
+   * (`spec:AST-094` FR41). Pass `lockSelection` from utils/selectionLock.ts;
+   * the host calls it and never imports it, so a component without such a
+   * hold does not bundle it. Content under a sheet's or a pager's pan stays
+   * selectable, so there is none by default; a mouse keeps desktop selection
+   * either way. A long press brings its own when it has a hold (a
+   * `minimumPressDuration` above 0); `null` brings none.
    */
   selectionLock?: SelectionLock | null;
   /**
@@ -96,12 +97,12 @@ export interface GestureRecognizerOptions<R = GestureRecognizer> {
   requiresExclusiveTouchType?: boolean;
   /**
    * Whether this recognizer takes its touches from the browser when it
-   * recognizes. `false` makes a watcher, such as a tab bar that minimizes while
-   * the page scrolls. A watcher never claims a touch, so it gets only passive
-   * listeners and never delays a scroll. It prevents no other recognizer, and
-   * none prevents it. It cancels no press or click under it. It follows a touch
-   * the browser takes for a scroll, reports through the native scroll and ends
-   * at the lift.
+   * recognizes. `false` makes a watcher (a tab bar that minimizes while the
+   * page scrolls): it never claims, so it gets only passive listeners and
+   * never delays a scroll; it prevents no other recognizer and none prevents
+   * it (`spec:AST-094` FR15); it cancels no press or click under it; and it
+   * keeps tracking a touch the browser takes for a scroll,
+   * reporting through the native scroll and ending at the lift.
    * @default true
    */
   claimsTouches?: boolean;
@@ -190,9 +191,9 @@ export const MANIPULATION: NativeTouchBehavior = {
 };
 
 /**
- * What a recognizer is. The gesture code tells the family apart by it, never by
- * `instanceof`; a screen-edge pan is its own kind, though it is built on the
- * pan.
+ * What a recognizer is. The gesture code tells the family apart by it, never
+ * by `instanceof` (`architecture:react-component-runtime` INV13); a
+ * screen-edge pan is its own kind, though it is built on the pan.
  */
 export type RecognizerKind =
   'tap' | 'longPress' | 'pan' | 'screenEdgePan' | 'swipe' | 'pinch';
@@ -362,8 +363,8 @@ export abstract class GestureRecognizer {
 
   /**
    * @internal Whether this and `other` may be active together: both allow it
-   *   (`recognizeSimultaneouslyWith` sets both sides; each delegate answers for
-   *   its own recognizer), so one delegate alone keeps them exclusive.
+   * (`recognizeSimultaneouslyWith` sets both sides; each delegate answers for
+   * its own recognizer), so one delegate alone keeps them exclusive (FR15).
    */
   protected allowsSimultaneous(other: GestureRecognizer): boolean {
     return (
@@ -380,9 +381,9 @@ export abstract class GestureRecognizer {
 
   /**
    * @internal Whether this recognizer holds `touchId` before it begins: the
-   *   host then cancels that finger's moves as for a touch a recognizer owns.
-   *   None does by default; a scroll-edge pan holds a finger pulling away from
-   *   an edge every scroller under it is at.
+   * host then cancels that finger's moves as for a touch a recognizer owns.
+   * None does by default (`spec:AST-094` FR19); a scroll-edge pan holds a
+   * finger pulling away from an edge every scroller under it is at.
    */
   protected keepsTouch(_touchId: number): boolean {
     return false;
@@ -466,7 +467,7 @@ export abstract class GestureRecognizer {
    * The browser took these touches for its own pan or zoom (their pointer
    * stream is gone). Return true to keep observing them; by default they are
    * treated as cancelled. An observer never claims them: a drag the browser
-   * took stays the browser's.
+   * took stays the browser's (FR14).
    */
   protected touchesTakenByBrowser(
     touches: ReadonlyArray<GestureTouch>,

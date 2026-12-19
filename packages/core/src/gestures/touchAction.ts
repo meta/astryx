@@ -20,7 +20,8 @@
  * - A one-axis pan or swipe gives the browser the other axis.
  * - A pan that coordinates with native scrolling (`scrollEdge`) keeps both
  *   axes: who gets the drag is decided once, when it begins, and a drag the
- *   browser began scrolling stays the browser's to the lift.
+ *   browser began scrolling stays the browser's to the lift (`spec:AST-094`
+ *   FR14).
  * - `pinch-zoom` stays in every value unless a pinch recognizer is attached,
  *   so the page stays zoomable (WCAG 1.4.4).
  *
@@ -33,9 +34,10 @@ import type {GestureRecognizer, NativeTouchBehavior} from './GestureRecognizer';
 import {internals} from './recognizerInternals';
 
 /**
- * The intersection of what each touch recognizer leaves the browser. A watcher
- * (`claimsTouches: false`) never takes a touch, so it leaves the browser
- * everything: its direction restricts no scroll.
+ * The intersection of what each touch recognizer leaves the browser. A
+ * watcher (`claimsTouches: false`) never takes a touch, so it leaves the
+ * browser everything: its direction restricts no scroll (`spec:AST-094`
+ * FR20, DEC-7).
  */
 export function combinedNativeBehavior(
   recognizers: ReadonlyArray<GestureRecognizer>,

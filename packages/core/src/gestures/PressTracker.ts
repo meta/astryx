@@ -4,9 +4,10 @@
  * @file PressTracker.ts
  * @input Touches the arena delivers to a pressable view (TouchConsumer)
  * @output Exports createPressTracker and its PressTracker interface
- *   (UIControl's touch tracking, built by a factory), its options, the control
- *   event type, and PRESS_PROFILES (a control's and a table cell's tracking and
- *   release clock)
+ *   (UIControl's touch tracking, built by a factory per
+ *   architecture:react-component-runtime INV13), its options, the
+ *   control event type, and PRESS_PROFILES (a control's and a table cell's
+ *   tracking and release clock)
  * @position View-level consumer of packages/core/src/gestures: what a
  *   UIControl does with the touches no gesture recognizer took
  *
@@ -90,10 +91,10 @@ export interface PressTrackerOptions {
   keepsTouch?: boolean;
   /**
    * For a control whose own record defines a hold action (a stepper's
-   * hold-repeat): pass `lockSelection` (utils/selectionLock.ts) to turn text
-   * selection and the callout off for each press by a finger or a pen, under
-   * any primary pointer. A control whose hold does nothing passes none.
-   * @default undefined
+   * hold-repeat): pass `lockSelection` (utils/selectionLock.ts) to turn
+   * text selection and the callout off for each press by a finger or a pen,
+   * under any primary pointer (`spec:AST-094` FR41). A control whose hold
+   * does nothing passes none. @default undefined
    */
   selectionLock?: SelectionLock;
   /**
@@ -174,7 +175,8 @@ export type PressProfileName = keyof typeof PRESS_PROFILES;
 
 /**
  * UIButton's rule, the tracker's default ancestor veto: an ancestor's
- * single-finger single tap. A tap is told apart by its `kind`.
+ * single-finger single tap. A tap is told apart by its `kind`
+ * (`architecture:react-component-runtime` INV13).
  */
 export function vetoesSingleTap(recognizer: GestureRecognizer): boolean {
   if (recognizer.kind !== 'tap') {
@@ -204,7 +206,7 @@ export interface PressTracker extends TouchConsumer {
   trackingExpansion: number;
   /**
    * Whether the control takes touches now: a disabled one gives the host no
-   * reason to listen.
+   * reason to listen (`spec:AST-094` FR24).
    */
   isEnabled(): boolean;
   allowsAncestorRecognizer(recognizer: unknown): boolean;
@@ -218,7 +220,7 @@ export interface PressTracker extends TouchConsumer {
    * waits on the main thread.
    */
   readonly keepsTouch?: (touchId: number) => boolean;
-  /** The selection lock of a control whose hold acts; see the option. */
+  /** The selection lock of a control whose hold acts (FR41); see the option. */
   readonly selectionLock: SelectionLock | undefined;
 }
 
@@ -326,7 +328,7 @@ export function createPressTracker(options: PressTrackerOptions): PressTracker {
       if (
         touchId != null ||
         options.isEnabled?.() === false ||
-        // The scroll brake is a finger's.
+        // The scroll brake is a finger's (`spec:AST-094` FR11, DEC-21).
         (touch.pointerType === 'touch' && options.isBraking?.(touch) === true)
       ) {
         return;

@@ -199,11 +199,11 @@ export interface TouchConsumer {
    */
   keepsTouch?(touchId: number): boolean;
   /**
-   * A control whose own record defines a hold action (a stepper's hold-repeat)
-   * brings the lock that turns text selection and the callout off for that
-   * press only, as a recognizer created with one does. A control whose hold
-   * does nothing leaves it undefined and keeps the browser's long-press
-   * selection.
+   * A control whose own record defines a hold action (a stepper's
+   * hold-repeat) brings the lock that turns text selection and the callout
+   * off for that press only, as a recognizer created with one does
+   * (`spec:AST-094` FR41). A control whose hold does nothing leaves it
+   * undefined and keeps the browser's long-press selection.
    */
   readonly selectionLock?: SelectionLock;
   /**
@@ -213,9 +213,9 @@ export interface TouchConsumer {
    */
   holdsContextMenu?(touchId: number): boolean;
   /**
-   * Whether the consumer takes touches now (a disabled control does not). The
-   * host listens only while something enabled is attached; after this changes,
-   * call `host.update(element)`.
+   * Whether the consumer takes touches now (a disabled control does not).
+   * The host listens only while something enabled is attached
+   * (`spec:AST-094` FR24); after this changes, call `host.update(element)`.
    * @default true
    */
   isEnabled?(): boolean;

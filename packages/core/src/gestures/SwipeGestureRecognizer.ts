@@ -168,7 +168,7 @@ export class SwipeGestureRecognizer extends GestureRecognizer {
   }
 
   protected override touchesEnded(): void {
-    // Recognized and waiting, it holds past the lift.
+    // Recognized and waiting, it holds past the lift (FR15).
     if (this.pending == null) {
       this.setState('failed');
     }
