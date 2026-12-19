@@ -2,7 +2,6 @@
 
 import type {Meta, StoryObj} from '@storybook/react';
 import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
-import './chart-chrome-preview.css';
 
 const DATA = [
   {month: 'January', value: 18},
@@ -184,11 +183,6 @@ function CompareBaselines({variants}: {variants: BaselineComparison[]}) {
       {variants.map(({label, width, emphasizeZeroBaseline}) => (
         <Chart
           key={label}
-          className={
-            emphasizeZeroBaseline
-              ? 'chart-grid-proposal chart-grid-proposal-emphasized'
-              : 'chart-grid-proposal'
-          }
           data={MONTHLY_PROFIT}
           xKey="month"
           yDomain={[-20, 20]}
@@ -213,9 +207,8 @@ function CompareBaselines({variants}: {variants: BaselineComparison[]}) {
 }
 
 /**
- * Neutral proposal: compare a 1 px zero line that matches the guides with a
- * stronger 2 px line for charts where zero marks an important split. The
- * branch default uses the theme's regular grid color, not these proposed values.
+ * Compare the regular 1 px zero guide with a stronger 2 px line for charts
+ * where zero marks an important split. Both use the active theme's colors.
  */
 export const ZeroBaseline: Story = {
   globals: {astryxTheme: 'neutral'},

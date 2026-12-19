@@ -3,7 +3,6 @@
 import type {ComponentProps} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {Chart, ChartAxis, ChartGrid, bar, line} from '@astryxdesign/charts';
-import './chart-chrome-preview.css';
 
 type PreviewArgs = ComponentProps<typeof ChartGrid> & {
   xAxis?: 'Labels and line' | 'Labels only' | 'Hidden';
@@ -75,11 +74,6 @@ const meta = {
       ]}
       title="Customer support"
       subtitle="April was the busiest month."
-      className={
-        emphasizeZero
-          ? 'chart-grid-proposal chart-grid-proposal-emphasized'
-          : 'chart-grid-proposal'
-      }
       legend={{position: 'top'}}
       grid={<ChartGrid {...args} />}
       axes={
