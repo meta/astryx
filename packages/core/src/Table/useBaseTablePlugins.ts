@@ -38,6 +38,7 @@
 
 import {useEffect, useRef} from 'react';
 import {internByIdentity} from './internByIdentity';
+import {readTableFallback} from './tableFallbacks';
 import type {TablePlugin} from './types';
 import {devWarn} from '../utils/devWarning';
 
@@ -150,7 +151,11 @@ function validatePlugin<T extends Record<string, unknown>>(
       VALID_TRANSFORM_KEYS.has(key) &&
       typeof (plugin as Record<string, unknown>)[key] === 'function',
   );
-  if (!hasTransforms && plugin.renderState == null) {
+  if (
+    !hasTransforms &&
+    plugin.renderState == null &&
+    readTableFallback(plugin) == null
+  ) {
     devWarn(
       'Table',
       `Plugin "${name}" has no transform methods. ` +

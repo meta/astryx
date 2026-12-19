@@ -88,6 +88,7 @@ import {
 import {mergeProps} from '../utils/mergeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {internByIdentity} from './internByIdentity';
+import {resolveTableFallbacks} from './tableFallbacks';
 import {
   readsRowCount,
   readsRowIndex,
@@ -650,7 +651,14 @@ function BaseTableInner<T extends Record<string, unknown>>({
   ...rest
 }: BaseTableProps<T> & {ref?: Ref<HTMLTableElement>}): ReactElement {
   const t = useComponentTranslator();
-  const plugins = pluginsProp ?? (EMPTY_PLUGINS as TablePlugin<T>[]);
+  const allPlugins = pluginsProp ?? (EMPTY_PLUGINS as TablePlugin<T>[]);
+  const fallbacks = useMemo(
+    () => resolveTableFallbacks(allPlugins),
+    [allPlugins],
+  );
+  // A fallback plugin has no transforms. Without it the rows keep the same
+  // plugin array, so a fallback change does not re-render each row.
+  const plugins = (fallbacks?.plugins ?? allPlugins) as TablePlugin<T>[];
 
   // Admission is resolved before any section renders.
   const runtime = useMemo(() => createTableRuntime(), []);
@@ -848,6 +856,10 @@ function BaseTableInner<T extends Record<string, unknown>>({
     ScrollWrapper != null &&
     isTableScrollWrapperOwned(ScrollWrapper);
   const isLoading = isLoadingAdmitted && (loadingSnapshot & 1) === 1;
+  const loadingFallback =
+    mode === 'data' && fallbacks?.fallbacks.loading?.isLoading
+      ? fallbacks.fallbacks.loading
+      : undefined;
   // While any admitted source may load more rows, the total is unknown.
   const hasMoreRows = isLoadingAdmitted && (loadingSnapshot & 2) === 2;
 
@@ -1114,6 +1126,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
           tableStyle,
         )}
         {...rest}
+        {...(loadingFallback != null && {'aria-busy': true})}
         {...(columnFocusProps && {
           onFocus: chainEventHandlers(
             tableRenderProps.htmlProps.onFocus,
@@ -1227,22 +1240,31 @@ function BaseTableInner<T extends Record<string, unknown>>({
                     }
                     return rows;
                   })
-                : data != null &&
-                  emptyState !== false &&
-                  // While the first rows load, the default "no data" message
-                  // would be wrong. Caller-owned empty content still shows.
-                  !(isLoading && emptyState == null) && (
-                    <tr>
-                      <td colSpan={mountedCellCount}>
-                        {emptyState ?? (
-                          <EmptyState
-                            title={t('@astryx.table.noData')}
-                            isCompact
-                          />
-                        )}
-                      </td>
-                    </tr>
-                  )}
+                : loadingFallback != null
+                  ? loadingFallback.renderPlaceholderRows(
+                      resolvedColumns as ReadonlyArray<
+                        TableColumn<Record<string, unknown>>
+                      >,
+                      columnLayout,
+                      RowComponent,
+                      CellComponent,
+                    )
+                  : data != null &&
+                    emptyState !== false &&
+                    // While the first rows load, the default "no data" message
+                    // would be wrong. Caller-owned empty content still shows.
+                    !(isLoading && emptyState == null) && (
+                      <tr>
+                        <td colSpan={mountedCellCount}>
+                          {emptyState ?? (
+                            <EmptyState
+                              title={t('@astryx.table.noData')}
+                              isCompact
+                            />
+                          )}
+                        </td>
+                      </tr>
+                    )}
             </TableBody>
           </>
         )}
@@ -1344,6 +1366,13 @@ function BaseTableInner<T extends Record<string, unknown>>({
         tableElement
       ) : (
         <TableContext value={effectiveAppearance}>{tableElement}</TableContext>
+      )}
+      {fallbacks != null && (
+        <fallbacks.Status
+          mode={mode}
+          set={fallbacks}
+          isOwnedElsewhere={isLoading}
+        />
       )}
     </TableRuntimeContext>
   );
