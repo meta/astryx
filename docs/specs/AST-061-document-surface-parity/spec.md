@@ -28,7 +28,9 @@ affects_consumer_docs: [Markdown, RichTextEditor, RichTextView]
     "packages/core/src/Markdown/blockDirection.ts",
     "packages/richtext/src/internal/BlockDirectionPlugin.tsx",
     "packages/richtext/src/internal/BlockDirectionPlugin.test.tsx",
-    "packages/richtext/src/editorTheme.ts"
+    "packages/richtext/src/editorTheme.ts",
+    "packages/richtext/src/internal/CodeBlockHeaderPlugin.tsx",
+    "packages/richtext/src/markdownOrderedList.ts"
   ]
 }
 ```

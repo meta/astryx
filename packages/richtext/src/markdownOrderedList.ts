@@ -10,8 +10,8 @@
  * @position Replaces Lexical's ORDERED_LIST in DEFAULT_TRANSFORMERS
  *   (markdownTable.ts). Lexical nests an indented item under a numbered list
  *   by indenting it into a new list that starts at 1, so `27.` written as the
- *   first item of a nested list read as `1.` (or `a.` under spec:AST-061
- *   DEC-6). Markdown keeps every list's start, nested or not (DEC-6), so this
+ *   first item of a nested list read as `1.` (or `a.` by the marker depth
+ *   rule). Markdown keeps every list's start, nested or not, so this
  *   sets the new nested list's start from the marker. A later item in the same
  *   nested list continues its sequence, as Lexical's does.
  */

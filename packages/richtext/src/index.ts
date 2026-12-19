@@ -10,7 +10,7 @@
  *   Lexical-based rich text editor and viewer, promoted out of
  *   @astryxdesign/lab so it can be canaried independently.
  *
- * Exports only what a caller builds with (spec:AST-061/DEC-8): the generated
+ * Exports only what a caller builds with: the generated
  * editor theme classes and the autolink regular expressions stay internal,
  * and Lexical's `Transformer` type comes from `@lexical/markdown`.
  * `publicSurface.test.ts` holds the runtime list.
@@ -20,6 +20,7 @@
  *   files.
  */
 
+// Only what a caller builds with is public (spec:AST-061/DEC-8).
 export {RichTextEditor} from './RichTextEditor';
 export type {
   RichTextEditorProps,

@@ -14,7 +14,7 @@
  * @position Rendered by RichTextEditor and RichTextView. A fenced code block
  *   with a language core CodeBlock knows is colored as core Markdown colors
  *   it: the same tokenizer finds the same tokens, and each token type takes
- *   its `--color-syntax-*` token (spec:AST-061 FR1) — no palette of its own.
+ *   its `--color-syntax-*` token — no palette of its own.
  *   The colors are CSS Custom Highlight ranges over the text Lexical renders,
  *   the way core CodeBlock colors editable code, so the document and its DOM
  *   are untouched. A block is colored in full when it appears, or when its
@@ -236,10 +236,11 @@ function $codeBlockOf(key: NodeKey): NodeKey | null {
   return node?.getKey() ?? null;
 }
 
+/** Colors fenced code with core CodeBlock's syntax tokens (spec:AST-061 FR1). */
 export function CodeSyntaxPlugin({
   codeLanguages,
 }: {
-  /** Language values a fence may name (component:Markdown FR30). */
+  /** Language values a fence may name. */
   codeLanguages?: ReadonlyArray<CodeLanguage>;
 } = {}): null {
   const [editor] = useLexicalComposerContext();

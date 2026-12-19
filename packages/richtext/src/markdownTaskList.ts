@@ -10,7 +10,7 @@
  *   the editor's Enter and Mod+Enter behavior for task items.
  * @position Part of DEFAULT_TRANSFORMERS (markdownTable.ts), ahead of
  *   Lexical's bullet transformer. It reads exactly the task items core
- *   Markdown reads (spec:AST-061 FR5): a `-`, `*`, or `+` bullet, one space,
+ *   Markdown reads: a `-`, `*`, or `+` bullet, one space,
  *   `[ ]`, `[x]`, or `[X]`, and a space. Lexical's own CHECK_LIST also takes a
  *   line with no bullet, `[]`, and missing spaces, and reads `[X]` as
  *   unchecked; those stay a paragraph or an ordinary bullet here.
@@ -96,6 +96,7 @@ function indentOf(whitespace: string): number {
   return tabs + Math.floor(spaces / 4);
 }
 
+/** Reads exactly the task items core Markdown reads (spec:AST-061 FR5). */
 export const TASK_LIST: ElementTransformer = {
   dependencies: [ListNode, ListItemNode],
   // LIST_EXPORT writes every list, task items included.

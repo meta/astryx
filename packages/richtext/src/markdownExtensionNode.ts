@@ -9,9 +9,9 @@
  * @position Registered with every RichText surface and serializer
  *   (editorNodes.ts), so stored state holding plugin nodes always loads. A
  *   node is atomic — the editor cannot type into it — and keeps the exact
- *   source it was read from, which is what it exports (spec:AST-064 FR7,
- *   FR10). Stored state keeps that source, the plugin's name and protocol
- *   version, the data the plugin derived for rendering (FR11), and the text
+ *   source it was read from, which is what it exports. Stored state keeps that
+ *   source, the plugin's name and protocol version, the data the plugin
+ *   derived for rendering, and the text
  *   formats the node sits inside, so a node inside emphasis, strong, or
  *   strikethrough stays inside it. Imports no React: the client surfaces
  *   register how an editor draws plugin nodes.
@@ -138,6 +138,7 @@ const importExtensionElement = (element: HTMLElement) =>
     ? {conversion: convertExtensionElement, priority: 4 as const}
     : null;
 
+/** An atomic plugin node that keeps its exact source (spec:AST-064 FR7). */
 export class RichTextExtensionNode extends DecoratorNode<unknown> {
   __facts: RichTextExtensionNodeFacts;
   /**

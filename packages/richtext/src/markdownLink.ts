@@ -14,8 +14,7 @@
  *   is written here in angle brackets, and one with a backslash or
  *   unbalanced parentheses with those escaped; both escape a
  *   reference-starting `&` as Lexical does, so every link reads back as
- *   the same link, whether it was imported or made in the editor
- *   (spec:AST-062 FR3).
+ *   the same link, whether it was imported or made in the editor.
  * @position Replaces Lexical's LINK in DEFAULT_TRANSFORMERS and in table
  *   cells (markdownTable.ts).
  */
@@ -63,6 +62,7 @@ export function markdownDestination(url: string): string {
   return url.replace(isBalanced(url) ? /\\/g : /[\\()]/g, '\\$&');
 }
 
+/** Writes each link so it reads back as the same link (spec:AST-062 FR3). */
 export const LINK_KEEPING_DESTINATIONS: TextMatchTransformer = {
   // Lexical's own import reads every CommonMark destination and title shape,
   // an angle-bracket destination included.
