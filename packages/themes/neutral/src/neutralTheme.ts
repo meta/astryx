@@ -479,6 +479,10 @@ export const neutralTheme = defineTheme({
       },
     },
 
+    'pagination-item': {
+      selected: {fontWeight: 'var(--font-weight-semibold)'},
+    },
+
     switch: {
       base: {
         '--color-background-gray': 'var(--color-border-emphasized)',
