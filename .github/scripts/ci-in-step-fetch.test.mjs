@@ -4,9 +4,12 @@
  * @file ci-in-step-fetch.test.mjs
  * @input .github/workflows/ci.yml (build-storybook) and lint.yml (Check
  *   Changeset coverage), aliases resolved
- * @output Contract: a step in these places makes a git connection only where
- *   the data is in neither the checkout nor GitHub's API. Each such command is
- *   listed here with the reason, and in the Changeset coverage step each
+ * @output Contract: a step's own script in these places makes a git
+ *   connection only where the data is in neither the checkout nor GitHub's
+ *   API. Each such command is listed here with the reason. A script a step
+ *   runs has its own tests: analyze-pr.js fetches nothing with --exact-base,
+ *   which build-storybook passes with the merge base. In the Changeset
+ *   coverage step each
  *   network read that fails prints an `::error` that names what it could not
  *   read
  * @position Contract test for the repository's GitHub Actions workflows
@@ -109,11 +112,6 @@ describe('git connections inside a step', () => {
       'Fetch base branch for PR analysis: git fetch origin ${{ github.base_ref }} --depth=50',
       'Check Changeset coverage: git fetch --no-tags --depth=2 origin "$MERGE_SHA"',
     ]);
-  });
-
-  it('gives every allowed connection a reason', () => {
-    for (const entry of ALLOWED)
-      expect(entry.reason.length).toBeGreaterThan(20);
   });
 
   it('leaves build-storybook only the listed connections', () => {

@@ -222,13 +222,14 @@ describe("build-storybook's merge base", () => {
       );
     });
 
-    it('diffs from that merge base, so the three-dot diff is exact', () => {
+    it('diffs from that merge base as the exact base, so it fetches nothing', () => {
       const run = runAnalyze({
         MERGE_BASE: 'd'.repeat(40),
         MERGE_BASE_SEARCH: 'success',
       });
       expect(run.status).toBe(0);
       expect(baseOf(run.args)).toBe('d'.repeat(40));
+      expect(run.args).toContain('--exact-base');
       expect(run.args).not.toContain('--force-full');
     });
 
@@ -243,6 +244,7 @@ describe("build-storybook's merge base", () => {
     it("keeps the base branch when no search ran (an interaction check's throwaway base)", () => {
       const run = runAnalyze({MERGE_BASE: '', MERGE_BASE_SEARCH: 'skipped'});
       expect(baseOf(run.args)).toBe('origin/main');
+      expect(run.args).not.toContain('--exact-base');
       expect(run.args).not.toContain('--force-full');
     });
   });
