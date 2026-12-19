@@ -205,7 +205,7 @@ export function createColumnDrag(host: ColumnDragHost): ColumnDrag {
   const measurePinned = (area: HTMLElement): PinnedColumns => {
     const start = contentStart(area);
     const view = area.ownerDocument.defaultView;
-    const cells = leafHeaderCells(table).flatMap(cell => {
+    const cells = leafHeaderCells(area.querySelector('table')).flatMap(cell => {
       const style = view?.getComputedStyle(cell);
       if (style?.position !== 'sticky') {
         return [];
