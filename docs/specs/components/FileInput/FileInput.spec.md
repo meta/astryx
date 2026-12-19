@@ -21,7 +21,7 @@ families: [family:input-fields]
 design_specs: []
 architecture: [architecture:component-theming-surface]
 contributing: []
-system_specs: []
+system_specs: [spec:AST-085/FR1, spec:AST-085/FR6, spec:AST-086/FR6]
 ---
 
 # FileInput component contract

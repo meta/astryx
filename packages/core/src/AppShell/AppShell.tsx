@@ -137,7 +137,7 @@ const ActivityWrapper = HasActivity
  * synchronously in the same commit as the mode flip, and re-runs the
  * cleanup of every effect inside it — which would otherwise clear
  * MobileNav's own scheduled `dialog.close()` before it fires, or cut off
- * its slide-out CSS transition before it plays (#5701). Waiting strictly
+ * its slide-out CSS transition before it plays. Waiting strictly
  * longer than MobileNav's own cap, rather than the same duration, means
  * this never turns into a race decided by browser timer-firing order.
  */
@@ -486,7 +486,7 @@ const styles = stylex.create({
   },
   // Sticky header for auto height mode. The header stays at its local
   // stacking level — Field-owned input surfaces contain their own local
-  // z-index layers (AST-027), so no escalated page-level value is needed
+  // z-index layers, so no escalated page-level value is needed
   // for the header to paint above scrolled content.
   headerSticky: {
     position: 'sticky',
@@ -669,7 +669,7 @@ export function AppShell({
   // Holds the mobile nav's `Activity` boundary visible for a beat after a
   // close, so MobileNav's own close effect gets a real chance to run its
   // slide-out transition and schedule its delayed `dialog.close()` before
-  // Activity hides the subtree (#5701). Only the CLOSE is deferred: opening
+  // Activity hides the subtree. Only the CLOSE is deferred: opening
   // reads `isMobileNavOpen` directly below, so a controlled open is visible in
   // the commit that carries it instead of one effect later.
   const [isMobileNavCloseHeld, setIsMobileNavCloseHeld] =
@@ -731,7 +731,7 @@ export function AppShell({
   // Main draws its focus ring only for focus a Tab press moved onto it, and
   // keeps it for as long as that focus stays, even once the content fits.
   // Programmatic focus (the skip link, a script's focus() on a route change)
-  // draws none (FR4), even after keyboard input, where :focus-visible alone
+  // draws none, even after keyboard input, where :focus-visible alone
   // would match. See the effect below for how a Tab move is told apart.
   const [isTabFocus, setIsTabFocus] = useState(false);
   // A window or tab switch blurs main without moving focus off it: main stays
@@ -758,9 +758,9 @@ export function AppShell({
 
   // With `fill`, main is the page's scroller. While its content overflows it
   // must be reachable from the keyboard even when nothing inside it is
-  // focusable (AST-025 FR12): it joins the tab order, and Tab entry moves on
-  // to its first link or button when it has one. Only `fill` observes main
-  // (PR1); LayoutContent keeps owning main's overflow and styles.
+  // focusable: it joins the tab order, and Tab entry moves on to its first link
+  // or button when it has one. Only `fill` observes main; LayoutContent keeps
+  // owning main's overflow and styles.
   const [isMainOverflowing, setIsMainOverflowing] = useState(false);
   const isMainScrollRegion = isFill && isMainOverflowing;
   // Main's node is owned through a ref, never React state. Under `fill` its
@@ -1009,10 +1009,9 @@ export function AppShell({
 
   // =========================================================================
   // While the inline side nav collapses or expands, the content area holds
-  // its own animated layout handle (`component:AppShell` FR17): the column
+  // its own animated layout handle: the column
   // beside the rail glides from its old place, and the content swaps its old
-  // wrap for its new one in place (`spec:AST-105` FR8), on the rail's clock
-  // (`component:SideNav` FR6).
+  // wrap for its new one in place, on the rail's clock.
   const railRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   // Main's node goes to the glide above and to the overflow observation
@@ -1062,7 +1061,7 @@ export function AppShell({
         }
         const motion = layoutMotionFor(main);
         // Only a glide moves the column; under Reduce Motion the two wraps
-        // cross-fade over a steady surface (`design:reduced-motion` DR2).
+        // cross-fade over a steady surface.
         let change: LayoutChange | null = null;
         if (motion.kind === 'glide') {
           change = reportLayoutChange(contentLayout, railRef);
@@ -1135,7 +1134,7 @@ export function AppShell({
         }
         // Under Reduce Motion nothing glides: the old wrap's copy paints the
         // surface it sat on, so that surface fades out with it where it was
-        // (`design:reduced-motion` DR2) instead of leaving a bare strip.
+        // instead of leaving a bare strip.
         if (!glides && isPainted) {
           pending.swap.copy.style.backgroundColor = color;
         }
@@ -1205,7 +1204,7 @@ export function AppShell({
   // a key from a pointer. A mark counts only once its event's dispatch has
   // finished uncancelled (`eventPhase === 0`): the browser's own focus move
   // follows that dispatch in the same task, while a focus() a page's handler
-  // calls during it is programmatic and draws no ring (FR4). The marks expire
+  // calls during it is programmatic and draws no ring. The marks expire
   // on a zero-delay timer, so a cancelled Tab, a Tab out of the document or a
   // window focus with nothing focused leaves nothing for a later focus().
   useEffect(() => {
@@ -1282,7 +1281,7 @@ export function AppShell({
   }, [isMainScrollRegion]);
 
   // Tab focus on main draws the ring until main loses focus; programmatic
-  // focus never does (FR4).
+  // focus never does.
   const drawsMainFocusRing = isTabFocus;
 
   const mainInner = (
@@ -1390,8 +1389,8 @@ export function AppShell({
             themeProps('app-shell', {variant}),
             stylex.props(
               styles.root,
-              // A layout root (FR18): nothing an ancestor Layout, Card or
-              // Section publishes reaches the shell (component:Layout FR8).
+              // A layout root: nothing an ancestor Layout, Card or
+              // Section publishes reaches the shell.
               layoutReset,
               variant === 'wash'
                 ? styles.variantWash
@@ -1407,7 +1406,7 @@ export function AppShell({
             style,
           )}>
           {/* The Layout area, slot and divider defaults an ancestor Layout
-            provides stop at the root too, for every child (FR18). */}
+            provides stop at the root too, for every child. */}
           <LayoutAreaContext value={null}>
             <LayoutSlotsContext value={DEFAULT_LAYOUT_SLOTS}>
               <LayoutDividerContext value={null}>

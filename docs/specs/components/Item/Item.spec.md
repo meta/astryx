@@ -30,7 +30,7 @@ architecture:
     architecture:internationalization,
   ]
 contributing: [contributing:api-conventions]
-system_specs: [spec:AST-017/FR3, spec:AST-057]
+system_specs: [spec:AST-017/FR3, spec:AST-057, spec:AST-085/FR2]
 ---
 
 # Item component contract

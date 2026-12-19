@@ -53,7 +53,7 @@ const ATTACHED_OVERLAP = `var(--_field-status-overlap, ${spacingVars['--spacing-
 const styles = stylex.create({
   base: {
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -68,7 +68,7 @@ const styles = stylex.create({
     // URL). Let such an unbroken token wrap inside the field instead of
     // painting past its edges (WCAG 2.2 SC 1.4.10 Reflow).
     overflowWrap: 'anywhere',
-    // Text inside keeps `anywhere` too (Text FR3).
+    // Text inside keeps `anywhere` too.
     '--_astryx-text-overflow-wrap': 'anywhere',
   },
   attached: {
@@ -150,8 +150,8 @@ export interface FieldStatusProps extends BaseProps<HTMLDivElement> {
 // call, a `FieldStatusVariant`-typed value included, resolves to the second,
 // which `ComponentProps<typeof FieldStatus>` reads.
 /**
- * @deprecated FieldStatus has no `tooltip` presentation
- * (`component:FieldStatus` FR7): it draws a plain message box with no tooltip.
+ * @deprecated FieldStatus has no `tooltip` presentation:
+ * it draws a plain message box with no tooltip.
  * Set `statusVariant="tooltip"` on the field control instead, which shows the
  * message from its on-field status icon. Removed in the next minor release.
  */
@@ -178,8 +178,7 @@ export function FieldStatus(props: FieldStatusProps): React.JSX.Element;
  * variant keeps its status affordance on the bordered input, so it renders no
  * icon here to avoid a duplicate. FieldStatus has no `tooltip` presentation:
  * a field control given `statusVariant="tooltip"` surfaces the status through
- * a tooltip on its on-field icon and renders no FieldStatus for it
- * (`component:FieldStatus` FR7).
+ * a tooltip on its on-field icon and renders no FieldStatus for it.
  *
  * Screen-reader announcements go through the persistent `useAnnounce` live
  * regions (assertive for errors, polite otherwise) rather than `role`/

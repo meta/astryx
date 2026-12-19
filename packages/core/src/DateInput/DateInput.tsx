@@ -183,7 +183,7 @@ export type DateInputSize = keyof typeof sizeStyles;
 /** @deprecated Use {@link DateInputPresentation} via the `presentation` prop. */
 export type DateInputNativePicker = 'touch' | 'always' | 'never';
 
-/** Which surface collects the date (`spec:AST-043` FR1; no `text-input` — TimeInput-only). */
+/** Which surface collects the date (no `text-input`: that one is TimeInput-only). */
 export type DateInputPresentation = PickerPresentation;
 
 export type DateInputFormat = Extract<
@@ -537,7 +537,7 @@ export interface DateInputProps extends Omit<
    * use the calendar popover on a mouse and the touch picker on a finger.
    *
    * @default 'touch'
-   * @deprecated Use `presentation` (`spec:AST-043` FR3):
+   * @deprecated Use `presentation`:
    * `'touch'` → `'adaptive-native'`, `'always'` → `'native'`,
    * `'never'` → `'adaptive-bottom-sheet'`. Still works exactly as released;
    * `presentation` wins when both are set.
@@ -545,20 +545,20 @@ export interface DateInputProps extends Omit<
   nativePicker?: DateInputNativePicker;
 
   /**
-   * Which surface collects the date (`spec:AST-043` FR1). Every value opens
+   * Which surface collects the date. Every value opens
    * a picker; the typed-field-only `'text-input'` belongs to `TimeInput`.
    *
    * - `'popover'`: Astryx's typed field + calendar popover on every pointer
    * - `'bottom-sheet'`: Astryx's bottom-sheet calendar on every pointer
    * - `'native'`: the browser/OS picker on every pointer, with no Astryx
-   *   fallback (FR2), except in a calendar other than `gregory` or
+   *   fallback, except in a calendar other than `gregory` or
    *   `iso8601`, where it is `'adaptive-bottom-sheet'` and warns in
    *   development
    * - `'adaptive-bottom-sheet'`: popover on a fine pointer, bottom sheet on
    *   a coarse pointer
    * - `'adaptive-native'` (default): popover on a fine pointer, browser/OS
    *   picker on a coarse pointer, keeping the released Astryx fallbacks
-   *   where a native control cannot express the value (FR2), and the bottom
+   *   where a native control cannot express the value, and the bottom
    *   sheet in a calendar other than `gregory` or `iso8601`
    *
    * @default 'adaptive-native'
@@ -680,13 +680,12 @@ function PointerDateField({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), inputRef);
   const isEffectivelyDisabled = isDisabled || isBusy;
 
-  // A disabled or busy field never renders native `disabled` (spec:AST-085
-  // FR1): the input and calendar button stay focusable via aria-disabled.
+  // A disabled or busy field never renders native `disabled`: the input
+  // and calendar button stay focusable via aria-disabled.
   // Typing is blocked with readOnly and value mutation guards; calendar
   // activation is blocked by the isEffectivelyDisabled guards. The
   // disabled-reason tooltip's listeners attach to the input container. Only
@@ -975,8 +974,7 @@ function PointerDateField({
           sizeStyles[size],
           inputRowSizeStyles[size],
           // Disabled paint belongs to the disabled state only; a busy field
-          // keeps its ordinary paint and shows the Spinner (spec:AST-085
-          // FR6, family:buttons FR4).
+          // keeps its ordinary paint and shows the Spinner.
           isDisabled && inputWrapperStyles.disabled,
           isEffectivelyDisabled && inputDisabledFocusStyles.inputFocusRing,
           fieldStatus && inputStatusBorderStyles[fieldStatus.type],
@@ -995,7 +993,7 @@ function PointerDateField({
         type="button"
         onClick={handleToggle}
         aria-disabled={isEffectivelyDisabled || undefined}
-        // A tab stop while disabled too, so it carries the reason (FR5).
+        // A tab stop while disabled too, so it carries the reason.
         aria-describedby={
           (showsDisabledMessage && disabledMessageTooltip.describedBy) ||
           undefined

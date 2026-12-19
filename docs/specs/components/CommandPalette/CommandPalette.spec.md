@@ -34,7 +34,13 @@ architecture:
   ]
 contributing: []
 system_specs:
-  [spec:AST-056, spec:AST-092/FR4, spec:AST-092/FR5, spec:AST-092/FR9]
+  [
+    spec:AST-056,
+    spec:AST-092/FR4,
+    spec:AST-092/FR5,
+    spec:AST-092/FR9,
+    spec:AST-086/FR8,
+  ]
 ---
 
 # CommandPalette component contract

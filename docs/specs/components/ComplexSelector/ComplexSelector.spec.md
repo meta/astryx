@@ -30,7 +30,15 @@ architecture:
     architecture:layer-runtime,
   ]
 contributing: []
-system_specs: [spec:AST-055, spec:AST-079/DEC-1, spec:AST-085, spec:AST-102]
+system_specs:
+  [
+    spec:AST-055,
+    spec:AST-079/DEC-1,
+    spec:AST-085,
+    spec:AST-102,
+    spec:AST-059/FR2,
+    spec:AST-086/FR8,
+  ]
 ---
 
 # ComplexSelector component contract

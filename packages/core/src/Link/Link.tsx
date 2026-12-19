@@ -93,8 +93,7 @@ const styles = stylex.create({
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   // A truncating root may shrink below its label's length inside a flex row,
-  // so its Text overflows and draws an ellipsis (`component:Link` FR6,
-  // `component:Text` FR4).
+  // so its Text overflows and draws an ellipsis.
   truncating: {
     minWidth: 0,
   },
@@ -401,13 +400,13 @@ export function Link({
   const renderAsButton =
     role === 'button' || (role === 'inert' && href == null);
   const isExternalWithIcon = isExternalLink && !renderAsButton;
-  // Link reads the enclosing Text's clamp, never its own children (AV1). A
+  // Link reads the enclosing Text's clamp, never its own children. A
   // Link with its own display or clamp keeps its own box.
   const isInClampedText =
     use(TextClampContext) && display === 'inline' && maxLines === 0;
 
   // The reflected theme attributes win over a caller's same-named `data-*`, so
-  // theme targeting always sees the real value (public-component-api INV5).
+  // theme targeting always sees the real value.
   const reflectedAttributes = themeDataAttributes({color});
   // For a color the root paints, the label inherits it, so the label, the
   // underline, and the icon keep one color at rest and on hover, whatever a

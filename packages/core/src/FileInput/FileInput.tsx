@@ -187,7 +187,7 @@ const styles = stylex.create({
     cursor: 'default',
     opacity: 0.5,
     // Keeps the :focus-within border: a focused disabled trigger still shows
-    // focus (spec:AST-085 FR6).
+    // focus.
     borderColor: {
       default: colorVars['--color-border-control'],
       ':focus-within': colorVars['--color-accent'],
@@ -241,7 +241,7 @@ const styles = stylex.create({
     cursor: 'default',
     opacity: 0.5,
     // Keeps the :focus-within border: a focused disabled trigger still shows
-    // focus (spec:AST-085 FR6).
+    // focus.
     borderColor: {
       default: colorVars['--color-border-control'],
       ':focus-within': colorVars['--color-accent'],
@@ -527,9 +527,9 @@ export function FileInput({
   }
   // A pick is one user action, already announced as "file selected"; a busy
   // period it starts (changeAction, or a caller setting isLoading from
-  // onChange) adds no second message (spec:AST-086 FR6). The mark lasts until
+  // onChange) adds no second message. The mark lasts until
   // the field is idle again. Other busy starts announce; the Spinner stays
-  // decorative (FR8).
+  // decorative.
   const [isPickAnnounced, setIsPickAnnounced] = useState(false);
   if (isPickAnnounced && !isBusy) {
     setIsPickAnnounced(false);
@@ -581,7 +581,7 @@ export function FileInput({
   // indicator (where isOptional takes precedence) and the pattern Slider uses
   // for its thumbs.
   // A surrounding FormLayout's defaultOptionality="required" makes an unmarked
-  // field required too (FormLayout FR5).
+  // field required too.
   const conveysRequired = useResolvedRequired({isRequired, isOptional});
 
   const ariaDescribedBy =
@@ -597,7 +597,7 @@ export function FileInput({
       .filter(Boolean)
       .join(' ') || undefined;
 
-  // The native input keeps taking the caller's base props (the shared FR10
+  // The native input keeps taking the caller's base props (the shared field
   // contract), but it is `aria-hidden` and never focused, so a caller's
   // `aria-*` props are also set on the trigger, the field's focusable control,
   // where assistive tech reads them. The ones the trigger composes itself are
@@ -846,7 +846,7 @@ export function FileInput({
   // is the only place the message lives, and the trigger's aria-describedby
   // points at that button's tooltip. Every content branch that can show a
   // status keeps it, so the message stays reachable in dropzone mode and while
-  // busy (family:input-fields FR8).
+  // busy.
   const tooltipStatus = statusTooltipDescribedBy != null ? statusIcon : null;
 
   const renderDropzoneContent = () => {
@@ -992,7 +992,7 @@ export function FileInput({
           <button
             ref={triggerRef}
             type="button"
-            // A disabled trigger keeps its Tab stop (spec:AST-085 FR1).
+            // A disabled trigger keeps its Tab stop.
             tabIndex={0}
             aria-disabled={isSelectionDisabled ? 'true' : undefined}
             onClick={handleClick}
@@ -1020,10 +1020,10 @@ export function FileInput({
           accept={accept}
           multiple={isMultiple}
           // Detached from its form while disabled, so selected files are not
-          // submitted and `required` does not block submission (FR3).
+          // submitted and `required` does not block submission.
           form={isDisabled ? '' : undefined}
           // A label or description click activates this input directly; cancel
-          // it so a disabled or busy input never opens the picker (FR2).
+          // it so a disabled or busy input never opens the picker.
           onClick={
             isSelectionDisabled ? event => event.preventDefault() : rest.onClick
           }

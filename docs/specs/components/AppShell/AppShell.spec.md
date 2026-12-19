@@ -24,7 +24,7 @@ design_specs: []
 architecture:
   [architecture:component-theming-surface, architecture:theme-application]
 contributing: []
-system_specs: [spec:AST-012, spec:AST-027]
+system_specs: [spec:AST-012, spec:AST-027, spec:AST-025/FR12]
 ---
 
 # AppShell component contract

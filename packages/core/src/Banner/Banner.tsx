@@ -295,7 +295,7 @@ const styles = stylex.create({
     // the flex item's min-content width and pushes the page into horizontal
     // scrolling at 320px, which is a WCAG 1.4.10 reflow failure.
     overflowWrap: 'anywhere',
-    // Text inside keeps `anywhere` too (Text FR3).
+    // Text inside keeps `anywhere` too.
     '--_astryx-text-overflow-wrap': 'anywhere',
   },
   description: {
@@ -306,7 +306,7 @@ const styles = stylex.create({
     lineHeight: typeScaleVars['--text-supporting-leading'],
     color: colorVars['--color-text-secondary'],
     overflowWrap: 'anywhere',
-    // Text inside keeps `anywhere` too (Text FR3).
+    // Text inside keeps `anywhere` too.
     '--_astryx-text-overflow-wrap': 'anywhere',
   },
   // Built-in status title, description, and icon inherit the header's on-muted
@@ -379,7 +379,7 @@ const statusStyles = stylex.create({
     backgroundColor: colorVars['--color-info-muted'],
     color: colorVars['--color-on-info-muted'],
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -392,7 +392,7 @@ const statusStyles = stylex.create({
     backgroundColor: colorVars['--color-warning-muted'],
     color: colorVars['--color-on-warning-muted'],
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -405,7 +405,7 @@ const statusStyles = stylex.create({
     backgroundColor: colorVars['--color-error-muted'],
     color: colorVars['--color-on-error-muted'],
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -418,7 +418,7 @@ const statusStyles = stylex.create({
     backgroundColor: colorVars['--color-success-muted'],
     color: colorVars['--color-on-success-muted'],
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {

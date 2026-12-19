@@ -66,6 +66,7 @@ system_specs:
     spec:AST-111,
     spec:AST-117,
     spec:AST-118,
+    spec:AST-086/FR8,
   ]
 ---
 
