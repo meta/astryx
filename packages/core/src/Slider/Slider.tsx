@@ -656,11 +656,11 @@ function getPercent(val: number, min: number, max: number): number {
 
 /**
  * Thumb travel is inset by half a thumb at each end — the geometry a native
- * `input[type=range]` uses — so the thumb stays inside the component box at
- * min and max instead of overhanging it by half its width. The fill
- * and the marks map through the same inset, and `travelFraction` inverts it,
- * so the thumb tracks the pointer that grabbed it. Both directions read
- * THUMB_SIZE, so a theme cannot resize the thumb through CSS alone.
+ * `input[type=range]` uses — so the thumb stays inside the component box at min
+ * and max instead of overhanging it by half its width. The fill and the marks
+ * map through the same inset, and `travelFraction` inverts it, so the thumb
+ * tracks the pointer that grabbed it. Both directions read THUMB_SIZE, so a
+ * theme cannot resize the thumb through CSS alone.
  */
 const THUMB_INSET = THUMB_SIZE / 2;
 

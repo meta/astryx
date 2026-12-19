@@ -662,9 +662,9 @@ export function TreeListItem({
       )}
       {href != null && isDisabled ? (
         // A disabled item's anchor has no destination, so neither the row's
-        // forwarded activation nor a screen reader's click can navigate.
-        // Like a disabled Link, it keeps the link role and
-        // skips the router link component.
+        // forwarded activation nor a screen reader's click can navigate. Like a
+        // disabled Link, it keeps the link role and skips the router link
+        // component.
         <DisabledAnchor
           ref={anchorRef}
           role="link"

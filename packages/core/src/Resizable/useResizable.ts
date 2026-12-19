@@ -336,9 +336,9 @@ function useMultiResizable(
     // eslint-disable-next-line @eslint-react/rules-of-hooks -- region count is stable (documented contract)
     useSingleResizable({
       ...regionConfig,
-      // One container and one axis for every region. Regions
-      // stay independently pixel-selected; sharing a basis introduces no ratio
-      // between them and no 100% total.
+      // One container and one axis for every region. Regions stay independently
+      // pixel-selected; sharing a basis introduces no ratio between them and no
+      // 100% total.
       containerRef,
       direction,
       autoSaveId: autoSaveId ? `${autoSaveId}:${key}` : undefined,

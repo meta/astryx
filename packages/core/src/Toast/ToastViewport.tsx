@@ -601,9 +601,8 @@ export function ToastViewport({
   const addToast = useCallback(
     (entry: ToastEntry) => {
       const {uniqueID} = entry.options;
-      // A toast holds its uniqueID until it unmounts, leaving included:
-      // an overwrite replaces it in place, and an ignored
-      // namesake is dropped.
+      // A toast holds its uniqueID until it unmounts, leaving included: an
+      // overwrite replaces it in place, and an ignored namesake is dropped.
       const {namesake: overwritten, isDropped} = findToastNamesake(
         toastsRef.current,
         entry,

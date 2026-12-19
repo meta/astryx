@@ -573,10 +573,10 @@ function TimeField({
     }
   }, [announce, inputGroup, status?.message, status?.type]);
 
-  // A disabled field never renders native `disabled`: the
-  // input stays focusable via aria-disabled, and readOnly plus the value
-  // mutation guards block typing. The disabled-reason tooltip's listeners
-  // attach to the input container.
+  // A disabled field never renders native `disabled`: the input stays focusable
+  // via aria-disabled, and readOnly plus the value mutation guards block
+  // typing. The disabled-reason tooltip's listeners attach to the input
+  // container.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
   const disabledMessageTooltip = useTooltip({
     placement: 'above',

@@ -593,9 +593,10 @@ function ExpansionPanelCell({
 
 /**
  * Measures each expansion change for the glide, except in a table with
- * column lines (`dividers` "columns" or "grid"): they are painted at the
- * cells' static places too, and only row dividers have a moving stand-in, so
- * such a table changes at once, panel, rows and chevron, as without a handle.
+ * column lines (`dividers` "columns" or "grid"). Those lines are painted at
+ * the cells' static places too, and only row dividers have a moving stand-in.
+ * So such a table changes at once (panel, rows and chevron), as without a
+ * handle.
  */
 function ExpansionSnapshot({
   value,

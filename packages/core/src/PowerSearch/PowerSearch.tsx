@@ -175,8 +175,8 @@ const popoverLayerStyles = stylex.create({
   layer: {
     width: 'anchor-size(width)',
     // Floor for comfortable editing, clamped by the layer runtime's viewport
-    // cap rather than by the room beside the anchor; the
-    // runtime flips or slides the editor into view when it does not fit there.
+    // cap rather than by the room beside the anchor; the runtime flips or
+    // slides the editor into view when it does not fit there.
     minWidth: stylex.firstThatWorks(
       `min(400px, ${layerViewportInset.maxInlineSize})`,
       `min(400px, ${layerViewportInset.maxInlineSizeFallback})`,

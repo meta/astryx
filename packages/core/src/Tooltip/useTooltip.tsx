@@ -451,10 +451,11 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   const maxWidthValue = resolveMaxWidth(maxWidth);
 
   // A tooltip stays open while its trigger is hovered, so it must never settle
-  // over the trigger: content taller than the room above and below opens beside
-  // it, or on the roomier side sized to that room, and scrolls what does not
-  // fit inside the surface, which stays hoverable. The layer mounts at its
-  // first show and then stays. A page of closed tooltips mounts no layers.
+  // over the trigger. Content taller than the room above and below opens
+  // beside the trigger, or on the roomier side sized to that room. What does
+  // not fit scrolls inside the surface, which stays hoverable. The layer mounts
+  // at its first show and then stays. A page of closed tooltips mounts no
+  // layers.
   const layer = useLayerInternal({
     mode: 'context',
     onShow,

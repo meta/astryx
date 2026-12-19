@@ -276,16 +276,16 @@ const handleStyles = stylex.create({
       ':focus-visible': colorVars['--color-accent'],
     },
     /*
-     * Pointer capability gates the REVEAL, not the control. The
-     * handle stays rendered and focusable wherever any input can drive it, so
-     * a coarse-primary device with a keyboard keeps its tab stop, its
-     * accessible name, and arrow-key resize.
+     * Pointer capability gates the REVEAL, not the control. The handle stays
+     * rendered and focusable wherever any input can drive it, so a
+     * coarse-primary device with a keyboard keeps its tab stop, its accessible
+     * name, and arrow-key resize.
      *
      * What coarse pointers lose is pointer interaction: dragging a hairline
-     * boundary by finger is a non-goal, and an invisible 8px strip
-     * that swallows touches on the header is worse than no target at all.
-     * `pointer-events: none` removes it from touch without removing it from
-     * the accessibility tree the way `display: none` did. The hover reveal is
+     * boundary by finger is a non-goal, and an invisible 8px strip that
+     * swallows touches on the header is worse than no target at all.
+     * `pointer-events: none` removes it from touch without removing it from the
+     * accessibility tree the way `display: none` did. The hover reveal is
      * already gated separately on the header row, so at rest there is nothing
      * drawn here to explain.
      */
@@ -1011,8 +1011,8 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
    * This runs entirely outside React: the listener writes `--resize-hint-gate`
    * straight onto the scroll wrapper, where it inherits down to the header row
    * and the handles, and clears it on settle. No state, no rerender, no
-   * observer — PR1's one permitted listener, plus the `scrollend` signal that
-   * tells it when to stop.
+   * observer: the one listener the module allows, plus the `scrollend` signal
+   * that tells it when to stop.
    *
    * `scrollend` is the correct settle signal but is not everywhere yet, so a
    * single shared timeout stands in where it is missing. Only one of the two

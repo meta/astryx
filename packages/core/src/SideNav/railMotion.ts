@@ -9,8 +9,8 @@
  * @output Exports `SideNavShellContext` (what AppShell lends its SideNav),
  *   `createRailLayout`, `snapshotRail` and `playRail`: the rail's collapse
  *   motion
- * @position Internal to SideNav; AppShell's
- *   content area moves through the context
+ * @position Internal to SideNav; AppShell's content area moves through the
+ *   context
  *
  * Collapsing or expanding the rail plays one motion on one clock: the theme's
  * move curve, which the animated-layout module plays. The rail is an edge

@@ -707,16 +707,17 @@ export function SideNav({
 
   // Focus on something the collapsed rail does not render would fall to the
   // page when the rail collapses. On a row the rail keeps (its link replaced,
-  // its expand toggle or row actions gone), focus stays on that row's control;
-  // from a row the rail drops (no icon, or nested), it moves to the rail's
-  // collapse toggle, or, with none, to the nearest row the rail keeps. Rows and
-  // the toggle register through their callback refs. Rows are matched across
-  // the commit by their place among the rows the rail keeps, not by element,
-  // since a row's control can be replaced by its collapsed form. Focus on a
-  // header or footer control that the collapse replaces goes to the new control
-  // with the same accessible name. From one the collapse removes or replaces
-  // under another name, or the resize handle, focus goes to the toggle, or,
-  // with none, to the first kept row. Focus moves only if the collapse lost it.
+  // its expand toggle or row actions gone), focus stays on that row's control.
+  // From a row the rail drops (no icon, or nested), focus moves to the rail's
+  // collapse toggle. With no toggle, it moves to the nearest row the rail
+  // keeps. Rows and the toggle register through their callback refs. Rows are
+  // matched across the commit by their place among the rows the rail keeps,
+  // not by element, since a row's control can be replaced by its collapsed
+  // form. Focus on a header or footer control that the collapse replaces goes
+  // to the new control with the same accessible name. Focus on a control the
+  // collapse removes, or replaces under another name, or on the resize handle,
+  // goes to the toggle. With no toggle, it goes to the first kept row. Focus
+  // moves only if the collapse lost it.
   const rowsRef = useRef(new Map<HTMLElement, boolean>());
   const togglesRef = useRef(new Set<HTMLElement>());
   const focusTargets = useMemo<SideNavFocusTargets>(

@@ -777,9 +777,9 @@ export function useComboboxInternal<
   );
 
   // ---------------------------------------------------------------------------
-  // A field the caller renders. Focus never leaves it: the
-  // active option is named through aria-activedescendant, and the field keeps
-  // every key the list does not need.
+  // A field the caller renders. Focus never leaves it: the active option is
+  // named through aria-activedescendant, and the field keeps every key the list
+  // does not need.
   // ---------------------------------------------------------------------------
 
   // The listbox renders only while it has options; an open list with none

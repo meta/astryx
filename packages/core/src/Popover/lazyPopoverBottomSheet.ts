@@ -15,8 +15,8 @@
  * popovers stay anchored, as DropdownMenu's sheet does
  * (DropdownMenu/lazyMenuBottomSheet.ts). It renders nothing until the module
  * loads, and nothing on the server or in the render that hydrates server HTML;
- * the closed sheet has no visible markup. A failed import
- * keeps the page and closes an open sheet; the next open imports it again.
+ * the closed sheet has no visible markup. A failed import keeps the page and
+ * closes an open sheet; the next open imports it again.
  */
 
 import {createElement, type ComponentProps, type ReactElement} from 'react';

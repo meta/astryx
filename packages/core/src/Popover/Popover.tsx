@@ -454,9 +454,9 @@ const styles = stylex.create({
     overflow: 'auto',
     overscrollBehavior: 'contain',
   },
-  // An explicit width renders at its size up to the viewport cap, never
-  // shrunk to the room beside the trigger. Keywords cannot
-  // sit inside min(); the surface cap above bounds them.
+  // An explicit width renders at its size up to the viewport cap, never shrunk
+  // to the room beside the trigger. Keywords cannot sit inside min(); the
+  // surface cap above bounds them.
   customWidth: (width: string) => ({
     width,
   }),
@@ -641,16 +641,17 @@ export function Popover({
   const isSheetOpen = isControlled
     ? isOpen === true && controlledSurface === 'bottom-sheet'
     : isSheetOpenState;
-  // One presentation at a time: the sheet is mounted, in place of the anchored
-  // layer, while it is the surface an opening would choose (a compact touch
-  // screen, or `'bottom-sheet'`) and the anchored popover is not the open one,
-  // while it is open, and through its exit after it was. Closed, it holds the
-  // content as the anchored layer does, so state kept in the content (a ticked
-  // box, typed text) survives a reopen. After a sheet closes on a screen that
-  // has stopped being compact, it stays through its exit, so the exit plays out
-  // and its dialog hands focus back to the trigger, and gives way to the
-  // anchored layer once its dialog has closed. The sheet's presentation hold:
-  // from the render that opens it until its dialog has closed.
+  // One presentation at a time. The sheet is mounted in place of the anchored
+  // layer while it is the surface an opening would choose (a compact touch
+  // screen, or `'bottom-sheet'`) and the anchored popover is not the open one.
+  // It also stays mounted while it is open, and through its exit after it was.
+  // Closed, it holds the content as the anchored layer does. So state kept in
+  // the content (a ticked box, typed text) survives a reopen. A sheet that
+  // closes on a screen that is no longer compact stays through its exit. The
+  // exit then plays out and its dialog hands focus back to the trigger. It
+  // gives way to the anchored layer once its dialog has closed. The sheet's
+  // presentation hold lasts from the render that opens it until its dialog has
+  // closed.
   const sheetHold = usePresentationHold({
     isOpen: isSheetOpen,
     presentation: true,

@@ -492,8 +492,8 @@ export function TopNavMenu({
   const setMenuRef = useMergedRefs<HTMLDivElement>(menuRef, listRef);
 
   // A press that slides across the items acts on the item it lifts on, the
-  // highlight following the pointer, as every menu does;
-  // a mouse released outside closes it.
+  // highlight following the pointer, as every menu does; a mouse released
+  // outside closes it.
   const menuPress = useMenuPress({
     menuRef: listRef,
     itemSelector: '[role="menuitem"]',

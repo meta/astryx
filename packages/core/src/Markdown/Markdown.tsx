@@ -1585,9 +1585,9 @@ function renderBlock(
       // with the same identifier.
       const language = listedLanguage(codeLanguages, fenceWord) ?? fenceWord;
       // A semantic-fence proposal claims its fence before the host's code
-      // renderer. The host renderer, or the default Code
-      // block without one, draws every unclaimed fence and is the fallback
-      // when the claiming renderer is absent, declines, throws, or suspends.
+      // renderer. The host renderer, or the default Code block without one,
+      // draws every unclaimed fence and is the fallback when the claiming
+      // renderer is absent, declines, throws, or suspends.
       const CodeBlockComp = components?.code;
       const fallback = CodeBlockComp ? (
         <CodeBlockComp

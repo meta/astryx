@@ -61,10 +61,9 @@ interface UseSelectorPresentationOptions {
    */
   triggerModality: Pick<InteractionModalityTracking, 'readModality'>;
   /**
-   * Return focus to the trigger on every close, even when a press already
-   * moved focus to another element. A caller-rendered trigger needs this;
-   * the built-in trigger leaves focus where the press put
-   * it.
+   * Return focus to the trigger on every close, even when a press already moved
+   * focus to another element. A caller-rendered trigger needs this; the
+   * built-in trigger leaves focus where the press put it.
    */
   isFocusReturnAlways?: boolean;
 }
