@@ -464,6 +464,71 @@ describe('ci.yml checkout steps', () => {
     }
   });
 
+  it('without /proc, clear the workspace itself and keep its own shell running', async ({
+    skip,
+  }) => {
+    // A macOS runner has no /proc, so the script takes its pgrep and lsof
+    // branch. There, pgrep also finds the script's own shell in the workspace.
+    for (const tool of ['pgrep', 'lsof'])
+      if (spawnSync('bash', ['-c', `command -v ${tool}`]).status !== 0)
+        skip(`this machine has no ${tool}`);
+    const {script, runs} = clearScript();
+    const noProc = script.replace('[ -r /proc/self/cwd ]', 'false');
+    expect(noProc).not.toBe(script);
+    const run = runs.find(each => each.includes(' - . '));
+    expect(run).toBeDefined();
+    const workspace = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'clear-self-')),
+    );
+    fs.writeFileSync(path.join(workspace, 'left-behind'), '');
+    let bashCopy;
+    if (process.platform !== 'linux') {
+      bashCopy = path.join(os.tmpdir(), `git-${process.pid}`, 'git');
+      fs.mkdirSync(path.dirname(bashCopy), {recursive: true});
+      fs.copyFileSync(
+        fs.realpathSync(
+          spawnSync('bash', ['-c', 'command -v bash'], {
+            encoding: 'utf8',
+          }).stdout.trim(),
+        ),
+        bashCopy,
+      );
+      fs.chmodSync(bashCopy, 0o755);
+    }
+    const inside = spawnGitStandIn(workspace, 'git', bashCopy);
+    const done = child => child.exitCode !== null || child.signalCode !== null;
+    const exited = child =>
+      done(child)
+        ? Promise.resolve(true)
+        : Promise.race([
+            new Promise(resolve => child.once('exit', () => resolve(true))),
+            new Promise(resolve =>
+              setTimeout(() => resolve(done(child)), 5000),
+            ),
+          ]);
+    try {
+      await waitForStandIn(inside);
+      expect(done(inside), 'stand-in alive first').toBe(false);
+      const result = spawnSync('bash', ['-ec', run.replace(' || true', '')], {
+        cwd: workspace,
+        env: {
+          ...process.env,
+          GITHUB_WORKSPACE: workspace,
+          CLEAR_FIRST_TRY: noProc,
+        },
+        encoding: 'utf8',
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(await exited(inside), result.stderr).toBe(true);
+      expect(fs.readdirSync(workspace)).toEqual([]);
+    } finally {
+      inside.kill();
+      fs.rmSync(workspace, {recursive: true, force: true});
+      if (bashCopy)
+        fs.rmSync(path.dirname(bashCopy), {recursive: true, force: true});
+    }
+  });
+
   it('stop a left-behind git from /proc, with no pgrep on the path', async ({
     skip,
   }) => {

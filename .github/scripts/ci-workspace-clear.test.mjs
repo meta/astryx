@@ -71,9 +71,9 @@ const escape = (/** @type {string} */ text) =>
 
 /** Whether `text` names `placed` as a path segment. */
 const names = (/** @type {string} */ text, /** @type {string} */ placed) =>
-  new RegExp(`(^|[\\s'"=:(,/{])(\\./)?${escape(placed)}(?=$|[/\\s'"),}])`).test(
-    text,
-  );
+  new RegExp(
+    `(^|[\\s'"=:(,/{;|&<>\\[\\]])(\\./)?${escape(placed)}(?=$|[/\\s'"),};|&<>\\[\\]])`,
+  ).test(text);
 
 /**
  * The violations of one workflow: each later reference to a path that a
@@ -179,6 +179,22 @@ describe('the workspace clear before a second checkout try', () => {
     ).toEqual([
       'fixture.yml fixture step 3: Download downloads into the workspace root before the clear',
     ]);
+  });
+
+  it('fails a step that names the folder next to a shell operator', () => {
+    for (const run of [
+      'cd .test-scope; ls',
+      'ls .test-scope|wc -l',
+      'test -d .test-scope&&echo y',
+      'cat <.test-scope/f',
+      '[[ -d .test-scope ]]',
+    ])
+      expect(
+        violations('fixture.yml', fixture([scope], [{name: 'Read', run}])),
+        run,
+      ).toEqual([
+        'fixture.yml fixture step 3: step 5 (Read) reads .test-scope in run, which the clear removed',
+      ]);
   });
 
   it('allows a folder placed again after the clear', () => {
