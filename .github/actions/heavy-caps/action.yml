@@ -14,8 +14,9 @@
 # - An engineering owner (.github/ENGOWNERS, read from the base commit), a
 #   re-run someone starts (merge-guard's pre-merge restart) and a bot are
 #   exempt; a lookup that fails runs the suite. So is a head an engineering
-#   or design owner (.github/DESIGNOWNERS) approved: every owner review can
-#   run full CI. The review-pass run, which
+#   or design owner approved: every owner review can run full CI. A pull
+#   request from this repository reads the design owners from the repository
+#   variable, and a fork reads .github/DESIGNOWNERS on its base branch. The review-pass run, which
 #   ci-review-pass.yml starts with the workflow token, is held like a first
 #   run.
 # - So is a pull request labelled `release-critical` (spec:AST-030 DEC-30),

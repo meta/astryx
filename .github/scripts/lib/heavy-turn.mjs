@@ -549,6 +549,8 @@ export async function startHeavy({
     }))
   )
     return `${at}: review has not passed`;
+  // A draft runs no CI until it is marked ready, which runs every suite.
+  if (pull.draft) return `${at}: a draft runs no CI until it is marked ready`;
   const waiting = await pushPending({github, owner, repo, sha});
   if (waiting)
     return `${at}: a push is pending (${waiting.description || 'no reason given'}), so its heavy suites wait for the new head`;

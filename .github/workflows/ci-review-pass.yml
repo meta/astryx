@@ -93,23 +93,28 @@ jobs:
             const {pathToFileURL} = await import('node:url');
             const turn = await import(pathToFileURL(process.env.HEAVY_MODULE).href);
             const intoMain = pull => pull.base?.ref === 'main';
+            // A fork's run reads the checked-in rosters on the base branch, as
+            // heavy-ci and the per-author caps do in that run, so all three
+            // count the same owners.
+            const reviewers = async pull => {
+              const fork = turn.isForkPull(pull, context.repo.owner, context.repo.repo);
+              const roster = path => turn.baseRoster({github, ...context.repo, ref: pull.base.ref, path});
+              const engOwners = fork ? await roster('.github/ENGOWNERS') : process.env.ENG_OWNERS;
+              const designOwners = fork ? await roster('.github/DESIGNOWNERS') : process.env.DESIGN_OWNERS;
+              return {
+                engOwners: turn.ownerHandles(engOwners),
+                designOwners: turn.ownerHandles(designOwners),
+                reviewApp: process.env.REVIEW_APP,
+              };
+            };
             const start = async pull => {
               try {
-                // A fork's run reads the checked-in rosters on the base branch,
-                // as heavy-ci and the per-author caps do in that run, so all
-                // three count the same owners.
-                const fork = turn.isForkPull(pull, context.repo.owner, context.repo.repo);
-                const roster = path => turn.baseRoster({github, ...context.repo, ref: pull.base.ref, path});
-                const engOwners = fork ? await roster('.github/ENGOWNERS') : process.env.ENG_OWNERS;
-                const designOwners = fork ? await roster('.github/DESIGNOWNERS') : process.env.DESIGN_OWNERS;
                 core.info(
                   await turn.startHeavy({
                     github,
                     ...context.repo,
                     pull,
-                    engOwners: turn.ownerHandles(engOwners),
-                    designOwners: turn.ownerHandles(designOwners),
-                    reviewApp: process.env.REVIEW_APP,
+                    ...(await reviewers(pull)),
                   }),
                 );
               } catch (error) {
@@ -172,13 +177,27 @@ jobs:
               return;
             }
             // After a review or a comment the review gate settles a moment
-            // later (review-signal.yml): wait for it, up to five minutes.
+            // later (review-signal.yml): wait for it, up to five minutes. An
+            // owner's approval passes at once, whatever the spec gate says, so
+            // it does not wait.
             const afterReview =
               event === 'pull_request_review' ||
               event === 'issue_comment' ||
               context.payload.workflow_run?.name === 'Review signal';
             if (afterReview) {
-              for (let look = 0; look < 10; look += 1) {
+              let ownerApproved = false;
+              try {
+                await turn.heavyReviewPasses({
+                  github,
+                  ...context.repo,
+                  pull,
+                  ...(await reviewers(pull)),
+                  onOwnerApproval: () => (ownerApproved = true),
+                });
+              } catch (error) {
+                core.warning(`#${pull.number}: could not read its reviews (${error.message}); waiting for the review gate.`);
+              }
+              for (let look = 0; !ownerApproved && look < 10; look += 1) {
                 const status = await turn.reviewStatus({github, ...context.repo, sha: pull.head.sha});
                 if (status?.state === 'success') break;
                 await new Promise(resolve => setTimeout(resolve, 30_000));

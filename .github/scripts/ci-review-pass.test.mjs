@@ -1186,6 +1186,44 @@ describe('the workflow', () => {
     expect(calls.reRunWorkflow).toEqual([11]);
   });
 
+  it("does not wait for the gate after an owner's approval, which passes whatever the spec gate says", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    let looks = 0;
+    const {calls} = await pass(
+      'pull_request_review',
+      {pull_request: {number: 1}},
+      {
+        // A branch in this repository reads the owners from the variables.
+        pulls: [pull(1, 'h1', {head: {sha: 'h1', repo: {full_name: 'o/r'}}})],
+        runs: [ciRun(11, 'h1')],
+        jobs: {11: deferredJobs},
+        // The spec gate never passes at this head.
+        statuses: {
+          h1: () => {
+            looks += 1;
+            return pending;
+          },
+        },
+        reviews: {
+          1: [
+            {
+              user: {login: 'owner1', type: 'User'},
+              commit_id: 'h1',
+              state: 'APPROVED',
+              submitted_at: AFTER,
+            },
+          ],
+        },
+      },
+    );
+    vi.useRealTimers();
+    expect(calls.reRunWorkflow).toEqual([11]);
+    // The reads that see the owner's approval and start the run, and none of
+    // the ten looks of the five-minute wait on the gate.
+    expect(looks).toBeLessThanOrEqual(3);
+  });
+
   it('starts nothing for a pull request into a release branch', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
@@ -1402,5 +1440,36 @@ describe('the workflow', () => {
     );
     vi.useRealTimers();
     expect(calls.reRunWorkflow).toEqual([17]);
+  });
+});
+
+describe('a draft runs no CI until it is marked ready (spec:AST-030 FR20)', () => {
+  it("starts nothing for a draft at an owner's approval, even when its run deferred before it became a draft", async () => {
+    const draft = pull(1, 'h1', {draft: true});
+    const stub = stubGithub({
+      pulls: [draft],
+      runs: [ciRun(11, 'h1')],
+      jobs: {11: deferredJobs},
+      statuses: {h1: pending},
+      reviews: {
+        1: [
+          {
+            user: {login: 'owner1', type: 'User'},
+            commit_id: 'h1',
+            state: 'APPROVED',
+            submitted_at: AFTER,
+          },
+        ],
+      },
+    });
+    const said = await turn.startHeavy({
+      ...REVIEW,
+      ...stub,
+      owner: 'o',
+      repo: 'r',
+      pull: draft,
+    });
+    expect(stub.calls.reRunWorkflow).toEqual([]);
+    expect(said).toContain('a draft runs no CI until it is marked ready');
   });
 });
