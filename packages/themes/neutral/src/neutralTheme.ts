@@ -374,7 +374,17 @@ export const neutralTheme = defineTheme({
     item: {
       selected: {
         '--color-text-secondary': `light-dark(${neutral.light[30]}, ${neutral.dark[80]})`,
+        // The built-in choice rows already show selection with their marks.
+        ':where(:not(.astryx-checkbox-list-item, .astryx-radio-list-item))': {
+          fontWeight: 'var(--font-weight-semibold)',
+        },
       },
+    },
+    'command-palette-item': {
+      selected: {fontWeight: 'var(--font-weight-semibold)'},
+    },
+    'tree-list-item-label': {
+      selected: {fontWeight: 'var(--font-weight-semibold)'},
     },
     'tree-list-item': {
       selected: {

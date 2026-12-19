@@ -110,7 +110,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   and `component:FieldStatus`.
 - Loading-indicator presentation — owned by `component:Spinner`; tooltip
   behavior — owned by `useTooltip`.
-- New targets or reflected states for the row, descriptions, or caller content.
+- Targets or reflected states for descriptions or caller content.
 
 ## Public concepts
 
@@ -229,9 +229,7 @@ durable constraints and their verification target.
   "Options list": {
     "delegatesTo": {"owner": "component:List", "target": "list"}
   },
-  "Option row": {
-    "delegatesTo": {"owner": "component:List", "target": "list-item"}
-  },
+  "Option row": {"target": "checkbox-list-item"},
   "Checkbox": {
     "delegatesTo": {
       "owner": "component:CheckboxInput",
@@ -270,9 +268,9 @@ reaches it. Item, not Text, renders option labels and descriptions in separate
 untargeted spans, so neither delegates to Text nor inherits the row-root
 `list-item` target; future exposure remains unsettled. Rich label content and end
 content are caller-provided, and end content intentionally stays outside
-CheckboxList's public theming ownership. The `Option row` delegation reaches the
-row surface and, on a checked, enabled, editable row, its `selected` state
-(`component:CheckboxListItem` FR15).
+CheckboxList's public theming ownership. The `Option row` uses
+`checkbox-list-item` on the painted row in groups and standalone items
+(`component:CheckboxListItem` FR20).
 
 ## Family and system relationships
 
