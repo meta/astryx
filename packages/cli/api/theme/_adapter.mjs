@@ -1215,9 +1215,8 @@ async function writeThemeApp(
     )
       continue;
     delete kept[recorded];
-    // With another theme of this slug, a bare `theme add` would pick a local
-    // one (it shadows a package theme) or refuse as ambiguous, so name the
-    // package.
+    // A bare add of a slug that another theme shares picks the local theme,
+    // or refuses between packages. So the note names the package.
     const select =
       !isLocalThemeOwner(owner) &&
       available.some(theme => theme.slug === recorded)
