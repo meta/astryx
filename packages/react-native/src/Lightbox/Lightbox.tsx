@@ -34,7 +34,7 @@ import {useInspectable} from '../platform/inspect/InspectProvider';
 import {OverMaterialContext} from '../internal/overMaterial';
 import {isAndroid, isIOS} from '../platform/constants';
 import {ModalWindow} from '../internal/modalWindow';
-import {AnnounceWindow} from '../Layer/internal/announceRegion';
+import {AnnounceWindow} from '../Layer/internal/context';
 import {useNativeZoomPager} from '../platform/gestures/zoomPager';
 import {LightboxZoomPager} from './internal/LightboxZoomPager';
 

@@ -46,7 +46,7 @@ import {OverMaterialContext} from '../internal/overMaterial';
 import {KEYBOARD_PERSIST_TAPS} from '../internal/scroll/keyboardTaps';
 import {isIOS} from '../platform/constants';
 import {ModalWindow} from '../internal/modalWindow';
-import {AnnounceWindow} from '../Layer/internal/announceRegion';
+import {AnnounceWindow} from '../Layer/internal/context';
 
 /**
  * `mobileNav`'s config object (web Astryx's MobileNavConfig): `isOpen` controls the drawer (the shell keeps no state of

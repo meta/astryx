@@ -10,12 +10,12 @@
  * @position Accessibility runtime (rn-library.md section 3.2, A §4.3, §4.5, §4.6). The only library file
  *   allowed to call AccessibilityInfo. These helpers set what the view exposes; they say nothing about what
  *   VoiceOver or TalkBack read.
- *   An Android `assertive` announcement goes to the top window's live region (Layer/internal/announceRegion).
+ *   An Android `assertive` announcement goes to the top window's live region (Layer/internal/context).
  */
 import React from 'react';
 import {AccessibilityInfo, Platform} from 'react-native';
 import type {HostInstance, Insets} from 'react-native';
-import {writeAssertive} from '../Layer/internal/announceRegion';
+import {writeAssertive} from '../Layer/internal/context';
 
 /**
  * The part of the i18n strings `composeLabel` needs. Structural, so B02's `Strings` (src/i18n) passes as is

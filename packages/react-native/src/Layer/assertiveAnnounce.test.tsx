@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Tests of the assertive announcement path (src/Layer/internal/announceRegion.tsx through src/internal/a11y.ts). On
+ * Tests of the assertive announcement path (src/Layer/internal/context.ts through src/internal/a11y.ts). On
  * Android an `assertive` announcement changes the accessibility label of an assertive live region that the nearest
  * mounted LayerProvider owns; `polite` stays on React Native's queued announcement. They check what the code asks
  * React Native for (the region's props, the fake AccessibilityInfo's calls), not what TalkBack reads.
@@ -10,18 +10,18 @@ import React from 'react';
 import {AccessibilityInfo, Platform, Text} from 'react-native';
 import {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
-import {fakeAccessibilityInfo} from '../../../test/fakeAccessibilityInfo';
-import {selectingPlatform} from '../../../test/platform';
+import {fakeAccessibilityInfo} from '../../test/fakeAccessibilityInfo';
+import {selectingPlatform} from '../../test/platform';
 import {
   renderWithTheme as renderThemed,
   themedElement,
-} from '../../../test/render';
-import {queryByTestID} from '../../../test/tree';
-import {useAnnounce} from '../../helpers/internal/announce';
-import {AppShell} from '../../AppShell/AppShell';
-import {LayerProvider} from '../LayerProvider';
-import {Lightbox} from '../../Lightbox/Lightbox';
-import {announce, useAnnounceOnChange} from '../../internal/a11y';
+} from '../../test/render';
+import {queryByTestID} from '../../test/tree';
+import {useAnnounce} from '../helpers/internal/announce';
+import {AppShell} from '../AppShell/AppShell';
+import {LayerProvider} from './LayerProvider';
+import {Lightbox} from '../Lightbox/Lightbox';
+import {announce, useAnnounceOnChange} from '../internal/a11y';
 
 const REGION = 'astryx-announce-assertive';
 

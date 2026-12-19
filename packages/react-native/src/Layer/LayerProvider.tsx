@@ -10,7 +10,7 @@
  *   reaches the view under it; while a modal surface is open (a picker's option list) the host is the
  *   accessibility modal (iOS `accessibilityViewIsModal`: VoiceOver ignores the app beside it); LayerContext, LayerFrameContext (safe bounds ending at the docked software keyboard) and TooltipHostContext for the subtree, and the gesture-owner
  *   registry (a nested provider passes its parent's through); on Android, the window's assertive announcement region
- *   (internal/announceRegion)
+ *   (internal/context)
  * @position Mounted once by the app inside AstryxProvider (and InsetsProvider); nearest provider wins (core passes a
  *   nested provider through). `toast` places the toast region; core
  *   `inset` (numbers or CSS lengths) is not in the generated contract yet.
@@ -55,6 +55,7 @@ import type {Rect} from '../Tooltip/internal/place';
 import {TooltipSurface} from '../Tooltip/internal/TooltipSurface';
 import {
   aboveKeyboard,
+  AnnounceWindow,
   LayerChromeContext,
   LayerContext,
   LayerFrameContext,
@@ -76,7 +77,6 @@ import {
 } from '../AppHeader/internal/screenBar';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {INSPECT_NO_HOST} from '../platform/inspect/registry';
-import {AnnounceWindow} from './internal/announceRegion';
 
 export type LayerProviderProps = LayerProviderCoreProps & RNBaseProps;
 export type {LayerApi};
