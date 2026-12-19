@@ -1560,6 +1560,42 @@ export const probeTheme = defineTheme({
         outlineColor: 'hsl(241.4 86% 25%)',
       },
     },
+    'code-diff': {
+      base: {
+        backgroundColor: 'hsl(216.4 81% 54%)',
+        color: 'hsl(66.4 92% 12%)',
+        borderColor: 'hsl(56.1 76% 25%)',
+        outlineColor: 'hsl(307.5 72% 25%)',
+      },
+      'viewMode:unified': {
+        backgroundColor: 'hsl(22.4 75% 48%)',
+        color: 'hsl(129.9 83% 12%)',
+        borderColor: 'hsl(256.6 82% 25%)',
+        outlineColor: 'hsl(303.8 86% 25%)',
+      },
+      'viewMode:split': {
+        backgroundColor: 'hsl(249.4 88% 45%)',
+        color: 'hsl(183.9 83% 12%)',
+        borderColor: 'hsl(167.8 86% 25%)',
+        outlineColor: 'hsl(180.1 73% 25%)',
+      },
+    },
+    'code-diff-header': {
+      base: {
+        backgroundColor: 'hsl(153.8 88% 59%)',
+        color: 'hsl(337.3 88% 12%)',
+        borderColor: 'hsl(348.5 93% 25%)',
+        outlineColor: 'hsl(194.6 77% 25%)',
+      },
+    },
+    'code-diff-path': {
+      base: {
+        backgroundColor: 'hsl(202.9 88% 49%)',
+        color: 'hsl(286.8 70% 12%)',
+        borderColor: 'hsl(40.6 94% 25%)',
+        outlineColor: 'hsl(165.1 79% 25%)',
+      },
+    },
     collapsible: {
       base: {
         backgroundColor: 'hsl(223.9 82% 62%)',
@@ -3166,6 +3202,14 @@ export const probeTheme = defineTheme({
         color: 'hsl(285.1 86% 12%)',
         borderColor: 'hsl(159.6 81% 25%)',
         outlineColor: 'hsl(83.7 77% 25%)',
+      },
+    },
+    'list-input': {
+      base: {
+        backgroundColor: 'hsl(225.6 75% 53%)',
+        color: 'hsl(97.9 78% 12%)',
+        borderColor: 'hsl(245.8 86% 25%)',
+        outlineColor: 'hsl(94.7 75% 25%)',
       },
     },
     'list-item': {

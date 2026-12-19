@@ -5,7 +5,7 @@
  * @input Core's source, bundled with the PR size report's esbuild options
  *   (.github/scripts/lib/component-size.js)
  * @output Pins that a List given no `animatedLayout` handle loads no layout
- *   engine: an import of List or CheckboxList carries no
+ *   engine: an import of List, CheckboxList or ListInput carries no
  *   `motion/animatedLayout`, and an app that creates a handle with
  *   `useAnimatedLayout` carries it. Also pins that the handle carries no List
  *   code: an app that gives one to a TreeList or a Collapsible loads no List
@@ -117,6 +117,7 @@ describe('a List given no animatedLayout handle', () => {
   it.each([
     ['List', 'packages/core/src/List/List.tsx'],
     ['CheckboxList', 'packages/core/src/CheckboxList/CheckboxList.tsx'],
+    ['ListInput', 'packages/core/src/ListInput/ListInput.tsx'],
   ])('an import of %s carries no layout engine', (name, entry) => {
     const {eager, onDemand} = importOf([[name, entry]], name);
     expect(eager[ENGINE] ?? 0).toBe(0);

@@ -441,7 +441,22 @@ since the cast delivers them in the order they were drawn. The proof's `judged`
 part stays on the cast's stamps, so a spec selects the judged part from its own
 cast; frames the display-rate keep left out fall inside it too. A spec that
 needs a frame's own time for another check reads it with `pageTimesOnControls`,
-the readings the proof dates from. Without the control ahead, a late frame near
+the readings the proof dates from. A control's position gives one time on
+each leg, and its clock takes the leg nearer the frame's stamp. A frame drawn
+before a stall and presented after it carries a stamp late by the whole stall,
+which can pass the time on the other leg. So where a frame shows both
+controls, `pageTimesOnControls` takes the leg that puts the other control
+where the frame shows it. The stamp still picks the 800 ms cycle, so this
+holds for a stamp less than 400 ms late; a stamp 400 ms late or more dates
+its frame whole cycles late: one cycle up to 1,199 ms, and one more for each
+further 800 ms. Such a stamp comes after a capture gap, on frames drawn before
+or during the gap and presented after it, within half a display interval of
+each other. So each frame of that burst takes the one cycle that puts it
+between the time before it and the first frame after the burst, and no time
+when more than one cycle does. When its stamp's own cycle is that one cycle,
+the frame keeps it. A burst with no dated frame before it or after it keeps
+its stamps' cycles. A frame stamped that late outside such a burst
+still reads whole cycles late. Without the control ahead, a late frame near
 the first control's turn keeps its lateness. A proof that judges every frame
 near a turn starts the control ahead too
 (`startBusyControl(page, {ahead: true})`). It passes that control's frames as
@@ -592,7 +607,10 @@ event `timeStamp`s (Chromium), but a handler that reads `performance.now()` or
 `Date.now()` sees one event per photograph, about 100 ms apart, so a
 clock-timed release flings slower when filmed than when played: a storyboard
 cannot show such a gesture; record it in real time instead, with
-`startScreencast` and `castStoryboard`. A photograph the engine fails
+`startScreencast` and `castStoryboard`. Before its first photograph, a
+storyboard waits for the page to present two frames: Chromium copies the
+photograph from the page's compositor surface, and right after a navigation
+the GPU process can still be without it. A photograph the engine fails
 throws the engine's error; a storyboard never takes it again.
 
 ## Page freeze
@@ -607,7 +625,8 @@ instead, and the proof acts at an instant of the scene's own time.
   (before `openStory`); then `installTimerGate` as usual. A page that never
   calls it keeps its own clock. Code that kept a bound `performance.now`
   before the install keeps the real clock.
-- `freezePage` and `thawPage` stop and start the scene in one page task.
+- `freezePage` stops the scene in one page task. `thawPage` starts it again in
+  one task of the page's next frame.
 - `freezePageOn(page, type)` freezes on the next `type` event, in that
   event's own task and before any page listener for it: the install adds one
   window capture listener for each pointer, touch, mouse, key, wheel and
@@ -648,8 +667,13 @@ the compositor agree as they did before the freeze.
 Not held yet: a run the page reverses, or a finished run it plays again,
 while frozen. A freeze holds the top document; a frame's content keeps running.
 A CSS animation a freeze held no longer follows `animation-play-state` after
-the thaw. A freeze in which no frame starts ends at the frame before it, so the page's
-clock and its runs come out of it up to a frame ahead.
+the thaw. `thawPage` thaws inside the page's next frame, so the held runs
+restart on a frame that runs and is drawn. A stall before that frame (a busy
+runner, or a browser process that does not draw) does not move the scene on.
+A thaw outside a frame, the page's own `__harnessFreeze.thaw()`, dates the runs
+on the last frame instead. A freeze in which no frame starts then ends at the
+frame before it, so the page's clock and its runs come out of it up to a frame
+ahead, and after a stall, ahead by the whole stall.
 
 The clock lives in script because no engine has a native freeze that holds
 animations. Chromium's `Emulation.setVirtualTimePolicy` stops
@@ -666,7 +690,8 @@ only at the first frame after the thaw, and a block before that frame holds the
 screen too. `holdInputUntil(page, {afterResumeMs})`, called before the thaw,
 holds the next lift instead (`pointerup` or `touchend`; `on` names others). The
 install's window capture listener runs first in the input's task and keeps the
-main thread busy until `afterResumeMs` after that first frame. Send the input
+main thread busy until `afterResumeMs` after that first frame: with
+`thawPage`, the thaw's own frame. Send the input
 once `resumed()` resolves. `landed()` then gives when the input arrived, when it
 was due, and when the page let it through. The event keeps its own `timeStamp`,
 earlier than its handling, as on a busy page. An input that arrives more than a
@@ -677,7 +702,17 @@ Choose `afterResumeMs` above the runner's time from `resumed()` to the input's
 arrival. Under load, that round trip is what makes a hold late. The page lets
 the input through at its time, or at its arrival if that came later within the
 frame. On a starved runner it can be later still, by as long as its main thread
-did not run: `landed()` gives that as `stalledMs`.
+did not run: `landed()` gives that as `stalledMs`. Chromium also delivers no
+touch while its GPU process stalls a running animation, so a stall that starts
+after the input is sent holds the input back until it ends. Such an input
+arrives late and fails by name.
+
+`holdInputUntil(page, {afterEventMs})` counts from the input's own `timeStamp`
+instead, the moment the event reports, which a busy page reads late but never
+moves. The page handles the input `afterEventMs` after that moment. An input
+that arrives later than that is already that late, so the page handles it on
+arrival, and `landed()` does not reject it. `landed()` gives `eventMs` beside
+`arrivedMs`, so a proof can tell an input the browser held back.
 
 `navigator.scheduling.isInputPending()` cannot gate a lift. In Playwright's
 Chromium 149 it reports a queued mouse press or key at once, but never a touch

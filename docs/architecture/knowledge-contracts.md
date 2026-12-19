@@ -245,6 +245,43 @@ Every record is either:
   remedy for unrelated scope discovered during review. An added or changed public
   API row that no current record decides is the exception: it goes to human
   review for an owner's decision instead (change coupling step 6).
+  Each review finding names its cause, read against the base: **introduced**,
+  when the pull request's own lines create the defect or make one on the base
+  worse; **pre-existing**, when the base already has it and the head leaves it
+  as the base had it; or **depends on an open decision**, when an open owner
+  ruling decides it. Only an introduced finding blocks. A pre-existing finding
+  becomes a follow-up with an owner, not the author's work, and a finding that
+  depends on an open decision waits for that decision instead of being posted
+  as a fix. When an open ruling decides the pull request, the review states
+  that one ruling first, names the owner group DEC-14 requires for what the
+  ruling decides, and routes it to one owner decision with a date; the fixes it
+  lists for either outcome are defects in the pull request's own lines. The
+  opening intent is the scope ceiling, and the first submitted implementation
+  is the baseline: a re-review reports what grew since that baseline, and
+  growth beyond the intent becomes a request to split it. After three review
+  generations at changed heads that each still find a blocking item, the review
+  adds no new findings and escalates the open items to the owner, each with its
+  landing-ready remedy (DEC-29).
+  On a failing contrast check, a theme's contrast test, Core's text-contrast
+  checks, the command line's media-surface check, or a `design:non-text-contrast`
+  review finding, the automated reviewer posts one image card for each rendered
+  use of the failing token or pair. A card shows the use at the head, and at
+  the base when the use exists there, in each colour mode the theme draws, with
+  the measured pair marked and its ratio and threshold. Each use carries its
+  finding's cause, and **another cue carries it** where, with the measured
+  treatment suppressed, another independent cue meets its own threshold
+  (`design:non-text-contrast` DR3).
+
+  INV15 gap: in the automated reviews of open pull requests, each review
+  generation checks again each place that states a claim the pull request
+  touches, whether or not that place changed, attaches no cause to a finding,
+  and lists fixes for both outcomes of an open owner ruling, so a pull request
+  that waits on a ruling collects new findings on unchanged text at each
+  generation.
+  INV15 gap: a failing contrast check reports a token, a pair and a ratio, with
+  no image of where the pair renders at the base or the head, so an author and
+  an owner judge a number instead of what a person sees.
+
 - **INV16 — Specs govern; generated review context only informs.** Committed current
   component, module, family, design, theme, architecture, and system records own
   intended product behavior. Reviewer-generated summaries, sections, checklists,
@@ -1502,11 +1539,39 @@ only and clears no gate. A React Native-only pull request (`spec:AST-030`
 FR33) defers nothing, so its React Native jobs run on every push that may run
 CI, whoever the author is; only its merge waits for the review gate.
 
+Amended by `spec:AST-030` DEC-34: every push runs the heavy suites whatever
+the review state, so no approval, the review app's included, starts them,
+except the owner route `spec:AST-030` FR20 states (an engineering or design
+owner's approval of a head lifts the per-author limits and starts a held run
+again in full, within FR20's limits); the review gate decides only whether the pull request may merge.
+
 A current record that any of these pull requests changes still takes an
 engineering owner's `/approve-spec` at the head (DEC-14). The pull request that
 removes a package's canary-only metadata takes it out of React Native lab,
 removes its folder from the review gate's list, and follows the normal owner
 rules.
+
+### DEC-29 — A review converges on the pull request's own change
+
+**Reference:** `architecture:knowledge-contracts/DEC-29`
+**Decider:** `<owner>`, `<date>`
+
+A pull request that waits on an owner ruling no one routes collects findings at
+each review generation, and its author builds workarounds for a decision that is
+not theirs. Tagging each finding's cause against the base keeps the author's job
+to what their change does; stating the one open ruling first, with its owner
+group, gets it decided; and the opening intent's scope, with an escalation after
+three generations at changed heads that keeps each open item's remedy, ends a
+loop that does not converge (INV15).
+
+Rejected: checking every place that states a touched claim at every
+generation, because each generation then re-audits the whole pull request and
+finds text the author never changed. Rejected: listing fixes for both outcomes
+of an open ruling, because the author then builds both and the ruling still
+waits. Rejected: blocking on a pre-existing defect, because it makes the author
+repair the base. Rejected: a contrast finding as a ratio alone, because the
+author and the owner then cannot see which use fails or whether the pull
+request made it worse.
 
 ## Verification
 
@@ -1519,6 +1584,8 @@ rules.
 | INV10                             | Record-content and review-disposition fixtures                                                                                                                                                                           | A spec assigns a PR verdict, or a reviewer treats a PR link as authority                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | INV13                             | Blinded spec-authorship fixture plus overlap-search receipt                                                                                                                                                              | An author creates parallel authority, searches only landed records or filenames, misses open work on the canonical owner, or treats an open PR as authority                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | INV14, INV15                      | Narrow-decision and mixed-intent review fixtures                                                                                                                                                                         | A current visual slice is forced to contract its whole module, a separable tagalong blocks a repair, or review reports a gap without a landing-ready remedy                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| INV15 causes, DEC-29              | Review-disposition fixtures: an introduced, a worsened, a pre-existing and a decision-dependent finding, a re-review with growth, and a fourth generation                                                                | A pre-existing or decision-dependent finding blocks, a worsened base defect is not introduced, an open ruling names no owner group, growth since the baseline is not reported, or a fourth non-converging generation at a changed head adds findings or drops an open item's remedy                                                                                                                                                                                                                                                                                                                                                 |
+| INV15 contrast cards              | A failing contrast check on a two-mode theme, a dark-only theme and a Core text pair, and a new use: one card per rendered use, the head and any base, each mode drawn, the pair marked                                  | A failing use with no card, a card missing the head, an existing use's base or a mode the theme draws, an unmarked pair, or a use with no cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | INV16, INV17                      | Spec-first review and missing-context fixtures                                                                                                                                                                           | Generated checklist completeness overrides authority, review invents product direction, restates supplied context, or fails to identify an unrelated tagalong or affected caller state                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | INV18                             | Spec-review mechanism analysis plus owner migration receipt                                                                                                                                                              | A new/amended product spec requires a private mechanism without proving it is public, silently invalidates an existing current record, or leaves touched architecture wording in the product contract                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | INV19                             | Spec-review ownership-collision receipt and human decision                                                                                                                                                               | Automated review approves a product contract, omits current/open owner overlap, misses a collision or architecture leak, or returns only a human hold without actionable written analysis                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -1597,3 +1664,14 @@ outside the scope that adds no API row.
 Current enforcement gap: `pnpm check:knowledge` warns on each build-status
 or sequencing phrase in a spec or architecture record (INV32) and does not
 fail (DEC-20). Review against rubric item R7 decides each line.
+
+## Open questions
+
+- **OQ2 — Does a new finding on unchanged code block a re-review?**
+  (`human-policy`) A re-review can find a defect in lines that were already
+  there at the last reviewed head, which an earlier generation missed. INV15
+  changes by one line with the answer:
+  - **a miss blocks only at P0 or P1:** the re-review tags it as a miss; a P0
+    or P1 miss blocks, and any other miss becomes a follow-up with an owner;
+  - **a miss blocks like any introduced finding:** the pull request's own lines
+    cause it, so it blocks whatever generation finds it.

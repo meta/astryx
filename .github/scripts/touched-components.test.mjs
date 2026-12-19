@@ -770,10 +770,13 @@ describe('pr-component-a11y-contracts routing', () => {
     // The same gate as the WebKit interaction proofs, which the test join
     // also reads, without the weekly full WebKit run.
     expect(contracts.if).toBe(
-      ci.jobs['pr-interaction-webkit'].if.replace(
-        "(github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always()",
-        "github.event_name != 'workflow_dispatch' && always()",
-      ),
+      // The caps hold only the proofs themselves.
+      ci.jobs['pr-interaction-webkit'].if
+        .replace("needs.heavy-ci.outputs.held != 'true' && ", '')
+        .replace(
+          "(github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always()",
+          "github.event_name != 'workflow_dispatch' && always()",
+        ),
     );
     expect(contracts['runs-on']).toBe('ubuntu-latest');
     expect(contracts['timeout-minutes']).toBeLessThanOrEqual(15);

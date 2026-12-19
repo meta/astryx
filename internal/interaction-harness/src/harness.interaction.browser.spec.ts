@@ -8275,6 +8275,52 @@ test.describe('page freeze', () => {
     ).toBeGreaterThan(1000 / 60);
   });
 
+  test('with afterEventMs a lift is handled that long after its own timeStamp', async ({
+    page,
+  }) => {
+    await installPageFreeze(page);
+    await freezeFixture(page);
+    await installTimerGate(page);
+    const driver = await touchDriver(page);
+    await freezePage(page);
+    const finger = await driver.press({x: 20, y: 60});
+    const hold = await holdInputUntil(page, {afterEventMs: 150});
+    await thawPage(page);
+    await hold.resumed();
+    await finger.lift();
+    const held = await hold.landed();
+    expect(held.intendedMs).toBeCloseTo(held.eventMs + 150, 6);
+    expect(held.arrivedMs).toBeLessThan(held.intendedMs);
+    expect(held.releasedMs).toBeGreaterThanOrEqual(held.intendedMs);
+  });
+
+  test('with afterEventMs a lift that arrives after its time goes through at once', async ({
+    page,
+  }) => {
+    await installPageFreeze(page);
+    await freezeFixture(page);
+    await installTimerGate(page);
+    const driver = await touchDriver(page);
+    test.skip(
+      !driver.scriptedTimestamps,
+      'WebKit takes no timestamp for a touch, so no lift carries a stamp older than its dispatch (README: engine limits)',
+    );
+    // A lift that the browser delivers 300 ms after its stamp, as after a
+    // stall, is already past its time: the page handles it on arrival, and
+    // the hold does not reject it. Chromium dates no touch before the touch
+    // that began it, so the finger goes down well before that stamp.
+    await freezePage(page);
+    const late = await holdInputUntil(page, {afterEventMs: 150});
+    await thawPage(page);
+    await late.resumed();
+    const finger = await driver.press({x: 20, y: 60});
+    await page.waitForTimeout(400);
+    await finger.lift({stampMs: Date.now() - 300});
+    const delivered = await late.landed();
+    expect(delivered.arrivedMs).toBeGreaterThan(delivered.intendedMs);
+    expect(delivered.releasedMs - delivered.arrivedMs).toBeLessThan(5);
+  });
+
   test('a lift that reaches the page before its first frame after the thaw fails by name', async ({
     page,
   }) => {
@@ -8328,11 +8374,16 @@ test.describe('page freeze', () => {
         },
         {passive: true},
       );
+      // How far the travel had run when the page handled the lift: the
+      // page's clock against the run's start. WebKit's `currentTime` stays
+      // at the last frame's time through a long task, so it reads 0 when no
+      // frame comes between the thaw frame and the lift.
       addEventListener(
         'pointerup',
         () => {
           const w = window as unknown as {liftAt?: number | null};
-          w.liftAt ??= Number(box.getAnimations()[0]?.currentTime ?? null);
+          const start = box.getAnimations()[0]?.startTime;
+          w.liftAt ??= start == null ? null : performance.now() - Number(start);
         },
         {passive: true},
       );
@@ -8901,6 +8952,59 @@ test.describe('page freeze', () => {
       startedAt,
     );
     expect(Math.abs(drift)).toBeLessThan(5);
+  });
+
+  test('a stall right before thawPage does not move the scene on: the run restarts where it stood, on the thaw frame', async ({
+    page,
+  }) => {
+    await installPageFreeze(page);
+    await freezeFixture(page);
+    await installTimerGate(page);
+    await page.locator('#box').evaluate(async el => {
+      const run = el.animate(
+        [{transform: 'translateX(0px)'}, {transform: 'translateX(400px)'}],
+        {duration: 60_000, easing: 'linear'},
+      );
+      (window as unknown as {run?: Animation}).run = run;
+      await run.ready;
+    });
+    await freezePage(page);
+    const held = await page.evaluate(() =>
+      Number((window as unknown as {run: Animation}).run.currentTime),
+    );
+    // A 200 ms task runs right before the thaw, and no frame runs in it. So
+    // the timeline's last frame is 200 ms old when the thaw comes.
+    await page.evaluate(() => {
+      const freeze = (
+        window as unknown as {__harnessFreeze: {realNow(): number}}
+      ).__harnessFreeze;
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        const end = freeze.realNow() + 200;
+        while (freeze.realNow() < end) {
+          // the page is busy
+        }
+      };
+      channel.port2.postMessage(null);
+    });
+    await thawPage(page);
+    // The run's time in the next frame, against where it stood.
+    const next = await page.evaluate(
+      () =>
+        new Promise<number>(resolve => {
+          const freeze = (
+            window as unknown as {
+              __harnessFreeze: {frame(callback: () => void): number};
+            }
+          ).__harnessFreeze;
+          freeze.frame(() =>
+            resolve(
+              Number((window as unknown as {run: Animation}).run.currentTime),
+            ),
+          );
+        }),
+    );
+    expect(next - held).toBeLessThan(2 * (1000 / 60));
   });
 
   test('a condition that throws rejects freezePageWhen with its error', async ({

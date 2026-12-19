@@ -14,19 +14,42 @@
  *
  * Without `formatTick`, a continuous tick shows `String(value)`, the shared
  * default value text, and a band tick shows its category. The default also
- * applies when `formatTick` returns `null` or `undefined`. Labels are
- * auto-thinned to the available width or height to avoid overlap.
+ * applies when `formatTick` returns `null` or `undefined`. Continuous labels
+ * are auto-thinned to the available width or height to avoid overlap.
+ * Category labels wrap, shorten, rotate and, last, thin to fit
+ * (`categoryLabelFit.ts`); the axis reports the room they need to Chart and
+ * the targets that show a shortened label in full.
  *
  * Ticks use CSS transitions for smooth sliding during streaming updates.
  */
 
-import {useCallback, useMemo} from 'react';
+import {useCallback, useContext, useId, useMemo} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {useLocale} from '@astryxdesign/core';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
 import {characterCount, truncateCharacters} from '@astryxdesign/core/utils';
 import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {cutTextDirection} from '@astryxdesign/core/internal/text-direction';
+import {
+  FLAT_BASELINE,
+  LABEL_FONT_SIZE,
+  LABEL_LINE_HEIGHT,
+  LABEL_OFFSET,
+  TOP_BASELINE,
+  planCategoryLabels,
+  resolveMaxLabelLines,
+  thinTicks,
+  type CategoryLabelInput,
+  type CategoryLabelPlan,
+  type PlannedLabel,
+} from './categoryLabelFit';
 import {useChart} from './ChartContext';
+import {
+  ChartLabelRoomContext,
+  sideBandCenters,
+  type LabelTarget,
+} from './labelRoom';
+import {CategoryLabelTargetsInSvg} from './categoryLabelTargets';
 import type {ChartValueFormat} from './types';
 import {isBandScale} from './utils';
 import {defaultValueText} from './valueText';
@@ -50,8 +73,20 @@ export interface ChartAxisProps {
    * the default tick text. `truncate` applies to the returned text.
    */
   formatTick?: ChartValueFormat;
-  /** Truncate labels to this many user-perceived characters (appends "\u2026"). */
+  /**
+   * Truncate labels to this many user-perceived characters (appends "\u2026").
+   * On a category axis the label can then shorten further to fit, and a hover
+   * or a tap shows the text before truncation in full.
+   */
   truncate?: number;
+  /**
+   * The most lines a category label wraps to before it ends in an ellipsis.
+   * Labels wrap only at word boundaries, and the room the chart gives the
+   * labels can lower the limit. A value that is not a positive whole number
+   * uses the default. Continuous axes keep one-line labels.
+   * @default 2
+   */
+  maxLabelLines?: number;
   /** Enable smooth transitions for streaming (default: true) */
   animated?: boolean;
   /**
@@ -89,26 +124,6 @@ const styles = stylex.create({
 const TICK_SIZE = 6;
 
 /**
- * Keeps at most `cap` ticks: every `step`-th tick from the first, plus the last
- * tick. The last tick is the end of the data (often the newest value), so it
- * must keep its label. It replaces the kept tick before it when that tick sits
- * closer than one step, so labels never come closer than the step allows.
- */
-function thinTicks<T>(ticks: T[], cap: number): T[] {
-  if (ticks.length <= cap) {
-    return ticks;
-  }
-  if (cap < 2) {
-    return ticks.slice(0, Math.max(0, cap));
-  }
-  const step = Math.ceil(ticks.length / cap);
-  const last = ticks.length - 1;
-  const kept = ticks.filter((_, i) => i % step === 0 && last - i >= step);
-  kept.push(ticks[last]);
-  return kept;
-}
-
-/**
  * Chart axis. Always draws tick labels; the axis edge line and tick marks
  * are independently toggleable. Pair with `<ChartGrid>` for grid lines.
  *
@@ -125,6 +140,7 @@ export function ChartAxis({
   maxTicks,
   formatTick,
   truncate,
+  maxLabelLines,
   animated = true,
   showAxisLine = position === 'bottom',
   showTicks = false,
@@ -132,7 +148,9 @@ export function ChartAxis({
   // Tick marks need an axis line to anchor against; force it on when ticks
   // are enabled so the two visuals stay coherent.
   const renderAxisLine = showAxisLine || showTicks;
-  const {width, height, xScale, yScale, yBandScale} = useChart();
+  const {width, height, xScale, yScale, yBandScale, margin} = useChart();
+  const labelRoom = useContext(ChartLabelRoomContext);
+  const axisId = useId();
   const locale = useLocale();
   const calendar = useCalendarSystem(undefined, 'Chart');
 
@@ -165,25 +183,147 @@ export function ChartAxis({
     [formatTick, locale, calendar, truncate],
   );
 
+  const category = useMemo(() => {
+    if (!isBandScale(scale)) {
+      return null;
+    }
+    const bandScale = scale;
+    // Format each category once; the fit and the tooltip share the text.
+    const values = scale.domain();
+    const labels: CategoryLabelInput[] = values.map(d => {
+      const fullText = formatTick?.(d, locale, calendar) ?? defaultValueText(d);
+      const shortened = truncate
+        ? truncateCharacters(fullText, truncate, '')
+        : fullText;
+      const truncated = shortened !== fullText;
+      return {
+        fullText,
+        text: truncated ? shortened + '\u2026' : fullText,
+        truncated,
+        offset: (scale(d) ?? 0) + scale.bandwidth() / 2,
+      };
+    });
+    const roomCap = labelRoom ? labelRoom.caps[position] : margin[position];
+    // The planner clamps the line limit to the lines the room cap holds.
+    const maxLines = resolveMaxLabelLines(maxLabelLines);
+    const plan = isHorizontal
+      ? planCategoryLabels({
+          edge: position,
+          labels,
+          length: width,
+          insetStart: margin.left,
+          insetEnd: margin.right,
+          roomCap,
+          maxLines,
+          maxTicks,
+          locale,
+        })
+      : planSideLabels();
+    function planSideLabels() {
+      // A side axis plans its bands at the plot height Chart gives it, which
+      // the top and bottom rooms do not change, so the rooms settle. The
+      // drawn labels keep the drawn band centers.
+      if (!labelRoom) {
+        return planCategoryLabels({
+          edge: position,
+          labels,
+          length: height,
+          insetStart: margin.top,
+          insetEnd: margin.bottom,
+          roomCap,
+          maxLines,
+          maxTicks,
+          locale,
+        });
+      }
+      const planHeight = labelRoom.sidePlotHeight;
+      const centers = sideBandCenters(bandScale, planHeight);
+      return planCategoryLabels({
+        edge: position,
+        labels: labels.map((label, i) => ({...label, offset: centers[i]})),
+        length: planHeight,
+        insetStart: labelRoom.base.top,
+        insetEnd: labelRoom.base.bottom,
+        roomCap,
+        maxLines,
+        maxTicks,
+        locale,
+      });
+    }
+    return {values, labels, plan};
+  }, [
+    scale,
+    formatTick,
+    locale,
+    calendar,
+    truncate,
+    labelRoom,
+    position,
+    margin,
+    isHorizontal,
+    maxLabelLines,
+    width,
+    height,
+    maxTicks,
+  ]);
+
+  const labelTargets = useMemo(
+    () =>
+      category
+        ? categoryTargets(category.plan, category.labels, position, axisId)
+        : [],
+    [category, position, axisId],
+  );
+
+  // The axis reports its labels' room and targets when it commits, so Chart
+  // applies the room before the chart paints. Unmounting removes the report.
+  const reportRoom = useCallback(
+    (node: SVGGElement | null) => {
+      if (!node || !labelRoom || !category) {
+        return;
+      }
+      const originX = margin.left + (position === 'right' ? width : 0);
+      const originY = margin.top + (position === 'bottom' ? height : 0);
+      labelRoom.store.set(axisId, {
+        edge: position,
+        room: category.plan.room,
+        targets: labelTargets.map(target => ({
+          ...target,
+          box: {
+            ...target.box,
+            x: target.box.x + originX,
+            y: target.box.y + originY,
+          },
+        })),
+      });
+      return () => labelRoom.store.remove(axisId);
+    },
+    [
+      labelRoom,
+      category,
+      labelTargets,
+      axisId,
+      position,
+      margin,
+      width,
+      height,
+    ],
+  );
+
   const ticks = useMemo(() => {
+    if (isBandScale(scale)) {
+      return [];
+    }
     // Format each generated tick once so density and rendering share the same
     // grapheme-safe label instead of repeating consumer formatting/segmentation.
-    let allTicks: {value: unknown; offset: number; label: string}[];
-    if (isBandScale(scale)) {
-      allTicks = scale.domain().map(d => ({
-        value: d,
-        offset: (scale(d) ?? 0) + scale.bandwidth() / 2,
-        label: format(d),
-      }));
-    } else {
-      const linearScale = scale as
-        ScaleLinear<number, number> | ScaleTime<number, number>;
-      allTicks = linearScale.ticks(safeTickCount).map(d => ({
+    const linearScale = scale as
+      ScaleLinear<number, number> | ScaleTime<number, number>;
+    let allTicks: {value: unknown; offset: number; label: string}[] =
+      linearScale.ticks(safeTickCount).map(d => ({
         value: d,
         offset: linearScale(d as number & Date),
         label: format(d),
       }));
-    }
 
     // Cap label count to avoid overlap. An explicit `maxTicks` always wins.
     // Otherwise derive a cap from the available space and label size so dense
@@ -238,6 +378,49 @@ export function ChartAxis({
   const tickTransition = animated
     ? 'transform 150ms linear, opacity 150ms ease'
     : undefined;
+
+  if (category) {
+    return (
+      <g
+        ref={reportRoom}
+        transform={transform}
+        role="group"
+        aria-label={`${position} axis`}>
+        {renderAxisLine && (
+          <line
+            x1={0}
+            x2={isHorizontal ? width : 0}
+            y1={isHorizontal ? axisLineY : 0}
+            y2={isHorizontal ? axisLineY : height}
+            {...stylex.props(styles.axisLine)}
+          />
+        )}
+        {category.plan.labels.map(label => {
+          const value = category.values[label.index];
+          const blankCategory =
+            typeof value === 'string' && value.trim() === '';
+          // A label that draws no glyph and has no tick mark needs no node,
+          // so a format that returns empty text adds nothing per category.
+          if (!showTicks && label.lines.length === 0 && !blankCategory) {
+            return null;
+          }
+          return (
+            <CategoryTick
+              key={String(value)}
+              label={label}
+              input={category.labels[label.index]}
+              blankCategory={blankCategory}
+              position={position}
+              angle={category.plan.angle}
+              showTicks={showTicks}
+              transition={tickTransition}
+            />
+          );
+        })}
+        <CategoryLabelTargetsInSvg targets={labelTargets} />
+      </g>
+    );
+  }
 
   return (
     <g transform={transform} role="group" aria-label={`${position} axis`}>
@@ -305,4 +488,221 @@ export function ChartAxis({
       })}
     </g>
   );
+}
+
+/** A label's own direction; undefined when it follows the page. */
+type Direction = 'ltr' | 'rtl' | undefined;
+
+/**
+ * The anchor that puts a label's physical right end at its tick: `end` for
+ * left-to-right text and `start` for right-to-left text. A label that
+ * follows the page takes its anchor from the page's direction in CSS.
+ */
+function rightEndAnchor(direction: Direction) {
+  return direction === undefined
+    ? stylex.props(styles.leftLabel)
+    : {textAnchor: direction === 'rtl' ? ('start' as const) : ('end' as const)};
+}
+
+function leftEndAnchor(direction: Direction) {
+  return direction === undefined
+    ? stylex.props(styles.rightLabel)
+    : {textAnchor: direction === 'rtl' ? ('end' as const) : ('start' as const)};
+}
+
+function CategoryTick({
+  label,
+  input,
+  blankCategory,
+  position,
+  angle,
+  showTicks,
+  transition,
+}: {
+  label: PlannedLabel;
+  input: CategoryLabelInput;
+  /** Whether the raw category is a blank string. */
+  blankCategory: boolean;
+  position: ChartAxisProps['position'];
+  angle: number;
+  showTicks: boolean;
+  transition: string | undefined;
+}) {
+  const isHorizontal = position === 'top' || position === 'bottom';
+  // The full text decides the direction, by Core's rule for a label that
+  // cuts its own text: no right-to-left letter reads left to right, only
+  // right-to-left letters read right to left, and mixed scripts follow the
+  // page. A shortened label keeps its ellipsis at the end of its text.
+  const direction = cutTextDirection(input.fullText).dir;
+  const {lines} = label;
+  const tickMark = isHorizontal ? (
+    <line
+      y2={position === 'bottom' ? TICK_SIZE : -TICK_SIZE}
+      {...stylex.props(styles.tickMark)}
+    />
+  ) : (
+    <line
+      x2={position === 'left' ? -TICK_SIZE : TICK_SIZE}
+      {...stylex.props(styles.tickMark)}
+    />
+  );
+  return (
+    <g
+      style={{
+        transform: isHorizontal
+          ? `translateX(${input.offset}px)`
+          : `translateY(${input.offset}px)`,
+        transition,
+      }}>
+      {showTicks && tickMark}
+      {/* A blank raw category keeps a label element, which draws nothing; a
+          label with no room has none. */}
+      {(lines.length > 0 ||
+        (blankCategory && input.fullText.trim() === '')) && (
+        <CategoryText
+          lines={lines.length > 0 ? lines : [input.fullText]}
+          position={position}
+          angle={angle}
+          direction={direction}
+        />
+      )}
+    </g>
+  );
+}
+
+function CategoryText({
+  lines,
+  position,
+  angle,
+  direction,
+}: {
+  lines: readonly string[];
+  position: ChartAxisProps['position'];
+  angle: number;
+  direction: Direction;
+}) {
+  const common = {
+    fill: 'var(--color-text-secondary)',
+    fontSize: LABEL_FONT_SIZE,
+    direction,
+  };
+  if (angle > 0) {
+    // A rotated label ends at its tick and reaches away from the plot toward
+    // the axis's left end: a bottom label turns counterclockwise, a top
+    // label clockwise.
+    const transform =
+      position === 'bottom'
+        ? `translate(0,${LABEL_OFFSET}) rotate(${-angle})`
+        : `translate(0,${-LABEL_OFFSET}) rotate(${angle})`;
+    return (
+      <text
+        transform={transform}
+        dy="0.32em"
+        {...rightEndAnchor(direction)}
+        {...common}>
+        {lines[0]}
+      </text>
+    );
+  }
+  const content =
+    lines.length === 1
+      ? lines[0]
+      : lines.map((line, i) => (
+          <tspan key={i} x={0} dy={i === 0 ? undefined : LABEL_LINE_HEIGHT}>
+            {line}
+          </tspan>
+        ));
+  if (position === 'bottom' || position === 'top') {
+    const y =
+      position === 'bottom'
+        ? FLAT_BASELINE
+        : -(TOP_BASELINE + (lines.length - 1) * LABEL_LINE_HEIGHT);
+    return (
+      <text y={y} textAnchor="middle" {...common}>
+        {content}
+      </text>
+    );
+  }
+  const x = position === 'left' ? -LABEL_OFFSET : LABEL_OFFSET;
+  return (
+    <text
+      x={x}
+      y={(-(lines.length - 1) * LABEL_LINE_HEIGHT) / 2}
+      dy={lines.length === 1 ? '0.32em' : undefined}
+      {...(position === 'left'
+        ? rightEndAnchor(direction)
+        : leftEndAnchor(direction))}
+      {...common}>
+      {lines.length === 1
+        ? lines[0]
+        : lines.map((line, i) => (
+            <tspan key={i} x={x} dy={i === 0 ? '0.32em' : LABEL_LINE_HEIGHT}>
+              {line}
+            </tspan>
+          ))}
+    </text>
+  );
+}
+
+/**
+ * The targets of the shortened labels that draw a glyph, in the axis's own
+ * coordinates: each covers its label's estimated box and turns with it.
+ */
+function categoryTargets(
+  plan: CategoryLabelPlan,
+  labels: readonly CategoryLabelInput[],
+  position: ChartAxisProps['position'],
+  axisId: string,
+): LabelTarget[] {
+  const targets: LabelTarget[] = [];
+  for (const label of plan.labels) {
+    if (!label.shortened || label.lines.length === 0) {
+      continue;
+    }
+    const input = labels[label.index];
+    const n = label.lines.length;
+    const key = `${axisId}-${label.index}`;
+    const w = label.width;
+    if (plan.angle > 0) {
+      const y =
+        position === 'bottom'
+          ? LABEL_OFFSET - LABEL_LINE_HEIGHT / 2
+          : -LABEL_OFFSET - LABEL_LINE_HEIGHT / 2;
+      targets.push({
+        key,
+        box: {x: input.offset - w, y, width: w, height: LABEL_LINE_HEIGHT},
+        rotation: {
+          angle: position === 'bottom' ? -plan.angle : plan.angle,
+          originX: w,
+          originY: LABEL_LINE_HEIGHT / 2,
+        },
+        text: input.fullText,
+      });
+      continue;
+    }
+    const blockHeight = (n - 1) * LABEL_LINE_HEIGHT + LABEL_FONT_SIZE + 4;
+    if (position === 'bottom' || position === 'top') {
+      const y =
+        position === 'bottom'
+          ? FLAT_BASELINE - LABEL_FONT_SIZE
+          : -(TOP_BASELINE + (n - 1) * LABEL_LINE_HEIGHT) - LABEL_FONT_SIZE;
+      targets.push({
+        key,
+        box: {x: input.offset - w / 2, y, width: w, height: blockHeight},
+        text: input.fullText,
+      });
+      continue;
+    }
+    targets.push({
+      key,
+      box: {
+        x: position === 'left' ? -LABEL_OFFSET - w : LABEL_OFFSET,
+        y: input.offset - (n * LABEL_LINE_HEIGHT) / 2,
+        width: w,
+        height: n * LABEL_LINE_HEIGHT,
+      },
+      text: input.fullText,
+    });
+  }
+  return targets;
 }

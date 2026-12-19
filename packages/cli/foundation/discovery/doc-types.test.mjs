@@ -16,7 +16,7 @@ import {iconDefinitionSource} from './icon-set-writer.mjs';
 import {
   checkDocTypes,
   DOC_TYPES_TYPESCRIPT_MISSING_HERE,
-  DOC_TYPES_TYPESCRIPT_MISSING_REASON,
+  docTypesTypeScriptMissingReason,
 } from './doc-types.mjs';
 import {addCliDocRoot} from './name-roots.mjs';
 
@@ -112,6 +112,7 @@ const COMPONENT = {
 
 describe('checkDocTypes', () => {
   it('skips with a reason, and checks nothing, when the project has no TypeScript', async () => {
+    write('package-lock.json', '');
     write(
       'components/Badge.doc.mjs',
       `export default ${JSON.stringify(COMPONENT)};\n`,
@@ -121,10 +122,94 @@ describe('checkDocTypes', () => {
 
     expect(report).toEqual({
       status: 'skipped',
-      reason: DOC_TYPES_TYPESCRIPT_MISSING_REASON,
+      reason: docTypesTypeScriptMissingReason(pkg),
       docs: 0,
       findings: [],
       unchecked: [],
+    });
+  });
+
+  describe("names the install with the project's package manager", () => {
+    /** A pnpm project holding one component doc. */
+    const pnpmProject = () => {
+      write(
+        'components/Badge.doc.mjs',
+        `export default ${JSON.stringify(COMPONENT)};\n`,
+      );
+      write(
+        'package.json',
+        JSON.stringify({name: '@acme/widgets', packageManager: 'pnpm@10.0.0'}),
+      );
+      write('pnpm-lock.yaml', '');
+    };
+    /** @param {string} version @param {string} code */
+    const stubTypeScript = (version, code) => {
+      const dir = path.join(pkg, 'node_modules', 'typescript');
+      fs.mkdirSync(dir, {recursive: true});
+      fs.writeFileSync(
+        path.join(dir, 'package.json'),
+        JSON.stringify({name: 'typescript', version, main: 'index.js'}),
+      );
+      fs.writeFileSync(path.join(dir, 'index.js'), code);
+    };
+
+    it('when TypeScript is missing', async () => {
+      pnpmProject();
+      const report = await check([['components/Badge.doc.mjs', 'components']]);
+      expect(report.status).toBe('skipped');
+      expect(report.reason).toContain('`pnpm add -D typescript@6`');
+      expect(report.reason).toContain('`pnpm add -D @typescript/typescript6`');
+      expect(report.reason).not.toContain('npm install');
+    });
+
+    it('when the installed TypeScript has no compiler API', async () => {
+      pnpmProject();
+      stubTypeScript('7.0.0', "module.exports = {version: '7.0.0'};\n");
+      const report = await check([['components/Badge.doc.mjs', 'components']]);
+      expect(report.reason).toContain('TypeScript 7.0.0');
+      expect(report.reason).toContain('`pnpm add -D typescript@6`');
+      expect(report.reason).not.toContain('npm install');
+    });
+
+    it('when the installed TypeScript is too old', async () => {
+      pnpmProject();
+      stubTypeScript(
+        '4.8.4',
+        "module.exports = {version: '4.8.4', versionMajorMinor: '4.8', createProgram() {}};\n",
+      );
+      const report = await check([['components/Badge.doc.mjs', 'components']]);
+      expect(report.reason).toContain('TypeScript 4.8.4 cannot check');
+      expect(report.reason).toContain('`pnpm add -D typescript@6`');
+      expect(report.reason).not.toContain('npm install');
+    });
+
+    it('and names no command when the lockfiles tie', async () => {
+      write(
+        'components/Badge.doc.mjs',
+        `export default ${JSON.stringify(COMPONENT)};\n`,
+      );
+      write('pnpm-lock.yaml', '');
+      write('yarn.lock', '');
+      const report = await check([['components/Badge.doc.mjs', 'components']]);
+      expect(report.reason).toMatch(/both sit in/);
+      expect(report.reason).not.toMatch(/(npm install|pnpm add|yarn add) -D/);
+    });
+
+    it('of the first folder TypeScript is resolved from', async () => {
+      pnpmProject();
+      const app = path.join(pkg, 'app');
+      fs.mkdirSync(app, {recursive: true});
+      fs.writeFileSync(path.join(app, 'yarn.lock'), '');
+      const report = await checkDocTypes(
+        [
+          {
+            path: path.join(pkg, 'components/Badge.doc.mjs'),
+            root: 'components',
+          },
+        ],
+        {packageDir: pkg, resolveFrom: [undefined, app]},
+      );
+      expect(report.reason).toContain('`yarn add -D typescript@6`');
     });
   });
 
@@ -193,6 +278,7 @@ describe('checkDocTypes', () => {
   });
 
   it('names an installed TypeScript it cannot use, rather than asking to install one', async () => {
+    write('package-lock.json', '');
     write(
       'components/Badge.doc.mjs',
       `export default ${JSON.stringify(COMPONENT)};\n`,
@@ -221,7 +307,9 @@ describe('checkDocTypes', () => {
       expect(report.reason).toContain('npm install -D @typescript/typescript6');
       expect(report).toEqual({
         status: 'skipped',
-        reason: unusableTypeScriptReason('7.0.0', 'docs were not checked'),
+        reason: unusableTypeScriptReason('7.0.0', 'docs were not checked', {
+          dir: pkg,
+        }),
         docs: 0,
         findings: [],
         unchecked: [],

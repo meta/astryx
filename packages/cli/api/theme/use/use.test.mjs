@@ -181,6 +181,29 @@ describe('themeUse', () => {
     ]);
   });
 
+  it('names the package in the re-add command when a local theme shares the removed slug', async () => {
+    addLocalTheme('mint');
+    await themeAdd('mint', {cwd: tmpDir});
+    await themeUse('mint', {cwd: tmpDir});
+    addLocalTheme('reef');
+    fs.rmSync(path.join(tmpDir, 'node_modules/@acme'), {recursive: true});
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({name: 'app'}),
+    );
+
+    const result = await themeUse('mint', {cwd: tmpDir});
+
+    expect(result.data.notes).toEqual([
+      expect.stringMatching(
+        /^Removed "ocean" from the app themes: @acme\/themes no longer provides it\. Restore it, then run `[^`]* theme add ocean` to add it again\.$/,
+      ),
+      expect.stringMatching(
+        /^Removed "reef" from the app themes: @acme\/themes no longer provides it\. Restore it, then run `[^`]* theme add reef --package @acme\/themes` to add it again\.$/,
+      ),
+    ]);
+  });
+
   it('keeps refusing when an added theme is only missing from an installed package', async () => {
     fs.rmSync(path.join(tmpDir, 'node_modules/@acme/themes/themes/reef'), {
       recursive: true,

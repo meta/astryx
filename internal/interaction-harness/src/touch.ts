@@ -257,8 +257,12 @@ export interface HeldTouch {
   readonly id: number;
   /** Moves the finger to `to`; every other finger held stays where it is. */
   move(to: Point): Promise<void>;
-  /** Lifts the finger: only its touch-up is sent. */
-  lift(): Promise<void>;
+  /**
+   * Lifts the finger: only its touch-up is sent. Chromium stamps it with
+   * `stampMs` (epoch ms) when given, else with the time it is sent. WebKit
+   * takes no timestamp, so a `stampMs` there throws.
+   */
+  lift(options?: {readonly stampMs?: number}): Promise<void>;
 }
 
 /**
@@ -270,6 +274,7 @@ function heldFingers(
     type: TouchEventStep['type'],
     changed: Finger,
     down: readonly Finger[],
+    stampMs?: number,
   ) => Promise<void>,
 ) {
   const down = new Map<number, Finger>();
@@ -298,12 +303,12 @@ function heldFingers(
           down.set(id, moved);
           await dispatch('touchMove', moved, [...down.values()]);
         },
-        async lift() {
+        async lift({stampMs}: {readonly stampMs?: number} = {}) {
           live();
           lifted = true;
           const last = down.get(id) ?? finger;
           down.delete(id);
-          await dispatch('touchEnd', last, [...down.values()]);
+          await dispatch('touchEnd', last, [...down.values()], stampMs);
         },
       };
       return held;
@@ -1319,7 +1324,7 @@ async function chromiumDriver(page: Page): Promise<TouchDriver> {
     }));
   // A start or move lists every finger down. An end lists the finger that
   // lifts while others stay down, and none for the last lift, as play does.
-  const held = heldFingers(async (type, changed, down) => {
+  const held = heldFingers(async (type, changed, down, stampMs) => {
     await cdp.send('Input.dispatchTouchEvent', {
       type,
       touchPoints:
@@ -1328,7 +1333,7 @@ async function chromiumDriver(page: Page): Promise<TouchDriver> {
           : down.length > 0
             ? touchPoints([changed])
             : [],
-      timestamp: Date.now() / 1000,
+      timestamp: (stampMs ?? Date.now()) / 1000,
     });
   });
   return {
@@ -1559,7 +1564,10 @@ async function webkitDriver(page: Page): Promise<TouchDriver> {
   // (an empty list releases nothing), a move every finger down.
   const points = (fingers: readonly Finger[]) =>
     fingers.map(f => ({x: Math.round(f.x), y: Math.round(f.y), id: f.id}));
-  const held = heldFingers(async (type, changed, down) => {
+  const held = heldFingers(async (type, changed, down, stampMs) => {
+    if (stampMs != null) {
+      throw new Error('touchDriver: WebKit takes no timestamp for a touch');
+    }
     await session.send('Input.dispatchTouchEvent', {
       type,
       touchPoints: points(type === 'touchMove' ? down : [changed]),

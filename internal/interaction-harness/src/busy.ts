@@ -579,10 +579,24 @@ function readControlClock(control: readonly TrackedFrame[]): {
 /**
  * Each control frame's time on the page clock, epoch ms, by its cast stamp. It
  * is read from the busy controls' positions: the first control's clock, else
- * the one `ahead`. The stamp only picks the control's cycle, so a stamp that
- * runs late moves no reading. Each control counts from its start
- * (`controlStarts`), or else from the origin that most of its frames' stamps
- * agree with (`controlClock`). A frame with no reading has no time here.
+ * the one `ahead`. In a frame that shows one control, the stamp picks the
+ * control's 800 ms cycle and also the leg in it, so a late stamp can move the
+ * reading to the other leg. Where a frame shows both controls, each one picks
+ * the other's leg (`phaseOnLeg`) and the stamp picks only the cycle, so there
+ * a stamp less than 400 ms late moves no reading. There, a stamp 400 ms late
+ * or more picks a later cycle, and its frame reads whole cycles late: one
+ * cycle up to 1,199 ms, and one more for each further 800 ms. The frames of
+ * the burst right after a capture gap of 400 ms or more are the exception:
+ * their neighbours date them (`placeAfterCaptureGaps`). Each takes the one
+ * cycle that puts it between the time before it and the first frame after
+ * the burst, which can be its stamp's own cycle. It gets no time when more
+ * than one cycle does. With no dated frame before the burst, `notBefore`
+ * stands in for the time before it; a burst with no time before it, or with
+ * no dated frame after it, keeps its stamps' cycles. A frame stamped 400 ms
+ * late or more outside such a burst still reads whole cycles late. Each control
+ * counts from its start (`controlStarts`), or else from the origin that most
+ * of its frames' stamps agree with (`controlClock`). A frame with no reading
+ * has no time here.
  * Frames tracked from the same screencast share its stamps, so a spec looks
  * their times up here. The busy proofs date their frames from these times.
  *
@@ -615,32 +629,163 @@ export interface ControlTimesOptions {
    * screencast.
    */
   readonly vernierAhead?: readonly TrackedFrame[];
+  /**
+   * No frame of `control` was drawn before this time, epoch ms. A burst
+   * after a capture gap with no dated frame before it, the cast's first
+   * frames included, is placed after this time.
+   */
+  readonly notBefore?: number;
+}
+
+/** Each frame's control position, by its stamp. */
+function controlPositions(
+  control: readonly TrackedFrame[],
+): Map<number, number> {
+  return new Map(
+    control.flatMap(frame =>
+      frame.box == null ? [] : [[frame.t, frame.box.x] as const],
+    ),
+  );
+}
+
+/** A control's position at `ms` into its cycle, px. */
+function controlXAt(ms: number): number {
+  const cycle = 2 * CONTROL_LEG_MS;
+  const phase = ((ms % cycle) + cycle) % cycle;
+  const along = phase <= CONTROL_LEG_MS ? phase : cycle - phase;
+  return (along / CONTROL_LEG_MS) * CONTROL_TRAVEL;
+}
+
+/**
+ * A control's time in its cycle, ms, from its clock's `reading`. A position
+ * gives one time on each leg, and the clock takes the leg nearer the frame's
+ * stamp. A frame drawn before a stall and presented after it carries a stamp
+ * late by the stall, which can pass the time on the other leg. So when the
+ * frame also shows the other control (`otherX`, `otherAheadMs` ahead), the
+ * leg comes from that control instead: the leg that puts it nearer where the
+ * frame shows it. The stamp still picks the cycle, so this holds for a stamp
+ * less than 400 ms late.
+ */
+function phaseOnLeg(
+  reading: number,
+  otherX: number | undefined,
+  otherAheadMs: number,
+): number {
+  const cycle = 2 * CONTROL_LEG_MS;
+  const phase = ((reading % cycle) + cycle) % cycle;
+  if (otherX == null) {
+    return phase;
+  }
+  const otherLeg = cycle - phase;
+  const miss = (ms: number) => Math.abs(controlXAt(ms + otherAheadMs) - otherX);
+  return miss(otherLeg) < miss(phase) ? otherLeg : phase;
+}
+
+/**
+ * Dates the frames presented right after each capture gap of half a cycle or
+ * more from their neighbours, not from their stamps. After a stall of the
+ * whole page, the cast can present at once frames drawn before or during the
+ * gap: they come within half a display interval of each other. Their stamps
+ * are late by the gap, and a stamp 400 ms late picks the wrong cycle. The cast
+ * delivers frames in the order they were drawn, so each such frame's time lies
+ * between the time before it and the time of the first frame after the burst.
+ * The one cycle that puts it there dates it, and it can be the stamp's own
+ * cycle. When more than one cycle does, the frame gets no time. With no
+ * dated frame before it, `notBefore` stands in for the time before it, and
+ * the cast's first frames are a burst when they come half a cycle or more
+ * after `notBefore`. A burst with no time before it or no dated frame after it
+ * keeps its stamps' cycles.
+ */
+function placeAfterCaptureGaps(
+  times: Map<number, number>,
+  stamps: readonly number[],
+  notBefore: number | undefined,
+): void {
+  const cycle = 2 * CONTROL_LEG_MS;
+  const order = [...new Set(stamps)].sort((a, b) => a - b);
+  const opensOnBurst =
+    notBefore != null && order.length > 0 && order[0] - notBefore >= cycle / 2;
+  let i = opensOnBurst ? 0 : 1;
+  while (i < order.length) {
+    if (i > 0 && order[i] - order[i - 1] < cycle / 2) {
+      i += 1;
+      continue;
+    }
+    let end = i + 1;
+    while (
+      end < order.length &&
+      order[end] - order[end - 1] < DISPLAY_FRAME_MS / 2
+    ) {
+      end += 1;
+    }
+    const after = order.slice(end).find(stamp => times.has(stamp));
+    let before: number | undefined;
+    for (let j = i - 1; j >= 0 && before == null; j--) {
+      before = times.get(order[j]);
+    }
+    before ??= notBefore;
+    if (after != null && before != null) {
+      const next = times.get(after) as number;
+      for (let j = i; j < end; j++) {
+        const time = times.get(order[j]);
+        if (time == null) {
+          continue;
+        }
+        const floor: number = before;
+        const fits: number[] = [-3, -2, -1, 0, 1, 2, 3]
+          .map(k => time + k * cycle)
+          .filter(at => at > floor && at < next);
+        if (fits.length === 1) {
+          times.set(order[j], fits[0]);
+          before = fits[0];
+        } else {
+          times.delete(order[j]);
+        }
+      }
+    }
+    i = end;
+  }
 }
 
 /** `pageTimesOnControls`, with `fine`: the stamps each vernier dated. */
 function controlTimes(
   control: readonly TrackedFrame[],
-  {ahead, controlStarts, vernier, vernierAhead}: ControlTimesOptions,
+  {ahead, controlStarts, vernier, vernierAhead, notBefore}: ControlTimesOptions,
 ): {times: Map<number, number>; fine: Map<number, VernierDating>} {
   const cycle = 2 * CONTROL_LEG_MS;
   const firstClock = readControlClock(control);
+  const firstAt = controlPositions(control);
+  const aheadAt = controlPositions(ahead ?? []);
   const readers = [
-    {...firstClock, start: controlStarts?.[0]},
+    {
+      ...firstClock,
+      start: controlStarts?.[0],
+      other: aheadAt,
+      otherAheadMs: AHEAD_MS,
+    },
     ...(ahead == null
       ? []
-      : [{...readControlClock(ahead), start: controlStarts?.[1]}]),
-  ].flatMap(({readings, origin, start}) => {
+      : [
+          {
+            ...readControlClock(ahead),
+            start: controlStarts?.[1],
+            other: firstAt,
+            otherAheadMs: -AHEAD_MS,
+          },
+        ]),
+  ].flatMap(({readings, origin, start, other, otherAheadMs}) => {
     const from = start ?? origin;
-    return from == null ? [] : [{readings, from}];
+    return from == null ? [] : [{readings, from, other, otherAheadMs}];
   });
   const times = new Map<number, number>();
   for (const {t: stamp} of [...control, ...(ahead ?? [])]) {
     if (times.has(stamp)) {
       continue;
     }
-    for (const {readings, from} of readers) {
-      const ms = readings.get(stamp);
-      if (ms != null) {
+    for (const {readings, from, other, otherAheadMs} of readers) {
+      const reading = readings.get(stamp);
+      if (reading != null) {
+        const ms = phaseOnLeg(reading, other.get(stamp), otherAheadMs);
         times.set(
           stamp,
           from + ms + Math.round((stamp - from - ms) / cycle) * cycle,
@@ -649,6 +794,11 @@ function controlTimes(
       }
     }
   }
+  placeAfterCaptureGaps(
+    times,
+    [...control, ...(ahead ?? [])].map(frame => frame.t),
+    notBefore,
+  );
   const fine = new Map<number, VernierDating>();
   const vernierStart = controlStarts?.[0] ?? firstClock.origin;
   if (vernierStart == null) {
