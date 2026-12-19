@@ -46,7 +46,8 @@ import type {IconType} from '../Icon';
 import type {InputStatus} from '../Field/types';
 import {Spinner} from '../Spinner';
 import {useTooltip} from '../Tooltip';
-import {mergeProps, mergeRefs, rtlStyles} from '../utils';
+import {mergeProps, rtlStyles} from '../utils';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {switchFocusInput, switchScope} from './switch.markers.stylex';
 import type {BaseProps} from '../BaseProps';
 import type {SizeValue} from '../utils/types';
@@ -739,7 +740,7 @@ export type SwitchLabelPosition = 'start' | 'end';
 export type SwitchLabelSpacing = 'hug' | 'spread';
 
 export interface SwitchProps extends Omit<BaseProps, 'onChange'> {
-  /** Ref forwarded to the root element */
+  /** Ref forwarded to the native switch input */
   ref?: React.Ref<HTMLInputElement>;
   /**
    * Label text for the switch (always rendered for accessibility).
@@ -922,6 +923,21 @@ export function Switch({
 }: SwitchProps) {
   const t = useComponentTranslator();
   const id = useId();
+  // Caller ARIA names and describes the switch, so it reaches the input. The
+  // native checked state owns `aria-checked`, so a caller's is dropped. The
+  // other passthrough props reach the field root.
+  const inputAriaProps: Record<string, unknown> = {};
+  const fieldProps: Record<string, unknown> = {};
+  for (const [key, propValue] of Object.entries(rest)) {
+    if (key === 'aria-checked') {
+      continue;
+    }
+    if (key.startsWith('aria-')) {
+      inputAriaProps[key] = propValue;
+    } else {
+      fieldProps[key] = propValue;
+    }
+  }
   // The row is the pressable: the input, the track and the label all sit
   // inside it, and the pressed arms above read the row's scope marker.
   const pressable = usePressFeedback();
@@ -1051,6 +1067,9 @@ export function Switch({
         id={id}
         type="checkbox"
         role="switch"
+        // Before the owned ARIA below, so a caller cannot replace the
+        // switch's own state.
+        {...inputAriaProps}
         // Withhold the name while disabled: the input stays focusable (not
         // natively disabled), and a disabled control must not submit.
         name={isDisabled ? undefined : htmlName}
@@ -1147,13 +1166,10 @@ export function Switch({
         className,
         style,
       )}
-      {...rest}
-      // Native `disabled` suppressed clicks and key events on the switch; the
-      // switch is no longer natively disabled, so withhold the caller's
-      // handlers while disabled (spec:AST-085 FR2).
-      onClick={isDisabled ? undefined : rest.onClick}
-      onKeyDown={isDisabled ? undefined : rest.onKeyDown}
-      onKeyUp={isDisabled ? undefined : rest.onKeyUp}>
+      // Native `disabled` ran no caller handler. The switch stays focusable
+      // instead, so a disabled switch drops the caller's handlers here,
+      // except focus and blur.
+      {...withholdCallerHandlers(fieldProps, isDisabled)}>
       <div
         ref={el => {
           // Interaction (hover/focus) listeners for the disabled-message
