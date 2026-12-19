@@ -449,7 +449,9 @@ describe('useTableDragAndDropColumns', () => {
       rerender(view(key => key !== 'owner'));
 
       expect(screen.queryByRole('button', {name: 'Reorder Owner'})).toBeNull();
-      expect(screen.queryByRole('button', {name: 'Done', hidden: true})).toBeNull();
+      expect(
+        screen.queryByRole('button', {name: 'Done', hidden: true}),
+      ).toBeNull();
       expect(
         focus === 'outside'
           ? outside

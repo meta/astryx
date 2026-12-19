@@ -121,7 +121,9 @@ describe("a dragged column's preview", () => {
     ]);
     const cells = Array.from(table.rows).flatMap(row => Array.from(row.cells));
     expect(
-      cells.filter(cell => cell.style.opacity === '0.6').map(cell => cell.textContent),
+      cells
+        .filter(cell => cell.style.opacity === '0.6')
+        .map(cell => cell.textContent),
     ).toEqual(['Status', 'Open', 'Closed']);
     preview?.remove();
     expect(cells.every(cell => cell.style.opacity === '')).toBe(true);

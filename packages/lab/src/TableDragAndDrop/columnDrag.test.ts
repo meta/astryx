@@ -210,7 +210,8 @@ describe('a column drag', () => {
       table.getBoundingClientRect = () => box(0, width);
       const headers = new Map(
         Array.from(table.rows[0].cells, (cell, index) => {
-          cell.getBoundingClientRect = () => box(index * 100, (index + 1) * 100);
+          cell.getBoundingClientRect = () =>
+            box(index * 100, (index + 1) * 100);
           return [columns[index], cell] as const;
         }),
       );
@@ -219,7 +220,7 @@ describe('a column drag', () => {
       const drag = createColumnDrag({
         keys: () => order,
         headerOf: key => headers.get(key) ?? null,
-        handleAt: target => target === handle ? {key: 'c0', handle} : null,
+        handleAt: target => (target === handle ? {key: 'c0', handle} : null),
         scrollArea: () => area,
         rangeFrom: () => ({start: 0, end: count - 1}),
         showLine: () => {},
@@ -239,7 +240,12 @@ describe('a column drag', () => {
       });
       const detach = drag.attach(area, false);
       try {
-        const mouse = {pointerType: 'mouse', pointerId: 1, button: 0, clientY: 20};
+        const mouse = {
+          pointerType: 'mouse',
+          pointerId: 1,
+          button: 0,
+          clientY: 20,
+        };
         fireEvent.pointerDown(handle, {...mouse, clientX: 50});
         fireEvent.pointerMove(area, {...mouse, clientX: 60});
         reads = 0;
