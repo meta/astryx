@@ -4,7 +4,7 @@
 
 /**
  * @file useTooltip.tsx
- * @input Uses useLayer, useTouchTriggerInternal, HoverGestureRecognizer, React hooks
+ * @input Uses useLayer, useTouchTriggerInternal, the hover recognizer, React hooks
  * @output Exports useTooltip hook with stable trigger refs for hover/focus/tap tooltips
  *   and imperative show() and hide() for an app-built toggle trigger
  * @position Layer hook; builds on useLayer for tooltip behavior
@@ -54,7 +54,7 @@ import {
   type LayerTouchTrigger,
 } from '../Layer/useTouchTrigger';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
-import {HoverGestureRecognizer} from '../gestures/HoverGestureRecognizer';
+import {HoverGestureRecognizer, type HoverIntent} from '../utils/hoverIntent';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {registerLayerSurface} from '../Layer/layerSurfacePress';
@@ -92,6 +92,15 @@ function isTextField(element: HTMLElement): boolean {
  * the tooltip surface without the tooltip disappearing (WCAG 1.4.13 hoverable).
  */
 const HOVER_BRIDGE_DELAY = 100;
+
+/** The hover timing of one tooltip; every tooltip on a page shares a group. */
+function tooltipHoverIntent(delay: number, hideDelay: number): HoverIntent {
+  return {
+    enterMs: delay,
+    exitMs: hideDelay > 0 ? hideDelay : HOVER_BRIDGE_DELAY,
+    group: 'tooltip',
+  };
+}
 
 const dynamicStyles = stylex.create({
   contentMaxWidth: (maxWidth: string) => ({maxWidth}),
@@ -177,8 +186,8 @@ export interface TooltipOptions {
   alignment?: LayerAlignment;
 
   /**
-   * Delay before showing on hover (ms). While another tooltip on the page is
-   * open, moving to this trigger shows at once.
+   * Delay before showing on hover (ms). While a tooltip that the pointer
+   * opened is still open, moving the pointer to this trigger shows at once.
    * @default 200
    */
   delay?: number;
@@ -500,8 +509,11 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   }
 
   // Clear all timeouts
+  // Also leaves the tooltip group: a show or hide outside the hover timers,
+  // such as keyboard focus, a press or Escape, ends this tooltip's hover turn.
   const clearTimeouts = useCallback(() => {
     hover.cancel();
+    hover.closed();
   }, [hover]);
 
   // Touch resolves immediately: the hover delays exist to filter out a pointer
@@ -650,11 +662,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       latestRef.current.isOpen === undefined && !isHeldRef.current;
     hover.enter(
       triggerRef.current?.ownerDocument ?? document,
-      {
-        enterMs: delay,
-        exitMs: hideDelay > 0 ? hideDelay : HOVER_BRIDGE_DELAY,
-        group: 'tooltip',
-      },
+      tooltipHoverIntent(delay, hideDelay),
       {
         // A show runs only if the tooltip stayed enabled since it was
         // scheduled: nothing would close a tooltip that opens after a disable.
@@ -688,9 +696,8 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     if (isOpen === true || isHeldOpen()) {
       return;
     }
-    const effectiveHideDelay = hideDelay > 0 ? hideDelay : HOVER_BRIDGE_DELAY;
-    hover.leave(hideLayer, effectiveHideDelay);
-  }, [isOpen, isHeldOpen, hover, hideLayer, hideDelay]);
+    hover.leave(tooltipHoverIntent(delay, hideDelay), hideLayer);
+  }, [isOpen, isHeldOpen, hover, hideLayer, delay, hideDelay]);
 
   // Cancel a pending hide (e.g. the pointer entered the tooltip surface).
   const cancelHide = useCallback(() => {
@@ -1304,7 +1311,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   );
 
   const show = useCallback(() => {
-    clearTimeouts();
+    // A pin keeps a hover-opened tooltip in its group: the hand-off then
+    // opens the next tooltip at once and leaves the pinned one open.
+    hover.cancel();
     if (!isEnabled) {
       return;
     }
@@ -1321,14 +1330,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       return;
     }
     showLayer();
-  }, [
-    clearTimeouts,
-    isEnabled,
-    setHeld,
-    armOutsideDismiss,
-    showLayer,
-    latestRef,
-  ]);
+  }, [hover, isEnabled, setHeld, armOutsideDismiss, showLayer, latestRef]);
 
   const hide = useCallback(() => {
     clearTimeouts();

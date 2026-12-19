@@ -148,19 +148,65 @@ describe('useTooltip — hover group', () => {
     expect(showB).not.toHaveBeenCalled();
   });
 
-  it('the hand-off does not close a controlled tooltip', () => {
-    const showB = vi.fn();
+  it('the hand-off opens the next tooltip at once but leaves a pinned one open', () => {
     const hideA = vi.fn();
+    const showB = vi.fn();
+    let pinA = () => {};
+    function Pinnable() {
+      const tooltip = useTooltip({onHide: hideA});
+      pinA = tooltip.show;
+      return (
+        <>
+          <button
+            type="button"
+            ref={tooltip.ref}
+            aria-describedby={tooltip.describedBy}>
+            A
+          </button>
+          {tooltip.renderTooltip('A help')}
+        </>
+      );
+    }
     render(
       <>
-        <Trigger label="A" isOpen onHide={hideA} />
+        <Pinnable />
         <Trigger label="B" onShow={showB} />
       </>,
     );
-    moveOnto(button('B'));
+    moveOnto(button('A'));
     tick(200);
+    act(() => pinA());
+
+    moveOff(button('A'));
+    moveOnto(button('B'));
     expect(showB).toHaveBeenCalledTimes(1);
+    tick(1000);
     expect(hideA).not.toHaveBeenCalled();
+  });
+
+  it('a tooltip that Escape closed and keyboard focus reopened does not close for a hover elsewhere', () => {
+    const hideA = vi.fn();
+    const showB = vi.fn();
+    render(
+      <>
+        <Trigger label="A" onHide={hideA} />
+        <Trigger label="B" onShow={showB} />
+      </>,
+    );
+    moveOnto(button('A'));
+    tick(200);
+    fireEvent.keyDown(button('A'), {key: 'Escape'});
+    expect(hideA).toHaveBeenCalledTimes(1);
+
+    const matches = button('A').matches.bind(button('A'));
+    vi.spyOn(button('A'), 'matches').mockImplementation(
+      selector => selector === ':focus-visible' || matches(selector),
+    );
+    act(() => button('A').focus());
+
+    moveOnto(button('B'));
+    expect(showB).not.toHaveBeenCalled();
+    expect(hideA).toHaveBeenCalledTimes(1);
   });
 
   it('a tooltip whose trigger goes away during the exit guard still closes', () => {

@@ -1,10 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {
-  HoverGestureRecognizer,
-  type HoverOwner,
-} from '../HoverGestureRecognizer';
+import {HoverGestureRecognizer, type HoverOwner} from './hoverIntent';
 
 function makeOwner(overrides: Partial<HoverOwner> = {}) {
   let open = false;
@@ -51,7 +48,7 @@ describe('HoverGestureRecognizer', () => {
     const owner = makeOwner();
     recognizer.enter(document, intent, owner);
     vi.advanceTimersByTime(50);
-    recognizer.leave(owner.hide, intent.exitMs);
+    recognizer.leave(intent, owner.hide);
     vi.advanceTimersByTime(500);
     expect(owner.show).not.toHaveBeenCalled();
   });
@@ -61,12 +58,12 @@ describe('HoverGestureRecognizer', () => {
     const owner = makeOwner();
     recognizer.enter(document, intent, owner);
     vi.advanceTimersByTime(200);
-    recognizer.leave(owner.hide, intent.exitMs);
+    recognizer.leave(intent, owner.hide);
     vi.advanceTimersByTime(50);
     recognizer.cancelExit();
     vi.advanceTimersByTime(500);
     expect(owner.hide).not.toHaveBeenCalled();
-    recognizer.leave(owner.hide, intent.exitMs);
+    recognizer.leave(intent, owner.hide);
     vi.advanceTimersByTime(99);
     expect(owner.hide).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
@@ -93,7 +90,7 @@ describe('HoverGestureRecognizer', () => {
     const b = makeOwner();
     first.enter(document, intent, a);
     vi.advanceTimersByTime(200);
-    first.leave(a.hide, intent.exitMs);
+    first.leave(intent, a.hide);
     vi.advanceTimersByTime(100);
     second.enter(document, intent, b);
     expect(b.show).not.toHaveBeenCalled();
@@ -146,7 +143,7 @@ describe('HoverGestureRecognizer', () => {
 
     recognizer.enter(document, intent, owner);
     vi.advanceTimersByTime(200);
-    recognizer.leave(owner.hide, intent.exitMs);
+    recognizer.leave(intent, owner.hide);
     recognizer.detach();
     vi.advanceTimersByTime(100);
     expect(owner.hide).toHaveBeenCalledTimes(1);

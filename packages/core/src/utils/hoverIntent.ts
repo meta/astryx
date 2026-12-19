@@ -1,12 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file HoverGestureRecognizer.ts
+ * @file hoverIntent.ts
  * @input Mouse and pen hover entries and exits that an owner hook reports
  * @output Exports HoverGestureRecognizer, its HoverIntent setting and the
  *   HoverOwner callbacks it drives
  * @position Shared hover timing for Core hover-shown surfaces: the entry
- *   delay, the exit guard and the hand-off within a group
+ *   delay, the exit guard and the hand-off within a group. It holds no touch
+ *   code, so components that must not load the gesture modules can use it
  *
  * The owner hook listens for hover itself and calls `enter` and `leave`.
  * This module only times them, so it never sees a finger and registers no
@@ -103,13 +104,13 @@ export class HoverGestureRecognizer {
   }
 
   /** The pointer left the trigger and the surface. Hides after `exitMs`. */
-  leave(hide: () => void, exitMs: number): void {
+  leave(intent: HoverIntent, hide: () => void): void {
     this.cancel();
     this.exitTimer = setTimeout(() => {
       this.exitTimer = null;
       this.leaveGroup();
       hide();
-    }, exitMs);
+    }, intent.exitMs);
   }
 
   /** Drops a pending show, for example when a pen lands on the trigger. */
@@ -143,7 +144,10 @@ export class HoverGestureRecognizer {
     this.cancelEnter();
   }
 
-  /** The owner closed for another reason: it is no longer the open member. */
+  /**
+   * The owner showed or hid for another reason, such as keyboard focus, a
+   * press or Escape: it is no longer the open member of its group.
+   */
   closed(): void {
     this.leaveGroup();
   }
