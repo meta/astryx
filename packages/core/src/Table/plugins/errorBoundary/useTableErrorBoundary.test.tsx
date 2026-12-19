@@ -185,6 +185,23 @@ describe('useTableErrorBoundary', () => {
     expect(bodyRows(view.container)[1].textContent).toBe('Fix Beta');
   });
 
+  it('keeps the error cell and healthy rows when the app reporter throws', () => {
+    const onError = vi.fn(() => {
+      throw new Error('reporter unavailable');
+    });
+    render(<Fixture onError={onError} />);
+
+    expect(onError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({message: 'cannot show b'}),
+      rows[1],
+    );
+    expect(
+      screen.getByRole('cell', {name: "This row couldn't be shown"}),
+    ).toBeTruthy();
+    expect(screen.getByRole('cell', {name: 'Alpha'})).toBeTruthy();
+    expect(screen.getByRole('cell', {name: 'Gamma'})).toBeTruthy();
+  });
+
   it('reports each failure once, and not again on rerender', () => {
     const onError = vi.fn();
     const view = render(

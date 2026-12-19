@@ -37,7 +37,6 @@ const styles = stylex.create({
   },
 });
 
-/** The default content of a failed row: a decorative icon and the row error text. */
 function TableRowErrorDefault(): ReactElement {
   const t = useComponentTranslator();
   return (
@@ -156,7 +155,11 @@ export class TableRowBoundary extends Component<
   }
 
   componentDidCatch(error: unknown): void {
-    this.props.fallback.report(error, this.props.item);
+    try {
+      this.props.fallback.report(error, this.props.item);
+    } catch {
+      devWarn('Table', 'onError threw while reporting a failed row.');
+    }
   }
 
   render(): ReactNode {

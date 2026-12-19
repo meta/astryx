@@ -35,7 +35,10 @@ export interface UseTableErrorBoundaryConfig<
    * and a short message. If it throws, the row shows that default.
    */
   renderError?: (error: unknown, item: T) => ReactNode;
-  /** Called once for each row failure, after the failed row shows. */
+  /**
+   * Called once for each row failure, after the failed row shows. A throw
+   * from the reporter does not replace the Table or the failed row.
+   */
   onError?: (error: unknown, item: T) => void;
 }
 

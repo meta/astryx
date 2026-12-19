@@ -31,7 +31,7 @@ export const docs = {
       type: '(error: unknown, item: T) => void',
       required: false,
       description:
-        'Called once for each row failure, after the failed row shows. Table calls the function of the last committed render.',
+        'Called once for each row failure, after the failed row shows. Table calls the function of the last committed render. If the function throws, the failed row and the other rows stay visible.',
     },
   ],
 };
