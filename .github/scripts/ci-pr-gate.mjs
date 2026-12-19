@@ -51,8 +51,9 @@ export function gated(condition, gate = PR_CI_GATE) {
 }
 
 /**
- * The job's own condition, without the gate in front, nor the heavy-suite
- * guard a heavy job adds after it (spec:AST-030 FR16).
+ * The job's own condition, without the gate in front, nor the guard a capped
+ * heavy job adds after it (spec:AST-030 FR16). Another heavy job keeps its
+ * `!cancelled()` wrapper.
  */
 export function ungated(condition) {
   let expression = condition.replace(/^\$\{\{\s*|\s*\}\}$/g, '');
