@@ -41,8 +41,8 @@
 // background. See AstryxFragmentBackBridge for why the host keeps its own back callback.
 //
 // Focus: out of touch mode (a keyboard, D-pad, switch access) the screen a push, a replace or a reset brings on top holds
-// the window's offers of focus to its views while its change runs, then takes its initial focus from its own top
-// (focusNewTop). A pop leaves the revealed screen the focus the platform gives it; touch mode is unchanged.
+// the window's offers of focus to its views until it takes its initial focus from its own top: when its change settles,
+// or when a control first appears in it (focusNewTop). A pop leaves the revealed screen the focus the platform gives it; touch mode is unchanged.
 //
 // Process death: the host fragment is never restored (StackRestore): a re-created one removes itself and its back stack;
 // the remounted JavaScript tree builds the stack again.
@@ -657,16 +657,22 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
    * wherever that is: in a screen that is still mounting, that was a view far down its list (a text React Native makes
    * focusable once its state arrives), and the scroll view scrolled it into sight, so the screen opened scrolled (with a
    * collapsing header, its bars hidden). A screen a change brings on top (a push, a replace, a reset, the stack's first
-   * screen) holds those offers (AstryxScreenContainer.holdsFocusOffers) until the change settles, then takes its initial
-   * focus from its own top (giveInitialFocus). Touch mode is unchanged (nothing is held or taken), and so is a pop: the
-   * revealed screen gets the focus the platform gives it.
+   * screen) holds those offers (AstryxScreenContainer.holdsFocusOffers) until it has its initial focus from its own top
+   * (giveInitialFocus): when the change settles, or, while it shows no focusable control yet (content that loads later),
+   * when one appears. Until then nothing in it is focused and it stays at its top, as a new web page leaves the focus at
+   * the document's start. Touch mode is unchanged (nothing is held or taken), and so is a pop: the revealed screen gets
+   * the focus the platform gives it.
    */
   private var initialFocusScreen: AstryxStackScreenView? = null
+  /** The held screen's change settled with nothing to focus: each held offer looks again (one look per frame). */
+  private var initialFocusWaits = false
+  private var initialFocusLookPosted = false
 
   private fun focusNewTop(screen: AstryxStackScreenView) {
     releaseFocusOffers()
     if (!isAttachedToWindow || isInTouchMode) return
     screen.container.holdsFocusOffers = true
+    screen.container.onHeldFocusOffer = ::focusOfferHeld
     initialFocusScreen = screen
   }
 
@@ -674,24 +680,48 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
   private fun releaseFocusOffers(): AstryxStackScreenView? {
     val screen = initialFocusScreen ?: return null
     initialFocusScreen = null
+    initialFocusWaits = false
     screen.container.holdsFocusOffers = false
+    screen.container.onHeldFocusOffer = null
     return screen
   }
 
+  /** A view in the held screen became focusable after its change settled: look for the initial focus again. */
+  private fun focusOfferHeld() {
+    if (!initialFocusWaits || initialFocusLookPosted) return
+    initialFocusLookPosted = true
+    post {
+      initialFocusLookPosted = false
+      if (initialFocusWaits) giveInitialFocus()
+    }
+  }
+
   /**
-   * The change settled: the screen it brought on top, if it is still the top, on screen (a stack in an unselected tab
-   * takes nothing) and left with no focus in it, focuses its view nearest its top (initialFocusTarget). A focus something
-   * asked for during the change stays: an autofocus, a nested stack's own new screen, or the platform's search from the
-   * window's top when the focused view left with the outgoing screen. A scroll view that took the focus itself is no
-   * focus for this: it would hand it to whichever of its children turns focusable next.
+   * The screen the change brought on top, if it is still the top, on screen (a stack in an unselected tab takes nothing)
+   * and has no focus in it, focuses its view nearest its top (initialFocusTarget). A focus something asked for during
+   * the change stays: an autofocus, a nested stack's own new screen, or the platform's search from the window's top when
+   * the focused view left with the outgoing screen. A scroll view that took the focus itself is no focus for this: it
+   * would hand it to whichever of its children turns focusable next. With nothing to focus yet, the screen keeps holding
+   * the offers and looks again when a view in it becomes focusable (focusOfferHeld).
    */
   private fun giveInitialFocus() {
-    val screen = releaseFocusOffers() ?: return
-    if (deleted || isInTouchMode || !screen.isAttachedToWindow || topScreen() !== screen) return
-    if (!screen.isShown || drawsNothing()) return
+    val screen = initialFocusScreen ?: return
+    if (deleted || isInTouchMode || !screen.isAttachedToWindow || topScreen() !== screen || !screen.isShown || drawsNothing()) {
+      releaseFocusOffers()
+      return
+    }
     val focused = screen.findFocus()
-    if (focused != null && !(focused is ViewGroup && focused.descendantFocusability == ViewGroup.FOCUS_AFTER_DESCENDANTS)) return
-    initialFocusTarget(screen)?.requestFocus(View.FOCUS_DOWN)
+    if (focused != null && !(focused is ViewGroup && focused.descendantFocusability == ViewGroup.FOCUS_AFTER_DESCENDANTS)) {
+      releaseFocusOffers()
+      return
+    }
+    val target = initialFocusTarget(screen)
+    if (target == null) {
+      initialFocusWaits = true
+      return
+    }
+    releaseFocusOffers()
+    target.requestFocus(View.FOCUS_DOWN)
   }
 
   /**

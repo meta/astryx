@@ -600,14 +600,18 @@ internal class AstryxScreenContainer(context: Context, internal val screen: Astr
   }
 
   /**
-   * While set (a screen just brought on top, out of touch mode, until its change settles: AstryxStackHostView.focusNewTop),
+   * While set (a screen just brought on top, out of touch mode, until it has its initial focus: AstryxStackHostView.focusNewTop),
    * a view in this screen that becomes focusable does not take the window's focus: the window offers it to the first view
-   * that does, which in a screen still mounting is anywhere down its list.
+   * that does, which in a screen still mounting is anywhere down its list. [onHeldFocusOffer] hears each held offer.
    */
   internal var holdsFocusOffers = false
+  internal var onHeldFocusOffer: (() -> Unit)? = null
 
   override fun focusableViewAvailable(v: View) {
-    if (holdsFocusOffers) return
+    if (holdsFocusOffers) {
+      onHeldFocusOffer?.invoke()
+      return
+    }
     super.focusableViewAvailable(v)
   }
 

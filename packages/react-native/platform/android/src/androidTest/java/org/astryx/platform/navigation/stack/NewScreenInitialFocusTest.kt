@@ -111,9 +111,9 @@ internal class NewScreenInitialFocusTest {
   /**
    * A screen whose content is React Native's scroll view over a long column of rows (a feed) under a header drawn over
    * it (after the scroll view in React's order, as a floating app header is): the header's control is focusable when it
-   * mounts, the rows only once [becomeFocusable] runs.
+   * mounts (unless [headerLater]: content that loads after the screen settles), the rows only once [becomeFocusable] runs.
    */
-  private fun feedScreen(route: String): Feed {
+  private fun feedScreen(route: String, headerLater: Boolean = false): Feed {
     val screen = AstryxStackScreenView(themed)
     screen.applyProp("routeKey", route)
     screen.applyProp("headerShown", false)
@@ -129,7 +129,7 @@ internal class NewScreenInitialFocusTest {
     screen.addView(scroll)
     val header =
         ReactViewGroup(themed).apply {
-          isFocusable = true
+          isFocusable = !headerLater
           id = HEADER_ID
           layout(windowWidth - 2 * ROW_PX, 0, windowWidth - ROW_PX, ROW_PX / 2)
         }
@@ -224,10 +224,44 @@ internal class NewScreenInitialFocusTest {
     assertFeedAtTop(feed)
   }
 
-  private fun assertFeedAtTop(feed: Feed) {
+  @Test
+  fun aPushedScreenWhoseControlsAllAppearAfterItSettlesOpensAtItsTop() {
+    instrumentation.setInTouchMode(false)
+    val (first, rows) = plainScreen("first", firstRows)
+    push(first, 0)
+    instrumentation.runOnMainSync { rows.last().requestFocus() }
+    // Nothing in the feed is focusable when its change settles (its content loads later); then the rows, lowest first,
+    // and the header's control.
+    val feed = feedScreen("feed", headerLater = true)
+    push(feed.screen, 1)
+    instrumentation.runOnMainSync {
+      feed.rows.reversed().forEach { it.isFocusable = true }
+      feed.header.isFocusable = true
+    }
+    settle()
+    // The header's control and the first row share the top edge: the start edge picks the row.
+    assertFeedAtTop(feed, expected = feed.rows.first())
+  }
+
+  @Test
+  fun aPushedScreenWhoseControlsAppearOnlyBelowItsFirstScreenfulStaysAtItsTop() {
+    instrumentation.setInTouchMode(false)
+    val (first, rows) = plainScreen("first", firstRows)
+    push(first, 0)
+    instrumentation.runOnMainSync { rows.last().requestFocus() }
+    val feed = feedScreen("feed", headerLater = true)
+    push(feed.screen, 1)
+    becomeFocusable(feed.rows.drop(firstRows + 2))
+    // As a new web page leaves the focus at the document's start: nothing on the feed takes it, and the feed stays put.
+    assertEquals("the feed did not scroll", 0, scrollY(feed.scroll))
+    val now = focused()
+    assertTrue("no row below the first screenful has the focus (got ${now?.id})", now !in feed.rows)
+  }
+
+  private fun assertFeedAtTop(feed: Feed, expected: View = feed.header) {
     val now = focused()
     assertEquals("the feed did not scroll", 0, scrollY(feed.scroll))
-    assertSame("the control nearest the new screen's top has the focus (got ${now?.id})", feed.header, now)
+    assertSame("the control nearest the new screen's top has the focus (got ${now?.id})", expected, now)
     var top = -1
     instrumentation.runOnMainSync {
       val at = IntArray(2)
