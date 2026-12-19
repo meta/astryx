@@ -1,5 +1,36 @@
 # @astryxdesign/cli
 
+# 0.7.29
+
+#### New Features
+
+- `astryx doctor` has a heuristic warning, `page-color-scheme`, for an app that loads Core's `reset.css` while its own `.css` paints fixed light colors or switches colors on a dark class, and nothing sets the page's `color-scheme`. In OS dark mode such an app can show light text on light surfaces. The warning names the lines to add. It is a heuristic: some setups get no warning or a false one, such as colors set in Tailwind classes or Sass, or Core's CSS compiled into a build folder like `public/`.
+- Neutral uses softer control outlines and selection fills. The shared control border changes from `#848484` to `#D4D4D4` in light mode and from `#777777` to `#525252` in dark mode. The muted accent changes from `#D4D4D4` to translucent black (`#0000000E`) in light mode and from `#474747` to translucent white (`#FFFFFF0C`) in dark mode. The tint blends with the background: it looks like `#F1F1F1` on white and `#262626` on the dark page background (`#1B1B1B`). To keep the earlier look in a custom theme, extend `neutralTheme` and set `--color-border-control` to `#848484` in light mode and `#777777` in dark mode, and `--color-accent-muted` to `#D4D4D4` in light mode and `#474747` in dark mode.
+
+#### Fixes
+
+- `astryx upgrade` now checks which component a JSX tag refers to before migrating Banner's `defaultIsExpanded` prop. It follows Core aliases and namespace imports and preserves the prop on unrelated components named `Banner`.
+- `astryx doctor`'s `theme-fonts` check ignores `__localTokenOwners` metadata so custom `--font-family-*` tokens in `localTokens` no longer report the owning theme ID as an unloaded font family.
+- When `astryx discover <search>` finds nothing, it no longer suggests installed components as similar names if `--type` names another kind or `--available` is set. When the search does match, but `--type`, `--installed` or `--available` rules out every match, the error names the filter whose removal brings a match back, or both when only removing both does (`"Chart" is ruled out by --available`), and suggests the search without it, keeping any other filter. Before, `discover Chart --available` answered `"Chart" not found` with the installed Chart as a similar name, and a query with no installed near name said it was not found in any package.
+- `astryx hook` opens a `create…` factory whose doc names its own `use…` hook (`createAnimator`, `createDragToSnapPoints`, `createPanGesture`), though `hook --list` leaves it out. When `astryx template` or `astryx docs` misses such a name, the suggestions now include `astryx hook <name>`, as they already do for other hooks and factories, and an unknown command with that name (`astryx createAnimator`) points to `astryx hook <name>` instead of only `astryx help`.
+
+#### Documentation
+
+- The theme template's comment and Core's color-scale generator comment no longer list a 3:1 control edge among their contrast guarantees. Both say the generator tone-bumps `--color-border-control` toward 3:1 today, and that whether a rendered control needs a 3:1 edge is decided per control.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @dante01yoon
+- @jonxsong
+- @m3tinbekar
+- @nynexman4464
+- @rubyycheung
+
+---
+
 # 0.7.28
 
 #### Fixes

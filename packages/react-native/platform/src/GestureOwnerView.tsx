@@ -39,7 +39,9 @@ export interface GestureOwnerViewProps extends OwnerViewProps {}
 export function GestureOwnerView(
   props: GestureOwnerViewProps,
 ): React.JSX.Element {
-  reportUnknownProps('GestureOwnerView', props);
+  if (__DEV__) {
+    reportUnknownProps('GestureOwnerView', props);
+  }
   return GestureOwnerViewContent(props);
 }
 

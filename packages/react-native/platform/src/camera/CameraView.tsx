@@ -159,7 +159,9 @@ type Mode = 'native' | 'simulated' | 'checking' | 'waiting';
 
 export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
   function Camera(props, ref) {
-    reportUnknownProps('CameraView', props);
+    if (__DEV__) {
+      reportUnknownProps('CameraView', props);
+    }
     const {
       facing = 'back',
       zoom = 1,

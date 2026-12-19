@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it, vi} from 'vitest';
 import yaml from 'yaml';
-import {ungated} from './ci-pr-gate.mjs';
+import {ungated, withoutReportGate} from './ci-pr-gate.mjs';
 
 // The raw file host is offline here, so the dispatcher reads its rate-limit
 // helper through the API.
@@ -129,7 +129,7 @@ describe('visual, accessibility and RTL owners', () => {
     const undecided = ci.jobs.test.steps.find(
       item => item.name === 'Fail when pr-visual ran but never decided',
     );
-    expect(undecided.if).toBe(
+    expect(withoutReportGate(undecided.if)).toBe(
       "github.event_name == 'pull_request' && (needs.pr-visual.result == 'cancelled' || needs.pr-visual.result == 'failure') && needs.pr-visual.outputs.visual_block_reason == ''",
     );
     const runUndecided = config => {
@@ -359,7 +359,9 @@ describe('visual, accessibility and RTL owners', () => {
       candidate =>
         candidate.name === "Fail on the pull request's own screenshot changes",
     );
-    expect(join.if).toBe("needs.pr-visual.outputs.visual_blocks == 'true'");
+    expect(withoutReportGate(join.if)).toBe(
+      "needs.pr-visual.outputs.visual_blocks == 'true'",
+    );
     expect(join.run).toContain('exit 1');
     const names = visual.steps.map(candidate => candidate.name);
     expect(names.indexOf('Decide which visual changes block')).toBeGreaterThan(
@@ -396,8 +398,9 @@ describe('visual, accessibility and RTL owners', () => {
       '.run-labels/.github/scripts/run-labels.cjs',
     );
     // It runs for the release check too, so its owners' needs succeed there.
+    // `!cancelled()` keeps it running when heavy-ci skips.
     expect(ungated(gate.if)).toBe(
-      "github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check'",
+      "!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check'))",
     );
   });
 

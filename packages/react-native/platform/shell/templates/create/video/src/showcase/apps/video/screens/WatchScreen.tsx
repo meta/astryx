@@ -26,6 +26,10 @@ import {Pressable, usePressFeedback} from '@astryxdesign/react-native';
 import {createStyles} from '@astryxdesign/react-native/styles';
 import {useMiniClearance, useNotify} from '../chrome';
 import {
+  useHostControlBottomClearance,
+  withHostClearance,
+} from '../../../hostControl';
+import {
   ageLabel,
   channel,
   compactCount,
@@ -257,6 +261,8 @@ export function WatchScreen({
   const playback = usePlayback();
   const nav = useVideoNav();
   const {clearance} = useMiniClearance();
+  // Up next's last row scrolls clear of the Showcase's floating tools button too (a plain scroll view: no inset adjustment).
+  const toolsClearance = useHostControlBottomClearance({insetAdjusted: false});
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const videoId = route.params.videoId;
   const item = video(videoId);
@@ -288,7 +294,10 @@ export function WatchScreen({
         style={s.root}
         contentContainerStyle={[
           s.body,
-          {paddingBottom: insets.bottom + clearance},
+          withHostClearance(
+            {paddingBottom: insets.bottom + clearance},
+            toolsClearance,
+          ),
         ]}
         testID="video-watch-scroll">
         <View style={s.gutter}>

@@ -10,10 +10,13 @@
  * second try. The bounds are for the tool alone: they lower no test budget.
  */
 
+import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
+import {withoutReportGate} from './ci-pr-gate.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const ci = yaml.parse(
@@ -56,9 +59,11 @@ const retryBound = (/** @type {string} */ job) => {
 const unwrap = (/** @type {unknown} */ condition) =>
   condition == null
     ? ''
-    : String(condition)
-        .replace(/^\$\{\{\s*/, '')
-        .replace(/\s*\}\}$/, '');
+    : withoutReportGate(
+        String(condition)
+          .replace(/^\$\{\{\s*/, '')
+          .replace(/\s*\}\}$/, ''),
+      );
 
 /** A checkout tried twice: neither a short job's nor a full-history one. */
 const retried = (/** @type {string} */ job) =>
@@ -112,15 +117,20 @@ describe('ci.yml checkout steps', () => {
           step['continue-on-error'] === true &&
           again?.id === `${id}_again` &&
           again.uses === step.uses &&
-          JSON.stringify(again.with) === JSON.stringify(step.with) &&
+          JSON.stringify(again.with) ===
+            JSON.stringify(
+              step.with?.path === '.ci-admission-primary'
+                ? {...step.with, path: '.ci-admission-retry'}
+                : step.with,
+            ) &&
           again['continue-on-error'] === true &&
           again['timeout-minutes'] === step['timeout-minutes'] &&
-          String(again.if).endsWith(
+          unwrap(again.if).endsWith(
             `steps.${id}.outcome != 'success' && steps.${id}.outcome != 'skipped'`,
           ) &&
           String(again.if).includes(unwrap(step.if)) &&
           stop?.name === 'Stop when the checkout failed twice' &&
-          String(stop.if).endsWith(
+          unwrap(stop.if).endsWith(
             `steps.${id}.outcome != 'success' && steps.${id}.outcome != 'skipped' && steps.${id}_again.outcome != 'success'`,
           ) &&
           String(stop.if).includes(unwrap(step.if)) &&
@@ -130,6 +140,67 @@ describe('ci.yml checkout steps', () => {
       });
     }
     expect(wrong).toEqual([]);
+  });
+
+  it('gives each admission checkout try its own folder and links the one that succeeded', () => {
+    const deploy = yaml.parse(
+      fs.readFileSync(path.join(root, '.github/workflows/deploy.yml'), 'utf8'),
+    );
+    const jobs = [
+      ['room', ci.jobs.room, 'checkout_again'],
+      ['admission', ci.jobs.admission, 'checkout_again'],
+      ['main-commit', deploy.jobs['main-commit'], 'checkout-again'],
+    ];
+    for (const [name, job, againId] of jobs) {
+      const steps = /** @type {any[]} */ (job.steps);
+      const first = steps.find(step => step.id === 'checkout');
+      const again = steps.find(step => step.id === againId);
+      // No job shares a folder between its two tries.
+      expect([first.with.path, again.with.path], name).toEqual([
+        '.ci-admission-primary',
+        '.ci-admission-retry',
+      ]);
+      const select = steps.find(
+        step => step.name === 'Use the successful admission checkout',
+      );
+      expect(select.if, name).toBe(
+        `steps.checkout.outcome == 'success' || steps.${againId}.outcome == 'success'`,
+      );
+      const choice =
+        /^\$\{\{ steps\.checkout\.outcome == 'success' && '([^']+)' \|\| '([^']+)' \}\}$/.exec(
+          select.env.CHECKOUT_PATH,
+        );
+      expect(choice, name).not.toBeNull();
+      // Each try's outcome picks its own folder, and the link step resolves
+      // the local action's path to that folder.
+      for (const [firstOutcome, attempt] of [
+        ['success', 'primary'],
+        ['failure', 'retry'],
+      ]) {
+        const checkoutPath = firstOutcome === 'success' ? choice[1] : choice[2];
+        expect(checkoutPath, name).toBe(`.ci-admission-${attempt}`);
+        const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-admission-'));
+        try {
+          for (const source of ['primary', 'retry']) {
+            const checkout = path.join(cwd, `.ci-admission-${source}`);
+            fs.mkdirSync(checkout);
+            fs.writeFileSync(path.join(checkout, 'marker'), source);
+          }
+          const result = spawnSync('bash', ['-ec', select.run], {
+            cwd,
+            env: {...process.env, CHECKOUT_PATH: checkoutPath},
+            encoding: 'utf8',
+          });
+          expect(result.status, result.stderr).toBe(0);
+          expect(
+            fs.readFileSync(path.join(cwd, '.ci-admission/marker'), 'utf8'),
+            name,
+          ).toBe(attempt);
+        } finally {
+          fs.rmSync(cwd, {recursive: true, force: true});
+        }
+      }
+    }
   });
 
   it('end both tries before their job does', () => {

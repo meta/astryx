@@ -273,7 +273,9 @@ export function isDragSnapViewAvailable(): boolean {
  * core's result.ts); `isDragSnapViewAvailable()` says which, so the caller runs its drawn gesture instead.
  */
 export function DragSnapView(props: NativeDragSnapProps): React.JSX.Element {
-  reportUnknownProps('DragSnapView', props);
+  if (__DEV__) {
+    reportUnknownProps('DragSnapView', props);
+  }
   if (ready === undefined) {
     const Host = controlsHandles().DragSnap ?? null;
     const commands = controlsHandles().DragSnapCommands ?? null;

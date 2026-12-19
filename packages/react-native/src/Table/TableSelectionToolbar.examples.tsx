@@ -83,7 +83,7 @@ export const examples = defineExamples<TableSelectionToolbarProps>({
     },
     {
       kind: 'missing',
-      text: 'no useTableSelectionState hook: the Table selection plugin is web-only, so the caller builds the selection object',
+      text: 'core’s useTableSelection plugin is web-only: the Table takes useTableSelectionState’s selectionConfig in its `selection` prop instead',
     },
   ],
   platforms: ['ios', 'android'],

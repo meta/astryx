@@ -139,7 +139,9 @@ export function pdfSourceUri(source: PdfSource): string {
 
 export const PdfView = React.forwardRef<PdfViewHandle, PdfViewProps>(
   function AstryxPdfView(props, ref) {
-    reportUnknownProps('PdfView', props);
+    if (__DEV__) {
+      reportUnknownProps('PdfView', props);
+    }
     const {
       source,
       initialPageIndex: givenPageIndex,

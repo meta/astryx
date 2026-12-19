@@ -256,6 +256,15 @@
     }
   },
   {
+    "component": "CodeDiff",
+    "storyId": "core-codediff--character-highlight",
+    "dims": ["D2"],
+    "selectors": {
+      "prev": ".astryx-code-diff-path",
+      "next": ".astryx-code-diff-header span:text-is(\"+10\")"
+    }
+  },
+  {
     "component": "CommandPalette",
     "storyId": "core-commandpalette--default",
     "dims": ["D2"],
@@ -334,15 +343,6 @@
     "selectors": {
       "prev": ".astryx-dialog-header-title-block",
       "next": ".astryx-dialog-header-end-content"
-    }
-  },
-  {
-    "component": "DiffViewer",
-    "storyId": "lab-diffviewer--character-highlight",
-    "dims": ["D2"],
-    "selectors": {
-      "prev": ".astryx-diff-viewer-path",
-      "next": ".astryx-diff-viewer-header span:text-is(\"+10\")"
     }
   },
   {

@@ -78,9 +78,11 @@ export interface AstryxAppRootProps {
 }
 
 export function AstryxAppRoot(props: AstryxAppRootProps): React.JSX.Element {
-  reportUnknownProps('AstryxAppRoot', props);
-  // Checked under the root's name; the hosts provider it renders skips the check.
-  reportUnknownProps('AstryxAppRoot nativeHosts', props.nativeHosts);
+  if (__DEV__) {
+    reportUnknownProps('AstryxAppRoot', props);
+    // Checked under the root's name; the hosts provider it renders skips the check.
+    reportUnknownProps('AstryxAppRoot nativeHosts', props.nativeHosts);
+  }
   const {
     theme,
     nativeTheme,

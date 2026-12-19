@@ -41,6 +41,8 @@ export type TokenGroupProps = TokenGroupCoreProps & RNBaseProps;
 export function TokenGroup(props: TokenGroupProps): React.JSX.Element {
   const {...base} = props;
   useInspectable('TokenGroup', base, undefined, base.size);
-  reportUnknownProps('TokenGroup', props);
+  if (__DEV__) {
+    reportUnknownProps('TokenGroup', props);
+  }
   return <TokenGroupView {...base} inspectName="TokenGroup" />;
 }

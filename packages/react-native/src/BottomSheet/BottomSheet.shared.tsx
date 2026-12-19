@@ -273,7 +273,9 @@ export function BottomSheetBody({
   ...props
 }: BottomSheetBodyProps & DrawnSheetInternals): React.JSX.Element | null {
   useInspectable('BottomSheet', props);
-  reportUnknownProps('BottomSheet', props);
+  if (__DEV__) {
+    reportUnknownProps('BottomSheet', props);
+  }
   const host = usePresentationHost();
   const chosen = selectPresentation(presentation, 'sheet', host);
   if (
