@@ -545,13 +545,13 @@ export interface DateInputProps extends Omit<
   nativePicker?: DateInputNativePicker;
 
   /**
-   * Which surface collects the date. Every value opens
+   * Which surface collects the date (`spec:AST-043` FR1). Every value opens
    * a picker; the typed-field-only `'text-input'` belongs to `TimeInput`.
    *
    * - `'popover'`: Astryx's typed field + calendar popover on every pointer
    * - `'bottom-sheet'`: Astryx's bottom-sheet calendar on every pointer
    * - `'native'`: the browser/OS picker on every pointer, with no Astryx
-   *   fallback, except in a calendar other than `gregory` or
+   *   fallback (FR2), except in a calendar other than `gregory` or
    *   `iso8601`, where it is `'adaptive-bottom-sheet'` and warns in
    *   development
    * - `'adaptive-bottom-sheet'`: popover on a fine pointer, bottom sheet on
