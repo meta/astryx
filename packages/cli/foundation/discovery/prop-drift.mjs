@@ -1920,6 +1920,27 @@ function hasUnresolvedPart(ts, checker, type, depth, seen) {
 }
 
 /**
+ * The real folder of a package linked into `node_modules` (a workspace
+ * package or `npm link`), or null. A regular install inside a linked
+ * `node_modules` folder is not linked: only the package entry counts.
+ * @param {string} packageDir
+ * @returns {string | null}
+ */
+function linkedPackageDir(packageDir) {
+  const given = path.resolve(packageDir);
+  let real;
+  try {
+    if (!fs.lstatSync(given).isSymbolicLink()) return null;
+    real = fs.realpathSync(given);
+  } catch {
+    return null;
+  }
+  const below = (/** @type {string} */ dir) =>
+    dir.split(path.sep).includes('node_modules');
+  return below(given) && !below(real) ? real : null;
+}
+
+/**
  * Compare each documented prop table with the TypeScript props of the export
  * it describes.
  * @param {PropDriftTable[]} tables
@@ -1928,7 +1949,26 @@ function hasUnresolvedPart(ts, checker, type, depth, seen) {
  * @returns {PropDriftReport & Partial<PropDriftCallbacks>}
  */
 export function comparePropTables(tables, options) {
-  const {packageDir, resolveFrom, callbacks = false} = options;
+  const {resolveFrom, callbacks = false} = options;
+  // A linked package is compared where it really is, so TypeScript reads its
+  // config and its files at one path, as `tsc -p` does there.
+  const linked = linkedPackageDir(options.packageDir);
+  const packageDir = linked ?? options.packageDir;
+  if (linked) {
+    const given = path.resolve(options.packageDir);
+    const real = (/** @type {string} */ file) => {
+      const rel = path.relative(given, path.resolve(file));
+      return rel === '..' ||
+        rel.startsWith(`..${path.sep}`) ||
+        path.isAbsolute(rel)
+        ? file
+        : path.join(linked, rel);
+    };
+    tables = tables.map(table => ({
+      ...table,
+      sources: table.sources.map(real),
+    }));
+  }
   const projectDir = resolveFrom.find(Boolean) || packageDir;
   const compiler = resolveProjectTypeScript(resolveFrom);
   if (!compiler?.ts) {
