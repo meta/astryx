@@ -180,13 +180,6 @@ axis; a flip mirrors the insets, margins and self alignment together.
 Clearance is applied to both edges of the placement axis so a flip retains the
 gap.
 
-INV5 gap: in Firefox, an anchored layer whose direction differs from the
-document root's can land at the far edge of the viewport on the inline axis
-instead of beside its anchor, as a right-to-left submenu flyout under a
-left-to-right root does. Chromium places it beside its anchor. Firefox is in
-the full-support tier (`spec:AST-013` FR1, FR5), so this is a gap in that
-tier, not a reduced-support case.
-
 INV21 gap: in Firefox, after a scroll of the page or of a container around the
 trigger, a layer that its own option places from its anchor at its block-start
 edge, with a block-end inset that is not `auto`, lands one scroll distance
@@ -199,7 +192,8 @@ Separately, after such a scroll, a tall Tooltip fitted to the room above its
 trigger on a phone takes the wrong size and position. A layer above its
 trigger at its own size, and a menu flipped to its other side, land beside
 their trigger. Chromium and WebKit resolve every inset against the scrolled
-anchor. As with the INV5 gap, Firefox is in the full-support tier.
+anchor. Firefox is in the full-support tier (`spec:AST-013` FR1, FR5), so
+this is a gap in that tier, not a reduced-support case.
 
 INV21 gap: in Chromium, a trigger inside SVG `<foreignObject>` cannot be a
 CSS anchor, so an anchored surface for it opens at the viewport corner.
@@ -354,13 +348,12 @@ anchored geometry, or collision fallbacks.
 Public docs do not yet state this reduced behavior as a support boundary. The
 accepted support contract and documentation change are owned by `spec:AST-003`.
 
-In the full-support tier, Firefox has two placement gaps that this record
-names under INV5 and INV21: a layer whose direction differs from the document
-root's can land at the far inline edge; and a layer that its own option places
-from its anchor at its block-start edge, with a block-end inset that is not
-`auto`, ignores a scroll of the page or of a container around its trigger,
-and, after such a scroll, a tall Tooltip fitted to the room above its trigger
-on a phone takes the wrong size and position.
+In the full-support tier, Firefox has a placement gap that this record names
+under INV21: a layer that its own option places from its anchor at its
+block-start edge, with a block-end inset that is not `auto`, ignores a scroll
+of the page or of a container around its trigger, and, after such a scroll, a
+tall Tooltip fitted to the room above its trigger on a phone takes the wrong
+size and position.
 
 ### Current Popover lifecycle and light dismissal
 
