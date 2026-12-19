@@ -928,7 +928,7 @@ export function defineTheme<
   // Motion inherits field by field (spec:AST-108 FR5): a duration-scale field
   // or knob the child leaves unset keeps its base's value, so the child's
   // motion tokens come from the merged configuration. They resolve base first,
-  // then generated: what the child
+  // then generated (`architecture:theme-authoring-contract`): what the child
   // generates replaces the base's tokens, its explicit ones included. A
   // child's motion regenerates only what it sets: an inherited slow band and
   // an inherited easing keep the base's tokens.

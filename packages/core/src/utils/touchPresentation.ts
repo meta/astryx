@@ -19,7 +19,7 @@
 //   laptop reports its trackpad and keeps pointer behaviors. Not
 //   `hover: none` (some touch browsers report hover), and not `any-pointer`.
 // - Layout behaviors key on the available size: the theme's compact
-//   definition (AST-012 FR9). A phone in landscape is
+//   definition (AST-012, and its AST-012 FR9). A phone in landscape is
 //   compact by its height.
 // - A presentation that needs both asks for both. No platform is chosen.
 //
