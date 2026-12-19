@@ -108,10 +108,14 @@ export const REMOVE_LINE =
 /**
  * How to share a page as one file, for a share ask only. Agents asked to share
  * a page otherwise hand-build their own single HTML file, whose controls do
- * not work.
+ * not work. It is the one line that names the experimental command, and it
+ * also says that such a page needs no doctor run: the export checks the file
+ * it writes, and agents that ran doctor after every export were checking a
+ * file the export had already checked. The doctor line stays as it is, so a
+ * page or a build that is not shared still gets its doctor run.
  */
 const SHARE_LINE =
-  'When asked to share a page as one file, run `astryx experimental export <page.tsx>`: the file opens anywhere and its controls work; `--reverse` gets the source back.';
+  'When asked to share a page as one file, read `astryx experimental export --help` first, then run `astryx experimental export <page.tsx>`: the file opens anywhere and its controls work; `--reverse` gets the source back. The export checks the file it writes, so a page you only share this way needs no doctor run.';
 
 const MANAGED_MARKER_TEXT = /(?:ASTRYX|XDS):(START|END)/u;
 
