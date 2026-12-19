@@ -897,10 +897,21 @@ describe('the interaction proof legs in ci.yml', () => {
       expect(scope.with.ref).toBeUndefined();
       expect(scope.with.path).toBe('.test-scope');
       expect(scope.with['sparse-checkout'].trim().split('\n')).toEqual([
-        '.github/actions/test-scope',
-        '.github/scripts',
-        'scripts/lib',
+        '/*',
+        '!/*/',
+        '/.github/',
+        '!/.github/*/',
+        '/.github/actions/',
+        '!/.github/actions/*/',
+        '/scripts/',
+        '!/scripts/*/',
+        '/.github/actions/test-scope/',
+        '/.github/scripts/',
+        '/scripts/lib/',
+        '*.interaction.browser.spec.ts',
+        '/packages/core/src/gestures/__tests__/browser/*.browser.spec.ts',
       ]);
+      expect(scope.with['sparse-checkout-cone-mode']).toBe(false);
       // The head checkout replaces the workspace, so a step before it keeps
       // the three files in the runner's temporary directory.
       const keep = step(job, "Keep the leg planner from the workflow's commit");
@@ -1409,6 +1420,131 @@ describe('the interaction proof legs in ci.yml', () => {
       /cannot read no\/such\.spec\.ts/,
     );
     expect(testsReader(undefined)('anything.spec.ts')).toBe(0);
+  });
+
+  it('counts tests from the files in the checkout, without asking git', () => {
+    // A folder with no repository: a read that went through git fails here.
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'legs-source-'));
+    try {
+      const spec =
+        'packages/core/src/A/__tests__/A.interaction.browser.spec.ts';
+      fs.mkdirSync(path.join(folder, path.dirname(spec)), {recursive: true});
+      fs.writeFileSync(
+        path.join(folder, spec),
+        "test('one', () => {});\ntest('two', () => {});\n",
+      );
+      const read = testsReader(folder);
+      expect(read(spec)).toBe(2);
+      expect(() =>
+        read('packages/core/src/B/__tests__/B.interaction.browser.spec.ts'),
+      ).toThrow(/cannot read packages\/core\/src\/B/);
+    } finally {
+      fs.rmSync(folder, {recursive: true, force: true});
+    }
+  });
+
+  it('gets every interaction spec in the scope checkout of each job that counts legs', () => {
+    // Applies each scope checkout's sparse patterns with git to a small tree:
+    // one file of each kind isInteractionSpec counts, near misses it does not
+    // count, and every spec the repository tracks now.
+    const specs = [
+      'packages/core/src/A/__tests__/A.interaction.browser.spec.ts',
+      'packages/lab/src/B/__tests__/B.interaction.browser.spec.ts',
+      'internal/interaction-harness/src/C/C.interaction.browser.spec.ts',
+      'packages/core/src/gestures/__tests__/browser/Swipe.browser.spec.ts',
+    ];
+    const nearMisses = [
+      'packages/core/src/A/__tests__/A.a11y.browser.spec.ts',
+      'packages/core/src/gestures/__tests__/browser/deep/Pinch.browser.spec.ts',
+    ];
+    expect(specs.filter(isInteractionSpec)).toEqual(specs);
+    expect(nearMisses.filter(isInteractionSpec)).toEqual([]);
+    const tracked = execFileSync('git', ['-C', root, 'ls-files'], {
+      encoding: 'utf8',
+      maxBuffer: 1 << 26,
+    })
+      .split('\n')
+      .filter(isInteractionSpec);
+    expect(tracked.length).toBeGreaterThan(0);
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'legs-sparse-'));
+    const files = [
+      'package.json',
+      '.github/playwright-leg-durations.json',
+      '.github/lane-environments.json',
+      '.github/interaction-selection.json',
+      '.github/actions/test-scope/action.yml',
+      '.github/actions/other/action.yml',
+      '.github/scripts/playwright-legs.mjs',
+      '.github/workflows/ci.yml',
+      'scripts/lib/duration-split.mjs',
+      'scripts/other/tool.mjs',
+      'packages/core/src/A/A.tsx',
+      ...nearMisses,
+      ...new Set([...specs, ...tracked]),
+    ];
+    const kept = new Set([
+      'package.json',
+      '.github/playwright-leg-durations.json',
+      '.github/lane-environments.json',
+      '.github/interaction-selection.json',
+      '.github/actions/test-scope/action.yml',
+      '.github/scripts/playwright-legs.mjs',
+      'scripts/lib/duration-split.mjs',
+      ...specs,
+      ...tracked,
+    ]);
+    const runGit = (args, input) =>
+      execFileSync('git', ['-C', repo, ...args], {encoding: 'utf8', input});
+    try {
+      runGit(['init', '-q']);
+      for (const file of files) {
+        fs.mkdirSync(path.join(repo, path.dirname(file)), {recursive: true});
+        fs.writeFileSync(path.join(repo, file), file);
+      }
+      runGit(['add', '-A']);
+      runGit([
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@t',
+        'commit',
+        '-qm',
+        't',
+      ]);
+      const counting = Object.entries(ci.jobs).filter(([, job]) =>
+        (job.steps ?? []).some(step =>
+          /playwright-legs\.mjs" legs[\s\S]*--source \.test-scope/.test(
+            String(step.run ?? ''),
+          ),
+        ),
+      );
+      expect(counting.map(([id]) => id).sort()).toEqual([
+        'interaction-legs',
+        'pr-interaction',
+        'pr-interaction-webkit',
+      ]);
+      for (const [id, job] of counting) {
+        for (const step of job.steps.filter(
+          each =>
+            String(each.uses ?? '').startsWith('actions/checkout@') &&
+            each.with?.path === '.test-scope',
+        )) {
+          expect(step.with['sparse-checkout-cone-mode'], id).toBe(false);
+          runGit(
+            ['sparse-checkout', 'set', '--no-cone', '--stdin'],
+            step.with['sparse-checkout'],
+          );
+          const present = files.filter(file =>
+            fs.existsSync(path.join(repo, file)),
+          );
+          expect(new Set(present), `${id} ${step.id ?? step.name}`).toEqual(
+            kept,
+          );
+        }
+      }
+    } finally {
+      fs.rmSync(repo, {recursive: true, force: true});
+    }
   });
 
   it('fits every leg in ten minutes at today’s recorded times, within the matrix', () => {
