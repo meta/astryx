@@ -279,7 +279,8 @@ describe('EmojiPicker', () => {
     expect(emojiNames()).toEqual(['Chequered flag']);
   });
 
-  it('renders the bundled emoji load error inside a status region', async () => {
+  it('restores the bundled emoji load error in the same status region after search clears', async () => {
+    const user = userEvent.setup();
     const loadFailedMessage = "More emoji couldn't be loaded.";
 
     vi.resetModules();
@@ -293,14 +294,20 @@ describe('EmojiPicker', () => {
 
     const {EmojiPicker: FailingEmojiPicker} = await import('./EmojiPicker');
 
-    render(<FailingEmojiPicker frequentEmojis={[]} onSelect={() => {}} />);
+    const {container} = render(
+      <FailingEmojiPicker frequentEmojis={[]} onSelect={() => {}} />,
+    );
+    const picker = within(container);
+    const status = picker.getByRole('status');
+    await within(status).findByText(loadFailedMessage);
 
-    const errorMessage = await screen.findByText(loadFailedMessage);
+    const input = search();
+    await user.type(input, 'zzz');
+    expect(picker.getAllByRole('status')).toContain(status);
+    expect(status).toHaveTextContent('No emoji match “zzz”');
 
-    const isInsideStatusRegion = screen
-      .getAllByRole('status')
-      .some(status => status.contains(errorMessage));
-
-    expect(isInsideStatusRegion).toBe(true);
+    await user.clear(input);
+    expect(picker.getAllByRole('status')).toContain(status);
+    expect(status).toHaveTextContent(loadFailedMessage);
   });
 });
