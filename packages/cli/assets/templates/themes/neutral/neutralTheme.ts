@@ -255,7 +255,7 @@ export const neutralTheme = defineTheme({
       withAlpha(neutral.dark[100], '1A'),
     ],
     '--color-border-emphasized': [neutral.light[85], neutral.dark[35]],
-    '--color-border-control': [neutral.light[85], neutral.dark[35]],
+    '--color-border-control': [neutral.light[55], neutral.dark[50]],
 
     // Effects
     '--color-skeleton': [neutral.light[85], neutral.dark[35]],
@@ -479,12 +479,30 @@ export const neutralTheme = defineTheme({
       },
     },
 
+    'text-input': {
+      base: {
+        // A visible placeholder or entered text locates the editable area.
+        ':has(> input[placeholder]:not([placeholder=""], [placeholder^=" "]))':
+          {
+            '--color-border-control': 'var(--color-border-emphasized)',
+          },
+      },
+    },
+
+    'text-area': {
+      base: {
+        ':has(> textarea[placeholder]:not([placeholder=""], [placeholder^=" "]))':
+          {
+            '--color-border-control': 'var(--color-border-emphasized)',
+          },
+      },
+    },
+
     switch: {
       base: {
         '--color-background-gray': 'var(--color-border-emphasized)',
         ':not([data-checked])': {
           '--color-background-gray': 'var(--color-background-surface)',
-          '--color-border-control': `light-dark(${neutral.light[55]}, ${neutral.dark[50]})`,
           boxShadow: 'inset 0 0 0 1px var(--color-border-control)',
         },
       },

@@ -103,6 +103,21 @@ const lightDark = (light: string, dark: string) =>
   `light-dark(${light}, ${dark})`;
 
 describe('neutral off Switch', () => {
+  it('uses the emphasized edge for placeholder-bearing text fields', () => {
+    const {component} = generateThemeCSS(neutralTheme);
+    for (const [target, element] of [
+      ['text-input', 'input'],
+      ['text-area', 'textarea'],
+    ]) {
+      const field = component.split(
+        `.astryx-${target}:has(> ${element}[placeholder]:not([placeholder=""], [placeholder^=" "])) {`,
+      )[1];
+      expect(field?.split('}')[0]).toContain(
+        '--color-border-control: var(--color-border-emphasized);',
+      );
+    }
+  });
+
   it('keeps the outlined track and contrasting thumb in every off state', () => {
     const css = generateThemeCSS(neutralTheme).component;
     const rule = css
@@ -129,13 +144,9 @@ describe('neutral off Switch', () => {
     expect(rule).toContain(
       'box-shadow: inset 0 0 0 1px var(--color-border-control);',
     );
-    expect(rule).toContain(
-      `--color-border-control: ${lightDark(neutralPalettes.neutral.light[55], neutralPalettes.neutral.dark[50])};`,
-    );
+    expect(rule).not.toContain('--color-border-control:');
 
-    const edge = lightDarkPair(
-      rule?.match(/--color-border-control: ([^;]+);/)?.[1],
-    );
+    const edge = lightDarkPair(neutralTheme.tokens['--color-border-control']);
     const thumb = lightDarkPair(neutralTheme.tokens['--color-icon-secondary']);
     for (const role of [
       '--color-background-surface',
@@ -661,7 +672,9 @@ describe('neutral semantic status roles', () => {
       '--color-error': lightDark('#c9303a', '#ff705d'),
     });
     expect(neutralTheme.components).not.toHaveProperty('icon');
-    expect(neutralTheme.components).not.toHaveProperty('text-input');
+    expect(Object.keys(neutralTheme.components?.['text-input'] ?? {})).toEqual([
+      'base',
+    ]);
     expect(neutralTheme.components).not.toHaveProperty('text-area-counter');
     expect(neutralTheme.components?.badge).not.toHaveProperty('variant:info');
     // Status and accent variants read the portable roles, not overrides.

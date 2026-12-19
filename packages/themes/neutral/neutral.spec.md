@@ -151,7 +151,18 @@ and neutral roles; Neutral adds no component override for any of them. Every new
 rendered light/dark evidence; shared color alone is not enough.
 
 Neutral's shared control border, `--color-border-control`, is
-`neutral.light[85]` / `neutral.dark[35]` (`#d4d4d4` / `#525252`).
+`neutral.light[55]` / `neutral.dark[50]` (`#848484` / `#777777`). Unchecked
+checkbox and radio indicators read that role, as does the off Switch outline.
+TextInput and TextArea with visible placeholder or entered text in the
+placeholder-bearing field use `--color-border-emphasized` for the resting
+edge. Fields without that cue retain the shared control border. The emphasized
+border remains `neutral.light[85]` / `neutral.dark[35]` (`#d4d4d4` / `#525252`).
+
+The off Switch track uses `--color-background-surface` like an unchecked radio.
+Its one-pixel inset outline reads `--color-border-control`. Its thumb reads
+`--color-icon-secondary`, and an off Switch's loading spinner reads
+`--color-background-body` against the thumb. The disabled off Switch keeps its
+existing dimming. These mappings do not change Core or the on Switch.
 
 Neutral's `--color-accent-muted` is a translucent tint: `neutral.light[0]`
 with alpha `0e` (`#0000000e`) and `neutral.dark[100]` with alpha `0c`
