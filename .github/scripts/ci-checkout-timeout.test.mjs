@@ -319,6 +319,33 @@ describe('ci.yml checkout steps', () => {
     }
   });
 
+  it('keep its job going under strict error handling, even when it fails', () => {
+    // A job whose shell is bash -euo pipefail, and a folder that is not there.
+    const {script, runs} = clearScript();
+    const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'clear-strict-'));
+    try {
+      for (const run of runs) {
+        const result = spawnSync(
+          'bash',
+          ['-euo', 'pipefail', '-c', `${run}\necho next step`],
+          {
+            cwd: workspace,
+            env: {
+              ...process.env,
+              GITHUB_WORKSPACE: workspace,
+              CLEAR_FIRST_TRY: script,
+            },
+            encoding: 'utf8',
+          },
+        );
+        expect(result.status, `${run}: ${result.stderr}`).toBe(0);
+        expect(result.stdout).toContain('next step');
+      }
+    } finally {
+      fs.rmSync(workspace, {recursive: true, force: true});
+    }
+  });
+
   it('clear nothing when a step names no folder', () => {
     const {script} = clearScript();
     const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'clear-none-'));
