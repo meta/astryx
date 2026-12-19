@@ -73,9 +73,9 @@
   Native the real position of each scroll view the update inserted on their surface: one in a window, and one in a
   stack or tab screen that no window holds yet (the first screen of a stack that mounts inside a full-screen route,
   which its stack puts on screen at its next layout; a route still waiting to be presented; a tab that is not selected;
-  a screen under the top one). The host that handles the update looks in every window even when it is in none itself
-  (behind a full-screen presentation), so a reused scroll view on screen in a full-screen route or `Modal` with no stack
-  or tabs host of its own is covered too. Such a reused scroll view may get one `onScroll` with its true offset (when
+  a screen under the top one). The host that handles the update looks in every window of the app, also when it is in
+  no window itself (behind a full-screen presentation; inside an app extension a host in a window handles it), so a
+  reused scroll view on screen in a full-screen route or `Modal` with no stack or tabs host of its own is covered too. Such a reused scroll view may get one `onScroll` with its true offset (when
   its `scrollEventThrottle` allows); one whose position React Native already knows gets none. Limits, until React Native fixes this itself: a scroll view that is in no window and in no
   stack or tab screen when it is inserted (for example inside a full-screen `Modal` that holds no stack or tabs host
   and is still waiting to be presented) is not checked, and a React Native `ScrollView` on a surface with no Astryx

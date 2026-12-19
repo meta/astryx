@@ -115,6 +115,9 @@ static NSArray<UIView *> *AstryxDetachedRoots(UIView *host)
 
 NSInteger AstryxReportStaleInsertedScrollOffsets(const MountingTransaction &transaction, UIView *host)
 {
+  // Inside an app extension there is no shared application to list the scenes, so a host in no window could search no
+  // window at all: it leaves the transaction to a host in a window, which marks it handled.
+  if (host.window == nil && AstryxSharedApplication() == nil) return 0;
   // The transaction being delivered now, by address, surface and number: the hosts that observe it each call this.
   static AstryxTransactionIdentity AstryxHandledTransaction = {nullptr, -1, -1};
   if (AstryxHandledTransaction.address == &transaction && AstryxHandledTransaction.surface == transaction.getSurfaceId() &&

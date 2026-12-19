@@ -42,7 +42,8 @@ BOOL AstryxReportStaleScrollOffset(UIView *view, CGPoint shadowOffset);
  * window of its scene or a window of another connected scene, else in a tree no window holds that holds a tracked
  * screen or `host`, so another runtime's scroll view with the same tag is never reported. Every host on a surface
  * observes the same transaction, so one transaction (address, surface and number) is handled once, by the first host
- * that asks, in a window or not. Returns how many scroll views reported again.
+ * that asks, in a window or not (inside an app extension, which has no shared application to list the scenes, by the
+ * first host in a window). Returns how many scroll views reported again.
  */
 NSInteger AstryxReportStaleInsertedScrollOffsets(const facebook::react::MountingTransaction &transaction, UIView *host);
 
