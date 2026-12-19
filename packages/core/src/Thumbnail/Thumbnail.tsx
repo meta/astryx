@@ -94,10 +94,6 @@ export interface ThumbnailProps extends BaseProps<HTMLDivElement> {
    */
   onClick?: (e: React.MouseEvent) => void;
   /**
-   * Content rendered below the thumbnail image area.
-   * Use for metadata like file size, duration, or status.
-   */
-  /**
    * Whether the thumbnail is in a loading state.
    * Without a `src`, shows a pulsing skeleton; with a `src`, shows the
    * image, or the placeholder if it failed to load, under an upload overlay.

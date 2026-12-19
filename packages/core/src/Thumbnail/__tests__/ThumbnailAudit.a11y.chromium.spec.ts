@@ -280,7 +280,10 @@ async function observe(page: Page) {
         'button[aria-label^="Remove "]',
       );
       const image = root.querySelector('img');
-      const placeholder = root.querySelector('svg');
+      // The placeholder glyph, not the upload spinner or the remove icon.
+      const placeholder = root.querySelector(
+        'svg[viewBox="0 0 24 24"][fill="currentColor"]',
+      );
       const removeRect = remove?.getBoundingClientRect();
       const containerRect = container.getBoundingClientRect();
       return {
@@ -344,6 +347,8 @@ async function observe(page: Page) {
                     ? containerRect.right - removeRect.right
                     : removeRect.left - containerRect.left,
                 ),
+                insetTop: round(removeRect.top - containerRect.top),
+                insetBottom: round(containerRect.bottom - removeRect.bottom),
                 insetEnd: round(
                   getComputedStyle(root).direction === 'rtl'
                     ? removeRect.left - containerRect.left
@@ -477,16 +482,16 @@ for (const item of cases) {
 
     observed.thumbnails.forEach((thumb, index) => {
       const where = `thumbnail ${index} (${thumb.name})`;
-      // FR1: a 64px square preview.
+      // A 64px square preview.
       check(thumb.box.width === 64, `${where} width ${thumb.box.width}`);
       check(
         thumb.container.box.width === thumb.container.box.height,
         `${where} image container is not square`,
       );
-      // FR3, AR1: a named group.
+      // A named group.
       check(thumb.role === 'group', `${where} role ${thumb.role}`);
       check((thumb.name ?? '').length > 0, `${where} has no group name`);
-      // AR2: an image with alt is exposed; one without is decorative.
+      // An image with alt is exposed; one without is decorative.
       if (thumb.image != null && thumb.image.alt === '') {
         check(
           thumb.image.role === 'presentation' && thumb.image.hidden === 'true',
@@ -498,7 +503,7 @@ for (const item of cases) {
           thumb.open.name === `Open ${thumb.name}`,
           `${where} open name ${thumb.open.name}`,
         );
-        // FR4: Open draws no ring of its own.
+        // Open draws no ring of its own.
         check(!thumb.open.outline, `${where} Open draws its own outline`);
       }
       if (thumb.remove != null) {
@@ -506,16 +511,20 @@ for (const item of cases) {
           thumb.remove.name === `Remove ${thumb.name}`,
           `${where} remove name ${thumb.remove.name}`,
         );
-        // FR5: Remove sits at the top inline-end corner.
+        // Remove sits at the top inline-end corner.
         check(
           thumb.remove.insetEnd < thumb.remove.insetStart,
           `${where} remove is not at the inline end (${thumb.remove.insetStart} / ${thumb.remove.insetEnd})`,
         );
-        // AR4, WCAG 2.2 2.5.8: a shown Remove takes presses across 24 x 24.
+        check(
+          thumb.remove.insetTop < thumb.remove.insetBottom,
+          `${where} remove is not at the top (${thumb.remove.insetTop} / ${thumb.remove.insetBottom})`,
+        );
+        // A shown Remove takes presses across 24 x 24 (WCAG 2.2 2.5.8).
         if (thumb.remove.opacity > 0) {
           check(
-            thumb.remove.pressArea.width >= 23.5 &&
-              thumb.remove.pressArea.height >= 23.5,
+            thumb.remove.pressArea.width >= 24 &&
+              thumb.remove.pressArea.height >= 24,
             `${where} remove press area ${thumb.remove.pressArea.width} x ${thumb.remove.pressArea.height}`,
           );
         }
@@ -529,7 +538,7 @@ for (const item of cases) {
       }
     });
 
-    // FR4: Open's ring is the container's outline, and Remove draws its own.
+    // Open's ring is the container's outline, and Remove draws its own.
     // The container also outlines Remove (the record's gap); the receipt
     // records it.
     const focused = observed.thumbnails[0];
@@ -539,7 +548,7 @@ for (const item of cases) {
     if (item.drive === 'focus-remove') {
       check(focused.remove?.outline === true, 'Remove shows no ring');
     }
-    // FR5, AR6: a hover-revealed Remove shows on hover and under a coarse
+    // A hover-revealed Remove shows on hover and under a coarse
     // pointer, and stays in the tab order at rest.
     if (item.story === 'remove-on-hover') {
       // The drive hovers the first thumbnail only.
