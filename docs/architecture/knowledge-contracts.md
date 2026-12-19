@@ -1044,8 +1044,9 @@ this flow passes the historical review benchmark and is enforced on pull request
   creation of its first check suite. GitHub can re-bind an older review to a
   new head. An unreadable push time counts no review. The direct reconciler clears only a current-head
   gate already owned by `review-signal`; an effective ENGOWNER
-  `CHANGES_REQUESTED` or `DISMISSED` state first restores the hard status gate to
-  pending, then restores its advisory label. A failed status write performs no
+  `CHANGES_REQUESTED` state first fails the hard status gate, and a `DISMISSED`
+  state first restores it to pending (`spec:AST-030` FR15); then it restores its
+  advisory label. A failed status write performs no
   preceding label mutation.
   Approval, withdrawal, and dismissal all recheck the head immediately before
   mutation, and an ungated head never acquires a gate from review state alone.
@@ -1252,6 +1253,11 @@ commit makes it pending again. An effective ENGOWNER request for changes on the
 exact head keeps the gate pending over an app approval, and an ENGOWNER approval
 still clears the gate for every author.
 
+Amended by `spec:AST-030` DEC-35: a request for changes at the exact head, from
+an engineering owner or from the review app where its verdict counts, fails the
+gate instead of keeping it pending; a dismissal or a new commit still makes it
+pending.
+
 Authors without write permission, including read-only members and fork
 contributors, keep ENGOWNER approval as the only way to clear the gate. The
 permission comes from the repository's collaborator permission at evaluation
@@ -1351,7 +1357,8 @@ supplies it.
 - **One review gate.** `review-required` carries both the code review and the
   spec approval. Code review leads while it is missing; once it is satisfied, a
   missing spec approval shows on the same status; success needs both. A missing
-  approval is `pending`, never a failure. The status names who can approve:
+  approval is `pending`, never a failure; a request for changes on the code
+  review fails it (`spec:AST-030` FR15). The status names who can approve:
 
   | Spec groups still missing                | `review-required` text                                                                    |
   | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
