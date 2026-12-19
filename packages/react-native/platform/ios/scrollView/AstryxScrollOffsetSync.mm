@@ -2,6 +2,7 @@
 
 // See AstryxScrollOffsetSync.h.
 #import "AstryxScrollOffsetSync.h"
+#import "AstryxEngineHooks.h"
 
 #import <React/RCTScrollViewComponentView.h>
 
@@ -84,7 +85,7 @@ static NSArray<UIView *> *AstryxWindowRoots(UIView *host)
       if (![windows containsObject:other]) [windows addObject:other];
     }
   }
-  for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+  for (UIScene *scene in AstryxSharedApplication().connectedScenes) {
     if (![scene isKindOfClass:UIWindowScene.class]) continue;
     for (UIWindow *window in ((UIWindowScene *)scene).windows) {
       if (![windows containsObject:window]) [windows addObject:window];
