@@ -26,36 +26,66 @@ const FALLBACK_TOKENS = syntaxFallbackRule();
  * browser only checks highlight ranges within code content, not the
  * entire document tree. Using `code::highlight()` instead of bare
  * `::highlight()` avoids expensive style recalc on every element.
+ * The `code *::highlight()` variants match the `[data-line]` descendants
+ * that hold the text: Chromium inherits highlight styles from `code` to
+ * those descendants, but Firefox only paints a highlight with rules
+ * matching the element that holds the text.
  */
 const HIGHLIGHT_STYLES = `
 ${FALLBACK_TOKENS}
 
 .astryx-code-block code::highlight(astryx-keyword),
-.astryx-codeeditor code::highlight(astryx-keyword) { color: var(--color-syntax-keyword); }
+.astryx-code-block code *::highlight(astryx-keyword),
+.astryx-codeeditor code::highlight(astryx-keyword),
+.astryx-codeeditor code *::highlight(astryx-keyword) { color: var(--color-syntax-keyword); }
 .astryx-code-block code::highlight(astryx-string),
-.astryx-codeeditor code::highlight(astryx-string) { color: var(--color-syntax-string); }
+.astryx-code-block code *::highlight(astryx-string),
+.astryx-codeeditor code::highlight(astryx-string),
+.astryx-codeeditor code *::highlight(astryx-string) { color: var(--color-syntax-string); }
 .astryx-code-block code::highlight(astryx-comment),
-.astryx-codeeditor code::highlight(astryx-comment) { color: var(--color-syntax-comment); }
+.astryx-code-block code *::highlight(astryx-comment),
+.astryx-codeeditor code::highlight(astryx-comment),
+.astryx-codeeditor code *::highlight(astryx-comment) { color: var(--color-syntax-comment); }
 .astryx-code-block code::highlight(astryx-number),
-.astryx-codeeditor code::highlight(astryx-number) { color: var(--color-syntax-number); }
+.astryx-code-block code *::highlight(astryx-number),
+.astryx-codeeditor code::highlight(astryx-number),
+.astryx-codeeditor code *::highlight(astryx-number) { color: var(--color-syntax-number); }
 .astryx-code-block code::highlight(astryx-function),
-.astryx-codeeditor code::highlight(astryx-function) { color: var(--color-syntax-function); }
+.astryx-code-block code *::highlight(astryx-function),
+.astryx-codeeditor code::highlight(astryx-function),
+.astryx-codeeditor code *::highlight(astryx-function) { color: var(--color-syntax-function); }
 .astryx-code-block code::highlight(astryx-type),
-.astryx-codeeditor code::highlight(astryx-type) { color: var(--color-syntax-type); }
+.astryx-code-block code *::highlight(astryx-type),
+.astryx-codeeditor code::highlight(astryx-type),
+.astryx-codeeditor code *::highlight(astryx-type) { color: var(--color-syntax-type); }
 .astryx-code-block code::highlight(astryx-tag),
-.astryx-codeeditor code::highlight(astryx-tag) { color: var(--color-syntax-tag); }
+.astryx-code-block code *::highlight(astryx-tag),
+.astryx-codeeditor code::highlight(astryx-tag),
+.astryx-codeeditor code *::highlight(astryx-tag) { color: var(--color-syntax-tag); }
 .astryx-code-block code::highlight(astryx-attribute),
-.astryx-codeeditor code::highlight(astryx-attribute) { color: var(--color-syntax-attribute); }
+.astryx-code-block code *::highlight(astryx-attribute),
+.astryx-codeeditor code::highlight(astryx-attribute),
+.astryx-codeeditor code *::highlight(astryx-attribute) { color: var(--color-syntax-attribute); }
 .astryx-code-block code::highlight(astryx-property),
-.astryx-codeeditor code::highlight(astryx-property) { color: var(--color-syntax-property); }
+.astryx-code-block code *::highlight(astryx-property),
+.astryx-codeeditor code::highlight(astryx-property),
+.astryx-codeeditor code *::highlight(astryx-property) { color: var(--color-syntax-property); }
 .astryx-code-block code::highlight(astryx-operator),
-.astryx-codeeditor code::highlight(astryx-operator) { color: var(--color-syntax-operator); }
+.astryx-code-block code *::highlight(astryx-operator),
+.astryx-codeeditor code::highlight(astryx-operator),
+.astryx-codeeditor code *::highlight(astryx-operator) { color: var(--color-syntax-operator); }
 .astryx-code-block code::highlight(astryx-constant),
-.astryx-codeeditor code::highlight(astryx-constant) { color: var(--color-syntax-constant); }
+.astryx-code-block code *::highlight(astryx-constant),
+.astryx-codeeditor code::highlight(astryx-constant),
+.astryx-codeeditor code *::highlight(astryx-constant) { color: var(--color-syntax-constant); }
 .astryx-code-block code::highlight(astryx-punctuation),
-.astryx-codeeditor code::highlight(astryx-punctuation) { color: var(--color-syntax-punctuation); }
+.astryx-code-block code *::highlight(astryx-punctuation),
+.astryx-codeeditor code::highlight(astryx-punctuation),
+.astryx-codeeditor code *::highlight(astryx-punctuation) { color: var(--color-syntax-punctuation); }
 .astryx-code-block code::highlight(astryx-variable),
-.astryx-codeeditor code::highlight(astryx-variable) { color: var(--color-syntax-variable); }
+.astryx-code-block code *::highlight(astryx-variable),
+.astryx-codeeditor code::highlight(astryx-variable),
+.astryx-codeeditor code *::highlight(astryx-variable) { color: var(--color-syntax-variable); }
 
 /* Span-based fallback classes — used when highlightMode='spans' or
    when the CSS Custom Highlight API is not available. */
