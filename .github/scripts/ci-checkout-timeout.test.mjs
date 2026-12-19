@@ -362,7 +362,9 @@ describe('ci.yml checkout steps', () => {
     }
   });
 
-  it('stop a git the first try left running in its folder, and only there', async () => {
+  it('stop a git the first try left running in its folder, and only there', async ({
+    skip,
+  }) => {
     const {script, runs} = clearScript();
     const run = runs.find(each => each.includes(' - .test-scope '));
     expect(run).toBeDefined();
@@ -382,6 +384,11 @@ describe('ci.yml checkout steps', () => {
       git,
     );
     fs.chmodSync(git, 0o755);
+    // macOS can refuse to run a copy of a system binary; Linux runners can.
+    if (spawnSync(git, ['0']).status !== 0) {
+      fs.rmSync(workspace, {recursive: true, force: true});
+      skip('this machine does not run a copy of sleep');
+    }
     const inside = spawn(git, ['60'], {cwd: target, stdio: 'ignore'});
     const outside = spawn(git, ['60'], {cwd: sibling, stdio: 'ignore'});
     const exited = child =>
