@@ -132,20 +132,4 @@ describe('HoverGestureRecognizer', () => {
     vi.advanceTimersByTime(200);
     expect(owner.show).not.toHaveBeenCalled();
   });
-
-  it('detach drops a pending show but keeps a pending hide', () => {
-    const recognizer = new HoverGestureRecognizer();
-    const owner = makeOwner();
-    recognizer.enter(document, intent, owner);
-    recognizer.detach();
-    vi.advanceTimersByTime(500);
-    expect(owner.show).not.toHaveBeenCalled();
-
-    recognizer.enter(document, intent, owner);
-    vi.advanceTimersByTime(200);
-    recognizer.leave(intent, owner.hide);
-    recognizer.detach();
-    vi.advanceTimersByTime(100);
-    expect(owner.hide).toHaveBeenCalledTimes(1);
-  });
 });

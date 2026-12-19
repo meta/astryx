@@ -136,15 +136,6 @@ export class HoverGestureRecognizer {
   }
 
   /**
-   * The trigger went away. A pending show is dropped, because nothing can
-   * point at the trigger any more. A pending hide still runs, so a surface
-   * the pointer left during the exit guard does not stay open.
-   */
-  detach(): void {
-    this.cancelEnter();
-  }
-
-  /**
    * The owner showed or hid for another reason, such as keyboard focus, a
    * press or Escape: it is no longer the open member of its group.
    */

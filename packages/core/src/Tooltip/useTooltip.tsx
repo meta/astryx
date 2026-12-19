@@ -186,8 +186,9 @@ export interface TooltipOptions {
   alignment?: LayerAlignment;
 
   /**
-   * Delay before showing on hover (ms). While a tooltip that the pointer
-   * opened is still open, moving the pointer to this trigger shows at once.
+   * Delay before showing on hover (ms). While a tooltip that a hover opened is
+   * still open, and keyboard focus has not reached its trigger since, moving
+   * the pointer to this trigger in the same document shows at once.
    * @default 200
    */
   delay?: number;
@@ -950,18 +951,13 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       return;
     }
     isDetachPendingRef.current = false;
-    if (triggerRef.current == null) {
-      // Nothing can point at a trigger that went away: drop its pending
-      // show. A pending hide still runs, so the tooltip still closes.
-      hover.detach();
-    }
     const latest = handlersRef.current;
     if (!latest.isEnabled && latest.isOpen === undefined) {
       wasSuppressedRef.current = true;
       latest.dropHold();
       latest.hideNow();
     }
-  }, [handlersRef, hover]);
+  }, [handlersRef]);
   // Synchronizes the tooltip's popover with a trigger that detached in this
   // commit. It runs after the insertion Effects write the flags. A detach in a
   // commit that does not render this hook settles in its microtask.
@@ -1156,9 +1152,8 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   useEffect(() => {
     return () => {
       clearTimeouts();
-      hover.closed();
     };
-  }, [clearTimeouts, hover]);
+  }, [clearTimeouts]);
 
   // Show on mount when isDefaultOpen is true
   useEffect(() => {
