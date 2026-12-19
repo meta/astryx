@@ -10,7 +10,7 @@
  * second try. The bounds are for the tool alone: they lower no test budget.
  */
 
-import {spawnSync} from 'node:child_process';
+import {spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -291,6 +291,59 @@ describe('ci.yml checkout steps', () => {
       } finally {
         fs.rmSync(workspace, {recursive: true, force: true});
       }
+    }
+  });
+
+  it('stop a git the first try left running in its folder, and only there', async () => {
+    const [run] = new Set(
+      twoTries.flatMap(({between}) =>
+        between.filter(step => step.name === CLEAR).map(step => step.run),
+      ),
+    );
+    // A copy of sleep named git stands in for a git the timed-out try left.
+    const workspace = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'clear-git-')),
+    );
+    const bin = path.join(workspace, 'bin');
+    const target = path.join(workspace, '.test-scope');
+    const sibling = path.join(workspace, '.other');
+    for (const dir of [bin, target, sibling]) fs.mkdirSync(dir);
+    const git = path.join(bin, 'git');
+    fs.copyFileSync(
+      spawnSync('bash', ['-c', 'command -v sleep'], {
+        encoding: 'utf8',
+      }).stdout.trim(),
+      git,
+    );
+    fs.chmodSync(git, 0o755);
+    const inside = spawn(git, ['60'], {cwd: target, stdio: 'ignore'});
+    const outside = spawn(git, ['60'], {cwd: sibling, stdio: 'ignore'});
+    const exited = child =>
+      new Promise(resolve => child.once('exit', () => resolve(true)));
+    try {
+      await new Promise(resolve => setTimeout(resolve, 200));
+      const result = spawnSync('bash', ['-ec', run], {
+        cwd: workspace,
+        env: {
+          ...process.env,
+          GITHUB_WORKSPACE: workspace,
+          CHECKOUT_PATH: '.test-scope',
+        },
+        encoding: 'utf8',
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(
+        await Promise.race([
+          exited(inside),
+          new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+        ]),
+      ).toBe(true);
+      expect(outside.exitCode).toBeNull();
+      expect(fs.existsSync(sibling)).toBe(true);
+    } finally {
+      inside.kill();
+      outside.kill();
+      fs.rmSync(workspace, {recursive: true, force: true});
     }
   });
 

@@ -1025,7 +1025,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -1071,7 +1078,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_2_again
@@ -1224,7 +1238,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_again
@@ -1323,7 +1344,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .superseded-runs
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the superseded-runs action (second try)
         id: checkout_again
@@ -1472,7 +1500,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -1523,7 +1558,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the change for the tests that read its records (second try)
         id: checkout_2_again
@@ -1580,7 +1622,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_3_again
@@ -1715,7 +1764,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -1750,7 +1806,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_2_again
@@ -1853,7 +1916,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -1909,7 +1979,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the change for the tests that read its records (second try)
         id: checkout_2_again
@@ -1964,7 +2041,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_3_again
@@ -2093,7 +2177,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -2130,7 +2221,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_2_again
@@ -2283,7 +2381,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -2320,7 +2425,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_2_again
@@ -2382,7 +2494,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_again
@@ -2459,7 +2578,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_again
@@ -2558,7 +2684,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_again
@@ -2695,7 +2828,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_again
@@ -2762,7 +2902,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_again
@@ -2828,7 +2975,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_again
@@ -2895,7 +3049,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_again
@@ -3103,7 +3264,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .superseded-runs
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the superseded-runs action (second try)
         id: checkout_again
@@ -3178,7 +3346,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_2_again
@@ -3232,7 +3407,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_3_again
@@ -3446,7 +3628,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -3502,7 +3691,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -4123,7 +4319,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -4169,7 +4372,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -4305,7 +4515,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .superseded-runs
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the superseded-runs action (second try)
         id: checkout_again
@@ -4404,7 +4621,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_again
@@ -4487,7 +4711,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_again
@@ -4564,7 +4795,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_again
@@ -4646,7 +4884,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -4684,7 +4929,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -4837,7 +5089,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -4876,7 +5135,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -4981,7 +5247,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_again
@@ -5130,7 +5403,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_again
@@ -5595,7 +5875,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -5731,7 +6018,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_3_again
@@ -5961,7 +6255,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -6119,7 +6420,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_3_again
@@ -6313,7 +6621,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_again
@@ -6422,7 +6737,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_again
@@ -6528,7 +6850,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_again
@@ -6657,7 +6986,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -6717,7 +7053,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the repository (second try)
         id: checkout_2_again
@@ -6809,7 +7152,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -6845,7 +7195,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -6904,7 +7261,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .head-visual-baseline
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the head's visual baseline (second try)
         id: checkout_3_again
@@ -7025,7 +7389,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -7061,7 +7432,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -7120,7 +7498,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .head-visual-baseline
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the head's visual baseline (second try)
         id: checkout_3_again
@@ -7601,7 +7986,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -7639,7 +8031,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -7853,7 +8252,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -7891,7 +8297,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -8078,7 +8491,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -8118,7 +8538,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Checkout (second try)
         id: checkout_2_again
@@ -8157,7 +8584,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .head-baseline
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the head's accessibility baseline (second try)
         id: checkout_3_again
@@ -8392,7 +8826,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -8457,7 +8898,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the selection scripts (second try)
         id: checkout_2_again
@@ -8572,7 +9020,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the head that built the Storybook (second try)
         id: checkout_3_again
@@ -8787,7 +9242,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the workflow's scripts (second try)
         id: checkout_again
@@ -8839,7 +9301,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the head that built the Storybook (second try)
         id: checkout_2_again
@@ -9151,7 +9620,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .test-scope
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the scope action (second try)
         id: checkout_again
@@ -9194,7 +9670,14 @@ jobs:
         continue-on-error: true
         env:
           CHECKOUT_PATH: .
-        run: find "$GITHUB_WORKSPACE/$CHECKOUT_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        run: |
+          dir="$GITHUB_WORKSPACE/$CHECKOUT_PATH"; dir="${dir%/.}"
+          # A timed-out try can leave its git running: stop each one in this folder.
+          { pgrep -x git; pgrep -f git-remote-https; } | while read -r p; do
+            cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+            case "$cwd" in "$dir" | "$dir"/*) kill "$p" 2>/dev/null || true ;; esac
+          done
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
       - name: Check out the head that built the Storybook (second try)
         id: checkout_2_again
