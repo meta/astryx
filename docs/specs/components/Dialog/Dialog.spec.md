@@ -27,6 +27,7 @@ design_specs:
     design:reduced-motion/DR1,
     design:reduced-motion/DR2,
     design:reduced-motion/DR4,
+    design:reduced-motion/DR3,
   ]
 architecture:
   [

@@ -10,7 +10,7 @@
  * @position Internal provider-aware list-formatting hook
  *   (architecture:internationalization INV8). Components that show several
  *   catalog messages as one string join them here rather than at the call
- *   site. Not exported from the i18n barrel. The shared time helper
+ *   site (INV1a). Not exported from the i18n barrel. The shared time helper
  *   (utils/timeFormat.ts) builds its own unit list for compact elapsed
  *   durations.
  *
