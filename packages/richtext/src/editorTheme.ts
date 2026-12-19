@@ -27,8 +27,8 @@ import {
 import {CODE_SYNTAX_CLASS} from './internal/CodeSyntaxPlugin';
 import type {EditorThemeClasses} from 'lexical';
 
-// Document blocks follow core Markdown's typography, spacing, and measure
-// (spec:AST-061 FR2): type-scale tokens for text, one block spacing table
+// Document blocks follow core Markdown's typography (spec:AST-061 FR2),
+// spacing, and measure: type-scale tokens for text, one block spacing table
 // with no margin before the first block or after the last, and prose capped
 // at Markdown's default content width while code and tables span the editor.
 const PROSE_MEASURE = '680px';
