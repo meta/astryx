@@ -2841,7 +2841,7 @@
   },
   "@astryx.copyToClipboard.copy": {
     "defaultMessage": "Copy to clipboard",
-    "description": "Aria label AND tooltip on a CopyToClipboard control in its default state. Pairs with `copyToClipboard.copied` (post-click state)."
+    "description": "Tooltip shown on a CopyToClipboard control in its resting state; the button's accessible name is the caller's `label`. Pairs with `copyToClipboard.copied` (post-click state)."
   },
   "@astryx.copyToClipboard.copied": {
     "defaultMessage": "Copied",

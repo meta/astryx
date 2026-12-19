@@ -18,10 +18,10 @@ export const docs = {
     'check',
   ],
   description:
-    'An icon-only button that writes text to the clipboard and flips its icon from copy to check while the copied confirmation is active, or to a cross while a failed write is shown. Thin wrapper over IconButton; the clipboard write, transient flags with their reset timers, and the polite copied and assertive failure announcements live in the internal clipboard copy hook shared with CodeBlock and Timestamp.',
+    'An icon-only button that writes text to the clipboard and flips its icon from copy to check while the copied confirmation is active, or to a cross while a failed write is shown. Thin wrapper over IconButton; it gives the same copied and failed feedback as CodeBlock\'s and Timestamp\'s copy buttons, and announces the copied and failed states to assistive technology.',
   usage: {
     description:
-      'CopyToClipboard copies a fixed string to the clipboard when activated. Use it wherever people need the exact text — an install command, an invitation code, a share link — without selecting it manually. The copy behavior itself lives in the internal clipboard copy hook shared with CodeBlock and Timestamp; this control is a thin shell over it.',
+      'CopyToClipboard copies a fixed string to the clipboard when activated. Use it wherever people need the exact text — an install command, an invitation code, a share link — without selecting it manually. It gives the same copied and failed feedback as CodeBlock\'s and Timestamp\'s copy buttons.',
     bestPractices: [
       {
         guidance: true,
@@ -107,7 +107,7 @@ export const docsDense = {
     'Icon-only button that copies text to the clipboard. Icon flips copy to check while the copied confirmation is active, or to a cross while a failed write is shown.',
   usage: {
     description:
-      'Copies a fixed string on activation. Behavior lives in the internal clipboard copy hook shared with CodeBlock and Timestamp; this control is a thin shell over it.',
+      'Copies a fixed string on activation. It gives the same copied and failed feedback as CodeBlock\'s and Timestamp\'s copy buttons.',
     bestPractices: [
       {
         guidance: true,
