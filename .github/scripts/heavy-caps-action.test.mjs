@@ -47,11 +47,11 @@ const isCaps = step =>
   step.uses?.startsWith('./') &&
   step.uses.endsWith('/.github/actions/heavy-caps');
 const QUEUED =
-  'Queued behind your 15 oldest PRs: runs at a push once it is among them, or at the pre-merge re-run.';
+  "Queued behind your 15 oldest PRs: runs at a push once it is among them, at an engineering or design owner's approval, or at the pre-merge re-run.";
 const BACKSTOP =
-  "Queued behind the shared login's 5 oldest PRs: runs at a push once it is among them, or at the pre-merge re-run.";
+  "Queued behind the shared login's 5 oldest PRs: runs at a push once it is among them, at an engineering or design owner's approval, or at the pre-merge re-run.";
 const CAPPED =
-  'Daily heavy-run cap reached: runs at a push after the cap resets, or at the pre-merge re-run.';
+  "Daily heavy-run cap reached: runs at a push after the cap resets, at an engineering or design owner's approval, or at the pre-merge re-run.";
 const ENGOWNERS =
   '# Engineering owners\n# @commented-out\n\n@owner-one @Owner-Two # was @trailing-comment\n';
 

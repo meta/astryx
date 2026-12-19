@@ -1540,8 +1540,10 @@ FR33) defers nothing, so its React Native jobs run on every push that may run
 CI, whoever the author is; only its merge waits for the review gate.
 
 Amended by `spec:AST-030` DEC-34: every push runs the heavy suites whatever
-the review state, so no approval, the review app's included, starts them; the
-review gate decides only whether the pull request may merge.
+the review state, so no approval, the review app's included, starts them,
+except that an engineering owner's or a design owner's approval of a head lifts
+the per-author limits and starts a held run again in full (`spec:AST-030`
+FR16); the review gate decides only whether the pull request may merge.
 
 A current record that any of these pull requests changes still takes an
 engineering owner's `/approve-spec` at the head (DEC-14). The pull request that
