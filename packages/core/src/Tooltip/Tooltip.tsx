@@ -90,7 +90,8 @@ export interface TooltipProps {
   alignment?: LayerAlignment;
 
   /**
-   * Delay before showing on hover (ms)
+   * Delay before showing on hover (ms). While another tooltip on the page is
+   * open, moving to this trigger shows at once.
    * @default 200
    */
   delay?: number;

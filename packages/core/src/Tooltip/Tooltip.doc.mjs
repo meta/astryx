@@ -88,7 +88,7 @@ export const docs = {
           name: 'delay',
           type: 'number',
           description:
-            'Show delay in milliseconds. It starts when a mouse or pen first moves over the trigger, so a trigger that appears under a still pointer does not open.',
+            'Show delay in milliseconds. It starts when a mouse or pen first moves over the trigger, so a trigger that appears under a still pointer does not open. While another tooltip on the page is open, moving to this trigger skips the delay.',
           default: '200',
         },
         {

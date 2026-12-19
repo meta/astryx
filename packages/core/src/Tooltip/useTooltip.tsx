@@ -4,7 +4,7 @@
 
 /**
  * @file useTooltip.tsx
- * @input Uses useLayer, useTouchTriggerInternal, React hooks
+ * @input Uses useLayer, useTouchTriggerInternal, HoverGestureRecognizer, React hooks
  * @output Exports useTooltip hook with stable trigger refs for hover/focus/tap tooltips
  *   and imperative show() and hide() for an app-built toggle trigger
  * @position Layer hook; builds on useLayer for tooltip behavior
@@ -54,6 +54,7 @@ import {
   type LayerTouchTrigger,
 } from '../Layer/useTouchTrigger';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
+import {HoverGestureRecognizer} from '../gestures/HoverGestureRecognizer';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {registerLayerSurface} from '../Layer/layerSurfacePress';
@@ -176,7 +177,8 @@ export interface TooltipOptions {
   alignment?: LayerAlignment;
 
   /**
-   * Delay before showing on hover (ms)
+   * Delay before showing on hover (ms). While another tooltip on the page is
+   * open, moving to this trigger shows at once.
    * @default 200
    */
   delay?: number;
@@ -484,8 +486,8 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
 
   const popoverXstyle = styles.container;
 
-  const showTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Times the hover show and hide, and hands off between open tooltips.
+  const [hover] = useState(() => new HoverGestureRecognizer());
   const triggerRef = useRef<HTMLElement | null>(null);
   // Set only by a Core component that mounts the tooltip on interaction.
   const presentInterest = use(TooltipPresentInterestContext);
@@ -499,15 +501,8 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
 
   // Clear all timeouts
   const clearTimeouts = useCallback(() => {
-    if (showTimeoutRef.current) {
-      clearTimeout(showTimeoutRef.current);
-      showTimeoutRef.current = null;
-    }
-    if (hideTimeoutRef.current) {
-      clearTimeout(hideTimeoutRef.current);
-      hideTimeoutRef.current = null;
-    }
-  }, []);
+    hover.cancel();
+  }, [hover]);
 
   // Touch resolves immediately: the hover delays exist to filter out a pointer
   // passing across the trigger, and a tap is never that.
@@ -648,16 +643,42 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     if (!isEnabled || isOpen === false) {
       return;
     }
-    clearTimeouts();
     const disabledRenders = disabledRendersRef.current;
-    showTimeoutRef.current = setTimeout(() => {
-      // A show runs only if the tooltip stayed enabled since it was
-      // scheduled: nothing would close a tooltip that opens after a disable.
-      if (disabledRendersRef.current === disabledRenders) {
-        showLayer();
-      }
-    }, delay);
-  }, [isEnabled, isOpen, clearTimeouts, showLayer, delay]);
+    // An uncontrolled tooltip that the app's show() does not hold joins the
+    // page's tooltip group: while another member is open, it opens at once.
+    const joinsGroup = () =>
+      latestRef.current.isOpen === undefined && !isHeldRef.current;
+    hover.enter(
+      triggerRef.current?.ownerDocument ?? document,
+      {
+        enterMs: delay,
+        exitMs: hideDelay > 0 ? hideDelay : HOVER_BRIDGE_DELAY,
+        group: 'tooltip',
+      },
+      {
+        // A show runs only if the tooltip stayed enabled since it was
+        // scheduled: nothing would close a tooltip that opens after a disable.
+        canShow: () => disabledRendersRef.current === disabledRenders,
+        joinsGroup,
+        isOpen: () => latestRef.current.isLayerOpen,
+        show: showLayer,
+        hide: () => {
+          if (joinsGroup()) {
+            hideLayer();
+          }
+        },
+      },
+    );
+  }, [
+    isEnabled,
+    isOpen,
+    hover,
+    latestRef,
+    showLayer,
+    hideLayer,
+    delay,
+    hideDelay,
+  ]);
 
   // Schedule hide with delay (suppressed when isOpen is true).
   // A small hover bridge (when hideDelay is 0) lets the pointer travel from the
@@ -667,20 +688,14 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     if (isOpen === true || isHeldOpen()) {
       return;
     }
-    clearTimeouts();
     const effectiveHideDelay = hideDelay > 0 ? hideDelay : HOVER_BRIDGE_DELAY;
-    hideTimeoutRef.current = setTimeout(() => {
-      hideLayer();
-    }, effectiveHideDelay);
-  }, [isOpen, isHeldOpen, clearTimeouts, hideLayer, hideDelay]);
+    hover.leave(hideLayer, effectiveHideDelay);
+  }, [isOpen, isHeldOpen, hover, hideLayer, hideDelay]);
 
   // Cancel a pending hide (e.g. the pointer entered the tooltip surface).
   const cancelHide = useCallback(() => {
-    if (hideTimeoutRef.current) {
-      clearTimeout(hideTimeoutRef.current);
-      hideTimeoutRef.current = null;
-    }
-  }, []);
+    hover.cancelExit();
+  }, [hover]);
 
   // Event handlers
   const handleHover = useCallback(() => {
@@ -868,10 +883,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       if (handleTouchPointerDown(event)) {
         // A pen in range starts the hover show before it lands. Left pending,
         // that show opens the layer during the press. The tap then closes it.
-        if (showTimeoutRef.current) {
-          clearTimeout(showTimeoutRef.current);
-          showTimeoutRef.current = null;
-        }
+        hover.cancelEnter();
         return;
       }
       if (isOpen !== undefined) {
@@ -884,6 +896,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       handleTouchPointerDown,
       trackTriggerPress,
       isOpen,
+      hover,
       clearTimeouts,
       hideLayer,
     ],
@@ -930,13 +943,18 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       return;
     }
     isDetachPendingRef.current = false;
+    if (triggerRef.current == null) {
+      // Nothing can point at a trigger that went away: drop its pending
+      // show. A pending hide still runs, so the tooltip still closes.
+      hover.detach();
+    }
     const latest = handlersRef.current;
     if (!latest.isEnabled && latest.isOpen === undefined) {
       wasSuppressedRef.current = true;
       latest.dropHold();
       latest.hideNow();
     }
-  }, [handlersRef]);
+  }, [handlersRef, hover]);
   // Synchronizes the tooltip's popover with a trigger that detached in this
   // commit. It runs after the insertion Effects write the flags. A detach in a
   // commit that does not render this hook settles in its microtask.
@@ -1131,8 +1149,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   useEffect(() => {
     return () => {
       clearTimeouts();
+      hover.closed();
     };
-  }, [clearTimeouts]);
+  }, [clearTimeouts, hover]);
 
   // Show on mount when isDefaultOpen is true
   useEffect(() => {
