@@ -204,6 +204,7 @@ These components are new in Core:
 - **[`SelectableCardGroup`](/components/SelectableCardGroup)**: a set of [`SelectableCard`](/components/SelectableCard)s with radio-group or checkbox-group semantics.
 - **[`TransferList`](/components/TransferList)** and **[`TransferListSelector`](/components/TransferListSelector)**: choose and order a set, such as the columns a table shows.
 - **[`ListInput`](/components/ListInput)**: an input for a compact, ordered collection of records with consistent fields, with built-in add and remove actions and optional reordering.
+- **[`CodeDiff`](/components/CodeDiff)**: a read-only, syntax-highlighted diff of one file in unified or split view, from two versions of a file or a unified diff, with rows for review annotations.
 
 If you used them from `@astryxdesign/lab`, import them from `@astryxdesign/core` now.
 
