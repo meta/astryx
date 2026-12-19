@@ -41,6 +41,26 @@ test('Tab reaches one row, and the next Tab leaves the grid', async ({
   expect(await focused(page)).toBe('row:Charlie Brown');
 });
 
+test('a control moved out of the grid regains its native Tab stop', async ({
+  page,
+}) => {
+  await openStory(page, 'default');
+  await addNeighbours(page);
+  const edit = page.getByRole('button', {name: 'Edit Bob'});
+  await expect(edit).toHaveAttribute('tabindex', '-1');
+  const after = await page.getByRole('button', {name: 'After'}).elementHandle();
+  await edit.evaluate((button, neighbour) => neighbour.before(button), after);
+  await expect(edit).not.toHaveAttribute('tabindex');
+
+  await page.getByRole('button', {name: 'Before'}).focus();
+  await page.keyboard.press('Tab');
+  expect(await focused(page)).toBe('row:Alice Johnson');
+  await page.keyboard.press('Tab');
+  await expect(edit).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', {name: 'After'})).toBeFocused();
+});
+
 test('arrow keys, Home and End move between rows and into a row', async ({
   page,
 }) => {
