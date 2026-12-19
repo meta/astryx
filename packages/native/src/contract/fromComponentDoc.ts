@@ -46,7 +46,7 @@ export interface ComponentDocLike {
  * Typed slots (AST-082 FR4) for documented free-form content. `text` is a
  * string in the core contract, as a badge's label or a heading's words;
  * `content` is child Astryx components, as a stack's or a card's children;
- * `icon` is a shared icon name, as an icon's glyph.
+ * `icon` is a shared icon name (FR17), as an icon's glyph.
  */
 export type SlotKind = 'text' | 'content' | 'icon';
 
@@ -147,7 +147,7 @@ export function fromComponentDoc(
     typeof prop.description === 'string' ? {doc: prop.description} : {};
 
   for (const prop of documentedProps(doc, additions)) {
-    // `id` and `isHidden` are shared base props on every platform, so a
+    // `id` and `isHidden` are shared base props on every platform (FR7), so a
     // documented prop of either name is the base prop, not a core prop.
     if (prop.name === 'id' || prop.name === 'isHidden') {
       continue;

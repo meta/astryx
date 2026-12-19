@@ -401,7 +401,7 @@ const BASE_FILE =
   '\n';
 
 /**
- * `IconName`: a shared icon name, string-backed so a
+ * `IconName`: a shared icon name (AST-082 FR17), string-backed so a
  * registered `<library>:<name>` name is valid too, with every built-in name
  * as a static member.
  */

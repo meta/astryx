@@ -20,7 +20,7 @@ export interface PortableThemeLike {
   readonly localTokens?: Readonly<Record<string, string>>;
 }
 
-/** Durable outcomes a person sees; no platform feature names. */
+/** Durable outcomes a person sees; no platform feature names (DEC-5). */
 export type DurableMaterial = 'opaque' | 'translucent';
 
 export interface PlatformVocabulary {

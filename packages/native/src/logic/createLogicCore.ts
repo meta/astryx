@@ -56,9 +56,9 @@ export interface LogicCore<
 }
 
 /**
- * Creates a logic core (AST-082 FR12). Pass the platform's `AstryxNode` and `AstryxAction`
- * types from `@astryxdesign/native/components` so a tree and an action are
- * checked against that platform's contracts.
+ * Creates a logic core (AST-082 FR12). Pass the platform's `AstryxNode` and
+ * `AstryxAction` types from `@astryxdesign/native/components` so a tree and an
+ * action are checked against that platform's contracts.
  */
 export function createLogicCore<
   State,

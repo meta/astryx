@@ -3,7 +3,7 @@
 /**
  * @file contract/rules.ts
  * @input A component contract
- * @output Naming and portability issues (AST-082 FR4)
+ * @output Naming and portability issues under AST-082 FR4 and FR8
  * @position Run by the generator before it writes any binding; an error stops
  *   generation
  */

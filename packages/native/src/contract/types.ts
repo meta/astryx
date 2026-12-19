@@ -23,7 +23,7 @@ export type PropType =
   | {kind: 'fn'; args: readonly PropType[]}
   /** Child Astryx components: the typed content slot. */
   | {kind: 'content'}
-  /** A shared icon name: the typed icon slot. */
+  /** A shared icon name: the typed icon slot (AST-082 FR4, FR17). */
   | {kind: 'icon'}
   /**
    * Words or a switch, such as a tooltip that is on (`true`, the component's
@@ -67,6 +67,6 @@ export interface ComponentContract {
   readonly projections?: Readonly<
     Record<string, Readonly<Record<string, string>>>
   >;
-  /** Core props that share a toolkit name with the same meaning. */
+  /** Core props that share a toolkit name with the same meaning (FR8). */
   readonly sameMeaning?: readonly string[];
 }
