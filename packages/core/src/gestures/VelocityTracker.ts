@@ -171,7 +171,7 @@ export class VelocityTracker {
   /**
    * The pan's velocity in px/s. Pass the release's event time to read the
    * release velocity of a dragged surface: 0 after a rest longer than the
-   * stillness interval, or with fewer than two moved samples.
+   * stillness interval, or with fewer than two moved samples (AST-100 FR2).
    */
   velocity(releaseTime?: number): Point {
     if (releaseTime != null && !this.releases(releaseTime)) {
@@ -182,8 +182,8 @@ export class VelocityTracker {
 
   /**
    * A scrolling surface's release velocity in px/s (paging, a wheel): 0.25
-   * times the newest pan value plus 0.75 times the previous one, with the same
-   * stillness and two-moved-sample rules.
+   * times the newest pan value plus 0.75 times the previous one, with the
+   * same stillness and two-moved-sample rules (AST-100 FR2).
    */
   scrollVelocity(releaseTime: number): Point {
     if (!this.releases(releaseTime)) {

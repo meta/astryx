@@ -30,11 +30,11 @@
  * Two profiles (PRESS_PROFILES) cover what UIKit does:
  *
  * - `control` (a button, a switch): as above.
- * - `cell` (a table or collection row): the highlight waits the content-touch
- *   delay inside a scroll view and comes on at once outside one. Travel past
- *   the pan hysteresis cancels the press for good (the scroll view took the
- *   touch). A quicker tap highlights at the lift straight into the release,
- *   with no flash.
+ * - `cell` (a table or collection row): the highlight waits the
+ *   content-touch delay inside a scroll view and comes on at once outside one
+ *   (`spec:AST-094` FR11), travel past the pan hysteresis cancels the press
+ *   for good (the scroll view took the touch), and a quicker tap highlights
+ *   at the lift straight into the release, with no flash.
  *
  * And UIControl's iOS 6 rule: a single-finger single tap recognizer on an
  * ANCESTOR does not beat the control's own action for a touch on it (the
@@ -126,9 +126,9 @@ export interface PressTrackerOptions {
   isEnabled?: () => boolean;
   /**
    * Whether this finger is braking a scroll it set moving (see
-   * GestureHost.isScrollBraking): a native list highlights nothing for one, and
-   * the control does not track it at all. Asked only for a finger: a mouse or a
-   * pen never brakes.
+   * GestureHost.isScrollBraking): a native list highlights nothing for one,
+   * and the control does not track it at all. Asked only for a finger: a
+   * mouse or a pen never brakes (`spec:AST-094` FR11).
    */
   isBraking?: (touch: GestureTouch) => boolean;
 }
@@ -160,8 +160,8 @@ export const PRESS_PROFILES = {
   },
   /**
    * A table or collection cell: inside a scroll view it highlights after the
-   * content-touch delay (AST-094 FR11), outside one at once, and the scroll
-   * cancels it.
+   * content-touch delay, outside one at once (AST-094 FR11: the delay applies
+   * only inside scroll views); cancelled by the scroll.
    */
   cell: {
     highlightDelay: 'inScrollers',

@@ -115,8 +115,8 @@
  *   consumer holds the menu closed (`holdsContextMenu`), is cancelled. So a
  *   long press never also opens the browser's menu.
  * - When the app loses focus (a window blur, a hidden page), every touch in
- *   flight is cancelled, as in UIKit; a finger the browser keeps alive lifts on
- *   nothing: its `touchend` is cancelled.
+ *   flight is cancelled, as in UIKit; a finger the browser keeps alive lifts
+ *   on nothing: its `touchend` is cancelled (`spec:AST-094` FR28).
  *
  * SSR-safe: nothing touches `window` or `document` until something attaches.
  *
@@ -753,8 +753,9 @@ export class GestureHost {
   /** Touch.identifier → arena id, for live fingers. */
   private readonly touchIds = new Map<number, number>();
   /**
-   * Fingers cancelled when the app lost focus. They stay here until the browser
-   * ends them, so the lift of a touch the browser keeps alive does not click.
+   * Fingers cancelled because the app lost focus, kept until the browser
+   * ends them: a browser that keeps such a touch alive must not let its
+   * lift click (`spec:AST-094` FR28: nothing acts).
    */
   private readonly cancelledFingers = new Set<number>();
   /**
@@ -777,9 +778,10 @@ export class GestureHost {
   /** Fingers whose target listener is the blocking one. */
   private readonly blockingFingers = new Set<number>();
   /**
-   * Fingers a participant could claim (a recognizer that claims touches, or a
-   * press consumer): only their target's `touchend` may need cancelling, so a
-   * touch only watchers follow gets a passive one (spec:AST-094 FR20).
+   * Fingers a participant could claim (a recognizer that claims touches, or
+   * a press consumer): only their target's `touchend` may need cancelling,
+   * so a touch only watchers follow gets a passive one (`spec:AST-094`
+   * FR20).
    */
   private readonly claimingFingers = new Set<number>();
   /** Touch events already handled (the document's and the target's listeners both see one). */
@@ -910,9 +912,9 @@ export class GestureHost {
   private readonly armedElements = new Map<Element, () => void>();
   private isArmedPress = false;
   /**
-   * Whether the installed listeners include the cancelable ones (the document's
-   * touchend, contextmenu and the window's click): only while a participant
-   * that can claim is attached.
+   * Whether the installed listeners include the cancelable ones (the
+   * document's touchend, contextmenu and the window's click): only while a
+   * participant that can claim is attached (`spec:AST-094` FR20).
    */
   private isClaimingInstalled = false;
   /** The input stream subscriptions syncClaimingListeners keeps. */
@@ -3699,10 +3701,10 @@ export class GestureHost {
   }
 
   /**
-   * Keeps one `touchend` listener on a watched target: the cancelable one while
-   * a finger on it has a participant that could claim (a lift whose click must
-   * not happen cancels its `touchend`), a passive one while only watchers
-   * follow its fingers.
+   * Keeps one `touchend` listener on a watched target: the cancelable one
+   * while a finger on it has a participant that could claim (a lift whose
+   * click must not happen cancels its `touchend`), a passive one while only
+   * watchers follow its fingers (`spec:AST-094` FR20).
    */
   private swapTargetTouchEnd(
     target: EventTarget,
@@ -4294,11 +4296,12 @@ export class GestureHost {
       if (
         isNode(touch.target) &&
         containsAlongFlatTree(scroller, touch.target) &&
-        // Only a pan this finger drove takes the touch: the browser starts one
-        // only once the finger has travelled the take distance. A scroll under
-        // a finger that has not (scrollIntoView, a transcript pinned to its
-        // end, scroll anchoring) is the page's own: the touch, and the click it
-        // earns, stay where they are.
+        // Only a pan this finger drove takes the touch: the browser starts
+        // one only once the finger has travelled the take distance
+        // (spec:AST-094 FR20). A scroll under a finger that has not
+        // (scrollIntoView, a transcript pinned to its end, scroll
+        // anchoring) is the page's own: the touch, and the click it earns,
+        // stay where they are.
         Math.hypot(touch.x - touch.startX, touch.y - touch.startY) >=
           UIKIT_PRESS.slop.value
       ) {

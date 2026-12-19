@@ -138,7 +138,7 @@ export class PanGestureRecognizer extends GestureRecognizer {
    * threshold.
    */
   private readonly hysteresisFor: ((touch: GestureTouch) => number) | null;
-  /** The lift's event time once the pan ended: its release. */
+  /** The lift's event time once the pan ended: its release (AST-100 FR2). */
   private releaseTime: number | undefined = undefined;
   /** The centroid where the gesture started, in client px. */
   private origin: Point = ZERO;
@@ -313,7 +313,7 @@ export class PanGestureRecognizer extends GestureRecognizer {
     event: GestureEventContext,
   ): void {
     // UIKit reads neither the translation nor the velocity from the lift; the
-    // lift's time only decides whether the finger was still.
+    // lift's time only decides whether the finger was still (AST-100 FR2).
     const remaining = this.numberOfTouches - touches.length;
     if (isActive(this.state)) {
       if (remaining < this.minimumNumberOfTouches) {
