@@ -40,7 +40,7 @@ export interface CoastOptions {
   bounds?: Partial<Record<'x' | 'y', {min: number; max: number}>>;
   /**
    * The edge spring; `scroll.bounce` by default, which plays its table value
-   * (it is not a motion role).
+   * (it is not a motion role: `spec:AST-094` FR4 lists no scroll spring).
    */
   bounce?: SpringDescription;
   /**
@@ -109,8 +109,7 @@ export function coast(
           t => back.value(t),
           t => back.velocity(t),
         ),
-        // Reduce Motion treats a spring the release starts as a transition, not
-        // as momentum.
+        // A spring the release starts, not momentum (Reduce Motion: DR2).
         isTransition: true,
       };
       continue;

@@ -13,9 +13,10 @@
  * @position Entry of the UIKit constants table (motion/uikit). Internal to
  *   core: not exported from the package entry point
  *
- * THE table: every spring, duration, deceleration rate, rubber-band constant,
- * timing curve and gesture threshold a touch presentation uses comes from here,
- * with its source next to it. Components never carry their own numbers.
+ * THE table (`spec:AST-094` FR1, FR2): every spring, duration, deceleration rate, rubber-band
+ * constant, timing curve and gesture threshold a touch presentation uses
+ * comes from here, with its source next to it. Components never carry their
+ * own numbers.
  *
  * SYNC: When a domain file is added, re-export it here and list it in
  * /packages/core/src/motion/README.md.

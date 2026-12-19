@@ -338,9 +338,10 @@ export const UIKIT_CLICK = {
 } as const satisfies Record<string, GestureConstant>;
 
 /**
- * Every group in one object, for a reader that needs several. A reader of one
- * group imports it by name instead (`UIKIT_PAN`): object properties do not
- * tree-shake, so this object bundles every group.
+ * Every group in one object, for a reader that needs several. A reader of
+ * one group imports it by name instead (`UIKIT_PAN`): object properties do
+ * not tree-shake, so this object bundles every group
+ * (`architecture:component-style-authoring` INV6).
  */
 export const UIKIT_GESTURES = {
   tap: UIKIT_TAP,

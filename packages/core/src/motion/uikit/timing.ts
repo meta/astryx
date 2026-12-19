@@ -28,7 +28,8 @@ import {registerMotionTable} from '../roles';
 
 /**
  * The touch press clocks, its own export so a reader of one clock does not
- * bundle the rest of the table.
+ * bundle the rest of the table (`architecture:component-style-authoring`
+ * INV6).
  */
 export const press = {
   /**
@@ -85,9 +86,10 @@ export const press = {
 } as const;
 
 /**
- * The Reduce Motion fade, its own export so the animator reads it without the
- * rest of the table. `timing` composes it under its table paths,
- * `reducedMotionCrossFadeMs` and `curves.move`, so their roles are unchanged.
+ * The Reduce Motion fade, its own export so the animator reads it without
+ * the rest of the table (`architecture:component-style-authoring` INV6).
+ * `timing` composes it under its table paths, `reducedMotionCrossFadeMs` and
+ * `curves.move`, so their roles are unchanged.
  */
 export const reducedMotionCrossFade = {
   /**

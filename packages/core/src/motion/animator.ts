@@ -17,14 +17,13 @@
  *
  * Each animated value (x, y, rotate, scaleX, scaleY, opacity) follows a
  * closed-form curve: a spring (spring.ts), momentum curves its caller built (a
- * UIScrollView coast with an edge bounce, coast.ts), a curve handed to `play`
- * (a spring chasing a moving target, a fitted UIKit curve), or a Reduced Motion
- * cross-fade. The curves are baked into Web Animations keyframes on the
- * individual transform properties (`translate`, `rotate`, `scale`) and
- * `opacity`, sampled adaptively until linear interpolation between keyframes is
- * within a fraction of a pixel, and played with `easing: linear`. The browser
- * then runs them on its compositor: they keep advancing every frame while
- * JavaScript is busy.
+ * UIScrollView coast with an edge bounce, coast.ts), a curve handed to `play` (a spring chasing a moving
+ * target, a fitted UIKit curve), or a Reduced Motion cross-fade. The curves are baked into
+ * Web Animations keyframes on the individual transform properties (`translate`,
+ * `rotate`, `scale`) and `opacity`, sampled adaptively until linear
+ * interpolation between keyframes is within a fraction of a pixel, and played
+ * with `easing: linear`. The browser then runs them on its compositor: they
+ * keep advancing every frame while JavaScript is busy (`spec:AST-094` FR5).
  *
  * Why keyframes and not one `linear()` easing: measured in Chromium, both
  * forms are composited and equally precise for the same samples, but WebKit's
@@ -141,27 +140,29 @@
  *   transparent longer, and a dip fades back in from the landing; a later
  *   call that lands too carries a landing still waiting (two calls in one
  *   frame land together), and a later opacity change lands it at once;
- * - on any other primary pointer (DR3) it completes at once. No call option and
- *   no role value lengthens the fade or keeps travel: the fade's length is not
- *   a role.
+ * - on any other primary pointer (DR3) it completes at once.
+ * No call option and no role value lengthens the fade or keeps travel (DR4):
+ * the fade's length is not a role.
  *
- * Momentum under Reduce Motion (`design:reduced-motion` DR2, DEC-2): a decay's
- * momentum continues the velocity a finger handed it on release (UIScrollView's
- * coast after a flick, with its bounce at an edge), so it keeps its motion, as
- * native momentum does: it is direct movement, not a transition. A curve marked
- * `isTransition`, such as coast()'s spring back from past an edge, is a
- * transition. So is a spring a component starts on release toward a target it
- * picks, such as a detent or a page. It plays through the Reduce Motion policy
- * above: a cross-fade on a coarse pointer or after a touch release
- * (`touchRelease`), and at once elsewhere.
+ * Momentum under Reduce Motion (`design:reduced-motion` DR2, DEC-2): a
+ * decay's momentum continues the velocity a finger handed it on release
+ * (UIScrollView's coast after a flick, with its bounce at an edge), so it
+ * keeps its motion, as native momentum does: it is direct movement, not a
+ * transition. A curve marked `isTransition` (coast()'s spring back from past
+ * an edge), like a spring a component starts on release toward a target it
+ * picks (a detent, a page), is a transition: it plays through the Reduce
+ * Motion policy above, a cross-fade on a coarse pointer or after a touch
+ * release (`touchRelease`) and at once elsewhere (DR2, DR3).
  *
  * Roles: every spring and curve the animator plays passes through
  * resolveMotion.ts, which names the motion role it plays. `springs.settle`
  * registers as its module loads, and the animator registers the Reduce Motion
- * fade's curve alone. The per-role tables stay internal, so a role plays its
- * table value: nothing reads a role's own CSS variable. Its time scales by the
- * tempo of the element's theme. A spring written inline at the call site, and a
- * table never registered, play as given; the fade's length is not a role.
+ * fade's curve alone. The per-role tables stay internal
+ * (`spec:AST-094` DEC-15), so a role plays its table value: nothing reads a
+ * role's own CSS variable. Its time scales by the tempo of the element's
+ * theme. A spring written inline at the call
+ * site, and a table never registered, play as given; the fade's length is not
+ * a role.
  *
  * A pseudo-element (`options.pseudoElement`, a dialog's `::backdrop`) has no
  * inline style. A static filling animation holds its end value, after a
@@ -275,8 +276,9 @@ export interface AnimateOptions {
   /**
    * The call starts from the release of a touch drag (a sheet let go, a swipe
    * back released). Under Reduced Motion it then cross-fades whatever the
-   * primary pointer, where another call on a fine primary pointer completes at
-   * once. The gesture host knows; nothing is inferred from the last pointer.
+   * primary pointer (design:reduced-motion DR2), where another call on a
+   * fine primary pointer completes at once (DR3). The gesture host knows;
+   * nothing is inferred from the last pointer.
    */
   touchRelease?: boolean;
   /**
@@ -739,7 +741,7 @@ const PROPERTIES: ReadonlyArray<MotionProperty> = [
   'opacity',
 ];
 
-/** The axes momentum moves: `decay` takes only these. */
+/** The axes momentum moves: `decay` takes only these (DR2, DEC-2). */
 const DECAY_PROPERTIES: ReadonlyArray<'x' | 'y'> = ['x', 'y'];
 
 const IDENTITY: Record<MotionProperty, number> = {
@@ -4212,11 +4214,11 @@ export function createMotionEngine(
 
   /**
    * Writes the travel while the element is transparent: a plain style write,
-   * never an animation (only opacity animates), so it is never shown in the
-   * wrong place. In a dip the fade back in starts from here and takes what is
-   * left of the cross-fade. So the dip ends when it was due, even when a busy
-   * main thread runs this timer late. Past the whole fade back in (100 ms late
-   * or more), the element appears at once where it landed, with no animation,
+   * never an animation (DR2: opacity only), so it is never shown in the wrong
+   * place. In a dip the fade back in starts from here and takes what is left
+   * of the cross-fade, so the dip ends when it was due even when a busy main
+   * thread runs this timer late; past the whole fade back in (100 ms late or
+   * more) the element appears at once where it landed, with no animation,
    * and the call settles then.
    */
   const land = (landing: Landing) => {
@@ -4456,11 +4458,12 @@ export function createMotionEngine(
       heldForFrame.clear();
       if (next == null) {
         // Unmount, unless a node replaces this one in the same task (React's
-        // replacement order: attach(null), then the new node): nothing is left
-        // to animate, so at the end of the task every other handle settles as
-        // interrupted, every atRest() wait settles and no completion timer
-        // outlives the element, as in dispose(). A replacement keeps them all:
-        // the motion goes on on the new node.
+        // replacement order: attach(null), then the new node): nothing is
+        // left to animate, so at the end of the task every other handle
+        // settles as interrupted, every atRest() wait settles and no
+        // completion timer outlives the element, as in dispose()
+        // (architecture:react-component-runtime INV5). A replacement keeps
+        // them all: the motion goes on on the new node.
         lastDetached = target;
         if (!unmountQueued) {
           unmountQueued = true;
@@ -4927,8 +4930,8 @@ export function createMotionEngine(
       syncPending();
       flushDeferred();
       const time = decayOptions.at ?? callTime(now);
-      // Under Reduce Motion only momentum keeps moving: a curve that is a
-      // transition plays as `animate` does, a cross-fade or at once.
+      // Under Reduce Motion only momentum keeps moving (DR2, DEC-2): a curve
+      // that is a transition plays as `animate` does, a cross-fade or at once.
       const reduce = prefersReducedMotion();
       const transitions: MotionValues = {};
       for (const property of DECAY_PROPERTIES) {
@@ -4945,7 +4948,7 @@ export function createMotionEngine(
             })
           : null;
       const {owner, finished} = newOwner();
-      // Momentum moves the translate axes only: a throw continues its motion.
+      // Momentum moves the translate axes only (DR2's throw exception).
       const properties = DECAY_PROPERTIES.filter(
         property =>
           curves[property] != null && transitions[property] === undefined,

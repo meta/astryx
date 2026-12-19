@@ -11,16 +11,17 @@
  *   resolves a role when a motion starts. No public API writes a role: touch
  *   motion stays internal until the public motion-token set is decided.
  *
- * A motion role is one value of a motion table: a spring, a duration (a key
- * ending in `Ms`, in milliseconds) or a curve (four cubic-bézier control
- * points). The roles are a fixed set, each named by its table path, such as
- * `springs.settle` or `timing.curves.move`. A table lists its roles when it
- * registers. Every other value, a component's measured spring included, stays
- * an internal constant. No shipped component reads the roles yet. A role is
- * carried by one CSS custom property, `--motion-` followed by its id in kebab
- * case (`--motion-springs-settle`), which nothing public writes; an empty
- * property means the table's value, so the table stays the one measured source
- * of every value.
+ * A motion role is one value of a motion table: a
+ * spring, a duration (a key ending in `Ms`, in milliseconds) or a curve (four
+ * cubic-bézier control points). The roles are the ones `spec:AST-094` FR4
+ * names, each by its table path, such as `springs.settle` or
+ * `timing.curves.move`: a table lists its roles when it registers, and every
+ * other value, a component's measured spring included, stays an internal
+ * constant. No shipped component reads the roles yet.
+ * A role is carried by one CSS custom property, `--motion-` followed by its id
+ * in kebab case (`--motion-springs-settle`), which nothing public writes; an
+ * empty property means the table's value, so the table stays the one measured
+ * source of every value.
  *
  * Gesture thresholds, the velocity filter, the timings that decide who gets a
  * touch and haptics are not motion: they are not roles (tables leave them out
