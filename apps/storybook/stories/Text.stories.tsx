@@ -10,7 +10,33 @@ const meta: Meta<typeof Text> = {
   argTypes: {
     type: {
       control: 'select',
-      options: ['body', 'large', 'label', 'supporting', 'code'],
+      options: [
+        'body',
+        'large',
+        'label',
+        'supporting',
+        'code',
+        'display-1',
+        'display-2',
+        'display-3',
+        'inherit',
+      ],
+      // A named enum lets a story URL set the type; the inferred union type
+      // drops it.
+      type: {
+        name: 'enum',
+        value: [
+          'body',
+          'large',
+          'label',
+          'supporting',
+          'code',
+          'display-1',
+          'display-2',
+          'display-3',
+          'inherit',
+        ],
+      },
       description: 'Semantic text type',
     },
     size: {
@@ -78,9 +104,23 @@ const meta: Meta<typeof Text> = {
       control: 'boolean',
       description: 'Enable optical alignment (text-box-trim)',
     },
+    hasTruncateTooltip: {
+      control: 'select',
+      options: [true, false, 'above', 'below', 'start', 'end'],
+      type: {
+        name: 'other',
+        value: "boolean | 'above' | 'below' | 'start' | 'end'",
+      },
+      description: 'Truncation tooltip: on, off, or a placement',
+    },
+    justify: {
+      control: 'select',
+      options: ['start', 'center', 'end'],
+      description: 'Text alignment, in logical values',
+    },
     as: {
       control: 'select',
-      options: ['span', 'p', 'div', 'label'],
+      options: ['span', 'p', 'div', 'label', 'h1', 'h2', 'h3'],
       description: 'HTML element to render',
     },
   },
@@ -141,6 +181,9 @@ export const AllTypes: Story = {
       <Text type="label">Label: Form/chart labels (14px medium)</Text>
       <Text type="supporting">Supporting: Helper text (12px secondary)</Text>
       <Text type="code">Code: const x = 1; (14px monospace)</Text>
+      <Text type="display-1">Display 1: Hero numbers</Text>
+      <Text type="display-2">Display 2: Metrics</Text>
+      <Text type="display-3">Display 3: Callouts</Text>
     </div>
   ),
 };
