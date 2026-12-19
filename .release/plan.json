@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 2,
+  "version": "0.7.30",
+  "branch": "release/v0.7.30",
+  "cutSha": "2ee0e18a5f9cfefbcd21aa22b9e455e33458dd89",
+  "changesets": [
+    {
+      "path": ".changeset/code-diff-core.md",
+      "sha256": "d17b8eb69761be6c2e7e94a89f6797dc9f1e5da49f84cfbb7fadc03dd2fe24b2",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "component",
+      "headline": "Core adds `CodeDiff`, imported from `@astryxdesign/core/CodeDiff` or the package root together with `splitUnifiedDiff` and the `CodeDiffSource`, `CodeDiffLineRef` and value types. CodeDiff shows a read-only, syntax-highlighted diff of one file in unified or split view, from one `source`: two versions of the file (`{before, after}`, `null` for an added or deleted side) or one file's unified diff (`{patch}`, the text `git diff` prints, read as written). CodeDiff diffs again only when a source field changes. `splitUnifiedDiff(text)` splits a whole `git diff` into one entry per file, with its kind of change and added and removed line counts, and each entry is a source as it stands: `<CodeDiff source={file} />`. CodeDiff has review annotation rows under any line, optional line-number buttons, and folds for a change too large to show line by line. Every changed line reads as added or removed without colour, also under forced colours. Every code and diff-marking colour in the hunk area comes from CodeBlock's syntax-theme slots, so each syntax theme styles CodeDiff and a CodeBlock diff alike. When the file has a path, a file header above the hunks shows the path, a status token for an added, deleted, or renamed file, and the line counts when lines changed, and is a disclosure that starts open; `collapsible` takes the same `CollapsibleConfig` as Banner and Collapsible. `astryx template` lists its \"Unified and split view\" showcase and its \"CodeDiff — Viewed files\" example.",
+      "contributors": [
+        "ernestt"
+      ],
+      "body": "Upgrade: Lab's `DiffViewer`, `parseUnifiedDiff` and `createDiffFile` were removed. Use Core's `CodeDiff` in place of `DiffViewer`: pass `createDiffFile`'s two texts to CodeDiff as `source={{before, after}}`, and in place of `parseUnifiedDiff`, pass one file's diff as `source={{patch}}`, or split a whole diff with `splitUnifiedDiff` and pass each entry as `source`. A line ref now carries `kind` and `text` in place of `line` and `hunkIndex`."
+    },
+    {
+      "path": ".changeset/consistent-navigation-selection-weight.md",
+      "sha256": "29c7425def55dd104bfb4bb99ef3a7395eeed925c8bcb0aa535e361ef5b3b775",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "Selected SideNav and TopNav drawer links use semibold text (600) instead of medium (500). Unselected TopNav bar links, TopNav bar menu triggers, and unselected Segmented Control labels use regular text (400) instead of medium. Selected TopNav bar links and segments keep their semibold weight. Custom navigation items that compose `navItemStyles.selected` also change from medium to semibold. To keep the previous weights, set `xstyle` with the earlier `fontWeight` on each TopNav and Segmented Control item. For SideNav, set the earlier `fontWeight` on the `side-nav-item` target's selected state in your theme.",
+      "contributors": [
+        "rubyycheung"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/path-safety-symlink-fail-closed.md",
+      "sha256": "f558dabd769a0afacb19d06dafc721c9ea5fd368254ed9985168dc93562362e7",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Refuse paths in `assertWithin()` when symlink canonicalization fails (such as a symlink loop), returning `ERR_PATH_TRAVERSAL` instead of falling back to the uncanonicalized path.",
+      "contributors": [
+        "SajanGhimire1"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/theme-nesting-context-module.md",
+      "sha256": "36aa3bd10c82fe4c42e21a8ecf6dbada7d9d4be680059f862df500ca5403bc91",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "perf",
+      "headline": "useToast: with a bundler that drops the Toast entry's unused `ToastViewport` re-export (Vite and Rolldown, webpack, Turbopack), `useToast`'s first load no longer carries the runtime theme code (`Theme` and its rule generator). useToast no longer imports `Theme` or its rule generator. With those bundlers, the toast viewport brings the theme code when it loads, with the first toast or once the page is idle. With those bundlers, a page that uses toasts but renders no `Theme` loads about 21 KB gzip less JavaScript at first; esbuild keeps that re-export, so with esbuild the theme code still loads with the page. Nothing changes in the API or in how toasts look.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/theme-readd-hint-package.md",
+      "sha256": "1fbc900e955521d4052149785202249c7856ee4546a5a32cdb1177d63c25f04b",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "When a theme command drops an added package theme whose package is gone, the \"Restore it, then run `theme add <slug>`\" note now adds `--package <package>` if another theme, such as a local one, has the same slug, so the command re-adds the theme that was removed.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/typeahead-ignore-stale-selections.md",
+      "sha256": "d670f72b3233f9c20a54ca74877917d2746d78259a8fafb85a36e626321478d4",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`BaseTypeahead` ignores clicks and taps on held results from an earlier query. Current results remain selectable while more results load.",
+      "contributors": [
+        "xiezhenjia-meta"
+      ],
+      "body": ""
+    }
+  ]
+}
