@@ -32,14 +32,7 @@ architecture:
     architecture:react-component-runtime,
   ]
 contributing: []
-system_specs:
-  [
-    spec:AST-085,
-    spec:AST-025,
-    spec:AST-094,
-    spec:AST-025/FR12,
-    spec:AST-025/FR2,
-  ]
+system_specs: [spec:AST-085, spec:AST-025, spec:AST-094, spec:AST-025/FR12]
 ---
 
 # Carousel component contract

@@ -32,7 +32,7 @@ import type {CodeLanguage, CodeLanguageTokenize, Grammar} from './grammar';
 
 export type {CodeLanguage} from './grammar';
 
-/** A language identifier string or a language value. */
+/** A language identifier string or a language value (FR13). */
 export type CodeLanguageInput = string | CodeLanguage;
 
 export type SyntaxToken = {type: string; start: number; end: number};
@@ -82,7 +82,7 @@ const valueCache = new WeakMap<
 /**
  * How `language` paints: a compiled grammar (a built-in identifier, or an
  * Astryx module), a custom tokenize function, or null (plain code). An
- * identifier string selects only a built-in grammar.
+ * identifier string selects only a built-in grammar (FR12).
  */
 function resolveLanguage(
   language: CodeLanguageInput,

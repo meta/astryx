@@ -758,9 +758,9 @@ export function AppShell({
 
   // With `fill`, main is the page's scroller. While its content overflows it
   // must be reachable from the keyboard even when nothing inside it is
-  // focusable: it joins the tab order, and Tab entry moves on to its first link
-  // or button when it has one. Only `fill` observes main; LayoutContent keeps
-  // owning main's overflow and styles.
+  // focusable (AST-025 FR12): it joins the tab order, and Tab entry moves on
+  // to its first link or button when it has one. Only `fill` observes main
+  // (PR1); LayoutContent keeps owning main's overflow and styles.
   const [isMainOverflowing, setIsMainOverflowing] = useState(false);
   const isMainScrollRegion = isFill && isMainOverflowing;
   // Main's node is owned through a ref, never React state. Under `fill` its
@@ -1407,7 +1407,7 @@ export function AppShell({
             style,
           )}>
           {/* The Layout area, slot and divider defaults an ancestor Layout
-            provides stop at the root too, for every child. */}
+            provides stop at the root too, for every child (FR18). */}
           <LayoutAreaContext value={null}>
             <LayoutSlotsContext value={DEFAULT_LAYOUT_SLOTS}>
               <LayoutDividerContext value={null}>

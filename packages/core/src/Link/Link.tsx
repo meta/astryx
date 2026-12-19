@@ -401,7 +401,7 @@ export function Link({
   const renderAsButton =
     role === 'button' || (role === 'inert' && href == null);
   const isExternalWithIcon = isExternalLink && !renderAsButton;
-  // Link reads the enclosing Text's clamp, never its own children. A
+  // Link reads the enclosing Text's clamp, never its own children (AV1). A
   // Link with its own display or clamp keeps its own box.
   const isInClampedText =
     use(TextClampContext) && display === 'inline' && maxLines === 0;

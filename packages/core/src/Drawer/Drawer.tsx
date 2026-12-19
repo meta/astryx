@@ -470,7 +470,7 @@ export function Drawer({
   // A drawer open on the server renders closed until hydration, and opens in
   // the render after it, the first one that can enter its native host: a
   // <dialog> painted open with aria-modal before it is modal claims a state it
-  // does not have.
+  // does not have (FR17).
   const isHydrating = useIsHydrating();
   const isOpen = isOpenProp && !isHydrating;
   // A drawer open on the server was present on page load, so it opens settled,

@@ -678,7 +678,7 @@ export function Avatar({
   // rather than the default name. A custom description is worth wiring to
   // `aria-describedby` (it adds information, matching Button); the default name
   // tooltip is visual-only — its text duplicates the root `aria-label`, so
-  // describing it too would double-announce the same name.
+  // describing it too would double-announce the same name (OQ-4).
   const isCustomTooltip = typeof tooltip === 'string';
 
   // Own the name tooltip via the Tooltip hook (the Button pattern), which

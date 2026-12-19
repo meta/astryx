@@ -671,9 +671,9 @@ export function Carousel({
   // the scroll, the position before it plus the step, and the settled position
   // reported by `scrollend` -- were each wrong somewhere, under reduced motion,
   // under mandatory scroll-snap, and on a browser that never fires the event.
-  // The Effect is kept narrow by the conditions encoded below: it acts only on
-  // the transition that newly disables the focused button, it moves focus and
-  // nothing else, and it cannot fire twice for one transition.
+  // The conditions below keep the Effect narrow: it acts only on the transition
+  // that newly disables the focused button, it moves focus and nothing else,
+  // and it cannot fire twice for one transition.
   //
   // Which button the person is on is tracked by the buttons' own focus and blur
   // handlers, and the blur has to ignore the one the commit itself causes: a
@@ -766,7 +766,7 @@ export function Carousel({
         // The scroll area takes keyboard scrolling: a
         // group named like the carousel, in the tab order only while its
         // content overflows. While it fits it still takes focus
-        // programmatically, for the edge buttons' hand-off.
+        // programmatically, for the edge buttons' hand-off (FR2).
         role="group"
         aria-label={ariaLabel}
         tabIndex={hasOverflow ? 0 : -1}
