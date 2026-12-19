@@ -178,7 +178,7 @@ const exportFencedCode: ElementTransformer['export'] = node => {
   return `${fence}${written}${text === '' ? '' : `\n${text}`}\n${fence}`;
 };
 
-/** Backtick fences, read as core Markdown reads them (spec:AST-061 FR5). */
+// Defined by spec:AST-061 FR5.
 export const BACKTICK_CODE: MultilineElementTransformer = {
   ...CODE,
   handleImportAfterStartMatch: args => {

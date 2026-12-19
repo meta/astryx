@@ -13,7 +13,7 @@
  */
 
 // Server and Node code convert Markdown and adopt plugins here
-// (spec:AST-064 FR3).
+// (spec:AST-064 FR3, FR12).
 export {
   markdownToEditorStateJSON,
   editorStateJSONToMarkdown,

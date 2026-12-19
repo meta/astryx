@@ -24,7 +24,8 @@ affects_consumer_docs: [RichTextEditor, RichTextView, Markdown]
 {
   "paths": [
     "packages/richtext/src/editorNodes.ts",
-    "packages/richtext/src/markdownSerializers.ts"
+    "packages/richtext/src/markdownSerializers.ts",
+    "packages/richtext/src/RichTextEditor.tsx"
   ]
 }
 ```

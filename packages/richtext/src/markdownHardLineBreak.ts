@@ -51,7 +51,7 @@ function $endsItsBlock(node: LexicalNode): boolean {
   return true;
 }
 
-/** Writes each hard line break so it reads back as one (spec:AST-062 FR3). */
+// Defined by spec:AST-062 FR3.
 export const HARD_LINE_BREAK: TextMatchTransformer = {
   dependencies: [LineBreakNode],
   export: node => {

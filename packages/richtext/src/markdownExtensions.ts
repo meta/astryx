@@ -62,7 +62,9 @@ export interface RichTextMarkdownExtension {
   readonly plugin: MarkdownPluginEntry;
 }
 
-/** Why RichText refused a plugin or a configuration (spec:AST-064 FR4). */
+/**
+ * Why RichText refused a plugin or a configuration (spec:AST-064 FR4, DEC-3).
+ */
 export class RichTextExtensionError extends Error {
   /** The plugin RichText refused, or that a configuration claims twice. */
   readonly plugin: string;
@@ -239,11 +241,10 @@ function recognizedNodes(
 }
 
 /**
- * Replaces the source of every plugin node core recognizes in `markdown` with
- * a stand-in, so Lexical's transformers never read plugin source as base
- * Markdown (spec:AST-064 FR5). A node whose source core does not recognize at
- * any one occurrence — a span split across a container's line markers — stays
- * text.
+ * Replaces the source of every plugin node core recognizes in `markdown` with a
+ * stand-in, so Lexical's transformers never read plugin source as base Markdown
+ * (spec:AST-064 FR5, DEC-4). A node whose source core does not recognize at any
+ * one occurrence — a span split across a container's line markers — stays text.
  */
 export function shieldExtensionSources(
   markdown: string,

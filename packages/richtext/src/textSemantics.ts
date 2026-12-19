@@ -58,7 +58,7 @@ function sameWrappers(
   return a.length === b.length && a.every((tag, index) => tag === b[index]);
 }
 
-// Struck and bold italic text get core Markdown's elements (spec:AST-061 FR7).
+// Defined by spec:AST-061 FR7.
 // Typed as an extension argument: its inferred type names Lexical types the
 // package's declarations cannot (TS4023).
 export const TextSemanticsExtension: AnyLexicalExtensionArgument =

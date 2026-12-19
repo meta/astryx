@@ -74,7 +74,7 @@ function exportList(
   return lines.join('\n');
 }
 
-/** Writes lists so their nesting reads back the same (spec:AST-062 FR3). */
+// Defined by spec:AST-062 FR3.
 export const LIST_EXPORT: ElementTransformer = {
   dependencies: [ListNode, ListItemNode],
   export: (node, exportChildren) =>

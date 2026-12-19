@@ -28,9 +28,10 @@ import {CODE_SYNTAX_CLASS} from './internal/CodeSyntaxPlugin';
 import type {EditorThemeClasses} from 'lexical';
 
 // Document blocks follow core Markdown's typography (spec:AST-061 FR2),
-// spacing, and measure: type-scale tokens for text, one block spacing table
-// with no margin before the first block or after the last, and prose capped
-// at Markdown's default content width while code and tables span the editor.
+// spacing, and measure (FR4): type-scale tokens for text, one block spacing
+// table with no margin before the first block or after the last, and prose
+// capped at Markdown's default content width while code and tables span the
+// editor.
 const PROSE_MEASURE = '680px';
 
 // Block margins wrap their spacing tokens in calc(). The value is unique to
@@ -518,7 +519,7 @@ const editorTheme = stylex.create({
       ':last-child': spacingVars['--spacing-0'],
     },
     // Long lines wrap exactly as core CodeBlock's wrapped lines do, so a code
-    // block is as tall here as in core Markdown (spec:AST-061 FR5).
+    // block is as tall here as in core Markdown (spec:AST-061 FR5, DEC-9).
     whiteSpace: 'pre-wrap',
     wordBreak: 'normal',
     overflowWrap: 'anywhere',

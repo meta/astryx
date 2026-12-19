@@ -33,7 +33,7 @@ function columnsOf(whitespace: string): number {
  * Rewrites each list item line's indentation as four spaces per CommonMark
  * nesting level, leaving every other line, and every line inside fenced code,
  * as it is. The line count and every line's content after its indentation
- * are unchanged. Nesting reads as core Markdown reads it (spec:AST-061 FR5).
+ * are unchanged. Defined by spec:AST-061 FR5.
  */
 export function normalizeListIndentation(markdown: string): string {
   const lines = markdown.split('\n');

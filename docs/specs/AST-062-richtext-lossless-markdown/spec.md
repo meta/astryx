@@ -24,7 +24,8 @@ affects_consumer_docs: [RichTextEditor, RichTextView]
 {
   "paths": [
     "packages/richtext/src/markdownCodeFence.ts",
-    "packages/richtext/src/markdownSource.ts"
+    "packages/richtext/src/markdownSource.ts",
+    "packages/richtext/src/RichTextEditor.tsx"
   ]
 }
 ```

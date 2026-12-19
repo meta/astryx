@@ -6,7 +6,7 @@
  * @output listedLanguage, which finds the listed value a fence word names, and
  *   sameLanguages, which compares two lists entry by entry
  * @position Shared by CodeSyntaxPlugin and CodeBlockHeaderPlugin, so RichText
- *   resolves a fence as Markdown does
+ *   resolves a fence as Markdown does (component:Markdown FR30)
  */
 
 import type {CodeLanguage} from '@astryxdesign/core/CodeBlock';

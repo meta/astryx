@@ -138,7 +138,8 @@ const importExtensionElement = (element: HTMLElement) =>
 
 /**
  * A plugin node. It is atomic: the editor cannot type into it. It keeps the
- * exact source it was read from, which is what it exports (spec:AST-064 FR7).
+ * exact source it was read from, which is what it exports (spec:AST-064 FR7,
+ * FR10, FR11).
  */
 export class RichTextExtensionNode extends DecoratorNode<unknown> {
   __facts: RichTextExtensionNodeFacts;

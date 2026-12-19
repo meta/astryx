@@ -108,7 +108,7 @@ function samePlacements(
   );
 }
 
-/** Draws a checkbox beside each task list item (spec:AST-061 FR5). */
+// Defined by spec:AST-061 FR5.
 export function TaskCheckboxPlugin({
   isReadOnly,
 }: {

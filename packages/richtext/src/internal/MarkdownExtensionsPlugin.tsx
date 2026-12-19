@@ -215,7 +215,7 @@ export interface MarkdownExtensionsPluginProps {
   transformers: ReadonlyArray<Transformer>;
 }
 
-/** Draws each Markdown plugin node with its plugin (spec:AST-064 FR2). */
+// Defined by spec:AST-064 FR2, FR6, FR8, FR9, and FR11.
 export function MarkdownExtensionsPlugin({
   extensions,
   transformers,

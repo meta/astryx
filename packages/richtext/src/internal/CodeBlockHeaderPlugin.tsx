@@ -272,7 +272,8 @@ function oneLineWidth(
 
 /**
  * Draws a header over each top-level code block and keeps it there as the
- * document, the editor's size, or the window changes (spec:AST-061 FR8).
+ * document, the editor's size, or the window changes (spec:AST-061 FR8,
+ * DEC-4).
  */
 export function CodeBlockHeaderPlugin({
   codeLanguages,

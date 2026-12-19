@@ -223,8 +223,7 @@ const ESCAPABLE = new Set('!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~');
  * outside code stays as written. One pass over the source.
  */
 export function protectBackslashEscapes(markdown: string): ProtectedMarkdown {
-  // An escaped character stays literal text, as in core Markdown
-  // (spec:AST-061 FR7, spec:AST-062 FR3).
+  // Defined by spec:AST-061 FR7 and DEC-5, and spec:AST-062 FR3.
   const standIns = new Map<string, StandIn>();
   if (!markdown.includes('\\')) {
     return {markdown, standIns};

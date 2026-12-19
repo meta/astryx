@@ -236,11 +236,11 @@ function $codeBlockOf(key: NodeKey): NodeKey | null {
   return node?.getKey() ?? null;
 }
 
-/** Colors fenced code with core CodeBlock's syntax tokens (spec:AST-061 FR1). */
+// Defined by spec:AST-061 FR1.
 export function CodeSyntaxPlugin({
   codeLanguages,
 }: {
-  /** Language values a fence may name. */
+  /** Language values a fence may name (component:Markdown FR30). */
   codeLanguages?: ReadonlyArray<CodeLanguage>;
 } = {}): null {
   const [editor] = useLexicalComposerContext();
