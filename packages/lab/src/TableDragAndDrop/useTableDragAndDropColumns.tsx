@@ -73,6 +73,8 @@ import {
   type ColumnReorderConfiguration,
 } from './columnReorder';
 
+import {REORDER_COLUMN_KEY} from './columnReorderPreview';
+
 /** What `useTableDragAndDropColumns` takes. */
 export interface UseTableDragAndDropColumnsConfig {
   /**
@@ -424,6 +426,18 @@ export function useTableDragAndDropColumns<T extends Record<string, unknown>>({
       return labels;
     };
     return {
+      rowModel: 'flat',
+      transformBodyCell(props, column) {
+        return ordered.has(column.key)
+          ? {
+              ...props,
+              htmlProps: {
+                ...props.htmlProps,
+                [REORDER_COLUMN_KEY]: column.key,
+              },
+            }
+          : props;
+      },
       transformHeaderCell(props, column, _columnIndex, columns) {
         // A kept column shows no handle, so it keeps its header as it is.
         if (!ordered.has(column.key) || isReorderable?.(column.key) === false) {

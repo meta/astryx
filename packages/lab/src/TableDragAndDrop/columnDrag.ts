@@ -96,6 +96,12 @@ interface PinnedCell {
   readonly isAtLeft: boolean;
 }
 
+interface PinnedColumns {
+  readonly cells: ReadonlyArray<PinnedCell>;
+  readonly fromLeft: ReadonlyArray<PinnedCell>;
+  readonly fromRight: ReadonlyArray<PinnedCell>;
+}
+
 interface Drag {
   readonly key: string;
   readonly area: HTMLElement;
@@ -107,7 +113,7 @@ interface Drag {
    * scroll area's visible start: they cover the edges that scroll under
    * them.
    */
-  pinned: ReadonlyArray<PinnedCell>;
+  pinned: PinnedColumns;
   /** The keys of those cells, in order, to tell when others mount. */
   mounted: string;
   /** The dragged column's box, in the scroll area's content. */
@@ -140,6 +146,12 @@ interface Drag {
   readonly preview: ColumnPreview | null;
 }
 
+// Table renders the individually keyed column headers after any group rows.
+export function leafHeaderCells(table: HTMLTableElement | null | undefined) {
+  const rows = table?.tHead?.rows;
+  return rows == null ? [] : Array.from(rows[rows.length - 1]?.cells ?? []);
+}
+
 export function createColumnDrag(host: ColumnDragHost): ColumnDrag {
   let drag: Drag | null = null;
   // The handle whose press became a drag, until its click, its next press,
@@ -150,9 +162,9 @@ export function createColumnDrag(host: ColumnDragHost): ColumnDrag {
 
   /** The keys of the table's mounted header cells: a DOM read, no layout. */
   const mountedIn = (table: HTMLTableElement) =>
-    Array.from(table.tHead?.rows[0]?.cells ?? [], header =>
-      header.getAttribute('data-column-key'),
-    ).join('\n');
+    leafHeaderCells(table)
+      .map(header => header.getAttribute('data-column-key'))
+      .join('\n');
 
   /**
    * Where the scroll area's content starts in the viewport: inside its
@@ -165,8 +177,15 @@ export function createColumnDrag(host: ColumnDragHost): ColumnDrag {
   const measure = (area: HTMLElement, scroll: number): Slot[] => {
     const start = contentStart(area);
     const view = area.ownerDocument.defaultView;
+    const headers = new Map<string, HTMLTableCellElement>();
+    for (const cell of leafHeaderCells(area.querySelector('table'))) {
+      const key = cell.getAttribute('data-column-key');
+      if (key != null && !headers.has(key)) {
+        headers.set(key, cell);
+      }
+    }
     return host.keys().flatMap(key => {
-      const header = host.headerOf(key);
+      const header = headers.get(key);
       if (header == null) {
         return [];
       }
@@ -183,26 +202,28 @@ export function createColumnDrag(host: ColumnDragHost): ColumnDrag {
    * Every pinned header cell, from the scroll area's visible start. Its
    * side is its sticky inset's: a cell stuck at the left has a left inset.
    */
-  const measurePinned = (area: HTMLElement): PinnedCell[] => {
+  const measurePinned = (area: HTMLElement): PinnedColumns => {
     const start = contentStart(area);
     const view = area.ownerDocument.defaultView;
-    const table = area.querySelector('table');
-    return Array.from(table?.tHead?.rows ?? []).flatMap(row =>
-      Array.from(row.cells).flatMap(cell => {
-        const style = view?.getComputedStyle(cell);
-        if (style?.position !== 'sticky') {
-          return [];
-        }
-        const box = cell.getBoundingClientRect();
-        return [
-          {
-            left: box.left - start,
-            right: box.right - start,
-            isAtLeft: style.left !== 'auto',
-          },
-        ];
-      }),
-    );
+    const cells = leafHeaderCells(table).flatMap(cell => {
+      const style = view?.getComputedStyle(cell);
+      if (style?.position !== 'sticky') {
+        return [];
+      }
+      const box = cell.getBoundingClientRect();
+      return [
+        {
+          left: box.left - start,
+          right: box.right - start,
+          isAtLeft: style.left !== 'auto',
+        },
+      ];
+    });
+    return {
+      cells,
+      fromLeft: cells.filter(cell => cell.isAtLeft).sort((a, b) => a.left - b.left),
+      fromRight: cells.filter(cell => !cell.isAtLeft).sort((a, b) => b.right - a.right),
+    };
   };
 
   /** A drop place's box in the content, at the scroll offset `scroll`. */
@@ -233,15 +254,22 @@ export function createColumnDrag(host: ColumnDragHost): ColumnDrag {
       current.pinned = measurePinned(current.area);
     }
     const order = host.keys();
-    const {start, end} = host.rangeFrom(order.indexOf(current.key));
+    const indexByKey = new Map(order.map((key, index) => [key, index]));
+    const from = indexByKey.get(current.key);
+    if (from == null) {
+      current.target = current.key;
+      host.hideLine();
+      return;
+    }
+    const {start, end} = host.rangeFrom(from);
     const {scroll} = current;
     const travel = travelOf(current, scroll);
     current.preview?.move(travel);
     const center = (current.source.left + current.source.right) / 2;
     const at = center + travel;
     const places = current.slots.filter(slot => {
-      const index = order.indexOf(slot.key);
-      return index >= start && index <= end;
+      const index = indexByKey.get(slot.key);
+      return index != null && index >= start && index <= end;
     });
     // A pinned header cell covers the columns that scroll under it, so it
     // takes the drop wherever the dragged column's centre is over it.
@@ -264,8 +292,7 @@ export function createColumnDrag(host: ColumnDragHost): ColumnDrag {
       return;
     }
     // Before the target toward the order's start, after it toward its end.
-    const isTowardStart =
-      order.indexOf(target.key) < order.indexOf(current.key);
+    const isTowardStart = (indexByKey.get(target.key) ?? from) < from;
     const box = boxAt(target, scroll);
     const x = isTowardStart !== current.isRtl ? box.left : box.right;
     // The line stays inside the table: at its end edge, half of it would
@@ -290,25 +317,31 @@ export function createColumnDrag(host: ColumnDragHost): ColumnDrag {
    * run it falls in, where the dropped column comes into view.
    */
   const clearOfPinned = (current: Drag, x: number, scroll: number) => {
-    let shown = x;
-    // Each step leaves one pinned cell, so a run of them takes one step each.
-    // A line at a pinned cell's own edge marks the place beside it and
-    // stays, unless an earlier step moved it there.
-    for (let step = 0; step <= current.pinned.length; step++) {
-      const isMoved = shown !== x;
-      const cover = current.pinned.find(pinned => {
-        const left = pinned.left + scroll;
-        const right = pinned.right + scroll;
-        return pinned.isAtLeft
-          ? shown > left - (isMoved ? 1 : 0) && shown < right
-          : shown > left && shown < right + (isMoved ? 1 : 0);
-      });
-      if (cover == null) {
-        break;
-      }
-      shown = scroll + (cover.isAtLeft ? cover.right : cover.left);
+    const inline = x - scroll;
+    const cover = current.pinned.cells.find(
+      cell => inline > cell.left && inline < cell.right,
+    );
+    if (cover == null) {
+      return x;
     }
-    return shown;
+    // Once inside a pinned run, walk its cells toward the unpinned area.
+    // An insertion line already at a cell edge does not enter the run.
+    if (cover.isAtLeft) {
+      let edge = cover.right;
+      for (const {left, right} of current.pinned.fromLeft) {
+        if (edge > left - 1 && edge < right) {
+          edge = right;
+        }
+      }
+      return edge + scroll;
+    }
+    let edge = cover.left;
+    for (const {left, right} of current.pinned.fromRight) {
+      if (edge > left && edge < right + 1) {
+        edge = left;
+      }
+    }
+    return edge + scroll;
   };
 
   /**
@@ -434,15 +467,15 @@ export function createColumnDrag(host: ColumnDragHost): ColumnDrag {
     );
   };
 
-  const end = (isCancelled: boolean) => {
+  const end = (isCancelled: boolean, releaseX?: number) => {
     const current = drag;
     if (current == null) {
       return;
     }
-    // The watch may not have folded in a scroll just before the release. That
-    // scroll still moves the drop, as a List's does.
-    if (!isCancelled && current.watch.takeStale()) {
-      current.scroll = current.area.scrollLeft;
+    // Pointerup can arrive without a final pointermove. Placement also reads
+    // any scroll the watch has not folded in yet.
+    if (!isCancelled && releaseX != null) {
+      current.pointer = releaseX;
       place(current);
     }
     drag = null;
@@ -459,6 +492,9 @@ export function createColumnDrag(host: ColumnDragHost): ColumnDrag {
       return;
     }
     const to = order.indexOf(current.target);
+    if (from < 0) {
+      return;
+    }
     if (current.target === current.key || to < 0) {
       host.announce(messages.dropped(from + 1, order.length));
       return;
@@ -490,7 +526,7 @@ export function createColumnDrag(host: ColumnDragHost): ColumnDrag {
       case 'ended':
       case 'cancelled':
         if (drag?.key === column.key) {
-          end(event.state === 'cancelled');
+          end(event.state === 'cancelled', event.x);
         }
         return;
     }

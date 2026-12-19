@@ -48,6 +48,12 @@ function layOut(html: string, tops: ReadonlyArray<number> = []) {
     }
   });
   const header = table.tHead?.rows[0].cells[0] as HTMLTableCellElement;
+  if (!table.querySelector('th[data-column-key]')) {
+    header.setAttribute('data-column-key', 'name');
+    for (const row of Array.from(table.tBodies[0].rows)) {
+      row.cells[0]?.setAttribute('data-astryx-reorder-column-key', 'name');
+    }
+  }
   return {area, table, header, reads};
 }
 
@@ -98,6 +104,27 @@ describe("a dragged column's preview", () => {
       {top: '0px', cells: ['Name']},
       {top: '80px', cells: ['Notes']},
     ]);
+  });
+
+  it('copies only the leaf and its keyed cells when group headers and a preceding span shift cell indexes', () => {
+    const {area, table} = layOut(
+      '<table><thead><tr><th scope="colgroup" colspan="2">People</th><th>Group filler</th></tr>' +
+        '<tr><th data-column-key="name">Name</th><th data-column-key="owner">Owner</th><th data-column-key="status">Status</th></tr></thead>' +
+        '<tbody><tr><td colspan="2" data-astryx-reorder-column-key="name">Shared</td><td data-astryx-reorder-column-key="status">Open</td></tr>' +
+        '<tr><td data-astryx-reorder-column-key="name">Notes</td><td data-astryx-reorder-column-key="owner">Ava</td><td data-astryx-reorder-column-key="status">Closed</td></tr>' +
+        '<tr><td colspan="3" data-astryx-reorder-column-key="status">Detail panel</td></tr></tbody></table>',
+    );
+    const leaf = table.tHead!.rows[1].cells[2];
+    const preview = createColumnPreview(leaf, area);
+    expect(copiesIn(area)).toEqual([
+      {top: '40px', cells: ['Status', 'Open', 'Closed']},
+    ]);
+    const cells = Array.from(table.rows).flatMap(row => Array.from(row.cells));
+    expect(
+      cells.filter(cell => cell.style.opacity === '0.6').map(cell => cell.textContent),
+    ).toEqual(['Status', 'Open', 'Closed']);
+    preview?.remove();
+    expect(cells.every(cell => cell.style.opacity === '')).toBe(true);
   });
 
   it('gives a cell whose canvas reads back blank an empty copy, and still dims the column', () => {

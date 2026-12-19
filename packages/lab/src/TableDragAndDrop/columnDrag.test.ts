@@ -188,6 +188,74 @@ describe('a column drag', () => {
     );
     detach();
   });
+  it.each([40, 80])(
+    'reads the order at most linearly during a move across %i columns',
+    count => {
+      const columns = Array.from({length: count}, (_, index) => `c${index}`);
+      let reads = 0;
+      const order = new Proxy(columns, {
+        get(target, property, receiver) {
+          if (typeof property === 'string' && /^\d+$/.test(property)) {
+            reads++;
+          }
+          return Reflect.get(target, property, receiver);
+        },
+      });
+      const area = document.createElement('div');
+      const width = count * 100;
+      area.innerHTML = `<table><thead><tr>${columns.map(key => `<th data-column-key="${key}"><button>${key}</button></th>`).join('')}</tr></thead></table>`;
+      document.body.append(area);
+      area.getBoundingClientRect = () => box(0, width);
+      const table = area.querySelector('table')!;
+      table.getBoundingClientRect = () => box(0, width);
+      const headers = new Map(
+        Array.from(table.rows[0].cells, (cell, index) => {
+          cell.getBoundingClientRect = () => box(index * 100, (index + 1) * 100);
+          return [columns[index], cell] as const;
+        }),
+      );
+      const handle = table.querySelector('button')!;
+      const report = vi.fn();
+      const drag = createColumnDrag({
+        keys: () => order,
+        headerOf: key => headers.get(key) ?? null,
+        handleAt: target => target === handle ? {key: 'c0', handle} : null,
+        scrollArea: () => area,
+        rangeFrom: () => ({start: 0, end: count - 1}),
+        showLine: () => {},
+        hideLine: () => {},
+        endMode: () => {},
+        announce: () => {},
+        messages: () => ({
+          place: () => '',
+          refused: () => '',
+          itemAt: () => '',
+          modeDone: () => '',
+          pickedUp: () => '',
+          dropped: () => '',
+          cancelled: () => '',
+        }),
+        report,
+      });
+      const detach = drag.attach(area, false);
+      try {
+        const mouse = {pointerType: 'mouse', pointerId: 1, button: 0, clientY: 20};
+        fireEvent.pointerDown(handle, {...mouse, clientX: 50});
+        fireEvent.pointerMove(area, {...mouse, clientX: 60});
+        reads = 0;
+        fireEvent.pointerMove(area, {...mouse, clientX: 150});
+        expect(reads).toBeLessThan(count * 8);
+
+        fireEvent.pointerUp(area, {...mouse, clientX: 250});
+        expect(report).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({key: 'c0', to: 2}),
+        );
+      } finally {
+        detach();
+      }
+    },
+  );
+
   it('cancels a drag its pointer input leaves when it detaches', () => {
     vi.useFakeTimers({
       toFake: [

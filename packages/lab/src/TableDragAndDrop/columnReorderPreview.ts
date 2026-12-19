@@ -94,16 +94,23 @@ function edgeRowsInView(
   });
 }
 
-/**
- * The column's cell in `row`. A cell that spans several columns, such as a
- * group row's, is no cell of this column.
- */
-function cellAt(
+export const REORDER_COLUMN_KEY = 'data-astryx-reorder-column-key';
+
+/** Group headings and spanning cells do not belong to an individual column. */
+function cellForColumn(
   row: HTMLTableRowElement,
-  index: number,
+  header: HTMLTableCellElement,
+  key: string,
 ): HTMLTableCellElement | null {
-  const cell = row.cells[index];
-  return cell == null || cell.colSpan !== 1 ? null : cell;
+  if (row.parentElement?.tagName === 'THEAD') {
+    return row === header.parentElement && header.colSpan === 1 ? header : null;
+  }
+  for (const cell of row.cells) {
+    if (cell.colSpan === 1 && cell.getAttribute(REORDER_COLUMN_KEY) === key) {
+      return cell;
+    }
+  }
+  return null;
 }
 
 /**
@@ -120,10 +127,10 @@ export function createColumnPreview(
 ): ColumnPreview | null {
   const table = header.closest('table');
   const layer = table?.parentElement;
-  if (table == null || layer == null) {
+  const key = header.getAttribute('data-column-key');
+  if (key == null || table == null || layer == null) {
     return null;
   }
-  const index = header.cellIndex;
   const areaBox = area.getBoundingClientRect();
   // In view: inside the scroll area and the window, since a table without
   // a height of its own scrolls with the page.
@@ -140,7 +147,7 @@ export function createColumnPreview(
     ...edgeRowsInView(table.tFoot, top, bottom),
   ];
   const cells = rows.flatMap(row => {
-    const cell = cellAt(row, index);
+    const cell = cellForColumn(row, header, key);
     return cell == null ? [] : [{row, cell}];
   });
   if (cells.length === 0) {
@@ -238,7 +245,7 @@ export function createColumnPreview(
   // Every mounted cell of the column dims, in view or not: a DOM walk with
   // no layout read.
   const dimmed = Array.from(table.rows).flatMap(row => {
-    const cell = cellAt(row, index);
+    const cell = cellForColumn(row, header, key);
     return cell == null ? [] : [[cell, cell.style.opacity] as const];
   });
   for (const [cell] of dimmed) {

@@ -618,6 +618,65 @@ test("a copied cell below a row the column has no cell in, such as a group row, 
   expect(tops.copied).toEqual(tops.placed);
 });
 
+test('the preview keeps the leaf and its own cells under grouped headers and spanning rows', async ({
+  page,
+}) => {
+  await openStory(page, 'lab-tabledraganddropcolumns--default');
+  const source = await page.evaluate(root => {
+    const table = document.querySelector<HTMLTableElement>(`${root} table`)!;
+    const head = table.tHead!;
+    const leaf = head.rows[0];
+    const groupHeader = head.insertRow(0);
+    const group = document.createElement('th');
+    group.colSpan = 2;
+    group.textContent = 'People';
+    groupHeader.append(group);
+    for (const label of ['Group above Status', 'Schedule', 'Effort']) {
+      const cell = document.createElement('th');
+      cell.textContent = label;
+      groupHeader.append(cell);
+    }
+    const body = table.tBodies[0];
+    const first = body.rows[0];
+    const status = first.cells[2];
+    first.cells[0].colSpan = 2;
+    first.deleteCell(1);
+    const groupRow = body.insertRow(1);
+    groupRow.insertCell().colSpan = leaf.cells.length;
+    return [leaf.cells[2].textContent?.trim(), status.textContent?.trim()];
+  }, ROOT);
+  const handle = await handleOf(page, 'Status').boundingBox();
+  if (handle == null) {
+    throw new Error('The Status handle must render.');
+  }
+  const x = handle.x + handle.width / 2;
+  const y = handle.y + handle.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 20, y, {steps: 3});
+  const during = await page.evaluate(root => {
+    const [table, ...copies] = Array.from(
+      document.querySelectorAll<HTMLTableElement>(`${root} table`),
+    );
+    const status = table.tBodies[0].rows[0].cells[1];
+    return {
+      copied: copies.flatMap(copy =>
+        Array.from(copy.rows, row => row.textContent?.trim()),
+      ),
+      status: status.style.opacity,
+      next:
+        status.nextElementSibling instanceof HTMLElement
+          ? status.nextElementSibling.style.opacity
+          : null,
+      group: table.tHead!.rows[0].cells[2].style.opacity,
+    };
+  }, ROOT);
+  expect(during.copied.slice(0, 2)).toEqual(source);
+  expect(during).toMatchObject({status: '0.6', next: '', group: ''});
+  await page.mouse.up();
+  await expect(page.locator(`${ROOT} table`)).toHaveCount(1);
+});
+
 test("the drop line stands above the preview, and the preview and the line stop at the table's end, so the scroll area keeps its width", async ({
   page,
 }) => {
