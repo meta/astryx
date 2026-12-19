@@ -1,4 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
+// CI evidence for #15187; not for merge.
 
 /**
  * @file Switch.interaction.browser.spec.ts
