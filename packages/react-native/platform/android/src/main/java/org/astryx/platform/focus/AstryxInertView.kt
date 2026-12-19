@@ -12,10 +12,11 @@
 // them and a request to focus one of them is refused, while each keeps its own focusable state. A focus already inside
 // when the view turns inert is cleared, as the web blurs a control in a panel it hides, in touch mode too: a text field
 // focused there blurs (its onBlur runs) and the soft keyboard it opened closes. Out of touch mode the window then gives
-// the focus to its first focusable view outside the subtree. In touch mode nothing takes it; Android 9 and older would
-// move it to the window's first focusable view (possibly another text field), so there the window's root blocks focus
-// for that one clear, as React Native's text input does. Not inert, the view takes its descendant focus rule back and
-// is a plain View. Touch and the accessibility tree are the caller's props. Emulator evidence only.
+// the focus to its first focusable view outside the subtree. In touch mode nothing takes it. Android 8.1 and older, and
+// Android 9 for an app that targets below API 28, would move it to the window's first focusable view (possibly another
+// text field), so up to Android 9 the window's root blocks focus for that one clear, as React Native's text input does.
+// Not inert, the view takes its descendant focus rule back and is a plain View. Touch and the accessibility tree are
+// the caller's props. Emulator evidence only.
 package org.astryx.platform.focus
 
 import android.content.Context
