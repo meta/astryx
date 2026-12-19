@@ -34,7 +34,6 @@ vi.mock('../components/component-detail/ExampleBlock', () => ({
   ),
 }));
 vi.mock('../components/docs/LayoutDemoBlock', () => ({
-  LayoutDemoBlock: () => null,
   LegendDemoBlock: () => null,
   LegendDirectionDemoBlock: () => null,
   LiveOrdersDemoBlock: () => null,
@@ -113,17 +112,17 @@ describe('live example captions', () => {
         id: 'guidelines-interactions',
         title: 'Interactions',
         content: [
-          code('Zoom range'),
-          prose('Zoom in changes the dates shown.'),
+          code('Inspect orders'),
+          prose('View counts shows exact orders.'),
         ],
       },
     ]);
-    expect(screen.getByRole('figure', {name: 'Zoom range'})).toHaveTextContent(
-      'Zoom in changes the dates shown.',
-    );
     expect(
-      screen.getAllByText('Zoom in changes the dates shown.'),
-    ).toHaveLength(1);
+      screen.getByRole('figure', {name: 'Inspect orders'}),
+    ).toHaveTextContent('View counts shows exact orders.');
+    expect(screen.getAllByText('View counts shows exact orders.')).toHaveLength(
+      1,
+    );
   });
 
   it('keeps prose after an unknown code label in a section with no id', () => {

@@ -5,18 +5,21 @@
 import {Chart, ChartAxis, ChartGrid, dot} from '@astryxdesign/charts';
 
 const data = [
-  {views: 32, orders: 16},
-  {views: 38, orders: 22},
-  {views: 44, orders: 18},
-  {views: 50, orders: 24},
-  {views: 55, orders: 33},
-  {views: 57, orders: 25},
-  {views: 63, orders: 37},
-  {views: 71, orders: 33},
-  {views: 76, orders: 38},
-  {views: 84, orders: 43},
-  {views: 92, orders: 41},
-  {views: 100, orders: 52},
+  {views: 29, orders: 15},
+  {views: 36, orders: 20},
+  {views: 39, orders: 11},
+  {views: 45, orders: 27},
+  {views: 50, orders: 16},
+  {views: 53, orders: 31},
+  {views: 58, orders: 24},
+  {views: 64, orders: 39},
+  {views: 67, orders: 22},
+  {views: 73, orders: 35},
+  {views: 76, orders: 48},
+  {views: 84, orders: 32},
+  {views: 87, orders: 42},
+  {views: 95, orders: 52},
+  {views: 102, orders: 46},
 ];
 
 export default function ScatterChart() {
