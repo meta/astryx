@@ -93,10 +93,10 @@ export const press = {
  */
 export const reducedMotionCrossFade = {
   /**
-   * The Reduced Motion cross-fade, in ms, on `curves.move`: under Reduce Motion
-   * an entrance, exit, presentation switch or state change becomes an
-   * opacity-only cross-fade of this length on a coarse pointer. An owner
-   * decision caps it at 200 ms (design:reduced-motion DR2, DEC-1), shorter than
+   * The Reduced Motion cross-fade, in ms, on `curves.move`. Under Reduce Motion
+   * on a coarse pointer, an entrance, exit, presentation switch or state change
+   * becomes an opacity-only cross-fade of this length. An owner decision caps
+   * it at 200 ms (design:reduced-motion DR2, DEC-1). That is shorter than
    * UIKit's own navigation cross-fade, measured below at 0.5 s. Not a role:
    * nothing lengthens it.
    * @source apple-docs https://developer.apple.com/documentation/uikit/uiaccessibility/preferscrossfadetransitions
