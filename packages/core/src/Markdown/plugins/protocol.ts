@@ -173,10 +173,9 @@ export interface MarkdownTransform<Node extends MarkdownExtensionNode = never> {
 
 const markdownTransformClaim = Symbol('MarkdownTransformClaim');
 /**
- * Definition key of the first-party source-lines plugin
- * (`module:Markdown/sourceLines`). It is a parse option, not syntax: the
- * plugin enters parse identity so the parser records block lines during the
- * parse it already runs, and no other entry can carry it.
+ * Definition key of the first-party source-lines plugin. It is a parse option,
+ * not syntax: the plugin enters parse identity so the parser records block
+ * lines during the parse it already runs, and no other entry can carry it.
  */
 const markdownSourceLinesDefinition = Symbol('MarkdownSourceLines');
 const markdownTransformTrusted = Symbol('MarkdownTransformTrusted');
@@ -367,7 +366,7 @@ export interface MarkdownPluginCapabilities {
  * nothing else about it: the entry stays opaque. Throws, as every consumer of
  * an entry does, when `plugin` did not come from a compatible
  * `createMarkdownPlugin()`. Surfaces that adopt only some capabilities, as
- * the RichText surfaces do, read them here (spec:AST-064 FR4, DEC-6).
+ * the RichText surfaces do, read them here.
  */
 export function getMarkdownPluginCapabilities(
   plugin: MarkdownPluginEntry,
@@ -529,7 +528,7 @@ export interface PreparedMarkdownPlugins {
   readonly hasUntrustedTransform: boolean;
   readonly syntaxIdentity: string;
   readonly renderers: ReadonlyMap<string, PreparedRenderer>;
-  /** Whether the source-lines plugin is installed (`module:Markdown/sourceLines`). */
+  /** Whether the source-lines plugin is installed. */
   readonly sourceLines: boolean;
 }
 
@@ -726,7 +725,7 @@ export function freezeMarkdownPluginData<T extends MarkdownPluginData>(
 /**
  * The identity of a source-backed node's position: its offsets, or, for a
  * block nested in a list item or quote, which carries lines and no offsets
- * while source lines are on (`module:Markdown/sourceLines`), its lines.
+ * while source lines are on, its lines.
  */
 function positionKey(position: MarkdownAstPosition | undefined): string | null {
   const start = position?.start.offset;
@@ -1452,7 +1451,7 @@ const HELPER_PHRASING_TYPES = new Set([
  * A helper that validates and freezes its callback's output this way has
  * nothing left for Core to check, because every other node it returns is one
  * Core already validated. That is what lets such a helper run on the trusted
- * path while keeping FR10 and FR11 intact.
+ * path while keeping Core's validation guarantees intact.
  *
  * Returns the frozen nodes, or throws — the caller reports the failure
  * through the ordinary transform failure path.

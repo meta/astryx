@@ -9,23 +9,21 @@
  * @output Exports `SideNavShellContext` (what AppShell lends its SideNav),
  *   `createRailLayout`, `snapshotRail` and `playRail`: the rail's collapse
  *   motion
- * @position Internal to SideNav (`component:SideNav` FR6, DEC-2); AppShell's
- *   content area moves through the context (`component:AppShell` FR17)
+ * @position Internal to SideNav; AppShell's content area moves through the
+ *   context
  *
- * Collapsing or expanding the rail plays one motion on one clock: the
- * theme's move curve, which the animated-layout module plays. The rail is
- * FR9's edge reveal in its inline two-state form, which
- * the module produces (`architecture:react-component-runtime` INV12): layout
- * snaps to the final rail width at once, nothing animates a width, and the
- * module clips the rail's inline-end edge from the width it shows to the new
- * one. A collapse covers the old, expanded rail, held as one transient copy,
- * with the real collapsed rail raised above it; an expand reveals the real
- * rail under the old, collapsed one. In AppShell that edge rides the content
- * column's glide, frame by frame, so the two never part, also when a change
- * interrupts a running one. Every starting clip applies in the commit's
- * layout effect, before the first frame paints. Under Reduce Motion it
- * follows `design:reduced-motion`: opacity only under a coarse primary
- * pointer (DR2), an immediate change otherwise (DR3). Without Web
+ * Collapsing or expanding the rail plays one motion on one clock: the theme's
+ * move curve, which the animated-layout module plays. The rail is an edge
+ * reveal in its inline two-state form, which the module produces: layout snaps
+ * to the final rail width at once, nothing animates a width, and the module
+ * clips the rail's inline-end edge from the width it shows to the new one. A
+ * collapse covers the old, expanded rail, held as one transient copy, with the
+ * real collapsed rail raised above it; an expand reveals the real rail under
+ * the old, collapsed one. In AppShell that edge rides the content column's
+ * glide, frame by frame, so the two never part, also when a change interrupts a
+ * running one. Every starting clip applies in the commit's layout effect,
+ * before the first frame paints. Under Reduce Motion it changes opacity only
+ * under a coarse primary pointer, and changes at once otherwise. Without Web
  * Animations, the change lands at once.
  *
  * What this file adds is the rail's own fades, on the same progress:

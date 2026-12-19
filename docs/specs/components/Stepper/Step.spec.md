@@ -22,7 +22,7 @@ design_specs: []
 architecture:
   [architecture:interaction-modality, architecture:component-theming-surface]
 contributing: []
-system_specs: [spec:AST-085]
+system_specs: [spec:AST-085, spec:AST-085/FR5]
 ---
 
 # Step component contract

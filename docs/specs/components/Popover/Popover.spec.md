@@ -35,7 +35,14 @@ architecture:
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-116]
+system_specs:
+  [
+    spec:AST-116,
+    spec:AST-012/FR9,
+    spec:AST-013/FR9,
+    spec:AST-059/FR2,
+    spec:AST-085/FR2,
+  ]
 ---
 
 # Popover component contract

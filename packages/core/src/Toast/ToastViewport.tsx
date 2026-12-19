@@ -142,7 +142,7 @@ const styles = stylex.create({
     display: 'none',
   },
   // The viewport sits at the inset the app declared on LayerProvider for a
-  // bar floating over that edge (spec:AST-059 FR6); unset, each reads 0px.
+  // bar floating over that edge; unset, each reads 0px.
   // A toast-only `inset` prop writes the same edges inline and wins.
   viewportInlineSpan: {
     insetInlineStart: 'var(--astryx-layer-inset-inline-start, 0px)',
@@ -230,7 +230,7 @@ export interface ToastViewportProps {
   maxVisible?: number;
   inset?: {top?: number; bottom?: number; start?: number; end?: number};
   /**
-   * The app-declared viewport inset from LayerProvider (spec:AST-059 FR6).
+   * The app-declared viewport inset from LayerProvider.
    * The viewport sits at it on each edge unless `inset` overrides that edge.
    */
   layerInset?: LayerInset;
@@ -507,8 +507,8 @@ export function ToastViewport({
   maxVisibleRef.current = maxVisible;
   // Rendered entries a repeat has replaced in this batch: still found by a
   // dismissal in the same handler, as before the swap. One replaced before it
-  // rendered was never shown and reports no onHide (Toast.spec.md FR3). A
-  // render starts a new batch.
+  // rendered was never shown and reports no onHide. A render starts a new
+  // batch.
   const replacedRef = useRef<Map<string, ToastEntry>>(new Map());
   replacedRef.current.clear();
 
@@ -521,7 +521,7 @@ export function ToastViewport({
   const pendingEntriesRef = useRef<Map<string, ToastEntry>>(new Map());
   // The element that was focused before focus entered the viewport, by F6,
   // Tab or a click. Used to restore focus once all toasts are dismissed so
-  // focus never falls to <body> (FR10).
+  // focus never falls to <body>.
   const prevFocusRef = useRef<HTMLElement | null>(null);
   // The element focus last reached inside the viewport's React tree,
   // portaled toast content included.
@@ -601,9 +601,8 @@ export function ToastViewport({
   const addToast = useCallback(
     (entry: ToastEntry) => {
       const {uniqueID} = entry.options;
-      // A toast holds its uniqueID until it unmounts, leaving included
-      // (Toast.spec.md FR8): an overwrite replaces it in place, and an ignored
-      // namesake is dropped.
+      // A toast holds its uniqueID until it unmounts, leaving included: an
+      // overwrite replaces it in place, and an ignored namesake is dropped.
       const {namesake: overwritten, isDropped} = findToastNamesake(
         toastsRef.current,
         entry,
@@ -665,7 +664,7 @@ export function ToastViewport({
       const projected = overwritten
         ? committed.map(t => (t === overwritten ? placed : t))
         : [...committed, placed];
-      // `maxVisible={0}` shows every toast (FR7): nothing leaves the window.
+      // `maxVisible={0}` shows every toast: nothing leaves the window.
       const firstVisible = maxVisible > 0 ? projected.length - maxVisible : 0;
       const cutIds = new Set(
         projected
@@ -751,8 +750,8 @@ export function ToastViewport({
       focusHandoffIdRef.current = id;
       dismissFocusNoteRef.current = noteFocusWithin(dismissedNode);
       // Pick the toast to receive focus while the DOM is still intact: the
-      // nearest one after it, then before it, that shows once it is gone
-      // (FR10), else restore. The list may already run ahead of the render
+      // nearest one after it, then before it, that shows once it is gone,
+      // else restore. The list may already run ahead of the render
       // within this handler: a toast a repeat replaced has left it, and the
       // replacement holds its place, so the neighbors are taken around the
       // replacement, which takes focus only when no neighbor shows.

@@ -225,10 +225,10 @@ export function SegmentedControlItem({
   const isFill = ctx.layout === 'fill';
 
   // Consumer-first: a consumer onClick can call preventDefault() to opt out of
-  // selection; otherwise selection proceeds when enabled and not selected.
-  // A disabled segment invokes no caller callback (spec:AST-085 FR2), so the
-  // consumer onClick is left out while it is disabled, including the selected
-  // segment of a group disabled with a reason, which stays focusable.
+  // selection; otherwise selection proceeds when enabled and not selected. A
+  // disabled segment invokes no caller callback, so the consumer onClick is
+  // left out while it is disabled, including the selected segment of a group
+  // disabled with a reason, which stays focusable.
   const handleClick = composeEventHandlers(
     isItemDisabled ? undefined : onClickProp,
     () => {
@@ -256,15 +256,15 @@ export function SegmentedControlItem({
       aria-disabled={isItemDisabled || undefined}
       aria-label={isLabelHidden ? label : undefined}
       // A caller description, then the group's disabled reason, which
-      // describes each segment (FR7).
+      // describes each segment.
       aria-describedby={joinAriaIDs(ariaDescribedByProp, ctx.disabledReasonID)}
       data-value={value}
       // The group's fallback Tab stop skips segments disabled on their own.
       {...segmentDisabledProps(isDisabled)}
       {...(!isSelected && !isItemDisabled ? pressable : undefined)}
-      // The selected segment holds the Tab stop, disabled or not (spec:AST-085
-      // FR1); activation stays blocked by the isItemDisabled guard. With no
-      // selected segment, the group places the stop (SegmentedControl FR2).
+      // The selected segment holds the Tab stop, disabled or not; activation
+      // stays blocked by the isItemDisabled guard. With no selected segment,
+      // the group places the stop.
       tabIndex={isSelected ? 0 : -1}
       onClick={handleClick}
       {...mergeProps(

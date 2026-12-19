@@ -6,7 +6,7 @@
  * @file HeadingLinksRenderer.tsx
  * @input A built-in semantic heading and its module-owned identity projection
  * @output Inline heading-permalink copy composition with isolated control geometry
- * @position Internal renderer owned by module:Markdown/headingLinks
+ * @position Internal renderer of Markdown's heading-links module
  */
 
 import {useCallback} from 'react';

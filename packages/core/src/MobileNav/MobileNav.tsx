@@ -140,7 +140,7 @@ const styles = stylex.create({
     // to none only after the slide-out finishes. That also keeps the dialog
     // rendered until close() has actually run: an open modal dialog that isn't
     // rendered still blocks the whole document, and a browser that fails to
-    // un-block it on close leaves the page inert with no error (#4290).
+    // un-block it on close leaves the page inert with no error.
     // Deliberately not shortened under reduced motion: `display` is discrete,
     // so a long hold animates nothing — it is only the window the close has to
     // land inside. The visible transitions (the drawer's transform and the
@@ -338,7 +338,7 @@ export function parseShortestDurationMs(value: string): number | null {
  * How long to wait before closing the native dialog.
  *
  * The drawer is only rendered for as long as its `display` transition runs, and
- * closing an unrendered modal dialog is what leaves the page inert (#4290). So
+ * closing an unrendered modal dialog is what leaves the page inert. So
  * the close has to land inside that hold. The hold is `--duration-medium`,
  * which themes rewrite — the shipped y2k theme sets it to exactly 250ms — so
  * read the hold in effect rather than assuming it.

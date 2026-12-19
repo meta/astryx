@@ -144,7 +144,7 @@ const styles = stylex.create({
     flex: 1,
     minWidth: 0,
     overflowWrap: 'anywhere',
-    // Text inside keeps `anywhere` too (Text FR3).
+    // Text inside keeps `anywhere` too.
     '--_astryx-text-overflow-wrap': 'anywhere',
   },
   exiting: {

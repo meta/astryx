@@ -175,9 +175,8 @@ const popoverLayerStyles = stylex.create({
   layer: {
     width: 'anchor-size(width)',
     // Floor for comfortable editing, clamped by the layer runtime's viewport
-    // cap (spec:AST-059 FR7) rather than by the room beside the anchor; the
-    // runtime flips or slides the editor into view when it does not fit there
-    // (#4761).
+    // cap rather than by the room beside the anchor; the runtime flips or
+    // slides the editor into view when it does not fit there.
     minWidth: stylex.firstThatWorks(
       `min(400px, ${layerViewportInset.maxInlineSize})`,
       `min(400px, ${layerViewportInset.maxInlineSizeFallback})`,
@@ -1486,7 +1485,7 @@ export function PowerSearch({
   // announcement acquires no resource, so there is no cleanup.
   const announce = useAnnounce();
   // PowerSearch words its Clear all as its record does; the field announces
-  // these words instead of Tokenizer's (component:Tokenizer AR7).
+  // these words instead of Tokenizer's.
   const hasReadOnlyFilter = filters.some(filter => filter.isReadOnly);
   const clearAllMessage = useMemo(
     () =>
@@ -1791,8 +1790,7 @@ export function PowerSearch({
   return (
     <>
       <div key="popover" ref={rootRef} {...themeProps('power-search')}>
-        {/* The field's Clear all announces PowerSearch's own words
-            (component:PowerSearch; component:Tokenizer AR7). */}
+        {/* The field's Clear all announces PowerSearch's own words. */}
         <TokenizerClearAllMessageContext value={clearAllMessage}>
           <TokenizerItemRemovableContext value={isItemRemovable}>
             <Tokenizer
