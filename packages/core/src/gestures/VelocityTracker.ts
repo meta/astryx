@@ -55,7 +55,8 @@ function blend(weight: number, current: Point, previous: Point): Point {
 }
 
 /**
- * The one velocity tracker every continuous recognizer uses (spec:AST-100 FR1).
+ * The one velocity tracker every continuous recognizer uses
+ * (architecture:interaction-modality INV10, spec:AST-100 FR1).
  */
 export class VelocityTracker {
   private readonly stillness: number;

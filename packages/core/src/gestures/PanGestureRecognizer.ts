@@ -209,7 +209,7 @@ export class PanGestureRecognizer extends GestureRecognizer {
   /**
    * A scrolling surface's release velocity in px/s (paging, a wheel): the
    * scroll-view blend of the pan's last two values, with the same release
-   * rules.
+   * rules (architecture:interaction-modality INV10).
    */
   scrollVelocity(): Point {
     return this.locked(
