@@ -132,4 +132,19 @@ describe('HoverGestureRecognizer', () => {
     vi.advanceTimersByTime(200);
     expect(owner.show).not.toHaveBeenCalled();
   });
+
+  it('an owner that is already open neither joins the group nor hands off', () => {
+    const first = new HoverGestureRecognizer();
+    const second = new HoverGestureRecognizer();
+    const a = makeOwner();
+    const b = makeOwner();
+    a.show();
+    first.enter(document, intent, a);
+    vi.advanceTimersByTime(500);
+    second.enter(document, intent, b);
+    expect(b.show).not.toHaveBeenCalled();
+    expect(a.hide).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(200);
+    expect(b.show).toHaveBeenCalledTimes(1);
+  });
 });

@@ -93,7 +93,7 @@ function isTextField(element: HTMLElement): boolean {
  */
 const HOVER_BRIDGE_DELAY = 100;
 
-/** The hover timing of one tooltip; every tooltip on a page shares a group. */
+/** The hover timing of one tooltip; the tooltips in a document share a group. */
 function tooltipHoverIntent(delay: number, hideDelay: number): HoverIntent {
   return {
     enterMs: delay,
@@ -658,7 +658,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     }
     const disabledRenders = disabledRendersRef.current;
     // An uncontrolled tooltip that the app's show() does not hold joins the
-    // page's tooltip group: while another member is open, it opens at once.
+    // document's tooltip group: while another member is open, it opens at once.
     const joinsGroup = () =>
       latestRef.current.isOpen === undefined && !isHeldRef.current;
     hover.enter(

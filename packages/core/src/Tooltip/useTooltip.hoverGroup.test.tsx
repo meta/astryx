@@ -235,4 +235,66 @@ describe('useTooltip — hover group', () => {
     tick(1000);
     expect(hideA).toHaveBeenCalledTimes(1);
   });
+
+  it('a tooltip that keyboard focus opened does not start a hand-off when the pointer rests on it', () => {
+    const hideA = vi.fn();
+    const showB = vi.fn();
+    render(
+      <>
+        <Trigger label="A" onHide={hideA} />
+        <Trigger label="B" onShow={showB} />
+      </>,
+    );
+    const matches = button('A').matches.bind(button('A'));
+    vi.spyOn(button('A'), 'matches').mockImplementation(
+      selector => selector === ':focus-visible' || matches(selector),
+    );
+    act(() => button('A').focus());
+    moveOnto(button('A'));
+    tick(250);
+    moveOff(button('A'));
+    moveOnto(button('B'));
+    expect(showB).not.toHaveBeenCalled();
+    tick(200);
+    expect(showB).toHaveBeenCalledTimes(1);
+  });
+
+  it('a tooltip open from isDefaultOpen does not start a hand-off when the pointer rests on it', () => {
+    const showB = vi.fn();
+    render(
+      <>
+        <Trigger label="A" isDefaultOpen />
+        <Trigger label="B" onShow={showB} />
+      </>,
+    );
+    moveOnto(button('A'));
+    tick(250);
+    moveOff(button('A'));
+    moveOnto(button('B'));
+    expect(showB).not.toHaveBeenCalled();
+    tick(200);
+    expect(showB).toHaveBeenCalledTimes(1);
+  });
+
+  it('a hover-opened tooltip that keyboard focus then reached does not hand off', () => {
+    const showB = vi.fn();
+    render(
+      <>
+        <Trigger label="A" />
+        <Trigger label="B" onShow={showB} />
+      </>,
+    );
+    moveOnto(button('A'));
+    tick(200);
+    const matches = button('A').matches.bind(button('A'));
+    vi.spyOn(button('A'), 'matches').mockImplementation(
+      selector => selector === ':focus-visible' || matches(selector),
+    );
+    act(() => button('A').focus());
+    moveOff(button('A'));
+    moveOnto(button('B'));
+    expect(showB).not.toHaveBeenCalled();
+    tick(200);
+    expect(showB).toHaveBeenCalledTimes(1);
+  });
 });

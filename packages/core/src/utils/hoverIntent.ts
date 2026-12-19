@@ -76,7 +76,9 @@ export class HoverGestureRecognizer {
    */
   enter(document: Document, intent: HoverIntent, owner: HoverOwner): void {
     this.cancel();
-    if (!owner.canShow()) {
+    // A surface already open, for example from keyboard focus, stays out of
+    // the group: only a surface that a hover opens hands off.
+    if (!owner.canShow() || owner.isOpen()) {
       return;
     }
     const {group} = intent;
@@ -92,7 +94,7 @@ export class HoverGestureRecognizer {
     }
     this.enterTimer = setTimeout(() => {
       this.enterTimer = null;
-      if (!owner.canShow()) {
+      if (!owner.canShow() || owner.isOpen()) {
         return;
       }
       if (group != null && owner.joinsGroup()) {
