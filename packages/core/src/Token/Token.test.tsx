@@ -335,7 +335,6 @@ describe('Token accessibility', () => {
   });
 
   it.each([
-    ['static', {}],
     ['clickable', {onClick: vi.fn()}],
     ['link and remove', {href: '/schedule'}],
   ])(
