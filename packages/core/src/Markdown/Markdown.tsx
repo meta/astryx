@@ -129,8 +129,7 @@ type RenderExtensionNode = MarkdownExtensionNode;
 type RenderInlineNode = MarkdownAstPhrasingContent<RenderExtensionNode>;
 type RenderBlockNode = MarkdownAstBlockContent<RenderExtensionNode>;
 
-// A list nested inside n lists, of either kind, draws the marker at n
-// modulo 3.
+// A list nested inside n lists, of either kind, draws the marker at n modulo 3.
 const BULLET_MARKERS: readonly [ListMarker, ListMarker, ListMarker] = [
   'disc',
   'circle',
@@ -1581,8 +1580,8 @@ function renderBlock(
         ? fence.language.match(/^\w*/)?.[0] || 'plaintext'
         : undefined;
       const fenceWord = diffLanguage ?? legacyLanguage;
-      // A listed language value claims its identifiers ahead of a built-in
-      // with the same identifier.
+      // A listed language value claims its identifiers ahead of a built-in with
+      // the same identifier.
       const language = listedLanguage(codeLanguages, fenceWord) ?? fenceWord;
       // A semantic-fence proposal claims its fence before the host's code
       // renderer. The host renderer, or the default Code block without one,

@@ -404,8 +404,8 @@ export function Thumbnail({
   );
   const showPlaceholder = (!isLoading && !hasSrc) || hasError;
   const isInteractive = onClick != null && !isDisabled && !isLoading;
-  // Open and Remove stay mounted while they cannot act, inert and announced
-  // as disabled, so a focused one keeps focus.
+  // Open and Remove stay mounted while they cannot act, inert and announced as
+  // disabled, so a focused one keeps focus.
   const hasOpen = onClick != null;
   const hasRemove = onRemove != null;
   const isHoverReveal = hasRemove && showRemoveOn === 'hover';
@@ -561,9 +561,9 @@ function suppressActivationKeys(event: React.KeyboardEvent<HTMLElement>) {
 }
 
 /**
- * A click that still reaches an inert Open (a pointer, or assistive
- * technology dispatching one) calls nothing and stops here, so an ancestor's
- * click handler does not take it either.
+ * A click that still reaches an inert Open (a pointer, or assistive technology
+ * dispatching one) calls nothing and stops here, so an ancestor's click handler
+ * does not take it either.
  */
 function stopInertPress(event: React.MouseEvent<HTMLButtonElement>) {
   event.preventDefault();

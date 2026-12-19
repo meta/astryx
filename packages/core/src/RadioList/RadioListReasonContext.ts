@@ -9,10 +9,10 @@
  * @position Internal to RadioList; read by RadioListItem
  *
  * The id of a RadioList's disabled-reason tooltip while the group is disabled
- * with a `disabledMessage`. The reason describes the radiogroup, and
- * each radio adds it to its own `aria-describedby`: a screen reader
- * announces a radio's description when the radio takes focus, which it does
- * not reliably do for a description on the radiogroup.
+ * with a `disabledMessage`. The reason describes the radiogroup, and each radio
+ * adds it to its own `aria-describedby`: a screen reader announces a radio's
+ * description when the radio takes focus, which it does not reliably do for a
+ * description on the radiogroup.
  */
 
 import {createLayerScopedContext} from '../Layer/layerScopedContext';

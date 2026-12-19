@@ -528,8 +528,8 @@ function TimeField({
   const placeholder =
     placeholderFromProps ?? t('@astryx.timeInput.placeholder');
   const size = useSize(sizeProp, 'md');
-  // `forced` (explicit `presentation="native"`): always native, no
-  // fallback. `adaptive` (`adaptive-native` coarse) and `legacy` (deprecated
+  // `forced` (explicit `presentation="native"`): always native, no fallback.
+  // `adaptive` (`adaptive-native` coarse) and `legacy` (deprecated
   // `nativePicker="always"`): iOS has no seconds wheel and treats step as
   // validation rather than wheel cadence, so those keep the typed field —
   // `legacy` on every pointer, exactly as released.
@@ -707,8 +707,8 @@ function TimeField({
     }
   };
 
-  // Handle keyboard navigation on input
-  // Enter in a focused disabled field would submit a surrounding form.
+  // Handle keyboard navigation on input Enter in a focused disabled field would
+  // submit a surrounding form.
   const preventDisabledEnter = (e: KeyboardEvent<HTMLInputElement>) => {
     if (isDisabled && e.key === 'Enter') {
       e.preventDefault();
@@ -1019,8 +1019,8 @@ function TimeField({
 TimeField.displayName = 'TimeField';
 
 /**
- * A time input whose `presentation` prop chooses the selection surface;
- * the deprecated `nativePicker` maps to the same surfaces.
+ * A time input whose `presentation` prop chooses the selection surface; the
+ * deprecated `nativePicker` maps to the same surfaces.
  *
  * Base props (`ref`, `id`, `data-*`, `aria-*`, DOM event handlers) go to the time input.
  * A DOM handler runs after the component's own handler for the same event
@@ -1054,8 +1054,8 @@ export function TimeInput(props: TimeInputProps) {
     hourFormat: resolveHourFormat(locale, props.hourFormat),
   };
   if (effective === 'native') {
-    // Deprecated `always` keeps released fallbacks (legacy); only an
-    // explicit `presentation="native"` is forced.
+    // Deprecated `always` keeps released fallbacks (legacy); only an explicit
+    // `presentation="native"` is forced.
     return (
       <TimeField
         {...rest}

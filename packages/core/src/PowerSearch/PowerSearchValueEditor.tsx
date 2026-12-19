@@ -170,8 +170,8 @@ function StringEditor({
   const width = presentation === 'bottom-sheet' ? '100%' : undefined;
   const currentValue = filterValue?.type === 'string' ? filterValue.value : '';
 
-  // When a searchSource is provided, render a typeahead instead of a plain
-  // text input so users get suggestions.
+  // When a searchSource is provided, render a typeahead instead of a plain text
+  // input so users get suggestions.
   if (operatorValue.searchSource) {
     const selectedItem: SearchableItem | null = currentValue
       ? {id: currentValue, label: currentValue}
@@ -251,8 +251,8 @@ function StringListEditor({
     };
   }, [operatorValue.searchSource]);
 
-  // Enable creatable mode when no searchSource is provided (free-text tags)
-  // or when isArbitraryStringAllowed is explicitly set.
+  // Enable creatable mode when no searchSource is provided (free-text tags) or
+  // when isArbitraryStringAllowed is explicitly set.
   const hasCreate =
     operatorValue.isArbitraryStringAllowed || !operatorValue.searchSource;
 

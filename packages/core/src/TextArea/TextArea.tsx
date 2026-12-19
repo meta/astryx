@@ -491,8 +491,8 @@ export function TextArea({
   // disabled attribute. The field is made read-only so it can't be typed into,
   // and value mutation is blocked by the isDisabled guard in handleChange.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
-  // A disabled field keeps its tab stop but, like a natively disabled one,
-  // runs no caller event handler other than focus and blur.
+  // A disabled field keeps its tab stop but, like a natively disabled one, runs
+  // no caller event handler other than focus and blur.
   const fieldProps = withholdCallerHandlers(rest, isDisabled);
   const disabledMessageTooltip = useTooltip({
     placement: 'above',

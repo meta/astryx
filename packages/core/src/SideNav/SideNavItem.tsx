@@ -378,8 +378,8 @@ interface NavItemElementProps {
 
 /**
  * Renders `<a>` (via LinkComponent) when `href` is set, otherwise `<button>`.
- * Centralizes the link-vs-button decision used across all SideNavItem paths.
- * A disabled item is a `<button>` that keeps its tab stop and exposes
+ * Centralizes the link-vs-button decision used across all SideNavItem paths. A
+ * disabled item is a `<button>` that keeps its tab stop and exposes
  * `aria-disabled`, but is inert.
  */
 function NavItemElement({
@@ -828,9 +828,9 @@ export function SideNavItem({
       );
     }
 
-    // Items without children: icon-only link or button, its label in a
-    // tooltip. The control is the trigger, so the element that takes focus is
-    // the one described. A disabled control takes no pointer
+    // Items without children: icon-only link or button, its label in a tooltip.
+    // The control is the trigger, so the element that takes focus is the one
+    // described. A disabled control takes no pointer
     // (`navItemStyles.disabled`), so its row listens for the tooltip instead;
     // the control still takes focus (focusin reaches the row) and stays the
     // element described.

@@ -267,8 +267,7 @@ const handleStyles = stylex.create({
      * The pointer arm passes through the same `--resize-hint-gate` as the row
      * hint: horizontal scrolling drags columns under a still pointer, so a
      * boundary arriving beneath it mid-scroll is no more intentional than the
-     * row-level reveal. Focus-visible is ungated — focus is always
-     * deliberate.
+     * row-level reveal. Focus-visible is ungated — focus is always deliberate.
      */
     '--indicator-color': {
       default: 'var(--resize-hint, transparent)',
@@ -322,11 +321,11 @@ const handleStyles = stylex.create({
  * only the cell under the pointer. Pointer-only — there is no hover to lead
  * with on touch, and the handles ignore touch there regardless.
  *
- * `--resize-hint-gate` is the scroll gate: the scroll listener sets it
- * to `transparent` on the scroll wrapper while the region is moving, which
- * wins here because a set custom property beats the fallback arm of `var()`.
- * Hover keeps resolving underneath — the gate just hides its result until the
- * region settles, so nothing has to be recomputed when it clears.
+ * `--resize-hint-gate` is the scroll gate: the scroll listener sets it to
+ * `transparent` on the scroll wrapper while the region is moving, which wins
+ * here because a set custom property beats the fallback arm of `var()`. Hover
+ * keeps resolving underneath — the gate just hides its result until the region
+ * settles, so nothing has to be recomputed when it clears.
  *
  * Focus is deliberately absent: focusing a boundary emphasizes that one
  * boundary and never raises this row-level hint.
@@ -858,8 +857,8 @@ function ResizeHandle({
     ],
   );
 
-  // Named by the column's visible text, also when its header is a node; the
-  // key is the fallback only for a header with no reachable text.
+  // Named by the column's visible text, also when its header is a node; the key
+  // is the fallback only for a header with no reachable text.
   const ariaLabel = t('@astryx.table.columnResize.resizeColumn', {
     label: getNodeText(columnHeader) || columnKey,
   });
@@ -1004,9 +1003,9 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
   }, []);
 
   /*
-   * Scroll gate. A pointer that ends up over a header because the
-   * columns moved under it has not asked for anything, so disclosure holds
-   * while the region scrolls and resumes once it settles.
+   * Scroll gate. A pointer that ends up over a header because the columns moved
+   * under it has not asked for anything, so disclosure holds while the region
+   * scrolls and resumes once it settles.
    *
    * This runs entirely outside React: the listener writes `--resize-hint-gate`
    * straight onto the scroll wrapper, where it inherits down to the header row

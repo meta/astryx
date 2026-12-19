@@ -255,8 +255,8 @@ export function SegmentedControlItem({
       aria-checked={isSelected}
       aria-disabled={isItemDisabled || undefined}
       aria-label={isLabelHidden ? label : undefined}
-      // A caller description, then the group's disabled reason, which
-      // describes each segment.
+      // A caller description, then the group's disabled reason, which describes
+      // each segment.
       aria-describedby={joinAriaIDs(ariaDescribedByProp, ctx.disabledReasonID)}
       data-value={value}
       // The group's fallback Tab stop skips segments disabled on their own.

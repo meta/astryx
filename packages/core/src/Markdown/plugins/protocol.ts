@@ -365,8 +365,8 @@ export interface MarkdownPluginCapabilities {
  * Whether `plugin` declares syntax and whether it declares a transform, and
  * nothing else about it: the entry stays opaque. Throws, as every consumer of
  * an entry does, when `plugin` did not come from a compatible
- * `createMarkdownPlugin()`. Surfaces that adopt only some capabilities, as
- * the RichText surfaces do, read them here.
+ * `createMarkdownPlugin()`. Surfaces that adopt only some capabilities, as the
+ * RichText surfaces do, read them here.
  */
 export function getMarkdownPluginCapabilities(
   plugin: MarkdownPluginEntry,
@@ -723,9 +723,9 @@ export function freezeMarkdownPluginData<T extends MarkdownPluginData>(
 }
 
 /**
- * The identity of a source-backed node's position: its offsets, or, for a
- * block nested in a list item or quote, which carries lines and no offsets
- * while source lines are on, its lines.
+ * The identity of a source-backed node's position: its offsets, or, for a block
+ * nested in a list item or quote, which carries lines and no offsets while
+ * source lines are on, its lines.
  */
 function positionKey(position: MarkdownAstPosition | undefined): string | null {
   const start = position?.start.offset;

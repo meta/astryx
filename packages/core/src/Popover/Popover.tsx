@@ -101,12 +101,11 @@ const notCompactTouch = () => false;
 
 /**
  * The surface `presentation` resolves to now. `adaptive` takes the sheet on a
- * compact screen with a coarse pointer, compact as the active theme defines
- * it (narrower than its `md` point or shorter than 500).
- * Only an adaptive popover reads the theme and subscribes to that query, so a
- * default popover holds no viewport or document listener. The theme is the
- * nearest Theme provider's; without one, the registered root theme's, as
- * AppShell reads it.
+ * compact screen with a coarse pointer, compact as the active theme defines it
+ * (narrower than its `md` point or shorter than 500). Only an adaptive popover
+ * reads the theme and subscribes to that query, so a default popover holds no
+ * viewport or document listener. The theme is the nearest Theme provider's;
+ * without one, the registered root theme's, as AppShell reads it.
  */
 function usePresentationSurface(
   presentation: AdaptivePresentation,
@@ -460,8 +459,8 @@ const styles = stylex.create({
   customWidth: (width: string) => ({
     width,
   }),
-  // Without a width the surface prefers the trigger's minimum width, clamped
-  // by the runtime's cap because a CSS minimum beats a maximum.
+  // Without a width the surface prefers the trigger's minimum width, clamped by
+  // the runtime's cap because a CSS minimum beats a maximum.
   matchTrigger: {
     minWidth: stylex.firstThatWorks(
       `min(anchor-size(width), ${layerViewportInset.maxInlineSize})`,
@@ -642,16 +641,16 @@ export function Popover({
     ? isOpen === true && controlledSurface === 'bottom-sheet'
     : isSheetOpenState;
   // One presentation at a time. The sheet is mounted in place of the anchored
-  // layer while it is the surface an opening would choose (a compact touch
-  // screen, or `'bottom-sheet'`) and the anchored popover is not the open one.
-  // It also stays mounted while it is open, and through its exit after it was.
-  // Closed, it holds the content as the anchored layer does. So state kept in
-  // the content (a ticked box, typed text) survives a reopen. A sheet that
-  // closes on a screen that is no longer compact stays through its exit. The
-  // exit then plays out and its dialog hands focus back to the trigger. It
-  // gives way to the anchored layer once its dialog has closed. The sheet's
-  // presentation hold lasts from the render that opens it until its dialog has
-  // closed.
+  // layer while it is the surface an opening would choose: a compact touch
+  // screen, or `'bottom-sheet'`. That holds while the anchored popover is not
+  // the open one. It also stays mounted while it is open, and through its exit
+  // after it was. Closed, it holds the content as the anchored layer does. So
+  // state kept in the content (a ticked box, typed text) survives a reopen. A
+  // sheet that closes on a screen that is no longer compact stays through its
+  // exit. The exit then plays out and its dialog hands focus back to the
+  // trigger. It gives way to the anchored layer once its dialog has closed. The
+  // sheet's presentation hold lasts from the render that opens it until its
+  // dialog has closed.
   const sheetHold = usePresentationHold({
     isOpen: isSheetOpen,
     presentation: true,
@@ -670,12 +669,12 @@ export function Popover({
     sheetPanelRef.current = panel;
     setSheetPanelAttached(panel != null);
   }, []);
-  // Focus enters the sheet at each opening, as in the anchored popover.
-  // A caller's `[data-autofocus]` wins. Else the first enabled tab stop in the
-  // content takes focus: never the injected fallback close or BottomSheet's
-  // own scroll area. Else the scroll area does: it is the sheet's labelled
-  // surface and shows the keyboard focus ring. This runs a frame after
-  // BottomSheet presents the dialog.
+  // Focus enters the sheet at each opening, as in the anchored popover. A
+  // caller's `[data-autofocus]` wins. Else the first enabled tab stop in the
+  // content takes focus: never the injected fallback close or BottomSheet's own
+  // scroll area. Else the scroll area does: it is the sheet's labelled surface
+  // and shows the keyboard focus ring. This runs a frame after BottomSheet
+  // presents the dialog.
   useEffect(() => {
     if (!isSheetOpen || !isSheetPanelAttached) {
       return;
@@ -872,8 +871,8 @@ export function Popover({
   );
   const handleTriggerClick = useCallback(
     (event?: {currentTarget: EventTarget | null}) => {
-      // An aria-disabled trigger stays focusable but opens nothing,
-      // even for a click dispatched straight on it.
+      // An aria-disabled trigger stays focusable but opens nothing, even for a
+      // click dispatched straight on it.
       const trigger = event?.currentTarget;
       if (
         !isEnabled ||
@@ -1103,9 +1102,9 @@ export function Popover({
   );
   // The sheet renders while it is the open surface and through its exit. It
   // always light-dismisses: a tap outside it or a swipe down closes it,
-  // whatever `hasLightDismiss` says, so a finger always has a way out.
-  // Escape follows `hasEscapeDismiss`, and the fallback close stays
-  // hidden until it is reached, as on the anchored surface.
+  // whatever `hasLightDismiss` says, so a finger always has a way out. Escape
+  // follows `hasEscapeDismiss`, and the fallback close stays hidden until it is
+  // reached, as on the anchored surface.
   const sheet = isSheetMounted ? (
     <BottomSheetEscapeContext value={hasEscapeDismiss}>
       <PopoverBottomSheet

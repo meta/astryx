@@ -421,8 +421,7 @@ export function Token({
   );
 
   // Naming, popup and pressed inputs reach the element that owns the token's
-  // action:
-  // the inner button of a clickable token, otherwise the root.
+  // action: the inner button of a clickable token, otherwise the root.
   const labellingProps = {
     'aria-labelledby': ariaLabelledBy,
     'aria-describedby': ariaDescribedBy,
@@ -444,9 +443,8 @@ export function Token({
 
   if (isDisabledLink && onRemove == null) {
     // A disabled link is an <a> with no href, as Link renders one: nothing can
-    // navigate, it keeps a Tab stop and the link role.
-    // The router LinkComponent is skipped, since a custom router link may
-    // require a live href.
+    // navigate, it keeps a Tab stop and the link role. The router LinkComponent
+    // is skipped, since a custom router link may require a live href.
     const DisabledAnchor = 'a';
     return withFocusHandoff(
       <DisabledAnchor

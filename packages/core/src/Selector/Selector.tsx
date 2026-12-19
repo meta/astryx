@@ -1533,11 +1533,11 @@ export function Selector<T extends SelectorOptionType>(
     [announceSearchResults],
   );
 
-  // The panel shows its empty message as content, and this region announces
-  // it, so the region has to say what the panel says. Both
-  // `emptyText` and `emptySearchText` take a ReactNode, so the words are read
-  // off the rendered element rather than guessed from the prop: a caller who
-  // puts a link in the dead end is announced their link, not a default.
+  // The panel shows its empty message as content, and this region announces it,
+  // so the region has to say what the panel says. Both `emptyText` and
+  // `emptySearchText` take a ReactNode, so the words are read off the rendered
+  // element rather than guessed from the prop: a caller who puts a link in the
+  // dead end is announced their link, not a default.
   //
   // Watching the rendered STATE rather than the keystroke also covers the
   // case the old keystroke-time announcement could not: a fetch that lands

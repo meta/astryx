@@ -394,10 +394,10 @@ export function TreeList({
       return next;
     });
   }, []);
-  // Every expansion change is measured before it lands:
-  // LayoutChangeSnapshot calls this in the commit, before the DOM changes,
-  // for each row whose expansion changed. The row's own chevron (the Icon in
-  // its toggle, the first one in the row) turns on the glide's motion.
+  // Every expansion change is measured before it lands: LayoutChangeSnapshot
+  // calls this in the commit, before the DOM changes, for each row whose
+  // expansion changed. The row's own chevron (the Icon in its toggle, the first
+  // one in the row) turns on the glide's motion.
   const pendingLayoutRef = useRef<
     {
       change: LayoutChange;
@@ -458,10 +458,10 @@ export function TreeList({
   );
   // Focus inside a branch's child group when it collapses would be lost once
   // the group goes (or turns inert for its exit). It moves to the collapsing
-  // row itself; focus anywhere else is not moved. The shared sequence
-  // notes it in the commit before the DOM changes and moves it once the
-  // collapse has committed.
-  // The tree's own document's last input decides the moved focus's ring.
+  // row itself; focus anywhere else is not moved. The shared sequence notes it
+  // in the commit before the DOM changes and moves it once the collapse has
+  // committed. The tree's own document's last input decides the moved focus's
+  // ring.
   const {ref: modalityRef} = useInteractionModalityTracking();
   const noteCollapsingFocus = useFocusLeavingChange<
     ReadonlySet<string>,
@@ -526,8 +526,8 @@ export function TreeList({
     },
     [animatedLayout, measureChanges, noteCollapsingFocus],
   );
-  // Without a handle the chevrons keep the theme's own turn: a spring a
-  // handle set stays only while it is passed.
+  // Without a handle the chevrons keep the theme's own turn: a spring a handle
+  // set stays only while it is passed.
   useLayoutEffect(() => {
     if (animatedLayout != null) {
       return;
@@ -633,8 +633,8 @@ export function TreeList({
       onToggleExpand: handleToggle,
       onActivate: activateItem,
       hasRovingTabIndex: true,
-      // Rows are named by their label; typeahead matches that label, not
-      // the chevron toggle, start content or description.
+      // Rows are named by their label; typeahead matches that label, not the
+      // chevron toggle, start content or description.
       matchLabelledBy: true,
       // Rows of a group still playing its collapse are gone already.
       itemSelector: '[role="treeitem"]:not([data-tree-exiting] *)',

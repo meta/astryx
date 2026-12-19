@@ -298,10 +298,10 @@ const styles = stylex.create({
   // marks. The layer is declared up front so Safari has the whole bar painted
   // before it first moves.
   //
-  // Under forced colors the fill is sized to the value instead (its `width`,
-  // no transform), as before: the track's clip would cut the CanvasText
-  // outline's start cap off a slid fill, and that outline is what keeps the
-  // fill's shape visible there.
+  // Under forced colors the fill is sized to the value instead (its `width`, no
+  // transform), as before: the track's clip would cut the CanvasText outline's
+  // start cap off a slid fill, and that outline is what keeps the fill's shape
+  // visible there.
   fill: {
     width: {
       default: '100%',

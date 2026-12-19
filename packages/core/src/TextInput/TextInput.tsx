@@ -365,8 +365,8 @@ export function TextInput({
   });
   const t = useComponentTranslator();
   const isEffectivelyRequired = useResolvedRequired({isRequired, isOptional});
-  // A disabled field keeps its tab stop but, like a natively disabled one,
-  // runs no caller event handler other than focus and blur.
+  // A disabled field keeps its tab stop but, like a natively disabled one, runs
+  // no caller event handler other than focus and blur.
   const fieldProps = withholdCallerHandlers(rest, isDisabled);
   const size = useSize(sizeProp, 'md');
 
@@ -560,9 +560,9 @@ export function TextInput({
             : undefined
         }
         placeholder={placeholder}
-        // A disabled input keeps its place in the tab order:
-        // aria-disabled instead of the native attribute, with readOnly + the
-        // handleChange guard keeping the value from changing.
+        // A disabled input keeps its place in the tab order: aria-disabled
+        // instead of the native attribute, with readOnly + the handleChange
+        // guard keeping the value from changing.
         aria-disabled={isDisabled ? 'true' : undefined}
         readOnly={isReadOnly || isDisabled || undefined}
         autoFocus={hasAutoFocus}

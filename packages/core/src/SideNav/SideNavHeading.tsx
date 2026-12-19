@@ -29,9 +29,9 @@ import {
   radiusVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
-// TODO(#264): Lazy-load usePopover so the popover/layer bundle is not
-// eagerly imported when `menu` is not provided. See Text for an example
-// of lazy loading layer resources.
+// TODO: Lazy-load usePopover so the popover/layer bundle is not eagerly
+// imported when `menu` is not provided. See Text for an example of lazy loading
+// layer resources.
 import {usePopoverInternal} from '../Popover/usePopover';
 import {Link} from '../Link';
 import {Icon} from '../Icon';
