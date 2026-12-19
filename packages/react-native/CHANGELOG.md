@@ -7,12 +7,23 @@
   `Toast`, a `FieldStatus` error) now change an assertive live region that each `LayerProvider` keeps on Android.
   TalkBack stops its current speech and reads the words at once, as the web's assertive live region does. React
   Native's Android announcement drops the queue option, so an assertive message waited behind TalkBack's current
-  speech, such as the readout of a newly focused element. The region of the deepest, most recently mounted
-  `LayerProvider` takes the words (a modal surface's window above the page). Messages of one frame are joined, the same
+  speech, such as the readout of a newly focused element. The window on top takes the words: the deepest, most
+  recently mounted `LayerProvider` (a modal surface's window above the page), or an open `Lightbox` or `AppShell` mobile
+  drawer, which keep a region of their own on Android. Messages of one frame are joined, the same
   words again are spoken again, and the region is emptied two seconds after the last message. Without a mounted
   `LayerProvider` (`AstryxAppRoot` mounts one), an assertive message still waits like a polite one. Polite
   announcements and iOS are unchanged. Android gives an app no signal when TalkBack has finished speaking, so there is
   no Android counterpart of iOS's `announcementFinished` event. No app change is needed.
+- **A menu, popover or tooltip in a `LayerProvider` draws in the theme of the place it opens from.** The surface's
+  panel and its contents now both use the theme at its trigger, as core's layers do: a `MediaTheme`, a nested `Theme`,
+  a component's token scope (such as a `Card` variant's), a stack screen's `appearance` and a size scope. This covers
+  `DropdownMenu`, `MoreMenu`, `ContextMenu` and their sub-menus, the menus built on them (`TabList`'s overflow menu,
+  `TopNav`'s menus, a drawn `AppHeader`'s menus), `Popover`, `HoverCard`, `Tooltip`, the `Selector` and `Tokenizer`
+  lists and `TopNavMegaMenu`. The drawn menus and `HoverCard` took their panel's colours from the trigger's theme but
+  drew their contents in the `LayerProvider`'s theme: under `<MediaTheme mode="dark">` in a light app, their labels
+  were near-black on a dark panel (about 1.0:1 to 1.8:1). The other surfaces drew wholly in the `LayerProvider`'s theme
+  and now follow the trigger's theme too. This entry does not change toasts, `Drawer` and `BottomSheet`. No app change
+  is needed.
 - **A release build is about 140 KB smaller.** The generated themes' component reports (`componentReport`: the upstream
   rules a theme declares that React Native cannot draw, takes from literal colours, restates or approximates) restate
   the same long upstream selectors in many entries; each generated theme module now writes every string its report
