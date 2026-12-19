@@ -256,6 +256,15 @@
     }
   },
   {
+    "component": "CodeDiff",
+    "storyId": "core-codediff--character-highlight",
+    "dims": ["D2"],
+    "selectors": {
+      "prev": ".astryx-code-diff-path",
+      "next": ".astryx-code-diff-header span:text-is(\"+10\")"
+    }
+  },
+  {
     "component": "CommandPalette",
     "storyId": "core-commandpalette--default",
     "dims": ["D2"],
@@ -337,15 +346,6 @@
     }
   },
   {
-    "component": "DiffViewer",
-    "storyId": "lab-diffviewer--character-highlight",
-    "dims": ["D2"],
-    "selectors": {
-      "prev": ".astryx-diff-viewer-path",
-      "next": ".astryx-diff-viewer-header span:text-is(\"+10\")"
-    }
-  },
-  {
     "component": "Drawer",
     "storyId": "core-drawer--sides",
     "dims": ["D4"],
@@ -385,6 +385,15 @@
     "selectors": {
       "overlay": "[data-testid=\"dropdown-menu-submenu-flyout\"]",
       "overlayRoot": "[role=\"menu\"]"
+    }
+  },
+  {
+    "component": "FieldLabel",
+    "storyId": "core-fieldlabel--states",
+    "dims": ["D2"],
+    "selectors": {
+      "prev": "label:has-text(\"Nickname\")",
+      "next": "button[aria-label=\"About Nickname\"]"
     }
   },
   {
@@ -431,6 +440,12 @@
       "prev": "[data-audit-case=\"default\"] > [data-audit-item=\"0\"]",
       "next": "[data-audit-case=\"default\"] > [data-audit-item=\"1\"]"
     }
+  },
+  {
+    "component": "InputClearButton",
+    "storyId": "core-textinput--clearable",
+    "dims": ["D2"],
+    "selectors": {"prev": "input", "next": ".astryx-input-clear-button"}
   },
   {
     "component": "InputGroup",
@@ -509,6 +524,15 @@
     }
   },
   {"component": "List", "storyId": "core-list--interactive", "dims": []},
+  {
+    "component": "ListInput",
+    "storyId": "core-listinput--non-reorderable",
+    "dims": ["D2"],
+    "selectors": {
+      "prev": ".astryx-list-input li[aria-posinset=\"1\"] > div > div:first-child",
+      "next": ".astryx-list-input li[aria-posinset=\"1\"] button[aria-label^=\"Remove\"]"
+    }
+  },
   {
     "component": "ListItem",
     "storyId": "core-list--interactive",
@@ -656,6 +680,11 @@
   },
   {
     "component": "PowerSearch",
+    "storyId": "core-powersearch--default-token-override",
+    "dims": []
+  },
+  {
+    "component": "PowerSearch",
     "storyId": "core-powersearch--with-date-filters",
     "dims": ["D2"],
     "setup": {
@@ -667,6 +696,32 @@
     "selectors": {
       "prev": "button[aria-label=\"Previous month\"]",
       "next": "button[aria-label=\"Next month\"]"
+    }
+  },
+  {
+    "component": "PowerSearch",
+    "storyId": "core-powersearch--with-preset-filters",
+    "dims": []
+  },
+  {
+    "component": "PowerSearchFilterEditor",
+    "storyId": "core-powersearch--with-preset-filters",
+    "dims": ["D2"],
+    "setup": {
+      "click": ".astryx-token button[aria-haspopup=\"dialog\"] >> nth=0"
+    },
+    "selectors": {
+      "prev": "[role=\"dialog\"] [role=\"combobox\"] >> nth=0",
+      "next": "[role=\"dialog\"] [role=\"combobox\"] >> nth=1"
+    }
+  },
+  {
+    "component": "PowerSearchToken",
+    "storyId": "core-powersearch--default-token-override",
+    "dims": ["D2"],
+    "selectors": {
+      "prev": ".astryx-power-search .astryx-token > button:first-of-type >> nth=0",
+      "next": ".astryx-power-search .astryx-token > button:first-of-type + span >> nth=0"
     }
   },
   {"component": "RadioList", "storyId": "core-radiolist--default", "dims": []},
@@ -998,6 +1053,11 @@
       "overlay": ".astryx-text-area-counter",
       "overlayRoot": ".astryx-text-area"
     }
+  },
+  {
+    "component": "TextInput",
+    "storyId": "core-textinput--clearable",
+    "dims": []
   },
   {
     "component": "Thumbnail",

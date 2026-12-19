@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   lint:
+    name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'lint (waiting for the ci:run label)' || 'lint' }}
     if: (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-24.04-arm
     permissions:
@@ -26,21 +27,29 @@ jobs:
       # The public text check reads the current title and description.
       pull-requests: read
 
+    env:
+      # Why this run reports no `lint` check, or empty when it runs its suites.
+      WITHHELD: "${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'Waiting for a maintainer''s ci:run label: an outside contributor''s pull request runs CI once a maintainer adds it (spec:AST-030 FR17).' || '' }}"
     steps:
-      - name: Require a branch in this repository or the ci:run label
-        if: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) }}
+      # A run that does not run its suites reports this job under another
+      # name (see the job's name), so the required check waits as expected
+      # instead of failing or passing (spec:AST-030 FR7).
+      - name: Say why this run does not report the check
+        if: env.WITHHELD != ''
         run: |
-          echo "::error::Waiting for a maintainer's ci:run label: an outside contributor's pull request runs CI once a maintainer adds it (spec:AST-030 FR17)."
-          exit 1
+          echo "::notice title=Not run::$WITHHELD"
+          echo "$WITHHELD" >> "$GITHUB_STEP_SUMMARY"
+
       # Enough history for the merge commit to reach its merge base with the
       # base branch, as ci.yml's check-scope checks out. At depth 1 the merge
       # base is never found, and every pull request ran full lint.
       - uses: actions/checkout@v7
+        if: env.WITHHELD == ''
         with:
           fetch-depth: 50
 
       - name: Classify changed files
-        if: github.event_name == 'pull_request'
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         id: scope
         run: |
           git fetch origin ${{ github.base_ref }} --depth=50
@@ -74,7 +83,7 @@ jobs:
       # edit (spec:AST-030 FR27). The base branch's copy of the check runs, so
       # a pull request cannot change its own check.
       - name: Check public text
-        if: github.event_name == 'pull_request'
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         env:
           BASE_REF: ${{ github.base_ref }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -148,7 +157,7 @@ jobs:
       # version and checksum; shellcheck reports errors only, so its existing
       # warnings never block (spec:AST-030 FR11).
       - name: Lint changed workflows (actionlint)
-        if: github.event_name == 'pull_request'
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         env:
           ACTIONLINT_VERSION: 1.7.12
           ACTIONLINT_SHA256: 325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6
@@ -179,7 +188,7 @@ jobs:
       # trusted validation (spec:AST-017 FR50). Detect its branch contract so
       # required lint can route it to the stronger validator.
       - name: Detect the release merge-back branch contract
-        if: github.event_name == 'pull_request'
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         id: release-merge-back-scope
         env:
           MERGE_BRANCH: ${{ github.head_ref }}
@@ -197,7 +206,7 @@ jobs:
           echo "required=$required" >> "$GITHUB_OUTPUT"
 
       - name: Validate release merge-back in required lint
-        if: github.event_name == 'pull_request' && steps.release-merge-back-scope.outputs.required == 'true'
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request' && steps.release-merge-back-scope.outputs.required == 'true')
         env:
           MERGE_BRANCH: ${{ github.head_ref }}
         run: |
@@ -227,7 +236,7 @@ jobs:
       # released CLI JSON id cannot disappear unclassified. The release coverage
       # audit runs the same classifier over the cut range, so the two agree.
       - name: Check Changeset coverage
-        if: github.event_name == 'pull_request' && steps.release-merge-back-scope.outputs.required != 'true'
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request' && steps.release-merge-back-scope.outputs.required != 'true')
         env:
           MERGE_SHA: ${{ github.sha }}
         run: |
@@ -248,7 +257,7 @@ jobs:
             --base "$MERGE_SHA^1" --head "$MERGE_SHA" --released "$RELEASED"
 
       - name: Skip full lint for lightweight docs
-        if: steps.scope.outputs.docsite_only == 'true' || steps.scope.outputs.spec_only == 'true'
+        if: env.WITHHELD == '' && (steps.scope.outputs.docsite_only == 'true' || steps.scope.outputs.spec_only == 'true')
         run: echo "Lightweight documentation PR — skipping full lint"
 
       # The docs lane installs too: it lints the docsite files that it changes.
@@ -256,14 +265,14 @@ jobs:
       # guardrails, which read documents too, and skips the rest of full lint.
       - uses: ./.github/actions/setup
         id: setup
-        if: steps.scope.outputs.spec_only != 'true' || (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.docs_only == 'true')
+        if: env.WITHHELD == '' && (steps.scope.outputs.spec_only != 'true' || (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.docs_only == 'true'))
 
       - name: Clear ESLint cache
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
+        if: env.WITHHELD == '' && (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true')
         run: rm -rf .eslintcache node_modules/.cache
 
       - name: Check repository guardrails
-        if: steps.scope.outputs.docsite_only != 'true' && (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.docs_only == 'true')
+        if: env.WITHHELD == '' && (steps.scope.outputs.docsite_only != 'true' && (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.docs_only == 'true'))
         run: pnpm check:repo
 
       # A static import from an entry into a surface revealed by interaction
@@ -271,7 +280,7 @@ jobs:
       # record lists it. A pull request also prints each entry's eager size
       # at its base branch.
       - name: Check component import boundaries
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
+        if: env.WITHHELD == '' && (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true')
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
@@ -285,7 +294,7 @@ jobs:
       # gate probes every documented theming target and state. A target or
       # state added without regenerating is one the gate never sees.
       - name: Check that the probe theme is current
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
+        if: env.WITHHELD == '' && (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true')
         run: |
           if ! pnpm -s visual:probe-theme:check; then
             echo '::error title=Probe theme out of date::The probe theme or its config is out of date. Run pnpm visual:probe-theme and commit the files it changes in packages/themes/probe/src/.'
@@ -296,18 +305,20 @@ jobs:
       # types) ship to consumers. A merge from main can silently drop a
       # generated row, so the merged result is checked against its sources.
       - name: Check generated CLI README
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
+        if: env.WITHHELD == '' && (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true')
         run: node packages/cli/scripts/generate-cli-readme.mjs --check
 
       # The comment-provenance rule allows only the sites its baseline lists.
-      # A change that removes a cited site must also drop its entry, so the
-      # baseline never allows a site that no longer exists. A pull request
+      # An entry whose site is gone passes until a rewrite prunes it; on a
+      # pull request, --base also fails a site a changed file adds against
+      # the commit it merges into, so a stale entry never allows a new
+      # site. A pull request
       # runs the check when it changes a file the baseline lists, the
       # baseline, the rule or its tooling, the ESLint config, or an ignore
       # file; every push to main runs it. The check parses
       # Core with the type-aware config, so it gets the same heap as ESLint.
       - name: Check the comment-provenance baseline
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
+        if: env.WITHHELD == '' && (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true')
         env:
           EVENT_NAME: ${{ github.event_name }}
           MERGE_SHA: ${{ github.sha }}
@@ -323,7 +334,11 @@ jobs:
             echo 'This change touches no file the comment-provenance baseline lists, the baseline, the rule, the ESLint config or an ignore file.'
             exit 0
           fi
-          node internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs --check
+          if [ "$EVENT_NAME" = pull_request ]; then
+            node internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs --check --base "$MERGE_SHA^1"
+          else
+            node internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs --check
+          fi
 
       # The pre-commit hook formats staged files with Prettier, but a commit
       # made without it can land unformatted source. A later local merge of
@@ -338,7 +353,7 @@ jobs:
       # cannot reformat a published changelog; the merge-back validator above
       # checks those bytes instead.
       - name: Check formatting of changed files
-        if: github.event_name == 'pull_request' && steps.release-merge-back-scope.outputs.required != 'true'
+        if: env.WITHHELD == '' && (github.event_name == 'pull_request' && steps.release-merge-back-scope.outputs.required != 'true')
         env:
           MERGE_SHA: ${{ github.sha }}
         run: |
@@ -390,7 +405,7 @@ jobs:
       # `lint:strict` scripts give ESLint the same heap, and
       # `ci-lint-scope.test.mjs` keeps the two values equal.
       - name: Run ESLint
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
+        if: env.WITHHELD == '' && (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true')
         env:
           NODE_OPTIONS: '--max-old-space-size=6144 --import=${{ github.workspace }}/.github/scripts/lint-heap-peak.mjs'
           LINT_HEAP_PEAK_FILE: ${{ runner.temp }}/lint-heap-peaks.jsonl
@@ -402,7 +417,7 @@ jobs:
       # the same config, strict tier and heap as the full pass. A file that the
       # config ignores stays ignored, as in the full pass.
       - name: Run ESLint on changed docsite files
-        if: steps.scope.outputs.docsite_only == 'true'
+        if: env.WITHHELD == '' && (steps.scope.outputs.docsite_only == 'true')
         env:
           MERGE_SHA: ${{ github.sha }}
           NODE_OPTIONS: '--max-old-space-size=6144 --import=${{ github.workspace }}/.github/scripts/lint-heap-peak.mjs'
@@ -427,6 +442,7 @@ jobs:
       # the heap. It runs after a failed lint wherever setup ran, and it
       # never fails the job.
       - name: Report the lint heap peak
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        if: env.WITHHELD == '' && (!cancelled() && steps.setup.outcome == 'success')
         continue-on-error: true
         run: node .github/scripts/lint-heap-peak.mjs report "$RUNNER_TEMP/lint-heap-peaks.jsonl"
+

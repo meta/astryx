@@ -2560,23 +2560,49 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
   const FRAME_60_MS = 1000 / 60;
 
   /**
-   * A translate curve of the thumb, page ms. `made` is when it was made,
-   * `start` when the browser started it, and `end` when it stopped. `frames`
-   * are its keyframes, `[ms, x px from the rest of the side the switch was
-   * on]`.
+   * The curve count box: a fixed box at the viewport's foot whose x shows how
+   * many animations the page has made on the thumb, of any property. The page
+   * moves it in the same task that makes one, so the commit that carries an
+   * animation also carries its count, and a presented frame shows the count
+   * of the animations it can show.
+   * It is its own compositor layer outside the switch, and it moves by
+   * `transform`, so it adds no layout or paint to the switch.
+   */
+  const CURVE_COUNT = {
+    rgb: [255, 128, 0] as [number, number, number],
+    side: 12,
+    step: 8,
+    bottom: 4,
+    max: 48,
+  };
+
+  /**
+   * A translate curve of the thumb, page ms. `made` is when it was made, and
+   * `count` how many animations the page had made on the thumb by then, of
+   * any property, this one included. `start` is when the browser started it, and `end` when it
+   * stopped. `frames` are its keyframes, `[ms, x px from the rest of the side
+   * the switch was on]`.
    */
   interface ThumbCurve {
     made: number;
+    count: number;
     start: number | null;
     end: number | null;
     frames: [number, number][];
   }
 
-  /** The thumb's curves, and when the page saw the second lift, page ms. */
+  /**
+   * The thumb's curves, when the page made each of its animations (the
+   * animation counted `n` at `made[n - 1]`), and when the page saw the second
+   * lift, page ms.
+   */
   interface ThumbRecord {
     armed: boolean;
     lift: number | null;
     curves: ThumbCurve[];
+    /** When each frame callback of the page ran from the lift on. */
+    ticks: number[];
+    made: number[];
   }
 
   /** A critically damped spring fitted to a curve's keyframes, x in px. */
@@ -2648,7 +2674,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     };
   }
 
-  /** How long after the thaw the page handles the second lift, ms. */
+  /** How long after the second lift's own timeStamp the page handles it, ms. */
   const LATE_LIFT_MS = 100;
   /**
    * How far the page's wall clock and the test's can differ, ms. Both read
@@ -2673,22 +2699,64 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
    * with a whole marker count, and the run logs how many it drops.
    */
   /**
-   * A frame on the page clock: its time, the marker's x, and how many torn
-   * frames were dropped just before it.
+   * A frame on the page clock: its time, the marker's x, how many torn frames
+   * were dropped just before it, and the curve count it shows (null when it
+   * shows no curve count box).
    */
-  type ClockedFrame = [ms: number, px: number, dropsBefore: number];
+  type ClockedFrame = [
+    ms: number,
+    px: number,
+    dropsBefore: number,
+    curveCount: number | null,
+  ];
 
   async function thumbOnControlClock(
     page: Page,
     castFrames: Parameters<typeof trackMarker>[1],
     starts: [number, number],
+    notBefore?: number,
   ): Promise<ClockedFrame[]> {
-    const [control, ahead, tracked] = await trackMarkers(page, castFrames, {
-      colors: [controlColor(), controlColor({ahead: true}), MARKER_RGB],
-    });
+    const height = await page.evaluate(() => window.innerHeight);
+    const countTop = height - CURVE_COUNT.bottom - CURVE_COUNT.side;
+    const [control, ahead, tracked, counted] = await trackMarkers(
+      page,
+      castFrames,
+      {
+        colors: [
+          controlColor(),
+          controlColor({ahead: true}),
+          MARKER_RGB,
+          {
+            rgb: CURVE_COUNT.rgb,
+            region: {
+              x: 0,
+              y: countTop - 2,
+              width: CURVE_COUNT.side + CURVE_COUNT.max * CURVE_COUNT.step + 4,
+              height: CURVE_COUNT.side + 4,
+            },
+          },
+        ],
+      },
+    );
+    const curveCounts = new Map(
+      counted.flatMap(f =>
+        f.box == null || f.box.width <= 0
+          ? []
+          : [
+              [
+                f.t,
+                Math.round(
+                  (f.box.x + f.box.width / 2 - CURVE_COUNT.side / 2) /
+                    CURVE_COUNT.step,
+                ),
+              ] as const,
+            ],
+      ),
+    );
     const pageTime = pageTimesOnControls(control, {
       ahead,
       controlStarts: starts,
+      notBefore,
     });
     const shown = tracked.filter(
       (f): f is typeof f & {box: NonNullable<typeof f.box>} =>
@@ -2706,7 +2774,12 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       }
       const at = pageTime.get(f.t);
       if (at != null) {
-        clocked.push([at, f.box.x + f.box.width / 2, dropsBefore]);
+        clocked.push([
+          at,
+          f.box.x + f.box.width / 2,
+          dropsBefore,
+          curveCounts.get(f.t) ?? null,
+        ]);
         dropsBefore = 0;
       }
     }
@@ -2735,10 +2808,29 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       );
   }
 
-  test('P14 · a second tap whose lift the page handles 100 ms after the thaw turns the thumb back from where the screen stands, and every frame shows a curve the page made (spec:AST-094 FR6)', async ({
-    page,
-    browserName,
-  }) => {
+  /**
+   * The late-lift proof. The scene stays frozen `frozenWaitMs` longer before
+   * the thaw. With `stampAtThaw`, the test stamps the lift with the time of
+   * the first frame drawn unfrozen. Otherwise it sends the lift `sendAfterMs`
+   * after that frame, as a slow runner does, and stamps it `stampEarlyMs`
+   * before it sends it, as a browser that holds the touch back does. It
+   * resolves with where the page handled the lift: mid-travel, or after the
+   * travel, where the turn back starts from rest.
+   */
+  async function lateLiftProof(
+    {page, browserName}: {page: Page; browserName: string},
+    {
+      frozenWaitMs = 0,
+      stampAtThaw = false,
+      sendAfterMs = 0,
+      stampEarlyMs = 0,
+    }: {
+      frozenWaitMs?: number;
+      stampAtThaw?: boolean;
+      sendAfterMs?: number;
+      stampEarlyMs?: number;
+    } = {},
+  ): Promise<{afterTravel: boolean; deliveredLate: boolean}> {
     test.skip(
       browserName !== 'chromium',
       'screencast frame evidence is Chromium-only in Playwright (WebKit: checked on the iOS simulator instead)',
@@ -2747,7 +2839,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     // when the browser started it, and its keyframes. It notes the second
     // lift too. The marks use the page's clocks from before the freeze and the
     // timer gate replaced them, so they read real time from `origin`.
-    await page.addInitScript(() => {
+    await page.addInitScript(count => {
       const animate = Element.prototype.animate;
       const startTime = Object.getOwnPropertyDescriptor(
         Animation.prototype,
@@ -2774,21 +2866,70 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         });
       }
       const now = performance.now.bind(performance);
+      // The page's real clock and its last frame's time, before the freeze
+      // patches them.
+      const timelineTime = Object.getOwnPropertyDescriptor(
+        AnimationTimeline.prototype,
+        'currentTime',
+      )?.get;
+      (
+        window as unknown as {__realClock?: {now(): number; frame(): number}}
+      ).__realClock = {
+        now,
+        frame: () => Number(timelineTime?.call(document.timeline)),
+      };
       const frame = requestAnimationFrame.bind(window);
+      const countBox = document.createElement('div');
+      countBox.style.cssText = `position:fixed;left:0;bottom:${count.bottom}px;width:${count.side}px;height:${count.side}px;margin:0;padding:0;border:0;background:rgb(${count.rgb.join(',')});will-change:transform;contain:strict;pointer-events:none;z-index:2147483647;`;
+      // An init script can run before the document has its root element.
+      const attach = () => {
+        (document.body ?? document.documentElement)?.appendChild(countBox);
+      };
+      if (document.documentElement == null) {
+        document.addEventListener('DOMContentLoaded', attach, {once: true});
+      } else {
+        attach();
+      }
+      let curvesMade = 0;
       const w = window as unknown as {__thumb?: ThumbRecord};
-      const record: ThumbRecord = {armed: false, lift: null, curves: []};
+      const record: ThumbRecord = {
+        armed: false,
+        lift: null,
+        curves: [],
+        ticks: [],
+        made: [],
+      };
       w.__thumb = record;
+      const tick = () => {
+        record.ticks.push(now());
+        if (record.ticks.length < 240) {
+          frame(tick);
+        }
+      };
       const onLift = () => {
         if (record.armed && record.lift == null) {
           record.lift = now();
+          frame(tick);
         }
       };
       addEventListener('pointerup', onLift, {capture: true, passive: true});
       addEventListener('touchend', onLift, {capture: true, passive: true});
       Element.prototype.animate = function (keyframes, options) {
         const animation = animate.call(this, keyframes, options);
+        if (!this.classList.contains('astryx-switch-thumb')) {
+          return animation;
+        }
+        curvesMade += 1;
+        if (curvesMade > count.max) {
+          throw new Error(
+            `the curve count box shows at most ${count.max} animations`,
+          );
+        }
+        // The same task makes the animation and moves the box, and no commit
+        // splits a task, so each frame shows both or neither.
+        countBox.style.transform = `translateX(${curvesMade * count.step}px)`;
+        record.made.push(now());
         if (
-          !this.classList.contains('astryx-switch-thumb') ||
           !Array.isArray(keyframes) ||
           !keyframes.some(k => 'translate' in k)
         ) {
@@ -2798,6 +2939,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         const duration = Number(effect.getTiming().duration);
         const curve: ThumbCurve = {
           made: now(),
+          count: curvesMade,
           start: null,
           end: null,
           frames: effect
@@ -2835,7 +2977,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         animation.addEventListener('finish', ended);
         return animation;
       };
-    });
+    }, CURVE_COUNT);
     await installPageFreeze(page);
     const {driver, input, thumb, center} = await openSwitch(page, undefined, {
       belowControls: true,
@@ -2852,8 +2994,8 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     const cast = await startScreencast(page);
     // The scene freezes at the first lift, where the travel starts. The second
     // finger goes down while the scene stands still. The hold then keeps the
-    // page busy, and the second lift waits, until 100 ms after the first frame
-    // the page draws unfrozen. Meanwhile the compositor moves the travel on.
+    // page busy, and the second lift waits, until 100 ms after the lift's own
+    // timeStamp. Meanwhile the compositor moves the travel on.
     // Only the lift's one event races the hold.
     // The scripted freeze lies between these two readings: its gap is not a
     // stall the neighbours read.
@@ -2864,19 +3006,45 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       {t: 40, fingers: []},
     ]);
     await expect(input).toBeChecked();
+    if (frozenWaitMs > 0) {
+      await page.waitForTimeout(frozenWaitMs);
+    }
     const second = await driver.press(center);
-    const hold = await holdInputUntil(page, {afterResumeMs: LATE_LIFT_MS});
+    const hold = await holdInputUntil(page, {afterEventMs: LATE_LIFT_MS});
     await page.evaluate(() => {
       const record = (window as unknown as {__thumb?: ThumbRecord}).__thumb;
       if (record != null) {
         record.armed = true;
       }
     });
-    const beforeThaw = Date.now();
+    type RealClock = {__realClock: {now(): number; frame(): number}};
+    const frameBeforeThaw = await page.evaluate(() =>
+      (window as unknown as RealClock).__realClock.frame(),
+    );
     await thawPage(page);
-    await hold.resumed();
+    const thawFrameMs = await hold.resumed();
     const afterResume = Date.now();
-    await second.lift();
+    const pageAfterResume = await page.evaluate(() =>
+      (window as unknown as RealClock).__realClock.now(),
+    );
+    if (stampAtThaw) {
+      // The thaw frame on the real clock: the page's clock runs the frozen
+      // span behind it.
+      const thawFrameAt = await page.evaluate(
+        pageMs =>
+          performance.timeOrigin +
+          pageMs +
+          (window as unknown as {__harnessFreeze: {offset: number}})
+            .__harnessFreeze.offset,
+        thawFrameMs,
+      );
+      await second.lift({stampMs: thawFrameAt});
+    } else {
+      if (sendAfterMs > 0) {
+        await page.waitForTimeout(sendAfterMs);
+      }
+      await second.lift({stampMs: Date.now() - stampEarlyMs});
+    }
     const held = await hold.landed();
     await expect(input).not.toBeChecked();
     await waitForSwitchRest(page, thumb);
@@ -2897,13 +3065,21 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     }));
     const realAt = (pageMs: number) => origin + pageMs + frozenMs;
     const resumeAt = realAt(held.resumeMs);
-    // The resume came after the thaw began and before the test heard of it.
-    // On another clock it would sit the frozen span off.
+    // The resume is the time of the thaw frame, the first frame after the
+    // thaw: later than the frame the page had drawn before the thaw, and no
+    // later than the page's clock once the test heard of it. Both are the
+    // page's real clock. On the frozen page clock the resume would sit the
+    // frozen span early. A frame's time is when it began, so it can come
+    // before the test's request to thaw: the runner's clock cannot bound it.
+    const resumeReal = held.resumeMs + frozenMs;
     expect(
-      resumeAt,
-      `the hold's resume, between the thaw at ${beforeThaw} and its answer at ${afterResume}`,
-    ).toBeGreaterThanOrEqual(beforeThaw - CLOCK_SKEW_MS);
-    expect(resumeAt).toBeLessThanOrEqual(afterResume + CLOCK_SKEW_MS);
+      resumeReal,
+      `the hold's resume, after the frame at ${frameBeforeThaw.toFixed(1)} ms that the page drew before the thaw`,
+    ).toBeGreaterThan(frameBeforeThaw);
+    expect(
+      resumeReal,
+      `the hold's resume, no later than the page's clock at ${pageAfterResume.toFixed(1)} ms after it`,
+    ).toBeLessThanOrEqual(pageAfterResume);
     // The marker's centre in whole marker frames, as the control clock reads it.
     const shown = (await trackMarker(page, castFrames)).flatMap(frame =>
       frame.box == null ||
@@ -2912,44 +3088,9 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         ? []
         : [{t: frame.t, x: frame.box.x + frame.box.width / 2}],
     );
-    // The lift reaches the switch mid-travel: after the thumb has moved 1 px,
-    // and before it ends. Else the catch proves nothing about a moving thumb.
     const rest = shown[0].x;
-    const movedAt = shown.find(frame => frame.x - rest > 1)?.t;
-    const endedAt = shown.find(frame => frame.x - rest >= TRAVEL_PX - 1)?.t;
     const liftAt = realAt(held.releasedMs);
-    if (movedAt == null || liftAt <= movedAt) {
-      throw new LiftPlacementError(
-        'the held lift reached the switch before its thumb moved 1 px',
-        {liftAt, movedAt: movedAt ?? null},
-      );
-    }
-    if (endedAt != null && liftAt >= endedAt) {
-      throw new LiftPlacementError(
-        'the held lift reached the switch after its travel ended',
-        {liftAt, endedAt},
-      );
-    }
-    // The frames after the thaw, on the real clock: the controls stood still
-    // with the scene, so their origins move by the frozen span.
-    const samples = await thumbOnControlClock(
-      page,
-      castFrames.filter(frame => frame.t >= resumeAt - FRAME_60_MS),
-      [controls[0] + frozenMs, controls[1] + frozenMs],
-    );
-    // The frames from the travel's start to its return's end, or the run
-    // fails as starved.
-    requireFrames(
-      samples.map(([t, x]) => ({t, x})),
-      {
-        min: 10,
-        during: 'the travel and its catch',
-        where: frame => frame.t >= movedAt - FRAME_60_MS,
-      },
-    );
-    // A retarget starts at the frame that commits it, from the value on
-    // screen there (spec:AST-094 FR6). The proof reads the curves the page
-    // made and checks every presented frame against them.
+    const liftPage = liftAt - origin;
     const thumbRecord = await page.evaluate(
       () => (window as unknown as {__thumb?: ThumbRecord}).__thumb,
     );
@@ -2963,6 +3104,86 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     if (travelCurve?.start == null) {
       throw new Error('the travel has no started curve');
     }
+    const travelStart = travelCurve.start;
+    const travelShift =
+      Math.abs(
+        travelCurve.frames[travelCurve.frames.length - 1][1] - TRAVEL_PX,
+      ) < 0.5
+        ? -TRAVEL_PX
+        : 0;
+    // The lift reaches the switch mid-travel: after the thumb has moved 1 px,
+    // and before it ends. Else the catch proves nothing about a moving thumb.
+    // The travel's curve places the lift, not the frames: a stall can keep
+    // every frame of that span off the screen while the travel runs on.
+    const movedPx =
+      keyframeAt(
+        travelCurve.frames.map(([ms, x]) => [ms, x + travelShift]),
+        liftPage - travelCurve.start,
+      ) + TRAVEL_PX;
+    if (movedPx <= 1) {
+      throw new LiftPlacementError(
+        'the held lift reached the switch before its thumb moved 1 px',
+        {liftAt, movedPx},
+      );
+    }
+    // A lift can come after the travel ends: the runner sent it late, or the
+    // browser held it back past its handling time (Chromium delivers no touch
+    // while its GPU process stalls). Then the page turns the thumb back from
+    // rest, and the checks below judge every frame of that turn instead of a
+    // mid-travel catch.
+    const deliveredLate = held.arrivedMs > held.intendedMs;
+    const afterTravel = movedPx >= TRAVEL_PX - 1;
+    // A lift stamped at the thaw frame that the page handles at its time
+    // lands LATE_LIFT_MS into the travel, where TRAVEL is mid-way. The page's
+    // own marks show both: the lift came before its time, and the page let it
+    // through within a frame of that time.
+    const handledMidTravel =
+      stampAtThaw &&
+      !deliveredLate &&
+      held.releasedMs - held.intendedMs <= FRAME_60_MS;
+    if (handledMidTravel) {
+      test.info().annotations.push({
+        type: 'mid-travel catch required',
+        description: `the page handled the lift ${(held.releasedMs - held.resumeMs).toFixed(1)} ms after the thaw frame, ${movedPx.toFixed(1)} px into the travel`,
+      });
+      expect(
+        afterTravel,
+        `a lift the page handles ${LATE_LIFT_MS} ms after the thaw frame catches the travel`,
+      ).toBe(false);
+    }
+    if (afterTravel || deliveredLate) {
+      test.info().annotations.push({
+        type: afterTravel
+          ? 'lift handled after the travel'
+          : 'lift delivered late',
+        description: `the lift was stamped ${(held.eventMs - held.resumeMs).toFixed(1)} ms after the first frame drawn unfrozen, reached the page ${(held.arrivedMs - held.eventMs).toFixed(1)} ms after its stamp${deliveredLate ? ', past its handling time' : ''}, and the page handled it ${afterTravel ? 'after the travel ended: this run judges a turn back from rest' : `${movedPx.toFixed(1)} px into the travel`}`,
+      });
+    }
+    // The frames after the thaw, on the real clock: the controls stood still
+    // with the scene, so their origins move by the frozen span. A frame
+    // presented before the thaw frame shows the scene before the thaw, even
+    // when a stall presents it late, so it is left out. No frame left was
+    // drawn before the thaw frame, so a burst that opens the cast after a
+    // capture gap is dated after it.
+    const samples = await thumbOnControlClock(
+      page,
+      castFrames.filter(frame => frame.t >= resumeAt),
+      [controls[0] + frozenMs, controls[1] + frozenMs],
+      resumeAt,
+    );
+    // The frames from the travel's start to its return's end, or the run
+    // fails as starved.
+    requireFrames(
+      samples.map(([t, x]) => ({t, x})),
+      {
+        min: 10,
+        during: 'the travel and its catch',
+        where: frame => frame.t >= origin + travelStart - FRAME_60_MS,
+      },
+    );
+    // A retarget starts at the frame that commits it, from the value on
+    // screen there (spec:AST-094 FR6). The proof reads the curves the page
+    // made and checks every presented frame against them.
     const after = thumbRecord.curves.filter(curve => curve.made >= liftMark);
     // The page's marks come after the held lift on the real clock. A mark on
     // the frozen page clock reads the frozen span earlier.
@@ -2970,12 +3191,13 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       origin + (after[0]?.made ?? Number.POSITIVE_INFINITY),
       'the first curve after the lift comes after the held lift on the real clock',
     ).toBeGreaterThan(liftAt - CLOCK_SKEW_MS);
-    const liftPage = liftAt - origin;
     // A curve read from the rest of the side the switch was on, x px from the
     // on side's rest at `at`, page ms. Before its start it shows its first
     // keyframe.
     interface ShownCurve {
+      made: number;
       start: number;
+      count: number;
       end: number | null;
       x(at: number): number;
     }
@@ -2986,17 +3208,13 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     ): ShownCurve => {
       const frames = curve.frames.map(([ms, x]) => [ms, x + shift]);
       return {
+        made: curve.made,
         start: startsAt,
+        count: curve.count,
         end: curve.end,
         x: at => keyframeAt(frames, at - startsAt),
       };
     };
-    const travelShift =
-      Math.abs(
-        travelCurve.frames[travelCurve.frames.length - 1][1] - TRAVEL_PX,
-      ) < 0.5
-        ? -TRAVEL_PX
-        : 0;
     const travelFit = fitSpring(
       travelCurve.frames
         .filter(([ms]) => ms < 2000)
@@ -3006,12 +3224,23 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       travelCurve.start,
     );
     expect(travelFit.residual, 'the travel plays TRAVEL').toBeLessThan(0.5);
-    // The curves the browser started after the lift, in the order they were
-    // made. A curve read from the other side's rest takes the reading that
-    // meets the curve before it.
-    const sequence: ShownCurve[] = [
-      asShown(travelCurve, travelCurve.start, travelShift),
-    ];
+    // The travel, and each rebuild of it before the lift: a late commit
+    // restarts the travel's spring at its frame on a new curve. Then the
+    // curves the browser started after the lift, in the order they were made.
+    // A curve read from the other side's rest takes the reading that meets
+    // the curve before it.
+    const sequence: ShownCurve[] = thumbRecord.curves
+      .filter(curve => curve.made < liftMark && curve.start != null)
+      .map(curve =>
+        asShown(
+          curve,
+          curve.start as number,
+          Math.abs(curve.frames[curve.frames.length - 1][1] - TRAVEL_PX) < 0.5
+            ? -TRAVEL_PX
+            : 0,
+        ),
+      );
+    const travelCount = sequence.length;
     const turns: {curve: ThumbCurve; shift: number}[] = [];
     for (const curve of after) {
       if (curve.start == null) {
@@ -3038,12 +3267,34 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     // Each presented frame shows the newest curve the compositor has, at the
     // frame's own time. That is the travel, a curve started after the lift,
     // or the off side's rest after the last one ends. The curves replace one
-    // another only in order.
+    // another only in order. A frame shows a curve once the commit that
+    // carries it lands: the frame's curve count reaches the curve's count.
+    // That frame can begin before the curve's start, and then shows the
+    // curve at its first keyframe.
+    //
+    // A frame can also hold the thumb still. From the commit that changes an
+    // element's compositor animations until that commit activates, Chromium
+    // shows the element at its last presented value, while the other layers
+    // move on. A page that adds an animation to a moving box, with a heavy
+    // raster in the same commit, shows the box still for the whole raster,
+    // whether or not it cancels the old animation; with no change to the
+    // box's animations it moves on. So a frame whose count is c, presented
+    // after the page made animation c+1, can show the curve it last showed
+    // at a value that curve showed between that frame and animation c+1.
+    // The first frame that carries the new count shows a curve that starts
+    // from the held value.
     const lastEnd = sequence[sequence.length - 1].end;
     const showsAt: number[] = [];
     let index = 0;
-    for (const [t, x] of samples) {
+    let movingAt = -Infinity;
+    let stillThumb: {value: number; count: number; index: number} | null = null;
+    for (const [t, x, , curveCount] of samples) {
       const at = t - origin;
+      if (curveCount == null) {
+        throw new Error(
+          `the frame at ${at.toFixed(1)} ms shows no curve count box`,
+        );
+      }
       const onX = x - rest - TRAVEL_PX;
       const valueOf = (i: number) =>
         i < sequence.length ? sequence[i].x(at) : -TRAVEL_PX;
@@ -3053,21 +3304,90 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
           (i === 0 ||
             (i === sequence.length
               ? lastEnd != null && at >= lastEnd - FRAME_60_MS
-              : sequence[i].start <= at + 1)),
+              : sequence[i].count <= curveCount)),
       );
       const match = candidates.find(i => Math.abs(valueOf(i) - onX) <= 1);
+      const nextMade = thumbRecord.made[curveCount];
+      if (
+        match == null &&
+        nextMade != null &&
+        nextMade <= at &&
+        index < sequence.length &&
+        (stillThumb == null || stillThumb.count === curveCount)
+      ) {
+        // The commit can come after frames that still move, so the held
+        // value lies between the last moving frame and animation c+1, in
+        // either order.
+        const shown = sequence[index];
+        const from = Math.max(Math.min(movingAt, nextMade), shown.start);
+        const to = Math.max(movingAt, nextMade);
+        let nearest = Math.abs(shown.x(to) - onX);
+        for (let ms = from; ms < to; ms += 0.5) {
+          nearest = Math.min(nearest, Math.abs(shown.x(ms) - onX));
+        }
+        // Chromium shows a held element at one value, so a thumb that moves
+        // during a hold fails.
+        if (stillThumb != null && Math.abs(onX - stillThumb.value) > 1) {
+          throw new UnprescribedFrameError(
+            `the frame at ${at.toFixed(1)} ms shows ${onX} px during a hold at ${stillThumb.value} px`,
+          );
+        }
+        if (nearest <= 1) {
+          if (stillThumb == null) {
+            stillThumb = {value: onX, count: curveCount, index};
+            test.info().annotations.push({
+              type: 'thumb held for a commit',
+              description: `from the frame at ${at.toFixed(1)} ms, the thumb holds at ${onX} px with count ${curveCount} while the page has made animation ${curveCount + 1}`,
+            });
+          }
+          showsAt.push(index);
+          continue;
+        }
+      }
       if (match == null) {
         throw new UnprescribedFrameError(
           `the frame at ${at.toFixed(1)} ms shows ${onX} px, which no curve the page made shows then: ${candidates.map(i => valueOf(i).toFixed(2)).join(', ')} px`,
         );
       }
+      if (stillThumb != null) {
+        // The commit that ends the hold carries a curve that starts from the
+        // held value. Else the thumb jumps when the hold ends.
+        const still = stillThumb;
+        const resumed = sequence.find(
+          (curve, i) =>
+            i > still.index &&
+            curve.count > still.count &&
+            curve.count <= curveCount,
+        );
+        if (resumed == null) {
+          throw new UnprescribedFrameError(
+            `the frame at ${at.toFixed(1)} ms ends a hold at ${still.value} px with no new curve`,
+          );
+        }
+        expect(
+          Math.abs(resumed.x(resumed.start) - still.value),
+          'the curve after a hold starts from the held value',
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(onX - still.value),
+          `the frame at ${at.toFixed(1)} ms, the first after a hold at ${still.value} px, shows the new curve starting from the held value`,
+        ).toBeLessThanOrEqual(1);
+        stillThumb = null;
+      }
       index = match;
+      movingAt = at;
       showsAt.push(match);
     }
+    // A hold still open when the cast ends never met its new curve, so the
+    // run cannot show that the turn continued from the held value.
+    expect(
+      stillThumb,
+      'a hold ends with its new curve before the cast ends (a cast that ends mid-hold is inconclusive)',
+    ).toBeNull();
     // Each turn back that the frames show starts within 1 px of the newest
     // curve the browser started before it. It plays TRACKING or TRAVEL, to
     // the off side.
-    for (let i = 1; i < sequence.length; i++) {
+    for (let i = travelCount; i < sequence.length; i++) {
       if (!showsAt.includes(i)) {
         continue;
       }
@@ -3078,7 +3398,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         ),
         'a turn back starts where the screen stood',
       ).toBeLessThanOrEqual(1);
-      const {curve, shift} = turns[i - 1];
+      const {curve, shift} = turns[i - travelCount];
       const frames = curve.frames
         .filter(([ms]) => ms < 2000)
         .map(([ms, x]) => [ms, x + shift]);
@@ -3101,8 +3421,98 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       type: 'turn back',
       description: `${turns.length} curve(s) started after the lift; the thumb reached ${farthest} px; the largest frame step ${Math.max(...frameSteps(samples)).toFixed(2)} px`,
     });
-    // It turned around mid-travel.
-    expect(farthest).toBeGreaterThan(1);
+    if (afterTravel) {
+      // It turned back from rest at the on end. The curve says so: a stall
+      // can keep the frames at the end off the screen.
+      expect(
+        Math.abs(sequence[travelCount].x(sequence[travelCount].start)),
+        'the turn back starts at the on end',
+      ).toBeLessThanOrEqual(1);
+    } else {
+      // It turned around mid-travel.
+      expect(farthest).toBeGreaterThan(1);
+    }
+    if (handledMidTravel) {
+      // The Switch turned back at the first frame after it handled the lift,
+      // which came mid-travel: the page made its first curve to the off side
+      // before its second frame callback after the lift. A retarget rebuilds
+      // its curve at the frame that commits it, so a stall can delay both
+      // that frame and the curve. A rebase of the travel to the other side's
+      // rest is not a turn.
+      const turn = turns.find(
+        ({curve, shift}) =>
+          Math.abs(
+            curve.frames[curve.frames.length - 1][1] + shift + TRAVEL_PX,
+          ) < 0.5,
+      );
+      if (turn == null) {
+        throw new Error(
+          'the page made no curve to the off side after the lift',
+        );
+      }
+      const ticksAfterLift = thumbRecord.ticks.filter(at => at >= liftPage);
+      if (ticksAfterLift.length < 2) {
+        throw new Error(
+          'the page ran under two frame callbacks after the lift',
+        );
+      }
+      expect(
+        turn.curve.made,
+        `the Switch turned back at the first frame after the lift (the curve made ${(turn.curve.made - liftPage).toFixed(1)} ms after the page handled the lift; its frame callbacks at ${ticksAfterLift
+          .slice(0, 2)
+          .map(at => (at - liftPage).toFixed(1))
+          .join(' and ')} ms)`,
+      ).toBeLessThan(ticksAfterLift[1]);
+      // The frames show the turn back the catch made. Where it starts on
+      // screen is the frame that commits it: a compositor stall can show
+      // the travel farther on first, and the turn then starts from there.
+      expect(
+        showsAt.some(index => index >= travelCount),
+        'a frame shows a curve made after the lift',
+      ).toBe(true);
+    }
+    return {afterTravel, deliveredLate};
+  }
+
+  test('P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands: mid-travel when the lift is stamped at the thaw frame and handled at its time, from rest when the browser holds it past the travel, and every frame shows a curve the page made (spec:AST-094 FR6)', async ({
+    page,
+    browserName,
+  }) => {
+    await lateLiftProof({page, browserName}, {stampAtThaw: true});
+  });
+
+  test('P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands, after a 1.5 s freeze that outlasts the travel: mid-travel when the lift is stamped at the thaw frame and handled at its time', async ({
+    page,
+    browserName,
+  }) => {
+    await lateLiftProof(
+      {page, browserName},
+      {frozenWaitMs: 1_500, stampAtThaw: true},
+    );
+  });
+
+  for (const sendAfterMs of [150, 250]) {
+    test(`P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands: from rest, when the runner sends the lift ${sendAfterMs} ms after the thaw`, async ({
+      page,
+      browserName,
+    }) => {
+      const placed = await lateLiftProof({page, browserName}, {sendAfterMs});
+      expect(placed.afterTravel).toBe(true);
+    });
+  }
+
+  test('P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands: from rest, when the browser delivers the lift 400 ms after its stamp', async ({
+    page,
+    browserName,
+  }) => {
+    const placed = await lateLiftProof(
+      {page, browserName},
+      {sendAfterMs: 250, stampEarlyMs: 400},
+    );
+    expect(placed).toEqual({afterTravel: true, deliveredLate: true});
+    expect(
+      test.info().annotations.map(annotation => annotation.type),
+    ).toContain('lift handled after the travel');
   });
 
   test('a tap whose first frame the page commits late (its main thread busy for 100 ms after the lift) starts the travel from rest on that frame, not partway into its curve', async ({

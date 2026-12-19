@@ -137,9 +137,14 @@ const styles = stylex.create({
     // Override browser default [popover] background (canvas color)
     backgroundColor: 'transparent',
   },
-  // Fixed positioning mode
+  // The coordinates are physical viewport coordinates. The browser's popover
+  // style sets every inset to 0. Then a right-to-left page ignores `left`. A
+  // vertical writing mode centers the box. Release all four physical insets.
+  // StyleX compiles `insetBlockStart` and `insetBlockEnd` to `top` and
+  // `bottom`, so logical longhands miss `right` in a vertical writing mode.
   fixed: {
     position: 'fixed',
+    inset: 'auto',
   },
   // Margins on the placement axis: the anchor clearance on the edge facing
   // the anchor, the viewport gutter on the far edge (spec:AST-059 FR1, FR6).
@@ -310,6 +315,23 @@ const styles = stylex.create({
       `calc(${layerViewportInset.gutterBlock})`,
       `calc(${layerViewportInset.gutterBlockFallback})`,
     ),
+  },
+  // Keep the position marker out of its row. An app rule can style every
+  // child of the row, such as `.row > * { display: inline-flex }`. The app
+  // then wins `display`. The marker stays fixed at its containing block's
+  // start, hidden and transparent to presses. So it takes no space, paints
+  // nothing and adds no overflow. A rule that also sets `position`, an inset,
+  // `visibility` or `pointer-events` wins that property.
+  marker: {
+    display: 'none',
+    position: 'fixed',
+    insetInlineStart: 0,
+    insetBlockStart: 0,
+    width: 0,
+    height: 0,
+    overflow: 'hidden',
+    visibility: 'hidden',
+    pointerEvents: 'none',
   },
 });
 
@@ -1221,7 +1243,9 @@ function ContextLayerSlot({
   // Keep the marker mounted after resolving the layer. Apart from giving
   // us the real JSX parent on first show, this lets its ref report when a
   // persistent hook's render call moves to a different host.
-  const sentinel = <template ref={sentinelRef} />;
+  const sentinel = (
+    <template ref={sentinelRef} {...stylex.props(styles.marker)} />
+  );
   // The stand-in and the layer share this render, so the commit that mounts
   // the layer also removes the stand-in, and the reverse. Each child keeps
   // its own position, so the marker never remounts.

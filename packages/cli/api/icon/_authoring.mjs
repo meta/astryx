@@ -72,7 +72,8 @@ import {astryxIconDefinitions} from '../../foundation/discovery/icon-definition-
 import {suggestedIcons} from '../../foundation/discovery/icon-set-checks.mjs';
 import {
   resolveProjectTypeScript,
-  TYPESCRIPT_FIX,
+  typescriptFix,
+  typescriptInstallStep,
 } from '../../foundation/discovery/project-typescript.mjs';
 import {
   KEBAB_NAME_RE,
@@ -566,8 +567,8 @@ export async function addIconSet(name, options) {
         ? []
         : [
             typescript
-              ? `\`integration check --strict\` type-checks the set's doc files with this package's TypeScript, ${typescript.version}, which has no compiler API. ${TYPESCRIPT_FIX}`
-              : "`integration check --strict` type-checks the set's doc files with TypeScript, which this package does not have: run `npm install -D typescript@6` (TypeScript 5.0 through 6).",
+              ? `\`integration check --strict\` type-checks the set's doc files with this package's TypeScript, ${typescript.version}, which has no compiler API. ${typescriptFix(packageDir)}`
+              : `\`integration check --strict\` type-checks the set's doc files with TypeScript, which this package does not have: ${typescriptInstallStep(packageDir)}.`,
           ]),
       // What the package needs that the CLI leaves to its author
       // (architecture:cli-surface INV16), each as the exact change to make.

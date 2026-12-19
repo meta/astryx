@@ -46,6 +46,7 @@ import React, {
   type ReactNode,
 } from 'react';
 import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
+import {useDraftState} from '../hooks/useDraftState';
 import {labelledByText, readAccessibleName} from '../utils/accessibleName';
 import * as stylex from '@stylexjs/stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
@@ -121,7 +122,8 @@ import {
   durationVars,
   easeVars,
 } from '../theme/tokens.stylex';
-import {isRenderable, mergeProps} from '../utils';
+import {isRenderable} from '../utils/isRenderable';
+import {mergeProps} from '../utils/mergeProps';
 import {menuDirectionMirror} from './menuDirectionMirror.stylex';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
@@ -483,9 +485,12 @@ interface DropdownMenuBaseProps extends BaseProps {
 
 interface DropdownMenuDataProps extends DropdownMenuBaseProps {
   /**
-   * Surface used to present the actions. Pass a value selected by product
-   * policy (for example, a compact-touch media query) when the presentation
-   * should adapt. Bottom-sheet presentation is intended for short action sets.
+   * Surface used to present the actions. `'adaptive'` applies one fixed rule:
+   * a BottomSheet on a compact touch screen, which has a coarse primary
+   * pointer and a viewport narrower than the theme `md` breakpoint (768px by
+   * default) or shorter than 500px, and the anchored popover elsewhere. For
+   * another device policy, pass `'popover'` or `'bottom-sheet'` yourself.
+   * Bottom-sheet presentation is intended for short action sets.
    * Omitted, the menu is the anchored popover. On every device, a finger or
    * a pen opens it as it presses the trigger, as UIMenu's pull-down button
    * does. The finger that opened it picks once it has moved. `'popover'`
@@ -644,25 +649,21 @@ function DropdownMenuBottomSheet({
   const viewHeadingRef = useRef<HTMLHeadingElement>(null);
   const previousSubmenuDepthRef = useRef(0);
   const [internalIsOpen, setInternalIsOpen] = useState(false);
+  const isControlled = controlledIsOpen !== undefined;
+  const isOpen = isControlled ? controlledIsOpen : internalIsOpen;
   // The open sub-menus, outermost first, as keys into the current `items`:
   // the row's `id`, else its position. The rows render from the current
   // `items`, so a re-render shows a sub-menu's new labels and checks.
-  const [submenuPath, setSubmenuPath] = useState<SubmenuKey[]>([]);
   // A level whose label is not a string is named by the label's text, read
-  // from its row when the level opened.
-  const [submenuTitles, setSubmenuTitles] = useState<(string | undefined)[]>(
-    [],
-  );
-  const isControlled = controlledIsOpen !== undefined;
-  const isOpen = isControlled ? controlledIsOpen : internalIsOpen;
-  const [previousIsOpen, setPreviousIsOpen] = useState(isOpen);
-  if (previousIsOpen !== isOpen) {
-    setPreviousIsOpen(isOpen);
-    if (!isOpen && submenuPath.length > 0) {
-      setSubmenuPath([]);
-      setSubmenuTitles([]);
-    }
-  }
+  // from its row when the level opened. Both start again at each open.
+  const [submenuPath, setSubmenuPath, resetSubmenuPath] = useDraftState<
+    boolean,
+    SubmenuKey[]
+  >(isOpen, emptyPath);
+  const [submenuTitles, setSubmenuTitles, resetSubmenuTitles] = useDraftState<
+    boolean,
+    (string | undefined)[]
+  >(isOpen, emptyTitles);
   // The closed sheet renders nothing, so load its rows at rest: the first
   // open shows the actions at once. The preload's result says whether they
   // loaded; after a failure the first open loads them.
@@ -705,8 +706,8 @@ function DropdownMenuBottomSheet({
   const setOpen = useCallback(
     (nextIsOpen: boolean) => {
       if (!nextIsOpen) {
-        setSubmenuPath([]);
-        setSubmenuTitles([]);
+        resetSubmenuPath();
+        resetSubmenuTitles();
         prepareFocusReturn();
       } else {
         resetFocusReturn();
@@ -716,7 +717,14 @@ function DropdownMenuBottomSheet({
         setInternalIsOpen(nextIsOpen);
       }
     },
-    [isControlled, onOpenChange, prepareFocusReturn, resetFocusReturn],
+    [
+      isControlled,
+      onOpenChange,
+      prepareFocusReturn,
+      resetFocusReturn,
+      resetSubmenuPath,
+      resetSubmenuTitles,
+    ],
   );
 
   const handleSelect = useCallback(
@@ -1116,6 +1124,19 @@ function DropdownMenuPopover({
   // has returned the surface it presents.
   const presentSurfaceRef = useRef<() => void>(() => {});
 
+  // Defer item focus until the layer has committed open, so focus restore
+  // captures the trigger instead of the first menu item.
+  const shouldFocusOnOpenRef = useRef(false);
+  const focusFrameRef = useRef<number | null>(null);
+  const focusCycleRef = useRef(0);
+  const cancelInitialFocus = useCallback(() => {
+    focusCycleRef.current += 1;
+    if (focusFrameRef.current != null) {
+      cancelAnimationFrame(focusFrameRef.current);
+      focusFrameRef.current = null;
+    }
+  }, []);
+
   // Focus lands somewhere stated when the menu closes. A press outside that
   // landed on a focusable control has already moved focus there; leave it.
   // Otherwise — a row acted, Escape, a press on nothing — focus returns to
@@ -1123,6 +1144,10 @@ function DropdownMenuPopover({
   // keyboard (the modality tracker decides; the suppressed style hides the
   // pointer case, which Safari would otherwise paint after a touch pick).
   const handleLayerHide = useCallback(() => {
+    shouldFocusOnOpenRef.current = false;
+    cancelInitialFocus();
+    openModalityRef.current = 'keyboard';
+    focusLastOnOpenRef.current = false;
     touchOpenRef.current = null;
     releaseEntranceRef.current?.();
     releaseEntranceRef.current = null;
@@ -1141,7 +1166,7 @@ function DropdownMenuPopover({
     if (!isControlled) {
       setInternalIsOpen(false);
     }
-  }, [hideOpenFlyouts, isControlled, onOpenChange]);
+  }, [cancelInitialFocus, hideOpenFlyouts, isControlled, onOpenChange]);
 
   // How returned focus moves. After pointer input the trigger takes focus
   // without a ring. The helper's style reaches only the design system's own
@@ -1156,10 +1181,6 @@ function DropdownMenuPopover({
     },
     [prepareFocusReturn],
   );
-
-  // Defer item focus until the layer has committed open, so focus restore
-  // captures the trigger instead of the first menu item.
-  const shouldFocusOnOpenRef = useRef(false);
 
   // How the next open was initiated. Keyboard (and programmatic) opens focus
   // the first enabled item per the APG menu-button pattern; pointer opens
@@ -1179,13 +1200,14 @@ function DropdownMenuPopover({
   // Clears what an open arms. A refused open, or a hide that cancels a
   // pending open, leaves nothing for a later open, such as ArrowUp's last row.
   const disarmOpen = useCallback(() => {
+    cancelInitialFocus();
     notifyClickOnShowRef.current = false;
     pendingControlledOpenRef.current = false;
     openModalityRef.current = 'keyboard';
     shouldFocusOnOpenRef.current = false;
     focusLastOnOpenRef.current = false;
     touchOpenRef.current = null;
-  }, []);
+  }, [cancelInitialFocus]);
 
   // Synchronizes the dialog's name from the custom trigger's DOM, an external
   // system React does not own: the rendered control's accessible name is only
@@ -1198,6 +1220,7 @@ function DropdownMenuPopover({
   }, [renderTrigger, hasRegions, triggerName]);
 
   const handleLayerShow = useCallback(() => {
+    cancelInitialFocus();
     acceptedOpenRef.current = true;
     takePressRef.current();
     holdOpeningPressRef.current();
@@ -1218,7 +1241,14 @@ function DropdownMenuPopover({
     if (!isControlled) {
       setInternalIsOpen(true);
     }
-  }, [isControlled, onClick, onOpenChange, renderTrigger, resetFocusReturn]);
+  }, [
+    cancelInitialFocus,
+    isControlled,
+    onClick,
+    onOpenChange,
+    renderTrigger,
+    resetFocusReturn,
+  ]);
 
   // The menu's name: the dialog around it with a header or footer, and the
   // Back row of a drilled-in view ("Back to <this>"), both read it.
@@ -1372,15 +1402,24 @@ function DropdownMenuPopover({
     if (!popover.isOpen || !shouldFocusOnOpenRef.current) {
       return;
     }
-    shouldFocusOnOpenRef.current = false;
-    requestAnimationFrame(() => {
+    const cycle = focusCycleRef.current;
+    focusFrameRef.current = requestAnimationFrame(() => {
+      const list = listRef.current;
+      if (
+        cycle !== focusCycleRef.current ||
+        list == null ||
+        !list.isConnected
+      ) {
+        return;
+      }
+      focusFrameRef.current = null;
+      shouldFocusOnOpenRef.current = false;
       const focusEnd = focusLastOnOpenRef.current ? focusLast : focusFirst;
       focusLastOnOpenRef.current = false;
       const isPointerOpen = openModalityRef.current === 'pointer';
       // A pointer that lit a row before this frame keeps that row's
       // highlight: the row under the pointer stays the focused row.
-      const list = listRef.current;
-      const active = list?.ownerDocument.activeElement;
+      const active = list.ownerDocument.activeElement;
       const isRowLit =
         isPointerOpen &&
         active != null &&
@@ -1391,7 +1430,8 @@ function DropdownMenuPopover({
       }
       openModalityRef.current = 'keyboard';
     });
-  }, [popover.isOpen, focusFirst, focusLast, listRef]);
+    return cancelInitialFocus;
+  }, [popover.isOpen, focusFirst, focusLast, listRef, cancelInitialFocus]);
 
   // Under a finger, where the primary pointer is coarse, a tap or a drag during
   // the entrance reaches nothing, as in UIMenu. Keys and assistive technology
@@ -2107,6 +2147,11 @@ function DropdownMenuPopover({
     </>
   );
 }
+
+const EMPTY_PATH: SubmenuKey[] = [];
+const EMPTY_TITLES: (string | undefined)[] = [];
+const emptyPath = (): SubmenuKey[] => EMPTY_PATH;
+const emptyTitles = (): (string | undefined)[] => EMPTY_TITLES;
 
 export function DropdownMenu(props: DropdownMenuProps) {
   const {onOpenChange} = props;

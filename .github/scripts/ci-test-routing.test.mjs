@@ -32,6 +32,9 @@ import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 import {matrixFor} from './ci-matrix.mjs';
 import componentPackages from '../../scripts/component-packages.cjs';
+import runnerLabels from './lib/runner-labels.cjs';
+
+const {labelsOf} = runnerLabels;
 
 const {COMPONENT_PACKAGE_NAMES} = componentPackages;
 
@@ -58,6 +61,7 @@ const KNOWN_RUNNERS = new Set([
   'ubuntu-24.04-arm',
   'ubuntu-slim',
   'ubuntu-latest',
+  '4-core-ubuntu',
 ]);
 
 const WORKFLOWS = {
@@ -278,7 +282,7 @@ describe.each(Object.entries(WORKFLOWS))(
       // The core benchmark is not a Lab test (spec:AST-030 FR26).
       expect(isolated.if).toBe(
         share.if
-          ? `matrix.shard == 1 && ${share.if} && steps.scope.outputs.lab_only != 'true'`
+          ? `matrix.shard == 1 && ${share.if} && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'`
           : 'matrix.shard == 1',
       );
     });
@@ -383,11 +387,12 @@ describe.each(Object.entries(WORKFLOWS))(
 
     it('runs every lane on a known runner label', () => {
       for (const job of [...lanes, 'test']) {
-        const label = workflow.jobs[job]['runs-on'];
-        expect(
-          KNOWN_RUNNERS.has(label),
-          `${job} uses unknown runner label "${label}"`,
-        ).toBe(true);
+        for (const label of labelsOf(workflow.jobs[job])) {
+          expect(
+            KNOWN_RUNNERS.has(label),
+            `${job} uses unknown runner label "${label}"`,
+          ).toBe(true);
+        }
       }
     });
 

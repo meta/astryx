@@ -118,7 +118,7 @@ jobs:
             .github/actions/ci-admission
             .github/scripts/lib
             scripts/lib
-          path: .ci-admission
+          path: .ci-admission-primary
           persist-credentials: false
 
       - name: Check out the admission action (second try)
@@ -132,7 +132,8 @@ jobs:
             .github/actions/ci-admission
             .github/scripts/lib
             scripts/lib
-          path: .ci-admission
+          # A timed-out checkout can leave its index or cleanup in flight.
+          path: .ci-admission-retry
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
@@ -140,6 +141,12 @@ jobs:
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within five minutes; the two checkout steps above show why."
           exit 1
+
+      - name: Use the successful admission checkout
+        if: steps.checkout.outcome == 'success' || steps.checkout-again.outcome == 'success'
+        env:
+          CHECKOUT_PATH: ${{ steps.checkout.outcome == 'success' && '.ci-admission-primary' || '.ci-admission-retry' }}
+        run: ln -s "$CHECKOUT_PATH" .ci-admission
 
       # The unit run's Node legs, from the recorded times: as many as shorten
       # the slowest leg, at most fifteen (spec:AST-030 FR22, DEC-17), with the
@@ -424,6 +431,8 @@ jobs:
         continue-on-error: true
         run: node scripts/api-report/cli.mjs --surface api-surface
 
+      # Kept 90 days: breaking-changeset also reads the surface of the commit
+      # the latest release was cut from, and a 0.x release can be weeks old.
       - name: Keep this commit's API surface for PR API changes
         if: hashFiles('api-surface/surface.json') != ''
         continue-on-error: true
@@ -431,7 +440,7 @@ jobs:
         with:
           name: api-surface-main-${{ needs.main-commit.outputs.sha }}
           path: api-surface/
-          retention-days: 14
+          retention-days: 90
 
       - name: Verify package exports
         run: node scripts/verify-exports.mjs

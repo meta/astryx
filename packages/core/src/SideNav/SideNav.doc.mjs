@@ -59,6 +59,7 @@ export const docs = {
       name: 'children',
       type: 'ReactNode',
       description: 'Navigation sections and items. Scrollable.',
+      required: true,
       slotElements: [
         {
           __element: 'SideNavItem',
