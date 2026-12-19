@@ -54,6 +54,10 @@ import {
 } from '../../Tooltip/internal/place';
 import {fitPanel} from './fit';
 import {hangFromAnchor} from './hang';
+import {
+  AstryxContext,
+  type AstryxContextValue,
+} from '../../theme/internal/state';
 import {useAstryx} from '../../theme/useAstryx';
 import {usePopoverStyles} from '../Popover.styles';
 import {
@@ -586,19 +590,41 @@ export function useOutsideDismiss(
   );
 }
 
-/** Presents `render()` in the layer under `key` while `visible`; removes it otherwise and on unmount. */
+/**
+ * `node` in the presenter's theme: `theme` is the AstryxContext read where the surface opens (a MediaTheme, a nested
+ * theme or another theme scope around the trigger). Core's layers keep the theme of the place they open from; the
+ * layer host's own context is the provider's, so a panel styled by the presenter would otherwise get contents styled
+ * in another theme. Every floating surface wraps what it presents with this: useLayerPresentation below, and Tooltip
+ * and the Tokenizer list, which present into the layer themselves.
+ */
+export function inPresenterTheme(
+  theme: AstryxContextValue | null,
+  node: React.ReactNode,
+): React.ReactNode {
+  return theme === null ? (
+    node
+  ) : (
+    <AstryxContext.Provider value={theme}>{node}</AstryxContext.Provider>
+  );
+}
+
+/**
+ * Presents `render()` in the layer under `key` while `visible`, in the presenter's theme (`inPresenterTheme`); removes
+ * it otherwise and on unmount.
+ */
 export function useLayerPresentation(
   layer: LayerContextValue | null,
   key: string,
   visible: boolean,
   render: () => React.ReactNode,
 ): void {
+  const theme = React.useContext(AstryxContext);
   React.useEffect(() => {
     if (!layer) {
       return;
     }
     if (visible) {
-      layer.present(key, render);
+      layer.present(key, () => inPresenterTheme(theme, render()));
     } else {
       layer.dismiss(key);
     }

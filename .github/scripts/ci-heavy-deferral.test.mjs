@@ -185,6 +185,30 @@ describe('every push runs the heavy suites (spec:AST-030 FR20)', () => {
     expect(heavyCi(github).result).toBe('skipped');
   });
 
+  it('decides a fork in one place: another repository, any case, or a deleted head repository', async () => {
+    const {isForkPull} = await import('./lib/heavy-turn.mjs');
+    const pull = full_name => ({
+      head: {repo: full_name == null ? null : {full_name}},
+    });
+    expect(isForkPull(pull('o/r'), 'o', 'r')).toBe(false);
+    expect(isForkPull(pull('O/R'), 'o', 'r')).toBe(false);
+    expect(isForkPull(pull('someone/r'), 'o', 'r')).toBe(true);
+    expect(isForkPull(pull(null), 'o', 'r')).toBe(true);
+    // The heavy-suite caps and heavyReviewPasses both call it.
+    expect(
+      fs.readFileSync(
+        path.resolve(import.meta.dirname, '../actions/heavy-caps/action.yml'),
+        'utf8',
+      ),
+    ).toContain('turn.isForkPull(pr');
+    expect(
+      fs.readFileSync(
+        path.resolve(import.meta.dirname, 'lib/heavy-turn.mjs'),
+        'utf8',
+      ),
+    ).toContain('!appCounts && isForkPull(pull, owner, repo)');
+  });
+
   it('reads a checked-in roster without its comments, and an unreadable one as empty', async () => {
     const {rosterText, baseRoster} = await import('./lib/heavy-turn.mjs');
     expect(rosterText('# Owners\n#\n@a @b # two\n\n@c\n')).toBe('@a @b @c');
