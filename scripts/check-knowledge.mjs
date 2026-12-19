@@ -2255,8 +2255,9 @@ export function composeKnowledgeSchemas(rawSchemas) {
 }
 
 // A claim-scoped reference names a record and one of its numbered claims:
-// `spec:AST-108/FR4`. A record id never ends in a claim id, so the suffix is
-// read only when it has the claim-id grammar.
+// `spec:AST-108/FR4`. The suffix is read only when it has the claim-id
+// grammar and the whole entry is not itself a record id, such as
+// `module:Chart/A11y`.
 const CLAIM_REFERENCE = /^(.+)\/([A-Z][A-Z0-9]*-?[0-9]+[a-z]?)$/;
 
 // The frontmatter fields whose entries may name a claim of another record.
@@ -2266,11 +2267,38 @@ const CLAIM_REFERENCE_FIELDS = [
   'families',
   'design_specs',
   'references',
+  'deciding_specs',
 ];
 
+/**
+ * Every claim a record defines. A component or module record defines its
+ * claims as rows of a table whose first column is `ID`, such as its
+ * behavioral contract; a verification map's `Contract` column only repeats
+ * them.
+ */
+function definedClaims(content) {
+  const claims = new Set(extractKnowledgeClaims(content).keys());
+  let inIdTable = false;
+  for (const line of content.split(/\r?\n/)) {
+    if (!line.startsWith('|')) {
+      inIdTable = false;
+      continue;
+    }
+    if (/^\|\s*ID\s*\|/.test(line)) {
+      inIdTable = true;
+      continue;
+    }
+    const row = /^\|\s*([A-Z][A-Z0-9]*-?[0-9]+[a-z]?)\s*\|/.exec(line);
+    if (inIdTable && row) claims.add(row[1]);
+  }
+  return claims;
+}
+
 /** The record id a reference names, and the claim id it names, if any. */
-function splitClaimReference(reference) {
-  const match = CLAIM_REFERENCE.exec(String(reference));
+function splitClaimReference(reference, ids) {
+  const match = ids.has(reference)
+    ? null
+    : CLAIM_REFERENCE.exec(String(reference));
   return match
     ? {recordId: match[1], claimId: match[2]}
     : {recordId: String(reference), claimId: null};
@@ -2290,7 +2318,7 @@ export function validateClaimReferences(root, records, ids, schema) {
       claimsById.set(
         recordId,
         target
-          ? extractKnowledgeClaims(
+          ? definedClaims(
               fs.readFileSync(path.join(root, target.filePath), 'utf8'),
             )
           : null,
@@ -2306,7 +2334,7 @@ export function validateClaimReferences(root, records, ids, schema) {
       const references = document.frontmatter.get(field);
       if (!Array.isArray(references)) continue;
       for (const reference of references) {
-        const {recordId, claimId} = splitClaimReference(reference);
+        const {recordId, claimId} = splitClaimReference(reference, ids);
         if (claimId == null) continue;
         const claims = claimsOf(recordId);
         if (claims == null) {
@@ -2370,6 +2398,8 @@ export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
   ];
   const ids = new Map();
   const records = [];
+  // Every record, platform records too, for the claim-reference check.
+  const claimSources = [];
   const delegations = [];
   const repositoryFiles = repositoryFileList(root);
 
@@ -2558,6 +2588,7 @@ export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
       }
     }
     if (!platform) records.push({filePath, absolutePath, document});
+    claimSources.push({filePath, document});
   }
 
   problems.push(
@@ -2600,7 +2631,7 @@ export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
       const references = document.frontmatter.get(field);
       if (!Array.isArray(references)) continue;
       for (const reference of references) {
-        const targetId = splitClaimReference(reference).recordId;
+        const targetId = splitClaimReference(reference, ids).recordId;
         const target = ids.get(targetId);
         if (!target) {
           problems.push(
@@ -2615,7 +2646,7 @@ export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
     }
   }
 
-  problems.push(...validateClaimReferences(root, records, ids, schema));
+  problems.push(...validateClaimReferences(root, claimSources, ids, schema));
 
   if (repositoryFiles) {
     const {loadKnowledgeIndex, findUnreachedRecords} =
