@@ -18,10 +18,10 @@ export const docs = {
     'check',
   ],
   description:
-    'An icon-only button that writes text to the clipboard and flips its icon from copy to check while the copied confirmation is active, or to a cross while a failed write is shown. Thin wrapper over IconButton and the clipboard hook, which owns the clipboard write, the transient copied and failed flags with their reset timers, and the polite copied and assertive failure announcements.',
+    'An icon-only button that writes text to the clipboard and flips its icon from copy to check while the copied confirmation is active, or to a cross while a failed write is shown. Thin wrapper over IconButton; the clipboard write, transient flags with their reset timers, and the polite copied and assertive failure announcements live in the internal clipboard copy hook shared with CodeBlock and Timestamp.',
   usage: {
     description:
-      'CopyToClipboard copies a fixed string to the clipboard when activated. Use it wherever people need the exact text — an install command, an invitation code, a share link — without selecting it manually. The copy behavior itself lives in the clipboard hook; this control is a thin shell over it.',
+      'CopyToClipboard copies a fixed string to the clipboard when activated. Use it wherever people need the exact text — an install command, an invitation code, a share link — without selecting it manually. The copy behavior itself lives in the internal clipboard copy hook shared with CodeBlock and Timestamp; this control is a thin shell over it.',
     bestPractices: [
       {
         guidance: true,
@@ -31,7 +31,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Render the copied confirmation through the icon flip and the built-in announcement; do not replace the tooltip text after a copy.',
+          'Render the copied confirmation through the icon flip and the built-in announcement; leave the tooltip text at rest after a copy.',
       },
       {
         guidance: true,
@@ -65,7 +65,14 @@ export const docs = {
       name: 'label',
       type: 'string',
       description:
-        'Accessible label and tooltip override for the default state. Defaults to the localized "Copy to clipboard".',
+        'Accessible label. Used as aria-label and names only the button; it is not shown as visible text.',
+      required: true,
+    },
+    {
+      name: 'tooltip',
+      type: 'string',
+      description:
+        'Tooltip text shown on hover and keyboard focus in the resting state. Defaults to the localized "Copy to clipboard".',
     },
     {
       name: 'onCopy',
@@ -77,7 +84,7 @@ export const docs = {
       name: 'variant',
       type: "'primary' | 'secondary' | 'ghost' | 'destructive'",
       description: 'Visual style variant of the underlying button.',
-      default: "'ghost'",
+      default: "'secondary'",
     },
     {
       name: 'size',
@@ -100,7 +107,7 @@ export const docsDense = {
     'Icon-only button that copies text to the clipboard. Icon flips copy to check while the copied confirmation is active, or to a cross while a failed write is shown.',
   usage: {
     description:
-      'Copies a fixed string on activation. Behavior lives in the clipboard hook; this control is a thin shell over it.',
+      'Copies a fixed string on activation. Behavior lives in the internal clipboard copy hook shared with CodeBlock and Timestamp; this control is a thin shell over it.',
     bestPractices: [
       {
         guidance: true,
@@ -121,8 +128,9 @@ export const docsDense = {
   },
   propDescriptions: {
     text: 'text written to the clipboard on activation.',
-    label:
-      'accessible label and tooltip override; defaults to the localized "Copy to clipboard".',
+    label: 'accessible label; names only the button.',
+    tooltip:
+      'tooltip text in the resting state; defaults to the localized "Copy to clipboard".',
     onCopy: 'called after the clipboard write succeeds.',
     variant: 'visual style variant of the underlying button.',
     size: 'size of the underlying button.',

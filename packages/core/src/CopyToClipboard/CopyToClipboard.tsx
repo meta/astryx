@@ -4,16 +4,9 @@
 
 /**
  * @file CopyToClipboard.tsx
- * @input Uses IconButton, Icon, useClipboardCopy, useTranslator
+ * @input Uses IconButton, Icon, useClipboardCopy, useComponentTranslator
  * @output Exports CopyToClipboard component and CopyToClipboardProps type
- * @position Thin wrapper over IconButton; delegates the clipboard write, the
- *   transient "copied" and failed flags and their reset timers to
- *   useClipboardCopy
- *
- * Per [API Conventions → Behaviors: Hooks Over Wrappers], the copy behavior is
- * the clipboard hook and this control is a thin shell over it: an icon-only
- * button whose icon flips from copy to check for the reset window, or to a
- * cross with an assertive failure announcement when the write fails.
+ * @position Thin wrapper over IconButton; delegates clipboard behavior to useClipboardCopy
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/CopyToClipboard/index.ts (exports if types change)
@@ -46,7 +39,7 @@ export interface CopyToClipboardProps extends BaseProps<HTMLButtonElement> {
   /** Ref forwarded to the root button element */
   ref?: React.Ref<HTMLButtonElement>;
 
-  /** The visual style variant of the underlying button. @default 'ghost' */
+  /** The visual style variant of the underlying button. @default 'secondary' */
   variant?: ButtonVariant;
 
   /** The size of the underlying button. @default 'md' */
@@ -61,17 +54,22 @@ export interface CopyToClipboardProps extends BaseProps<HTMLButtonElement> {
   text: string;
 
   /**
+   * Accessible label. Used as aria-label and names only the button; it is not
+   * shown as visible text.
+   */
+  label: string;
+
+  /**
+   * Tooltip text shown on hover and keyboard focus in the resting state.
+   * Defaults to the localized "Copy to clipboard".
+   */
+  tooltip?: string;
+
+  /**
    * Called after the clipboard write succeeds. A rejected write calls nothing
    * and shows the failed state instead.
    */
   onCopy?: () => void;
-
-  /**
-   * Accessible label and tooltip override for the default state. Defaults to
-   * the localized "Copy to clipboard". Provide a more specific name (for
-   * example, "Copy install command") when several copy controls share a page.
-   */
-  label?: string;
 }
 
 // =============================================================================
@@ -81,12 +79,12 @@ export interface CopyToClipboardProps extends BaseProps<HTMLButtonElement> {
 /**
  * An icon-only button that copies text to the clipboard. The icon flips from
  * copy to check while the copied confirmation is active, and to a cross while
- * a failed write is shown. The useClipboardCopy hook announces both the polite
- * confirmation and the assertive failure.
+ * a failed write is shown. Both the polite confirmation and the assertive
+ * failure are announced.
  *
  * @example
  * ```
- * <CopyToClipboard text="npm install @astryxdesign/core" />
+ * <CopyToClipboard text="npm install @astryxdesign/core" label="Copy install command" />
  *
  * <CopyToClipboard
  *   text="AASH-2026-11-17"
@@ -100,6 +98,7 @@ export function CopyToClipboard({
   text,
   onCopy,
   label,
+  tooltip: tooltipProp,
   variant,
   size,
   isDisabled,
@@ -116,23 +115,23 @@ export function CopyToClipboard({
     announceFailure: t('@astryx.copyToClipboard.copyFailed'),
   });
 
-  const defaultLabel = t('@astryx.copyToClipboard.copy');
+  const defaultTooltip = t('@astryx.copyToClipboard.copy');
   const failedLabel = t('@astryx.copyToClipboard.copyFailed');
-  // The tooltip stays on the copy label after a successful copy: the copy →
+  // The tooltip stays on the resting text after a successful copy: the copy →
   // check icon flip is the confirmation, not a tooltip change. A failed write
   // says so in the tooltip and the label.
-  const tooltip = copyFailed ? failedLabel : (label ?? defaultLabel);
+  const tooltip = copyFailed ? failedLabel : (tooltipProp ?? defaultTooltip);
   const accessibleLabel = copyFailed
     ? failedLabel
     : isCopied
       ? t('@astryx.copyToClipboard.copied')
-      : (label ?? defaultLabel);
+      : label;
 
   return (
     <IconButton
       {...props}
       ref={ref}
-      variant={variant ?? 'ghost'}
+      variant={variant}
       size={size}
       isDisabled={isDisabled}
       tooltip={tooltip}
@@ -148,7 +147,6 @@ export function CopyToClipboard({
       icon={
         <Icon
           icon={copyFailed ? 'close' : isCopied ? 'check' : 'copy'}
-          size="sm"
           color="inherit"
         />
       }

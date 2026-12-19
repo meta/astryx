@@ -14,7 +14,11 @@ const meta: Meta<typeof CopyToClipboard> = {
     },
     label: {
       control: 'text',
-      description: 'Accessible label and tooltip override',
+      description: 'Accessible label; names only the button',
+    },
+    tooltip: {
+      control: 'text',
+      description: 'Tooltip text in the resting state',
     },
     variant: {
       control: 'select',
@@ -39,6 +43,7 @@ type Story = StoryObj<typeof CopyToClipboard>;
 export const Default: Story = {
   args: {
     text: 'npm install @astryxdesign/core',
+    label: 'Copy to clipboard',
   },
 };
 
@@ -50,10 +55,11 @@ export const SpecificLabel: Story = {
   },
 };
 
-export const Secondary: Story = {
+export const Ghost: Story = {
   args: {
     text: 'https://astryx.design/docs',
-    variant: 'secondary',
+    label: 'Copy docs link',
+    variant: 'ghost',
   },
 };
 
@@ -68,6 +74,7 @@ export const Small: Story = {
 export const Disabled: Story = {
   args: {
     text: 'Hello World',
+    label: 'Copy greeting',
     isDisabled: true,
   },
 };

@@ -13,17 +13,35 @@ describe('CopyToClipboard', () => {
     });
   });
 
-  it('renders an icon-only button with the localized copy label', () => {
-    render(<CopyToClipboard text="Hello World" />);
+  it('renders an icon-only button named by the label prop', () => {
+    render(<CopyToClipboard text="Hello World" label="Copy greeting" />);
 
-    const button = screen.getByRole('button', {name: 'Copy to clipboard'});
+    const button = screen.getByRole('button', {name: 'Copy greeting'});
     expect(button).toBeInTheDocument();
   });
 
-  it('writes the text prop to the clipboard on click', async () => {
-    render(<CopyToClipboard text="npm install @astryxdesign/core" />);
+  it('keeps the label as the name and describes the button with the tooltip', () => {
+    render(
+      <CopyToClipboard
+        text="Hello World"
+        label="Copy greeting"
+        tooltip="Copy the greeting"
+      />,
+    );
 
-    fireEvent.click(screen.getByRole('button', {name: 'Copy to clipboard'}));
+    const button = screen.getByRole('button', {name: 'Copy greeting'});
+    expect(button).toHaveAccessibleDescription('Copy the greeting');
+  });
+
+  it('writes the text prop to the clipboard on click', async () => {
+    render(
+      <CopyToClipboard
+        text="npm install @astryxdesign/core"
+        label="Copy install command"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', {name: 'Copy install command'}));
 
     await vi.waitFor(() => {
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
@@ -33,9 +51,9 @@ describe('CopyToClipboard', () => {
   });
 
   it('swaps the accessible name to the copied confirmation after a successful copy', async () => {
-    render(<CopyToClipboard text="Hello World" />);
+    render(<CopyToClipboard text="Hello World" label="Copy greeting" />);
 
-    fireEvent.click(screen.getByRole('button', {name: 'Copy to clipboard'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Copy greeting'}));
 
     expect(
       await screen.findByRole('button', {name: 'Copied'}),
@@ -44,9 +62,15 @@ describe('CopyToClipboard', () => {
 
   it('calls onCopy after a successful copy and skips it on a rejection', async () => {
     const onCopy = vi.fn();
-    render(<CopyToClipboard text="Hello World" onCopy={onCopy} />);
+    render(
+      <CopyToClipboard
+        text="Hello World"
+        label="Copy greeting"
+        onCopy={onCopy}
+      />,
+    );
 
-    fireEvent.click(screen.getByRole('button', {name: 'Copy to clipboard'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Copy greeting'}));
     await screen.findByRole('button', {name: 'Copied'});
     expect(onCopy).toHaveBeenCalledTimes(1);
 
@@ -65,12 +89,18 @@ describe('CopyToClipboard', () => {
 
   it('names and announces a failed write', async () => {
     const onCopy = vi.fn();
-    render(<CopyToClipboard text="Hello World" onCopy={onCopy} />);
+    render(
+      <CopyToClipboard
+        text="Hello World"
+        label="Copy greeting"
+        onCopy={onCopy}
+      />,
+    );
     (
       navigator.clipboard.writeText as ReturnType<typeof vi.fn>
     ).mockRejectedValueOnce(new Error('denied'));
 
-    fireEvent.click(screen.getByRole('button', {name: 'Copy to clipboard'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Copy greeting'}));
 
     expect(
       await screen.findByRole('button', {
@@ -80,21 +110,14 @@ describe('CopyToClipboard', () => {
     expect(onCopy).not.toHaveBeenCalled();
   });
 
-  it('uses the label prop as the accessible name when provided', () => {
+  it('passes isDisabled to the underlying button', () => {
     render(
-      <CopyToClipboard text="AASH-2026-11-17" label="Copy invitation code" />,
+      <CopyToClipboard text="Hello World" label="Copy greeting" isDisabled />,
     );
 
-    expect(
-      screen.getByRole('button', {name: 'Copy invitation code'}),
-    ).toBeInTheDocument();
-  });
-
-  it('passes isDisabled to the underlying button', () => {
-    render(<CopyToClipboard text="Hello World" isDisabled />);
-
-    expect(
-      screen.getByRole('button', {name: 'Copy to clipboard'}),
-    ).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', {name: 'Copy greeting'})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 });
