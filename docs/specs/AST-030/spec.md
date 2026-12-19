@@ -422,8 +422,8 @@ they are separately named.
   reads approvals. While a pull request needs code review, the code half of
   `review-required` stays pending until a review decides the head. An approval that counts passes it. An engineering
   owner's request for changes at that exact head fails it, and so does the
-  review app's for an author with write access where its verdict counts (not
-  in React Native lab, and not above GitHub's 3,000-file list), until an
+  review app's for an author with write access where its verdict counts (not in React Native lab, and not for a pull
+  request whose files cannot be read in full), until an
   approval that counts
   outranks it (DEC-35). A dismissal leaves it pending, and a push to a new head
   waits again.
@@ -1794,7 +1794,8 @@ review decides the head. An approval passes it, and a request for changes fails
 it: a rejected head shows as
 rejected, not as a head still waiting for a reviewer. Only a review that can
 clear the gate can fail it: an engineering owner's, or the review app's for an
-author with write access where its verdict counts (FR15). An engineering owner's approval of the same
+author with write access where its verdict counts: not in React Native lab,
+and not for a pull request whose files cannot be read in full (FR15). An engineering owner's approval of the same
 head still outranks the review app's request for changes. A dismissal
 withdraws a verdict and leaves the gate pending. A push to a new head waits
 again, because a review counts only at the head it names.
