@@ -135,6 +135,49 @@ describe('useTableHeatmapColumns', () => {
     );
   });
 
+  it('paints both finite endpoints and the midpoint when the data span overflows', () => {
+    render(
+      <HeatmapTable
+        data={[
+          {id: 1, region: 'Low', sales: -Number.MAX_VALUE},
+          {id: 2, region: 'Middle', sales: 0},
+          {id: 3, region: 'High', sales: Number.MAX_VALUE},
+        ]}
+        heat={SALES}
+      />,
+    );
+    expect(styleOf(cellOf('High', 'sales'))).toContain('var(--color-data-blue-5)');
+    expect(styleOf(cellOf('Middle', 'sales'))).toContain(
+      'var(--color-data-blue-3)',
+    );
+    expect(styleOf(cellOf('Low', 'sales'))).toContain('var(--color-data-blue-1)');
+  });
+
+  it('scales inside and clamps outside a fixed domain whose span overflows', () => {
+    const high = Number.MAX_VALUE * 0.75;
+    render(
+      <HeatmapTable
+        data={[
+          {id: 1, region: 'Below', sales: -Number.MAX_VALUE},
+          {id: 2, region: 'Lower', sales: -high / 2},
+          {id: 3, region: 'Upper', sales: high / 2},
+          {id: 4, region: 'Above', sales: Number.MAX_VALUE},
+        ]}
+        heat={{sales: {domain: [-high, high]}}}
+      />,
+    );
+    for (const [region, band] of [
+      ['Below', 1],
+      ['Lower', 2],
+      ['Upper', 4],
+      ['Above', 5],
+    ] as const) {
+      expect(styleOf(cellOf(region, 'sales'))).toContain(
+        `var(--color-data-blue-${band})`,
+      );
+    }
+  });
+
   it('reads the value a getter returns and uses the ramp the column names', () => {
     render(
       <HeatmapTable

@@ -115,6 +115,7 @@ const styles = stylex.create({
 interface ColumnScale<T> {
   readonly read: (row: T) => unknown;
   readonly low: number;
+  readonly high: number;
   readonly span: number;
   readonly fills: ReadonlyArray<stylex.StyleXStyles>;
 }
@@ -135,10 +136,17 @@ function isIncreasingPair(
 }
 
 function bandOf<T>(scale: ColumnScale<T>, value: number): TableHeatmapBand {
-  if (scale.span <= 0) {
+  const {low, high, span} = scale;
+  if (span <= 0 || value <= low) {
     return 1;
   }
-  const place = Math.min(1, Math.max(0, (value - scale.low) / scale.span));
+  if (value >= high) {
+    return BAND_COUNT;
+  }
+  // Halve before subtracting only when the finite endpoints overflow the span.
+  const place = Number.isFinite(span)
+    ? (value - low) / span
+    : (value / 2 - low / 2) / (high / 2 - low / 2);
   return Math.min(
     BAND_COUNT,
     Math.floor(place * BAND_COUNT) + 1,
@@ -176,6 +184,7 @@ function buildScale<T>(
   return {
     read,
     low,
+    high,
     span: high > low ? high - low : 0,
     fills,
   };
