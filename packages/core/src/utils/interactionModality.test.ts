@@ -42,6 +42,23 @@ describe('interactionModality', () => {
     },
   );
 
+  it('tells whether the last key was Tab, with or without Shift', async () => {
+    const targetDocument = document.implementation.createHTMLDocument();
+    vi.stubGlobal('document', targetDocument);
+    const tracker = await loadTracker();
+    tracker.__startInteractionModalityTrackingForTest();
+    expect(tracker.isTabNavigation(targetDocument)).toBe(false);
+    targetDocument.dispatchEvent(
+      new KeyboardEvent('keydown', {key: 'Tab', shiftKey: true}),
+    );
+    expect(tracker.isTabNavigation(targetDocument)).toBe(true);
+    targetDocument.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'}));
+    expect(tracker.isTabNavigation(targetDocument)).toBe(false);
+    targetDocument.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab'}));
+    targetDocument.dispatchEvent(new Event('pointerdown'));
+    expect(tracker.isTabNavigation(targetDocument)).toBe(false);
+  });
+
   it('does not touch the document when the module loads', async () => {
     vi.stubGlobal('document', isolatedDocument);
     const addEventListener = vi.spyOn(isolatedDocument, 'addEventListener');

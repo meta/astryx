@@ -55,6 +55,7 @@ export {useTableColumnSettingsState} from './plugins/columnSettings';
 export {useTableColumnResize} from './plugins/columnResize';
 export {useTableStickyColumns} from './plugins/stickyColumns';
 export {useTableGroupedRows} from './plugins/groupedRows';
+export {tableAccessibilityGrid} from './plugins/accessibility';
 export {useTableRowIndex} from './plugins/rowIndex';
 export {useTableInfiniteScroll} from './plugins/infiniteScroll';
 export {useTableRowStatus} from './plugins/rowStatus';
@@ -82,6 +83,9 @@ export type {
   ProportionalWidth,
   PixelWidth,
   TablePlugin,
+  TablePluginAccessibility,
+  TableAccessibilityModule,
+  TableAccessibilityMode,
   TableContextAction,
   TableContextActions,
   TableRenderProps,
