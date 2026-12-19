@@ -37,6 +37,7 @@ import {EntitySpans} from '../RichText/internal/spans';
 import {useRichTextStyles} from '../RichText/RichText.styles';
 import type {ExpandableTextCoreProps} from './ExpandableText.contract';
 import {useExpandableTextStyles} from './ExpandableText.styles';
+import {useRecordedTextLayout} from '../internal/textLines';
 
 export type ExpandableTextProps = ExpandableTextCoreProps & RNBaseProps;
 
@@ -176,6 +177,9 @@ export function ExpandableText({
       }
     : undefined;
 
+  // Under a host that keeps a floating control off pressable spans, the drawn lines are recorded too (internal/textLines).
+  const onTextLayout = useRecordedTextLayout(onShownLayout);
+
   const tone =
     (color ?? (type === 'supporting' ? 'secondary' : 'primary')) === 'secondary'
       ? rich.secondary
@@ -187,7 +191,7 @@ export function ExpandableText({
         style={[rich.type[type], tone]}
         {...(isSelectable ? {selectable: true} : null)}
         {...textRamp(type)}
-        {...(onShownLayout ? {onTextLayout: onShownLayout} : null)}
+        {...(onTextLayout ? {onTextLayout} : null)}
         {...(overflows
           ? {
               accessibilityState: {expanded},
