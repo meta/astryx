@@ -145,10 +145,11 @@ describe('ci.yml checkout steps', () => {
         const id = step.id;
         const ok =
           typeof id === 'string' &&
-          // A retry into the same folder starts from a cleared folder.
+          // A retry into the same subfolder starts from a cleared folder.
           (clear !== undefined) ===
-            ((again?.with?.path ?? '.') === (step.with?.path ?? '.')) &&
-          (!clear || clear.if === again.if) &&
+            ((again?.with?.path ?? '.') === (step.with?.path ?? '.') &&
+              (step.with?.path ?? '.') !== '.') &&
+          (!clear || clear.if === `steps.${id}.outcome == 'failure'`) &&
           step['continue-on-error'] === true &&
           again?.id === `${id}_again` &&
           again.uses === step.uses &&
@@ -238,68 +239,106 @@ describe('ci.yml checkout steps', () => {
     }
   });
 
-  it('never give a second try the folder the first try left behind', () => {
-    // A timed-out first try can leave a half-written repository; a second
-    // try in the same folder then fails on its index or its HEAD.
+  it('never give a second try the subfolder the first try left behind', () => {
+    // A timed-out first try can leave a half-written repository, or its git
+    // still running; a second try in the same folder then fails on its index
+    // or its HEAD. A workspace retry (path .) is left as it is.
     expect(twoTries.length).toBeGreaterThan(0);
     const wrong = twoTries
       .filter(({first, between, again}) => {
         const folder = first.with?.path ?? '.';
-        if ((again.with?.path ?? '.') !== folder) return between.length !== 0;
+        if ((again.with?.path ?? '.') !== folder || folder === '.')
+          return between.length !== 0;
         const [clear] = between;
         return !(
           between.length === 1 &&
           clear.name === CLEAR &&
-          clear.if === again.if &&
-          clear['continue-on-error'] === true &&
-          clear.env?.CHECKOUT_PATH === folder
+          clear.if === `steps.${first.id}.outcome == 'failure'` &&
+          clear.run === `bash -c "$CLEAR_FIRST_TRY" - ${folder} || true`
         );
       })
       .map(({where}) => where);
     expect(wrong).toEqual([]);
   });
 
-  it('clear only the first try’s folder, its hidden files included', () => {
+  it('keep every workflow file under 500,000 bytes, below the 512 KiB limit', () => {
+    // GitHub starts no job of a workflow file over 512 KiB.
+    const dir = path.join(root, '.github/workflows');
+    const large = fs
+      .readdirSync(dir)
+      .filter(file => /\.ya?ml$/.test(file))
+      .map(file => [file, fs.statSync(path.join(dir, file)).size])
+      .filter(([, size]) => size >= 500_000);
+    expect(large).toEqual([]);
+  });
+
+  /** The workflow's clear script, and the run line of each clear step. */
+  const clearScript = () => {
     const runs = new Set(
       twoTries.flatMap(({between}) =>
         between.filter(step => step.name === CLEAR).map(step => step.run),
       ),
     );
-    expect(runs.size).toBe(1);
-    const [run] = runs;
-    for (const folder of ['.test-scope', '.']) {
+    expect(runs.size).toBeGreaterThan(0);
+    expect(typeof ci.env.CLEAR_FIRST_TRY).toBe('string');
+    return {script: ci.env.CLEAR_FIRST_TRY, runs: [...runs]};
+  };
+
+  /** Runs one clear step's line as the step would, in `workspace`. */
+  const runClear = (run, workspace, script) =>
+    spawnSync('bash', ['-ec', run], {
+      cwd: workspace,
+      env: {
+        ...process.env,
+        GITHUB_WORKSPACE: workspace,
+        CLEAR_FIRST_TRY: script,
+      },
+      encoding: 'utf8',
+    });
+
+  it('clear only the first try’s folder, its hidden files included', () => {
+    const {script, runs} = clearScript();
+    for (const run of runs) {
+      const folder = run.split(' - ')[1].replace(/ \|\| true$/, '');
       const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'clear-try-'));
       try {
         const target = path.join(workspace, folder);
         fs.mkdirSync(path.join(target, '.git'), {recursive: true});
         fs.writeFileSync(path.join(target, '.git/index.lock'), '');
         fs.writeFileSync(path.join(target, 'file'), '');
-        if (folder !== '.') fs.mkdirSync(path.join(workspace, '.other'));
-        const result = spawnSync('bash', ['-ec', run], {
-          cwd: os.tmpdir(),
-          env: {
-            ...process.env,
-            GITHUB_WORKSPACE: workspace,
-            CHECKOUT_PATH: folder,
-          },
-          encoding: 'utf8',
-        });
+        fs.mkdirSync(path.join(workspace, '.other'));
+        const result = runClear(run, workspace, script);
         expect(result.status, result.stderr).toBe(0);
         expect(fs.readdirSync(target), folder).toEqual([]);
-        if (folder !== '.')
-          expect(fs.readdirSync(workspace), folder).toEqual(['.other', folder]);
+        expect(fs.readdirSync(workspace).sort(), folder).toEqual(
+          ['.other', folder].sort(),
+        );
       } finally {
         fs.rmSync(workspace, {recursive: true, force: true});
       }
     }
   });
 
+  it('clear nothing when a step names no folder', () => {
+    const {script} = clearScript();
+    const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'clear-none-'));
+    try {
+      fs.writeFileSync(path.join(workspace, 'file'), '');
+      const result = spawnSync('bash', ['-c', script, '-', ''], {
+        env: {...process.env, GITHUB_WORKSPACE: workspace},
+        encoding: 'utf8',
+      });
+      expect(result.status).not.toBe(0);
+      expect(fs.readdirSync(workspace)).toEqual(['file']);
+    } finally {
+      fs.rmSync(workspace, {recursive: true, force: true});
+    }
+  });
+
   it('stop a git the first try left running in its folder, and only there', async () => {
-    const [run] = new Set(
-      twoTries.flatMap(({between}) =>
-        between.filter(step => step.name === CLEAR).map(step => step.run),
-      ),
-    );
+    const {script, runs} = clearScript();
+    const run = runs.find(each => each.includes(' - .test-scope '));
+    expect(run).toBeDefined();
     // A copy of sleep named git stands in for a git the timed-out try left.
     const workspace = fs.realpathSync(
       fs.mkdtempSync(path.join(os.tmpdir(), 'clear-git-')),
@@ -322,15 +361,7 @@ describe('ci.yml checkout steps', () => {
       new Promise(resolve => child.once('exit', () => resolve(true)));
     try {
       await new Promise(resolve => setTimeout(resolve, 200));
-      const result = spawnSync('bash', ['-ec', run], {
-        cwd: workspace,
-        env: {
-          ...process.env,
-          GITHUB_WORKSPACE: workspace,
-          CHECKOUT_PATH: '.test-scope',
-        },
-        encoding: 'utf8',
-      });
+      const result = runClear(run, workspace, script);
       expect(result.status, result.stderr).toBe(0);
       expect(
         await Promise.race([
