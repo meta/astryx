@@ -44,7 +44,7 @@ system_specs: [spec:AST-009, spec:AST-085, spec:AST-086]
 | Behavior                | The preview shows a skeleton, the image, an upload overlay, or a placeholder; it is a named group whose open and remove actions are separate buttons.                                                                                                             |
 | End-user impact         | Screen-reader users hear the file and image in one group name and reach "Open …" and "Remove …" buttons; keyboard and touch users can always reach a hover-revealed remove button.                                                                                |
 | Builder impact          | A theme's exit duration and easing set the touch press release (FR4), and a theme styles a disabled thumbnail through `data-disabled` (FR6); no prop changes.                                                                                                     |
-| Compatibility/readiness | No API changes; the touch press release changes (FR4, `spec:AST-094` FR5). Two implementation gaps are listed under Current-state impact.                                                                                                                         |
+| Compatibility/readiness | No prop changes; the `thumbnail` target reflects a `disabled` state (FR6); the touch press release changes (FR4, `spec:AST-094` FR5). Two implementation gaps are listed under Current-state impact.                                                              |
 | Review checks           | Reject a hover-only remove button that leaves the tab order, a name on a roleless element, an image exposed without `alt`, or a busy spinner that announces itself.                                                                                               |
 | Governing rules         | `spec:AST-085/FR1`; `spec:AST-086/FR8`; WCAG 2.2 2.5.8; `architecture:public-component-api/INV5,INV6,INV8`; `architecture:internationalization/INV1a`; `component:Thumbnail/FR4` (the touch press release); `spec:AST-094/FR5` (the press release's exit tokens). |
 
@@ -62,8 +62,8 @@ action.
 - Released default preserved: `no` for the touch press release: it fades on
   the theme's exit duration and easing, as FR4 and `spec:AST-094` FR5. A
   mouse press keeps the card's desktop press styling.
-- Compatibility class: nonbreaking behavior change; no public prop, default
-  or DOM changes
+- Compatibility class: nonbreaking behavior change; no public prop or default
+  changes; the `thumbnail` target reflects `data-disabled` while disabled (FR6)
 - Controlled/uncontrolled behavior: not applicable; image-failure tracking is
   internal state
 - Migration decision: none
