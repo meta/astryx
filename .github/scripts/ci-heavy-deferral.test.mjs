@@ -339,8 +339,8 @@ describe('a push before any review', () => {
   it('runs every heavy job', () => {
     for (const id of HEAVY) {
       expect(starts(id, github), id).toBe(true);
-      // The heavy guard sits right after the gate, and ungated() sees past
-      // it. A capped job also skips while the caps hold the run.
+      // The heavy guard sits right after the gate. ungated() sees past it
+      // only for a capped job, which also skips while the caps hold the run.
       const condition = String(ci.jobs[id].if);
       expect(
         condition.includes(`&& (${HEAVY_RUNS} && (`) ||
