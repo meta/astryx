@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Android: a repeated `assertive` announcement changes its live region again.** On Android, an `assertive`
+  announcement of the same words as the last one now changes the window's live region again (it used to keep the old
+  words, so nothing changed), and the region empties 2 s after the last message. Each window's region has two slots
+  with an empty label when idle; an announcement writes its words into the slot the previous one emptied. Limits: the
+  same words sent twice within one frame are joined into one change, and a change that comes about a second after the
+  last one is still made, whatever speech is already queued. Polite announcements and iOS are unchanged. No app
+  change is needed.
 - **Drawn tabs (`render="drawn"`): keyboard focus no longer reaches an unselected tab.** The drawn tabs view keeps a
   visited tab mounted and laid out when another tab is selected, so the tab keeps its state, and draws it transparent,
   out of touch and out of the accessibility tree. On Android, keyboard focus (Tab, the arrow keys, a D-pad, switch
