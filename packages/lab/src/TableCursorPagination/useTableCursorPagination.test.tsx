@@ -429,7 +429,7 @@ describe('useTableCursorPagination', () => {
     await act(async () => {
       requests[2].reject(new DOMException('Aborted', 'AbortError'));
     });
-    expect(status()).toBe('page 1, loading');
+    expect(status()).toBe('page 2, loading');
     expect(
       screen.getByRole('button', {name: 'Go to previous page'}),
     ).toHaveAttribute('aria-disabled', 'true');
@@ -438,6 +438,38 @@ describe('useTableCursorPagination', () => {
     expect(status()).toBe('page 1');
     await clickNext();
     expect(requests[4].request.cursor).toBe('z2');
+  });
+
+  it('keeps the displayed page through a failed reset until page 1 succeeds', async () => {
+    const {loadPage, requests} = createLoader();
+    const {rerender} = render(<Fixture loadPage={loadPage} resetKey="name" />);
+    await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
+    await clickNext();
+    await settle(requests[1], page(['Cy', 'Di'], null));
+
+    rerender(<Fixture loadPage={loadPage} resetKey="age" />);
+    expect(requests[2].request.cursor).toBeNull();
+    await act(async () => {
+      requests[2].reject(new Error('Reset failed'));
+    });
+
+    expect(names()).toEqual(['Cy', 'Di']);
+    expect(status()).toBe('page 2, Reset failed');
+    expect(
+      screen.getByRole('button', {name: 'Go to previous page'}),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.getByRole('button', {name: 'Go to next page'}),
+    ).toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.click(screen.getByRole('button', {name: 'Retry'}));
+    expect(requests[3].request.cursor).toBeNull();
+    await settle(requests[3], page(['Zoe', 'Yan'], 'z2'));
+    expect(names()).toEqual(['Zoe', 'Yan']);
+    expect(status()).toBe('page 1');
+    expect(
+      screen.getByRole('button', {name: 'Go to next page'}),
+    ).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('loads page 1 once, at the new size, when a person picks a page size', async () => {

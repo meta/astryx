@@ -93,6 +93,7 @@ interface ShownPage<T> {
   page: number;
   rows: T[];
   hasNext: boolean;
+  isFromPreviousQuery: boolean;
 }
 
 /**
@@ -132,6 +133,7 @@ export function useTableCursorPagination<
     page: 1,
     rows: [],
     hasNext: false,
+    isFromPreviousQuery: false,
   });
   const [lastPage, setLastPage] = useState<number | null>(null);
   // The cursor at index i loads page i + 1.
@@ -157,7 +159,12 @@ export function useTableCursorPagination<
           result.nextCursor == null ? earlier : [...earlier, result.nextCursor];
         setLastPage(result.nextCursor == null ? page : null);
       }
-      setShown({page, rows: result.rows, hasNext: result.nextCursor != null});
+      setShown({
+        page,
+        rows: result.rows,
+        hasNext: result.nextCursor != null,
+        isFromPreviousQuery: false,
+      });
     },
     {isInitiallyLoading: true},
   );
@@ -181,7 +188,7 @@ export function useTableCursorPagination<
     // Only page 1 has a cursor until it loads. Previous and Next stay
     // disabled. A one-page result keeps no controls.
     setLastPage(last => (last === 1 ? 1 : null));
-    setShown(previous => ({...previous, page: 1, hasNext: false}));
+    setShown(previous => ({...previous, isFromPreviousQuery: true}));
     requestPage(1);
     return cancel;
   }, [requestPage, cancel, resetKey, pageSize]);
@@ -189,9 +196,11 @@ export function useTableCursorPagination<
   const plugin = useLoadingTablePlugin<T>({
     pagination,
     pageSize,
-    page: shown.page,
+    page: shown.isFromPreviousQuery ? 1 : shown.page,
     onPageChange: request,
-    ...(lastPage != null ? {totalPages: lastPage} : {hasMore: shown.hasNext}),
+    ...(lastPage != null
+      ? {totalPages: lastPage}
+      : {hasMore: !shown.isFromPreviousQuery && shown.hasNext}),
     isLoading,
     loadingPage: latest ?? 1,
     hasRows: shown.rows.length > 0,
