@@ -1181,14 +1181,19 @@ export function webTextDigest(sentence, cited) {
 
 /**
  * One file read for citing: its lines, and each top-level statement with the lines it covers. A statement covers its
- * leading comments, so a file's header comment belongs to its first statement.
+ * leading comments, so a file's header comment belongs to its first statement; a comment on the same line after the
+ * previous statement stays with that statement.
  */
 export function citeIndex(file, text) {
   const kind = /\.[jt]sx$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const lines = text.split('\n');
-  const statements = sf.statements.map(statement => {
+  const statements = sf.statements.map((statement, i) => {
     let start = statement.getFullStart();
+    if (i > 0) {
+      const previous = sf.statements[i - 1].getEnd();
+      for (const range of ts.getTrailingCommentRanges(text, previous) ?? []) start = Math.max(start, range.end);
+    }
     while (start < statement.getStart(sf) && /\s/.test(text[start])) start += 1;
     return {start, end: statement.getEnd(), first: sf.getLineAndCharacterOfPosition(start).line + 1, last: sf.getLineAndCharacterOfPosition(statement.getEnd() - 1).line + 1};
   });
@@ -1250,13 +1255,15 @@ export function reviewStatus(sentence, entry, read = readPackageFile, cache = ne
 
 /**
  * For a stale review, the one other place in its file whose lines give its recorded digest (its code moved: the same
- * text at the same offset in the same declaration), or null when none does or more than one does. The update command
+ * text at the same offset in the same declaration), or null when none does, more than one does, or its `where` is past
+ * the end of the file. The update command
  * proposes it for a person to read; the docs test never accepts it.
  */
 export function proposedWhere(sentence, entry, read = readPackageFile, cache = new Map()) {
   const at = parseWhere(entry.where);
   const index = at && indexFor(at.file, read, cache);
-  if (!index || citedDigest(sentence, index, at.first, at.last) === entry.digest) return null;
+  // Lines past the end name no code: the update command reports them instead of guessing a move.
+  if (!index || at.last > index.lines.length || citedDigest(sentence, index, at.first, at.last) === entry.digest) return null;
   const span = at.last - at.first;
   const found = [];
   for (let first = 1; first + span <= index.lines.length; first++) {

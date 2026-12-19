@@ -595,7 +595,7 @@ test("every sentence a doc carries word for word from the web doc has a current 
   assert.equal(webTextDigest('x', 'f(a,\n  b,\n);'), webTextDigest('x', 'f(a,b);'));
 });
 
-test('a web-text review digests the lines it cites and their declaration: an edit to either is stale, other edits are not', () => {
+test('a web-text review digests the lines it cites and their declaration: an edit to either is stale, a new statement below them is not', () => {
   const reviewed = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-web-text-reviewed.json'), 'utf8')).components;
   const sentence = "Don't put long or multi-line content in a toast; it disappears after 5 seconds and the user may not finish reading.";
   const review = reviewed.Toast[sentence];
@@ -606,7 +606,8 @@ test('a web-text review digests the lines it cites and their declaration: an edi
   const withFile = text => name => (name === file ? text : fs.readFileSync(path.join(PACKAGE_ROOT, name), 'utf8'));
   assert.deepEqual(reviewStatus(sentence, review, withFile(original)), {state: 'current', where: review.where, digest: review.digest});
 
-  // A new top-level statement, in the cited file or the component's own source, leaves the reviews current.
+  // A new top-level statement below the cited lines, in the cited file or the component's own source, leaves the reviews
+  // current.
   assert.equal(reviewStatus(sentence, review, withFile(`${original}\nexport const appended = 1;\n`)).state, 'current');
   const toastSource = fs.readFileSync(path.join(PACKAGE_ROOT, 'src/Toast/Toast.tsx'), 'utf8');
   const readEditedToast = name => (name === 'src/Toast/Toast.tsx' ? `${toastSource}\nexport const appended = 1;\n` : fs.readFileSync(path.join(PACKAGE_ROOT, name), 'utf8'));
@@ -665,6 +666,15 @@ test('a web-text review digests the lines it cites and their declaration: an edi
   assert.equal(state(stamp(two, 5), two.replace('size: 1,', 'size: 1,\n  more: 2,')), 'stale');
   assert.equal(proposedWhere('s', stamp(two, 5), readProbe(two.replace('size: 1,', 'size: 1,\n  more: 2,'))), 'src/probe.ts:6');
   assert.equal(state(stamp(two, 2), `${two}const c = {\n  size: 1,\n};\n`), 'current');
+  // A comment on the same line after the declaration above belongs to that declaration, not the cited one.
+  const trailing = 'const a = {};\nconst b = {\n  x: 1,\n};\n';
+  assert.equal(state(stamp(trailing, 3), trailing.replace('const a = {};', 'const a = {}; // note')), 'current');
+  // Lines past the end of the file name no code: stale, and nothing is proposed.
+  const short = 'const a = {\n  x: 1,\n};\nconst b = {\n  x: 1,\n};\n';
+  const atEnd = stamp(short, 5);
+  const shortened = short.replace('const a = {\n  x: 1,\n};\n', '');
+  assert.equal(state({...atEnd, where: 'src/probe.ts:9'}, shortened), 'stale');
+  assert.equal(proposedWhere('s', {...atEnd, where: 'src/probe.ts:9'}, readProbe(shortened)), null);
   // A cited file that is gone is stale, and a review with no code digests its sentence alone.
   assert.equal(reviewStatus(sentence, review, () => null).state, 'stale');
   assert.equal(reviewStatus('x', {digest: webTextDigest('x', ''), verdict: 'removed'}).state, 'current');

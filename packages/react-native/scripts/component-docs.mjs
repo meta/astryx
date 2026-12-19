@@ -13,8 +13,8 @@
 //     offset in the same declaration), and lists it;
 //   - otherwise writes a new digest at `where`, and lists it.
 // Read each listed sentence against the code at its `where` before you commit, and fix the sentence, the verdict or
-// `where` when they no longer hold. It exits 1, and writes nothing, when a review cites a file or lines that are not
-// there.
+// `where` when they no longer hold. It exits 1, and writes nothing, when a review cites a file that is gone or lines past
+// its end.
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
