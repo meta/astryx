@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Android: a screen in a stack nested in another stack's new screen takes its initial focus from its own top.** Out
+  of touch mode, when a stack's new screen holds another stack whose own new screen is still settling (an app opened
+  inside another app), the outer screen could settle first and focus whatever of the inner screen was ready at that
+  moment: a lower control, before the top one was laid out. A keyboard user's first focus then landed below the top
+  (on a cold open of an embedded app at the default text size, in about one open in five). While a nested stack's new
+  screen waits for its initial focus, the outer screen now leaves the focus to it, and the nested stack gives it from
+  its screen's top when its change settles. No app change is needed.
 - **Drawn tabs on Android: leaving a tab by keyboard closes the soft keyboard a text field there left up.** A keyboard
   user leaves a tab by moving the focus from the text field to the tab bar, or to a button in the tab that switches
   tabs, and pressing Enter, so the field has already lost the focus when the tab turns inert, and its soft keyboard
