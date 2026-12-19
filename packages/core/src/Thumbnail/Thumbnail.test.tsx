@@ -86,6 +86,42 @@ describe('Thumbnail', () => {
     expect(thumb).toHaveAttribute('role', 'group');
   });
 
+  it('keeps the group role when a caller passes a role', () => {
+    render(<Thumbnail label="photo.png" role="img" />);
+    expect(screen.getByRole('group', {name: 'photo.png'})).toBeInTheDocument();
+  });
+
+  it('names the group from alt alone, and from "Thumbnail" with no name source', () => {
+    const {rerender} = render(<Thumbnail src="/img.jpg" alt="Beach" />);
+    expect(screen.getByRole('group', {name: 'Beach'})).toBeInTheDocument();
+    rerender(<Thumbnail />);
+    expect(screen.getByRole('group', {name: 'Thumbnail'})).toBeInTheDocument();
+  });
+
+  it("names the group from a caller's aria-label or aria-labelledby", () => {
+    const {rerender} = render(
+      <Thumbnail label="photo.png" aria-label="Cover image" />,
+    );
+    expect(
+      screen.getByRole('group', {name: 'Cover image'}),
+    ).toBeInTheDocument();
+    rerender(
+      <>
+        <span id="caption">Hero shot</span>
+        <Thumbnail label="photo.png" aria-labelledby="caption" />
+      </>,
+    );
+    expect(screen.getByRole('group', {name: 'Hero shot'})).toBeInTheDocument();
+  });
+
+  it('reflects the disabled state on the thumbnail target', () => {
+    const {rerender} = render(<Thumbnail label="photo.png" isDisabled />);
+    const group = screen.getByRole('group', {name: 'photo.png'});
+    expect(group).toHaveAttribute('data-disabled', 'disabled');
+    rerender(<Thumbnail label="photo.png" />);
+    expect(group).not.toHaveAttribute('data-disabled');
+  });
+
   it('keeps interactive children accessible while exposing the group name', () => {
     const onRemove = vi.fn();
     render(
@@ -193,6 +229,23 @@ describe('Thumbnail', () => {
     const btn = screen.getByRole('button', {name: 'Open Clickable'});
     await user.click(btn);
     expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it('calls only onRemove, never onClick, when Remove is clicked', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    const onRemove = vi.fn();
+    render(
+      <Thumbnail
+        src="/img.jpg"
+        alt="Clickable"
+        onClick={onClick}
+        onRemove={onRemove}
+      />,
+    );
+    await user.click(screen.getByRole('button', {name: 'Remove Clickable'}));
+    expect(onRemove).toHaveBeenCalledOnce();
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it('keeps a disabled Remove mounted, focusable and announced as disabled, without calling onRemove', async () => {
