@@ -300,8 +300,10 @@ jobs:
         run: node packages/cli/scripts/generate-cli-readme.mjs --check
 
       # The comment-provenance rule allows only the sites its baseline lists.
-      # A change that removes a cited site must also drop its entry, so the
-      # baseline never allows a site that no longer exists. A pull request
+      # An entry whose site is gone passes until a rewrite prunes it; on a
+      # pull request, --base also fails a site a changed file adds against
+      # the commit it merges into, so a stale entry never allows a new
+      # site. A pull request
       # runs the check when it changes a file the baseline lists, the
       # baseline, the rule or its tooling, the ESLint config, or an ignore
       # file; every push to main runs it. The check parses
@@ -323,7 +325,11 @@ jobs:
             echo 'This change touches no file the comment-provenance baseline lists, the baseline, the rule, the ESLint config or an ignore file.'
             exit 0
           fi
-          node internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs --check
+          if [ "$EVENT_NAME" = pull_request ]; then
+            node internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs --check --base "$MERGE_SHA^1"
+          else
+            node internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs --check
+          fi
 
       # The pre-commit hook formats staged files with Prettier, but a commit
       # made without it can land unformatted source. A later local merge of
