@@ -20,6 +20,14 @@ review_triggers: [public-api, accessibility, compatibility]
 
 # Search state vocabulary system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/hooks/useAnnounceRenderedText.ts"]
+}
+```
+
 <!-- review-applicability:v1 -->
 
 ```json

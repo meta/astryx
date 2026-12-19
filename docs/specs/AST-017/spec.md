@@ -28,6 +28,18 @@ affects_consumer_docs: [release-process, templates]
 
 # Release Compatibility & Versioning system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/core/src/hooks/useRenamedProp.ts",
+    "packages/core/src/utils/presentation.ts",
+    "packages/core/src/utils/selectionLock.ts"
+  ]
+}
+```
+
 <!-- review-applicability:v1 -->
 
 ```json
