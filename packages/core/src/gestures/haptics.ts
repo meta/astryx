@@ -134,7 +134,6 @@ export function attachTapHaptic(label: HTMLLabelElement): () => void {
   // through the control as a second click: keep it, and the switch's
   // change events, inside. A label with a control of its own gets that
   // click handed on, so the control still toggles.
-
   // A disabled control gives no feedback (spec:AST-094 FR23): its label's
   // activation neither toggles the switch, so nothing plays, nor reaches
   // the control.
