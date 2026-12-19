@@ -368,7 +368,9 @@ describe('ci.yml checkout steps', () => {
     const {script, runs} = clearScript();
     const run = runs.find(each => each.includes(' - .test-scope '));
     expect(run).toBeDefined();
-    // A copy of sleep named git stands in for a git the timed-out try left.
+    // A copy of bash named git stands in for a git the timed-out try left: a
+    // copy of bash keeps that name, where a copy of a multi-call coreutils
+    // binary such as uutils sleep does not run at all.
     const workspace = fs.realpathSync(
       fs.mkdtempSync(path.join(os.tmpdir(), 'clear-git-')),
     );
@@ -378,33 +380,44 @@ describe('ci.yml checkout steps', () => {
     for (const dir of [bin, target, sibling]) fs.mkdirSync(dir);
     const git = path.join(bin, 'git');
     fs.copyFileSync(
-      spawnSync('bash', ['-c', 'command -v sleep'], {
-        encoding: 'utf8',
-      }).stdout.trim(),
+      fs.realpathSync(
+        spawnSync('bash', ['-c', 'command -v bash'], {
+          encoding: 'utf8',
+        }).stdout.trim(),
+      ),
       git,
     );
     fs.chmodSync(git, 0o755);
-    // macOS can refuse to run a copy of a system binary; Linux runners can.
-    if (spawnSync(git, ['0']).status !== 0) {
+    // A sandbox can refuse to run a copy of a system binary (macOS can).
+    if (spawnSync(git, ['-c', 'exit 0']).status !== 0) {
       fs.rmSync(workspace, {recursive: true, force: true});
-      skip('this machine does not run a copy of sleep');
+      skip('this machine does not run a copy of bash');
     }
-    const inside = spawn(git, ['60'], {cwd: target, stdio: 'ignore'});
-    const outside = spawn(git, ['60'], {cwd: sibling, stdio: 'ignore'});
+    const loop = ['-c', 'while :; do sleep 1; done'];
+    const inside = spawn(git, loop, {cwd: target, stdio: 'ignore'});
+    const outside = spawn(git, loop, {cwd: sibling, stdio: 'ignore'});
+    const done = child => child.exitCode !== null || child.signalCode !== null;
     const exited = child =>
-      new Promise(resolve => child.once('exit', () => resolve(true)));
+      done(child)
+        ? Promise.resolve(true)
+        : Promise.race([
+            new Promise(resolve => child.once('exit', () => resolve(true))),
+            new Promise(resolve =>
+              setTimeout(() => resolve(done(child)), 5000),
+            ),
+          ]);
     try {
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await new Promise(resolve => setTimeout(resolve, 300));
+      expect([done(inside), done(outside)], 'stand-ins alive first').toEqual([
+        false,
+        false,
+      ]);
       const result = runClear(run, workspace, script);
       expect(result.status, result.stderr).toBe(0);
-      expect(
-        await Promise.race([
-          exited(inside),
-          new Promise(resolve => setTimeout(() => resolve(false), 5000)),
-        ]),
-      ).toBe(true);
-      expect(outside.exitCode).toBeNull();
+      expect(await exited(inside), result.stderr).toBe(true);
+      expect(done(outside)).toBe(false);
       expect(fs.existsSync(sibling)).toBe(true);
+      expect(fs.readdirSync(target)).toEqual([]);
     } finally {
       inside.kill();
       outside.kill();
