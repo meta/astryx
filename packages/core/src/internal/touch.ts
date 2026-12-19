@@ -17,7 +17,7 @@
  *   object: a bundler keeps one copy per page and only what a component uses
  *   (architecture:component-style-authoring INV6). Importing it attaches no
  *   listeners: a recognizer listens only once a component starts it under a
- *   coarse pointer.
+ *   coarse pointer (`spec:AST-094` FR19, FR24).
  *
  * SYNC: When modified, update scripts/touch-support-bundle.test.mjs and
  * touch.test.ts.

@@ -1011,7 +1011,8 @@ export function AppShell({
   // While the inline side nav collapses or expands, the content area holds
   // its own animated layout handle: the column
   // beside the rail glides from its old place, and the content swaps its old
-  // wrap for its new one in place, on the rail's clock.
+  // wrap for its new one in place (`spec:AST-105` FR8), on the rail's clock
+  // (`component:SideNav` FR6).
   const railRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   // Main's node goes to the glide above and to the overflow observation
@@ -1389,8 +1390,8 @@ export function AppShell({
             themeProps('app-shell', {variant}),
             stylex.props(
               styles.root,
-              // A layout root: nothing an ancestor Layout, Card or
-              // Section publishes reaches the shell.
+              // A layout root (FR18): nothing an ancestor Layout, Card or
+              // Section publishes reaches the shell (component:Layout FR8).
               layoutReset,
               variant === 'wash'
                 ? styles.variantWash

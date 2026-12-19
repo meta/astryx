@@ -170,7 +170,7 @@ const ERROR_STATUS: InputStatus = {type: 'error'};
  * This component owns `aria-describedby`, so the prop is omitted rather than
  * accepted and overwritten: a caller passing one would otherwise lose the id
  * silently. After the row's description comes the group's disabled reason
- * (CheckboxList's disabledMessage), which describes each checkbox.
+ * (CheckboxList's disabledMessage), which describes each checkbox (FR9).
  */
 function DescribedCheckboxInput(
   props: Omit<CheckboxInputProps, 'aria-describedby'>,

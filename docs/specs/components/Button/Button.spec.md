@@ -39,7 +39,7 @@ architecture:
     architecture:theme-tokens/INV11,
   ]
 contributing: []
-system_specs: [spec:AST-005, spec:AST-085, spec:AST-086]
+system_specs: [spec:AST-005, spec:AST-085, spec:AST-086, spec:AST-086/FR3]
 ---
 
 # Button component contract

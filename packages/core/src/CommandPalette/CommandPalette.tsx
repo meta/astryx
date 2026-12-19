@@ -730,8 +730,8 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
   );
 
   // "No query" is the field's current value (`optimisticSearch`), so the
-  // bootstrap text never shows over a query the person has typed.
-  // The search-empty text belongs to a
+  // bootstrap text never shows over a query the person has typed
+  // (component:CommandPaletteEmpty FR2). The search-empty text belongs to a
   // committed query (`search`, which still holds the previous query while a
   // transition is pending): it stays mounted across keystrokes after a query
   // settled empty, so it never flashes. While the first query is pending and

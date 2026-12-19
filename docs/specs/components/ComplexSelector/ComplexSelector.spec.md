@@ -45,6 +45,9 @@ system_specs:
     spec:AST-102,
     spec:AST-059/FR2,
     spec:AST-086/FR8,
+    spec:AST-059/FR6,
+    spec:AST-085/FR2,
+    spec:AST-085/FR1,
   ]
 ---
 

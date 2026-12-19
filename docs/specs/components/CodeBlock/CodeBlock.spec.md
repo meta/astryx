@@ -36,7 +36,7 @@ architecture:
     architecture:icon-resolution-and-component-slots,
   ]
 contributing: []
-system_specs: [spec:AST-025, spec:AST-025/FR12]
+system_specs: [spec:AST-025, spec:AST-025/FR12, spec:AST-025/FR13]
 ---
 
 # CodeBlock component contract

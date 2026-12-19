@@ -93,7 +93,8 @@ const styles = stylex.create({
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   // A truncating root may shrink below its label's length inside a flex row,
-  // so its Text overflows and draws an ellipsis.
+  // so its Text overflows and draws an ellipsis (`component:Link` FR6,
+  // `component:Text` FR4).
   truncating: {
     minWidth: 0,
   },

@@ -22,7 +22,8 @@ families:
 design_specs: []
 architecture: [architecture:component-theming-surface]
 contributing: []
-system_specs: [spec:AST-085/FR1, spec:AST-085/FR6, spec:AST-086/FR6]
+system_specs:
+  [spec:AST-085/FR1, spec:AST-085/FR6, spec:AST-086/FR6, spec:AST-086/FR8]
 ---
 
 # FileInput component contract

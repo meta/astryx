@@ -1280,7 +1280,8 @@ function PointerDateTimeField({
   // The time list is a manual popover: the browser's light dismiss counts a
   // press in the time input as outside (a text input cannot be an invoker), so
   // a press in the field would close the list it just opened. A press on the
-  // time field or in the list is inside; a press anywhere else closes it.
+  // time field or in the list is inside; a press anywhere else closes it
+  // (architecture:layer-runtime, component:BaseTypeahead FR12's rule).
   const timeOutsidePress = useOutsidePress();
   const timePopover = usePopover({
     hasLightDismiss: false,
