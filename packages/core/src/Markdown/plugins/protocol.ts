@@ -1452,7 +1452,7 @@ const HELPER_PHRASING_TYPES = new Set([
  * A helper that validates and freezes its callback's output this way has
  * nothing left for Core to check, because every other node it returns is one
  * Core already validated. That is what lets such a helper run on the trusted
- * path while keeping Core's validation guarantees intact.
+ * path while keeping FR10 and FR11 intact.
  *
  * Returns the frozen nodes, or throws — the caller reports the failure
  * through the ordinary transform failure path.

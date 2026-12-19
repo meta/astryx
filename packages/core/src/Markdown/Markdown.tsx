@@ -1951,9 +1951,9 @@ function renderBlock(
                   </>
                 );
 
-                // Each task item on this shared list path keeps its checked
-                // state: it shows a read-only checkbox where its marker would
-                // be, named by its text.
+                // Each task item on this shared list path keeps its checked state
+                // (FR23): it shows a read-only checkbox where its marker
+                // would be, named by its text.
                 const firstParagraph = item.children.find(
                   block => block.type === 'paragraph',
                 );

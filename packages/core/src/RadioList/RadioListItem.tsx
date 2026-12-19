@@ -344,7 +344,7 @@ export function RadioListItem({
         aria-label={ariaLabel}
         aria-labelledby={ariaLabel == null ? labelID : undefined}
         // The item's own description, then the group's disabled reason
-        // (RadioList's disabledMessage), which describes each radio.
+        // (RadioList's disabledMessage), which describes each radio (FR5).
         aria-describedby={joinAriaIDs(
           hasDescription ? descriptionID : undefined,
           disabledReasonID,

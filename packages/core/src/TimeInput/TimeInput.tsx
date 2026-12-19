@@ -338,7 +338,7 @@ export interface TimeInputProps extends Omit<
    *   on a coarse pointer
    * - `'adaptive-native'` (default): typed field on a fine pointer, browser/OS
    *   picker on a coarse pointer, keeping the released Astryx fallback
-   *   (`hasSeconds` or `increment !== 1`) where native cannot express it
+   *   (`hasSeconds` or `increment !== 1`) where native cannot express it (FR2)
    *
    * @default 'adaptive-native'
    */
@@ -527,8 +527,8 @@ function TimeField({
   const placeholder =
     placeholderFromProps ?? t('@astryx.timeInput.placeholder');
   const size = useSize(sizeProp, 'md');
-  // `forced` (explicit `presentation="native"`): always native, no fallback.
-  // `adaptive` (`adaptive-native` coarse) and `legacy` (deprecated
+  // `forced` (explicit `presentation="native"`, FR2): always native, no
+  // fallback. `adaptive` (`adaptive-native` coarse) and `legacy` (deprecated
   // `nativePicker="always"`): iOS has no seconds wheel and treats step as
   // validation rather than wheel cadence, so those keep the typed field —
   // `legacy` on every pointer, exactly as released.
@@ -706,7 +706,8 @@ function TimeField({
     }
   };
 
-  // Enter in a focused disabled field would submit a surrounding form.
+  // Handle keyboard navigation on input
+  // Enter in a focused disabled field would submit a surrounding form (FR2).
   const preventDisabledEnter = (e: KeyboardEvent<HTMLInputElement>) => {
     if (isDisabled && e.key === 'Enter') {
       e.preventDefault();
@@ -1052,8 +1053,8 @@ export function TimeInput(props: TimeInputProps) {
     hourFormat: resolveHourFormat(locale, props.hourFormat),
   };
   if (effective === 'native') {
-    // Deprecated `always` keeps released fallbacks (legacy); only an explicit
-    // `presentation="native"` is forced.
+    // Deprecated `always` keeps released fallbacks (FR2 legacy); only an
+    // explicit `presentation="native"` is forced.
     return (
       <TimeField
         {...rest}
@@ -1068,7 +1069,7 @@ export function TimeInput(props: TimeInputProps) {
   }
   switch (resolveInputPresentation(effective, isTouch)) {
     case 'native':
-      // Only `adaptive-native` on a coarse pointer resolves here.
+      // Only `adaptive-native` on a coarse pointer resolves here (FR2).
       return (
         <TimeField {...rest} isDisabled={isDisabled} nativeMode="adaptive" />
       );

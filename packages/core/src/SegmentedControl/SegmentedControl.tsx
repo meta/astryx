@@ -360,9 +360,9 @@ export function SegmentedControl({
     useInternalListFocus<HTMLDivElement>({
       itemSelector: '[role="radio"]:not([aria-disabled="true"])',
       hasRovingTabIndex: true,
-      // One Tab stop, placed by the control: the selected segment, enabled or
-      // not and in a disabled control too, else the first segment not disabled
-      // by its own isDisabled, else the first.
+      // One Tab stop, placed by the control (FR2, FR7): the selected segment,
+      // enabled or not and in a disabled control too, else the first segment
+      // not disabled by its own isDisabled, else the first.
       tabStopOrder: orderTabStop,
       wrap: true,
       orientation: 'horizontal',
@@ -505,9 +505,9 @@ export function SegmentedControl({
 SegmentedControl.displayName = 'SegmentedControl';
 
 /**
- * The control's segments, its Tab stop first: the selected segment, enabled or
- * not, else the first segment not disabled by its own isDisabled, else the
- * first.
+ * The control's segments, its Tab stop first: the selected segment, enabled
+ * or not, else the first segment not disabled by its own isDisabled, else the
+ * first (FR2, FR7).
  */
 function orderTabStop(list: HTMLElement): ReadonlyArray<HTMLElement> {
   const segments = Array.from(

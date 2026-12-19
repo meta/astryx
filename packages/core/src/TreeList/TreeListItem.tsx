@@ -467,7 +467,7 @@ export function TreeListItem({
           return;
         }
         // Controls inside the row, native or role-based, keep their own
-        // activation: the same rule link rows get from the shared
+        // activation (FR7): the same rule link rows get from the shared
         // enlarged-surface hook below.
         if (hasInteractiveAncestor(e.target as Element, e.currentTarget)) {
           return;

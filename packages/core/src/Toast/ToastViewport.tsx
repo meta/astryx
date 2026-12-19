@@ -519,9 +519,9 @@ export function ToastViewport({
   // Toasts dispatched since the last commit, by id: a dismiss() called
   // before the toast first renders still finds it (and its onHide).
   const pendingEntriesRef = useRef<Map<string, ToastEntry>>(new Map());
-  // The element that was focused before focus entered the viewport, by F6, Tab
-  // or a click. Used to restore focus once all toasts are dismissed so focus
-  // never falls to <body>.
+  // The element that was focused before focus entered the viewport, by F6,
+  // Tab or a click. Used to restore focus once all toasts are dismissed so
+  // focus never falls to <body> (FR10).
   const prevFocusRef = useRef<HTMLElement | null>(null);
   // The element focus last reached inside the viewport's React tree,
   // portaled toast content included.
@@ -664,7 +664,7 @@ export function ToastViewport({
       const projected = overwritten
         ? committed.map(t => (t === overwritten ? placed : t))
         : [...committed, placed];
-      // `maxVisible={0}` shows every toast: nothing leaves the window.
+      // `maxVisible={0}` shows every toast (FR7): nothing leaves the window.
       const firstVisible = maxVisible > 0 ? projected.length - maxVisible : 0;
       const cutIds = new Set(
         projected
@@ -750,11 +750,11 @@ export function ToastViewport({
       focusHandoffIdRef.current = id;
       dismissFocusNoteRef.current = noteFocusWithin(dismissedNode);
       // Pick the toast to receive focus while the DOM is still intact: the
-      // nearest one after it, then before it, that shows once it is gone, else
-      // restore. The list may already run ahead of the render within this
-      // handler: a toast a repeat replaced has left it, and the replacement
-      // holds its place, so the neighbors are taken around the replacement,
-      // which takes focus only when no neighbor shows.
+      // nearest one after it, then before it, that shows once it is gone
+      // (FR10), else restore. The list may already run ahead of the render
+      // within this handler: a toast a repeat replaced has left it, and the
+      // replacement holds its place, so the neighbors are taken around the
+      // replacement, which takes focus only when no neighbor shows.
       const list = toastsRef.current;
       const {uniqueID} = entry.options;
       const ownIndex = list.findIndex(t => t.id === id);

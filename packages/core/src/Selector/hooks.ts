@@ -899,7 +899,7 @@ export function useComboboxInternal<
     (): ComboboxListboxProps => ({
       id: listboxId,
       role: 'listbox',
-      // A press anywhere in the list keeps focus in the field.
+      // A press anywhere in the list keeps focus in the field (FR6).
       onMouseDown: event => event.preventDefault(),
     }),
     [listboxId],

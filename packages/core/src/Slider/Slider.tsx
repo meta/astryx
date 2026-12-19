@@ -915,10 +915,10 @@ export function Slider({ref, ...props}: SliderProps) {
 
   // Required state. `aria-required` is not a supported property of
   // role="slider" in WAI-ARIA 1.2, so the thumb instead points its
-  // aria-describedby at a visually hidden "Required" span — mirroring the Field
-  // label's visible indicator (where isOptional takes precedence). A
-  // surrounding FormLayout's defaultOptionality="required" makes an unmarked
-  // field required too.
+  // aria-describedby at a visually hidden "Required" span — mirroring the
+  // Field label's visible indicator (where isOptional takes precedence).
+  // A surrounding FormLayout's defaultOptionality="required" makes an unmarked
+  // field required too (FormLayout FR5).
   const conveysRequired = useResolvedRequired({isRequired, isOptional});
 
   // Build aria-describedby
@@ -1193,8 +1193,8 @@ export function Slider({ref, ...props}: SliderProps) {
         ? getValueFromPosition(e.clientX, e.clientY)
         : null;
       // Only a drag that began on the shared thumbs, the press that waited for
-      // the first movement, hands itself to the other thumb; a track press
-      // beside them already picked its thumb.
+      // the first movement, hands itself to the other thumb (FR6); a track
+      // press beside them already picked its thumb.
       coincidentOriginRef.current = parks;
       if (isCoincident && !parks) {
         thumbIndex = newVal > values[0] ? 1 : 0;

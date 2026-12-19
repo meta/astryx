@@ -424,7 +424,7 @@ export function TouchTimeField({
             ? undefined
             : chainEventHandlers(openSheet, onClickProp)
         }
-        // Enter would submit a surrounding form while disabled.
+        // Enter would submit a surrounding form while disabled (FR2).
         onKeyDown={chainEventHandlers((e: KeyboardEvent<HTMLInputElement>) => {
           if (isEffectivelyDisabled && e.key === 'Enter') {
             e.preventDefault();

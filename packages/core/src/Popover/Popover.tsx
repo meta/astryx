@@ -430,8 +430,8 @@ const styles = stylex.create({
     },
   },
   // The painted surface is capped to the viewport with the layer runtime's one
-  // definition: the layer box above it caps the block axis itself and leaves
-  // the inline axis to the surface, so a flip is still chosen when the surface
+  // definition. The layer box above it caps the block axis itself and leaves
+  // the inline axis to the surface. So a flip is still chosen when the surface
   // does not fit beside the trigger.
   surfaceViewportFit: {
     boxSizing: 'border-box',
@@ -459,8 +459,8 @@ const styles = stylex.create({
   customWidth: (width: string) => ({
     width,
   }),
-  // Without a width the surface prefers the trigger's minimum width, clamped by
-  // the runtime's cap because a CSS minimum beats a maximum.
+  // Without a width the surface prefers the trigger's minimum width, clamped
+  // by the runtime's cap because a CSS minimum beats a maximum (FR7).
   matchTrigger: {
     minWidth: stylex.firstThatWorks(
       `min(anchor-size(width), ${layerViewportInset.maxInlineSize})`,
@@ -657,7 +657,7 @@ export function Popover({
   });
   const hasSheetBeenOpen = sheetHold.isHeld;
   const releaseSheet = sheetHold.release;
-  // The trigger's text, which names a sheet that has no `label`.
+  // The trigger's text, which names a sheet that has no `label` (DEC-8).
   const [triggerText, setTriggerText] = useState('');
   const isSheetMounted =
     isSheetOpen ||
@@ -669,12 +669,12 @@ export function Popover({
     sheetPanelRef.current = panel;
     setSheetPanelAttached(panel != null);
   }, []);
-  // Focus enters the sheet at each opening, as in the anchored popover. A
-  // caller's `[data-autofocus]` wins. Else the first enabled tab stop in the
-  // content takes focus: never the injected fallback close or BottomSheet's own
-  // scroll area. Else the scroll area does: it is the sheet's labelled surface
-  // and shows the keyboard focus ring. This runs a frame after BottomSheet
-  // presents the dialog.
+  // Focus enters the sheet at each opening, as in the anchored popover (FR2).
+  // A caller's `[data-autofocus]` wins. Else the first enabled tab stop in the
+  // content takes focus: never the injected fallback close or BottomSheet's
+  // own scroll area. Else the scroll area does: it is the sheet's labelled
+  // surface and shows the keyboard focus ring. This runs a frame after
+  // BottomSheet presents the dialog.
   useEffect(() => {
     if (!isSheetOpen || !isSheetPanelAttached) {
       return;
@@ -941,7 +941,7 @@ export function Popover({
         );
       }
       // The trigger's text is in the DOM the caller rendered, read as the
-      // trigger attaches; it names a sheet that has no `label`.
+      // trigger attaches; it names a sheet that has no `label` (DEC-8).
       setTriggerText(readTriggerText(button));
 
       // Event handlers
@@ -1102,9 +1102,9 @@ export function Popover({
   );
   // The sheet renders while it is the open surface and through its exit. It
   // always light-dismisses: a tap outside it or a swipe down closes it,
-  // whatever `hasLightDismiss` says, so a finger always has a way out. Escape
-  // follows `hasEscapeDismiss`, and the fallback close stays hidden until it is
-  // reached, as on the anchored surface.
+  // whatever `hasLightDismiss` says, so a finger always has a way out
+  // (DEC-8). Escape follows `hasEscapeDismiss`, and the fallback close stays
+  // hidden until it is reached, as on the anchored surface.
   const sheet = isSheetMounted ? (
     <BottomSheetEscapeContext value={hasEscapeDismiss}>
       <PopoverBottomSheet

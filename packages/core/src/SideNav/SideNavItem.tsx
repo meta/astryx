@@ -636,7 +636,7 @@ export function SideNavItem({
   // focused row can hand focus to the toggle or the nearest row still in the
   // rail.
   const focusTargets = use(SideNavFocusTargetsContext);
-  // The collapsed rail renders a top-level row with an icon.
+  // The collapsed rail renders a top-level row with an icon (FR2).
   const isKeptInRail = !!icon && depth === 0;
   const rowRef = useCallback(
     (element: HTMLDivElement | null) =>
