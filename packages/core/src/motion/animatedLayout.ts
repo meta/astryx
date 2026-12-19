@@ -81,8 +81,9 @@
  * - Frames on elements the page renders can play on the same motion with no
  *   copy (`playLayoutFrames`), such as a surface reaching over a gap a glide
  *   opens, and are released when the motion ends.
- * - Every pointer. Under Reduce Motion nothing travels: a cross-fade under a
- *   coarse primary pointer, an immediate change otherwise.
+ * - Every pointer. Under Reduce Motion nothing travels (`design:reduced-motion`
+ *   DR1–DR3): a cross-fade under a coarse primary pointer, an immediate change
+ *   otherwise.
  * - Without a handle nothing happens: the component keeps its jump.
  */
 

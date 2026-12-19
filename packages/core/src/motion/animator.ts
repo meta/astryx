@@ -141,18 +141,19 @@
  *   transparent longer, and a dip fades back in from the landing; a later
  *   call that lands too carries a landing still waiting (two calls in one
  *   frame land together), and a later opacity change lands it at once;
- * - on any other primary pointer it completes at once. No call option and no
- *   role value lengthens the fade or keeps travel: the fade's length is not a
- *   role.
+ * - on any other primary pointer (DR3) it completes at once. No call option and
+ *   no role value lengthens the fade or keeps travel: the fade's length is not
+ *   a role.
  *
- * Momentum under Reduce Motion: a decay's momentum continues the velocity a
- * finger handed it on release (UIScrollView's coast after a flick, with its
- * bounce at an edge), so it keeps its motion, as native momentum does: it is
- * direct movement, not a transition. A curve marked `isTransition` (coast()'s
- * spring back from past an edge), like a spring a component starts on release
- * toward a target it picks (a detent, a page), is a transition: it plays
- * through the Reduce Motion policy above, a cross-fade on a coarse pointer or
- * after a touch release (`touchRelease`) and at once elsewhere.
+ * Momentum under Reduce Motion (`design:reduced-motion` DR2, DEC-2): a decay's
+ * momentum continues the velocity a finger handed it on release (UIScrollView's
+ * coast after a flick, with its bounce at an edge), so it keeps its motion, as
+ * native momentum does: it is direct movement, not a transition. A curve marked
+ * `isTransition` (coast()'s spring back from past an edge), like a spring a
+ * component starts on release toward a target it picks (a detent, a page), is a
+ * transition: it plays through the Reduce Motion policy above, a cross-fade on
+ * a coarse pointer or after a touch release (`touchRelease`) and at once
+ * elsewhere.
  *
  * Roles: every spring and curve the animator plays passes through
  * resolveMotion.ts, which names the motion role it plays. `springs.settle`
@@ -1255,8 +1256,9 @@ export function motionNow(): number {
  * reduce`), read at the moment of the call. A theme's `'always'` does not count
  * here: the animator reads it through `reducesMotion(target)`. A component
  * never reads it to pick a curve of its own: its motion settings do not
- * override the policy; `animator.reducedMotion()` or `reducedMotionFade()`
- * gives the policy's answer. False without a window (server rendering).
+ * override the policy (design:reduced-motion DR4); `animator.reducedMotion()`
+ * or `reducedMotionFade()` gives the policy's answer. False without a window
+ * (server rendering).
  */
 export function defaultPrefersReducedMotion(): boolean {
   return reducesMotion();

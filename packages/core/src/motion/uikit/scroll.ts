@@ -100,9 +100,10 @@ export const scroll = {
    * (e^(−0.0097)) whose rest point is the top: a decay with a starting velocity
    * of 9.7 × the distance per second. A tap starts it, not a throw, so under
    * Reduce Motion it is a transition, not a coast: it cross-fades to the top
-   * within 200 ms on a coarse pointer and jumps there on any other. Only
-   * momentum that continues a throw keeps decaying under Reduce Motion, so a
-   * component checks for Reduce Motion before it plays this decay.
+   * within 200 ms on a coarse pointer and jumps there on any other (DR3). Only
+   * momentum that continues a throw keeps decaying under Reduce Motion
+   * (`design:reduced-motion` DR2, DEC-2), so a component checks for Reduce
+   * Motion before it plays this decay.
    * @source measured: UIKit lab (injected host app), iOS 26.2 simulator,
    *   iPhone 17 Pro, setContentOffset log after status-bar taps (starts 85–95
    *   ms after the tap), Oct 23 2026

@@ -304,7 +304,8 @@ export const UIKIT_VELOCITY = {
   currentWeight: {value: 0.2, unit: 'ratio'},
   /**
    * A scrolling surface's release (paging, a wheel) is this times the newest
-   * pan value plus the rest times the previous one.
+   * pan value plus the rest times the previous one
+   * (architecture:interaction-modality INV10).
    * @source GUESS — UIScrollView's release taken as 0.25 x the newest pan value
    *   + 0.75 x the previous one.
    * @measure M-G14

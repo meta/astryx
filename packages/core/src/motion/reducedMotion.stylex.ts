@@ -11,9 +11,9 @@
  * @position The CSS side of the Reduced Motion policy (reducedMotion.ts):
  *   values a transition takes under its two Reduce Motion media keys
  *
- * Constants, not theme variables: no theme lengthens the fade. They equal
- * `timing.reducedMotionCrossFadeMs` and `timing.curves.move`, which
- * reducedMotion.test.ts checks.
+ * Constants, not theme variables: no theme lengthens the fade
+ * (design:reduced-motion DR4). They equal `timing.reducedMotionCrossFadeMs` and
+ * `timing.curves.move`, which reducedMotion.test.ts checks.
  *
  * SYNC: When modified, update /packages/core/src/motion/uikit/timing.ts and
  * /packages/core/src/motion/reducedMotion.test.ts.
@@ -30,11 +30,11 @@ export const reducedMotionFadeConsts = stylex.defineConsts({
 
 /**
  * The two Reduce Motion media keys, spelled once: under Reduce Motion a coarse
- * primary pointer fades and any other completes at once. A component spells the
- * key literally rather than as a computed key: StyleX puts a constant key in a
- * later priority layer than the literal media key, where it would outrank the
- * element's state styles. reducedMotion.test.ts holds every literal in core to
- * these, exactly.
+ * primary pointer fades (DR2) and any other completes at once (DR3). A
+ * component spells the key literally rather than as a computed key: StyleX puts
+ * a constant key in a later priority layer than the literal media key, where it
+ * would outrank the element's state styles. reducedMotion.test.ts holds every
+ * literal in core to these, exactly.
  */
 export const reducedMotionKeys = stylex.defineConsts({
   fade: '@media (prefers-reduced-motion: reduce) and (pointer: coarse)',

@@ -7,7 +7,8 @@
  * @output planReducedMotion, TRAVEL_PROPERTIES and the plan's types
  * @position The animator's Reduce Motion planner (packages/core/src/motion):
  *   what one call becomes under Reduce Motion. animator.ts applies the plan;
- *   the policy itself is described in its header.
+ *   the policy itself is described in its header (design:reduced-motion
+ *   DR1–DR4).
  *
  * With `fade` (a coarse primary pointer, or a touch drag's release), a call
  * becomes an opacity-only cross-fade whose travel lands while the element is

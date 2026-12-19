@@ -94,8 +94,9 @@ export const reducedMotionCrossFade = {
    * The Reduced Motion cross-fade, in ms, on `curves.move`: under Reduce Motion
    * an entrance, exit, presentation switch or state change becomes an
    * opacity-only cross-fade of this length on a coarse pointer. An owner
-   * decision caps it at 200 ms, shorter than UIKit's own navigation cross-fade,
-   * measured below at 0.5 s. Not a role: nothing lengthens it.
+   * decision caps it at 200 ms (design:reduced-motion DR2, DEC-1), shorter than
+   * UIKit's own navigation cross-fade, measured below at 0.5 s. Not a role:
+   * nothing lengthens it.
    * @source apple-docs https://developer.apple.com/documentation/uikit/uiaccessibility/preferscrossfadetransitions
    *   (the setting)
    * @source measured: UIKit lab (injected host app), iOS 26.2 simulator,
@@ -188,8 +189,8 @@ export const timing = {
 export function registerTimingTable(): void {
   registerMotionTable('timing', timing, {
     // Arbitration: who gets the touch, not how anything moves; the Reduced
-    // Motion fade, which nothing may lengthen; and the keyboard's own timing,
-    // which motion in step with the keyboard rides.
+    // Motion fade, which nothing may lengthen (design:reduced-motion DR4); and
+    // the keyboard's own timing, which motion in step with the keyboard rides.
     exclude: [
       'press.scrollBrakeMs',
       'reducedMotionCrossFadeMs',
