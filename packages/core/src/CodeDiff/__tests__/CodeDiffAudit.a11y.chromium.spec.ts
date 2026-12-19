@@ -144,8 +144,17 @@ function storyUrl(item: AuditCase) {
   return `${server.origin}/iframe.html?id=core-codediff--${item.story}&viewMode=story&globals=colorMode:${item.mode};astryxTheme:${item.theme};direction:${item.direction}`;
 }
 
-async function settle(page: Page) {
-  await holdMotionStill(page);
+async function settle(page: Page, motion: Motion) {
+  if (motion === 'reduce') {
+    await holdMotionStill(page);
+  } else {
+    // Keep full motion: wait for every running transition to end.
+    await page.evaluate(async () => {
+      await Promise.all(
+        document.getAnimations().map(async animation => animation.finished),
+      );
+    });
+  }
   await page.evaluate(async () => document.fonts.ready);
   await page.evaluate(
     async () =>
@@ -198,7 +207,7 @@ async function drive(page: Page, item: AuditCase) {
         .first();
       const name = await button.getAttribute('aria-label');
       await button.tap();
-      await settle(page);
+      await settle(page, item.motion);
       return root
         .locator(`button[aria-label="${name}"]`)
         .evaluate(node => getComputedStyle(node).textDecorationLine);
@@ -673,13 +682,13 @@ for (const item of cases) {
     page.on('pageerror', error => pageErrors.push(String(error)));
     await page.goto(storyUrl(item), {waitUntil: 'load'});
     await page.locator('#storybook-root .astryx-code-diff').first().waitFor();
-    await settle(page);
+    await settle(page, item.motion);
     const driven = await drive(page, item);
-    await settle(page);
+    await settle(page, item.motion);
 
     const first = await observe(page);
     await page.waitForTimeout(100);
-    await settle(page);
+    await settle(page, item.motion);
     const observed = await observe(page);
     const geometryStable =
       JSON.stringify(first.pressAreas) ===
