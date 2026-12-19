@@ -28,8 +28,7 @@ import {registerMotionTable} from '../roles';
 
 /**
  * The touch press clocks, its own export so a reader of one clock does not
- * bundle the rest of the table (`architecture:component-style-authoring`
- * INV6).
+ * bundle the rest of the table.
  */
 export const press = {
   /**
@@ -87,7 +86,7 @@ export const press = {
 
 /**
  * The Reduce Motion fade, its own export so the animator reads it without
- * the rest of the table (`architecture:component-style-authoring` INV6).
+ * the rest of the table.
  * `timing` composes it under its table paths, `reducedMotionCrossFadeMs` and
  * `curves.move`, so their roles are unchanged.
  */
@@ -96,9 +95,9 @@ export const reducedMotionCrossFade = {
    * The Reduced Motion cross-fade, in ms, on `curves.move`: under
    * Reduce Motion an entrance, exit, presentation switch or state change
    * becomes an opacity-only cross-fade of this length on a coarse pointer
-   * (design:reduced-motion DR2 caps it at 200 ms, by owner decision DEC-1
-   * of 2026-10-24, departing from UIKit's own navigation cross-fade,
-   * measured below at 0.5 s). Not a role: nothing lengthens it (DR4).
+   * (capped at 200 ms by an owner decision, departing from UIKit's own
+   * navigation cross-fade, measured below at 0.5 s). Not a role: nothing
+   * lengthens it.
    * @source apple-docs https://developer.apple.com/documentation/uikit/uiaccessibility/preferscrossfadetransitions
    *   (the setting)
    * @source measured: UIKit lab (injected host app), iOS 26.2 simulator,
@@ -183,17 +182,17 @@ export const timing = {
 } as const;
 
 /**
- * Registers the springs, durations and curves above that spec:AST-094 FR4
- * names as internal motion roles (motion/roles.ts). Nothing registers on import: the touch code that
+ * Registers the motion roles among the springs, durations and curves above
+ * (motion/roles.ts). Nothing registers on import: the touch code that
  * animates with this table calls it once (it is idempotent), so a page that
  * never does ships no registry.
  */
 export function registerTimingTable(): void {
   registerMotionTable('timing', timing, {
     // Arbitration: who gets the touch, not how anything moves; the Reduced
-    // Motion fade, which nothing may lengthen (design:reduced-motion DR4);
+    // Motion fade, which nothing may lengthen;
     // and the keyboard's own timing, which motion in step with the keyboard
-    // rides (spec:AST-094 FR4).
+    // rides.
     exclude: [
       'press.scrollBrakeMs',
       'reducedMotionCrossFadeMs',

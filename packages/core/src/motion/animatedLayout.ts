@@ -14,7 +14,6 @@
  *   and `applyLayoutChangeTransition`. It exports `glideOf` and the glide
  *   landings (`landLayoutGlide`, `landLayoutGlideSideways`) too. It is the one
  *   module that produces the size-change glide and the edge reveal
- *   `spec:AST-105` defines (`architecture:react-component-runtime` INV12)
  * @position Motion foundation, internal to core. A handle comes from the
  *   public `useAnimatedLayout` hook; a component that takes it reports its
  *   size changes through this module.
@@ -59,7 +58,7 @@
  * - A measurement no commit claims by the next frame is dropped.
  * - The changed element plays its own entrance on the same curve, started in
  *   the same frame (`playLayoutChange`). Or it exits, kept where it is while
- *   it gives up its space and conceals (`holdLayoutExit`). Both are FR9's
+ *   it gives up its space and conceals (`holdLayoutExit`). Both are the
  *   edge reveal: from its block-end edge by default, or from the block-start
  *   or an inline edge it is given. Once the content on that edge's side
  *   glides, the edge rides that glide, frame by frame, so the two never part;
@@ -69,11 +68,12 @@
  * - A swap holds old content as one transient copy, inert and hidden from
  *   assistive technology, while new content enters in its place, on the same
  *   motion, and removes it when the swap ends (`holdLayoutSwap`,
- *   `playLayoutSwap`; `spec:AST-105` FR8). The caller shapes the frames over
+ *   `playLayoutSwap`). The caller shapes the frames over
  *   the swap's progress and, riding a gliding element, how far it has moved,
  *   so every part keeps to that glide; under Reduce Motion with a coarse
  *   pointer only opacity changes.
- * - FR9's two-state form holds an element's old state as the swap's copy
+ * - The edge reveal's two-state form holds an element's old state as the swap's
+ * copy
  *   while its edge rides a gliding element, such as a rail beside its
  *   content (`holdLayoutEdge`, `playLayoutEdge`): the larger state is
  *   clipped on that edge, from the extent the element shows, and the caller
@@ -84,11 +84,9 @@
  * - Frames on elements the page renders can play on the same motion with no
  *   copy (`playLayoutFrames`), such as a surface reaching over a gap a glide
  *   opens, and are released when the motion ends.
- * - Every pointer (`spec:AST-105` FR5). Under Reduce Motion nothing travels
- *   (`design:reduced-motion` DR1–DR3): a cross-fade under a coarse primary
- *   pointer, an immediate change otherwise.
- * - Without a handle nothing happens: the component keeps its jump
- *   (`spec:AST-105` FR2).
+ * - Every pointer. Under Reduce Motion nothing travels: a cross-fade under a
+ *   coarse primary pointer, an immediate change otherwise.
+ * - Without a handle nothing happens: the component keeps its jump.
  */
 
 import {LATE_START_MS} from './frameBlock';
@@ -127,7 +125,7 @@ import {
 
 /** Below this many pixels a shift is not worth a move. */
 const MIN_SHIFT_PX = 0.5;
-/** The touch cross-fade's cap (`design:reduced-motion` DR2). */
+/** The touch cross-fade's cap. */
 const CROSS_FADE_CAP_MS = 200;
 
 // ---------------------------------------------------------------------------
@@ -2069,8 +2067,7 @@ function flush(batch: Batch): void {
       continue;
     }
     if (entry.isMovedByApp === true) {
-      // The app moves it itself: it takes its final place at once
-      // (`spec:AST-105` Coverage).
+      // The app moves it itself: it takes its final place at once.
       continue;
     }
     // Where it showed before the change, against its new place, in its own
@@ -2085,7 +2082,7 @@ function flush(batch: Batch): void {
       const carry = carried(t);
       return {x: carry.x + moveX * remaining, y: carry.y + moveY * remaining};
     });
-    // One replace-composited `translate`: the compositor runs it (INV12).
+    // One replace-composited `translate`: the compositor runs it.
     const animation = safeAnimate(
       element,
       sampleOver(durationMs, t => {
@@ -2224,11 +2221,11 @@ export function reportLayoutChange(
 }
 
 // ---------------------------------------------------------------------------
-// The edge reveal (`spec:AST-105` FR9)
+// The edge reveal
 // ---------------------------------------------------------------------------
 
 /**
- * The edge an element reveals from or conceals to (`spec:AST-105` FR9): its
+ * The edge an element reveals from or conceals to: its
  * block-end edge by default, or its block-start, inline-start or inline-end
  * edge, such as a panel collapsing beside content. An inline edge follows
  * the element's direction.
@@ -2741,8 +2738,8 @@ function rideEdge(
 
 /**
  * The changed element's own animation, on the same motion as the content
- * after it (`spec:AST-105` FR4): content that appears reveals from its
- * block-end edge downward, or from the `edge` it is given (FR9), and its edge
+ * after it: content that appears reveals from its
+ * block-end edge downward, or from the `edge` it is given, and its edge
  * rides the glide of the content on that side once it starts. A reveal that
  * reverses a running conceal (an adopter opens it again mid-exit, after
  * `releaseLayoutExit`) starts from what the element shows. Plays only with a
@@ -3031,7 +3028,7 @@ function giveUpSpace(
   // The default block-end exit frees its space at its end, on the axis its
   // container lays it out on; an exit by another edge frees it on that
   // edge's side, so the element stays where it shows and the content beyond
-  // that edge moves (FR9).
+  // that edge moves.
   const isStart = edge.endsWith('start');
   const property =
     edge === 'block-end'
@@ -3163,7 +3160,7 @@ export const paintedSurface: SurfaceClip = (element, area, edge) => {
 };
 
 /**
- * The changed element's exit (`spec:AST-105` FR4): content that disappears
+ * The changed element's exit: content that disappears
  * keeps its place on screen but gives up its space (a negative end margin
  * measured against the layout without it, so the content after it glides up
  * at once to exactly where it ends, and it still scrolls and clips with its
@@ -3174,8 +3171,8 @@ export const paintedSurface: SurfaceClip = (element, area, edge) => {
  * element, after the change's `animate()` reported it measured, in the same
  * task: the glide reads the layout once the element has given up its space.
  *
- * It conceals to its block-end edge by default, or to the `edge` it is given
- * (`spec:AST-105` FR9), and its edge rides the glide of the content on that
+ * It conceals to its block-end edge by default, or to the `edge` it is given,
+ * and its edge rides the glide of the content on that
  * side once it starts; a conceal that reverses a running reveal (a close
  * while it opens) starts from what the element shows.
  *
@@ -3247,8 +3244,7 @@ export function holdLayoutExit(
   if (kept == null && !giveUpSpace(element, area, edge)) {
     // A layout no end margin can free (a grid track and its gap, a flex-row
     // item that sets its row's height): it hides at once, and the content
-    // after it takes its final place at once (`spec:AST-105` out of
-    // coverage).
+    // after it takes its final place at once.
     for (const changed of [...batch.changed]) {
       if (changed === element || changed.contains(element)) {
         batch.changed.delete(changed);
@@ -3398,8 +3394,8 @@ export function releaseLayoutExit(element: HTMLElement): void {
 
 /**
  * Old content held as one transient copy while new content enters in its
- * place (`spec:AST-105` FR8): inert, hidden from assistive technology, and
- * removed when the swap ends (`architecture:component-style-authoring` INV7).
+ * place: inert, hidden from assistive technology, and
+ * removed when the swap ends.
  */
 export interface LayoutSwap {
   readonly area: Element;
@@ -3478,8 +3474,8 @@ function rideOn(
 }
 
 /**
- * Before a change commits: hold `element`'s old content as one transient copy
- * (`spec:AST-105` FR8). With `isVisiblePart`, the copy is the element's
+ * Before a change commits: hold `element`'s old content as one transient copy.
+ * With `isVisiblePart`, the copy is the element's
  * visible part, its content scrolled as it was (a scroll container). Returns
  * null without a handle, outside its area, under an immediate change, or for
  * content too large to copy.
@@ -3512,9 +3508,9 @@ export function holdLayoutSwap(
 
 /**
  * After the change commits, before paint: the copy leaves while the incoming
- * elements enter, on FR4's one motion, every part started on the same
+ * elements enter, on one motion, every part started on the same
  * timeline time. Under Reduce Motion with a coarse pointer, only opacity
- * changes (`design:reduced-motion` DR2). Returns what ends the swap at once;
+ * changes. Returns what ends the swap at once;
  * it also ends when its motion does, and the copy is removed.
  */
 export function playLayoutSwap(
@@ -3640,7 +3636,7 @@ export function playLayoutSwap(
 
 /**
  * After a change commits, before paint: elements the page already renders
- * play frames over the change's progress on FR4's one motion, with no copy,
+ * play frames over the change's progress on one motion, with no copy,
  * such as a surface reaching over a gap a glide opens. Under Reduce Motion
  * with a coarse pointer, only opacity changes; under an immediate change,
  * nothing plays. Returns what ends them at once.
@@ -3689,11 +3685,11 @@ export function playLayoutFrames(
 }
 
 // ---------------------------------------------------------------------------
-// The edge reveal's two-state form (`spec:AST-105` FR9)
+// The edge reveal's two-state form
 // ---------------------------------------------------------------------------
 
 /**
- * An element's old state, held before a change commits for FR9's two-state
+ * An element's old state, held before a change commits for the two-state
  * edge reveal.
  */
 export interface LayoutEdgeHold {
@@ -3736,7 +3732,7 @@ export interface LayoutEdgeParts {
 const SETTLED: LayoutEdgeMotion = {end: () => {}, shown: () => null};
 
 /**
- * Before a change commits: hold `element`'s old state for FR9's two-state edge
+ * Before a change commits: hold `element`'s old state for the two-state edge
  * reveal, its box and the extent it shows along `edge`'s axis (`shown`, from a
  * running reveal, or its box), and its old state as one transient copy (null
  * when it cannot be copied, or under an immediate change). Returns null
@@ -3764,8 +3760,8 @@ export function holdLayoutEdge(
 }
 
 /**
- * After the change commits, before paint: FR9's two-state edge reveal, on
- * FR4's one motion. The state that is larger along `edge`'s axis is clipped
+ * After the change commits, before paint: the two-state edge reveal, on
+ * one motion. The state that is larger along `edge`'s axis is clipped
  * on that edge, from the extent the element showed to the new one: a conceal
  * covers the old state, held as the swap's copy, with the element raised
  * above it; a reveal opens the element, under the old state. With
@@ -3773,9 +3769,9 @@ export function holdLayoutEdge(
  * column), the edge rides its glide, frame by frame, so the two never part,
  * also when this reverses a running reveal; without it the edge follows the
  * motion's curve. `parts` gives the caller's own fades, told whether the edge
- * conceals and the element as it is now. Under Reduce Motion it follows
- * `design:reduced-motion`: opacity only under a coarse primary pointer (DR2),
- * an immediate change otherwise (DR3). `current` is the element after the
+ * conceals and the element as it is now. Under Reduce Motion it changes
+ * opacity only under a coarse primary pointer,
+ * an immediate change otherwise. `current` is the element after the
  * commit, when it remounted.
  */
 export function playLayoutEdge(
@@ -3965,7 +3961,7 @@ export function playLayoutEdge(
 }
 
 // ---------------------------------------------------------------------------
-// The edge reveal of a resized element (`spec:AST-105` FR9, no copy)
+// The edge reveal of a resized element (no copy)
 // ---------------------------------------------------------------------------
 
 /** A resized element's edge reveal, reported around its change. */
@@ -4155,10 +4151,9 @@ function holdExtent(
 }
 
 /**
- * Reports a resized element's edge reveal (`spec:AST-105` FR9) with no copy:
+ * Reports a resized element's edge reveal with no copy:
  * a resize controller's pane collapsing or opening beside the content it
- * shares a row with (`component:Resizable` FR8, `component:LayoutPanel`
- * FR7). Measure before the change commits and animate after the
+ * shares a row with. Measure before the change commits and animate after the
  * new size is applied, as `reportLayoutChange` does; the content beside the
  * element glides through that report. A larger extent reveals by `edge` from
  * the extent the element showed. A smaller one conceals: the element is held
@@ -4170,8 +4165,8 @@ function holdExtent(
  * moving edge rides the glide of the content on that side, frame by frame,
  * and a change made while it runs starts from the extent it shows. It slides:
  * nothing fades. Under Reduce Motion with a coarse primary pointer a reveal
- * fades in and a conceal lands at once (`design:reduced-motion` DR2); with a
- * fine one every change lands at once (DR3).
+ * fades in and a conceal lands at once; with a
+ * fine one every change lands at once.
  */
 export function reportLayoutEdge(
   handle: AnimatedLayout | null | undefined,
@@ -4431,7 +4426,7 @@ export function landLayoutGlideSideways(element: Element): void {
 
 /**
  * @internal The motion a change in `area` plays, for tests and for SideNav's
- * rail motion, which plays on the same clock (`component:SideNav` FR6).
+ * rail motion, which plays on the same clock.
  */
 export function layoutMotionFor(area: Element): LayoutMotion {
   return layoutMotion(area);

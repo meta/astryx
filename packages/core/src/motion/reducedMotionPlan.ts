@@ -7,8 +7,7 @@
  * @output planReducedMotion, TRAVEL_PROPERTIES and the plan's types
  * @position The animator's Reduce Motion planner (packages/core/src/motion):
  *   what one call becomes under Reduce Motion. animator.ts applies the plan;
- *   the policy itself is described in its header (design:reduced-motion
- *   DR1–DR4).
+ *   the policy itself is described in its header.
  *
  * With `fade` (a coarse primary pointer, or a touch drag's release), a call
  * becomes an opacity-only cross-fade whose travel lands while the element is
@@ -172,7 +171,7 @@ export function planReducedMotion(
   // A move still waiting to land (an earlier dip's) lands at this call's
   // invisible moment, never while the element shows.
   const pending = view.hasPendingLanding;
-  // Not a role: nothing lengthens it (design:reduced-motion DR4).
+  // Not a role: nothing lengthens it.
   const ms = reducedMotionCrossFade.durationMs;
   const landsLater = (
     at: number,
@@ -205,7 +204,7 @@ export function planReducedMotion(
   ) {
     return {atOnce: [], opacityFade: null, holds, landing: null, joins: true};
   }
-  // Travel lands only while the element is transparent (DR1, DR2): an
+  // Travel lands only while the element is transparent: an
   // entrance that starts visible, or an exit that ends visible, dips instead
   // when it has travel or a waiting landing to carry.
   const carries = travel.length > 0 || pending;

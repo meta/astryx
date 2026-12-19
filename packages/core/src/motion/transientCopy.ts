@@ -7,8 +7,7 @@
  *   `visiblePartCopy`, `placeOver` and `wrapText`: how Core makes, lays out
  *   and fades one transient copy of old content, on inertClone.ts's clone
  * @position Motion foundation, internal to core; the copy mechanism the
- *   in-place swap uses (`spec:AST-105` FR8,
- *   `architecture:component-style-authoring` INV7). It also makes the
+ *   in-place swap uses. It also makes the
  *   layer's exit copy and the Reduce Motion cross-fade's copy.
  *   motion/animatedLayout.ts, Layer/layerExitCopy.ts and
  *   motion/reducedMotionCrossFade.ts import it.

@@ -21,8 +21,7 @@
 import {registerMotionTable} from '../roles';
 
 // The value of `scroll.delaysContentTouchesMs` (sourced there), its own
-// export so the press clocks read it without the rest of the table
-// (`architecture:component-style-authoring` INV6).
+// export so the press clocks read it without the rest of the table.
 export const DELAYS_CONTENT_TOUCHES_MS = 150;
 
 export const scroll = {
@@ -101,9 +100,9 @@ export const scroll = {
    * rate (e^(−0.0097)) whose rest point is the top: a decay with a
    * starting velocity of 9.7 × the distance per second. A tap starts it, not
    * a throw, so under Reduce Motion it is a transition, not a coast: it
-   * cross-fades to the top within 200 ms on a coarse pointer (DR2) and jumps
-   * there on any other (DR3). Only momentum that continues a throw keeps
-   * decaying under Reduce Motion (`design:reduced-motion` DR2, DEC-2), so a
+   * cross-fades to the top within 200 ms on a coarse pointer and jumps
+   * there on any other. Only momentum that continues a throw keeps
+   * decaying under Reduce Motion, so a
    * component checks for Reduce Motion before it plays this decay.
    * @source measured: UIKit lab (injected host app), iOS 26.2 simulator,
    *   iPhone 17 Pro, setContentOffset log after status-bar taps (starts 85–95
