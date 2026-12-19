@@ -162,7 +162,8 @@ owns Theme provider behavior; this record owns where a layer's DOM is hosted.
   Core's anchored hint (`hooks/anchoredHint.tsx`, reorder mode's hint and the
   keyboard hint) uses this mode with no fallbacks: it shifts back inside the
   viewport at the inline end, and near the viewport's bottom it does not flip
-  above its anchor and can sit partly off screen; and
+  above its anchor and can sit partly off screen. In Firefox, the keyboard
+  hint in a right-to-left layout lands far from its item (INV5 gap); and
 - **fixed:** the caller supplies viewport `x` and `y` coordinates and receives no
   CSS-anchor geometry.
 
@@ -180,11 +181,13 @@ axis; a flip mirrors the insets, margins and self alignment together.
 Clearance is applied to both edges of the placement axis so a flip retains the
 gap.
 
-INV5 gap: in Firefox, an anchored keyboard hint in a right-to-left layout can
-land far from its focused item instead of aligned with the item's edge.
-Chromium places it at that edge. Firefox is in the full-support tier
-(`spec:AST-013` FR1, FR5), so this is a gap in that tier, not a reduced-support
-case.
+INV5 gap: in Firefox, a side-placed or centred anchored layer whose direction
+differs from the document root's can land away from its anchor on the inline
+axis, because both of its inline insets are set, and an anchored keyboard hint
+in a right-to-left layout lands far from its focused item. A start- or
+end-aligned layer above or below its trigger lands beside it. Firefox is in the
+full-support tier (`spec:AST-013` FR1, FR5), so this is a gap in that tier, not
+a reduced-support case.
 
 INV21 gap: in Firefox, after a scroll of the page or of a container around the
 trigger, a layer that its own option places from its anchor at its block-start
@@ -353,13 +356,13 @@ anchored geometry, or collision fallbacks.
 Public docs do not yet state this reduced behavior as a support boundary. The
 accepted support contract and documentation change are owned by `spec:AST-003`.
 
-In the full-support tier, Firefox has two placement gaps that this record
-names under INV5 and INV21: an anchored keyboard hint in a right-to-left layout
-can land far from its focused item; and a layer that its own option places
-from its anchor at its block-start edge, with a block-end inset that is not
-`auto`, ignores a scroll of the page or of a container around its trigger,
-and, after such a scroll, a tall Tooltip fitted to the room above its trigger
-on a phone takes the wrong size and position.
+In the full-support tier, Firefox has two placement gaps that this record names
+under INV5 and INV21: a side-placed or centred layer, or the keyboard hint,
+whose direction differs from the root's can land away from its anchor; and a
+layer that its own option places from its anchor at its block-start edge, with a
+block-end inset that is not `auto`, ignores a scroll of the page or of a
+container around its trigger, and, after such a scroll, a tall Tooltip fitted to
+the room above its trigger on a phone takes the wrong size and position.
 
 ### Current Popover lifecycle and light dismissal
 
