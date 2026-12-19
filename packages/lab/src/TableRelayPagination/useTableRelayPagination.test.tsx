@@ -315,6 +315,32 @@ describe('useTableRelayPagination', () => {
     expect(status()).toBe('page 3');
   });
 
+  it('allows an explicit retry when a settled request publishes no new edges', async () => {
+    const {loadNext, calls} = createLoader();
+    const {rerender} = render(
+      <Fixture value={connection(4)} loadNext={loadNext} />,
+    );
+    await clickNext();
+    await clickNext();
+    await act(async () => {
+      calls[0].resolve();
+    });
+
+    expect(status()).toBe('page 2');
+    expect(names()).toEqual(['Cy', 'Di']);
+    expect(loadNext).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', {name: 'Retry'}));
+    expect(calls.map(call => call.count)).toEqual([2, 2]);
+    rerender(<Fixture value={connection(5)} loadNext={loadNext} />);
+    await act(async () => {
+      calls[1].resolve();
+    });
+    expect(status()).toBe('page 3');
+    expect(names()).toEqual(['Eve']);
+    expect(loadNext).toHaveBeenCalledTimes(2);
+  });
+
   it('asks for no more edges while a request is in flight', async () => {
     const {loadNext} = createLoader();
     render(<Fixture value={connection(4)} loadNext={loadNext} />);

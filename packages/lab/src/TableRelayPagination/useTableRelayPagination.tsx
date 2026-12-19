@@ -90,7 +90,7 @@ export interface UseTableRelayPaginationResult<
   isLoading: boolean;
   /** Why the latest loadNext call failed, or null. */
   error: Error | null;
-  /** Calls loadNext again after a failure. */
+  /** Retries a failed call or a settled call that did not publish new edges. */
   retry: () => void;
 }
 

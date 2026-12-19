@@ -88,7 +88,7 @@ export default {
       name: 'retry',
       type: '() => void',
       description:
-        'Calls loadNext again for the missing edges after a failure. It does nothing while a call is in flight.',
+        'Calls loadNext again for the missing edges after a failure or when a completed call publishes no new edges. It does nothing while a call is in flight or when the requested page is full.',
     },
   ],
   usage: {
