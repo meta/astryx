@@ -39,13 +39,13 @@ import {linkHook} from './linkHook';
 
 // The oracle: each palette token gets a distinct literal per mode in a test
 // theme, so an expected paint is the literal the theme assigns to that token.
-// Slot order is the categorical token order: blue, orange, purple.
+// Slot order is the categorical token order: blue, pink, then brown.
 const PALETTE_THEME = defineTheme({
   name: 'band-link-test',
   tokens: {
     '--color-data-categorical-blue': 'light-dark(#101001, #202001)',
-    '--color-data-categorical-orange': 'light-dark(#101002, #202002)',
-    '--color-data-categorical-purple': 'light-dark(#101003, #202003)',
+    '--color-data-categorical-pink': 'light-dark(#101002, #202002)',
+    '--color-data-categorical-brown': 'light-dark(#101003, #202003)',
   },
 });
 const LIGHT = ['#101001', '#101002', '#101003'];

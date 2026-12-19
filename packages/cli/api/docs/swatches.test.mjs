@@ -789,7 +789,7 @@ describe('a tag beside an image', () => {
       scaffold({'@cli-stand-in/kit': {'swatch-pictured.doc.mjs': PICTURED}});
       expect((await read('swatch-pictured', 'colors')).content).toEqual([
         {type: 'prose', text: 'Image: Grid lines behind four bars.'},
-        {type: 'prose', text: 'Grid lines are #FFFFFF1A, bars #1E81F0.'},
+        {type: 'prose', text: 'Grid lines are #FFFFFF1A, bars #348FFD.'},
         {
           type: 'list',
           style: 'do',
@@ -800,7 +800,7 @@ describe('a tag beside an image', () => {
         .content;
       expect(kept[0]).toMatchObject({
         type: 'image',
-        caption: 'Grid lines are #FFFFFF1A, bars #1E81F0.',
+        caption: 'Grid lines are #FFFFFF1A, bars #348FFD.',
       });
       expect(kept[1].items[0]).toMatchObject({text: 'Draw text in #000000.'});
     },
@@ -831,7 +831,7 @@ describe('a tag beside an image', () => {
     'is found by its value in a caption',
     async () => {
       scaffold({'@cli-stand-in/kit': {'swatch-pictured.doc.mjs': PICTURED}});
-      const found = await search('1E81F0', {cwd: tmpDir, type: 'doc'});
+      const found = await search('348FFD', {cwd: tmpDir, type: 'doc'});
       expect(JSON.stringify(found)).toContain('swatch-pictured');
     },
     SLOW,

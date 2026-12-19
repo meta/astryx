@@ -104,15 +104,15 @@ const byName: TokenResolver = name => name;
 // The ten categorical data tokens, in the palette's declaration order.
 const CATEGORICAL = [
   '--color-data-categorical-blue',
-  '--color-data-categorical-orange',
-  '--color-data-categorical-purple',
-  '--color-data-categorical-green',
   '--color-data-categorical-pink',
+  '--color-data-categorical-brown',
+  '--color-data-categorical-indigo',
+  '--color-data-categorical-orange',
   '--color-data-categorical-cyan',
   '--color-data-categorical-red',
   '--color-data-categorical-teal',
-  '--color-data-categorical-brown',
-  '--color-data-categorical-indigo',
+  '--color-data-categorical-purple',
+  '--color-data-categorical-green',
 ];
 
 const HUES: SequentialHue[] = [
@@ -269,12 +269,17 @@ describe('resolver values', () => {
       '--color-border': 'rgba(5, 54, 89, 0.1)',
     };
     const colors = getChartColorsFromResolver(name => values[name] ?? '');
-    expect(colors.categorical(5)).toEqual([
+    expect(colors.categorical(10)).toEqual([
       '#0171e3',
+      '',
+      '',
+      '',
       'rgb(235 110 0)',
+      '',
+      '',
+      '',
       'var(--brand-purple)',
       'light-dark(#0B991F, #0B991F)',
-      '',
     ]);
     expect(colors.semantic.positive).toBe('light-dark(#0B991F, #0B991F)');
     expect(colors.structural.grid).toBe('rgba(5, 54, 89, 0.1)');
@@ -290,6 +295,13 @@ describe('getChartColors', () => {
       '--color-data-red-5': ['#333333', '#444444'],
     },
   });
+
+  it.each(['light', 'dark'] as const)(
+    'uses the inherited Brown value in slot three for a %s theme without an override',
+    mode => {
+      expect(getChartColors(theme, mode).categorical(3)[2]).toBe('#965E03');
+    },
+  );
 
   it('resolves theme values for the requested mode, light by default', () => {
     expect(getChartColors(theme).categorical(1)).toEqual(['#111111']);
