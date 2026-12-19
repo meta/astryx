@@ -148,7 +148,11 @@ export class HoverGestureRecognizer {
     this.leaveGroup();
   }
 
-  private showAsMember(document: Document, group: string, owner: HoverOwner): void {
+  private showAsMember(
+    document: Document,
+    group: string,
+    owner: HoverOwner,
+  ): void {
     groupsOf(document).set(group, {recognizer: this, owner});
     this.membership = {document, group};
     owner.show();

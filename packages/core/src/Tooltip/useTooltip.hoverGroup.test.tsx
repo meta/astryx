@@ -9,7 +9,16 @@
  *   shows at once, and the open tooltip closes.
  */
 
-import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {useTooltip, type TooltipOptions} from './useTooltip';
 
@@ -49,7 +58,10 @@ function Trigger({label, ...options}: TooltipOptions & {label: string}) {
   const tooltip = useTooltip(options);
   return (
     <>
-      <button type="button" ref={tooltip.ref} aria-describedby={tooltip.describedBy}>
+      <button
+        type="button"
+        ref={tooltip.ref}
+        aria-describedby={tooltip.describedBy}>
         {label}
       </button>
       {tooltip.renderTooltip(`${label} help`)}
@@ -159,7 +171,10 @@ describe('useTooltip — hover group', () => {
       return (
         <>
           {hasTrigger ? (
-            <button type="button" ref={tooltip.ref} aria-describedby={tooltip.describedBy}>
+            <button
+              type="button"
+              ref={tooltip.ref}
+              aria-describedby={tooltip.describedBy}>
               A
             </button>
           ) : null}

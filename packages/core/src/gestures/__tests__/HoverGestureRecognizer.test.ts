@@ -1,7 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {HoverGestureRecognizer, type HoverOwner} from '../HoverGestureRecognizer';
+import {
+  HoverGestureRecognizer,
+  type HoverOwner,
+} from '../HoverGestureRecognizer';
 
 function makeOwner(overrides: Partial<HoverOwner> = {}) {
   let open = false;
