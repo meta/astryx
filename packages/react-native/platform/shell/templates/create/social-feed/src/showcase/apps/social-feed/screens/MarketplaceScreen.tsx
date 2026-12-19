@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Marketplace: the native large title with the native header search bar (rulebook R34: results filter as the person
+ * Marketplace: the native large title (inline on iOS at accessibility text sizes, where the large one cut the word) with the native header search bar (rulebook R34: results filter as the person
  * types), the library's filter TokenGroup of categories (one at a time, scrolling), then the listings in a two-column
  * virtualized grid (React Native's FlatList — the library's Grid is not virtualized, G25). Each cell is a library
  * ClickableCard (transparent, no padding: square procedural art, price, title, place) inside the library's
@@ -59,6 +59,10 @@ import {
   useScreenScrollProps,
 } from '../../../../nav';
 import type {StackScreenProps} from '../../../../nav';
+import {
+  titleDisplayOptions,
+  useLargeTextTitleDisplayMode,
+} from '../../../shared/largeTextTitle';
 
 export const CATEGORY_LABELS: Readonly<Record<ListingCategory, string>> = {
   home: STRINGS.categoryHome,
@@ -192,9 +196,13 @@ export function MarketplaceScreen(): React.JSX.Element {
     () => filterListings(category, query, state.hiddenListings),
     [category, query, state.hiddenListings],
   );
+  // The title's display goes on the stack with the search, where the system bar reads it: inline on iOS at accessibility
+  // text sizes (the large title cut "Marketplace" to "Marketp…" at AX5), large otherwise. The stacked search field sits
+  // under the bar either way.
+  const titleMode = useLargeTextTitleDisplayMode();
   const options = useMemo(
-    () =>
-      stackHeaderOptions({
+    () => ({
+      ...stackHeaderOptions({
         search: (
           <StackHeaderSearch
             {...searchBarOptions(a, {
@@ -205,7 +213,9 @@ export function MarketplaceScreen(): React.JSX.Element {
           />
         ),
       }),
-    [a],
+      ...titleDisplayOptions(titleMode),
+    }),
+    [a, titleMode],
   );
   return (
     <ScreenView options={options} testID="social-marketplace">

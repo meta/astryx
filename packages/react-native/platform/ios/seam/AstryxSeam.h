@@ -33,6 +33,7 @@
 #import "AstryxImageMarkupModule.h"
 #import "AstryxImageViewHost.h"
 #import "AstryxImagesModule.h"
+#import "AstryxInertViewHost.h"
 #import "AstryxKeyboardDockHost.h"
 #import "AstryxLaunchModule.h"
 #import "AstryxMaterialViewHost.h"

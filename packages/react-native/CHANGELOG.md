@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+- **iOS: under a stack or tabs host, a scroll view whose offset a later commit puts back reports its drawn offset
+  again.** On a surface with an Astryx stack or tabs host, UIKit can move a list's offset when the list reaches the
+  window under a navigation bar (the automatic top inset), and the scroll view reports the new offset to the shadow
+  tree. In React Native 0.88 a JavaScript commit that started before that report landed could still mount the older
+  offset a moment later: it lays the list out from the older state and keeps that state when it retries. Until the
+  person scrolled, `measure` and `measureInWindow` inside the list then read the bar's height off. When a mount
+  transaction updates a scroll view to a state that is not newer than the one it replaces, or to a state that keeps the
+  replaced state's offset, and the offset UIKit draws differs from that state's, the scroll view now reports its drawn
+  offset again once that transaction ends: one state update, and one `onScroll` with the true offset when its
+  `scrollEventThrottle` allows it. Updates that move the offset to a newer state are left to React Native. A surface
+  with no stack or tabs host is not checked, and inside an app extension a mount is checked only while a stack or tabs
+  host of its surface is in a window. No app change is needed.
+- **Android: a repeated `assertive` announcement changes its live region again.** On Android, an `assertive`
+  announcement of the same words as the last one now changes the window's live region again (it used to keep the old
+  words, so nothing changed), and the region empties 2 s after the last message. Each window's region has two slots
+  with an empty label when idle; an announcement writes its words into the slot the previous one emptied. Limits: the
+  same words sent twice within one frame are joined into one change, and a change that comes about a second after the
+  last one is still made, whatever speech is already queued. Polite announcements and iOS are unchanged. No app
+  change is needed.
+- **Drawn tabs (`render="drawn"`): keyboard focus no longer reaches an unselected tab.** The drawn tabs view keeps a
+  visited tab mounted and laid out when another tab is selected, so the tab keeps its state, and draws it transparent,
+  out of touch and out of the accessibility tree. On Android, keyboard focus (Tab, the arrow keys, a D-pad, switch
+  access) moves by position over every focusable view in the window, so Tab from a control near the top of the
+  selected tab could land on a control of the hidden tab, and no visible control showed the focus. An unselected tab
+  is now inert, as the web hides an inactive tab panel: no touch, no screen reader and no keyboard focus. Selecting
+  it restores all three. TalkBack and VoiceOver already skipped it and still do. On Android a control focused in the
+  tab being left now loses the focus when another tab is selected. In touch mode (a tap or TalkBack) a text field
+  there blurs (its `onBlur` runs), its soft keyboard closes and no other field takes the focus; after a hardware key
+  press the window focuses its first focusable view outside the tab. A new Android native view,
+  `AstryxInertView` (prop `inert`), blocks keyboard focus for its subtree while `inert`. iOS does not register it, and
+  a binary without it renders a plain View with the touch and accessibility props, as before. No app change is
+  needed.
 - **Android: an `assertive` announcement interrupts TalkBack.** `announce(message, 'assertive')` from `useAnnounce()`,
   `useAnnounceOnChange(message, {priority: 'assertive'})` and the components that announce assertively (an error
   `Toast`, a `FieldStatus` error) now change an assertive live region that each window keeps on Android.

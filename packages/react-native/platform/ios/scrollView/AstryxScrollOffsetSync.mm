@@ -114,7 +114,7 @@ static NSArray<UIView *> *AstryxDetachedRoots(UIView *host)
   return roots;
 }
 
-NSInteger AstryxReportStaleInsertedScrollOffsets(const MountingTransaction &transaction, UIView *host)
+NSInteger AstryxReportStaleMountedScrollOffsets(const MountingTransaction &transaction, UIView *host)
 {
   // Inside an app extension there is no shared application to list the scenes, so a host in no window could search no
   // window at all: it leaves the transaction to a host in a window, which marks it handled.
@@ -130,12 +130,24 @@ NSInteger AstryxReportStaleInsertedScrollOffsets(const MountingTransaction &tran
   NSArray<UIView *> *detached = nil;
   NSInteger reported = 0;
   for (const auto &mutation : transaction.getMutations()) {
-    if (mutation.type != ShadowViewMutation::Insert) continue;
+    const bool inserted = mutation.type == ShadowViewMutation::Insert;
+    if (!inserted && mutation.type != ShadowViewMutation::Update) continue;
     const auto &child = mutation.newChildShadowView;
     if (child.componentName == nullptr || std::strcmp(child.componentName, "ScrollView") != 0 || !child.state) continue;
     auto state = std::dynamic_pointer_cast<const ScrollViewShadowNode::ConcreteState>(child.state);
     if (!state) continue;
     if (!child.props) continue;
+    if (!inserted) {
+      // A commit that started before the scroll view's report landed can keep the older offset (see the header). Its
+      // state is not newer than the report's. When the report mounted first, the update goes to a state that is not
+      // newer than the mounted one. When both mount in one transaction, the update keeps the mounted offset. An update
+      // that moves the offset to a newer state is React Native's own report, and is left alone.
+      auto mounted = std::dynamic_pointer_cast<const ScrollViewShadowNode::ConcreteState>(mutation.oldChildShadowView.state);
+      if (!mounted || mounted == state) continue;
+      const bool notNewer = state->getRevision() <= mounted->getRevision();
+      const bool keepsOffset = state->getData().contentOffset == mounted->getData().contentOffset;
+      if (!notNewer && !keepsOffset) continue;
+    }
     windows = windows ?: AstryxWindowRoots(host);
     UIView *view = AstryxScrollComponentIn(windows, child.tag, child.props.get());
     if (view == nil) {

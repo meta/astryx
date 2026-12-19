@@ -27,6 +27,7 @@ import {announce, useAnnounceOnChange} from '../internal/a11y';
 import {ModalWindow} from '../internal/modalWindow';
 
 const REGION = 'astryx-announce-assertive';
+const SLOT = 'astryx-announce-assertive-slot';
 
 const mounted: ReactTestRenderer[] = [];
 
@@ -47,8 +48,18 @@ function regions(tree: ReactTestRenderer) {
   );
 }
 
+function slots(region: ReactTestInstance): ReactTestInstance[] {
+  return region.findAll(
+    node => typeof node.type === 'string' && node.props.testID === SLOT,
+  );
+}
+
+/** The region's words: the label of the slot that holds them. */
 function label(region: ReactTestInstance): string {
-  return (region.props.accessibilityLabel as string | undefined) ?? '';
+  return slots(region)
+    .map(slot => slot.props.accessibilityLabel as string)
+    .filter(text => text !== '')
+    .join(' ');
 }
 
 function words(tree: ReactTestRenderer): string {
@@ -84,15 +95,66 @@ describe('assertive announcements on Android', () => {
     selectingPlatform('android', () => {
       const tree = renderWithTheme(<LayerProvider>{null}</LayerProvider>);
       const region = queryByTestID(tree.root, REGION);
-      expect(region?.props.accessibilityLiveRegion).toBe('assertive');
       expect(region?.props.pointerEvents).toBe('none');
-      // TalkBack reads the region's own label: a child (a clipped text) is not visible to it.
-      expect(region?.children).toHaveLength(0);
+      const pair = region ? slots(region) : [];
+      expect(pair).toHaveLength(2);
+      for (const slot of pair) {
+        expect(slot.props.accessibilityLiveRegion).toBe('assertive');
+        // TalkBack reads the slot's own label: a child (a clipped text) is not visible to it.
+        expect(slot.children).toHaveLength(0);
+        // An empty label, never undefined: a removed label stays on the native view.
+        expect(slot.props.accessibilityLabel).toBe('');
+      }
       expect(words(tree)).toBe('');
       act(() => announce('Connection lost', 'assertive'));
       nextFrame();
       expect(words(tree)).toBe('Connection lost');
       expect(calls()).toEqual([]);
+    });
+  });
+
+  it('change a slot for every message, so the same words announced twice are spoken twice, then empty both', () => {
+    selectingPlatform('android', () => {
+      const tree = renderWithTheme(<LayerProvider>{null}</LayerProvider>);
+      const region = queryByTestID(tree.root, REGION);
+      if (!region) {
+        throw new Error('no assertive region');
+      }
+      const labels = () =>
+        slots(region).map(slot => slot.props.accessibilityLabel as string);
+      // Each label a slot takes, in order: a change is a new entry.
+      const seen: string[][] = [[], []];
+      const record = () =>
+        labels().forEach((text, index) => {
+          const history = seen[index];
+          if (!history) {
+            return;
+          }
+          if (history.length === 0 || history[history.length - 1] !== text) {
+            history.push(text);
+          }
+        });
+      record();
+      act(() => announce('Your post is shared', 'assertive'));
+      record();
+      nextFrame();
+      record();
+      act(() => announce('Your post is shared', 'assertive'));
+      record();
+      nextFrame();
+      record();
+      // Each message turned an empty slot into the words: two changes, one per message.
+      const spoken = seen.flatMap(history =>
+        history.filter(
+          (text, index) => text !== '' && history[index - 1] === '',
+        ),
+      );
+      expect(spoken).toEqual(['Your post is shared', 'Your post is shared']);
+      expect(words(tree)).toBe('Your post is shared');
+      act(() => {
+        jest.advanceTimersByTime(2000);
+      });
+      expect(labels()).toEqual(['', '']);
     });
   });
 
