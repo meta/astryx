@@ -28,7 +28,10 @@
  * Scope: `.js`, `.mjs` and `.cjs` scripts named in a step's `run:`.
  */
 
+import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 
@@ -110,8 +113,45 @@ export function skipsWhenMissing(run, script) {
 }
 
 /**
+ * Whether git's sparse patterns without cone mode check `file` out: the last
+ * pattern that matches the path decides, and a path no pattern matches
+ * follows its folder.
+ * @param {string[]} patterns
+ * @param {string} file
+ */
+export function sparseIncludes(patterns, file) {
+  const decide = (target, isDir) => {
+    let included;
+    for (const line of patterns) {
+      const negated = line.startsWith('!');
+      let pattern = negated ? line.slice(1) : line;
+      if (pattern.endsWith('/')) {
+        if (!isDir) continue;
+        pattern = pattern.slice(0, -1);
+      }
+      // A pattern with a slash matches the whole path, else the last name.
+      const anchored = pattern.includes('/');
+      const glob = new RegExp(
+        `^${pattern
+          .replace(/^\//, '')
+          .split('*')
+          .map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+          .join('[^/]*')}$`,
+      );
+      if (glob.test(anchored ? target : target.split('/').at(-1)))
+        included = !negated;
+    }
+    if (included !== undefined) return included;
+    const slash = target.lastIndexOf('/');
+    return slash > 0 && decide(target.slice(0, slash), true);
+  };
+  return decide(file, false);
+}
+
+/**
  * Whether the job's scope checkout (`path: .test-scope`, the workflow's own
- * commit) holds the script: a sparse-checkout directory contains it.
+ * commit) holds the script: a cone folder contains it, or, without cone
+ * mode, git's patterns check it out.
  */
 export function scopeHolds(job, script) {
   const scope = (job.steps ?? []).find(
@@ -124,24 +164,9 @@ export function scopeHolds(job, script) {
     .split('\n')
     .map(line => line.trim())
     .filter(Boolean);
-  // Without cone mode, `!/<dir>/*/` after `/<dir>/` keeps only the folder's
-  // direct files (`!/*/` after `/*`: the root's).
-  const directOnly = new Set(
-    lines
-      .filter(line => /^!\/(.*\/)?\*\/$/.test(line))
-      .map(line => line.slice(2, -3).replace(/\/$/, '')),
-  );
-  const holds = (dir, rest) => !directOnly.has(dir) || !rest.includes('/');
-  return lines.some(line => {
-    if (line.startsWith('!')) return false;
-    if (line === '/*') return holds('', script);
-    if (line.includes('*')) return false;
-    // A cone folder, or a folder pattern a checkout without cone mode names.
-    const dir = line.replace(/^\//, '').replace(/\/$/, '');
-    return (
-      script.startsWith(`${dir}/`) && holds(dir, script.slice(dir.length + 1))
-    );
-  });
+  if (scope?.with?.['sparse-checkout-cone-mode'] === false)
+    return sparseIncludes(lines, script);
+  return lines.some(dir => script.startsWith(`${dir.replace(/\/$/, '')}/`));
 }
 
 /**
@@ -394,10 +419,15 @@ describe('pull-request jobs that check out the head', () => {
     const script = '.github/scripts/new-check.mjs';
     const scope = (
       dirs = ['.github/actions/test-scope', '.github/scripts'],
+      cone = true,
     ) => ({
       name: 'Check out the scope action',
       uses: 'actions/checkout@v7',
-      with: {'sparse-checkout': dirs.join('\n'), path: '.test-scope'},
+      with: {
+        'sparse-checkout': dirs.join('\n'),
+        ...(cone ? {} : {'sparse-checkout-cone-mode': false}),
+        path: '.test-scope',
+      },
     });
     const head = {
       name: 'Checkout',
@@ -441,7 +471,7 @@ describe('pull-request jobs that check out the head', () => {
       expect(
         unguardedScripts({
           steps: [
-            scope([...direct, '/.github/actions/test-scope/']),
+            scope([...direct, '/.github/actions/test-scope/'], false),
             fromScope,
             head,
           ],
@@ -449,9 +479,84 @@ describe('pull-request jobs that check out the head', () => {
       ).toEqual([`Run from the scope checkout: ${script}`]);
       expect(
         unguardedScripts({
-          steps: [scope([...direct, '/.github/scripts/']), fromScope, head],
+          steps: [
+            scope([...direct, '/.github/scripts/'], false),
+            fromScope,
+            head,
+          ],
         }),
       ).toEqual([]);
+    });
+
+    it('lets the last matching pattern decide, as git does', () => {
+      // `!/.github/*/` after `/.github/scripts/` leaves the folder out again.
+      expect(
+        unguardedScripts({
+          steps: [
+            scope(
+              ['/*', '!/*/', '/.github/scripts/', '/.github/', '!/.github/*/'],
+              false,
+            ),
+            fromScope,
+            head,
+          ],
+        }),
+      ).toEqual([`Run from the scope checkout: ${script}`]);
+    });
+
+    it('agrees with git on which files the patterns check out', () => {
+      const patterns = [
+        ['/*', '!/*/', '/.github/scripts/', '/.github/', '!/.github/*/'],
+        ['/*', '!/*/', '/.github/', '!/.github/*/', '/.github/scripts/'],
+        ['/*', '!/*/', '/scripts/lib/', '*.spec.ts', '!/packages/b/'],
+      ];
+      const files = [
+        'package.json',
+        '.github/ci.json',
+        '.github/scripts/check.mjs',
+        '.github/scripts/lib/deep.mjs',
+        '.github/actions/a/action.yml',
+        'scripts/lib/x.mjs',
+        'scripts/top.mjs',
+        'packages/a/src/A.spec.ts',
+        'packages/a/src/A.tsx',
+        'packages/b/src/B.spec.ts',
+      ];
+      const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'sparse-order-'));
+      const runGit = (args, input) =>
+        execFileSync('git', ['-C', repo, ...args], {encoding: 'utf8', input});
+      try {
+        runGit(['init', '-q']);
+        for (const file of files) {
+          fs.mkdirSync(path.join(repo, path.dirname(file)), {recursive: true});
+          fs.writeFileSync(path.join(repo, file), file);
+        }
+        runGit(['add', '-A']);
+        runGit([
+          '-c',
+          'user.name=t',
+          '-c',
+          'user.email=t@t',
+          'commit',
+          '-qm',
+          't',
+        ]);
+        for (const list of patterns) {
+          runGit(
+            ['sparse-checkout', 'set', '--no-cone', '--stdin'],
+            list.join('\n'),
+          );
+          const byGit = files.filter(file =>
+            fs.existsSync(path.join(repo, file)),
+          );
+          expect(
+            files.filter(file => sparseIncludes(list, file)),
+            list.join(' '),
+          ).toEqual(byGit);
+        }
+      } finally {
+        fs.rmSync(repo, {recursive: true, force: true});
+      }
     });
 
     it('rejects a scope checkout of another commit', () => {
