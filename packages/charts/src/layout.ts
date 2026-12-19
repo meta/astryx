@@ -35,6 +35,8 @@ export interface LayoutInput {
   series: SeriesDef[];
   width: number;
   height: number;
+  /** Resolved theme spacing cap in CSS pixels for categorical bar ends. */
+  barEndSpacing?: number;
   /** How the y-domain is derived when `yDomain` is not provided. Default 'auto'. */
   yBaseline?: YBaseline;
   /** Explicit y-domain [min, max]. Authoritative — no baseline/headroom/nice(). */
@@ -101,6 +103,7 @@ export function computeLayout({
   series,
   width,
   height,
+  barEndSpacing = 0,
   yBaseline,
   yDomain,
   xDomain,
@@ -161,11 +164,10 @@ export function computeLayout({
     const [lo, hi] = finiteExtent(xValues as number[], hintLo, hintHi);
     xScale = scaleLinear().domain([lo, hi]).range(xRange).nice();
   } else {
-    // Give categorical bars a fixed end gap without fixing the gaps between
-    // bars. Leave at least half the plot available when it is very narrow.
+    // Limit the themed end gap so narrow plots keep half their width for bars.
     const hasCategoricalBars =
       !isCategoricalGrid && series.some(s => s.type === 'bar');
-    const barEndGap = Math.min(16, width / 4);
+    const barEndGap = Math.min(barEndSpacing, width / 4);
     const band = scaleBand<string>().domain(xValues.map(String));
     xScale = hasCategoricalBars
       ? band.range([barEndGap, width - barEndGap]).paddingInner(0.2)

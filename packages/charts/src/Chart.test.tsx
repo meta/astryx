@@ -140,12 +140,15 @@ function resizeElement(element: Element, width: number) {
   });
 }
 
-/** Reports a width to the element the newest live observer watched last. */
+const isPlotMeasure = (element: Element) => element.tagName !== 'SPAN';
+
+/** Reports a width to the element measuring the plot, not the spacing token. */
 function reportWidth(width: number) {
   const root = observers
-    .filter(o => !o.disconnected && o.elements.length > 0)
-    .at(-1)
-    ?.elements.at(-1);
+    .filter(o => !o.disconnected)
+    .flatMap(o => o.elements)
+    .filter(isPlotMeasure)
+    .at(-1);
   if (!root) {
     throw new Error('Chart did not subscribe to ResizeObserver');
   }
@@ -324,6 +327,7 @@ describe('Chart default plot layout', () => {
     xKey: 'month',
     series: [bar('value')],
     height: 244,
+    barEndSpacing: 16,
   };
 
   it('fits the automatic Y domain to the default guides, but honors an explicit domain', () => {
@@ -356,6 +360,34 @@ describe('Chart default plot layout', () => {
     });
     expect(gaps[0]).toBeCloseTo(16);
     expect(gaps[1]).toBeGreaterThan(gaps[0]!);
+  });
+
+  it('caps the end spacing at a quarter of a very narrow plot', () => {
+    const {xScale} = computeLayout({...input, width: 48, barEndSpacing: 20});
+    expect(xScale.range()).toEqual([12, 36]);
+  });
+
+  it('uses the browser-resolved bar spacing and responds to token changes without a plot resize', () => {
+    const ranges: number[][] = [];
+    function CaptureRange() {
+      const {xScale} = useChart();
+      ranges.push(xScale.range());
+      return null;
+    }
+    const {container} = render(
+      <Chart data={monthly} xKey="month" series={input.series}>
+        <CaptureRange />
+      </Chart>,
+    );
+    const measure = container.querySelector('span[aria-hidden="true"]');
+    if (!measure) {
+      throw new Error('Expected a bar spacing measurement');
+    }
+    reportElementWidth(measure, 16);
+    reportWidth(600);
+    expect(ranges.at(-1)).toEqual([16, 512]);
+    reportElementWidth(measure, 24);
+    expect(ranges.at(-1)).toEqual([24, 504]);
   });
 });
 
@@ -650,7 +682,7 @@ describe('Chart data table empty values', () => {
 });
 
 describe('Chart measurement gate', () => {
-  it('renders only an empty height-reserving placeholder until the container reports a width', () => {
+  it('reserves height without drawing a plot before the container reports a width', () => {
     const {container} = render(
       <Chart data={data} xKey="month" series={[bar('revenue')]} height={300} />,
     );
@@ -659,7 +691,8 @@ describe('Chart measurement gate', () => {
     const placeholder = container.firstElementChild as HTMLElement;
     expect(placeholder.tagName).toBe('DIV');
     expect(placeholder.style.height).toBe('300px');
-    expect(placeholder.childElementCount).toBe(0);
+    expect(placeholder.querySelector('svg')).toBeNull();
+    expect(placeholder.textContent).toBe('');
   });
 });
 
@@ -823,9 +856,10 @@ describe('Chart plot measurement', () => {
       .querySelector('svg > g > rect[fill="transparent"]')
       ?.getAttribute('width');
   const liveObservers = () => observers.filter(o => !o.disconnected);
-  // The one element a live observer watches.
   const observedElement = () => {
-    const elements = liveObservers().flatMap(o => o.elements);
+    const elements = liveObservers()
+      .flatMap(o => o.elements)
+      .filter(isPlotMeasure);
     expect(elements).toHaveLength(1);
     return elements[0];
   };
@@ -848,7 +882,6 @@ describe('Chart plot measurement', () => {
       // No plot is drawn until the chart area beside the legend reports a
       // width. The root is not observed.
       expect(container.querySelector('svg')).toBeNull();
-      expect(observers).toHaveLength(1);
       const area = observedElement();
       expect(area).not.toBe(root);
       expect(area.parentElement).toContainElement(legendList);
@@ -880,11 +913,9 @@ describe('Chart plot measurement', () => {
         />,
       );
       const root = container.firstElementChild as HTMLElement;
-      expect(observers).toHaveLength(1);
       expect(observedElement()).toBe(root);
 
       reportElementWidth(root, 600);
-      expect(observers).toHaveLength(1);
       expect(plotWidth(container)).toBe('528');
     },
   );
@@ -1077,7 +1108,8 @@ describe('Chart plot measurement', () => {
     const {container, rerender} = render(chart('end'));
     const root = container.firstElementChild as HTMLElement;
     // The root is 600 px wide; the chart area beside the legend is 400 px.
-    const widthOf = (element: Element) => (element === root ? 600 : 400);
+    const widthOf = (element: Element) =>
+      !isPlotMeasure(element) ? 16 : element === root ? 600 : 400;
     deliverFirstNotifications(widthOf);
     expect(appWidths).toEqual([600]);
     // 400 - 48 - 24 = 328.
@@ -1111,7 +1143,7 @@ describe('Chart plot measurement', () => {
         />,
       );
       reportElementWidth(observedElement(), 400);
-      expect(liveObservers()).toHaveLength(1);
+      expect(liveObservers().flatMap(o => o.elements)).toHaveLength(2);
 
       unmount();
       expect(liveObservers()).toHaveLength(0);

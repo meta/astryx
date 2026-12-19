@@ -385,12 +385,16 @@ describe('ChartAxis top and right positions', () => {
     const top = screen.getByRole('group', {name: 'top axis'});
     expect(top).not.toHaveAttribute('transform');
     const topLabel = within(top).getByText('Jan');
-    expect(topLabel).toHaveAttribute('y', '-8');
+    expect(getComputedStyle(topLabel).transform).toMatch(
+      /^translateY\(calc\(-1 \* var\(/,
+    );
     expect(topLabel).toHaveAttribute('dominant-baseline', 'text-after-edge');
 
     const right = screen.getByRole('group', {name: 'right axis'});
     expect(right).toHaveAttribute('transform', 'translate(528,0)');
-    expect(within(right).getByText('0')).toHaveAttribute('x', '8');
+    expect(getComputedStyle(within(right).getByText('0')).transform).toMatch(
+      /^translateX\(var\(/,
+    );
     expect(sideOfTick(within(right).getByText('0'))).toBe('right');
   });
 });

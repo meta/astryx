@@ -141,6 +141,13 @@ const styles = stylex.create({
     minWidth: 0,
     overflow: 'clip',
   },
+  barEndMeasure: {
+    position: 'absolute',
+    inlineSize: spacingVars['--spacing-4'],
+    blockSize: 0,
+    visibility: 'hidden',
+    pointerEvents: 'none',
+  },
   reservedHeight: (height: number) => ({
     height,
   }),
@@ -326,6 +333,31 @@ export function Chart({
     [recordWidth],
   );
 
+  // CSS resolves rem, theme overrides, and adaptations; D3 needs pixels.
+  // Observe the token-sized box so updates don't depend on the plot resizing.
+  const [barEndSpacing, setBarEndSpacing] = useState(0);
+  const measureBarEndSpacing = useCallback(
+    (element: HTMLSpanElement | null) => {
+      if (!element) {
+        return;
+      }
+      return observeResize(element, entry => {
+        const width = entry.contentRect?.width;
+        if (width != null && Number.isFinite(width) && width >= 0) {
+          setBarEndSpacing(width);
+        }
+      });
+    },
+    [],
+  );
+  const barSpacingMeasure = series.some(s => s.type === 'bar') ? (
+    <span
+      aria-hidden="true"
+      ref={measureBarEndSpacing}
+      {...stylex.props(styles.barEndMeasure)}
+    />
+  ) : null;
+
   const margin = useMemo(
     () => ({...DEFAULT_MARGIN, ...marginOverride}),
     [marginOverride],
@@ -369,11 +401,22 @@ export function Chart({
         series,
         width: innerWidth,
         height: innerHeight,
+        barEndSpacing,
         yBaseline,
         yDomain,
         xDomain,
       }),
-    [data, xKey, series, innerWidth, innerHeight, yBaseline, yDomain, xDomain],
+    [
+      data,
+      xKey,
+      series,
+      innerWidth,
+      innerHeight,
+      barEndSpacing,
+      yBaseline,
+      yDomain,
+      xDomain,
+    ],
   );
 
   // Runs after palette assignment and layout, every render, because a theme
@@ -538,8 +581,9 @@ export function Chart({
           className,
           style,
         )}
-        {...rest}
-      />
+        {...rest}>
+        {barSpacingMeasure}
+      </div>
     );
   }
 
@@ -548,6 +592,7 @@ export function Chart({
       ref={mergedContainerRef}
       {...mergeProps(stylex.props(styles.container, xstyle), className, style)}
       {...rest}>
+      {barSpacingMeasure}
       {(title || subtitle) && (
         <div
           {...stylex.props(

@@ -25,7 +25,11 @@ import * as stylex from '@stylexjs/stylex';
 import {useLocale} from '@astryxdesign/core';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
 import {characterCount, truncateCharacters} from '@astryxdesign/core/utils';
-import {colorVars, typeScaleVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {
+  colorVars,
+  spacingVars,
+  typeScaleVars,
+} from '@astryxdesign/core/theme/tokens.stylex';
 import {zeroBaselineProps} from './privateAttributes/zeroBaseline.stylex';
 import {useChart} from './ChartContext';
 import type {ChartValueFormat} from './types';
@@ -94,16 +98,23 @@ const styles = stylex.create({
   // edge is physical, so a left label ends at its tick and a right label
   // starts at it in both directions. The label text keeps the inherited
   // direction, so its characters keep their bidi order.
+  topLabel: {
+    transform: `translateY(calc(-1 * ${spacingVars['--spacing-2']}))`,
+  },
+  bottomLabel: {
+    transform: `translateY(${spacingVars['--spacing-2']})`,
+  },
   leftLabel: {
+    transform: `translateX(calc(-1 * ${spacingVars['--spacing-2']}))`,
     textAnchor: {default: 'end', ':dir(rtl)': 'start'},
   },
   rightLabel: {
+    transform: `translateX(${spacingVars['--spacing-2']})`,
     textAnchor: {default: 'start', ':dir(rtl)': 'end'},
   },
 });
 
 const TICK_SIZE = 6;
-const TICK_LABEL_GAP = 8;
 
 /**
  * Keeps at most `cap` ticks: every `step`-th tick from the first, plus the last
@@ -289,12 +300,14 @@ export function ChartAxis({
               }}>
               {showTicks && <line y2={y} {...stylex.props(styles.tickMark)} />}
               <text
-                y={position === 'bottom' ? TICK_LABEL_GAP : -TICK_LABEL_GAP}
                 dominantBaseline={
                   position === 'bottom' ? 'text-before-edge' : 'text-after-edge'
                 }
                 textAnchor="middle"
-                {...stylex.props(styles.tickLabel)}>
+                {...stylex.props(
+                  styles.tickLabel,
+                  position === 'bottom' ? styles.bottomLabel : styles.topLabel,
+                )}>
                 {label}
               </text>
             </g>
@@ -312,7 +325,6 @@ export function ChartAxis({
             }}>
             {showTicks && <line x2={x} {...stylex.props(styles.tickMark)} />}
             <text
-              x={position === 'left' ? -TICK_LABEL_GAP : TICK_LABEL_GAP}
               dy="0.32em"
               {...stylex.props(
                 styles.tickLabel,
