@@ -120,13 +120,28 @@ export function scopeHolds(job, script) {
       step.with?.path === '.test-scope' &&
       step.with?.ref == null,
   );
-  // A cone folder, or a folder pattern a checkout without cone mode names.
-  const dirs = String(scope?.with?.['sparse-checkout'] ?? '')
+  const lines = String(scope?.with?.['sparse-checkout'] ?? '')
     .split('\n')
     .map(line => line.trim())
-    .filter(line => line && !line.startsWith('!') && !line.includes('*'))
-    .map(line => line.replace(/^\//, '').replace(/\/$/, ''));
-  return dirs.some(dir => script.startsWith(`${dir}/`));
+    .filter(Boolean);
+  // Without cone mode, `!/<dir>/*/` after `/<dir>/` keeps only the folder's
+  // direct files (`!/*/` after `/*`: the root's).
+  const directOnly = new Set(
+    lines
+      .filter(line => /^!\/(.*\/)?\*\/$/.test(line))
+      .map(line => line.slice(2, -3).replace(/\/$/, '')),
+  );
+  const holds = (dir, rest) => !directOnly.has(dir) || !rest.includes('/');
+  return lines.some(line => {
+    if (line.startsWith('!')) return false;
+    if (line === '/*') return holds('', script);
+    if (line.includes('*')) return false;
+    // A cone folder, or a folder pattern a checkout without cone mode names.
+    const dir = line.replace(/^\//, '').replace(/\/$/, '');
+    return (
+      script.startsWith(`${dir}/`) && holds(dir, script.slice(dir.length + 1))
+    );
+  });
 }
 
 /**
@@ -418,6 +433,25 @@ describe('pull-request jobs that check out the head', () => {
           steps: [scope(['.github/actions/test-scope']), fromScope, head],
         }),
       ).toEqual([`Run from the scope checkout: ${script}`]);
+    });
+
+    it('rejects a nested script that a folder pattern without cone mode leaves out', () => {
+      // `/.github/` with `!/.github/*/` holds only the folder's own files.
+      const direct = ['/*', '!/*/', '/.github/', '!/.github/*/'];
+      expect(
+        unguardedScripts({
+          steps: [
+            scope([...direct, '/.github/actions/test-scope/']),
+            fromScope,
+            head,
+          ],
+        }),
+      ).toEqual([`Run from the scope checkout: ${script}`]);
+      expect(
+        unguardedScripts({
+          steps: [scope([...direct, '/.github/scripts/']), fromScope, head],
+        }),
+      ).toEqual([]);
     });
 
     it('rejects a scope checkout of another commit', () => {
