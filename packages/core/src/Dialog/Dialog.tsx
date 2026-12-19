@@ -22,8 +22,8 @@
  * the dialog fades in where it lands, in 200 ms or less; with a mouse it
  * appears at once.
  *
- * Initial focus and the focus returned on close follow the last input: the
- * shared focus indicator is hidden after a pointer press and shown after a key
+ * Initial focus and the focus returned on close follow the last input. The
+ * shared focus indicator hides after a pointer press and shows after a key
  * press.
  *
  * SYNC: When modified, update these files to stay in sync:
