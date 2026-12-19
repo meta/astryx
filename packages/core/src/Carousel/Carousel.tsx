@@ -763,7 +763,7 @@ export function Carousel({
       aria-roledescription="carousel">
       <div
         ref={composedRef}
-        // The scroll area takes keyboard scrolling: a
+        // The scroll area takes keyboard scrolling (spec:AST-025 FR12): a
         // group named like the carousel, in the tab order only while its
         // content overflows. While it fits it still takes focus
         // programmatically, for the edge buttons' hand-off (FR2).

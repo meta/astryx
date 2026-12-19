@@ -1009,7 +1009,7 @@ export function AppShell({
 
   // =========================================================================
   // While the inline side nav collapses or expands, the content area holds
-  // its own animated layout handle: the column
+  // its own animated layout handle (`component:AppShell` FR17): the column
   // beside the rail glides from its old place, and the content swaps its old
   // wrap for its new one in place (`spec:AST-105` FR8), on the rail's clock
   // (`component:SideNav` FR6).
