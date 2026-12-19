@@ -93,6 +93,39 @@ describe('CodeBlock ::highlight() rules', () => {
     expect(document.head.querySelectorAll(STYLE_SELECTOR)).toHaveLength(1);
   });
 
+  it('matches descendant line elements that hold the highlighted text', async () => {
+    const {CodeBlock} = await import('./CodeBlock');
+    render(
+      <CodeBlock code="const a = 1;" language="ts" highlightMode="ranges" />,
+    );
+    const text = document.head.querySelector(STYLE_SELECTOR)?.textContent ?? '';
+    // Firefox paints a highlight only with rules matching the element that
+    // holds the text, and each line sits in a `[data-line]` descendant of
+    // `code`, so every token needs a descendant selector in both scopes.
+    const tokens = [
+      'keyword',
+      'string',
+      'comment',
+      'number',
+      'function',
+      'type',
+      'tag',
+      'attribute',
+      'property',
+      'operator',
+      'constant',
+      'punctuation',
+      'variable',
+    ];
+    for (const token of tokens) {
+      expect(text).toContain(
+        `.astryx-code-block code *::highlight(astryx-${token})`,
+      );
+      expect(text).toContain(
+        `.astryx-codeeditor code *::highlight(astryx-${token})`,
+      );
+    }
+  });
   it('are not inserted by range highlighting without the Highlight API', async () => {
     vi.stubGlobal('Highlight', undefined);
     const {CodeBlock} = await import('./CodeBlock');
