@@ -10,7 +10,7 @@
  * @input A screen's initial state, a view of the state as a node tree, and a
  *   reducer of actions
  * @output A logic core: the current tree, a dispatcher, and change listeners
- * @position Arm C of the native experiment (AST-082 FR12): component logic in
+ * @position Arm C of the native experiment: component logic in
  *   TypeScript, run by a JavaScript engine inside a native app, decides every
  *   word, value, and state; native views draw the tree and send actions back.
  *   Uses ECMAScript built-ins only, so it runs in Hermes, Node, and browsers
@@ -56,7 +56,7 @@ export interface LogicCore<
 }
 
 /**
- * Creates a logic core. Pass the platform's `AstryxNode` and `AstryxAction`
+ * Creates a logic core (AST-082 FR12). Pass the platform's `AstryxNode` and `AstryxAction`
  * types from `@astryxdesign/native/components` so a tree and an action are
  * checked against that platform's contracts.
  */

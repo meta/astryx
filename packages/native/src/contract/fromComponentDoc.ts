@@ -5,9 +5,8 @@
  * @input A component's documentation (.doc.mjs) plus the native additions for it
  * @output A component contract: the portable core, native platform props, and the
  *   web-only props with reasons
- * @position Turns core documentation into the contract the generators consume.
- *   Reads documentation as data at build time; never imports core at run time
- *   (AST-082 FR16)
+ * @position Turns core documentation into the contract the generators consume,
+ *   at build time; never imports core at run time (AST-082 FR16)
  */
 
 import {parseDocType} from './parseDocType.js';
@@ -47,7 +46,7 @@ export interface ComponentDocLike {
  * Typed slots (AST-082 FR4) for documented free-form content. `text` is a
  * string in the core contract, as a badge's label or a heading's words;
  * `content` is child Astryx components, as a stack's or a card's children;
- * `icon` is a shared icon name (FR17), as an icon's glyph.
+ * `icon` is a shared icon name, as an icon's glyph.
  */
 export type SlotKind = 'text' | 'content' | 'icon';
 
@@ -85,8 +84,8 @@ export interface NativeAdditions {
   readonly platforms?: Readonly<Partial<Record<NativePlatform, PropMap>>>;
   /**
    * Props whose web type is wider than a portable kind, with the closed set of
-   * values every platform supports, each mapped to the one web value it means
-   * (AST-082 FR4), such as Button `width`: `content` is the web's `'auto'`
+   * values every platform supports, each mapped to the one web value it means,
+   * such as Button `width`: `content` is the web's `'auto'`
    * and `fill` its `'100%'`. The web's default keeps its meaning. The prop's other
    * web values stay in the web contract.
    */
@@ -148,7 +147,7 @@ export function fromComponentDoc(
     typeof prop.description === 'string' ? {doc: prop.description} : {};
 
   for (const prop of documentedProps(doc, additions)) {
-    // `id` and `isHidden` are shared base props on every platform (FR7), so a
+    // `id` and `isHidden` are shared base props on every platform, so a
     // documented prop of either name is the base prop, not a core prop.
     if (prop.name === 'id' || prop.name === 'isHidden') {
       continue;

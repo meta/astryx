@@ -4,7 +4,7 @@
  * @file theme/defineNativeTheme.ts
  * @input A defined theme (its portable part) and native theme configuration
  * @output A native theme, and its resolution for one platform and OS version
- * @position Native theme configuration (AST-082 FR10, FR18). Builds on the
+ * @position Native theme configuration (AST-082 FR10). Builds on the
  *   defined theme without changing it and never sets tokens
  */
 
@@ -20,7 +20,7 @@ export interface PortableThemeLike {
   readonly localTokens?: Readonly<Record<string, string>>;
 }
 
-/** Durable outcomes a person sees; no platform feature names (DEC-5). */
+/** Durable outcomes a person sees; no platform feature names. */
 export type DurableMaterial = 'opaque' | 'translucent';
 
 export interface PlatformVocabulary {
@@ -74,7 +74,7 @@ const FEATURE_FLOORS: Readonly<
   windows: {mica: '11'},
 };
 
-/** Web-only parts of a defined theme that have no native meaning (FR18). */
+/** Web-only parts of a defined theme that have no native meaning. */
 const WEB_PARTS = [
   'components',
   'icons',

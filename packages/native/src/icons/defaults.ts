@@ -4,7 +4,7 @@
  * @file icons/defaults.ts
  * @input None
  * @output Shared icon names and each native platform's default system symbol
- * @position Native icon defaults (AST-082 FR17, DEC-10). An icon the app or
+ * @position Native icon defaults (AST-082 FR17). An icon the app or
  *   theme defines replaces these
  */
 
@@ -127,7 +127,7 @@ const mapIcons = (
 
 /**
  * Default icons per native platform. Windows has no map yet, so it is not a
- * supported platform for icons (FR17).
+ * supported platform for icons.
  */
 export const NATIVE_ICON_DEFAULTS = {
   ios: mapIcons(SF_SYMBOLS, systemName => ({systemName})),
