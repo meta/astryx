@@ -70,9 +70,12 @@ const ALLOWED = [
   },
 ];
 
+/** A step's script with each continued line joined to the line it ends. */
+const joined = run => String(run ?? '').replace(/\s*\\\n\s*/g, ' ');
+
 /** The network command lines of a step's script, without comments. */
 const networkLines = run =>
-  String(run ?? '')
+  joined(run)
     .split('\n')
     .map(line => line.trim())
     .filter(line => !line.startsWith('#') && NETWORK.test(line));
@@ -89,6 +92,25 @@ const unlisted = (steps, allowed = ALLOWED) =>
       )
       .map(line => `${step.name ?? step.uses}: ${line}`),
   );
+
+/** A network read that fails must name what it could not read. */
+const READ = /\bgit\b.*\bfetch\b|\bcurl\b|\bgh api\b/;
+
+/** Network reads in `run` without an `if !` guard that prints a named `::error` and exits. */
+const unnamedReads = (run, title = 'Changeset coverage') => {
+  const lines = joined(run)
+    .split('\n')
+    .map(line => line.trim());
+  return lines.filter((line, i) => {
+    if (line.startsWith('#') || !READ.test(line)) return false;
+    const handler = lines.slice(i, i + 4).join('\n');
+    return !(
+      /^if ! /.test(line) &&
+      handler.includes(`echo "::error title=${title}::`) &&
+      /exit 1/.test(handler)
+    );
+  });
+};
 
 const storybook = load('ci.yml').jobs['build-storybook'].steps;
 const coverage = load('lint.yml').jobs.lint.steps.find(
@@ -124,17 +146,28 @@ describe('git connections inside a step', () => {
     expect(coverage.run).not.toMatch(/git ls-remote/);
   });
 
+  it('catches a fetch continued onto a second line, and an unnamed API read', () => {
+    expect(
+      unlisted([
+        {
+          name: 'Find the merge base',
+          run: 'git -c protocol.version=2 \\\n  fetch -q --depth=1 origin main',
+        },
+      ]),
+    ).toEqual([
+      'Find the merge base: git -c protocol.version=2 fetch -q --depth=1 origin main',
+    ]);
+    expect(
+      unnamedReads('gh api "repos/$REPO/git/matching-refs/tags/v" > "$tags"'),
+    ).toEqual(['gh api "repos/$REPO/git/matching-refs/tags/v" > "$tags"']);
+  });
+
   it('names what the Changeset coverage step could not read when a network read fails', () => {
-    const lines = coverage.run.split('\n').map(line => line.trim());
-    const reads = lines
-      .map((line, i) => [line, i])
-      .filter(([line]) => /\b(git fetch|curl)\b/.test(line));
-    expect(reads.length).toBeGreaterThan(0);
-    for (const [line, i] of reads) {
-      expect(line, line).toMatch(/^if ! /);
-      const handler = lines.slice(i, i + 4).join('\n');
-      expect(handler, line).toMatch(/echo "::error title=Changeset coverage::/);
-      expect(handler, line).toMatch(/exit 1/);
-    }
+    expect(
+      joined(coverage.run)
+        .split('\n')
+        .filter(line => READ.test(line)).length,
+    ).toBeGreaterThan(0);
+    expect(unnamedReads(coverage.run)).toEqual([]);
   });
 });

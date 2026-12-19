@@ -2950,7 +2950,8 @@ jobs:
 
       # Only an interaction check compares with the base branch tip: it skips
       # the merge-base search below. Every other pull request gets its merge
-      # base from GitHub's compare and fetches no base branch.
+      # base from GitHub's compare, and fetches the base branch only when that
+      # call fails and merge-base.sh searches the history.
       - name: 'Interaction check: fetch the base branch for the component analysis'
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE == 'true'
         run: git fetch origin ${{ github.base_ref }} --depth=50
