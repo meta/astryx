@@ -797,7 +797,8 @@ jobs:
   # request is opened, reopened or marked ready. The heavy jobs skip, and the
   # required checks wait, reported under other names, until review passes:
   # at the first
-  # head whose review and spec gates pass, ci-review-pass.yml runs the run
+  # head whose review and spec gates pass, or that an engineering or design
+  # owner approves, ci-review-pass.yml runs the run
   # again in full, and so does merge-guard before merge (any later attempt
   # runs everything). A spec-only, docs-only or Lab-only change is never deferred, nor a
   # release merge-back, a release-branch pull request or a pull request whose
@@ -873,6 +874,7 @@ jobs:
           HEAVY_MODULE: ${{ github.workspace }}/.test-scope/.github/scripts/lib/heavy-turn.mjs
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           ENG_OWNERS: ${{ vars.ENGOWNERS }}
+          DESIGN_OWNERS: ${{ vars.DESIGNOWNERS }}
           REVIEW_APP: ${{ vars.REVIEW_APP }}
         with:
           script: |
@@ -891,6 +893,7 @@ jobs:
               // a roster file existed keeps that older base sha.
               const roster = path => turn.baseRoster({github, ...context.repo, ref: pull.base.ref, path});
               const engOwnersText = fork ? await roster('.github/ENGOWNERS') : process.env.ENG_OWNERS;
+              const designOwnersText = fork ? await roster('.github/DESIGNOWNERS') : process.env.DESIGN_OWNERS;
               const reviewApp = fork ? await roster('.github/REVIEW_APP') : process.env.REVIEW_APP;
               let status = null;
               let reason = 'not read';
@@ -908,6 +911,7 @@ jobs:
                   ...context.repo,
                   pull: context.payload.pull_request,
                   engOwners: turn.ownerHandles(engOwnersText),
+                  designOwners: turn.ownerHandles(designOwnersText),
                   reviewApp,
                   onReason: text => (reason = text),
                 }));
@@ -964,7 +968,7 @@ jobs:
             echo "Heavy CI deferred: a push will replace this head; the replacing head runs the heavy suites." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "::notice title=Heavy CI deferred::Heavy CI deferred: runs when review passes and before merge. It starts on its own once the review app or an engineering owner approves this exact head (in React Native lab, only an engineering owner for a write-access author who is not one, unless a maintainer admitted the fork with its ci:run label) and the spec gate passes, while this run is at most six hours old. After that, mark the pull request draft, then ready, for a fresh run on the current main (a fork head needs its ci:run label first); a push or a main merge also works."
+          echo "::notice title=Heavy CI deferred::Heavy CI deferred: runs when review passes and before merge. It starts on its own once an engineering or design owner approves this exact head, or once the review app approves it (in React Native lab, not for a write-access author who is not an engineering owner, unless a maintainer admitted the fork with its ci:run label) and the spec gate passes, while this run is at most six hours old. After that, mark the pull request draft, then ready, for a fresh run on the current main (a fork head needs its ci:run label first); a push or a main merge also works."
           echo "Heavy CI deferred: runs when review passes and before merge." >> "$GITHUB_STEP_SUMMARY"
 
       # The per-author caps hold the heavy suites of a run that would run them
@@ -975,6 +979,9 @@ jobs:
         id: caps
         if: steps.decide.outputs.deferred != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.rn_only != 'true'
         uses: ./.test-scope/.github/actions/heavy-caps
+        with:
+          eng-owners: ${{ vars.ENGOWNERS }}
+          design-owners: ${{ vars.DESIGNOWNERS }}
 
   docsite-build:
     needs: [room, admission, heavy-ci]
