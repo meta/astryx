@@ -15,9 +15,9 @@
  *   files.
  */
 
-// Exports only what a caller builds with (spec:AST-061/DEC-8): the generated
-// editor theme classes and the autolink regular expressions stay internal,
-// and Lexical's `Transformer` type comes from `@lexical/markdown`.
+// Exports only what a caller builds with (spec:AST-061/DEC-8). The generated
+// editor theme classes and the autolink regular expressions stay internal.
+// Lexical's `Transformer` type comes from `@lexical/markdown`.
 // `publicSurface.test.ts` holds the runtime list.
 export {RichTextEditor} from './RichTextEditor';
 export type {

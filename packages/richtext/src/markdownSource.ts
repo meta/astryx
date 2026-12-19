@@ -8,9 +8,9 @@
  * @output Exports importMarkdownKeepingSource and $exportMarkdownKeepingSource,
  *   the source-preserving Markdown import and export behind
  *   markdownToEditorStateJSON, editorStateJSONToMarkdown, and getMarkdown().
- * @position Internal to @astryxdesign/richtext. Implements spec:AST-062: an
- *   untouched top-level block exports exactly as authored, and an edit
- *   regenerates only the blocks it changed.
+ * @position Internal to @astryxdesign/richtext. An untouched top-level block
+ *   exports exactly as authored, and an edit regenerates only the blocks it
+ *   changed.
  *
  * Import splits the source into chunks (runs of non-blank lines; a fenced code
  * block is one chunk even across blank lines) and imports each chunk on its
@@ -921,9 +921,9 @@ interface ExportPiece {
 const ENDS_WITH_BLANK_LINE = /\n[ \t]*\r?\n[ \t\r]*$/;
 
 /**
- * Exports the root per spec:AST-062: unchanged groups as authored, changed and
- * new blocks in canonical form, all in the document's envelope. Reads the tree
- * without changing it, so it runs in a read of the live editor state.
+ * Exports the root: unchanged groups as authored, changed and new blocks in
+ * canonical form, all in the document's envelope. Reads the tree without
+ * changing it, so it runs in a read of the live editor state.
  */
 /** Whether `text` is one thematic break line, as written. */
 function isRuleLine(text: string): boolean {

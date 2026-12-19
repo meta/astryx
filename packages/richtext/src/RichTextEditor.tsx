@@ -228,10 +228,9 @@ const styles = stylex.create({
     alignItems: 'center',
   },
   disabled: {
-    // `default`, not `not-allowed`. A disabled control already
-    // carries its own visual treatment, and `not-allowed` is unpaintable on
-    // the part of the library sealed behind `pointer-events: none`, so the
-    // library cannot promise it consistently.
+    // `default`, not `not-allowed`. A disabled control already has its own
+    // visual treatment. The library cannot paint `not-allowed` on the part
+    // sealed behind `pointer-events: none`, so it cannot promise it.
     cursor: {
       default: 'default',
       ':is(:disabled,[aria-disabled="true"])': 'default',
