@@ -5,9 +5,10 @@
 //   node scripts/component-docs.mjs --update-reviewed-digests
 //
 // Each review digests its sentence and the code at its `where` lines (component-docs-contract.mjs `citedDigest`): each
-// syntax unit a code token on those lines belongs to, whole; a function, class, interface or enum header gives only its
-// signature; a comment line gives its own text. Code that appears more than once in its file digests the whole top-level
-// declaration around it instead. A review never stays current when the code it cites changes; it may also go stale when
+// syntax unit a code token on those lines belongs to, whole; a function, class, interface or enum header gives its
+// signature plus the units of its body on the cited lines; a comment line gives its own text. Code that appears more than
+// once in its file digests the whole top-level declaration around it instead, or the whole file when there is none or
+// the code is that whole statement. A review never stays current when the code it cites changes; it may also go stale when
 // nearby code changes or when repeated code moves. For each review the command:
 //   - leaves a current review as it is;
 //   - moves `where` to other lines of the same file that give the same digest;

@@ -595,7 +595,7 @@ test("every sentence a doc carries word for word from the web doc has a current 
   assert.equal(webTextDigest('x', 'f(a,\n  b,\n);'), webTextDigest('x', 'f(a,b);'));
 });
 
-test('a web-text review digests only the code it cites: other edits leave it current, moved code keeps it, a cited edit makes it stale', () => {
+test('a web-text review digests the code it cites: other edits leave it current, moved code keeps it, a cited edit makes it stale', () => {
   const reviewed = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-web-text-reviewed.json'), 'utf8')).components;
   const sentence = "Don't put long or multi-line content in a toast; it disappears after 5 seconds and the user may not finish reading.";
   const review = reviewed.Toast[sentence];
@@ -623,7 +623,8 @@ test('a web-text review digests only the code it cites: other edits leave it cur
   const citedEdit = lines.map((text, index) => (index === Number(line) - 1 ? text.replace('5000', '4000') : text)).join('\n');
   assert.equal(reviewStatus(sentence, review, withFile(citedEdit)).state, 'stale');
   // Cited code that repeats in its file digests the whole top-level declaration around it: an edit to the cited copy
-  // is stale, never a move to the other copy; moving keeps the review; copies elsewhere do not touch it.
+  // is stale, never a move to the other copy; moving keeps the review; a copy added in another declaration does not
+  // touch it (an edit to another copy, or a removed copy, may make it stale).
   const twice = 'const a = {\n  size: 1,\n};\nconst b = {\n  size: 1,\n};\n';
   const stamped = {where: 'src/probe.ts:2', digest: citedDigest('s', citeIndex('src/probe.ts', twice), 2, 2)};
   const readProbe = text => name => (name === 'src/probe.ts' ? text : null);
@@ -634,6 +635,19 @@ test('a web-text review digests only the code it cites: other edits leave it cur
   const third = 'const c = {\n  size: 1,\n};\n';
   assert.equal(reviewStatus('s', stamped, readProbe(`${twice}${third}`)).state, 'current');
   assert.equal(reviewStatus('s', stamped, readProbe(`${twice.replace('size: 1,', 'size: 2,')}${third}`)).state, 'stale');
+  // A whole top-level statement that repeats: an edit to the cited copy is stale, not a move to the next copy.
+  const statements = 'register(1);\nregister(1);\nregister(1);\n';
+  const atStatement = {where: 'src/probe.ts:1', digest: citedDigest('s', citeIndex('src/probe.ts', statements), 1, 1)};
+  assert.equal(reviewStatus('s', atStatement, readProbe(statements)).state, 'current');
+  assert.equal(reviewStatus('s', atStatement, readProbe(statements.replace('register(1);', 'register(2);'))).state, 'stale');
+  // A range that starts on a declaration header also cites its body's units on those lines.
+  const header = 'function f() {\n  return 1;\n  more();\n}\n';
+  const atHeader = {where: 'src/probe.ts:1-2', digest: citedDigest('s', citeIndex('src/probe.ts', header), 1, 2)};
+  assert.equal(reviewStatus('s', atHeader, readProbe(header.replace('more();', 'other();'))).state, 'current');
+  assert.equal(reviewStatus('s', atHeader, readProbe(header.replace('return 1;', 'return 2;'))).state, 'stale');
+  const oneLine = 'function g() { return 1;\n  more();\n}\n';
+  const atOneLine = {where: 'src/probe.ts:1', digest: citedDigest('s', citeIndex('src/probe.ts', oneLine), 1, 1)};
+  assert.equal(reviewStatus('s', atOneLine, readProbe(oneLine.replace('return 1;', 'return 2;'))).state, 'stale');
   // Code that becomes repeated reads as a change.
   const once = {where: 'src/probe.ts:2', digest: citedDigest('s', citeIndex('src/probe.ts', 'const a = {\n  size: 1,\n};\n'), 2, 2)};
   assert.equal(reviewStatus('s', once, readProbe(twice)).state, 'stale');

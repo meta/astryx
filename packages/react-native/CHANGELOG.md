@@ -5,10 +5,11 @@
 - **Contributor tooling: a component doc's web-text review is keyed to the code it cites.** Each review in
   `scripts/component-docs-web-text-reviewed.json` digests its sentence and the code at its `where` lines instead of
   the component's whole source: each syntax unit a code token on those lines belongs to, whole; a function, class,
-  interface or enum header gives only its signature; a comment line gives its own text. Code that appears more than
-  once in its file digests the whole top-level declaration around it instead. A review never stays current when the
-  code it cites changes: it goes stale, and the docs test, which checks every review, fails until it is read again. It
-  may also go stale when nearby code changes or when repeated code moves. The update command,
+  interface or enum header gives its signature plus the units of its body on the cited lines; a comment line gives its
+  own text. Code that appears more than once in its file digests the whole top-level declaration around it instead, or
+  the whole file when there is none or the code is that whole statement. A review never stays current when the code it
+  cites changes: it goes stale, and the docs test, which checks every review, fails until it is read again. It may
+  also go stale when nearby code changes or when repeated code moves. The update command,
   `node scripts/component-docs.mjs --update-reviewed-digests`, moves `where` to other lines that give the same digest
   and writes a new digest for every other stale review, listing each one to read again. The existing 337 reviews were
   migrated with no sentence or verdict change. No app change is needed.

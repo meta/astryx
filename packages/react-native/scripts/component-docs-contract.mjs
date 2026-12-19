@@ -1282,8 +1282,9 @@ export function citeIndex(file, text) {
  * What lines `first`–`last` (1-based) cite, with the stretch of the file it covers (`key`) and where it starts (`pos`), or
  * null when the lines are not in the file. Each unit a token on them resolves to counts whole, in source order; a unit
  * inside another cited unit adds nothing. A declaration that runs past the cited lines and has a body (a function, a
- * class, an interface, an enum, or a `const` bound to a function) gives the part before its body: its signature. A
- * comment line gives its own text; a blank line adds nothing; lines that give nothing else give their own text.
+ * class, an interface, an enum, or a `const` bound to a function) gives the part before its body, its signature, plus
+ * the units of its body on the cited lines. A comment line gives its own text; a blank line adds nothing; lines that
+ * give nothing else give their own text.
  */
 function citedSpan(index, first, last) {
   const {sf, lines, units} = index;
@@ -1298,19 +1299,28 @@ function citedSpan(index, first, last) {
     return {text: lines.slice(first - 1, last).join('\n'), key: `lines ${first}-${last}`, pos: sf.getPositionOfLineAndCharacter(first - 1, 0)};
   }
   const lastEnd = sf.getPositionOfLineAndCharacter(last - 1, 0) + lines[last - 1].length;
-  const outer = found.filter(unit => !found.some(other => other !== unit && other.getStart(sf) <= unit.getStart(sf) && other.getEnd() >= unit.getEnd()));
-  const parts = outer.map(unit => {
-    const body = declarationBody(unit);
-    const start = unit.getStart(sf);
-    const end = body && unit.getEnd() > lastEnd ? body.getStart(sf) : unit.getEnd();
-    return {start, end, text: sf.text.slice(start, end)};
-  });
+  const contains = (outer, inner) => outer !== inner && outer.getStart(sf) <= inner.getStart(sf) && outer.getEnd() >= inner.getEnd();
+  const outermost = list => list.filter(unit => !list.some(other => contains(other, unit)));
+  const parts = [];
+  // A declaration cut to its signature still cites the units of its body that sit on the cited lines.
+  for (let pending = outermost(found); pending.length > 0; ) {
+    const next = [];
+    for (const unit of pending) {
+      const body = declarationBody(unit);
+      const start = unit.getStart(sf);
+      if (body && unit.getEnd() > lastEnd) {
+        parts.push({start, end: body.getStart(sf), text: sf.text.slice(start, body.getStart(sf))});
+        next.push(...outermost(found.filter(other => contains(unit, other) && other.getStart(sf) >= body.getStart(sf))));
+      } else parts.push({start, end: unit.getEnd(), text: unit.getText(sf)});
+    }
+    pending = next;
+  }
   for (const line of comments) {
     const start = sf.getPositionOfLineAndCharacter(line, 0);
     if (!parts.some(part => part.start <= start && part.end >= start + lines[line].length)) parts.push({start, end: start + lines[line].length, text: lines[line]});
   }
   parts.sort((a, b) => a.start - b.start);
-  return {text: parts.map(part => part.text).join('\n'), key: parts.map(part => `${part.start}-${part.end}`).join(','), pos: parts[0].start};
+  return {text: parts.map(part => part.text).join('\n'), key: parts.map(part => `${part.start}-${part.end}`).join(','), pos: parts[0].start, end: Math.max(...parts.map(part => part.end))};
 }
 
 /** The code lines `first`–`last` (1-based) cite (`citedSpan`), or null when the lines are not in the file. */
@@ -1321,8 +1331,8 @@ export function citedCode(index, first, last) {
 /**
  * The digest of a sentence and the code lines `first`–`last` cite, or null when the lines are not in the file. When the
  * same cited code appears more than once in its file (from other lines of the same count), the digest covers the whole
- * top-level declaration around the cited copy, or the whole file outside any, so an edit to any copy inside it reads as
- * a change, never as a move to another copy.
+ * top-level declaration around the cited copy, or the whole file when there is none or the cited code is that whole
+ * statement, so an edit to the cited copy always reads as a change, never as a move to another copy.
  */
 export function citedDigest(sentence, index, first, last) {
   const span = citedSpan(index, first, last);
@@ -1341,7 +1351,9 @@ export function citedDigest(sentence, index, first, last) {
   if (index.spans.get(count).get(reviewedSource(span.text)).size === 1) return webTextDigest(sentence, span.text);
   const {sf} = index;
   const around = sf.statements.find(statement => statement.getStart(sf) <= span.pos && statement.getEnd() > span.pos);
-  return webTextDigest(sentence, `${span.text}\u0000in:${around ? around.getText(sf) : sf.text}`);
+  // A top-level statement that is itself the cited code has no declaration around it: the whole file stands in.
+  const isCited = around && around.getStart(sf) >= span.pos && around.getEnd() <= span.end;
+  return webTextDigest(sentence, `${span.text}\u0000in:${around && !isCited ? around.getText(sf) : sf.text}`);
 }
 
 /** A review's `where` (`src/…:line` or `src/…:first-last`) as a file and lines, or null. */
@@ -1352,8 +1364,8 @@ export function parseWhere(where) {
 
 /**
  * Where a review stands against the code: `current` (its digest is the sentence and the code `where` cites:
- * `citedDigest`), `moved` (the same code is now at other lines of the same file: `where` gives the nearest), or `stale`
- * (the cited code changed, a copy of it was added or edited, or its file is gone: review the sentence again). A review
+ * `citedDigest`), `moved` (other lines of the same file give the same digest: `where` gives the nearest), or `stale`
+ * (any other digest, or its file is gone: review the sentence again). An edit to the cited code is never current. A review
  * with no `where` digests the sentence alone. `read` gives a package file's text, or null; `cache` keeps each file's
  * reading across reviews.
  */
