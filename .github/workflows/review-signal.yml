@@ -452,6 +452,10 @@ jobs:
                 `${limit} files of a pull request, and ${counts} (${readError.message}). ` +
                 (ownerCleared
                   ? `An engineering owner cleared the code review at head ${pr.head.sha.slice(0, 7)}.`
+                  : rejectedBy
+                  ? `\`review-required\` fails: ${rejectedBy} requested changes at head ` +
+                    `${pr.head.sha.slice(0, 7)}. An engineering owner's approval of this exact head, or a new push, ` +
+                    'clears that. The next owner command reads the files again.'
                   : '`review-required` stays pending until an engineering owner approves this ' +
                     'exact head. The next owner command reads the files again.');
               // One marker: the oldest is kept and updated, and any other (two
@@ -502,7 +506,7 @@ jobs:
                 }
               }
               const why = `PR #${pr.number}: ${counts}, above GitHub's ${GITHUB_FILE_LIMIT}-file list; ` +
-                `review signals not classified; code half ${ownerCleared ? 'cleared by an engineering owner' : 'pending'}.`;
+                `review signals not classified; code half ${ownerCleared ? 'cleared by an engineering owner' : rejectedBy ? `failed: changes requested by ${rejectedBy}` : 'pending'}.`;
               core.info(why);
               if (core.summary) await core.summary.addRaw(`${why}\n`).write();
             }

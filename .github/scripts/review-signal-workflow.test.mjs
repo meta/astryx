@@ -628,6 +628,12 @@ describe("a comment's run, which reports on main's head, never turns it red for 
       state: 'failure',
       description: 'Changes requested by @engineer at this version.',
     });
+    // The marker comment names the failure, not a wait.
+    const marker = rejected.mutations.createComment.mock.calls[0][0].body;
+    expect(marker).toContain(
+      '`review-required` fails: @engineer requested changes',
+    );
+    expect(marker).not.toContain('stays pending');
   });
 
   it("clears an engineering owner's own pull request, and gives the review app no effect above the limit", async () => {
