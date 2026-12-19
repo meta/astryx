@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Drawn tabs on Android: leaving a tab by keyboard closes the soft keyboard a text field there left up.** A keyboard
+  user leaves a tab by moving the focus to the tab bar (Tab) and selecting another tab there (Enter), so the text field
+  in the tab being left has already lost the focus when the tab turns inert, and its soft keyboard stayed up over the
+  next tab. When a tab turns inert while no text field holds the focus and the last text field that held it is inside
+  that tab, the soft keyboard now closes. A text field outside the tab keeps its keyboard, and leaving by touch is
+  unchanged. No app change is needed.
 - **Drawn tabs (`render="drawn"`): keyboard focus no longer reaches an unselected tab.** The drawn tabs view keeps a
   visited tab mounted and laid out when another tab is selected, so the tab keeps its state, and draws it transparent,
   out of touch and out of the accessibility tree. On Android, keyboard focus (Tab, the arrow keys, a D-pad, switch
