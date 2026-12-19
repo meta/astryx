@@ -5,7 +5,7 @@
 /**
  * @file NumberInput.tsx
  * @input Uses React, useId, useState, useMemo, useCallback, useEffect, Field, Icon, InputGroupContext
- * @output Exports NumberInput component, NumberInputProps, NumberInputEntryError, EntryErrorBehavior; optional steppers are hidden on coarse pointers, and a held one repeats into the draft
+ * @output Exports NumberInput component, NumberInputProps, NumberInputEntryError, EntryErrorBehavior; optional steppers show under every pointer, and a held one repeats into the draft
  * @position Core implementation; consumed by index.ts, tested by NumberInput.test.tsx
  *
  * SYNC: When modified, update these files to stay in sync:
@@ -109,10 +109,7 @@ const styles = stylex.create({
     paddingInlineEnd: padInlineEnd,
   },
   wrapperWithNumberSteppers: {
-    paddingInlineEnd: {
-      default: 0,
-      '@media (pointer: coarse)': padInlineEnd,
-    },
+    paddingInlineEnd: 0,
   },
   input: {
     display: 'block',
@@ -154,12 +151,7 @@ const styles = stylex.create({
   },
   numberSteppers: {
     alignSelf: 'stretch',
-    // These compact buttons are a fine-pointer affordance. Touch users can
-    // enter a value directly; keyboard stepping remains available.
-    display: {
-      default: 'flex',
-      '@media (pointer: coarse)': 'none',
-    },
+    display: 'flex',
     flexDirection: 'column',
     flexShrink: 0,
     width: spacingVars['--spacing-4'],
@@ -172,11 +164,10 @@ const styles = stylex.create({
     borderInlineStartWidth: borderVars['--border-width'],
     borderInlineStartStyle: 'solid',
     borderInlineStartColor: colorVars['--color-border-emphasized'],
-    overflow: 'hidden',
-    borderStartEndRadius: 'var(--_field-radius)',
-    borderEndEndRadius: 'var(--_field-radius)',
   },
   numberStepperButton: {
+    // The hit band under a finger is the button's own box, grown.
+    position: 'relative',
     boxSizing: 'border-box',
     display: 'flex',
     alignItems: 'center',
@@ -200,7 +191,17 @@ const styles = stylex.create({
     cursor: 'default',
     backgroundImage: 'none',
   },
+  // Each button rounds its own end corner, so a finger's hit band can reach
+  // past the stepper column.
+  incrementButton: {
+    borderStartEndRadius: 'var(--_field-radius)',
+  },
   decrementButton: {
+    borderEndEndRadius: 'var(--_field-radius)',
+    // The hit band starts at the padding box, inside the top border.
+    '::after': {
+      '--_hit-border-top': borderVars['--border-width'],
+    },
     borderBlockStartWidth: borderVars['--border-width'],
     borderBlockStartStyle: 'solid',
     borderBlockStartColor: colorVars['--color-border-emphasized'],
@@ -227,13 +228,14 @@ import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 import {isImeKeyEvent} from '../utils/ime';
 import {mergeProps} from '../utils/mergeProps';
 import {mergeRefs} from '../utils/mergeRefs';
-import type {BaseProps} from '../BaseProps';
 import {
   type FieldInputBaseProps,
   useFieldInputStyling,
 } from '../Field/fieldParts';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
+import {useTouchHitArea} from '../utils/touchHitArea';
+import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {useLocale} from '../i18n';
 import {formatEditableNumber} from './numberParser';
 import {
@@ -504,8 +506,8 @@ interface NumberInputPropsBase extends Omit<
    */
   isWheelEnabled?: boolean;
   /**
-   * Whether to show increment and decrement buttons at the end of the input.
-   * The buttons are hidden on coarse pointers (such as touch screens).
+   * Whether to show increment and decrement buttons at the end of the input,
+   * under every pointer, touch screens included.
    * Holding a button with a mouse or a pen repeats the step and commits once,
    * when the hold ends.
    * Direct text entry and keyboard stepping remain available.
@@ -759,6 +761,12 @@ export function NumberInput({
   const inputGroup = useInputGroup();
   const inputGroupState = use(InputGroupInternalContext);
   const isDisabled = isDisabledProp || inputGroupState.isDisabled;
+  // Under a finger each stepper's target grows toward 44 px where no
+  // neighbor's target is nearer. An uneditable field's steppers do nothing,
+  // so they claim no taps around the field.
+  const hasStepperHitArea = hasNumberSteppers && !isDisabled && !isReadOnly;
+  const watchIncrementHitArea = useTouchHitArea(hasStepperHitArea);
+  const watchDecrementHitArea = useTouchHitArea(hasStepperHitArea);
 
   // Pending input while user is typing (null = show formatted value)
   const [pendingInput, setPendingInput] = useState<string | null>(null);
@@ -1150,8 +1158,8 @@ export function NumberInput({
     }
     // Any new press ends a running hold, whichever pointer made it.
     cancelStepperHold();
-    // Steppers render only under a non-coarse primary pointer, so a hold is a
-    // mouse or pen press. A finger keeps the single step of its click.
+    // A hold repeats for a mouse or a pen press. A finger keeps the single
+    // step of its click.
     if (
       event.button !== 0 ||
       event.pointerType === 'touch' ||
@@ -1488,6 +1496,7 @@ export function NumberInput({
       {hasNumberSteppers && (
         <div ref={stepperColumnRef} {...stylex.props(styles.numberSteppers)}>
           <button
+            ref={watchIncrementHitArea}
             type="button"
             tabIndex={-1}
             {...pressable}
@@ -1526,6 +1535,8 @@ export function NumberInput({
               themeProps('number-input-stepper', {direction: 'increment'}),
               stylex.props(
                 styles.numberStepperButton,
+                styles.incrementButton,
+                touchHitAreaStyles.layer,
                 interactionOverlayStyles.backgroundImage,
                 (isDisabled || isReadOnly || !canIncrement) &&
                   styles.numberStepperButtonDisabled,
@@ -1539,6 +1550,7 @@ export function NumberInput({
             />
           </button>
           <button
+            ref={watchDecrementHitArea}
             type="button"
             tabIndex={-1}
             {...pressable}
@@ -1577,6 +1589,7 @@ export function NumberInput({
               themeProps('number-input-stepper', {direction: 'decrement'}),
               stylex.props(
                 styles.numberStepperButton,
+                touchHitAreaStyles.layer,
                 interactionOverlayStyles.backgroundImage,
                 styles.decrementButton,
                 (isDisabled || isReadOnly || !canDecrement) &&

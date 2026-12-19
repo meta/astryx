@@ -179,7 +179,7 @@ export const docs = {
       name: 'hasNumberSteppers',
       type: 'boolean',
       description:
-        'Shows increment and decrement buttons at the end of the input on fine pointers. Hidden on coarse pointers (such as touch screens); text entry and keyboard stepping remain available. Holding a button with a mouse or a pen repeats the step and commits once, when the hold ends.',
+        'Shows increment and decrement buttons at the end of the input, under every pointer, touch screens included; text entry and keyboard stepping remain available. Holding a button with a mouse or a pen repeats the step and commits once, when the hold ends.',
       default: 'false',
     },
     {
@@ -280,6 +280,15 @@ export const docs = {
         states: ['disabled', 'readonly'],
       },
       {className: 'astryx-number-input-stepper', states: ['direction']},
+    ],
+    vars: [
+      {
+        name: '--_hit-border-top',
+        description:
+          "Width of the decrement stepper's top border. The stepper's touch hit layer adds it to its offset, so its band starts inside that border. NumberInput sets it on the stepper's own ::after from --border-width, and a theme changes the border through that token.",
+        default: '0px',
+        private: true,
+      },
     ],
     derived: [
       // `padding` in any spelling — the shorthand, `paddingBlock`, or a lone
@@ -514,7 +523,7 @@ export const docsZh = {
       name: 'hasNumberSteppers',
       type: 'boolean',
       description:
-        '在精细指针设备上于输入框末尾显示递增和递减按钮。粗指针设备（例如触摸屏）上隐藏按钮；仍可直接输入数值或使用键盘步进。',
+        '在输入框末尾显示递增和递减按钮，适用于所有指针设备，包括触摸屏；仍可直接输入数值或使用键盘步进。',
       default: 'false',
     },
     {
@@ -608,6 +617,15 @@ export const docsZh = {
         states: ['disabled', 'readonly'],
       },
       {className: 'astryx-number-input-stepper', states: ['direction']},
+    ],
+    vars: [
+      {
+        name: '--_hit-border-top',
+        description:
+          '递减步进器上边框的宽度。步进器的触摸命中层把它加到偏移量上，因此命中带从该边框内开始。NumberInput 依据 --border-width 在步进器自身的 ::after 上设置它，主题通过该令牌改变边框。',
+        default: '0px',
+        private: true,
+      },
     ],
     derived: [
       // 任何写法的 `padding`（简写、`paddingBlock`，或单独的
@@ -806,7 +824,7 @@ export const docsDense = {
     isWheelEnabled:
       'Allow focused wheel gestures to step value. Defaults to true.',
     hasNumberSteppers:
-      'Show increment + decrement buttons on fine pointers; hidden on coarse pointers. Defaults to false.',
+      'Show increment + decrement buttons under every pointer, touch included. Defaults to false.',
     units: 'Units suffix (e.g. "%" or "GB").',
     isIntegerOnly: 'Only allow integer values.',
     hasClear:

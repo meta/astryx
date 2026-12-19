@@ -143,16 +143,16 @@ export const inputRowSizeStyles = stylex.create({
 
 /**
  * The same row for a field with a stepper column, which is at least the
- * column's height, so stepper glyphs that grow with the text are not cut.
- * Under a coarse pointer the steppers are hidden and the row is the plain one.
+ * column's height under every pointer, so stepper glyphs that grow with the
+ * text are not cut.
  */
 export const inputRowStepperSizeStyles = stylex.create({
   sm: {
     height: {
       default: `max(${SM}, ${LINE_ROW}, ${STEPPER_ROW})`,
       '@media (pointer: coarse)': {
-        default: `max(${SM}, ${LINE_ROW})`,
-        '@supports (-webkit-touch-callout: none)': `max(${SM}, ${IOS_LINE_ROW})`,
+        default: `max(${SM}, ${LINE_ROW}, ${STEPPER_ROW})`,
+        '@supports (-webkit-touch-callout: none)': `max(${SM}, ${IOS_LINE_ROW}, ${STEPPER_ROW})`,
       },
     },
   },
@@ -160,8 +160,8 @@ export const inputRowStepperSizeStyles = stylex.create({
     height: {
       default: `max(${MD}, ${LINE_ROW}, ${STEPPER_ROW})`,
       '@media (pointer: coarse)': {
-        default: `max(${MD}, ${LINE_ROW})`,
-        '@supports (-webkit-touch-callout: none)': `max(${MD}, ${IOS_LINE_ROW})`,
+        default: `max(${MD}, ${LINE_ROW}, ${STEPPER_ROW})`,
+        '@supports (-webkit-touch-callout: none)': `max(${MD}, ${IOS_LINE_ROW}, ${STEPPER_ROW})`,
       },
     },
   },
@@ -169,8 +169,8 @@ export const inputRowStepperSizeStyles = stylex.create({
     height: {
       default: `max(${LG}, ${LINE_ROW}, ${STEPPER_ROW})`,
       '@media (pointer: coarse)': {
-        default: `max(${LG}, ${LINE_ROW})`,
-        '@supports (-webkit-touch-callout: none)': `max(${LG}, ${IOS_LINE_ROW})`,
+        default: `max(${LG}, ${LINE_ROW}, ${STEPPER_ROW})`,
+        '@supports (-webkit-touch-callout: none)': `max(${LG}, ${IOS_LINE_ROW}, ${STEPPER_ROW})`,
       },
     },
   },
