@@ -7,8 +7,8 @@
  * @input Uses React, StyleX, usePopover, TypeaheadItem
  * @output Exports BaseTypeahead; empty feedback belongs to the current settled query;
  *   focus bootstraps a replaced search source; a source shows partial lists
- *   for a query through context.update, and later lists only append
- *   (spec:AST-092); a dismissed popup stays closed while pending work settles
+ *   for a query through context.update, and later lists only append; a
+ *   dismissed popup stays closed while pending work settles
  * @position Core implementation; used by Typeahead and Tokenizer
  *
  * Pure combobox engine: input, search, keyboard navigation, dropdown.
@@ -211,7 +211,7 @@ export interface BaseTypeaheadProps<T extends SearchableItem> extends Omit<
   minQueryLength?: number;
 
   /**
-   * Content shown when the query matched nothing (`spec:AST-056` FR1).
+   * Content shown when the query matched nothing.
    * Takes a `ReactNode`, so a dead end can carry a link or a create row.
    *
    * The message is announced in a polite live region as the text it renders,
@@ -236,7 +236,7 @@ export interface BaseTypeaheadProps<T extends SearchableItem> extends Omit<
    * When disabled, keeps the input focusable via `aria-disabled` (instead of
    * the native `disabled` attribute) and `readOnly`, so the field keeps its
    * tab stop and any disabled-reason tooltip stays discoverable by keyboard
-   * and assistive technology (`spec:AST-085` FR1). Query and text mutation, opening the list, and a
+   * and assistive technology. Query and text mutation, opening the list, and a
    * pick by Enter or a press are blocked, also from a list that was open
    * before this state applied; Escape or Tab still closes it. Consumers
    * (Typeahead) own the tooltip and wrapper.
@@ -401,13 +401,13 @@ const styles = stylex.create({
     padding: spacingVars['--spacing-1'],
   },
   // Once a later list for the same query arrives, the popup holds its height
-  // above the field, or the room below it (spec:AST-092 FR6).
+  // above the field, or the room below it.
   dropdownHeld: (height: number) => ({
     maxHeight: `${height}px`,
   }),
   // The menu prefers the input's width and renders an explicit menuWidth at
   // its size, both clamped to the layer runtime's viewport cap rather than to
-  // the room beside the input (spec:AST-059 FR2, FR7).
+  // the room beside the input.
   popover: {
     boxSizing: 'border-box',
     minWidth: stylex.firstThatWorks(
@@ -542,7 +542,7 @@ const isDevBuild = process.env.NODE_ENV !== 'production';
 /**
  * Rows in the order the popup displays them: ungrouped source rows, then each
  * group, then the trailing entries derived from the typed text (Tokenizer's
- * create row), which always follow the rows (spec:AST-092 FR1).
+ * create row), which always follow the rows.
  */
 function displayOrder<T extends SearchableItem>(
   list: T[],
@@ -560,7 +560,7 @@ function displayOrder<T extends SearchableItem>(
 /**
  * Whether `next` starts with `shown`, item by item and in order, by `id`: the
  * append-only rule a later list for the same query follows, applied to
- * displayed order (spec:AST-092 FR2).
+ * displayed order.
  */
 function startsWithRows<T extends SearchableItem>(
   next: ReadonlyArray<T>,
@@ -662,8 +662,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // to speak the same words. `emptySearchText` takes a ReactNode, so they are
   // read off the rendered row after it renders rather than guessed from the
   // prop — announcing a default over a caller's element tells the
-  // screen-reader user something the sighted user is not reading
-  // (`spec:AST-056` AR1).
+  // screen-reader user something the sighted user is not reading.
   const emptyStateRef = useRef<HTMLDivElement>(null);
   const generatedId = useId();
   // Keep the released input-specific aliases authoritative when a caller uses
@@ -700,7 +699,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
 
   // `action` is declared on `SearchableItem` for the grid-adopting hosts;
   // this panel has not adopted it, so it renders the item without the
-  // control and says so (spec:AST-058 FR9).
+  // control and says so.
   useEffect(() => {
     if (results.some(item => item.action != null)) {
       warnOnce(
@@ -714,7 +713,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   // Bumped whenever the rows are replaced rather than appended to, so the
   // highlighted-row scroll runs for a new list but not when a later list for
-  // the same query appends rows below (spec:AST-092 FR6).
+  // the same query appends rows below.
   const [listKey, setListKey] = useState(0);
   // How many trailing rows are entries derived from the typed text rather
   // than source results; they display after every group.
@@ -766,11 +765,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   }
   // The popup's listbox, measured when a later list arrives so the appended
   // rows scroll instead of moving the shown rows or flipping the popup to
-  // the other side of the field (spec:AST-092 FR6).
+  // the other side of the field.
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [heldHeight, setHeldHeight] = useState<number | null>(null);
   // The search generation the popup's close cancelled, so that search's
-  // rejection settles silently (spec:AST-092 FR9).
+  // rejection settles silently.
   const closedGenRef = useRef(-1);
   const isMountedRef = useRef(false);
   const holdPopupInPlace = useCallback(() => {
@@ -842,8 +841,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // busyIndicatorLane.tsx for why this is not a prop.
   const busyLane = useBusyIndicatorLane();
   // Without a wrapper that took the indicator over, this input announces each
-  // search's busy start (spec:AST-086 FR8); its Spinner stays named but is not
-  // a live region (family:input-fields FR7).
+  // search's busy start; its Spinner stays named but is not a live region.
   const settleBusyAnnouncement = useBusyAnnouncement(
     isLoading && busyLane == null,
     t('@astryx.typeahead.loading'),
@@ -1025,8 +1023,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
 
   // Layer for dropdown. The list is a manual popover (see usePopover below):
   // while it is open, a press on the combobox itself (its input or its
-  // buttons) or in the list is inside, and a press anywhere else closes it
-  // (component:BaseTypeahead FR12). The watch starts when the list shows and
+  // buttons) or in the list is inside, and a press anywhere else closes it.
+  // The watch starts when the list shows and
   // stops when it hides or the field unmounts (useOutsidePress owns that).
   // An outside press hides the
   // popover element directly, which useLayer reconciles like the browser's
@@ -1130,7 +1128,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     // A manual popover: the browser's light dismiss counts a press in the
     // input as outside (a text input cannot be an invoker), so it would close
     // the list on every press in the field. handleLayerShow watches for a
-    // press outside instead (architecture:layer-runtime); Escape stays on the
+    // press outside instead; Escape stays on the
     // shared layer stack.
     hasLightDismiss: false,
     hasCloseButton: false,
@@ -1160,7 +1158,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // Show the layer, deferring past the active click if a pointer is down
   // (see pointerActiveRef).
   // Read at show time, so a search or bootstrap that settles after the field
-  // became disabled does not open the list (spec:AST-085 FR2).
+  // became disabled does not open the list.
   const isDisabledRef = useRef(isDisabled);
   useIsomorphicLayoutEffect(() => {
     isDisabledRef.current = isDisabled;
@@ -1168,8 +1166,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       return;
     }
     // Search work scheduled or in flight when the field became disabled is
-    // dropped: a later answer lists, announces and spins nothing
-    // (spec:AST-085 FR2). Bumping the generation fails its checks.
+    // dropped: a later answer lists, announces and spins nothing. Bumping the
+    // generation fails its checks.
     searchGenRef.current++;
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
@@ -1218,8 +1216,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   }, [popover, anchorRef]);
 
   // Perform search. A source may show lists for the query before it settles
-  // through `context.update`, and the value it returns is the final list
-  // (spec:AST-092). The first list shown for a query may replace the rows;
+  // through `context.update`, and the value it returns is the final list.
+  // The first list shown for a query may replace the rows;
   // every later one keeps the shown rows first, so nothing moves under the
   // pointer or the highlight. Merging is the source's work: a later list that
   // breaks that rule is shown as given, with a development warning.
@@ -1293,7 +1291,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           }
           // Within one query only this function sets the rows, so the index
           // the updater receives points into `previous`: the highlighted item
-          // keeps its highlight wherever it now sits (spec:AST-092 FR6).
+          // keeps its highlight wherever it now sits.
           setHighlightedIndex(index => {
             const id = previousOrder[index]?.id;
             const kept =
@@ -1365,7 +1363,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         if (searchQuery.length > 0) {
           // This query's outcome is announced now (a count) or from the
           // rendered row (an empty result); a busy start not yet announced
-          // would follow it, so it is dropped (spec:AST-086 FR8).
+          // would follow it, so it is dropped.
           settleBusyAnnouncement();
         }
         announceCount(shown.length + hiddenMatchCount);
@@ -1377,7 +1375,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         if (closedGenRef.current === gen) {
           // The popup closed and cancelled this search, so its rejection is
           // not a failed answer: announce nothing, and keep only this query's
-          // own rows (spec:AST-092 FR9).
+          // own rows.
           if (shownRows != null) {
             showList(shownRows, true);
           } else {
@@ -1388,7 +1386,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         } else {
           // A failure settles this query: its outcome is announced now (the
           // kept rows' count) or from the rendered empty row, so a busy start
-          // not yet announced is dropped, as on success (spec:AST-086 FR8).
+          // not yet announced is dropped, as on success.
           if (searchQuery.length > 0) {
             settleBusyAnnouncement();
           }
@@ -1498,12 +1496,12 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   }, [searchSource, applyBootstrapResults, setLoading]);
 
   // A list shown before the caller's committed values changed is no longer
-  // current (component:Tokenizer FR13, spec:AST-092 FR4). While the list is
+  // current (component:Tokenizer FR13). While the list is
   // open, it reloads the same query, its typed text or the focus list, from
   // the source those values now filter. A closed list stays closed; opening it
   // loads that source.
   // Decided from the state at the moment the committed values change, with
-  // no remembered outcome (the state table in the pull request):
+  // no remembered outcome:
   // - at the limit: close, whatever the query (FR15);
   // - a closed list with no search waiting: stays closed, and opening it
   //   loads the current source;
@@ -1926,7 +1924,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // focused (the common case right after selecting a result or committing a
   // token elsewhere re-focuses this input programmatically, closing the
   // dropdown) dispatches no focus event at all, so without this the
-  // dropdown never reopens until the user clicks away and back (#6845). See
+  // dropdown never reopens until the user clicks away and back. See
   // wasAlreadyFocusedRef above for how the two cases are told apart.
   const handleClick = useCallback(() => {
     if (isDisabled || !wasAlreadyFocusedRef.current || popover.isOpen) {
@@ -2008,8 +2006,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       }
 
       // A focusable-disabled field opens no list and picks nothing; it only
-      // lets a list that was open before it became disabled close
-      // (spec:AST-085 FR2).
+      // lets a list that was open before it became disabled close.
       if (isDisabled) {
         // Enter on a list that is still open picks nothing, and must not
         // submit an enclosing form either, as it would not while enabled.
@@ -2040,9 +2037,9 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         }
         if (e.key === 'ArrowDown' && (hasEntriesOnFocus || query.length > 0)) {
           e.preventDefault();
-          // Results held from a replaced search source are not current
-          // (spec:AST-092 FR4), and results an older query left behind are not
-          // shown either: both count as none.
+          // Results held from a replaced search source are not current, and
+          // results an older query left behind are not shown either: both
+          // count as none.
           if (openWithKeptAnswer(true)) {
             // Rows on hand or the pending search's answer open the popup.
           } else if (
@@ -2263,7 +2260,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
 
   // Option ids follow the item, not the row, so the active descendant keeps
   // naming the same option while rows are added after it and a screen reader
-  // does not re-read it (spec:AST-092 FR7). A repeated id in one list falls
+  // does not re-read it. A repeated id in one list falls
   // back to its row so DOM ids stay unique.
   const optionIds = useMemo(() => {
     const seen = new Set<string>();
@@ -2280,10 +2277,10 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   );
 
   // Keep the highlighted option visible during keyboard navigation; hover
-  // highlights never scroll (#6077). Both sides live in useHighlightedOptionScroll.
+  // highlights never scroll. Both sides live in useHighlightedOptionScroll.
   // The scroll follows the highlighted option's id and the list it belongs
   // to, so rows a later list appends below do not scroll a list the person
-  // has scrolled (spec:AST-092 FR6, FR7).
+  // has scrolled.
   const highlightedOptionId = optionIds[highlightedIndex];
   const getHighlightedOptionId = useCallback(
     (index: number) => highlightedOptionId ?? `${listboxId}-option-${index}`,
@@ -2312,7 +2309,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   );
 
   // Unmount: clear the pending debounce and cancel in-flight work, and stop
-  // announcing for a field that is gone (spec:AST-092 FR4). A flag rather than
+  // announcing for a field that is gone. A flag rather than
   // a generation bump, so StrictMode's simulated unmount keeps a search or
   // bootstrap started during mount.
   useEffect(() => {
@@ -2418,8 +2415,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
               </div>
             );
           });
-          // Entries derived from the typed text follow every group
-          // (spec:AST-092 FR1).
+          // Entries derived from the typed text follow every group.
           return [...grouped, ...results.slice(sourceEnd).map(renderOption)];
         })()
       )}
@@ -2497,7 +2493,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         // When a disabled-reason tooltip is shown the input keeps focusability
         // via aria-disabled + readOnly instead of the native disabled
         // attribute. Query and text mutation, opening and picking are blocked
-        // by the handlers above (spec:AST-085 FR2).
+        // by the handlers above.
         disabled={isDisabled && !isFocusableDisabled}
         readOnly={isFocusableDisabled || undefined}
         autoFocus={hasAutoFocus}

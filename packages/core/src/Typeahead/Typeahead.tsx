@@ -167,7 +167,7 @@ export interface TypeaheadProps<T extends SearchableItem> extends Omit<
    */
   minQueryLength?: number;
   /**
-   * Content shown when the query matched nothing (`spec:AST-056` FR1).
+   * Content shown when the query matched nothing.
    * Takes a `ReactNode`, so a dead end can carry a link or a create row.
    *
    * The message is announced in a polite live region as the text it renders,
@@ -303,7 +303,7 @@ const styles = stylex.create({
   // sizes the field, exactly as it does for TextInput, so a Typeahead is as
   // wide with a value as without one. Collapsing it to nothing instead left
   // the field measuring the token: in any shrink-to-fit parent it snapped to
-  // the value's length (measured 199px to 57px, #5560), and block-level
+  // the value's length (measured 199px to 57px), and block-level
   // parents hid it because they fill their container whatever their content
   // is, which is why no story caught it.
   inputHidden: {
@@ -394,9 +394,8 @@ function EndLane({
   statusIcon: ReactNode;
 }) {
   const isBusy = useIsBusy(lane);
-  // The search Spinner stays named (family:input-fields FR7) but is not a
-  // live region; the field announces each search's busy start instead
-  // (spec:AST-086 FR8).
+  // The search Spinner stays named but is not a live region; the field
+  // announces each search's busy start instead.
   useBusyAnnouncement(isBusy, loadingLabel, anchorRef);
   if (!isBusy && clear == null && !isRenderable(statusIcon)) {
     return null;
@@ -611,8 +610,8 @@ export function Typeahead<T extends SearchableItem>({
 
   // Handle clear (explicit X button on token). Edit mode copied the label into
   // the base's query, and the base only resets that query on a selection, so
-  // clearing the value has to empty it the way entering edit mode filled it
-  // (#7038): a native set plus a synthetic input event, which reaches the
+  // clearing the value has to empty it the way entering edit mode filled it:
+  // a native set plus a synthetic input event, which reaches the
   // base's own change handler and its onChangeQuery.
   const handleClear = useCallback(() => {
     const input = inputRef.current;
@@ -775,8 +774,7 @@ export function Typeahead<T extends SearchableItem>({
                 {/* The token's button is the field's Tab stop while a value
                     shows, so it is named as the input is (the field label,
                     with a caller aria-labelledby) plus the value, and
-                    described like the input (input-fields FR10; WCAG 2.4.6,
-                    4.1.2). */}
+                    described like the input (WCAG 2.4.6, 4.1.2). */}
                 <span id={tokenValueId} hidden>
                   {value.label}
                 </span>
@@ -816,7 +814,7 @@ export function Typeahead<T extends SearchableItem>({
                   emptySearchText={emptySearchText}
                   isDisabled={isDisabled}
                   hasAutoFocus={hasAutoFocus}
-                  // A disabled field keeps its tab stop (spec:AST-085 FR1).
+                  // A disabled field keeps its tab stop.
                   isFocusableDisabled={isDisabled}
                   inputId={inputId}
                   ariaDescribedBy={
@@ -830,7 +828,7 @@ export function Typeahead<T extends SearchableItem>({
                   // FR5, AR2).
                   aria-required={isEffectivelyRequired || rest['aria-required']}
                   // An error status is exposed on the combobox as on every other field
-                  // (WCAG 4.1.2; spec:AST-020 FR9). Without one, a caller's own
+                  // (WCAG 4.1.2). Without one, a caller's own
                   // aria-required / aria-invalid still applies.
                   aria-invalid={
                     status?.type === 'error' || rest['aria-invalid']
