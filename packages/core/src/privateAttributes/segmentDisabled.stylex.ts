@@ -6,9 +6,11 @@
  * @output segmentDisabledProps, which marks a SegmentedControl segment
  *   disabled by its own `isDisabled`, and isSegmentDisabledOnItsOwn, which
  *   reads that mark
- * @position Owner module of the private segment-disabled attribute:
- *   the only file that writes its name. SegmentedControl reads it to place the
- *   Tab stop of a control disabled with a reason. No package entry exports it.
+ * @position Owner module of the private segment-disabled attribute
+ *   (`architecture:public-component-api` INV23): the only file that writes
+ *   its name. SegmentedControl reads it to place the Tab stop of a control
+ *   disabled with a reason (`component:SegmentedControl` FR2). No package
+ *   entry exports it.
  */
 
 const SEGMENT_DISABLED = 'data-astryx-segment-disabled';

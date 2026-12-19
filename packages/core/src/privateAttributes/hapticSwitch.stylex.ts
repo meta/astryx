@@ -5,11 +5,13 @@
  * @input The hidden switch a label's tap haptic plays through
  * @output markHapticSwitch, which marks that switch, and isHapticSwitch,
  *   which reads the mark
- * @position Owner module of the private haptic-switch attribute:
- *   the only file that writes its name. gestures/haptics.ts marks its hidden
- *   switch; the click guard skips that switch without importing the haptics
- *   module, so a gesture that only guards clicks carries no haptics code. No
- *   package entry exports it.
+ * @position Owner module of the private haptic-switch attribute
+ *   (`architecture:public-component-api` INV23): the only file that writes
+ *   its name. gestures/haptics.ts marks its hidden switch; the click guard
+ *   skips that switch without importing the haptics module, so a gesture
+ *   that only guards clicks carries no haptics code
+ *   (`architecture:react-component-runtime` INV13). No package entry
+ *   exports it.
  */
 
 const HAPTIC_SWITCH = 'data-astryx-haptic-switch';

@@ -26,6 +26,7 @@ architecture:
     architecture:component-size-cascade,
     architecture:component-theming-surface,
     architecture:public-component-api,
+    architecture:react-component-runtime/INV16,
   ]
 contributing: []
 system_specs:

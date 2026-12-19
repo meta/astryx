@@ -871,8 +871,9 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
   const panelCellsRef = useRef(new Set<HTMLTableCellElement>());
 
   // With an `animatedLayout` handle, a panel opening or closing glides the rows
-  // after it. LayoutChangeSnapshot measures each changed row in the commit,
-  // before the DOM changes; the layout effect below runs the glide after it.
+  // after it (`architecture:react-component-runtime` INV12).
+  // LayoutChangeSnapshot measures each changed row in the commit, before the
+  // DOM changes; the layout effect below runs the glide after it.
   const scrollWrapperRef = useRef<HTMLDivElement | null>(null);
   // The scroll wrapper's merged ref, kept while the inner ref is the same.
   const mergedScrollWrapperRef = useRef<{

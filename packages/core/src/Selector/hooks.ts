@@ -7,8 +7,8 @@
  * @input Uses untransformed DOM layout geometry from the Selector's outer
  *   anchor, listbox, and selected option, the open listbox's resize reports,
  *   and the layer runtime's keyboard inset
- * @output Hooks for Selector. useSelectedItemOffset and useCombobox are
- *   public, exported from the Selector entry point. CommandPalette also uses
+ * @output Hooks for Selector. useSelectedItemOffset and useCombobox are public,
+ *   exported from the Selector entry point. CommandPalette also uses
  *   useCombobox, and so do products with a combobox over their own text field.
  *   useSelectedItemOverlayMargin is Selector's own.
  * @position Selector hooks; used by Selector.tsx and CommandPalette

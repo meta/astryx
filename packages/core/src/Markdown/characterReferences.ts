@@ -9,9 +9,9 @@
  *   that is not parsed as Markdown, such as an image's alt text.
  *   decodeMarkdownCharacterReferences: the public decoder, exported from
  *   `@astryxdesign/core/Markdown/parser` and `@astryxdesign/core/Markdown`.
- * @position Used by parser.ts while it parses inline text, so references
- *   render as the characters they name. Code spans and code blocks never reach
- *   it and keep references literal. The RichText surfaces decode with the same
+ * @position Used by parser.ts while it parses inline text, so references render
+ *   as the characters they name. Code spans and code blocks never reach it and
+ *   keep references literal. The RichText surfaces decode with the same
  *   function, so every surface reads references from this one table.
  */
 

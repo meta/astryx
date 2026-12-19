@@ -319,10 +319,9 @@ export interface TimeInputProps extends Omit<
    * Native time pickers cannot preserve seconds or Astryx's arrow-key cadence,
    * so `hasSeconds` or `increment !== 1` keeps the typed field.
    * @default 'touch'
-   * @deprecated Use `presentation`:
-   * `'touch'` → `'adaptive-native'`, `'always'` → `'native'`,
-   * `'never'` → `'text-input'`. Still works exactly as released;
-   * `presentation` wins when both are set.
+   * @deprecated Use `presentation`: `'touch'` → `'adaptive-native'`,
+   * `'always'` → `'native'`, `'never'` → `'text-input'`. Still works exactly as
+   * released; `presentation` wins when both are set.
    */
   nativePicker?: TimeInputNativePicker;
 
@@ -707,8 +706,7 @@ function TimeField({
     }
   };
 
-  // Handle keyboard navigation on input Enter in a focused disabled field would
-  // submit a surrounding form.
+  // Enter in a focused disabled field would submit a surrounding form.
   const preventDisabledEnter = (e: KeyboardEvent<HTMLInputElement>) => {
     if (isDisabled && e.key === 'Enter') {
       e.preventDefault();

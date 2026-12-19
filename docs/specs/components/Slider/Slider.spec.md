@@ -20,7 +20,11 @@ modules: []
 families: [family:input-fields]
 design_specs: [design:reduced-motion, design:user-states]
 architecture:
-  [architecture:component-theming-surface, architecture:public-component-api]
+  [
+    architecture:component-theming-surface,
+    architecture:public-component-api,
+    architecture:react-component-runtime/INV5,
+  ]
 contributing: []
 system_specs:
   [

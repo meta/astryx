@@ -516,8 +516,8 @@ export function TextInput({
         controlClassName,
         controlStyle,
       )}>
-      {/* The shared presence check decides the slot; an icon component
-          counts as present, as any non-empty value does. */}
+      {/* The shared presence check decides the slot; an icon component counts
+          as present, as any non-empty value does. */}
       {isRenderable(startIcon as ReactNode) &&
         renderIconSlot(startIcon, {size: 'sm', color: 'secondary'})}
       {inputGroup && <VisuallyHidden id={inputLabelID}>{label}</VisuallyHidden>}

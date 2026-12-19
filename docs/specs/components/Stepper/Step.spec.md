@@ -20,7 +20,11 @@ modules: []
 families: []
 design_specs: []
 architecture:
-  [architecture:interaction-modality, architecture:component-theming-surface]
+  [
+    architecture:interaction-modality,
+    architecture:component-theming-surface,
+    architecture:theme-tokens/INV11,
+  ]
 contributing: []
 system_specs: [spec:AST-085, spec:AST-085/FR5]
 ---

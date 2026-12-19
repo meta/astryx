@@ -33,6 +33,7 @@ architecture:
     architecture:interaction-modality,
     architecture:layer-runtime,
     architecture:public-component-api,
+    architecture:component-style-authoring/INV7,
   ]
 contributing: []
 system_specs:

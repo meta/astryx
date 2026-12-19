@@ -22,8 +22,14 @@ verified_by:
     apps/storybook/rtl-audit/targets.json,
   ]
 modules: []
-families: []
-design_specs: []
+families:
+  [
+    family:action-groups/FR1,
+    family:action-groups/FR2,
+    family:action-groups/FR3,
+    family:action-groups/FR5,
+  ]
+design_specs: [design:bidirectionality/DR4, design:reduced-motion/DR1]
 architecture:
   [architecture:component-theming-surface, architecture:public-component-api]
 contributing: []

@@ -27,6 +27,7 @@ architecture:
     architecture:component-theming-surface,
     architecture:interaction-modality,
     architecture:public-component-api,
+    architecture:react-component-runtime/INV12,
   ]
 contributing: []
 system_specs:

@@ -43,6 +43,7 @@ architecture:
     architecture:component-theming-surface,
     architecture:internationalization,
     architecture:public-component-api,
+    architecture:react-component-runtime/INV16,
   ]
 contributing: []
 system_specs: [spec:AST-085, spec:AST-086, spec:AST-086/FR8]

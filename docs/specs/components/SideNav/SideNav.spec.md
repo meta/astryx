@@ -17,7 +17,14 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:navigation-destinations]
+families:
+  [
+    family:navigation-destinations,
+    family:action-groups/FR1,
+    family:action-groups/FR2,
+    family:action-groups/FR3,
+    family:action-groups/FR5,
+  ]
 design_specs: []
 architecture:
   [
@@ -25,6 +32,8 @@ architecture:
     architecture:interaction-modality,
     architecture:internationalization,
     architecture:public-component-api,
+    architecture:react-component-runtime/INV12,
+    architecture:react-component-runtime/INV16,
   ]
 contributing: []
 system_specs: [spec:AST-017/FR3]
