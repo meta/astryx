@@ -204,8 +204,12 @@ export function createColumnDrag(host: ColumnDragHost): ColumnDrag {
     );
     return {
       cells,
-      fromLeft: cells.filter(cell => cell.isAtLeft).sort((a, b) => a.left - b.left),
-      fromRight: cells.filter(cell => !cell.isAtLeft).sort((a, b) => b.right - a.right),
+      fromLeft: cells
+        .filter(cell => cell.isAtLeft)
+        .sort((a, b) => a.left - b.left),
+      fromRight: cells
+        .filter(cell => !cell.isAtLeft)
+        .sort((a, b) => b.right - a.right),
     };
   };
 
