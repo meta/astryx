@@ -545,10 +545,15 @@ export async function trackMarkers(
     // process overlap and only those batches hold decoded frames.
     const decodes = [];
     const running = new Set<Promise<void>>();
+    // A failed batch fails the call, so no batch starts after one fails.
+    let failed = false;
     for (let i = 0; i < frames.length; i += 12) {
       const batch = frames.slice(i, i + 12);
       while (running.size >= MAX_DECODE_BATCHES) {
         await Promise.race(running);
+      }
+      if (failed) {
+        break;
       }
       const results = scratch.evaluate(
         async ({batch: items, palette, areas, tol, sub}) => {
@@ -761,7 +766,9 @@ export async function trackMarkers(
       );
       const settled = results.then(
         () => undefined,
-        () => undefined,
+        () => {
+          failed = true;
+        },
       );
       running.add(settled);
       void settled.then(() => running.delete(settled));
