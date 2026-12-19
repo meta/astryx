@@ -732,6 +732,9 @@ export async function trackMarkers(
                         };
               }
             }
+            // All of a cast's frames decode at once. Each one is released
+            // when its markers are read.
+            bitmap.close();
             found.push({boxes, pixels, scale});
           }
           return found;
