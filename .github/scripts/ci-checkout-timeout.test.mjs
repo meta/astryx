@@ -442,27 +442,54 @@ describe('ci.yml checkout steps', () => {
       'sleep',
     ])
       fs.symlinkSync(which(tool), path.join(tools, tool));
+    // A copy of bash keeps the name it is run by as its comm; a copy of sleep
+    // can not, where sleep is one multi-call binary (as with uutils).
     const stand = name => {
       const file = path.join(bin, name);
-      fs.copyFileSync(which('sleep'), file);
+      fs.copyFileSync(fs.realpathSync(which('bash')), file);
       fs.chmodSync(file, 0o755);
       return file;
     };
-    const git = stand('git');
-    const helper = stand('git-remote-https');
+    const loop = ['-c', 'while :; do sleep 1; done'];
     const children = [
-      spawn(git, ['60'], {cwd: target, stdio: 'ignore'}),
-      spawn(helper, ['60'], {cwd: target, stdio: 'ignore'}),
-      spawn(git, ['60'], {cwd: sibling, stdio: 'ignore'}),
+      spawn(stand('git'), loop, {cwd: target, stdio: 'ignore'}),
+      spawn(stand('git-remote-https'), loop, {cwd: target, stdio: 'ignore'}),
+      spawn(path.join(bin, 'git'), loop, {cwd: sibling, stdio: 'ignore'}),
     ];
     const [inside, insideHelper, outside] = children;
+    const done = child => child.exitCode !== null || child.signalCode !== null;
     const exited = child =>
-      Promise.race([
-        new Promise(resolve => child.once('exit', () => resolve(true))),
-        new Promise(resolve => setTimeout(() => resolve(false), 5000)),
-      ]);
+      done(child)
+        ? Promise.resolve(true)
+        : Promise.race([
+            new Promise(resolve => child.once('exit', () => resolve(true))),
+            new Promise(resolve =>
+              setTimeout(() => resolve(done(child)), 5000),
+            ),
+          ]);
+    const read = file => {
+      try {
+        return fs.readFileSync(file, 'utf8').trim();
+      } catch {
+        return '(gone)';
+      }
+    };
+    const processes = () =>
+      children
+        .map(child => {
+          let cwd = '(gone)';
+          try {
+            cwd = fs.readlinkSync(`/proc/${child.pid}/cwd`);
+          } catch {}
+          return `${child.pid} comm=${read(`/proc/${child.pid}/comm`)} cwd=${cwd} exit=${child.exitCode ?? child.signalCode}`;
+        })
+        .join('; ');
     try {
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await new Promise(resolve => setTimeout(resolve, 300));
+      expect(
+        children.filter(done),
+        `stand-ins alive first: ${processes()}`,
+      ).toEqual([]);
       const result = spawnSync('bash', ['-euo', 'pipefail', '-c', run], {
         cwd: workspace,
         env: {
@@ -472,11 +499,12 @@ describe('ci.yml checkout steps', () => {
         },
         encoding: 'utf8',
       });
-      expect(result.status, result.stderr).toBe(0);
-      expect(await exited(inside)).toBe(true);
-      expect(await exited(insideHelper)).toBe(true);
-      expect(outside.exitCode).toBeNull();
-      expect(fs.readdirSync(target)).toEqual([]);
+      const why = `${processes()}; step stderr: ${result.stderr}`;
+      expect(result.status, why).toBe(0);
+      expect(await exited(inside), why).toBe(true);
+      expect(await exited(insideHelper), why).toBe(true);
+      expect(done(outside), why).toBe(false);
+      expect(fs.readdirSync(target), why).toEqual([]);
     } finally {
       for (const child of children) child.kill();
       fs.rmSync(workspace, {recursive: true, force: true});
