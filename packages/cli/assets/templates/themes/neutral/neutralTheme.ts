@@ -482,6 +482,21 @@ export const neutralTheme = defineTheme({
     switch: {
       base: {
         '--color-background-gray': 'var(--color-border-emphasized)',
+        ':not([data-checked])': {
+          '--color-background-gray': 'transparent',
+          '--color-border-control': `light-dark(${neutral.light[40]}, ${neutral.dark[70]})`,
+          '--color-background-surface': 'var(--color-icon-secondary)',
+          boxShadow: 'inset 0 0 0 1px var(--color-border-control)',
+        },
+      },
+    },
+
+    spinner: {
+      base: {
+        // The default dark accent is too close to the filled off thumb.
+        ':where(.astryx-switch:not([data-checked]) *)': {
+          '--spinner-color': 'var(--color-background-body)',
+        },
       },
     },
 

@@ -102,6 +102,50 @@ describe('neutral theme test contrast helpers', () => {
 const lightDark = (light: string, dark: string) =>
   `light-dark(${light}, ${dark})`;
 
+describe('neutral off Switch', () => {
+  it('keeps the outlined track and contrasting thumb in every off state', () => {
+    const css = generateThemeCSS(neutralTheme).component;
+    const rule = css
+      .split('.astryx-switch:not([data-checked]) {\n')[1]
+      ?.split('}')[0];
+    const spinner = css
+      .split(
+        '.astryx-spinner:where(.astryx-switch:not([data-checked]) *) {\n',
+      )[1]
+      ?.split('}')[0];
+
+    expect(spinner).toContain('--spinner-color: var(--color-background-body);');
+
+    expect(rule).toContain('--color-background-gray: transparent;');
+    expect(rule).toContain(
+      '--color-background-surface: var(--color-icon-secondary);',
+    );
+    expect(rule).toContain(
+      'box-shadow: inset 0 0 0 1px var(--color-border-control);',
+    );
+    expect(rule).toContain(
+      `--color-border-control: ${lightDark(neutralPalettes.neutral.light[40], neutralPalettes.neutral.dark[70])};`,
+    );
+
+    const edge = lightDarkPair(
+      rule?.match(/--color-border-control: ([^;]+);/)?.[1],
+    );
+    const thumb = lightDarkPair(neutralTheme.tokens['--color-icon-secondary']);
+    for (const role of [
+      '--color-background-surface',
+      '--color-background-body',
+    ] as const) {
+      const backgrounds = lightDarkPair(neutralTheme.tokens[role]);
+      backgrounds.forEach((background, mode) => {
+        expect(contrastRatio(edge[mode], background)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(thumb[mode], background)).toBeGreaterThanOrEqual(
+          3,
+        );
+      });
+    }
+  });
+});
+
 describe('neutral theme palette mappings', () => {
   it('keeps semantic and categorical tokens aligned with reviewed stops', () => {
     const mappings = {
