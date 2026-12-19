@@ -8,18 +8,19 @@
  *   tooltip surface; while a surface that closes on an outside tap is open (a popover, menu, context menu, HoverCard,
  *   tap-opened tooltip, picker list), a dismiss shield under the layers that takes the dismissing touch, so it never
  *   reaches the view under it; while a modal surface is open (a picker's option list) the host is the
- *   accessibility modal (iOS `accessibilityViewIsModal`: VoiceOver ignores the app beside it); LayerContext, LayerFrameContext (safe bounds ending at the docked software keyboard) and TooltipHostContext for the subtree, and the gesture-owner
- *   registry (a nested provider passes its parent's through); on Android, the window's assertive announcement region
- *   when it is a window root (the app's, a presented surface's)
+ *   accessibility modal (iOS `accessibilityViewIsModal`: VoiceOver ignores the app beside it); LayerContext,
+ *   LayerFrameContext (safe bounds ending at the docked software keyboard) and TooltipHostContext for the subtree,
+ *   and the gesture-owner registry (a nested provider passes its parent's through); on Android, the window's
+ *   assertive announcement region when it is a window root (the app's, a presented surface's)
  * @position Mounted once by the app inside AstryxProvider (and InsetsProvider); nearest provider wins (core passes a
- *   nested provider through). `toast` places the toast region; core
- *   `inset` (numbers or CSS lengths) is not in the generated contract yet.
- * RN/system control: RN `Modal` was considered and is used by modal surfaces (Dialog, Drawer, BottomSheet), but
- *   a Modal takes focus and touches from the app, which a tooltip, popover or toast must not; so the host is a
- *   plain absolute-fill View with `pointerEvents: 'box-none'` (A §1.3, rn-library.md section 3.7).
- * Bars (item 4): the host is a later sibling of the navigator's stack and tab hosts, so on iOS it draws above the
- *   system bars. It never covers them on purpose: surfaces that cover the bars present through UIKit (the presentation
- *   host, or RN `Modal`), and the in-page surfaces here place inside the frame's `clear` area — the safe area less the
+ *   nested provider through). `toast` places the toast region; core's `inset` (numbers or CSS lengths) is not in the
+ *   generated contract.
+ * RN/system control: modal surfaces (Dialog, Drawer, BottomSheet) use RN `Modal`, but a Modal takes focus and
+ *   touches from the app, which a tooltip, popover or toast must not; so the host is a plain absolute-fill View with
+ *   `pointerEvents: 'box-none'`.
+ * Bars: the host is a later sibling of the navigator's stack and tab hosts, so on iOS it draws above the system
+ *   bars. It never covers them on purpose: surfaces that cover the bars present through UIKit (the presentation host,
+ *   or RN `Modal`), and the in-page surfaces here place inside the frame's `clear` area — the safe area less the
  *   InsetsProvider `chrome` and the bars the focused screens report (iOS only).
  * Composition: React context; layers render in present() order; a floating surface (menu, popover, tooltip) wraps
  *   what it presents in its presenter's theme (the theme read where the surface opens, not this provider's); other
