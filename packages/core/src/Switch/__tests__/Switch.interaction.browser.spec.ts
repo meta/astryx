@@ -2595,6 +2595,8 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     armed: boolean;
     lift: number | null;
     curves: ThumbCurve[];
+    /** When each frame callback of the page ran from the lift on. */
+    ticks: number[];
   }
 
   /** A critically damped spring fitted to a curve's keyframes, x in px. */
@@ -2870,11 +2872,23 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       }
       let curvesMade = 0;
       const w = window as unknown as {__thumb?: ThumbRecord};
-      const record: ThumbRecord = {armed: false, lift: null, curves: []};
+      const record: ThumbRecord = {
+        armed: false,
+        lift: null,
+        curves: [],
+        ticks: [],
+      };
       w.__thumb = record;
+      const tick = () => {
+        record.ticks.push(now());
+        if (record.ticks.length < 240) {
+          frame(tick);
+        }
+      };
       const onLift = () => {
         if (record.armed && record.lift == null) {
           record.lift = now();
+          frame(tick);
         }
       };
       addEventListener('pointerup', onLift, {capture: true, passive: true});
@@ -3282,6 +3296,36 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       expect(farthest).toBeGreaterThan(1);
     }
     if (handledMidTravel) {
+      // The Switch turned back at the first frame after it handled the lift,
+      // which came mid-travel: the page made its first curve to the off side
+      // before its second frame callback after the lift. A retarget rebuilds
+      // its curve at the frame that commits it, so a stall can delay both
+      // that frame and the curve. A rebase of the travel to the other side's
+      // rest is not a turn.
+      const turn = turns.find(
+        ({curve, shift}) =>
+          Math.abs(
+            curve.frames[curve.frames.length - 1][1] + shift + TRAVEL_PX,
+          ) < 0.5,
+      );
+      if (turn == null) {
+        throw new Error(
+          'the page made no curve to the off side after the lift',
+        );
+      }
+      const ticksAfterLift = thumbRecord.ticks.filter(at => at >= liftPage);
+      if (ticksAfterLift.length < 2) {
+        throw new Error(
+          'the page ran under two frame callbacks after the lift',
+        );
+      }
+      expect(
+        turn.curve.made,
+        `the Switch turned back at the first frame after the lift (the curve made ${(turn.curve.made - liftPage).toFixed(1)} ms after the page handled the lift; its frame callbacks at ${ticksAfterLift
+          .slice(0, 2)
+          .map(at => (at - liftPage).toFixed(1))
+          .join(' and ')} ms)`,
+      ).toBeLessThan(ticksAfterLift[1]);
       // The frames show the turn back the catch made. Where it starts on
       // screen is the frame that commits it: a compositor stall can show
       // the travel farther on first, and the turn then starts from there.
