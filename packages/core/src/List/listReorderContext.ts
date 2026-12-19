@@ -212,6 +212,12 @@ export interface ReorderRows {
   holds(element: Element, container: HTMLElement): boolean;
 }
 
+/** A collection that starts reorder mode for one of its items, by key. */
+export interface ReorderStarter {
+  /** Starts reorder mode for the item with `key`; returns whether it did. */
+  startByKey(key: Key): boolean;
+}
+
 /** The machinery a reorderable object carries. */
 export interface ListReorderEngine {
   /**
@@ -230,6 +236,14 @@ export interface ListReorderEngine {
    * one mounted last if several.
    */
   start(options: ListReorderOptions, key: Key): void;
+  /**
+   * Lets `start` reach a collection that runs its own reorder mode, mounted
+   * with the object with `options`. Returns the removal.
+   */
+  mountStarter(
+    options: ListReorderOptions,
+    starter: ReorderStarter,
+  ): () => void;
 }
 
 /** What a reorderable object holds (reorderable/createReorderable.ts). */
