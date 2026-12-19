@@ -424,6 +424,43 @@ describe('useTableDragAndDropColumns', () => {
     await waitFor(() => expect(handleOf('Owner')).toHaveFocus());
   });
 
+  it.each(['handle', 'hint', 'outside'])(
+    'closes mode when its handle becomes ineligible (focus: %s)',
+    async focus => {
+      const onReorder = vi.fn();
+      const user = userEvent.setup();
+      const view = (isReorderable?: (key: Key) => boolean) => (
+        <>
+          <button>Outside</button>
+          <Tasks onReorder={onReorder} isReorderable={isReorderable} />
+        </>
+      );
+      const {rerender} = render(view());
+      handleOf('Owner').focus();
+      await user.keyboard('{Enter}');
+      expect(handleOf('Owner')).toHaveAttribute('aria-pressed', 'true');
+      const outside = screen.getByRole('button', {name: 'Outside'});
+      if (focus === 'hint') {
+        screen.getByRole('button', {name: 'Done', hidden: true}).focus();
+      } else if (focus === 'outside') {
+        outside.focus();
+      }
+
+      rerender(view(key => key !== 'owner'));
+
+      expect(screen.queryByRole('button', {name: 'Reorder Owner'})).toBeNull();
+      expect(screen.queryByRole('button', {name: 'Done', hidden: true})).toBeNull();
+      expect(
+        focus === 'outside'
+          ? outside
+          : screen.getByRole('columnheader', {name: 'Owner'}),
+      ).toHaveFocus();
+      expect(onReorder).not.toHaveBeenCalled();
+      rerender(view());
+      expect(handleOf('Owner')).toHaveAttribute('aria-pressed', 'false');
+    },
+  );
+
   it('announces each move inside the modal its Table sits in', async () => {
     const user = userEvent.setup();
     // jsdom has no modal dialogs: stand in for one opened modally.

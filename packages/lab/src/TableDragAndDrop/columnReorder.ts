@@ -236,7 +236,10 @@ export function createColumnReorder(
     });
   };
 
+  // React cleans up the handle ref before removing the focused button.
+  let detachedModeFocus = false;
   const startMode = (key: string) => {
+    detachedModeFocus = false;
     modeKey = key;
     modeStep = null;
     hideLine();
@@ -297,6 +300,12 @@ export function createColumnReorder(
       labels = columnLabels;
       const release = () => {
         if (handles.get(key) === element) {
+          if (
+            modeKey === key &&
+            element.ownerDocument.activeElement === element
+          ) {
+            detachedModeFocus = true;
+          }
           handles.delete(key);
           releases.delete(key);
         }
@@ -350,6 +359,7 @@ export function createColumnReorder(
       }
       modeKey = null;
       modeStep = null;
+      detachedModeFocus = false;
       hideLine();
       notify();
       const order = keys();
@@ -430,13 +440,33 @@ export function createColumnReorder(
           });
         }
       }
-      if (modeKey != null && !order.includes(modeKey)) {
-        modeKey = null;
-        notify();
+      if (
+        modeKey != null &&
+        (!order.includes(modeKey) || !handles.has(modeKey))
+      ) {
+        const header = headerOf(modeKey);
+        const fallback =
+          header ??
+          Array.from(handles.values()).find(handle => handle.isConnected) ??
+          scrollArea?.current?.querySelector('table');
+        if (fallback != null) {
+          const {activeElement, body} = fallback.ownerDocument;
+          if (
+            hintElement?.contains(activeElement) === true ||
+            (detachedModeFocus && activeElement === body)
+          ) {
+            if (fallback.tabIndex < 0 && !fallback.hasAttribute('tabindex')) {
+              fallback.tabIndex = -1;
+            }
+            fallback.focus({preventScroll: true});
+          }
+        }
+        reorder.endMode();
       } else if (readModeEnds() !== modeEnds) {
         // A landed move changes which end the column in the mode sits at.
         notify();
       }
+      detachedModeFocus = false;
       if (!drag.isActive()) {
         placeModeLine();
       }
