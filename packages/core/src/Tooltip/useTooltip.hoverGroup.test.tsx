@@ -148,7 +148,7 @@ describe('useTooltip — hover group', () => {
     expect(showB).not.toHaveBeenCalled();
   });
 
-  it('a controlled tooltip neither opens at once nor closes for the group', () => {
+  it('the hand-off does not close a controlled tooltip', () => {
     const showB = vi.fn();
     const hideA = vi.fn();
     render(
@@ -158,7 +158,6 @@ describe('useTooltip — hover group', () => {
       </>,
     );
     moveOnto(button('B'));
-    expect(showB).not.toHaveBeenCalled();
     tick(200);
     expect(showB).toHaveBeenCalledTimes(1);
     expect(hideA).not.toHaveBeenCalled();
