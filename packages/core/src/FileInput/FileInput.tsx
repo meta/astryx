@@ -187,7 +187,7 @@ const styles = stylex.create({
     cursor: 'default',
     opacity: 0.5,
     // Keeps the :focus-within border: a focused disabled trigger still shows
-    // focus.
+    // focus (spec:AST-085 FR6).
     borderColor: {
       default: colorVars['--color-border-control'],
       ':focus-within': colorVars['--color-accent'],
@@ -241,7 +241,7 @@ const styles = stylex.create({
     cursor: 'default',
     opacity: 0.5,
     // Keeps the :focus-within border: a focused disabled trigger still shows
-    // focus.
+    // focus (spec:AST-085 FR6).
     borderColor: {
       default: colorVars['--color-border-control'],
       ':focus-within': colorVars['--color-accent'],
@@ -527,9 +527,9 @@ export function FileInput({
   }
   // A pick is one user action, already announced as "file selected"; a busy
   // period it starts (changeAction, or a caller setting isLoading from
-  // onChange) adds no second message. The mark lasts until
+  // onChange) adds no second message (spec:AST-086 FR6). The mark lasts until
   // the field is idle again. Other busy starts announce; the Spinner stays
-  // decorative.
+  // decorative (FR8).
   const [isPickAnnounced, setIsPickAnnounced] = useState(false);
   if (isPickAnnounced && !isBusy) {
     setIsPickAnnounced(false);
@@ -846,7 +846,7 @@ export function FileInput({
   // is the only place the message lives, and the trigger's aria-describedby
   // points at that button's tooltip. Every content branch that can show a
   // status keeps it, so the message stays reachable in dropzone mode and while
-  // busy.
+  // busy (family:input-fields FR8).
   const tooltipStatus = statusTooltipDescribedBy != null ? statusIcon : null;
 
   const renderDropzoneContent = () => {
@@ -992,7 +992,7 @@ export function FileInput({
           <button
             ref={triggerRef}
             type="button"
-            // A disabled trigger keeps its Tab stop.
+            // A disabled trigger keeps its Tab stop (spec:AST-085 FR1).
             tabIndex={0}
             aria-disabled={isSelectionDisabled ? 'true' : undefined}
             onClick={handleClick}
