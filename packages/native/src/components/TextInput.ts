@@ -12,7 +12,7 @@ import type {NativeAdditions} from '../contract/fromComponentDoc.js';
 
 export const textInput: NativeAdditions = {
   name: 'TextInput',
-  // family:input-fields routes base props to the primary semantic control.
+  // As in every input field, base props go to the primary semantic control.
   baseTarget: 'control',
   // The Swift field applies only these types; search, tel and url stay in
   // the web contract.

@@ -6,7 +6,7 @@
  * @output Swift sources for the Apple platforms: shared base props, the wire
  *   (AstryxNode, AstryxAction), and one file per component with the iOS and
  *   macOS contracts behind `#if os(...)`
- * @position Produces the Swift binding (AST-082 FR5). Each component gets
+ * @position Produces the Swift binding. Each component gets
  *   `<Name>Props`, the contract a SwiftUI view takes, and `<Name>Node`, the
  *   same contract as JSON a TypeScript core sends (arm C), which turns into
  *   props whose callbacks send `AstryxAction`s back. Generated files are
@@ -401,7 +401,7 @@ const BASE_FILE =
   '\n';
 
 /**
- * `IconName`: a shared icon name (AST-082 FR17), string-backed so a
+ * `IconName`: a shared icon name, string-backed so a
  * registered `<library>:<name>` name is valid too, with every built-in name
  * as a static member.
  */
@@ -434,7 +434,10 @@ function iconNameFile(): string {
   );
 }
 
-/** Returns file name to contents, relative to the generated Swift folder. */
+/**
+ * Returns file name to contents, relative to the generated Swift folder
+ * (AST-082 FR5).
+ */
 export function generateSwift(
   contracts: readonly ComponentContract[],
 ): Record<string, string> {

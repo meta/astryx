@@ -21,9 +21,9 @@ export type PropType =
   | {kind: 'array'; of: PropType}
   | {kind: 'record'; fields: Readonly<Record<string, PropSpec>>}
   | {kind: 'fn'; args: readonly PropType[]}
-  /** Child Astryx components: the typed content slot (AST-082 FR4). */
+  /** Child Astryx components: the typed content slot. */
   | {kind: 'content'}
-  /** A shared icon name: the typed icon slot (AST-082 FR4, FR17). */
+  /** A shared icon name: the typed icon slot. */
   | {kind: 'icon'}
   /**
    * Words or a switch, such as a tooltip that is on (`true`, the component's
@@ -62,11 +62,11 @@ export interface ComponentContract {
   readonly webOnly: readonly WebOnlyProp[];
   /**
    * Core props projected from a wider web type: each portable value and the
-   * one web value it means (AST-082 FR4).
+   * one web value it means.
    */
   readonly projections?: Readonly<
     Record<string, Readonly<Record<string, string>>>
   >;
-  /** Core props that share a toolkit name with the same meaning (FR8). */
+  /** Core props that share a toolkit name with the same meaning. */
   readonly sameMeaning?: readonly string[];
 }

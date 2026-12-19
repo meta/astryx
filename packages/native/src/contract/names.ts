@@ -91,8 +91,8 @@ export const TOOLKIT_NAMES: Readonly<Record<string, ReadonlySet<string>>> = {
 };
 
 /**
- * Web names Astryx deliberately takes over for a component-owned concept
- * (AST-082 FR8). The platform's own meaning is removed from that component's
+ * Web names Astryx deliberately takes over for a component-owned concept. The
+ * platform's own meaning is removed from that component's
  * base props.
  */
 export const RECLAIMED: ReadonlySet<string> = new Set([

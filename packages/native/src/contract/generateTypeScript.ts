@@ -4,7 +4,7 @@
  * @file contract/generateTypeScript.ts
  * @input Component contracts
  * @output Declaration files: core.d.ts, one per native platform, and shared.d.ts
- * @position Produces the platform-scoped types (AST-082 FR5, FR6). The package
+ * @position Produces the platform-scoped types (AST-082 FR5). The package
  *   exports map selects one file per type-resolution condition
  */
 
