@@ -670,7 +670,8 @@ jobs:
           git show "origin/${{ github.base_ref }}:scripts/lib/workspace-globs.mjs" \
             > "$TRUSTED_POLICY/scripts/lib/workspace-globs.mjs"
 
-      - name: Setup Node and pnpm
+      - &setup-node-and-pnpm
+        name: Setup Node and pnpm
         uses: ./.github/actions/setup
 
       - name: Require generated release bookkeeping or a proven test repair
@@ -1127,7 +1128,8 @@ jobs:
         continue-on-error: true
 
       - *stop-when-the-checkout-failed-twice
-      - uses: ./.github/actions/setup
+      - &github-actions-setup
+        uses: ./.github/actions/setup
 
       - name: Install Playwright
         run: npx playwright install chromium
@@ -1333,7 +1335,8 @@ jobs:
       # Another run's admission counts at most this many live legs of this
       # matrix: GitHub lists the legs max-parallel holds back as queued, but
       # they hold no runner (count.mjs AT_ONCE_STEP).
-      - name: Run at most ${{ strategy.max-parallel }} legs at once
+      - &run-at-most-strategy-max-parallel-legs-a
+        name: Run at most ${{ strategy.max-parallel }} legs at once
         run: echo "This matrix runs at most ${{ strategy.max-parallel }} legs at once."
 
       # This job decides its own scope (no separate scope job): the step
@@ -1403,7 +1406,8 @@ jobs:
             echo 'any=false' >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: ./.github/actions/setup
+      - &github-actions-setup-2
+        uses: ./.github/actions/setup
         if: steps.spec-readers.outputs.any == 'true'
 
       # No --passWithNoTests: the list holds this project's tests only, so a
@@ -1633,9 +1637,7 @@ jobs:
       # Another run's admission counts at most this many live legs of this
       # matrix: GitHub lists the legs max-parallel holds back as queued, but
       # they hold no runner (count.mjs AT_ONCE_STEP).
-      - name: Run at most ${{ strategy.max-parallel }} legs at once
-        run: echo "This matrix runs at most ${{ strategy.max-parallel }} legs at once."
-
+      - *run-at-most-strategy-max-parallel-legs-a
       # A Node suite that does not fit its legs fails every leg with room's
       # reason, before any setup, so the run cannot pass on legs that would
       # outrun their job limit.
@@ -1691,9 +1693,7 @@ jobs:
             echo 'any=false' >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: ./.github/actions/setup
-        if: steps.spec-readers.outputs.any == 'true'
-
+      - *github-actions-setup-2
       # No --passWithNoTests: the list holds this project's tests only, so a
       # run that finds none is a lister fault.
       - name: Run the Node tests that read a changed record
@@ -2069,9 +2069,9 @@ jobs:
           fetch-depth: 2
 
       - *stop-when-the-checkout-failed-twice
-      - uses: ./.github/actions/setup
-
-      - name: Build core package
+      - *github-actions-setup
+      - &build-core-package
+        name: Build core package
         run: pnpm -F @astryxdesign/core build
 
       # The shard watchdog (scripts/vitest-shard-watchdog.mjs) fires a minute
@@ -2122,11 +2122,8 @@ jobs:
       - *clear-workspace-after-checkout
       - *check-out-the-repository-second-try
       - *stop-when-the-checkout-failed-twice
-      - uses: ./.github/actions/setup
-
-      - name: Build core package
-        run: pnpm -F @astryxdesign/core build
-
+      - *github-actions-setup
+      - *build-core-package
       - name: Install Chromium for the swizzle proof
         run: npx playwright install chromium
 
@@ -2483,8 +2480,7 @@ jobs:
       - *clear-workspace-after-checkout
       - *check-out-the-repository-second-try
       - *stop-when-the-checkout-failed-twice
-      - uses: ./.github/actions/setup
-
+      - *github-actions-setup
       - name: Build registry package exports
         run: pnpm build
 
@@ -2557,7 +2553,14 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          MERGE_BASE=$(curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$REPO/compare/$BASE_SHA...$HEAD_SHA" | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0, 'utf8')).merge_base_commit.sha)")
+          # Node can abort while it reads a pipe on fd 0, so the response goes to a file.
+          compare="$RUNNER_TEMP/compare.json"
+          curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' -o "$compare" "https://api.github.com/repos/$REPO/compare/$BASE_SHA...$HEAD_SHA"
+          MERGE_BASE=$(jq -r '.merge_base_commit.sha // empty' "$compare")
+          if [ -z "$MERGE_BASE" ]; then
+            echo "::error title=No merge base::The compare of $BASE_SHA...$HEAD_SHA names no merge base commit."
+            exit 1
+          fi
           git fetch --no-tags --depth=1 origin "$MERGE_BASE" "$HEAD_SHA"
           script=.github/scripts/no-new-effects.mjs
           bootstrap=
@@ -3018,10 +3021,12 @@ jobs:
         run: |
           sha=$(.github/scripts/merge-base.sh "$BASE_REF" 'the size comparisons' 5 || true)
           if [ -z "$sha" ]; then
-            sha=$(curl -fsS --max-time 60 -H "Authorization: Bearer $GH_TOKEN" \
-              "https://api.github.com/repos/$REPO/compare/$BASE_REF...$HEAD_SHA" |
-              node -e 'let d = ""; process.stdin.on("data", c => (d += c)).on("end", () => { try { process.stdout.write(JSON.parse(d).merge_base_commit?.sha ?? "") } catch {} })' ||
-              true)
+            # Node can abort while it reads a pipe on fd 0, so the response goes to a file.
+            compare="$RUNNER_TEMP/compare-merge-base.json"
+            if curl -fsS --max-time 60 -H "Authorization: Bearer $GH_TOKEN" -o "$compare" \
+              "https://api.github.com/repos/$REPO/compare/$BASE_REF...$HEAD_SHA"; then
+              sha=$(jq -r '.merge_base_commit.sha // empty' "$compare" 2>/dev/null || true)
+            fi
             if [ -n "$sha" ] && git fetch -q --depth=1 origin "$sha"; then
               echo "::notice title=Merge base::The merge base ${sha:0:8} is beyond the fetched history; GitHub's compare named it and it was fetched."
               echo "Merge base ${sha:0:8} found via GitHub compare, fetched at depth 1." >> "$GITHUB_STEP_SUMMARY"
@@ -3892,9 +3897,7 @@ jobs:
       - *clear-workspace-after-checkout
       - *checkout-second-try
       - *stop-when-the-checkout-failed-twice
-      - name: Setup Node and pnpm
-        uses: ./.github/actions/setup
-
+      - *setup-node-and-pnpm
       - *download-storybook-artifact
       - name: Download accessibility audit shards
         uses: actions/download-artifact@v8
