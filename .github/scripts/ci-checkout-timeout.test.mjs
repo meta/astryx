@@ -11,6 +11,7 @@
  */
 
 import {spawn, spawnSync} from 'node:child_process';
+import {once} from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -362,40 +363,61 @@ describe('ci.yml checkout steps', () => {
     }
   });
 
+  const spawnGitStandIn = (cwd, name, bashCopy) => {
+    // A renamed copy of Bash can still report `bash` in /proc. Set the
+    // Linux process name explicitly and signal when it is in place.
+    const args = bashCopy
+      ? ['-c', 'echo ready; while :; do sleep 1; done']
+      : [
+          '-e',
+          'process.title = process.argv[1]; console.log("ready"); setInterval(() => {}, 1000);',
+          name,
+        ];
+    return spawn(bashCopy ?? process.execPath, args, {
+      cwd,
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+  };
+
+  const waitForStandIn = async child => {
+    await once(child.stdout, 'readable');
+    expect(child.stdout.read()?.toString(), 'Git stand-in readiness').toBe(
+      'ready\n',
+    );
+  };
+
   it('stop a git the first try left running in its folder, and only there', async ({
     skip,
   }) => {
     const {script, runs} = clearScript();
     const run = runs.find(each => each.includes(' - .test-scope '));
     expect(run).toBeDefined();
-    // A copy of bash named git stands in for a git the timed-out try left: a
-    // copy of bash keeps that name, where a copy of a multi-call coreutils
-    // binary such as uutils sleep does not run at all.
     const workspace = fs.realpathSync(
       fs.mkdtempSync(path.join(os.tmpdir(), 'clear-git-')),
     );
-    const bin = path.join(workspace, 'bin');
     const target = path.join(workspace, '.test-scope');
     const sibling = path.join(workspace, '.other');
-    for (const dir of [bin, target, sibling]) fs.mkdirSync(dir);
-    const git = path.join(bin, 'git');
-    fs.copyFileSync(
-      fs.realpathSync(
-        spawnSync('bash', ['-c', 'command -v bash'], {
-          encoding: 'utf8',
-        }).stdout.trim(),
-      ),
-      git,
-    );
-    fs.chmodSync(git, 0o755);
-    // A sandbox can refuse to run a copy of a system binary (macOS can).
-    if (spawnSync(git, ['-c', 'exit 0']).status !== 0) {
-      fs.rmSync(workspace, {recursive: true, force: true});
-      skip('this machine does not run a copy of bash');
+    for (const dir of [target, sibling]) fs.mkdirSync(dir);
+    let bashCopy;
+    if (process.platform !== 'linux') {
+      // Without /proc, pgrep looks for the name of the executable.
+      bashCopy = path.join(workspace, 'git');
+      fs.copyFileSync(
+        fs.realpathSync(
+          spawnSync('bash', ['-c', 'command -v bash'], {
+            encoding: 'utf8',
+          }).stdout.trim(),
+        ),
+        bashCopy,
+      );
+      fs.chmodSync(bashCopy, 0o755);
+      if (spawnSync(bashCopy, ['-c', 'exit 0']).status !== 0) {
+        fs.rmSync(workspace, {recursive: true, force: true});
+        skip('this machine does not run a copy of bash');
+      }
     }
-    const loop = ['-c', 'while :; do sleep 1; done'];
-    const inside = spawn(git, loop, {cwd: target, stdio: 'ignore'});
-    const outside = spawn(git, loop, {cwd: sibling, stdio: 'ignore'});
+    const inside = spawnGitStandIn(target, 'git', bashCopy);
+    const outside = spawnGitStandIn(sibling, 'git', bashCopy);
     const done = child => child.exitCode !== null || child.signalCode !== null;
     const exited = child =>
       done(child)
@@ -407,7 +429,7 @@ describe('ci.yml checkout steps', () => {
             ),
           ]);
     try {
-      await new Promise(resolve => setTimeout(resolve, 300));
+      await Promise.all([inside, outside].map(waitForStandIn));
       expect([done(inside), done(outside)], 'stand-ins alive first').toEqual([
         false,
         false,
@@ -435,11 +457,10 @@ describe('ci.yml checkout steps', () => {
     const workspace = fs.realpathSync(
       fs.mkdtempSync(path.join(os.tmpdir(), 'clear-proc-')),
     );
-    const bin = path.join(workspace, 'bin');
     const tools = path.join(workspace, 'tools');
     const target = path.join(workspace, '.test-scope');
     const sibling = path.join(workspace, '.other');
-    for (const dir of [bin, tools, target, sibling]) fs.mkdirSync(dir);
+    for (const dir of [tools, target, sibling]) fs.mkdirSync(dir);
     const which = name =>
       spawnSync('bash', ['-c', `command -v ${name}`], {
         encoding: 'utf8',
@@ -455,19 +476,10 @@ describe('ci.yml checkout steps', () => {
       'sleep',
     ])
       fs.symlinkSync(which(tool), path.join(tools, tool));
-    // A copy of bash keeps the name it is run by as its comm; a copy of sleep
-    // can not, where sleep is one multi-call binary (as with uutils).
-    const stand = name => {
-      const file = path.join(bin, name);
-      fs.copyFileSync(fs.realpathSync(which('bash')), file);
-      fs.chmodSync(file, 0o755);
-      return file;
-    };
-    const loop = ['-c', 'while :; do sleep 1; done'];
     const children = [
-      spawn(stand('git'), loop, {cwd: target, stdio: 'ignore'}),
-      spawn(stand('git-remote-https'), loop, {cwd: target, stdio: 'ignore'}),
-      spawn(path.join(bin, 'git'), loop, {cwd: sibling, stdio: 'ignore'}),
+      spawnGitStandIn(target, 'git'),
+      spawnGitStandIn(target, 'git-remote-https'),
+      spawnGitStandIn(sibling, 'git'),
     ];
     const [inside, insideHelper, outside] = children;
     const done = child => child.exitCode !== null || child.signalCode !== null;
@@ -498,7 +510,7 @@ describe('ci.yml checkout steps', () => {
         })
         .join('; ');
     try {
-      await new Promise(resolve => setTimeout(resolve, 300));
+      await Promise.all(children.map(waitForStandIn));
       expect(
         children.filter(done),
         `stand-ins alive first: ${processes()}`,
