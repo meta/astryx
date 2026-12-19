@@ -4,9 +4,10 @@
  * @file ci-in-step-fetch.test.mjs
  * @input .github/workflows/ci.yml (build-storybook) and lint.yml (Check
  *   Changeset coverage), aliases resolved
- * @output Contract: a step's own script in these places makes a git
- *   connection only where the data is in neither the checkout nor GitHub's
- *   API. Each such command is listed here with the reason. A script a step
+ * @output Contract: a command on its own line of a step's `run:` script in
+ *   these places, continued lines included, makes a git connection only where
+ *   the data is in neither the checkout nor GitHub's API. A second command
+ *   chained onto that line, and a github-script step's code, are not read. Each such command is listed here with the reason. A script a step
  *   runs has its own tests: analyze-pr.js fetches nothing with --exact-base,
  *   which build-storybook passes with the merge base. In the Changeset
  *   coverage step each
@@ -70,8 +71,16 @@ const ALLOWED = [
   },
 ];
 
-/** A step's script with each continued line joined to the line it ends. */
-const joined = run => String(run ?? '').replace(/\s*\\\n\s*/g, ' ');
+/**
+ * A step's script without its comment lines, with each continued line joined
+ * to the line it ends. Comments go first: bash does not continue a comment.
+ */
+const joined = run =>
+  String(run ?? '')
+    .split('\n')
+    .filter(line => !line.trim().startsWith('#'))
+    .join('\n')
+    .replace(/\s*\\\n\s*/g, ' ');
 
 /** The network command lines of a step's script, without comments. */
 const networkLines = run =>
@@ -160,6 +169,17 @@ describe('git connections inside a step', () => {
     expect(
       unnamedReads('gh api "repos/$REPO/git/matching-refs/tags/v" > "$tags"'),
     ).toEqual(['gh api "repos/$REPO/git/matching-refs/tags/v" > "$tags"']);
+  });
+
+  it('reads the command after a comment line that ends in a backslash', () => {
+    expect(
+      unlisted([
+        {
+          name: 'Find the merge base',
+          run: '# a note \\\ngit fetch -q origin "$BASE_REF"',
+        },
+      ]),
+    ).toEqual(['Find the merge base: git fetch -q origin "$BASE_REF"']);
   });
 
   it('names what the Changeset coverage step could not read when a network read fails', () => {
