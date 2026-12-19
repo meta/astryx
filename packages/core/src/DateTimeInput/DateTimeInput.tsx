@@ -146,7 +146,7 @@ export type ISODateTimeString = string & {
 /** @deprecated Use {@link DateTimeInputPresentation} via the `presentation` prop. */
 export type DateTimeInputNativePicker = 'touch' | 'always' | 'never';
 
-/** Which surfaces collect the date and time (`spec:AST-043` FR1; no `text-input` — TimeInput-only). */
+/** Which surfaces collect the date and time (no `text-input`: that one is TimeInput-only). */
 export type DateTimeInputPresentation = PickerPresentation;
 
 export type DateTimeInputHourFormat = '12h' | '24h';
@@ -610,7 +610,7 @@ export interface DateTimeInputProps extends Omit<
    * pointer.
    *
    * @default 'touch'
-   * @deprecated Use `presentation` (`spec:AST-043` FR3):
+   * @deprecated Use `presentation`:
    * `'touch'` → `'adaptive-native'`, `'always'` → `'native'`,
    * `'never'` → `'adaptive-bottom-sheet'`. Still works exactly as released;
    * `presentation` wins when both are set.
@@ -618,14 +618,14 @@ export interface DateTimeInputProps extends Omit<
   nativePicker?: DateTimeInputNativePicker;
 
   /**
-   * Which surfaces collect the date and time (`spec:AST-043` FR1). Every
+   * Which surfaces collect the date and time. Every
    * value opens pickers; the typed-fields-only `'text-input'` belongs to
    * `TimeInput`.
    *
    * - `'popover'`: Astryx's typed fields + popovers on every pointer
    * - `'bottom-sheet'`: Astryx's bottom-sheet date/time wheels on every pointer
    * - `'native'`: browser/OS date and time pickers on every pointer, with no
-   *   Astryx fallback (FR2), except in a calendar other than `gregory` or
+   *   Astryx fallback, except in a calendar other than `gregory` or
    *   `iso8601`, where it is `'adaptive-bottom-sheet'` and warns in
    *   development
    * - `'adaptive-bottom-sheet'`: popovers on a fine pointer, bottom sheet on
@@ -633,7 +633,7 @@ export interface DateTimeInputProps extends Omit<
    * - `'adaptive-native'` (default): popovers on a fine pointer, browser/OS
    *   pickers on a coarse pointer, keeping the released per-segment Astryx
    *   fallbacks (seconds, non-default `timeIncrement`, `timeOptionInterval`)
-   *   where a native control cannot express the value (FR2), and the bottom
+   *   where a native control cannot express the value, and the bottom
    *   sheet in a calendar other than `gregory` or `iso8601`
    *
    * @default 'adaptive-native'
@@ -767,7 +767,7 @@ function PointerDateTimeField({
   const locale = useLocale();
   const textDirection = getLocaleDirection(locale);
   const usesNativePicker = nativeMode !== 'off';
-  // `forced` (`presentation="native"`, FR2): no Astryx fallback. `adaptive`
+  // `forced` (`presentation="native"`): no Astryx fallback. `adaptive`
   // (`adaptive-native` coarse) and `legacy` (deprecated `always`):
   // iOS's native time picker has no seconds wheel, treats step as validation
   // rather than picker cadence, and cannot express our preset-time list, so
@@ -811,8 +811,7 @@ function PointerDateTimeField({
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isPendingChange = optimisticValue !== value;
   const isBusy = isLoading || isPendingChange;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), dateInputRef);
   // A native wheel emits several edits while it remains open. Disabling the
   // control after the first optimistic edit detaches the iOS picker, so pending
@@ -935,7 +934,7 @@ function PointerDateTimeField({
   const resolvedTimeLabel =
     timeLabel ?? t('@astryx.dateTimeInput.timeSuffix', {label});
 
-  // --- Preset time options (#2727) ---
+  // --- Preset time options ---
   // Opt-in: without timeOptionInterval the time field keeps exactly the
   // semantics it shipped with — a plain text input, no combobox role, no
   // second listbox in the accessibility tree.
@@ -1246,7 +1245,7 @@ function PointerDateTimeField({
     [popover, commitDatePendingInput, isEffectivelyDisabled, isDatePending],
   );
 
-  // --- Time-option popover (#2727) ---
+  // --- Time-option popover ---
   const timeListboxId = useId();
   const [highlightedTimeIndex, setHighlightedTimeIndex] = useState(-1);
 
@@ -1281,8 +1280,7 @@ function PointerDateTimeField({
   // The time list is a manual popover: the browser's light dismiss counts a
   // press in the time input as outside (a text input cannot be an invoker), so
   // a press in the field would close the list it just opened. A press on the
-  // time field or in the list is inside; a press anywhere else closes it
-  // (architecture:layer-runtime, component:BaseTypeahead FR12's rule).
+  // time field or in the list is inside; a press anywhere else closes it.
   const timeOutsidePress = useOutsidePress();
   const timePopover = usePopover({
     hasLightDismiss: false,
@@ -1356,7 +1354,7 @@ function PointerDateTimeField({
       ? timeOptions.length - 1
       : highlightedTimeIndex;
 
-  // Keep the active option visible; hover highlights never scroll (#6077).
+  // Keep the active option visible; hover highlights never scroll.
   // Both sides live in useHighlightedOptionScroll.
   const highlightTimeOnHover = useHighlightedOptionScroll({
     isOpen: timePopover.isOpen,
@@ -1502,7 +1500,7 @@ function PointerDateTimeField({
 
   const handleTimeInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      // The input is never natively disabled (AST-085 FR1), so
+      // The input is never natively disabled, so
       // guard value mutation explicitly (readOnly also blocks typing).
       if (isEffectivelyDisabled) {
         return;
@@ -1575,7 +1573,7 @@ function PointerDateTimeField({
       // window uses those same arrows to navigate candidates, so guard the
       // composing keydown (fires before compositionend) to avoid stealing them
       // mid-composition. See utils/ime.ts.
-      // A disabled or busy field steps nothing, so it announces nothing (FR2).
+      // A disabled or busy field steps nothing, so it announces nothing.
       if (isImeKeyEvent(e.nativeEvent) || isEffectivelyDisabled) {
         return;
       }
@@ -1837,7 +1835,7 @@ function PointerDateTimeField({
                 type="button"
                 onClick={handleCalendarToggle}
                 aria-disabled={isEffectivelyDisabled || undefined}
-                // A tab stop while disabled too, so it carries the reason (FR5).
+                // A tab stop while disabled too, so it carries the reason.
                 aria-describedby={
                   (showsDisabledMessage &&
                     disabledMessageTooltip.describedBy) ||
@@ -2158,9 +2156,9 @@ PointerDateTimeField.displayName = 'PointerDateTimeField';
 
 /**
  * A combined date and time picker whose `presentation` prop chooses both
- * surfaces (`spec:AST-043`). Native modes use OS-owned date and time controls
+ * surfaces. Native modes use OS-owned date and time controls
  * in Astryx field chrome; the deprecated `nativePicker` maps to the same
- * surfaces (FR3).
+ * surfaces.
  *
  * Base props (`ref`, `id`, `data-*`, `aria-*`, DOM event handlers) go to the date input.
  * A DOM handler runs after the component's own handler for the same event
@@ -2217,7 +2215,7 @@ export function DateTimeInput(props: DateTimeInputProps) {
   }
   switch (resolvePickerPresentation(effective, isTouch)) {
     case 'native':
-      // Only `adaptive-native` on a coarse pointer resolves here (FR2).
+      // Only `adaptive-native` on a coarse pointer resolves here.
       return <PointerDateTimeField {...rest} nativeMode="adaptive" />;
     case 'sheet': {
       // The sheet takes no typed text.

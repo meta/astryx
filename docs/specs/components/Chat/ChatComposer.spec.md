@@ -40,6 +40,7 @@ system_specs:
     spec:AST-020,
     spec:AST-027,
     spec:AST-029,
+    spec:AST-086/FR2,
   ]
 ---
 

@@ -14,7 +14,7 @@
  * Item knows its id.
  *
  * Publishing the id here keeps that wiring internal. The alternative, a public
- * `descriptionId` prop, would fail `spec:AST-002/DEC-1`: the caller decides
+ * `descriptionId` prop, would add a prop for which the caller decides
  * nothing, and Item can derive the id itself. Wrapping the description in an
  * id'd element instead would turn a plain string into a ReactNode and drop the
  * single-line truncation ListItem documents.

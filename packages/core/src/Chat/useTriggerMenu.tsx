@@ -12,7 +12,7 @@
  * opens a popover at the cursor position with filtered items, handles
  * keyboard navigation, and inserts tokens or text on selection. Triggers
  * opt into multi-word queries with hasMultiWordQuery; results apply only
- * while their query is current (component:ChatComposerInput FR10–FR16).
+ * while their query is current.
  *
  * Reuses SearchSource from Typeahead for async/sync search with
  * cancel() support and debounce.
@@ -246,12 +246,11 @@ function isTriggerBoundary(char: string | null): boolean {
 }
 
 /**
- * Finds the trigger query the caret is in (component:ChatComposerInput FR10,
- * FR11). A trigger character activates at the start of the text or after a
- * space, tab, or line break. A single-token query ends at whitespace. A
- * multi-word query ends at a line break, past the length bound, or where the
- * same trigger's character starts a new query; another trigger's character
- * inside it is ordinary text.
+ * Finds the trigger query the caret is in. A trigger character activates at
+ * the start of the text or after a space, tab, or line break. A single-token
+ * query ends at whitespace. A multi-word query ends at a line break, past the
+ * length bound, or where the same trigger's character starts a new query;
+ * another trigger's character inside it is ordinary text.
  */
 function findActiveTrigger(
   textBeforeCursor: string,
@@ -367,13 +366,13 @@ export function useTriggerMenu(
   // The loading row carries no live role: it mounts already holding its text
   // and is removed when results arrive, so it would be skipped. "Searching…"
   // is the menu's busy state, so the shared busy path announces each loading
-  // episode once (spec:AST-086 FR6, FR8): rerenders and further keystrokes
+  // episode once (spec:AST-086 FR6): rerenders and further keystrokes
   // while loading do not repeat it, results arriving re-arm it, and a search
   // that settles before the announcement goes out announces nothing.
   // Mirrors renderMenu: no row exists without an active trigger or while hidden.
   const isLoadingRowShown =
     state.isLoading && !state.isHidden && state.activeTrigger !== null;
-  // One catalog string serves the row and the announcement (FR7).
+  // One catalog string serves the row and the announcement.
   const loadingText =
     state.activeTrigger?.loadingText ?? t('@astryx.chatTriggerMenu.searching');
   const settleBusyAnnouncement = useBusyAnnouncement(
@@ -583,7 +582,7 @@ export function useTriggerMenu(
 
       const applyResults = (items: SearchableItem[]) => {
         // Results that arrive before the busy start is heard withdraw it, so a
-        // search that settles on its first frame announces nothing (FR8).
+        // search that settles on its first frame announces nothing.
         settleBusyAnnouncement();
         const isHidden = isUnmatchedMultiWordQuery(trigger, items, false);
         setState(prev => ({
@@ -883,7 +882,7 @@ export function useTriggerMenu(
   );
 
   // Keep the highlighted option visible during keyboard navigation; hover
-  // highlights never scroll (#6077). Both sides live in useHighlightedOptionScroll.
+  // highlights never scroll. Both sides live in useHighlightedOptionScroll.
   const highlightOnHover = useHighlightedOptionScroll({
     isOpen: popover.isOpen,
     highlightedIndex: state.highlightedIndex,
@@ -900,7 +899,7 @@ export function useTriggerMenu(
   // stays a plain textbox. aria-multiline runs the other way — ARIA 1.2
   // supports it on textbox but not on combobox — so it rides the textbox
   // branch. Emitting it on the combobox branch is a critical
-  // aria-allowed-attr violation (#4681).
+  // aria-allowed-attr violation.
   const hasTriggers = (triggers?.length ?? 0) > 0;
   const ariaProps: UseTriggerMenuReturn['ariaProps'] = !hasTriggers
     ? {role: 'textbox', 'aria-multiline': 'true'}

@@ -175,7 +175,7 @@ export type ChatComposerTrigger = {
    */
   deserialize?: (value: string) => ChatComposerToken | null;
   /**
-   * Content shown when the query matched nothing (`spec:AST-056` FR1).
+   * Content shown when the query matched nothing.
    * Takes a `ReactNode`, so a dead end can carry a link or a create row.
    *
    * `null` means "not given", exactly as `undefined` does, so it falls

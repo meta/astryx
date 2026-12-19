@@ -531,7 +531,7 @@ function stopListeningForPresses(doc: Document): void {
  * an inert or no longer presented dialog — or once a replace has consumed
  * it: a step advanced by code shortly after a Submit press (a "Processing"
  * interstitial) is then judged by where focus is, inside the step, and
- * hands off as DEP-0015 promises.
+ * hands off normally.
  */
 const PRESS_ACTOR_WINDOW_MS = 1000;
 

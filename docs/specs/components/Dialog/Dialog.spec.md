@@ -32,7 +32,14 @@ architecture:
   ]
 contributing: []
 system_specs:
-  [spec:AST-013, spec:AST-020, spec:AST-021, spec:AST-094/FR35, spec:AST-116]
+  [
+    spec:AST-013,
+    spec:AST-020,
+    spec:AST-021,
+    spec:AST-094/FR35,
+    spec:AST-116,
+    spec:AST-013/FR13,
+  ]
 ---
 
 # Dialog component contract

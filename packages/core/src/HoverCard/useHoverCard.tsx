@@ -700,7 +700,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
 
       return renderLayer(
         <div
-          // FR11: a press inside the card acts only within the card. A
+          // A press inside the card acts only within the card. A
           // registered surface counts as something else in the shared
           // interactive-ancestor walk, so a clickable container around the
           // trigger leaves it alone; document listeners still see it.

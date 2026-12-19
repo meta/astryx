@@ -164,13 +164,13 @@ const ERROR_STATUS: InputStatus = {type: 'error'};
  * ItemDescriptionContext; this reads it from inside the slot Item renders. The
  * row cannot wrap the description in an id'd element instead — that turns a
  * plain string into a ReactNode and drops the single-line truncation ListItem
- * documents — and a public `descriptionId` prop would fail
- * `spec:AST-002/DEC-1`, since the caller decides nothing Item cannot derive.
+ * documents — and a public `descriptionId` prop would add a prop for which
+ * the caller decides nothing Item cannot derive.
  *
  * This component owns `aria-describedby`, so the prop is omitted rather than
  * accepted and overwritten: a caller passing one would otherwise lose the id
  * silently. After the row's description comes the group's disabled reason
- * (CheckboxList's disabledMessage), which describes each checkbox (FR9).
+ * (CheckboxList's disabledMessage), which describes each checkbox.
  */
 function DescribedCheckboxInput(
   props: Omit<CheckboxInputProps, 'aria-describedby'>,

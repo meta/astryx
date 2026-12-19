@@ -24,6 +24,14 @@ affects_consumer_docs:
 
 # Scrollable container behavior system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/AppShell/observeMainOverflow.ts"]
+}
+```
+
 <!-- review-applicability:v1 -->
 
 ```json

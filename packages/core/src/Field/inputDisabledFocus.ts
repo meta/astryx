@@ -13,7 +13,7 @@ import {colorVars} from '../theme/tokens.stylex';
 
 export const inputDisabledFocusStyles = stylex.create({
   // The shared disabled style drops the focus ring; restore it while the field's
-  // own control, a direct child, has keyboard focus (`spec:AST-085` FR6), so a
+  // own control, a direct child, has keyboard focus, so a
   // focused status button keeps only its own outline.
   ring: {
     borderColor: {

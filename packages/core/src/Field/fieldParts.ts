@@ -7,8 +7,8 @@
  * @input Uses BaseProps, FormLayoutContext, InputGroupContext, useDevWarning
  * @output Exports FieldInputBaseProps, the container and control part style
  *   props, and useFieldInputStyling
- * @position Shared styling contract for every Field-composed input
- *   (family:input-fields FR10): base props reach the primary semantic control,
+ * @position Shared styling contract for every Field-composed input:
+ *   base props reach the primary semantic control,
  *   there is no root `xstyle`/`className`/`style`, `container*` styles the Field
  *   box where one renders, and `control*` styles the visual control box.
  *
@@ -104,7 +104,7 @@ const CONTAINER_WITHOUT_FIELD_MESSAGE =
   '(inside InputGroup or a `horizontal-labels` FormLayout). Inside InputGroup, style the InputGroup.';
 
 /**
- * Resolve FR10 styling for a Field-composed input.
+ * Resolve the container styling props of a Field-composed input.
  *
  * Strips root `xstyle`/`className`/`style` that an untyped caller passed (they
  * would otherwise spread onto the native control) and warns once in
