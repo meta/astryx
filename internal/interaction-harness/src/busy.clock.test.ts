@@ -237,4 +237,62 @@ describe('pageTimesOnControls', () => {
       }
     }
   });
+
+  it('places a burst that opens the cast after notBefore, and leaves it undated when more than one cycle fits', () => {
+    // The cast's first two frames were drawn just after the thaw at 1000 and
+    // are presented 1.5 s late. Fresh frames follow from 2565 on.
+    const start = 5000;
+    const box = (x: number) => ({x, y: 0, width: 12, height: 12});
+    const shots = [
+      {at: 1010, stamp: 2510},
+      {at: 1010 + FRAME, stamp: 2512},
+      ...frameTimes(2565, 2800).map(ms => ({at: ms, stamp: ms})),
+    ];
+    const track = (aheadMs: number) =>
+      shots.map(({at, stamp}) => ({
+        t: start + stamp,
+        box: box(xAt(at + aheadMs)),
+        pixels: 144,
+      }));
+    const dated = (notBefore?: number) =>
+      pageTimesOnControls(track(0), {
+        ahead: track(200),
+        controlStarts: [start, start - 200],
+        notBefore,
+      });
+    // Without notBefore, the stamps keep their cycle: a cycle or more off.
+    const kept = dated();
+    expect(
+      Math.abs((kept.get(start + 2510) ?? 0) - (start + 1010)),
+    ).toBeGreaterThan(700);
+    // After a thaw at 1000, three cycles fit before 2565: no time.
+    const after = dated(start + 1000);
+    expect(after.has(start + 2510)).toBe(false);
+    expect(after.has(start + 2512)).toBe(false);
+    // Drawn just after a thaw at 2000 instead, one cycle fits: its own.
+    const lateShots = [
+      {at: 2010, stamp: 2510},
+      {at: 2010 + FRAME, stamp: 2512},
+      ...frameTimes(2565, 2800).map(ms => ({at: ms, stamp: ms})),
+    ];
+    const lateTrack = (aheadMs: number) =>
+      lateShots.map(({at, stamp}) => ({
+        t: start + stamp,
+        box: box(xAt(at + aheadMs)),
+        pixels: 144,
+      }));
+    const lateTimes = pageTimesOnControls(lateTrack(0), {
+      ahead: lateTrack(200),
+      controlStarts: [start, start - 200],
+      notBefore: start + 2000,
+    });
+    expect(lateTimes.get(start + 2510)).toBeCloseTo(start + 2010, 6);
+    expect(lateTimes.get(start + 2512)).toBeCloseTo(start + 2010 + FRAME, 6);
+    for (const {at, stamp} of lateShots.slice(2)) {
+      expect(lateTimes.get(start + stamp) ?? start + at).toBeCloseTo(
+        start + at,
+        6,
+      );
+    }
+  });
 });
