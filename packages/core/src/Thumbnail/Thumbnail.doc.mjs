@@ -78,7 +78,6 @@ export const docs = {
       {className: 'astryx-thumbnail', states: ['disabled']},
     ],
     vars: [
-      {name: '--_thumbnail-hit-inset', description: 'Outset of the remove button\'s invisible hit area, applied to a ::after overlay. It grows the 20px button to a 24px target for every pointer without changing what is drawn.', default: '-2px', private: true},
       {name: '--_press-overlay', description: 'Colour of the ::after interaction overlay for the hover and mouse states: transparent at rest, the hover overlay token on hover (hover-capable pointers), the pressed overlay token while a mouse holds `:active`. A press the touch press controller paints (`data-astryx-press`) is the overlay\'s image instead, at the press\'s strength, and the colour yields to it. Set on the card element by its own interaction arms.', default: 'transparent', private: true},
     ],
   },

@@ -168,8 +168,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   Thumbnail announces "Loading" once per busy start through the shared channel,
   as `spec:AST-086` FR8 requires of a busy owner.
 - **AR4 — Remove target.** The remove target is at least 24 by 24 CSS pixels
-  for every pointer (WCAG 2.2 2.5.8). The button is 20 by 20, with a hit area
-  extended 2px on every side for every pointer.
+  for every pointer (WCAG 2.2 2.5.8). The button is 20 by 20, with an invisible
+  24 by 24 hit area centred on it for every pointer.
 - **AR5 — Disabled and loading.** A disabled thumbnail's actions stay mounted,
   focusable, and announced as disabled, and a loading thumbnail's Open stays
   mounted and inert, so focus never moves when either state starts

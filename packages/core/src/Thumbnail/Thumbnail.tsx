@@ -141,6 +141,9 @@ const PRESSED_ON = '[data-astryx-press="on"]';
 /** Written by the press controller for the press's release. */
 const PRESSED_FADING = '[data-astryx-press="fading"]';
 
+/** The WCAG 2.2 2.5.8 minimum target, which the remove band always reaches. */
+const REMOVE_TARGET_SIZE = '24px';
+
 const styles = stylex.create({
   root: {
     position: 'relative',
@@ -300,13 +303,18 @@ const styles = stylex.create({
     // without sampling pixel brightness.
     backgroundColor: colorVars['--color-overlay'],
     color: colorVars['--color-on-dark'],
-    // The invisible hit area grows the 20px button to a 24px target for
-    // every pointer.
-    '--_thumbnail-hit-inset': '-2px',
+    // An invisible 24px band, centred on the button, is the target for
+    // every pointer. It is sized on its own, so a theme's button border
+    // does not make it smaller.
     '::after': {
       content: '""',
       position: 'absolute',
-      inset: 'var(--_thumbnail-hit-inset)',
+      insetBlockStart: '50%',
+      insetInlineStart: '50%',
+      width: REMOVE_TARGET_SIZE,
+      height: REMOVE_TARGET_SIZE,
+      marginBlockStart: `calc(${REMOVE_TARGET_SIZE} / -2)`,
+      marginInlineStart: `calc(${REMOVE_TARGET_SIZE} / -2)`,
     },
   },
   disabled: {
