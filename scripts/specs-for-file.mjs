@@ -25,6 +25,7 @@ import {
   discoverPlatformComponentRecords,
   consumerDocPublicNames,
   matchesPathPattern,
+  parseAnatomyThemingBlock,
   parseKnowledgeDocument,
   parsePathApplicabilityBlock,
 } from './check-knowledge.mjs';
@@ -477,6 +478,148 @@ function consumerDocTopicCovers(docId, filePath) {
   return match != null && match[1] === topic;
 }
 
+// A theme's own source, published or as the CLI's copyable template.
+const THEME_FILE =
+  /^packages\/(?:themes\/[^/]+\/src|cli\/assets\/templates\/themes\/[^/]+)\/[^/]*Theme\.ts$/;
+
+// The triggers a theme file is reviewed for when no local record names any.
+const THEME_FILE_TRIGGERS = ['theming', 'tokens', 'visual'];
+
+/**
+ * The keys of each top-level `components: {...}` object in a theme's source:
+ * the theme targets it overrides. Strings, template literals and comments are
+ * skipped, so a brace, a colon or the word `components` inside them never
+ * counts.
+ */
+export function themeComponentTargets(text) {
+  const code = maskStringsAndComments(text);
+  const targets = new Set();
+  // The object may be wrapped in a helper call: `components: withFill({...})`.
+  for (const start of code.matchAll(
+    /\bcomponents\s*:\s*(?:[A-Za-z_$][\w$.]*\s*\(\s*)?\{/g,
+  )) {
+    let depth = 0;
+    let expectKey = false;
+    for (let at = start.index + start[0].length - 1; at < code.length; at++) {
+      const char = code[at];
+      if (char === '{') {
+        depth += 1;
+        expectKey = depth === 1;
+      } else if (char === '}') {
+        depth -= 1;
+        if (depth === 0) break;
+      } else if (depth === 1 && char === ',') {
+        expectKey = true;
+      } else if (depth === 1 && expectKey && (char === "'" || char === '"')) {
+        const end = code.indexOf(char, at + 1);
+        if (/^\s*:/.test(code.slice(end + 1))) {
+          targets.add(text.slice(at + 1, end));
+        }
+        expectKey = false;
+        at = end;
+      } else if (depth === 1 && expectKey && /[A-Za-z_$]/.test(char)) {
+        const key = /^[A-Za-z_$][\w$]*(?=\s*:)/.exec(code.slice(at));
+        if (key) targets.add(key[0]);
+        expectKey = false;
+      } else if (!/\s/.test(char)) {
+        expectKey = false;
+      }
+    }
+  }
+  return [...targets];
+}
+
+/**
+ * `text` with the inside of every string, template literal and comment
+ * replaced by spaces, so offsets still match. A string keeps its quotes.
+ */
+function maskStringsAndComments(text) {
+  const out = text.split('');
+  const blank = (from, to) => {
+    for (let at = from; at < to; at++) if (out[at] !== '\n') out[at] = ' ';
+  };
+  for (let at = 0; at < text.length; at++) {
+    const char = text[at];
+    if (char === '/' && text[at + 1] === '/') {
+      const end = text.indexOf('\n', at);
+      const stop = end === -1 ? text.length : end;
+      blank(at, stop);
+      at = stop;
+    } else if (char === '/' && text[at + 1] === '*') {
+      const end = text.indexOf('*/', at + 2);
+      const stop = end === -1 ? text.length : end + 2;
+      blank(at, stop);
+      at = stop - 1;
+    } else if (char === "'" || char === '"' || char === '`') {
+      let end = at + 1;
+      let interpolation = 0;
+      for (; end < text.length; end++) {
+        const next = text[end];
+        if (next === '\\') end += 1;
+        else if (char === '`' && next === '$' && text[end + 1] === '{') {
+          interpolation += 1;
+          end += 1;
+        } else if (char === '`' && interpolation > 0 && next === '}') {
+          interpolation -= 1;
+        } else if (next === char && interpolation === 0) break;
+      }
+      blank(at + 1, end);
+      at = end;
+    }
+  }
+  return out.join('');
+}
+
+/** The component record that owns each theme target, from its theming anatomy. */
+function themeTargetOwners(index) {
+  if (!index.themeTargetOwners) {
+    const owners = new Map();
+    for (const record of index.records) {
+      if (record.kind !== 'component') continue;
+      const {mapping} = parseAnatomyThemingBlock(record.content, record.path);
+      if (mapping == null || typeof mapping !== 'object') continue;
+      for (const disposition of Object.values(mapping)) {
+        const target = disposition?.target;
+        if (typeof target !== 'string') continue;
+        if (!owners.has(target)) owners.set(target, []);
+        owners.get(target).push(record);
+      }
+    }
+    index.themeTargetOwners = owners;
+  }
+  return index.themeTargetOwners;
+}
+
+/**
+ * For a theme file, the component records that declare each target its
+ * `components` object overrides, read from the file and from its added lines.
+ */
+function themeTargetMatches(index, filePath, addedLines) {
+  if (!THEME_FILE.test(filePath)) return [];
+  const absolute = path.join(index.root, filePath);
+  const keys = new Set(
+    fs.existsSync(absolute)
+      ? themeComponentTargets(fs.readFileSync(absolute, 'utf8'))
+      : [],
+  );
+  // An added line that opens a target's override, for a diff whose head is
+  // not the working tree. Only a key some record declares as a target counts.
+  for (const line of addedLines) {
+    const key = /^\s*(?:'([a-z][a-z0-9-]*)'|([a-z][A-Za-z0-9]*))\s*:\s*\{/.exec(
+      line.text ?? '',
+    );
+    if (key) keys.add(key[1] ?? key[2]);
+  }
+  const owners = themeTargetOwners(index);
+  const matches = [];
+  for (const key of [...keys].sort()) {
+    for (const record of owners.get(key) ?? []) {
+      matches.push({record, via: 'theme-target', detail: `components.${key}`});
+    }
+  }
+  return matches;
+}
+
 /** Records that name the file's component or consumer-doc topic. */
 function namedMatches(index, filePath, location) {
   const matches = [];
@@ -621,7 +764,9 @@ function closeOverReferences(index, direct, visible) {
  * `globalClaims` lists the trigger-routed global baseline claims, exactly as
  * `scripts/review-global-baselines.mjs` selects them, for `triggers` (default:
  * the review triggers of the matched component and module records, plus
- * `testing` for a test file, or every supported trigger when none matched). `concernClaims` lists the claims whose
+ * `testing` for a test file; for a theme file with none, the theming triggers;
+ * otherwise every supported trigger). A theme file also reaches the component
+ * record that declares each target its `components` object overrides. `concernClaims` lists the claims whose
  * owning record's `concerns` match one of `options.addedLines` (the file's
  * added lines from a diff), each with the lines that matched.
  */
@@ -637,11 +782,15 @@ export function resolveSpecsForFile(index, file, options = {}) {
   const visible = record =>
     record.authority === 'current' ||
     (includeDraft && record.authority === 'draft');
+  const addedLines = (options.addedLines ?? []).filter(
+    line => line.file === filePath,
+  );
   const direct = [
     ...placementMatches(index, filePath, location),
     ...declaredPathMatches(index, filePath),
     ...namedMatches(index, filePath, location),
     ...mentionedMatches(index, filePath),
+    ...themeTargetMatches(index, filePath, addedLines),
   ].filter(match => visible(match.record));
   const project = entries =>
     entries
@@ -671,8 +820,11 @@ export function resolveSpecsForFile(index, file, options = {}) {
   let triggerSource = 'requested';
   if (!triggers) {
     const local = new Set();
-    for (const {record} of direct) {
+    for (const {record, via} of direct) {
       if (record.kind !== 'component' && record.kind !== 'module') continue;
+      // A component a theme overrides is reviewed for its theming, not for
+      // every trigger its own code carries.
+      if (via === 'theme-target') continue;
       for (const trigger of asList(record.frontmatter.get('review_triggers'))) {
         if (GLOBAL_REVIEW_TRIGGERS.has(trigger)) local.add(trigger);
       }
@@ -686,6 +838,11 @@ export function resolveSpecsForFile(index, file, options = {}) {
         triggers.push('testing');
         triggerSource += ', plus testing for a test file';
       }
+    } else if (THEME_FILE.test(filePath)) {
+      triggers = THEME_FILE_TRIGGERS.filter(trigger =>
+        GLOBAL_REVIEW_TRIGGERS.has(trigger),
+      );
+      triggerSource = 'theming triggers for a theme file';
     } else {
       triggers = [...GLOBAL_REVIEW_TRIGGERS];
       triggerSource = 'every supported trigger (no local record declares any)';
@@ -709,9 +866,6 @@ export function resolveSpecsForFile(index, file, options = {}) {
           claim,
         }));
 
-  const addedLines = (options.addedLines ?? []).filter(
-    line => line.file === filePath,
-  );
   const concernClaims = collectConcernMatches(
     index.records.map(record => ({
       path: record.path,

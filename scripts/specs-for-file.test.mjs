@@ -15,6 +15,7 @@ import {
   loadKnowledgeIndex,
   resolveSpecsForFile,
   formatResult,
+  themeComponentTargets,
 } from './specs-for-file.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
@@ -793,6 +794,178 @@ describe('resolveSpecsForFile', () => {
       'apps/docsite/src/content/blog/posts/release.md',
     );
     expect(none.triggers).toEqual([...GLOBAL_REVIEW_TRIGGERS].sort());
+  });
+});
+
+/**
+ * A component record that owns two theme targets, a theme package with its
+ * record, and the CLI's template copy of the theme.
+ */
+function themeFixture() {
+  const root = fixtureRoot();
+  writeRecord(
+    root,
+    'docs/specs/components/Item/Item.spec.md',
+    {
+      kind: 'component',
+      id: 'component:Item',
+      review_triggers: ['behavior', 'interaction'],
+      modules: [],
+    },
+    [
+      '',
+      '## Design relationships',
+      '',
+      '### Theming anatomy',
+      '',
+      '<!-- anatomy-theming:v1 -->',
+      '',
+      '```json',
+      '{"Row": {"target": "item"}, "Label": {"inherits": "item"}}',
+      '```',
+      '',
+    ].join('\n'),
+  );
+  writeRecord(
+    root,
+    'docs/specs/components/TreeList/TreeList.spec.md',
+    {kind: 'component', id: 'component:TreeList', modules: []},
+    [
+      '',
+      '## Design relationships',
+      '',
+      '### Theming anatomy',
+      '',
+      '<!-- anatomy-theming:v1 -->',
+      '',
+      '```json',
+      '{"Row": {"target": "tree-list-item"}}',
+      '```',
+      '',
+    ].join('\n'),
+  );
+  writeRecord(root, 'packages/themes/demo/demo.spec.md', {
+    kind: 'theme',
+    id: 'theme:demo',
+  });
+  const theme = [
+    "const note = 'components: {kbd: {}}';",
+    'export const demoTheme = {',
+    '  tokens: {item: 1},',
+    '  components: {',
+    '    // components: {kbd: {}}',
+    '    item: {',
+    "      selected: {'--color-text-secondary': `light-dark(${a}, ${b})`},",
+    '    },',
+    "    'tree-list-item': {base: {'--x': '}'}},",
+    '    unknown: {},',
+    '  },',
+    '};',
+    '',
+  ].join('\n');
+  write(root, 'packages/themes/demo/src/demoTheme.ts', theme);
+  write(root, 'packages/cli/assets/templates/themes/demo/demoTheme.ts', theme);
+  writeRecord(
+    root,
+    'docs/specs/AST-020/spec.md',
+    {
+      kind: 'system-spec',
+      id: 'spec:AST-020',
+      affects_architecture: [],
+      affects_families: [],
+      affects_consumer_docs: [],
+    },
+    globalBlock({behavior: ['FR1'], theming: ['FR2'], visual: ['FR3']}),
+  );
+  return root;
+}
+
+describe('theme files', () => {
+  it('reads the keys of a components object a helper call wraps', () => {
+    expect(
+      themeComponentTargets(
+        "const theme = {components: withFill({'tree-list-item': {}, item: {}})};",
+      ).sort(),
+    ).toEqual(['item', 'tree-list-item']);
+  });
+
+  it('reads only the top-level keys of a components object', () => {
+    const root = themeFixture();
+    const text = fs.readFileSync(
+      path.join(root, 'packages/themes/demo/src/demoTheme.ts'),
+      'utf8',
+    );
+    expect(themeComponentTargets(text).sort()).toEqual([
+      'item',
+      'tree-list-item',
+      'unknown',
+    ]);
+  });
+
+  it('routes each overridden target to the component record that declares it', () => {
+    const index = loadKnowledgeIndex(themeFixture());
+    for (const file of [
+      'packages/themes/demo/src/demoTheme.ts',
+      'packages/cli/assets/templates/themes/demo/demoTheme.ts',
+    ]) {
+      const result = resolveSpecsForFile(index, file);
+      expect(ids(result.records), file).toEqual(
+        file.startsWith('packages/themes/')
+          ? ['component:Item', 'component:TreeList', 'theme:demo']
+          : ['component:Item', 'component:TreeList'],
+      );
+      const item = result.records.find(
+        record => record.id === 'component:Item',
+      );
+      expect(item?.routes, file).toEqual([
+        {via: 'theme-target', detail: 'components.item'},
+      ]);
+    }
+  });
+
+  it('routes a target a diff adds, even when the working tree lacks it', () => {
+    const root = themeFixture();
+    write(root, 'packages/themes/demo/src/demoTheme.ts', 'export {};\n');
+    const index = loadKnowledgeIndex(root);
+    const file = 'packages/themes/demo/src/demoTheme.ts';
+    const result = resolveSpecsForFile(index, file, {
+      addedLines: [
+        {file, line: 3, text: "    'tree-list-item': {"},
+        {file, line: 4, text: '      selected: {'},
+      ],
+    });
+    expect(ids(result.records)).toEqual(['component:TreeList', 'theme:demo']);
+  });
+
+  it('reviews a theme file for theming triggers, not every trigger', () => {
+    const index = loadKnowledgeIndex(themeFixture());
+    const result = resolveSpecsForFile(
+      index,
+      'packages/themes/demo/src/demoTheme.ts',
+    );
+    expect(result.triggers).toEqual(['theming', 'tokens', 'visual']);
+    expect(result.triggerSource).toBe('theming triggers for a theme file');
+    expect(result.globalClaims.map(claim => claim.claimId)).toEqual([
+      'FR2',
+      'FR3',
+    ]);
+  });
+
+  it("keeps a placed component record's own triggers", () => {
+    const root = themeFixture();
+    writeRecord(root, 'docs/specs/components/Demo/Demo.spec.md', {
+      kind: 'component',
+      id: 'component:Demo',
+      review_triggers: ['behavior'],
+      applies_to: ['packages/themes/demo/src/demoTheme.ts'],
+      modules: [],
+    });
+    const result = resolveSpecsForFile(
+      loadKnowledgeIndex(root),
+      'packages/themes/demo/src/demoTheme.ts',
+    );
+    expect(ids(result.records)).toContain('component:Demo');
+    expect(result.triggers).toEqual(['behavior']);
   });
 });
 
