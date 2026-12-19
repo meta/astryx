@@ -49,6 +49,9 @@ test('a control moved out of the grid regains its native Tab stop', async ({
   const edit = page.getByRole('button', {name: 'Edit Bob'});
   await expect(edit).toHaveAttribute('tabindex', '-1');
   const after = await page.getByRole('button', {name: 'After'}).elementHandle();
+  if (after == null) {
+    throw new Error('The After button is missing');
+  }
   await edit.evaluate((button, neighbour) => neighbour.before(button), after);
   await expect(edit).not.toHaveAttribute('tabindex');
 
