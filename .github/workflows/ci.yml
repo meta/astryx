@@ -70,6 +70,12 @@ permissions: {}
 # full-history checkout, keep one try: their jobs have no time for a second
 # (ci-checkout-timeout.test.mjs owns the bounds).
 #
+# A step that repeats word for word is written once, with an anchor
+# (`- &name`), and every other copy is an alias of it (`- *name`). Edit the
+# anchored copy: each alias follows it. To make one copy differ, write that
+# copy out in full. GitHub does not support merge keys (`<<:`), so an alias
+# always repeats a whole step.
+#
 # Each job that owns tests decides its own scope in its first steps
 # (.github/actions/test-scope: the PR's file list against the base's trusted
 # classifier) and skips its work, reporting success, when nothing in its scope
@@ -249,13 +255,15 @@ jobs:
           path: .ci-admission-retry
           persist-credentials: false
 
-      - name: Stop when the checkout failed twice
+      - &stop-when-the-checkout-failed-twice
+        name: Stop when the checkout failed twice
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
-      - name: Use the successful admission checkout
+      - &use-the-successful-admission-checkout
+        name: Use the successful admission checkout
         if: steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success'
         env:
           CHECKOUT_PATH: ${{ steps.checkout.outcome == 'success' && '.ci-admission-primary' || '.ci-admission-retry' }}
@@ -393,18 +401,8 @@ jobs:
           path: .ci-admission-retry
           persist-credentials: false
 
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Use the successful admission checkout
-        if: steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success'
-        env:
-          CHECKOUT_PATH: ${{ steps.checkout.outcome == 'success' && '.ci-admission-primary' || '.ci-admission-retry' }}
-        run: ln -s "$CHECKOUT_PATH" .ci-admission
-
+      - *stop-when-the-checkout-failed-twice
+      - *use-the-successful-admission-checkout
       - name: Wait for room under the CI ceiling
         id: rest
         uses: ./.ci-admission/.github/actions/ci-admission
@@ -669,7 +667,8 @@ jobs:
           git show "origin/${{ github.base_ref }}:scripts/lib/workspace-globs.mjs" \
             > "$TRUSTED_POLICY/scripts/lib/workspace-globs.mjs"
 
-      - name: Setup Node and pnpm
+      - &setup-node-and-pnpm
+        name: Setup Node and pnpm
         uses: ./.github/actions/setup
 
       - name: Require generated release bookkeeping or a proven test repair
@@ -908,7 +907,8 @@ jobs:
       # classifier calls the change shared infrastructure (`full_suite`: the
       # harnesses, Storybook config, a shared test), as for every owner
       # (spec:AST-030 FR13).
-      - name: Check out the scope action
+      - &check-out-the-scope-action
+        name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
         timeout-minutes: 5
@@ -918,11 +918,13 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - name: Clear the first try's folder
+      - &clear-the-first-try-s-folder
+        name: Clear the first try's folder
         if: steps.checkout.outcome == 'failure'
         run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
 
-      - name: Check out the scope action (second try)
+      - &check-out-the-scope-action-second-try
+        name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
@@ -933,19 +935,15 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *stop-when-the-checkout-failed-twice
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
         with:
           paths: '^(?:apps/docsite/|(?!(?:.*/)?__tests__/|.*\.(?:test|spec)\.[cm]?[jt]sx?$|apps/storybook/|.*\.stories\.[jt]sx?$|docs/specs/|\.changeset/|internal/a11y-spec/|internal/interaction-harness/))'
 
-      - name: 'Lab-only: Lab tests + Storybook build'
+      - &lab-only-lab-tests-storybook-build
+        name: 'Lab-only: Lab tests + Storybook build'
         if: steps.scope.outputs.lab_only == 'true'
         run: |
           echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. This job's work is not required for a change only to the Lab package (spec:AST-030 FR26)."
@@ -1101,26 +1099,24 @@ jobs:
       NEXT_PUBLIC_INTERNAL_DOCS_ORIGIN: https://docs.example.test
       NEXT_PUBLIC_DOCS_ACCESS_CHECK_ORIGIN: https://probe.example.test
     steps:
-      - name: Check out the repository
+      - &check-out-the-repository
+        name: Check out the repository
         id: checkout
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
-      - name: Check out the repository (second try)
+      - &check-out-the-repository-second-try
+        name: Check out the repository (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - uses: ./.github/actions/setup
+      - *stop-when-the-checkout-failed-twice
+      - &github-actions-setup
+        uses: ./.github/actions/setup
 
       - name: Install Playwright
         run: npx playwright install chromium
@@ -1180,7 +1176,8 @@ jobs:
       # A run that does not run its suites reports this job under another
       # name (see the job's name), so the required check waits as expected
       # instead of failing or passing (spec:AST-030 FR7).
-      - name: Say why this run does not report the check
+      - &say-why-this-run-does-not-report-the-che
+        name: Say why this run does not report the check
         if: env.WITHHELD != ''
         run: |
           echo "::notice title=Not run::$WITHHELD"
@@ -1188,7 +1185,8 @@ jobs:
 
       # The head can move after room's look, and a re-run of only the failed
       # jobs keeps that look, so this check reads the head again as it reports.
-      - name: Check out the superseded-runs action
+      - &check-out-the-superseded-runs-action
+        name: Check out the superseded-runs action
         id: checkout
         if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         uses: actions/checkout@v7
@@ -1199,11 +1197,13 @@ jobs:
           path: .superseded-runs
           persist-credentials: false
 
-      - name: Clear the first try's folder
+      - &clear-the-first-try-s-folder-2
+        name: Clear the first try's folder
         if: steps.checkout.outcome == 'failure'
         run: bash -c "$CLEAR_FIRST_TRY" - .superseded-runs || true
 
-      - name: Check out the superseded-runs action (second try)
+      - &check-out-the-superseded-runs-action-sec
+        name: Check out the superseded-runs action (second try)
         id: checkout_again
         if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped')
         uses: actions/checkout@v7
@@ -1214,13 +1214,15 @@ jobs:
           path: .superseded-runs
           persist-credentials: false
 
-      - name: Stop when the checkout failed twice
+      - &stop-when-the-checkout-failed-twice-2
+        name: Stop when the checkout failed twice
         if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success')
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
-      - name: Check the pull request's head
+      - &check-the-pull-request-s-head
+        name: Check the pull request's head
         id: head
         if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         uses: ./.superseded-runs/.github/actions/superseded-runs
@@ -1230,7 +1232,8 @@ jobs:
       # old head, which the pull request no longer shows, so a force-push back
       # to it inherits no pass. The superseded-runs job cancels such a run
       # first wherever its token can.
-      - name: Stop for a superseded head
+      - &stop-for-a-superseded-head
+        name: Stop for a superseded head
         if: env.WITHHELD == '' && steps.head.outputs.superseded == 'true'
         run: |
           echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
@@ -1319,44 +1322,19 @@ jobs:
       # Another run's admission counts at most this many live legs of this
       # matrix: GitHub lists the legs max-parallel holds back as queued, but
       # they hold no runner (count.mjs AT_ONCE_STEP).
-      - name: Run at most ${{ strategy.max-parallel }} legs at once
+      - &run-at-most-strategy-max-parallel-legs-a
+        name: Run at most ${{ strategy.max-parallel }} legs at once
         run: echo "This matrix runs at most ${{ strategy.max-parallel }} legs at once."
 
       # This job decides its own scope (no separate scope job): the step
       # reads the PR's file list and the base's trusted classifier, and
       # everything is in scope when it cannot decide.
-      - name: Check out the scope action
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Decide this job's scope
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
+      - &decide-this-job-s-scope
+        name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
 
@@ -1374,7 +1352,8 @@ jobs:
       # the break would otherwise show first on main (spec:AST-030 FR2). One
       # leg runs this project's readers; the lister needs only git and Node,
       # so a change no test here reads sets up nothing.
-      - name: Check out the change for the tests that read its records
+      - &check-out-the-change-for-the-tests-that-
+        name: Check out the change for the tests that read its records
         id: checkout_2
         if: matrix.shard == 1 && steps.scope.outputs.spec_only == 'true'
         uses: actions/checkout@v7
@@ -1383,7 +1362,8 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Check out the change for the tests that read its records (second try)
+      - &check-out-the-change-for-the-tests-that--2
+        name: Check out the change for the tests that read its records (second try)
         id: checkout_2_again
         if: (matrix.shard == 1 && steps.scope.outputs.spec_only == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
@@ -1392,7 +1372,8 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Stop when the checkout failed twice
+      - &stop-when-the-checkout-failed-twice-3
+        name: Stop when the checkout failed twice
         if: (matrix.shard == 1 && steps.scope.outputs.spec_only == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
@@ -1411,7 +1392,8 @@ jobs:
             echo 'any=false' >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: ./.github/actions/setup
+      - &github-actions-setup-2
+        uses: ./.github/actions/setup
         if: steps.spec-readers.outputs.any == 'true'
 
       # No --passWithNoTests: the list holds this project's tests only, so a
@@ -1448,7 +1430,8 @@ jobs:
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
-      - uses: ./.github/actions/setup
+      - &github-actions-setup-3
+        uses: ./.github/actions/setup
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
 
       - name: Check knowledge schema history
@@ -1551,41 +1534,11 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Check out the scope action
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Decide this job's scope
-        id: scope
-        uses: ./.test-scope/.github/actions/test-scope
-
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
+      - *decide-this-job-s-scope
       - name: Check out the repository
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
@@ -1600,13 +1553,15 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
-      - name: Stop when the checkout failed twice
+      - &stop-when-the-checkout-failed-twice-4
+        name: Stop when the checkout failed twice
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
-      - uses: ./.github/actions/setup
+      - &github-actions-setup-4
+        uses: ./.github/actions/setup
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
 
       - name: Build core package
@@ -1662,9 +1617,7 @@ jobs:
       # Another run's admission counts at most this many live legs of this
       # matrix: GitHub lists the legs max-parallel holds back as queued, but
       # they hold no runner (count.mjs AT_ONCE_STEP).
-      - name: Run at most ${{ strategy.max-parallel }} legs at once
-        run: echo "This matrix runs at most ${{ strategy.max-parallel }} legs at once."
-
+      - *run-at-most-strategy-max-parallel-legs-a
       # A Node suite that does not fit its legs fails every leg with room's
       # reason, before any setup, so the run cannot pass on legs that would
       # outrun their job limit.
@@ -1679,41 +1632,11 @@ jobs:
       # This job decides its own scope (no separate scope job): the step
       # reads the PR's file list and the base's trusted classifier, and
       # everything is in scope when it cannot decide.
-      - name: Check out the scope action
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Decide this job's scope
-        id: scope
-        uses: ./.test-scope/.github/actions/test-scope
-
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
+      - *decide-this-job-s-scope
       - name: Skip heavy work for a specialized lane
         if: steps.scope.outputs.docsite_only == 'true' || steps.scope.outputs.spec_only == 'true'
         run: echo "Specialized PR lane — skipping unrelated test suite"
@@ -1733,30 +1656,9 @@ jobs:
       # the break would otherwise show first on main (spec:AST-030 FR2). One
       # leg runs this project's readers; the lister needs only git and Node,
       # so a change no test here reads sets up nothing.
-      - name: Check out the change for the tests that read its records
-        id: checkout_2
-        if: matrix.shard == 1 && steps.scope.outputs.spec_only == 'true'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          fetch-depth: 2
-
-      - name: Check out the change for the tests that read its records (second try)
-        id: checkout_2_again
-        if: (matrix.shard == 1 && steps.scope.outputs.spec_only == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          fetch-depth: 2
-
-      - name: Stop when the checkout failed twice
-        if: (matrix.shard == 1 && steps.scope.outputs.spec_only == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *check-out-the-change-for-the-tests-that-
+      - *check-out-the-change-for-the-tests-that--2
+      - *stop-when-the-checkout-failed-twice-3
       - name: List the tests that read a changed record
         id: spec-readers
         if: matrix.shard == 1 && steps.scope.outputs.spec_only == 'true'
@@ -1770,9 +1672,7 @@ jobs:
             echo 'any=false' >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: ./.github/actions/setup
-        if: steps.spec-readers.outputs.any == 'true'
-
+      - *github-actions-setup-2
       # No --passWithNoTests: the list holds this project's tests only, so a
       # run that finds none is a lister fault.
       - name: Run the Node tests that read a changed record
@@ -1805,9 +1705,7 @@ jobs:
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
-      - uses: ./.github/actions/setup
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
-
+      - *github-actions-setup-4
       # Before Vitest starts. A scoped run's `--changed` walks the tests'
       # import graphs before the global setup builds Core, and Vite answers an
       # unresolvable Core, an optional peer of the CLI, with a stub it caches
@@ -1902,41 +1800,11 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Check out the scope action
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Decide this job's scope
-        id: scope
-        uses: ./.test-scope/.github/actions/test-scope
-
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
+      - *decide-this-job-s-scope
       - name: Check out the repository
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
@@ -1955,15 +1823,14 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Stop when the checkout failed twice
+      - &stop-when-the-checkout-failed-twice-5
+        name: Stop when the checkout failed twice
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
-      - uses: ./.github/actions/setup
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
-
+      - *github-actions-setup-3
       - name: Build core package
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         run: pnpm -F @astryxdesign/core build
@@ -2082,7 +1949,8 @@ jobs:
     outputs:
       mode: ${{ steps.proof.outputs.mode }}
     steps:
-      - name: Check out the scope action
+      - &check-out-the-scope-action-2
+        name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
         timeout-minutes: 4
@@ -2092,11 +1960,9 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
+      - *clear-the-first-try-s-folder
+      - &check-out-the-scope-action-second-try-2
+        name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
@@ -2107,16 +1973,8 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Decide this job's scope
-        id: scope
-        uses: ./.test-scope/.github/actions/test-scope
-
+      - *stop-when-the-checkout-failed-twice
+      - *decide-this-job-s-scope
       - name: Check out the repository
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
@@ -2135,12 +1993,7 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Stop when the checkout failed twice
-        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *stop-when-the-checkout-failed-twice-4
       # A pull request without the ci:run-swizzle label proves the Core targets
       # its own change reaches. A docsite-only or spec-only change runs no Node
       # test, so no slice.
@@ -2190,15 +2043,10 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - uses: ./.github/actions/setup
-
-      - name: Build core package
+      - *stop-when-the-checkout-failed-twice
+      - *github-actions-setup
+      - &build-core-package
+        name: Build core package
         run: pnpm -F @astryxdesign/core build
 
       # The shard watchdog (scripts/vitest-shard-watchdog.mjs) fires a minute
@@ -2245,30 +2093,11 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Check out the repository
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-
-      - name: Check out the repository (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - uses: ./.github/actions/setup
-
-      - name: Build core package
-        run: pnpm -F @astryxdesign/core build
-
+      - *check-out-the-repository
+      - *check-out-the-repository-second-try
+      - *stop-when-the-checkout-failed-twice
+      - *github-actions-setup
+      - *build-core-package
       - name: Install Chromium for the swizzle proof
         run: npx playwright install chromium
 
@@ -2293,7 +2122,8 @@ jobs:
     outputs:
       applies: ${{ steps.scope.outputs.applies }}
     steps:
-      - name: Check out the scope action
+      - &check-out-the-scope-action-3
+        name: Check out the scope action
         uses: actions/checkout@v7
         timeout-minutes: 3
         with:
@@ -2320,7 +2150,8 @@ jobs:
       # A run CI admission turned away decides no runner either; say so, so the
       # required check fails with the true reason. Admission skips when the
       # first wait (room) stopped the run.
-      - name: Stop when CI admission refused the run
+      - &stop-when-ci-admission-refused-the-run
+        name: Stop when CI admission refused the run
         if: needs.admission.result == 'failure' || needs.admission.result == 'skipped'
         run: |
           echo "::error title=CI is full::CI admission refused this run (CI full); re-run all jobs."
@@ -2405,14 +2236,7 @@ jobs:
       ios: ${{ steps.ios.outputs.applies == 'true' || steps.ios.outputs.rn_only == 'true' && steps.ios.outputs.touches == 'true' }}
       android: ${{ steps.android.outputs.applies == 'true' || steps.android.outputs.rn_only == 'true' && steps.android.outputs.touches == 'true' }}
     steps:
-      - name: Check out the scope action
-        uses: actions/checkout@v7
-        timeout-minutes: 3
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
+      - *check-out-the-scope-action-3
       - name: Decide whether React Native changed
         id: js
         uses: ./.test-scope/.github/actions/test-scope
@@ -2450,13 +2274,9 @@ jobs:
       # A run CI admission turned away decides no runner either; say so, so the
       # required check fails with the true reason. Admission skips when the
       # first wait (room) stopped the run.
-      - name: Stop when CI admission refused the run
-        if: needs.admission.result == 'failure' || needs.admission.result == 'skipped'
-        run: |
-          echo "::error title=CI is full::CI admission refused this run (CI full); re-run all jobs."
-          exit 1
-
-      - name: Require a decided React Native runner
+      - *stop-when-ci-admission-refused-the-run
+      - &require-a-decided-react-native-runner
+        name: Require a decided React Native runner
         if: needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.react-native-runner.result != 'success'
         run: |
           echo "The React Native runner could not be decided; refusing to skip required work."
@@ -2510,18 +2330,8 @@ jobs:
       # A run CI admission turned away decides no runner either; say so, so the
       # required check fails with the true reason. Admission skips when the
       # first wait (room) stopped the run.
-      - name: Stop when CI admission refused the run
-        if: needs.admission.result == 'failure' || needs.admission.result == 'skipped'
-        run: |
-          echo "::error title=CI is full::CI admission refused this run (CI full); re-run all jobs."
-          exit 1
-
-      - name: Require a decided React Native runner
-        if: needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.react-native-runner.result != 'success'
-        run: |
-          echo "The React Native runner could not be decided; refusing to skip required work."
-          exit 1
-
+      - *stop-when-ci-admission-refused-the-run
+      - *require-a-decided-react-native-runner
       - name: Skip React Native iOS work outside its scope
         if: needs.react-native-runner.outputs.ios != 'true'
         run: echo "No React Native iOS change in this scope."
@@ -2569,18 +2379,8 @@ jobs:
       # A run CI admission turned away decides no runner either; say so, so the
       # required check fails with the true reason. Admission skips when the
       # first wait (room) stopped the run.
-      - name: Stop when CI admission refused the run
-        if: needs.admission.result == 'failure' || needs.admission.result == 'skipped'
-        run: |
-          echo "::error title=CI is full::CI admission refused this run (CI full); re-run all jobs."
-          exit 1
-
-      - name: Require a decided React Native runner
-        if: needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.react-native-runner.result != 'success'
-        run: |
-          echo "The React Native runner could not be decided; refusing to skip required work."
-          exit 1
-
+      - *stop-when-ci-admission-refused-the-run
+      - *require-a-decided-react-native-runner
       - name: Skip React Native Android work outside its scope
         if: needs.react-native-runner.outputs.android != 'true'
         run: echo "No React Native Android change in this scope."
@@ -2646,27 +2446,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Check out the repository
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-
-      - name: Check out the repository (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - uses: ./.github/actions/setup
-
+      - *check-out-the-repository
+      - *check-out-the-repository-second-try
+      - *stop-when-the-checkout-failed-twice
+      - *github-actions-setup
       - name: Build registry package exports
         run: pnpm build
 
@@ -2841,62 +2624,20 @@ jobs:
       # A run that does not run its suites reports this job under another
       # name (see the job's name), so the required check waits as expected
       # instead of failing or passing (spec:AST-030 FR7).
-      - name: Say why this run does not report the check
-        if: env.WITHHELD != ''
-        run: |
-          echo "::notice title=Not run::$WITHHELD"
-          echo "$WITHHELD" >> "$GITHUB_STEP_SUMMARY"
-
+      - *say-why-this-run-does-not-report-the-che
       # The head can move after room's look, and a re-run of only the failed
       # jobs keeps that look, so this check reads the head again as it reports.
-      - name: Check out the superseded-runs action
-        id: checkout
-        if: env.WITHHELD == '' && (github.event_name == 'pull_request')
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/superseded-runs
-          path: .superseded-runs
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .superseded-runs || true
-
-      - name: Check out the superseded-runs action (second try)
-        id: checkout_again
-        if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped')
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/superseded-runs
-          path: .superseded-runs
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success')
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Check the pull request's head
-        id: head
-        if: env.WITHHELD == '' && (github.event_name == 'pull_request')
-        uses: ./.superseded-runs/.github/actions/superseded-runs
-
+      - *check-out-the-superseded-runs-action
+      - *clear-the-first-try-s-folder-2
+      - *check-out-the-superseded-runs-action-sec
+      - *stop-when-the-checkout-failed-twice-2
+      - *check-the-pull-request-s-head
       # A later push superseded this head while the run ran, or a re-run of
       # only the failed jobs kept room's earlier look. The check fails on this
       # old head, which the pull request no longer shows, so a force-push back
       # to it inherits no pass. The superseded-runs job cancels such a run
       # first wherever its token can.
-      - name: Stop for a superseded head
-        if: env.WITHHELD == '' && steps.head.outputs.superseded == 'true'
-        run: |
-          echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
-          exit 1
-
+      - *stop-for-a-superseded-head
       - name: Check out the scope action
         if: env.WITHHELD == ''
         id: checkout_2
@@ -3154,37 +2895,10 @@ jobs:
       # This job decides its own scope (no separate scope job): the step
       # reads the PR's file list and the base's trusted classifier, and
       # everything is in scope when it cannot decide.
-      - name: Check out the scope action
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -3227,12 +2941,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 50
 
-      - name: Stop when the checkout failed twice
-        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *stop-when-the-checkout-failed-twice-5
       - name: Verify Storybook source checkout
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request'
         env:
@@ -3823,46 +3532,12 @@ jobs:
       # This job decides its own scope (no separate scope job): the step
       # reads the PR's file list and the base's trusted classifier, and
       # everything is in scope when it cannot decide.
-      - name: Check out the scope action
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Decide this job's scope
-        id: scope
-        uses: ./.test-scope/.github/actions/test-scope
-
-      - name: 'Lab-only: Lab tests + Storybook build'
-        if: steps.scope.outputs.lab_only == 'true'
-        run: |
-          echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. This job's work is not required for a change only to the Lab package (spec:AST-030 FR26)."
-
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
+      - *decide-this-job-s-scope
+      - *lab-only-lab-tests-storybook-build
       - name: Skip typechecks for a specialized lane
         if: steps.scope.outputs.docsite_only == 'true' || steps.scope.outputs.spec_only == 'true' || steps.scope.outputs.tooling_only == 'true'
         run: echo "Specialized PR lane — skipping typechecks"
@@ -3986,62 +3661,20 @@ jobs:
       # A run that does not run its suites reports this job under another
       # name (see the job's name), so the required check waits as expected
       # instead of failing or passing (spec:AST-030 FR7).
-      - name: Say why this run does not report the check
-        if: env.WITHHELD != ''
-        run: |
-          echo "::notice title=Not run::$WITHHELD"
-          echo "$WITHHELD" >> "$GITHUB_STEP_SUMMARY"
-
+      - *say-why-this-run-does-not-report-the-che
       # The head can move after room's look, and a re-run of only the failed
       # jobs keeps that look, so this check reads the head again as it reports.
-      - name: Check out the superseded-runs action
-        id: checkout
-        if: env.WITHHELD == '' && (github.event_name == 'pull_request')
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/superseded-runs
-          path: .superseded-runs
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .superseded-runs || true
-
-      - name: Check out the superseded-runs action (second try)
-        id: checkout_again
-        if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped')
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/superseded-runs
-          path: .superseded-runs
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success')
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Check the pull request's head
-        id: head
-        if: env.WITHHELD == '' && (github.event_name == 'pull_request')
-        uses: ./.superseded-runs/.github/actions/superseded-runs
-
+      - *check-out-the-superseded-runs-action
+      - *clear-the-first-try-s-folder-2
+      - *check-out-the-superseded-runs-action-sec
+      - *stop-when-the-checkout-failed-twice-2
+      - *check-the-pull-request-s-head
       # A later push superseded this head while the run ran, or a re-run of
       # only the failed jobs kept room's earlier look. The check fails on this
       # old head, which the pull request no longer shows, so a force-push back
       # to it inherits no pass. The superseded-runs job cancels such a run
       # first wherever its token can.
-      - name: Stop for a superseded head
-        if: env.WITHHELD == '' && steps.head.outputs.superseded == 'true'
-        run: |
-          echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
-          exit 1
-
+      - *stop-for-a-superseded-head
       # No package or docsite code changed (spec:AST-030 FR2): nothing here
       # has work, so the check passes at once and says why.
       - name: 'Not affected: no package or docsite changes'
@@ -4100,12 +3733,7 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *stop-when-the-checkout-failed-twice
       - name: Setup Node
         uses: ./.github/actions/setup
         with:
@@ -4159,7 +3787,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout
+      - &checkout
+        name: Checkout
         id: checkout
         uses: actions/checkout@v7
         timeout-minutes: 5
@@ -4167,7 +3796,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: Checkout (second try)
+      - &checkout-second-try
+        name: Checkout (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
@@ -4176,24 +3806,22 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Setup Node and pnpm
+      - *stop-when-the-checkout-failed-twice
+      - &setup-node-and-pnpm-2
+        name: Setup Node and pnpm
         uses: ./.github/actions/setup
         with:
           install: 'false'
 
-      - name: Download Storybook artifact
+      - &download-storybook-artifact
+        name: Download Storybook artifact
         uses: actions/download-artifact@v8
         with:
           name: storybook-${{ needs.build-storybook.outputs.short_hash }}
           path: apps/storybook/dist
 
-      - name: Install Playwright
+      - &install-playwright
+        name: Install Playwright
         run: pnpm install --frozen-lockfile && npx playwright install chromium
 
       - name: Run accessibility audit shard
@@ -4229,38 +3857,11 @@ jobs:
             exit 1
           fi
 
-      - name: Checkout
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Checkout (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Setup Node and pnpm
-        uses: ./.github/actions/setup
-
-      - name: Download Storybook artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: storybook-${{ needs.build-storybook.outputs.short_hash }}
-          path: apps/storybook/dist
-
+      - *checkout
+      - *checkout-second-try
+      - *stop-when-the-checkout-failed-twice
+      - *setup-node-and-pnpm
+      - *download-storybook-artifact
       - name: Download accessibility audit shards
         uses: actions/download-artifact@v8
         with:
@@ -4302,44 +3903,19 @@ jobs:
       # This job decides its own component scope (no separate scope job):
       # the step reads the PR's file list and the base's trusted classifiers.
       # Outside a pull request every audit applies in full.
-      - name: Check out the scope action
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Decide this job's component scope
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
+      - &decide-this-job-s-component-scope
+        name: Decide this job's component scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
         with:
           component-audit: 'true'
 
-      - name: Checkout
+      - &checkout-2
+        name: Checkout
         id: checkout_2
         uses: actions/checkout@v7
         timeout-minutes: 5
@@ -4347,7 +3923,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: Checkout (second try)
+      - &checkout-second-try-2
+        name: Checkout (second try)
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
@@ -4356,7 +3933,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: Stop when the checkout failed twice
+      - &stop-when-the-checkout-failed-twice-6
+        name: Stop when the checkout failed twice
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
@@ -4370,19 +3948,22 @@ jobs:
 
       # Dependencies are installed later, together with the Playwright browser,
       # because the analysis artifact has to be downloaded first.
-      - name: Setup Node and pnpm
+      - &setup-node-and-pnpm-3
+        name: Setup Node and pnpm
         if: steps.scope.outputs.has_components == 'true'
         uses: ./.github/actions/setup
         with:
           install: 'false'
 
-      - name: Download analysis artifact
+      - &download-analysis-artifact
+        name: Download analysis artifact
         if: steps.scope.outputs.has_components == 'true'
         uses: actions/download-artifact@v8
         with:
           name: pr-analysis
 
-      - name: Download Storybook artifact
+      - &download-storybook-artifact-2
+        name: Download Storybook artifact
         if: steps.scope.outputs.has_components == 'true'
         uses: actions/download-artifact@v8
         with:
@@ -4483,43 +4064,11 @@ jobs:
       # This job decides the component scope (no separate scope job): the step
       # reads the PR's file list and the base's trusted classifiers. Outside a
       # pull request every audit applies in full.
-      - name: Check out the scope action
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 4
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 4
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Decide this job's component scope
-        id: scope
-        uses: ./.test-scope/.github/actions/test-scope
-        with:
-          component-audit: 'true'
-
+      - *check-out-the-scope-action-2
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try-2
+      - *stop-when-the-checkout-failed-twice
+      - *decide-this-job-s-component-scope
       - name: Checkout
         id: checkout_2
         if: steps.scope.outputs.has_components == 'true'
@@ -4544,28 +4093,12 @@ jobs:
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
-      - name: Setup Node and pnpm
-        if: steps.scope.outputs.has_components == 'true'
-        uses: ./.github/actions/setup
-        with:
-          install: 'false'
-
-      - name: Download analysis artifact
-        if: steps.scope.outputs.has_components == 'true'
-        uses: actions/download-artifact@v8
-        with:
-          name: pr-analysis
-
+      - *setup-node-and-pnpm-3
+      - *download-analysis-artifact
       # Before the plan: a pull request that changes a multi-component folder
       # (Chat, Layer, Chart and the like) resolves its components through the
       # built Storybook's story index.
-      - name: Download Storybook artifact
-        if: steps.scope.outputs.has_components == 'true'
-        uses: actions/download-artifact@v8
-        with:
-          name: storybook-${{ needs.build-storybook.outputs.short_hash }}
-          path: apps/storybook/dist
-
+      - *download-storybook-artifact-2
       # How many legs the selection needs and each leg's share. Listing the
       # specs installs the workspace's dependencies. The runner, its routing
       # lines and the times come from the merge commit. The merge commit's
@@ -4761,43 +4294,12 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Checkout (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Setup Node and pnpm
-        uses: ./.github/actions/setup
-        with:
-          install: 'false'
-
-      - name: Download Storybook artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: storybook-${{ needs.build-storybook.outputs.short_hash }}
-          path: apps/storybook/dist
-
-      - name: Install Playwright
-        run: pnpm install --frozen-lockfile && npx playwright install chromium
-
+      - *checkout
+      - *checkout-second-try
+      - *stop-when-the-checkout-failed-twice
+      - *setup-node-and-pnpm-2
+      - *download-storybook-artifact
+      - *install-playwright
       # The exhaustive contract/fixture matrix. PRs retain scoped axe
       # validation and the fast interaction guards in pr-a11y; they must not
       # pay for every component's browser bindings on every change.
@@ -5240,7 +4742,8 @@ jobs:
       # The workflow's own commit: the scope action, and the leg planner with
       # the shared splitter it imports and the recorded times (in .github, a
       # parent of the action, so the checkout holds it).
-      - name: Check out the scope action
+      - &check-out-the-scope-action-4
+        name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
         timeout-minutes: 5
@@ -5267,11 +4770,9 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
+      - *clear-the-first-try-s-folder
+      - &check-out-the-scope-action-second-try-3
+        name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
@@ -5299,12 +4800,7 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *stop-when-the-checkout-failed-twice
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -5322,7 +4818,8 @@ jobs:
           # Lists the changed files, so the Chromium selection reads them.
           component-audit: 'true'
 
-      - name: Require this pull request's Storybook build
+      - &require-this-pull-request-s-storybook-bu
+        name: Require this pull request's Storybook build
         if: steps.scope.outputs.applies == 'true' && needs.build-storybook.result != 'success'
         run: |
           echo "The proofs read this pull request's Storybook build, which did not succeed."
@@ -5336,7 +4833,8 @@ jobs:
       # included, so the leg planner, the modules it imports (the shared
       # splitter and the Playwright list reader) and the recorded times move
       # to the runner's temporary directory first.
-      - name: Keep the leg planner from the workflow's commit
+      - &keep-the-leg-planner-from-the-workflow-s
+        name: Keep the leg planner from the workflow's commit
         if: steps.scope.outputs.applies == 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/interaction-legs/.github/scripts" "$RUNNER_TEMP/interaction-legs/scripts/lib"
@@ -5389,7 +4887,8 @@ jobs:
             --leg ${{ matrix.leg }} --max-legs 10 \
             "${FILTERS[@]}"
 
-      - name: Require a leg for every share
+      - &require-a-leg-for-every-share
+        name: Require a leg for every share
         if: steps.scope.outputs.applies == 'true' && fromJSON(steps.legs.outputs.count || '0') > strategy.job-total
         run: |
           echo "::error::This run's proofs need ${{ steps.legs.outputs.count }} legs, but only ${{ strategy.job-total }} started, so a share would run nowhere. Re-run all jobs."
@@ -5400,12 +4899,14 @@ jobs:
         run: echo "This run's interaction proofs fit ${{ steps.legs.outputs.count }} legs, so this leg runs none."
 
       # The daily heavy-run cap counts this step (spec:AST-030 FR16).
-      - name: Heavy suite runs
+      - &heavy-suite-runs
+        name: Heavy suite runs
         if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
         run: 'true'
 
       # The pull request's head, or the main commit a nightly run checks.
-      - name: Checkout
+      - &checkout-3
+        name: Checkout
         id: checkout_3
         if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
         uses: actions/checkout@v7
@@ -5414,7 +4915,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: Checkout (second try)
+      - &checkout-second-try-3
+        name: Checkout (second try)
         id: checkout_3_again
         if: (steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
@@ -5423,13 +4925,15 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: Stop when the checkout failed twice
+      - &stop-when-the-checkout-failed-twice-7
+        name: Stop when the checkout failed twice
         if: (steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
-      - name: Verify evidence checkout
+      - &verify-evidence-checkout
+        name: Verify evidence checkout
         if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
         env:
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -5444,13 +4948,15 @@ jobs:
           --workflow "$RUNNER_TEMP/interaction-legs/.github/lane-environments.json"
           --head .github/lane-environments.json
 
-      - name: Setup Node and pnpm
+      - &setup-node-and-pnpm-4
+        name: Setup Node and pnpm
         if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
         uses: ./.github/actions/setup
         with:
           install: 'false'
 
-      - name: Download Storybook artifact
+      - &download-storybook-artifact-3
+        name: Download Storybook artifact
         if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
         uses: actions/download-artifact@v8
         with:
@@ -5513,7 +5019,8 @@ jobs:
       # this leg ran, or the harness, so the fix is to update the branch and
       # not to retry or debug it. It runs only after this leg's plan
       # succeeded: a failed plan leaves no spec list to read.
-      - name: Explain a failure on an older head
+      - &explain-a-failure-on-an-older-head
+        name: Explain a failure on an older head
         if: failure() && steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true' && steps.plan.outcome == 'success' && steps.plan.outputs.files != '0'
         continue-on-error: true
         env:
@@ -5624,71 +5131,10 @@ jobs:
       # The workflow's own commit: the scope action, and the leg planner with
       # the shared splitter it imports and the recorded times (in .github, a
       # parent of the action, so the checkout holds it).
-      - name: Check out the scope action
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          # The cone of the three folders, written out, plus every interaction
-          # spec, so the leg count reads the specs from this checkout's one
-          # fetch instead of one network fetch a spec.
-          sparse-checkout: |
-            /*
-            !/*/
-            /.github/
-            !/.github/*/
-            /.github/actions/
-            !/.github/actions/*/
-            /scripts/
-            !/scripts/*/
-            /.github/actions/test-scope/
-            /.github/scripts/
-            /scripts/lib/
-            *.interaction.browser.spec.ts
-            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
-          sparse-checkout-cone-mode: false
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          # The cone of the three folders, written out, plus every interaction
-          # spec, so the leg count reads the specs from this checkout's one
-          # fetch instead of one network fetch a spec.
-          sparse-checkout: |
-            /*
-            !/*/
-            /.github/
-            !/.github/*/
-            /.github/actions/
-            !/.github/actions/*/
-            /scripts/
-            !/scripts/*/
-            /.github/actions/test-scope/
-            /.github/scripts/
-            /scripts/lib/
-            *.interaction.browser.spec.ts
-            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
-          sparse-checkout-cone-mode: false
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *check-out-the-scope-action-4
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try-3
+      - *stop-when-the-checkout-failed-twice
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -5706,12 +5152,7 @@ jobs:
           # Lists the changed files, so the planner adds a changed spec.
           component-audit: 'true'
 
-      - name: Require this pull request's Storybook build
-        if: steps.scope.outputs.applies == 'true' && needs.build-storybook.result != 'success'
-        run: |
-          echo "The proofs read this pull request's Storybook build, which did not succeed."
-          exit 1
-
+      - *require-this-pull-request-s-storybook-bu
       - name: Skip the WebKit proofs outside their scope
         if: steps.scope.outputs.applies != 'true'
         run: echo "No WebKit interaction proofs for this change (it touches no gesture, motion, touch or press code, no interaction spec, and none of their shared setup)."
@@ -5735,19 +5176,7 @@ jobs:
       # included, so the leg planner, the modules it imports (the shared
       # splitter and the Playwright list reader) and the recorded times move
       # to the runner's temporary directory first.
-      - name: Keep the leg planner from the workflow's commit
-        if: steps.scope.outputs.applies == 'true'
-        run: |
-          mkdir -p "$RUNNER_TEMP/interaction-legs/.github/scripts" "$RUNNER_TEMP/interaction-legs/scripts/lib"
-          cp .test-scope/.github/scripts/playwright-legs.mjs "$RUNNER_TEMP/interaction-legs/.github/scripts/"
-          cp .test-scope/scripts/lib/duration-split.mjs "$RUNNER_TEMP/interaction-legs/scripts/lib/"
-          cp .test-scope/.github/scripts/a11y-pr-contracts.mjs "$RUNNER_TEMP/interaction-legs/.github/scripts/"
-          cp .test-scope/.github/playwright-leg-durations.json "$RUNNER_TEMP/interaction-legs/.github/"
-          cp .test-scope/.github/scripts/lane-environment.mjs "$RUNNER_TEMP/interaction-legs/.github/scripts/"
-          cp .test-scope/.github/scripts/stale-head-hint.sh "$RUNNER_TEMP/interaction-legs/.github/scripts/"
-          cp .test-scope/.github/scripts/merge-base.sh "$RUNNER_TEMP/interaction-legs/.github/scripts/"
-          cp .test-scope/.github/lane-environments.json "$RUNNER_TEMP/interaction-legs/.github/"
-
+      - *keep-the-leg-planner-from-the-workflow-s
       # One leg runs every proof while its setup and the recorded times fit
       # ten minutes, which leaves a third of the job's limit for a slow
       # runner. Past that the planner adds legs, up to the ten-leg ceiling, so a
@@ -5807,57 +5236,23 @@ jobs:
             --leg ${{ matrix.leg }} --max-legs 10 \
             -- "${SELECTED[@]}"
 
-      - name: Require a leg for every share
-        if: steps.scope.outputs.applies == 'true' && fromJSON(steps.legs.outputs.count || '0') > strategy.job-total
-        run: |
-          echo "::error::This run's proofs need ${{ steps.legs.outputs.count }} legs, but only ${{ strategy.job-total }} started, so a share would run nowhere. Re-run all jobs."
-          exit 1
-
+      - *require-a-leg-for-every-share
       - name: Leave the proofs to the other legs
         if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs != 'true'
         run: echo "This leg runs no WebKit proofs (${{ steps.legs.outputs.count }} leg(s) planned for this change)."
 
       # The daily heavy-run cap counts this step (spec:AST-030 FR16).
-      - name: Heavy suite runs
-        if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
-        run: 'true'
-
-      - name: Checkout
-        id: checkout_3
-        if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Checkout (second try)
-        id: checkout_3_again
-        if: (steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Stop when the checkout failed twice
-        if: (steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *heavy-suite-runs
+      - *checkout-3
+      - *checkout-second-try-3
+      - *stop-when-the-checkout-failed-twice-7
       # The container runs as root over a workspace the runner owns, and git
       # refuses a repository another user owns unless it is marked safe.
       - name: Trust the checkout in the container
         if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - name: Verify evidence checkout
-        if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
-        env:
-          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
-
+      - *verify-evidence-checkout
       # The head's specs run in this lane's environment, which comes from the
       # merge commit. A head older than that environment stops here.
       - name: Require this lane's environment in the branch
@@ -5867,19 +5262,8 @@ jobs:
           --workflow "$RUNNER_TEMP/interaction-legs/.github/lane-environments.json"
           --head .github/lane-environments.json
 
-      - name: Setup Node and pnpm
-        if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
-        uses: ./.github/actions/setup
-        with:
-          install: 'false'
-
-      - name: Download Storybook artifact
-        if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
-        uses: actions/download-artifact@v8
-        with:
-          name: storybook-${{ needs.build-storybook.outputs.short_hash }}
-          path: apps/storybook/dist
-
+      - *setup-node-and-pnpm-4
+      - *download-storybook-artifact-3
       # The image carries WebKit, Chromium's headless shell and their system
       # libraries; `install` finds them in place and downloads nothing. A spec
       # that decodes a WebKit recording does so in the headless shell.
@@ -5949,13 +5333,7 @@ jobs:
       # this leg ran, or the harness, so the fix is to update the branch and
       # not to retry or debug it. It runs only after this leg's plan
       # succeeded: a failed plan leaves no spec list to read.
-      - name: Explain a failure on an older head
-        if: failure() && steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true' && steps.plan.outcome == 'success' && steps.plan.outputs.files != '0'
-        continue-on-error: true
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: bash "$RUNNER_TEMP/interaction-legs/.github/scripts/stale-head-hint.sh" "$BASE_REF" "$RUNNER_TEMP/interaction-leg.txt"
-
+      - *explain-a-failure-on-an-older-head
       - name: Upload WebKit interaction evidence
         if: always() && steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
         uses: actions/upload-artifact@v7
@@ -6008,7 +5386,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout
+      - &checkout-4
+        name: Checkout
         id: checkout
         uses: actions/checkout@v7
         timeout-minutes: 5
@@ -6017,7 +5396,8 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Checkout (second try)
+      - &checkout-second-try-4
+        name: Checkout (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
@@ -6027,26 +5407,12 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *stop-when-the-checkout-failed-twice
       - name: Trust the checkout in the container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - name: Setup Node and pnpm
-        uses: ./.github/actions/setup
-        with:
-          install: 'false'
-
-      - name: Download Storybook artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: storybook-${{ needs.build-storybook.outputs.short_hash }}
-          path: apps/storybook/dist
-
+      - *setup-node-and-pnpm-2
+      - *download-storybook-artifact
       - name: Install Playwright WebKit
         run: pnpm install --frozen-lockfile && npx playwright install webkit
 
@@ -6110,48 +5476,18 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-
-      - name: Checkout (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Trust the checkout in the container
+      - *checkout-4
+      - *checkout-second-try-4
+      - *stop-when-the-checkout-failed-twice
+      - &trust-the-checkout-in-the-container
+        name: Trust the checkout in the container
         env:
           # The same HOME as the spec step's, so the specs' git reads it.
           HOME: /root
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - name: Setup Node and pnpm
-        uses: ./.github/actions/setup
-        with:
-          install: 'false'
-
-      - name: Download Storybook artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: storybook-${{ needs.build-storybook.outputs.short_hash }}
-          path: apps/storybook/dist
-
+      - *setup-node-and-pnpm-2
+      - *download-storybook-artifact
       - name: Install Playwright Firefox
         run: pnpm install --frozen-lockfile && npx playwright install firefox
 
@@ -6228,18 +5564,8 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Trust the checkout in the container
-        env:
-          # The same HOME as the spec step's, so the specs' git reads it.
-          HOME: /root
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-
+      - *stop-when-the-checkout-failed-twice
+      - *trust-the-checkout-in-the-container
       # A head from before the Firefox project has no Firefox specs to run.
       - name: Find the Firefox project in the head
         id: project
@@ -6330,37 +5656,10 @@ jobs:
       # This job decides its own scope (no separate scope job): the step
       # reads the PR's file list and the base's trusted classifier, and
       # everything is in scope when it cannot decide.
-      - name: Check out the scope action
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
       # Each part names the paths its tests read (test-build-scope.mjs; its
       # test proves the lists complete). A shared or unknown change runs both.
       - name: Decide this job's scope
@@ -6385,11 +5684,7 @@ jobs:
           echo "::notice title=Not affected::Not affected: no input of test-build (${PART}) changed, so this part has nothing to test."
           echo "Not affected: no input of test-build (${PART}) changed, so this part has nothing to test." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: 'Lab-only: Lab tests + Storybook build'
-        if: steps.scope.outputs.lab_only == 'true'
-        run: |
-          echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. This job's work is not required for a change only to the Lab package (spec:AST-030 FR26)."
-
+      - *lab-only-lab-tests-storybook-build
       - name: Check out the repository
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true'
@@ -6471,68 +5766,34 @@ jobs:
       # This job decides its own component scope (no separate scope job):
       # the step reads the PR's file list and the base's trusted classifiers.
       # Outside a pull request every audit applies in full.
-      - name: Check out the scope action
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Decide this job's component scope
-        id: scope
-        uses: ./.test-scope/.github/actions/test-scope
-        with:
-          component-audit: 'true'
-
-      - name: Checkout
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
+      - *decide-this-job-s-component-scope
+      - &checkout-5
+        name: Checkout
         id: checkout_2
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
-      - name: Checkout (second try)
+      - &checkout-second-try-5
+        name: Checkout (second try)
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
-      - name: Stop when the checkout failed twice
-        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *stop-when-the-checkout-failed-twice-6
       # Stable visual scope: Core and the non-private shipped themes take
       # part; canaryOnly packages do not. A change to the gate's probe fixture
       # runs the whole plan, whose probe tier shoots it. A pull request the
       # import graph can scope audits the changed components and their
       # reverse dependents (spec:AST-030 FR13).
-      - name: Decide stable visual scope
+      - &decide-stable-visual-scope
+        name: Decide stable visual scope
         id: visual-scope
         env:
           FILES_PATH: ${{ steps.scope.outputs.changed_files_path }}
@@ -6566,7 +5827,8 @@ jobs:
           sparse-checkout: .github/visual-baseline
           persist-credentials: false
 
-      - name: Clear the first try's folder
+      - &clear-the-first-try-s-folder-3
+        name: Clear the first try's folder
         if: steps.checkout_3.outcome == 'failure'
         run: bash -c "$CLEAR_FIRST_TRY" - .head-visual-baseline || true
 
@@ -6674,86 +5936,20 @@ jobs:
       # This job decides its own component scope (no separate scope job):
       # the step reads the PR's file list and the base's trusted classifiers.
       # Outside a pull request every audit applies in full.
-      - name: Check out the scope action
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Decide this job's component scope
-        id: scope
-        uses: ./.test-scope/.github/actions/test-scope
-        with:
-          component-audit: 'true'
-
-      - name: Checkout
-        id: checkout_2
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-
-      - name: Checkout (second try)
-        id: checkout_2_again
-        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
+      - *decide-this-job-s-component-scope
+      - *checkout-5
+      - *checkout-second-try-5
+      - *stop-when-the-checkout-failed-twice-6
       # Stable visual scope: Core and the non-private shipped themes take
       # part; canaryOnly packages do not. A change to the gate's probe fixture
       # runs the whole plan, whose probe tier shoots it. A pull request the
       # import graph can scope audits the changed components and their
       # reverse dependents (spec:AST-030 FR13).
-      - name: Decide stable visual scope
-        id: visual-scope
-        env:
-          FILES_PATH: ${{ steps.scope.outputs.changed_files_path }}
-          SCOPED: ${{ github.event_name == 'pull_request' && steps.scope.outputs.full_suite == 'false' }}
-          SPECIALIZED: ${{ steps.scope.outputs.spec_only == 'true' || steps.scope.outputs.docsite_only == 'true' || steps.scope.outputs.tooling_only == 'true' }}
-        run: |
-          if [ "$SPECIALIZED" = true ]; then
-            printf 'has_stable_visual=false\nbroad_stable_visual=false\n' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ "${{ github.event_name }}" != pull_request ] || [ ! -s "$FILES_PATH" ]; then
-            printf 'has_stable_visual=true\nbroad_stable_visual=true\n' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          VISUAL_ARGS=()
-          if [ "$SCOPED" = true ]; then VISUAL_ARGS=(--scoped); fi
-          node .github/scripts/visual-scope.mjs --github-output "$GITHUB_OUTPUT" "${VISUAL_ARGS[@]}" < "$FILES_PATH"
-
+      - *decide-stable-visual-scope
       # The baseline is read from the head, which built the Storybook this job
       # compares: a branch behind a main baseline refresh would otherwise show
       # main's accepted pixel changes as its own.
@@ -6769,10 +5965,7 @@ jobs:
           sparse-checkout: .github/visual-baseline
           persist-credentials: false
 
-      - name: Clear the first try's folder
-        if: steps.checkout_3.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .head-visual-baseline || true
-
+      - *clear-the-first-try-s-folder-3
       - name: Check out the head's visual baseline (second try)
         id: checkout_3_again
         if: (github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
@@ -7237,66 +6430,14 @@ jobs:
       # This job decides its own component scope (no separate scope job):
       # the step reads the PR's file list and the base's trusted classifiers.
       # Outside a pull request every audit applies in full.
-      - name: Check out the scope action
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Decide this job's component scope
-        id: scope
-        uses: ./.test-scope/.github/actions/test-scope
-        with:
-          component-audit: 'true'
-
-      - name: Checkout
-        id: checkout_2
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Checkout (second try)
-        id: checkout_2_again
-        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
+      - *decide-this-job-s-component-scope
+      - *checkout-2
+      - *checkout-second-try-2
+      - *stop-when-the-checkout-failed-twice-6
       - name: Verify RTL checkout
         if: (github.event_name == 'pull_request') && (steps.scope.outputs.has_rtl_components == 'true' || steps.scope.outputs.has_rtl_harness == 'true' || steps.scope.outputs.force_full_component_audits == 'true')
         env:
@@ -7315,7 +6456,8 @@ jobs:
         with:
           name: pr-analysis
 
-      - name: Download Storybook artifact
+      - &download-storybook-artifact-4
+        name: Download Storybook artifact
         if: (steps.scope.outputs.has_rtl_components == 'true' || steps.scope.outputs.has_rtl_harness == 'true' || steps.scope.outputs.force_full_component_audits == 'true')
         uses: actions/download-artifact@v8
         with:
@@ -7479,77 +6621,19 @@ jobs:
       # This job decides its own component scope (no separate scope job):
       # the step reads the PR's file list and the base's trusted classifiers.
       # Outside a pull request every audit applies in full.
-      - name: Check out the scope action
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
-      - name: Decide this job's component scope
-        id: scope
-        uses: ./.test-scope/.github/actions/test-scope
-        with:
-          component-audit: 'true'
-
-      - name: Checkout
-        id: checkout_2
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Checkout (second try)
-        id: checkout_2_again
-        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
+      - *decide-this-job-s-component-scope
+      - *checkout-2
+      - *checkout-second-try-2
+      - *stop-when-the-checkout-failed-twice-6
       - name: Setup Node and pnpm
         if: (steps.scope.outputs.has_rtl_components == 'true' || steps.scope.outputs.has_rtl_harness == 'true' || steps.scope.outputs.force_full_component_audits == 'true')
         uses: ./.github/actions/setup
 
-      - name: Download Storybook artifact
-        if: (steps.scope.outputs.has_rtl_components == 'true' || steps.scope.outputs.has_rtl_harness == 'true' || steps.scope.outputs.force_full_component_audits == 'true')
-        uses: actions/download-artifact@v8
-        with:
-          name: storybook-${{ needs.build-storybook.outputs.short_hash }}
-          path: apps/storybook/dist
-
+      - *download-storybook-artifact-4
       - name: Download Core RTL parts
         if: (steps.scope.outputs.has_rtl_components == 'true' || steps.scope.outputs.has_rtl_harness == 'true' || steps.scope.outputs.force_full_component_audits == 'true')
         uses: actions/download-artifact@v8
@@ -7635,20 +6719,8 @@ jobs:
       # This job decides its own component scope (no separate scope job):
       # the step reads the PR's file list and the base's trusted classifiers.
       # Outside a pull request every audit applies in full.
-      - name: Check out the scope action
-        uses: actions/checkout@v7
-        timeout-minutes: 3
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Decide this job's component scope
-        id: scope
-        uses: ./.test-scope/.github/actions/test-scope
-        with:
-          component-audit: 'true'
-
+      - *check-out-the-scope-action-3
+      - *decide-this-job-s-component-scope
       - uses: actions/checkout@v7
         timeout-minutes: 3
 
@@ -7694,37 +6766,10 @@ jobs:
     steps:
       # The shared scope action lists the pull request's changed files, which
       # decide a wide change.
-      - name: Check out the scope action
-        id: checkout
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (second try)
-        id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
-        uses: actions/checkout@v7
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
       - name: List the changed files
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -7750,12 +6795,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Stop when the checkout failed twice
-        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *stop-when-the-checkout-failed-twice-6
       # The accessibility and visual baselines are read from the head, which
       # built the Storybook this job audits: a branch behind a main fix that
       # dropped a baseline entry would otherwise report that entry as new.
@@ -8005,10 +7045,7 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
+      - *clear-the-first-try-s-folder
       - name: Check out the scope action (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -8022,12 +7059,7 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *stop-when-the-checkout-failed-twice
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -8383,10 +7415,7 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
+      - *clear-the-first-try-s-folder
       - name: Check out the workflow's scripts (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -8398,12 +7427,7 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *stop-when-the-checkout-failed-twice
       - name: Require this pull request's Storybook build
         if: needs.build-storybook.result != 'success'
         run: |
@@ -8442,32 +7466,16 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      - name: Stop when the checkout failed twice
-        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
-        run: |
-          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
-          exit 1
-
+      - *stop-when-the-checkout-failed-twice-6
       - name: Require this lane's environment in the branch
         run: >-
           node "$RUNNER_TEMP/lane-environment/.github/scripts/lane-environment.mjs" check --lane a11y-contracts
           --workflow "$RUNNER_TEMP/lane-environment/.github/lane-environments.json"
           --head .github/lane-environments.json
 
-      - name: Setup Node and pnpm
-        uses: ./.github/actions/setup
-        with:
-          install: 'false'
-
-      - name: Download Storybook artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: storybook-${{ needs.build-storybook.outputs.short_hash }}
-          path: apps/storybook/dist
-
-      - name: Install Playwright
-        run: pnpm install --frozen-lockfile && npx playwright install chromium
-
+      - *setup-node-and-pnpm-2
+      - *download-storybook-artifact
+      - *install-playwright
       # The job never drops a planned spec (spec:AST-030 FR32): one the head
       # lacks, or one outside the config's spec globs, fails here by name.
       - name: Run the planned release specs
@@ -8586,14 +7594,7 @@ jobs:
       deferred: ${{ steps.plan.outputs.deferred || '[]' }}
       complete: ${{ steps.plan.outputs.complete || 'true' }}
     steps:
-      - name: Check out the scope action
-        uses: actions/checkout@v7
-        timeout-minutes: 3
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
+      - *check-out-the-scope-action-3
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -8737,10 +7738,7 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - name: Clear the first try's folder
-        if: steps.checkout.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
+      - *clear-the-first-try-s-folder
       - name: Check out the scope action (second try)
         id: checkout_again
         if: (steps.leg.outputs.runs == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
