@@ -194,8 +194,9 @@ async function observe(page: Page) {
         return null;
       }
       const colors = image.match(/rgba?\([^)]+\)/g) ?? [];
-      return colors.length > 0 && colors.every(c => c === colors[0])
-        ? parse(colors[0])
+      const [first] = colors;
+      return first != null && colors.every(c => c === first)
+        ? parse(first)
         : null;
     }
     function over(top: RGBA, bottom: RGBA): RGBA {
@@ -354,7 +355,9 @@ async function observe(page: Page) {
               : 'context';
         if (cells.length === 1) {
           const only = cells[0];
-          const isFold = only.querySelector('button') != null;
+          const isFold = /^(Show|Hide) full diff$/.test(
+            only.querySelector('button')?.textContent ?? '',
+          );
           if (isFold) {
             only
               .querySelectorAll('span > span')
