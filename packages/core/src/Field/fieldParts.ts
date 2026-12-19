@@ -104,7 +104,7 @@ const CONTAINER_WITHOUT_FIELD_MESSAGE =
   '(inside InputGroup or a `horizontal-labels` FormLayout). Inside InputGroup, style the InputGroup.';
 
 /**
- * Resolve the container styling props of a Field-composed input.
+ * Resolve FR10 styling for a Field-composed input.
  *
  * Strips root `xstyle`/`className`/`style` that an untyped caller passed (they
  * would otherwise spread onto the native control) and warns once in

@@ -568,7 +568,7 @@ export function CheckboxInput({
             // Detached from its form while disabled, so it neither submits nor
             // blocks submission through `required`.
             form={isDisabled ? '' : undefined}
-            // Native `disabled` suppressed onClick; preventDefault here
+            // Native `disabled` suppressed onClick (FR2); preventDefault here
             // would desync React's controlled checked state.
             onClick={isDisabled ? undefined : rest.onClick}
             readOnly={isReadOnly}

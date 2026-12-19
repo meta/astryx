@@ -756,7 +756,7 @@ function useTokenLines(
       );
     }
     // A custom language paints synchronously at any length, as `tokenizer`
-    // does, so the codemod's rewrite keeps the same first paint.
+    // does, so the codemod's rewrite keeps the same first paint (FR13).
     if (
       code.length >= SYNC_TOKENIZE_THRESHOLD &&
       !isCustomCodeLanguage(language)
@@ -1151,7 +1151,7 @@ export function CodeBlock({
   // plaintext, `tsx diff` over a language — so a diff keeps its header,
   // collapse control, and a name that still matches a `diff` fence.
   // A language value labels with its `name` and reflects its first
-  // identifier as `data-language`, so theme selectors keep matching.
+  // identifier as `data-language`, so theme selectors keep matching (FR13).
   const languageName = languageWord(language);
   const languageAttr = languageKey(language);
   const languageLabel = !hasLanguageLabel

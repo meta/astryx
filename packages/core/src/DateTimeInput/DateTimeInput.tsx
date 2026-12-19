@@ -633,7 +633,7 @@ export interface DateTimeInputProps extends Omit<
    * - `'adaptive-native'` (default): popovers on a fine pointer, browser/OS
    *   pickers on a coarse pointer, keeping the released per-segment Astryx
    *   fallbacks (seconds, non-default `timeIncrement`, `timeOptionInterval`)
-   *   where a native control cannot express the value, and the bottom
+   *   where a native control cannot express the value (FR2), and the bottom
    *   sheet in a calendar other than `gregory` or `iso8601`
    *
    * @default 'adaptive-native'
@@ -767,7 +767,7 @@ function PointerDateTimeField({
   const locale = useLocale();
   const textDirection = getLocaleDirection(locale);
   const usesNativePicker = nativeMode !== 'off';
-  // `forced` (`presentation="native"`): no Astryx fallback. `adaptive`
+  // `forced` (`presentation="native"`, FR2): no Astryx fallback. `adaptive`
   // (`adaptive-native` coarse) and `legacy` (deprecated `always`):
   // iOS's native time picker has no seconds wheel, treats step as validation
   // rather than picker cadence, and cannot express our preset-time list, so
@@ -1574,7 +1574,7 @@ function PointerDateTimeField({
       // window uses those same arrows to navigate candidates, so guard the
       // composing keydown (fires before compositionend) to avoid stealing them
       // mid-composition. See utils/ime.ts.
-      // A disabled or busy field steps nothing, so it announces nothing.
+      // A disabled or busy field steps nothing, so it announces nothing (FR2).
       if (isImeKeyEvent(e.nativeEvent) || isEffectivelyDisabled) {
         return;
       }
@@ -1836,7 +1836,7 @@ function PointerDateTimeField({
                 type="button"
                 onClick={handleCalendarToggle}
                 aria-disabled={isEffectivelyDisabled || undefined}
-                // A tab stop while disabled too, so it carries the reason.
+                // A tab stop while disabled too, so it carries the reason (FR5).
                 aria-describedby={
                   (showsDisabledMessage &&
                     disabledMessageTooltip.describedBy) ||
@@ -2216,7 +2216,7 @@ export function DateTimeInput(props: DateTimeInputProps) {
   }
   switch (resolvePickerPresentation(effective, isTouch)) {
     case 'native':
-      // Only `adaptive-native` on a coarse pointer resolves here.
+      // Only `adaptive-native` on a coarse pointer resolves here (FR2).
       return <PointerDateTimeField {...rest} nativeMode="adaptive" />;
     case 'sheet': {
       // The sheet takes no typed text.

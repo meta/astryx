@@ -445,7 +445,7 @@ export function Calendar({ref, ...props}: CalendarProps) {
 
   // Format month header
   // Each month is its own stand-alone label, so each starts with a capital
-  // where the locale capitalizes one.
+  // where the locale capitalizes one (FR1).
   const monthYearLabel = useMemo(
     () =>
       isMonthKnown
@@ -974,7 +974,7 @@ export function MonthGrid({
     // nothing, but it can still take pointer focus) and may also be natively
     // disabled by bounds or a constraint; the keyboard skips it either way
     // and crosses into that month through the grid edge instead, so focus
-    // lands on the real day in the month now shown.
+    // lands on the real day in the month now shown (FR5).
     isCellFocusable: cell =>
       cell.querySelector(
         'button:not([disabled]):not([aria-disabled="true"])',
@@ -1023,7 +1023,7 @@ export function MonthGrid({
 
     if (targetButton != null) {
       // The target becomes this grid's one Tab stop before it takes focus,
-      // the way the hook's own arrow moves do: a programmatic focus
+      // the way the hook's own arrow moves do (FR2): a programmatic focus
       // alone would leave the stop on the day the grid mounted with.
       for (const button of gridRef.current.querySelectorAll<HTMLElement>(
         'button[data-date]',

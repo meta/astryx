@@ -731,7 +731,7 @@ export function AppShell({
   // Main draws its focus ring only for focus a Tab press moved onto it, and
   // keeps it for as long as that focus stays, even once the content fits.
   // Programmatic focus (the skip link, a script's focus() on a route change)
-  // draws none, even after keyboard input, where :focus-visible alone
+  // draws none (FR4), even after keyboard input, where :focus-visible alone
   // would match. See the effect below for how a Tab move is told apart.
   const [isTabFocus, setIsTabFocus] = useState(false);
   // A window or tab switch blurs main without moving focus off it: main stays
@@ -1205,7 +1205,7 @@ export function AppShell({
   // a key from a pointer. A mark counts only once its event's dispatch has
   // finished uncancelled (`eventPhase === 0`): the browser's own focus move
   // follows that dispatch in the same task, while a focus() a page's handler
-  // calls during it is programmatic and draws no ring. The marks expire
+  // calls during it is programmatic and draws no ring (FR4). The marks expire
   // on a zero-delay timer, so a cancelled Tab, a Tab out of the document or a
   // window focus with nothing focused leaves nothing for a later focus().
   useEffect(() => {
@@ -1282,7 +1282,7 @@ export function AppShell({
   }, [isMainScrollRegion]);
 
   // Tab focus on main draws the ring until main loses focus; programmatic
-  // focus never does.
+  // focus never does (FR4).
   const drawsMainFocusRing = isTabFocus;
 
   const mainInner = (

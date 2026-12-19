@@ -530,7 +530,7 @@ export function ClickableCard({
           aria-label={label}
           aria-disabled={isDisabled || undefined}
           onClick={onClickProp}
-          // Focusable while disabled, but inert.
+          // Focusable while disabled (FR1), but inert (FR2).
           {...(isDisabled ? disabledInteractionProps() : null)}
           {...focusOwnerProps}
           {...stylex.props(styles.srOnly)}

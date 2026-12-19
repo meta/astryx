@@ -553,7 +553,7 @@ export function Dialog({
   // A modal dialog open on the server renders closed until hydration, and
   // opens in the render after it, the first one that can call showModal(): a
   // <dialog> painted open with aria-modal before it is modal claims a state it
-  // does not have, over a live page. An inline dialog is not modal and
+  // does not have, over a live page (FR8). An inline dialog is not modal and
   // renders as it is.
   const isHydrating = useIsHydrating();
   const isOpen = isOpenProp && (isInline || !isHydrating);

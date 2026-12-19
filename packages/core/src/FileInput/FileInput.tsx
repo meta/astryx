@@ -581,7 +581,7 @@ export function FileInput({
   // indicator (where isOptional takes precedence) and the pattern Slider uses
   // for its thumbs.
   // A surrounding FormLayout's defaultOptionality="required" makes an unmarked
-  // field required too.
+  // field required too (FormLayout FR5).
   const conveysRequired = useResolvedRequired({isRequired, isOptional});
 
   const ariaDescribedBy =
@@ -597,7 +597,7 @@ export function FileInput({
       .filter(Boolean)
       .join(' ') || undefined;
 
-  // The native input keeps taking the caller's base props (the shared field
+  // The native input keeps taking the caller's base props (the shared FR10
   // contract), but it is `aria-hidden` and never focused, so a caller's
   // `aria-*` props are also set on the trigger, the field's focusable control,
   // where assistive tech reads them. The ones the trigger composes itself are
@@ -1020,10 +1020,10 @@ export function FileInput({
           accept={accept}
           multiple={isMultiple}
           // Detached from its form while disabled, so selected files are not
-          // submitted and `required` does not block submission.
+          // submitted and `required` does not block submission (FR3).
           form={isDisabled ? '' : undefined}
           // A label or description click activates this input directly; cancel
-          // it so a disabled or busy input never opens the picker.
+          // it so a disabled or busy input never opens the picker (FR2).
           onClick={
             isSelectionDisabled ? event => event.preventDefault() : rest.onClick
           }

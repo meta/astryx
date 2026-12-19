@@ -558,7 +558,7 @@ export interface DateInputProps extends Omit<
    *   a coarse pointer
    * - `'adaptive-native'` (default): popover on a fine pointer, browser/OS
    *   picker on a coarse pointer, keeping the released Astryx fallbacks
-   *   where a native control cannot express the value, and the bottom
+   *   where a native control cannot express the value (FR2), and the bottom
    *   sheet in a calendar other than `gregory` or `iso8601`
    *
    * @default 'adaptive-native'
@@ -993,7 +993,7 @@ function PointerDateField({
         type="button"
         onClick={handleToggle}
         aria-disabled={isEffectivelyDisabled || undefined}
-        // A tab stop while disabled too, so it carries the reason.
+        // A tab stop while disabled too, so it carries the reason (FR5).
         aria-describedby={
           (showsDisabledMessage && disabledMessageTooltip.describedBy) ||
           undefined
