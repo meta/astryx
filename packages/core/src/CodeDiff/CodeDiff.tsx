@@ -988,7 +988,9 @@ const styles = stylex.create({
     },
     textDecorationLine: {
       default: 'none',
-      ':hover:where(:not(:disabled,[aria-disabled="true"]))': 'underline',
+      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+        '@media (hover: hover)': 'underline',
+      },
     },
     // An invisible band gives a narrow line number a press area at least
     // 24px wide. The band keeps the row height, so it takes no presses
