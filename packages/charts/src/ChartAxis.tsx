@@ -25,6 +25,7 @@ import * as stylex from '@stylexjs/stylex';
 import {useLocale} from '@astryxdesign/core';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
 import {characterCount, truncateCharacters} from '@astryxdesign/core/utils';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {
   colorVars,
   spacingVars,
@@ -68,7 +69,7 @@ export interface ChartAxisProps {
   showAxisLine?: boolean;
   /** Width of the axis line in CSS pixels. Does not affect tick marks. Default: `1`. */
   axisLineWidth?: number;
-  /** Use the theme’s primary text color for a zero baseline, without changing its width. Default: `false`. */
+  /** Use a stronger theme color for the zero baseline without changing its width. Default: `false`. */
   emphasizeZeroBaseline?: boolean;
   /** Show perpendicular tick marks at each tick label. Default: `false`. */
   showTicks?: boolean;
@@ -82,7 +83,7 @@ const styles = stylex.create({
     stroke: colorVars['--color-border-emphasized'],
   },
   emphasizedZeroBaseline: {
-    stroke: colorVars['--color-text-primary'],
+    stroke: `light-dark(${dataVars['--color-data-gray-4']}, ${dataVars['--color-data-neutral']})`,
   },
   tickMark: {
     stroke: colorVars['--color-text-primary'],

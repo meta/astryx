@@ -207,8 +207,8 @@ function CompareBaselines({variants}: {variants: BaselineComparison[]}) {
 }
 
 /**
- * Compare the regular 1 px zero guide with a stronger 2 px line for charts
- * where zero marks an important split. Both use the active theme's colors.
+ * Compare two 1 px zero lines for charts where zero marks an important split.
+ * The emphasized variant changes the color, not the width.
  */
 export const ZeroBaseline: Story = {
   globals: {astryxTheme: 'neutral'},
@@ -216,10 +216,10 @@ export const ZeroBaseline: Story = {
   render: () => (
     <CompareBaselines
       variants={[
-        {label: 'Proposed grid-color zero line · 1 px', width: 1},
+        {label: 'Regular zero line · 1 px', width: 1},
         {
-          label: 'Proposed emphasized zero line · 2 px',
-          width: 2,
+          label: 'Emphasized zero line · 1 px',
+          width: 1,
           emphasizeZeroBaseline: true,
         },
       ]}
