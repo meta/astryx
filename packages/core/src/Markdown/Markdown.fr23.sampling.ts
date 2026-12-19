@@ -3,7 +3,7 @@
 /**
  * @file Markdown.fr23.sampling.ts
  * @input Baseline/candidate callbacks and the main thread's microsecond CPU clock
- * @output The paired-median helper-overhead ratio
+ * @output The FR23 paired-median ratio
  * @position Test-only sampling for Markdown.fr23.bench.ts
  */
 

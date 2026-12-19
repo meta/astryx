@@ -633,7 +633,7 @@ export function SideNav({
   // SideNav holds its own over its parent.
   const shell = use(SideNavShellContext);
   // A resizable rail's wrapper holds the nav and the handle; outside AppShell
-  // it is the rail the motion moves and lays its copy beside.
+  // it is the rail the motion moves and lays its copy beside (FR6).
   const resizeWrapperRef = useRef<HTMLDivElement>(null);
   const ownRail = useCallback(
     () => resizeWrapperRef.current ?? navRef.current,
@@ -1052,8 +1052,8 @@ export function SideNav({
   // overlay mode so the handle sits inside the panel's overflow: clip bounds. A
   // resizable rail keeps its wrapper while collapsed, so collapsing or
   // expanding never changes the nav's parent: the nav and its items stay
-  // mounted, and their state (an open nested group) and focus persist. Only the
-  // handle comes and goes.
+  // mounted, and their state (an open nested group) and focus persist (FR6).
+  // Only the handle comes and goes.
   const rail = isResizable ? (
     <div ref={resizeWrapperRef} {...stylex.props(styles.resizableContainer)}>
       {navElement}

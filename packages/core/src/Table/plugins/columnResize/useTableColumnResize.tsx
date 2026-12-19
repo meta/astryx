@@ -267,7 +267,8 @@ const handleStyles = stylex.create({
      * The pointer arm passes through the same `--resize-hint-gate` as the row
      * hint: horizontal scrolling drags columns under a still pointer, so a
      * boundary arriving beneath it mid-scroll is no more intentional than the
-     * row-level reveal. Focus-visible is ungated — focus is always deliberate.
+     * row-level reveal (FR10). Focus-visible is ungated — focus is always
+     * deliberate.
      */
     '--indicator-color': {
       default: 'var(--resize-hint, transparent)',
@@ -275,16 +276,16 @@ const handleStyles = stylex.create({
       ':focus-visible': colorVars['--color-accent'],
     },
     /*
-     * Pointer capability gates the REVEAL, not the control. The handle stays
-     * rendered and focusable wherever any input can drive it, so a
-     * coarse-primary device with a keyboard keeps its tab stop, its accessible
-     * name, and arrow-key resize.
+     * Pointer capability gates the REVEAL, not the control (DEC-3). The
+     * handle stays rendered and focusable wherever any input can drive it, so
+     * a coarse-primary device with a keyboard keeps its tab stop, its
+     * accessible name, and arrow-key resize (FR6, FR8, AR6).
      *
      * What coarse pointers lose is pointer interaction: dragging a hairline
-     * boundary by finger is a non-goal, and an invisible 8px strip that
-     * swallows touches on the header is worse than no target at all.
-     * `pointer-events: none` removes it from touch without removing it from the
-     * accessibility tree the way `display: none` did. The hover reveal is
+     * boundary by finger is a non-goal (DEC-4), and an invisible 8px strip
+     * that swallows touches on the header is worse than no target at all.
+     * `pointer-events: none` removes it from touch without removing it from
+     * the accessibility tree the way `display: none` did. The hover reveal is
      * already gated separately on the header row, so at rest there is nothing
      * drawn here to explain.
      */
@@ -321,14 +322,14 @@ const handleStyles = stylex.create({
  * only the cell under the pointer. Pointer-only — there is no hover to lead
  * with on touch, and the handles ignore touch there regardless.
  *
- * `--resize-hint-gate` is the scroll gate: the scroll listener sets it to
- * `transparent` on the scroll wrapper while the region is moving, which wins
- * here because a set custom property beats the fallback arm of `var()`. Hover
- * keeps resolving underneath — the gate just hides its result until the region
- * settles, so nothing has to be recomputed when it clears.
+ * `--resize-hint-gate` is the scroll gate (FR10): the scroll listener sets it
+ * to `transparent` on the scroll wrapper while the region is moving, which
+ * wins here because a set custom property beats the fallback arm of `var()`.
+ * Hover keeps resolving underneath — the gate just hides its result until the
+ * region settles, so nothing has to be recomputed when it clears.
  *
  * Focus is deliberately absent: focusing a boundary emphasizes that one
- * boundary and never raises this row-level hint.
+ * boundary and never raises this row-level hint (FR9, DEC-5).
  */
 const headerRowStyles = stylex.create({
   base: {
@@ -1003,15 +1004,15 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
   }, []);
 
   /*
-   * Scroll gate. A pointer that ends up over a header because the columns moved
-   * under it has not asked for anything, so disclosure holds while the region
-   * scrolls and resumes once it settles.
+   * Scroll gate (FR10). A pointer that ends up over a header because the
+   * columns moved under it has not asked for anything, so disclosure holds
+   * while the region scrolls and resumes once it settles.
    *
    * This runs entirely outside React: the listener writes `--resize-hint-gate`
    * straight onto the scroll wrapper, where it inherits down to the header row
    * and the handles, and clears it on settle. No state, no rerender, no
-   * observer: the one listener the module allows, plus the `scrollend` signal
-   * that tells it when to stop.
+   * observer — PR1's one permitted listener, plus the `scrollend` signal that
+   * tells it when to stop.
    *
    * `scrollend` is the correct settle signal but is not everywhere yet, so a
    * single shared timeout stands in where it is missing. Only one of the two

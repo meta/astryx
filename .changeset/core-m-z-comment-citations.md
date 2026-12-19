@@ -2,5 +2,5 @@
 '@astryxdesign/core': patch
 ---
 
-[chore] Source comments in Core components Markdown to VisuallyHidden, except MultiSelector, Tokenizer, Typeahead and the other folders separate cleanups cover, drop the record, claim, pull request, issue and date citations that a record now holds; citations no record can hold stay in their comments. No behavior, type or API change; published declaration maps shift where comment edits move lines.
+[chore] Source comments in Core components Markdown to VisuallyHidden, except MultiSelector, Tokenizer, Typeahead and the other folders separate cleanups cover, drop record, claim, pull request, issue and date citations once a record holds the link. A citation no record can hold, or whose bare id could name more than one record, stays in its comment, and so does a held citation that shares that comment. No behavior, type or API change; published declaration maps shift where comment edits move lines.
 @cixzhang

@@ -1230,12 +1230,12 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       return (
         <>
           {renderLayer(
-            // React bubbles a press on the surface to the trigger's ancestors,
-            // portaled or not. A registered surface counts as something else in
-            // the shared interactive-ancestor walk, so a clickable container
-            // around the trigger leaves the press alone while document
-            // listeners still see it. The hold's announcement reads this
-            // element's text.
+            // FR11: React bubbles a press on the surface to the trigger's
+            // ancestors, portaled or not. A registered surface counts as
+            // something else in the shared interactive-ancestor walk, so a
+            // clickable container around the trigger leaves the press alone
+            // while document listeners still see it.
+            // The hold's announcement reads this element's text.
             <div
               ref={contentRefs}
               // Once the layer is mounted, its content is the trigger's

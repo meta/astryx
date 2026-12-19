@@ -167,9 +167,9 @@ function createProposal(
     node.plugin !== pluginName ||
     typeof node.name !== 'string' ||
     node.name.trim() === '' ||
-    // Every extension node must have a renderer and a text projection. Checking
-    // it here is what lets Core run this helper on its trusted path: the node
-    // is fully validated before it is inserted.
+    // Every extension node must have a renderer and a text projection
+    // (FR14). Checking it here is what lets Core run this helper on its
+    // trusted path: the node is fully validated before it is inserted.
     !hasRenderer(node.name) ||
     node.display !== 'block' ||
     'source' in node ||
