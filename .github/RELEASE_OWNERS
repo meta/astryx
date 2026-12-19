@@ -1,0 +1,9 @@
+# The release identity for the Astryx repository
+#
+# A stable npm publish (release.yml, channel stable, not a dry run) from a tag
+# whose release.yml carries the release-identity step runs only when both the
+# actor and the triggering actor of the workflow run are listed here. That step
+# reads this file from main, never from the release tag, so a release branch
+# cannot add itself to the list. Changing the list is a reviewed pull request
+# to main. Canaries and dry runs need no listed identity.
+cixzhang
