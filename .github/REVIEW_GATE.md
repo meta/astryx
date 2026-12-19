@@ -152,7 +152,8 @@ internal contributors' PRs. Owners still self-serve their own domain.
 ```
 ① PR opened / updated  ──pull_request_target──►  review-signal.yml : flag
      the review app (REVIEW_APP)? → pending until an eng owner approves the exact head
-       (the trainer pass), then "Cleared by code-owner approval.", stop
+       (the trainer pass), failure on an eng owner's request for changes at it,
+       then "Cleared by code-owner approval.", stop
      other bot, outside React Native lab? → status success, exempt, stop
      resolve author bucket (DESIGNOWNERS → ENGOWNERS → contributor)
      detect high-risk / design from changed paths (lab filtered out)
@@ -166,7 +167,7 @@ internal contributors' PRs. Owners still self-serve their own domain.
        → labels: needs:code-review · needs:design-review (advisory) · community
        → request reviewers: CODEOWNERS (code) · DESIGNOWNERS (design)
        → if code-gated: disable auto-merge
-       → set commit status "review-required": pending 🟡 (blocks) | success 🟢
+       → set commit status "review-required": pending 🟡 (blocks) | failure 🔴 (changes requested at the head) | success 🟢
        → neutralize any stale action_required "review-required" check run
 
 ② approval  ──pull_request_review──►  review-signal runs a tiny "anchor" job
