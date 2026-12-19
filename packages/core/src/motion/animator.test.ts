@@ -897,6 +897,25 @@ describe('a call from rest starts at the commit, as Core Animation does', () => 
       expect(animator.get('x')).toBeCloseTo(curve.value(0.1), 9);
     });
 
+    it('a commit the compositor activates late starts there, from where the screen still shows the element', async () => {
+      const {animator} = setup();
+      const handle = animator.animate({x: 300}, {spring: springs.settle});
+      const [animation] = live('translate');
+      // The frame that commits the call runs on time at 1016, with its start
+      // unread.
+      clock = 1016;
+      await commitFrame(1016, {startUnread: true});
+      // A slow raster holds the commit: the compositor activates it at 1081
+      // and starts the animation there. Until then the screen shows the
+      // element at rest.
+      clock = 1081;
+      await commitFrame(1081);
+      expect(sampleAt(animation, 'translate', 1081)[0]).toBeCloseTo(0, 1);
+      await expect(handle.started).resolves.toBe(1081);
+      clock = 1181;
+      expect(animator.get('x')).toBeCloseTo(curve.value(0.1), 9);
+    });
+
     it('a retarget before the page reads the start starts where the screen shows it', async () => {
       const {animator} = setup();
       animator.animate({x: 300}, {spring: springs.settle});
