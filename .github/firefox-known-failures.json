@@ -4,7 +4,7 @@
     {
       "file": "packages/core/src/hooks/__tests__/useKeyboardHintPlacement.a11y.browser.spec.ts",
       "title": "the keyboard hint aligns with the focused item’s right edge in RTL",
-      "tracking": "firefox-custom-anchored-both-insets"
+      "tracking": "layer-runtime-inv5-gap"
     },
     {
       "file": "packages/core/src/Tooltip/__tests__/TooltipTallContent.a11y.browser.spec.ts",
