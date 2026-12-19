@@ -9,7 +9,8 @@
  *   tap-opened tooltip, picker list), a dismiss shield under the layers that takes the dismissing touch, so it never
  *   reaches the view under it; while a modal surface is open (a picker's option list) the host is the
  *   accessibility modal (iOS `accessibilityViewIsModal`: VoiceOver ignores the app beside it); LayerContext, LayerFrameContext (safe bounds ending at the docked software keyboard) and TooltipHostContext for the subtree, and the gesture-owner
- *   registry (a nested provider passes its parent's through)
+ *   registry (a nested provider passes its parent's through); on Android, the window's assertive announcement region
+ *   when it is a window root (the app's, a presented surface's; internal/context)
  * @position Mounted once by the app inside AstryxProvider (and InsetsProvider); nearest provider wins (core passes a
  *   nested provider through). `toast` places the toast region; core
  *   `inset` (numbers or CSS lengths) is not in the generated contract yet.
@@ -54,6 +55,7 @@ import type {Rect} from '../Tooltip/internal/place';
 import {TooltipSurface} from '../Tooltip/internal/TooltipSurface';
 import {
   aboveKeyboard,
+  AnnounceWindow,
   LayerChromeContext,
   LayerContext,
   LayerFrameContext,
@@ -511,28 +513,30 @@ export function LayerProvider({
                     {...base}
                     style={[styles.root.fill, base.style]}
                     onTouchStart={onTouchStart}>
-                    {children}
-                    <View
-                      ref={hostRef}
-                      style={styles.root.host}
-                      onLayout={onHostLayout}
-                      testID="astryx-layer-host"
-                      accessibilityViewIsModal={modals > 0}>
-                      <LayerFrameContext.Provider value={frame}>
-                        {shields > 0 || shieldTouch || tip !== null ? (
-                          // The dismiss shield: over the app, under every layer. A touch outside the open surfaces lands
-                          // here, is claimed (so no view under it gets it, a scroll included) and still reaches the root's
-                          // onTouchStart, where the surfaces that close on an outside touch close.
-                          shieldHole ? (
-                            // With a trigger left uncovered: four pieces around it (a touch on the trigger reaches it).
-                            <View
-                              testID="astryx-layer-dismiss-shield"
-                              style={styles.root.shield}
-                              pointerEvents="box-none"
-                              accessible={false}
-                              importantForAccessibility="no">
-                              {shieldPieces(toHost(shieldHole.rect, frame)).map(
-                                (piece, index) => (
+                    <AnnounceWindow isWindow={isPresentedLayer}>
+                      {children}
+                      <View
+                        ref={hostRef}
+                        style={styles.root.host}
+                        onLayout={onHostLayout}
+                        testID="astryx-layer-host"
+                        accessibilityViewIsModal={modals > 0}>
+                        <LayerFrameContext.Provider value={frame}>
+                          {shields > 0 || shieldTouch || tip !== null ? (
+                            // The dismiss shield: over the app, under every layer. A touch outside the open surfaces lands
+                            // here, is claimed (so no view under it gets it, a scroll included) and still reaches the root's
+                            // onTouchStart, where the surfaces that close on an outside touch close.
+                            shieldHole ? (
+                              // With a trigger left uncovered: four pieces around it (a touch on the trigger reaches it).
+                              <View
+                                testID="astryx-layer-dismiss-shield"
+                                style={styles.root.shield}
+                                pointerEvents="box-none"
+                                accessible={false}
+                                importantForAccessibility="no">
+                                {shieldPieces(
+                                  toHost(shieldHole.rect, frame),
+                                ).map((piece, index) => (
                                   <View
                                     key={index}
                                     testID={`astryx-layer-dismiss-shield-${index}`}
@@ -541,41 +545,41 @@ export function LayerProvider({
                                     importantForAccessibility="no"
                                     {...shieldHandlers}
                                   />
-                                ),
-                              )}
-                            </View>
-                          ) : (
-                            <View
-                              testID="astryx-layer-dismiss-shield"
-                              style={styles.root.shield}
-                              accessible={false}
-                              importantForAccessibility="no"
-                              {...shieldHandlers}
+                                ))}
+                              </View>
+                            ) : (
+                              <View
+                                testID="astryx-layer-dismiss-shield"
+                                style={styles.root.shield}
+                                accessible={false}
+                                importantForAccessibility="no"
+                                {...shieldHandlers}
+                              />
+                            )
+                          ) : null}
+                          {/* An AppHeader in a layer (a sheet, a dialog) draws in place: it is never the screen's bar. */}
+                          <HeaderScreenContext.Provider value={null}>
+                            <HeaderPlacementContext.Provider value="inline">
+                              {layers.map(entry => (
+                                <React.Fragment key={entry.key}>
+                                  {entry.render()}
+                                </React.Fragment>
+                              ))}
+                            </HeaderPlacementContext.Provider>
+                          </HeaderScreenContext.Provider>
+                          {tip ? (
+                            <TooltipSurface
+                              content={tip.words}
+                              anchor={toHost(tip.anchor, frame)}
+                              bounds={frame.clear ?? frame.safe}
+                              placement="above"
+                              alignment="center"
+                              testID="astryx-tooltip-host-surface"
                             />
-                          )
-                        ) : null}
-                        {/* An AppHeader in a layer (a sheet, a dialog) draws in place: it is never the screen's bar. */}
-                        <HeaderScreenContext.Provider value={null}>
-                          <HeaderPlacementContext.Provider value="inline">
-                            {layers.map(entry => (
-                              <React.Fragment key={entry.key}>
-                                {entry.render()}
-                              </React.Fragment>
-                            ))}
-                          </HeaderPlacementContext.Provider>
-                        </HeaderScreenContext.Provider>
-                        {tip ? (
-                          <TooltipSurface
-                            content={tip.words}
-                            anchor={toHost(tip.anchor, frame)}
-                            bounds={frame.clear ?? frame.safe}
-                            placement="above"
-                            alignment="center"
-                            testID="astryx-tooltip-host-surface"
-                          />
-                        ) : null}
-                      </LayerFrameContext.Provider>
-                    </View>
+                          ) : null}
+                        </LayerFrameContext.Provider>
+                      </View>
+                    </AnnounceWindow>
                   </View>
                 </TooltipHostContext.Provider>
               </LayerContext.Provider>

@@ -15,6 +15,28 @@
   `AstryxInertView` (prop `inert`), blocks keyboard focus for its subtree while `inert`. iOS does not register it, and
   a binary without it renders a plain View with the touch and accessibility props, as before. No app change is
   needed.
+- **Android: an `assertive` announcement interrupts TalkBack.** `announce(message, 'assertive')` from `useAnnounce()`,
+  `useAnnounceOnChange(message, {priority: 'assertive'})` and the components that announce assertively (an error
+  `Toast`, a `FieldStatus` error) now change an assertive live region that each window keeps on Android.
+  TalkBack stops its current speech and reads the words at once, as the web's assertive live region does. React
+  Native's Android announcement drops the queue option, so an assertive message waited behind TalkBack's current
+  speech, such as the readout of a newly focused element. The window on top takes the words: each window has one
+  region (the app's root `LayerProvider`, a modal route or sheet, a `Dialog` or modal `Drawer`, an open `Lightbox` or
+  `AppShell` mobile drawer), and a `LayerProvider` nested in a page has none. Messages of one frame are joined, the same
+  words again are spoken again, and the region is emptied two seconds after the last message. Without a mounted
+  `LayerProvider` (`AstryxAppRoot` mounts one), an assertive message still waits like a polite one. Polite
+  announcements and iOS are unchanged. Android gives an app no signal when TalkBack has finished speaking, so there is
+  no Android counterpart of iOS's `announcementFinished` event. No app change is needed.
+- **Android: a screen a stack brings on top while a keyboard, D-pad or switch access is in use opens at its top.** Out of
+  touch mode the window gave its focus to the first view that turned focusable while a new screen was still mounting,
+  often a row far down a long list, and the list scrolled to it, so the screen opened scrolled (a feed at a large text
+  size opened with its bars hidden). A screen a stack pushes, replaces or shows first now holds those offers until it has
+  its initial focus from its top: when its change settles, it focuses its control nearest its top that is wholly in view
+  (never a text field); while it shows no such control yet (content that loads, moves or fades in later), no control in
+  it takes focus and it stays at its top until one is in view, which then takes the focus. A focus anywhere else in the
+  window stays where it is: an autofocus, a nested stack's own new screen, or a control beside the stack the person
+  moved to. Touch input is unchanged, and so is a pop: the revealed screen gets the focus the platform gives it (its
+  first control, not the one that pushed). No app change is needed.
 - **Android: `TopNav`'s edge fades no longer log a warning.** The fades, and the placeholder art in the components'
   examples, now give each gradient stop its position, at the place CSS gives a stop that states none (evenly spaced
   from 0% to 100%). React Native passes a stop without a position to Android as a null length, which Android rejected
@@ -55,6 +77,7 @@
   were near-black on a dark panel (about 1.0:1 to 1.8:1). The other surfaces drew wholly in the `LayerProvider`'s theme
   and now follow the trigger's theme too. This entry does not change toasts, `Drawer` and `BottomSheet`. No app change
   is needed.
+
 - **A release build is about 140 KB smaller.** The generated themes' component reports (`componentReport`: the upstream
   rules a theme declares that React Native cannot draw, takes from literal colours, restates or approximates) restate
   the same long upstream selectors in many entries; each generated theme module now writes every string its report
@@ -108,18 +131,22 @@
   side of the screen, the same edge as the bar's floating action button and iOS's accessory line, instead of the
   theme's `s3` space (12 dp in most themes). The card is narrower by twice the difference. No app change is needed.
 
-- **iOS: a reused scroll view that an update inserts on screen under an Astryx stack or tabs host measures where it is
-  drawn.** When React Native reuses a scroll view that was removed while its screen was still on screen (under a
+- **iOS: a reused scroll view that an update inserts on a surface with an Astryx stack or tabs host measures where it
+  is drawn.** When React Native reuses a scroll view that was removed while its screen was still on screen (under a
   navigation bar with automatic insets), the scroll position it draws could stay unknown to React Native until the
   person scrolled, so `measure` and `measureInWindow` placed everything in the list off by that distance (for example a
   floating button stepping aside onto the wrong control). When an update ends, the stack and tabs hosts now tell React
-  Native the real position of each scroll view the update inserted into a window on their surface, while one of those
-  hosts is itself in a window. Such a reused scroll view may get one `onScroll` with its true offset (when its
-  `scrollEventThrottle` allows); one whose position React Native already knows gets none. Limits, until React Native
-  fixes this itself: a scroll view that is in no window when it is inserted (a tab that is not selected, a screen under
-  the top one or one still waiting to be pushed) is not checked; nor is one inside a full-screen presentation (a
-  full-screen `Modal` or a `fullScreenModal` route) that holds no stack or tabs host of its own, because the screens
-  behind it leave the window; and a React Native `ScrollView` on a surface with no Astryx stack or tabs host stays
+  Native the real position of each scroll view the update inserted on their surface: one in a window, and one in a
+  stack or tab screen that no window holds yet (the first screen of a stack that mounts inside a full-screen route,
+  which its stack puts on screen at its next layout; a route still waiting to be presented; a tab that is not selected;
+  a screen under the top one). In an app, the host that handles the update looks in every window, also when it is in
+  no window itself (behind a full-screen presentation), so a reused scroll view on screen in a full-screen route or
+  `Modal` with no stack or tabs host of its own is covered too. Such a reused scroll view may get one `onScroll` with
+  its true offset (when its `scrollEventThrottle` allows); one whose position React Native already knows gets none.
+  Limits, until React Native fixes this itself: a scroll view that is in no window and in no stack or tab screen when
+  it is inserted (for example inside a full-screen `Modal` that holds no stack or tabs host and is still waiting to be
+  presented) is not checked; inside an app extension, an update is checked only when a stack or tabs host of its
+  surface is in a window; and a React Native `ScrollView` on a surface with no Astryx stack or tabs host stays
   affected. No app change is needed.
 
 - **iOS: the native search field keeps a visible fill in every theme.** The native header search field takes the

@@ -10,14 +10,20 @@
 // and every `measure`/`measureInWindow` inside the list is off by the difference.
 //
 // The stack and tabs hosts call `AstryxReportStaleInsertedScrollOffsets` when a mount transaction ends: for each
-// ScrollView the transaction inserted into a window on their surface whose drawn offset differs from the offset its
-// inserted state holds, the scroll view reports its offset again through its own `scrollViewDidScroll:`, which writes
-// the offset to its state and sends onScroll with the true offset when the scroll view's `scrollEventThrottle` allows
-// it. A scroll view whose offset matches is left alone, and one that is in no window when its transaction ends is not
-// checked. A host that is itself in no window (behind a full-screen presentation) checks nothing, so a scroll view
-// inside a full-screen presentation that holds no stack or tabs host is not checked either. Remove this file and its
-// two calls once React Native's `updateState:oldState:` reports a native offset that differs from a fresh state's (the
-// upstream fix this works around).
+// ScrollView the transaction inserted whose drawn offset differs from the offset its inserted state holds, the scroll
+// view reports its offset again through its own `scrollViewDidScroll:`, which writes the offset to its state and sends
+// onScroll with the true offset when the scroll view's `scrollEventThrottle` allows it. A scroll view whose offset
+// matches is left alone. Whichever host handles the transaction, in a window or not (inside an app extension, only a
+// host in a window handles it), the scroll view is looked for in every window of the connected scenes, then in the
+// trees no window holds yet that hold a stack or tab screen or the host: a screen its stack puts in the window only at
+// its next layout (the root of a stack that mounts inside a full-screen route being presented), a route still waiting
+// to be presented, a tab that is not selected, a screen under the top one, a host behind a full-screen presentation. A
+// scroll view in no window is compared there, before it reaches one; any move UIKit makes once it is in a window
+// happens while it holds a state, so React Native reports it. A surface with no stack or tabs host is not checked, nor
+// is a scroll view in a tree no window holds that has no stack or tab screen, nor, inside an app extension, an update
+// while no stack or tabs host of its surface is in a window. Remove this file and its calls once React Native's
+// `updateState:oldState:` reports a native offset that differs from a fresh state's (the upstream fix this works
+// around).
 #import <UIKit/UIKit.h>
 
 #ifdef __cplusplus
@@ -34,12 +40,20 @@ BOOL AstryxReportStaleScrollOffset(UIView *view, CGPoint shadowOffset);
 
 /**
  * `AstryxReportStaleScrollOffset` for every ScrollView `transaction` inserted, with the offset its inserted state
- * holds. The scroll view is the one with the inserted tag and the inserted props object, in `host`'s window or another
- * window of its scene, so another runtime's scroll view with the same tag is never reported. Every host on a surface
+ * holds. The scroll view is the one with the inserted tag and the inserted props object, in `host`'s window, another
+ * window of its scene or a window of another connected scene, else in a tree no window holds that holds a tracked
+ * screen or `host`, so another runtime's scroll view with the same tag is never reported. Every host on a surface
  * observes the same transaction, so one transaction (address, surface and number) is handled once, by the first host
- * that asks. Returns how many scroll views reported again.
+ * that asks, in a window or not (inside an app extension, which has no shared application to list the scenes, by the
+ * first host in a window). Returns how many scroll views reported again.
  */
 NSInteger AstryxReportStaleInsertedScrollOffsets(const facebook::react::MountingTransaction &transaction, UIView *host);
+
+/**
+ * Tracks a stack or tab screen's view (weakly), so a scroll view in it is found while no window holds it. Main thread
+ * only.
+ */
+void AstryxScrollOffsetSyncTrackScreen(UIView *screen);
 
 NS_ASSUME_NONNULL_END
 #endif
