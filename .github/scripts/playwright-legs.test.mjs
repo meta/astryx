@@ -1929,6 +1929,10 @@ describe('the WebKit selection reads the import graph in ci.yml', () => {
         'git -C .test-scope sparse-checkout add "${SOURCES[@]}"',
       );
       expect(run).toContain('--root .test-scope');
+      // A failed source fetch says so instead of narrowing the run silently.
+      expect(run).toMatch(
+        /if git -C \.test-scope sparse-checkout add "\$\{SOURCES\[@\]\}"; then[\s\S]*else\s+echo "::warning title=Motion specs not planned::/,
+      );
     });
   }
 });

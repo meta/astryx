@@ -5151,7 +5151,11 @@ jobs:
             ROOT=()
             if [ -n "${CHANGED_FILES:-}" ] && grep -q '^packages/core/src/motion/' "$CHANGED_FILES" 2>/dev/null; then
               mapfile -t SOURCES < <(grep -oE '^packages/[^/]+/src/' "$RUNNER_TEMP/interaction-legs/listed.txt" | sort -u)
-              git -C .test-scope sparse-checkout add "${SOURCES[@]}" && ROOT=(--root .test-scope)
+              if git -C .test-scope sparse-checkout add "${SOURCES[@]}"; then
+                ROOT=(--root .test-scope)
+              else
+                echo "::warning title=Motion specs not planned::The package sources could not be fetched, so a motion change runs only this lane's own paths here."
+              fi
             fi
             node "$RUNNER_TEMP/interaction-legs/.github/scripts/playwright-legs.mjs" select \
               --listed "$RUNNER_TEMP/interaction-legs/listed.txt" \
@@ -5774,7 +5778,11 @@ jobs:
             ROOT=()
             if [ -n "${CHANGED_FILES:-}" ] && grep -q '^packages/core/src/motion/' "$CHANGED_FILES" 2>/dev/null; then
               mapfile -t SOURCES < <(grep -oE '^packages/[^/]+/src/' "$RUNNER_TEMP/interaction-legs/listed.txt" | sort -u)
-              git -C .test-scope sparse-checkout add "${SOURCES[@]}" && ROOT=(--root .test-scope)
+              if git -C .test-scope sparse-checkout add "${SOURCES[@]}"; then
+                ROOT=(--root .test-scope)
+              else
+                echo "::warning title=Motion specs not planned::The package sources could not be fetched, so a motion change runs only this lane's own paths here."
+              fi
             fi
             node "$RUNNER_TEMP/interaction-legs/.github/scripts/playwright-legs.mjs" select \
               --listed "$RUNNER_TEMP/interaction-legs/listed.txt" \
