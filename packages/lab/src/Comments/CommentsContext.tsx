@@ -709,7 +709,7 @@ export function useCommentsController({
             if (!open && !pendingActionIds.has(deleteTarget.id)) {
               const commentId = deleteTarget.id;
               // The dialog unmounts rather than closing, so commit that state
-              // and restore focus from this originating handler.
+              // and restore focus from this originating handler (runtime INV2).
               commitAndFocus(
                 () => {
                   setDeleteTarget(null);

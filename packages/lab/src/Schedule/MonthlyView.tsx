@@ -398,7 +398,7 @@ function ScheduleMonthlyView({
                       })}
                       {/* With renderPopover the chips are the cell's
                           accessible events, so the hidden list would repeat
-                          them. */}
+                          them (component:Schedule FR19). */}
                       {!hasPopover && dayEvents.length > 0 && (
                         <ul {...stylex.props(styles.visuallyHidden)}>
                           {dayEvents.map(event => (

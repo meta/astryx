@@ -495,7 +495,7 @@ export function CommentProgressStatus({progress}: {progress: CommentProgress}) {
   const labelRef = useRef<HTMLElement>(null);
   // The label carries no live role: it mounts already holding its text. It is
   // announced politely through the shared channel, unless the chat log around
-  // it delivers it.
+  // it delivers it (spec:AST-086 FR2, FR4).
   useStatusAnnouncement(progress.label, 'polite', {ref: labelRef});
   return (
     <HStack
