@@ -14,14 +14,14 @@
  * @position Used by importMarkdownKeepingSource (markdownSource.ts), so every
  *   block — paragraphs, headings, lists, quotes, table cells, link text and
  *   destinations — decodes references with the one decoder core Markdown
- *   renders with, in one pass over the source and
+ *   renders with (spec:AST-061 FR7, DEC-5), in one pass over the source and
  *   one over the imported text. The stand-ins mean nothing to Lexical's
  *   Markdown import, so a decoded `*` never starts emphasis, and no `&#digits;`
  *   reaches Lexical's own decoding, which ignores escapes and throws on a
  *   number past Unicode. Code keeps references as written.
  *   Backslash escapes go through the same way, so an escaped character is
  *   literal text wherever it is — `\[x](y)` is text, not a link, as in core
- *   Markdown — and code keeps its
+ *   Markdown (spec:AST-061 FR7, spec:AST-062 FR3) — and code keeps its
  *   backslashes. Parentheses inside a link destination go through the same
  *   way, so Lexical, which reads none in a destination, reads balanced ones
  *   as core does.
@@ -223,7 +223,6 @@ const ESCAPABLE = new Set('!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~');
  * outside code stays as written. One pass over the source.
  */
 export function protectBackslashEscapes(markdown: string): ProtectedMarkdown {
-  // Defined by spec:AST-061 FR7 and DEC-5, and spec:AST-062 FR3.
   const standIns = new Map<string, StandIn>();
   if (!markdown.includes('\\')) {
     return {markdown, standIns};
@@ -415,8 +414,8 @@ export function coreRefusesUrl(url: string): boolean {
 
 /**
  * Returns `markdown` with each inline link whose destination core Markdown
- * refuses — `javascript:` and the like — kept from becoming a link.
- * Where core shows the link as its source text, exactly
+ * refuses — `javascript:` and the like — kept from becoming a link
+ * (spec:AST-061 FR7). Where core shows the link as its source text, exactly
  * as written, the whole source becomes one stand-in that comes back as that
  * text. Where core reads no link there at all (its link text holds brackets
  * of its own), only the `(` that opens the destination becomes a stand-in,

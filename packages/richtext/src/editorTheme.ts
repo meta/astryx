@@ -5,7 +5,7 @@
  * @input Uses StyleX + Astryx design tokens
  * @output Exports sharedEditorTheme(), which builds a Lexical EditorThemeClasses
  *   object mapping Lexical's theme slots to StyleX-generated class names, with
- *   document blocks styled like core Markdown.
+ *   document blocks styled like core Markdown (spec:AST-061 FR2–FR4).
  * @position Shared by RichTextEditor.tsx and RichTextView.tsx so editor and
  *   read-only view render identically.
  *
@@ -27,10 +27,10 @@ import {
 import {CODE_SYNTAX_CLASS} from './internal/CodeSyntaxPlugin';
 import type {EditorThemeClasses} from 'lexical';
 
-// Document blocks follow core Markdown's typography, block spacing, and measure
+// Document blocks follow core Markdown's typography, spacing, and measure
 // (spec:AST-061 FR2–FR4): type-scale tokens for text, one block spacing table
-// with no margin before the first block or after the last, and prose capped at
-// Markdown's default content width while code and tables span the editor.
+// with no margin before the first block or after the last, and prose capped
+// at Markdown's default content width while code and tables span the editor.
 const PROSE_MEASURE = '680px';
 
 // Block margins wrap their spacing tokens in calc(). The value is unique to
@@ -268,7 +268,7 @@ const editorTheme = stylex.create({
     paddingInline: spacingVars['--spacing-0'],
     listStylePosition: 'outside',
   },
-  // Markers by depth: a list nested inside n lists, of
+  // Markers by depth (spec:AST-061 DEC-6): a list nested inside n lists, of
   // either kind, draws disc, circle, or square, or writes decimal,
   // lower-alpha, or lower-roman numbers, for n modulo 3 = 0, 1, 2. Lexical
   // gives every list its tag's class above and the depth class at
@@ -421,8 +421,9 @@ const editorTheme = stylex.create({
   // The focus ring is drawn for exactly this job — it clears the field by
   // 5.24:1 at worst across every shipped theme and mode — and sits beside
   // the text rather than behind it, so no cell's contrast moves at all.
-  // The inset offset keeps each ring inside its own cell instead of bleeding
-  // over the neighbour it is not marking.
+  // `outline` takes no space, so the document's geometry is untouched
+  // (spec:AST-061 FR9), and the inset offset keeps each ring inside its own
+  // cell instead of bleeding over the neighbour it is not marking.
   //
   // `RichTextView` and a read-only editor ring a dragged cell selection too:
   // Lexical's table pointer handler does not ask whether the surface is
@@ -431,8 +432,6 @@ const editorTheme = stylex.create({
   // and neither moves a block, so they still render the same document the
   // same way.
   tableCellSelected: {
-    // An outline takes no space, so the document keeps its geometry
-    // (spec:AST-061 FR9).
     outlineWidth: focusVars['--focus-outline-width'],
     outlineStyle: focusVars['--focus-outline-style'],
     outlineColor: focusVars['--focus-outline-color'],

@@ -9,14 +9,14 @@
  *   export, the configuration check, the source shielding and restoring that
  *   puts core-recognized plugin nodes into the editor, and the transformers
  *   that export them.
- * @position RichText's Markdown import and export of plugin nodes.
- *   Server-safe: imports no React, DOM, or client module.
+ * @position Implements spec:AST-064 FR1–FR6 and FR10 for RichText's Markdown
+ *   import and export. Server-safe: imports no React, DOM, or client module.
  *
  * A plugin is the entry core's createMarkdownPlugin returns; RichText adopts it
- * as it is, refusing a plugin that declares a transform.
+ * as it is (FR1), refusing a plugin that declares a transform (FR4, DEC-3).
  * Before Lexical imports a chunk of Markdown, core's parser finds the adopted
  * plugins' nodes in it, and each node's exact source becomes a private-use
- * stand-in that Lexical's transformers read as plain text. Core
+ * stand-in that Lexical's transformers read as plain text (FR5, DEC-4). Core
  * reports where a top-level block node sits but not an inline one, so each
  * node is placed at the occurrence of its source that core itself recognizes:
  * replacing that occurrence, and only that one, removes exactly that node from
@@ -62,7 +62,7 @@ export interface RichTextMarkdownExtension {
   readonly plugin: MarkdownPluginEntry;
 }
 
-/** Why RichText refused a plugin or a configuration (spec:AST-064 DEC-3). */
+/** Why RichText refused a plugin or a configuration (spec:AST-064 FR4, FR6). */
 export class RichTextExtensionError extends Error {
   /** The plugin RichText refused, or that a configuration claims twice. */
   readonly plugin: string;
@@ -85,7 +85,7 @@ export class RichTextExtensionError extends Error {
 }
 
 /**
- * Adopts a Markdown plugin for RichText (spec:AST-064 FR1–FR6). RichText
+ * Adopts a Markdown plugin for RichText (spec:AST-064 FR1, FR4). RichText
  * recognizes the plugin's syntax with core's parser and keeps each node's
  * source; it never runs the plugin's immutable transform, so a plugin that
  * declares one is refused with a `RichTextExtensionError` here, before any
@@ -117,10 +117,10 @@ function refuseTransform(plugin: MarkdownPluginEntry): void {
 
 /**
  * The plugins behind `extensions`, after checking that the configuration is
- * one RichText can honor: no plugin adopted twice, and no transformer that
- * imports or exports plugin nodes. A plugin that declares a transform is
- * refused here too, so an extension written by hand gets the check
- * `createRichTextExtension` makes.
+ * one RichText can honor (spec:AST-064 FR6): no plugin adopted twice, and no
+ * transformer that imports or exports plugin nodes. A plugin that declares a
+ * transform is refused here too, so an extension written by hand gets the
+ * check `createRichTextExtension` makes.
  */
 export function pluginsOf(
   extensions: ReadonlyArray<RichTextMarkdownExtension>,
@@ -239,10 +239,11 @@ function recognizedNodes(
 }
 
 /**
- * Replaces the source of every plugin node core recognizes in `markdown` with a
- * stand-in, so Lexical's transformers never read plugin source as base Markdown
- * (spec:AST-064 DEC-4). A node whose source core does not recognize at any
- * one occurrence — a span split across a container's line markers — stays text.
+ * Replaces the source of every plugin node core recognizes in `markdown` with
+ * a stand-in, so Lexical's transformers never read plugin source as base
+ * Markdown (spec:AST-064 FR5). A node whose source core does not recognize at
+ * any one occurrence — a span split across a container's line markers — stays
+ * text.
  */
 export function shieldExtensionSources(
   markdown: string,

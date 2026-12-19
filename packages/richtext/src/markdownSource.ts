@@ -8,8 +8,8 @@
  * @output Exports importMarkdownKeepingSource and $exportMarkdownKeepingSource,
  *   the source-preserving Markdown import and export behind
  *   markdownToEditorStateJSON, editorStateJSONToMarkdown, and getMarkdown().
- * @position Internal to @astryxdesign/richtext. An untouched top-level block
- *   exports exactly as authored, and an edit
+ * @position Internal to @astryxdesign/richtext. Implements spec:AST-062: an
+ *   untouched top-level block exports exactly as authored, and an edit
  *   regenerates only the blocks it changed.
  *
  * Import splits the source into chunks (runs of non-blank lines; a fenced code
@@ -509,7 +509,7 @@ export function $joinSoftLineBreaks(element: ElementNode): void {
  * last item. Lexical starts a new top-level list for an item of a different
  * type (a bullet under `1. item`) and nests it there, while CommonMark nests
  * it inside the item above; without this, writing it back would lose the
- * nesting.
+ * nesting (spec:AST-061 FR5, spec:AST-062 FR3).
  */
 export function $nestFollowingLists(root: ElementNode): void {
   for (const node of root.getChildren()) {
@@ -921,7 +921,7 @@ interface ExportPiece {
 const ENDS_WITH_BLANK_LINE = /\n[ \t]*\r?\n[ \t\r]*$/;
 
 /**
- * Exports the root: unchanged groups as authored, changed and
+ * Exports the root per spec:AST-062: unchanged groups as authored, changed and
  * new blocks in canonical form, all in the document's envelope. Reads the tree
  * without changing it, so it runs in a read of the live editor state.
  */
