@@ -82,10 +82,10 @@ beforeAll(() => {
     retries: 0,
     outputDir: path.join(dir, 'output'),
     reporter: [['json', {outputFile: report}]],
-    // On a pull request in GitHub Actions, Playwright reads Git by default
-    // and fetches the base commit from the remote. The fetch can stall, and
-    // its child process then holds this run open. The readings need no Git
-    // details, so the run reads none.
+    // On a pull request in GitHub Actions, Playwright collects Git metadata
+    // by default and fetches the base commit from the remote. The fetch can
+    // stall, and its child process then holds this run open. The readings
+    // need no Git metadata, so the run collects none.
     captureGitInfo: {commit: false, diff: false},
   };
   fs.writeFileSync(config, `export default ${JSON.stringify(settings)};\n`);
