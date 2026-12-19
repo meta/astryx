@@ -196,7 +196,7 @@ function createProposal(
       display: 'block' as const,
       data,
       // The fence's Core-authored source lines, recorded only while the
-      // source-lines plugin is installed.
+      // source-lines plugin is installed (module:Markdown/sourceLines FR5).
       ...(sourceLines == null ? null : {position: sourceLines}),
     }),
   });

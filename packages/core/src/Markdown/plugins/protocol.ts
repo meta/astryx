@@ -173,9 +173,10 @@ export interface MarkdownTransform<Node extends MarkdownExtensionNode = never> {
 
 const markdownTransformClaim = Symbol('MarkdownTransformClaim');
 /**
- * Definition key of the first-party source-lines plugin. It is a parse option,
- * not syntax: the plugin enters parse identity so the parser records block
- * lines during the parse it already runs, and no other entry can carry it.
+ * Definition key of the first-party source-lines plugin
+ * (`module:Markdown/sourceLines`). It is a parse option, not syntax: the
+ * plugin enters parse identity so the parser records block lines during the
+ * parse it already runs, and no other entry can carry it.
  */
 const markdownSourceLinesDefinition = Symbol('MarkdownSourceLines');
 const markdownTransformTrusted = Symbol('MarkdownTransformTrusted');
@@ -528,7 +529,7 @@ export interface PreparedMarkdownPlugins {
   readonly hasUntrustedTransform: boolean;
   readonly syntaxIdentity: string;
   readonly renderers: ReadonlyMap<string, PreparedRenderer>;
-  /** Whether the source-lines plugin is installed. */
+  /** Whether the source-lines plugin is installed (`module:Markdown/sourceLines`). */
   readonly sourceLines: boolean;
 }
 
@@ -723,9 +724,9 @@ export function freezeMarkdownPluginData<T extends MarkdownPluginData>(
 }
 
 /**
- * The identity of a source-backed node's position: its offsets, or, for a block
- * nested in a list item or quote, which carries lines and no offsets while
- * source lines are on, its lines.
+ * The identity of a source-backed node's position: its offsets, or, for a
+ * block nested in a list item or quote, which carries lines and no offsets
+ * while source lines are on (`module:Markdown/sourceLines`), its lines.
  */
 function positionKey(position: MarkdownAstPosition | undefined): string | null {
   const start = position?.start.offset;

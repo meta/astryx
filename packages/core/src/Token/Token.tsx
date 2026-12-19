@@ -437,8 +437,9 @@ export function Token({
   };
 
   // A disabled link keeps a focusable link with aria-disabled and no
-  // destination, as a disabled Link does. useInteractiveRole reports no link
-  // role once disabled, so the structure is chosen here.
+  // destination, as a disabled Link does (spec:AST-085 FR1, FR5;
+  // component:Link FR5). useInteractiveRole reports no link role once
+  // disabled, so the structure is chosen here.
   const isDisabledLink = isDisabled && href != null && effectiveOnClick == null;
 
   if (isDisabledLink && onRemove == null) {

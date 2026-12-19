@@ -29,7 +29,14 @@ families:
     family:action-groups/FR3,
     family:action-groups/FR5,
   ]
-design_specs: [design:bidirectionality/DR4, design:reduced-motion/DR1]
+design_specs:
+  [
+    design:bidirectionality/DR4,
+    design:reduced-motion/DR1,
+    design:reduced-motion/DR2,
+    design:reduced-motion/DR4,
+    design:reduced-motion/DR3,
+  ]
 architecture:
   [architecture:component-theming-surface, architecture:public-component-api]
 contributing: []

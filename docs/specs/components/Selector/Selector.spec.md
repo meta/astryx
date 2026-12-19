@@ -45,6 +45,10 @@ system_specs:
     spec:AST-075/DEC-2,
     spec:AST-075/OQ2,
     spec:AST-086/FR8,
+    spec:AST-056/AR1,
+    spec:AST-085/FR2,
+    spec:AST-085/FR1,
+    spec:AST-085/FR3,
   ]
 ---
 

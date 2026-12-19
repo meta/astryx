@@ -1083,7 +1083,7 @@ export function Popover({
   }, [isOpen, isControlled, popover, controlledSurface]);
 
   // Popover's one sizing fact: an explicit width wins over trigger matching.
-  // Fit against the viewport is the layer runtime's.
+  // Fit against the viewport is the layer runtime's (spec:AST-059).
   const popoverSizeXstyle = !width
     ? styles.matchTrigger
     : styles.customWidth(

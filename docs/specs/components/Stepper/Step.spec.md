@@ -26,7 +26,8 @@ architecture:
     architecture:theme-tokens/INV11,
   ]
 contributing: []
-system_specs: [spec:AST-085, spec:AST-085/FR5]
+system_specs:
+  [spec:AST-085, spec:AST-085/FR5, spec:AST-085/FR1, spec:AST-085/FR4]
 ---
 
 # Step component contract

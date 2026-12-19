@@ -1485,7 +1485,7 @@ export function PowerSearch({
   // announcement acquires no resource, so there is no cleanup.
   const announce = useAnnounce();
   // PowerSearch words its Clear all as its record does; the field announces
-  // these words instead of Tokenizer's.
+  // these words instead of Tokenizer's (component:Tokenizer AR7).
   const hasReadOnlyFilter = filters.some(filter => filter.isReadOnly);
   const clearAllMessage = useMemo(
     () =>
@@ -1790,7 +1790,8 @@ export function PowerSearch({
   return (
     <>
       <div key="popover" ref={rootRef} {...themeProps('power-search')}>
-        {/* The field's Clear all announces PowerSearch's own words. */}
+        {/* The field's Clear all announces PowerSearch's own words
+            (component:PowerSearch; component:Tokenizer AR7). */}
         <TokenizerClearAllMessageContext value={clearAllMessage}>
           <TokenizerItemRemovableContext value={isItemRemovable}>
             <Tokenizer

@@ -952,9 +952,10 @@ export function NumberInput({
   // Tab into the field selects its text so typing replaces it. With
   // `formatValue` the text at rest differs from the editable text, and putting
   // the editable text in the input after focus collapses that selection to the
-  // end, so typing would append. When focus arrives with the text selected, the
-  // focus handler commits the swap and selects the swapped-in text itself: the
-  // work one event causes stays in its handler.
+  // end, so typing would append. When focus arrives with the text selected,
+  // the focus handler commits the swap and selects the swapped-in text itself:
+  // the work one event causes stays in its handler
+  // (architecture:react-component-runtime/INV2).
   const handleFocus = useCallback(
     (e: FocusEvent<HTMLInputElement>) => {
       const input = e.currentTarget;

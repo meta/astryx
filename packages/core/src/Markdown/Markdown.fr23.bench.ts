@@ -36,7 +36,7 @@ import {createMarkdownTextTransform} from './plugins/textTransform';
 
 let benchmarkSink = 0;
 
-/** The fixture the Markdown performance evidence protocol describes. */
+/** The fixture `spec:AST-036`'s performance evidence protocol describes. */
 function benchmarkDocument(sections: number): string {
   return Array.from({length: sections}, (_, index) =>
     [

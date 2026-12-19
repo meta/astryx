@@ -1414,8 +1414,8 @@ function renderBlock(
   const spacing = getElementSpacing(node, density);
   const isFirst = index === 0;
   const isLast = index === blockCount - 1;
-  // Source lines exist only while the source-lines plugin is installed;
-  // otherwise no block reads them.
+  // Source lines exist only while the source-lines plugin is installed
+  // (module:Markdown/sourceLines); otherwise no block reads them.
   const recordsSourceLines = preparedPlugins?.sourceLines === true;
   const sourceLines = recordsSourceLines ? blockSourceLines(node) : undefined;
   const lineStamps = sourceLineAttributes(sourceLines);

@@ -127,7 +127,7 @@ export function TokenLink({
       {icon}
       {isDisabled ? (
         // A disabled link stays a focusable link with no destination, as a
-        // disabled Link does.
+        // disabled Link does (spec:AST-085 FR1, FR5; component:Link FR5).
         <a
           ref={linkRef as Ref<HTMLAnchorElement>}
           role="link"

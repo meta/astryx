@@ -582,8 +582,8 @@ type ResolvedOptions = {
   /** Whether this parse runs inside a lazy-continuation probe. */
   readonly probing?: boolean;
   /**
-   * Whether blocks record their source lines. Set only by the source-lines
-   * plugin; otherwise no line work runs.
+   * Whether blocks record their source lines (`module:Markdown/sourceLines`).
+   * Set only by the source-lines plugin; otherwise no line work runs.
    */
   readonly sourceLines?: boolean;
   /**

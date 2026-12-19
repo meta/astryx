@@ -30,7 +30,14 @@ architecture:
   ]
 contributing: []
 system_specs:
-  [spec:AST-082, spec:AST-085, spec:AST-086, spec:AST-102, spec:AST-086/FR8]
+  [
+    spec:AST-082,
+    spec:AST-085,
+    spec:AST-086,
+    spec:AST-102,
+    spec:AST-086/FR8,
+    spec:AST-085/FR2,
+  ]
 ---
 
 # TextInput component contract
