@@ -1197,15 +1197,19 @@ export function citeIndex(file, text) {
 
 /**
  * What a review at lines `first`–`last` (1-based) is keyed to, or null when the lines are not in the file: the text of
- * those lines, and the whole top-level declaration (statement) they sit in, or every statement they touch, or the whole
- * file when they touch none.
+ * those lines, their line offset from the start of the whole top-level declaration (statement) they sit in, and that
+ * declaration's text; or every statement they touch; or the whole file when they touch none. The offset tells apart two
+ * identical lines of one declaration.
  */
 export function citedCode(index, first, last) {
   const {text, lines, statements} = index;
   if (first < 1 || last < first || last > lines.length) return null;
   const touched = statements.filter(statement => statement.first <= last && statement.last >= first);
   const scope = touched.length ? text.slice(touched[0].start, touched[touched.length - 1].end) : text;
-  return `${lines.slice(first - 1, last).join('\n')}\u0000in:${scope}`;
+  // Counted without flavour-only blocks, as `reviewedSource` reads code, so both flavours of one source agree.
+  const before = text.slice(touched.length ? touched[0].start : 0, lines.slice(0, first - 1).join('\n').length + (first > 1 ? 1 : 0));
+  const offset = flavour.lines(before).split('\n').length - 1;
+  return `${lines.slice(first - 1, last).join('\n')}\u0000at:${offset}\u0000in:${scope}`;
 }
 
 /** The digest of a sentence and what lines `first`–`last` cite (`citedCode`), or null when the lines are not in the file. */
@@ -1245,9 +1249,9 @@ export function reviewStatus(sentence, entry, read = readPackageFile, cache = ne
 }
 
 /**
- * For a stale review, the one other place in its file whose lines give its recorded digest (its code moved), or null
- * when none does or more than one does. The update command proposes it for a person to read; the docs test never
- * accepts it.
+ * For a stale review, the one other place in its file whose lines give its recorded digest (its code moved: the same
+ * text at the same offset in the same declaration), or null when none does or more than one does. The update command
+ * proposes it for a person to read; the docs test never accepts it.
  */
 export function proposedWhere(sentence, entry, read = readPackageFile, cache = new Map()) {
   const at = parseWhere(entry.where);

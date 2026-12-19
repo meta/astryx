@@ -4,11 +4,13 @@
 //
 //   node scripts/component-docs.mjs --update-reviewed-digests
 //
-// Each review digests its sentence, the text of its `where` lines and the whole top-level declaration they sit in (or the
-// whole file outside any): component-docs-contract.mjs `citedDigest`. A review never stays current when the code it
-// cites changes; it also goes stale when anything else in that declaration changes. For each review the command:
+// Each review digests its sentence, the text of its `where` lines, their line offset in the whole top-level declaration
+// they sit in and that declaration (or the whole file outside any): component-docs-contract.mjs `citedDigest`. A review
+// never stays current when the code it cites changes; it also goes stale when anything else in that declaration changes
+// or when lines are added or removed above the cited lines. For each review the command:
 //   - leaves a current review as it is;
-//   - moves `where` when exactly one other place in the file gives the review's digest, and lists it;
+//   - moves `where` when exactly one other place in the file gives the review's digest (the same lines at the same
+//     offset in the same declaration), and lists it;
 //   - otherwise writes a new digest at `where`, and lists it.
 // Read each listed sentence against the code at its `where` before you commit, and fix the sentence, the verdict or
 // `where` when they no longer hold. It exits 1, and writes nothing, when a review cites a file or lines that are not

@@ -649,9 +649,21 @@ test('a web-text review digests the lines it cites and their declaration: an edi
   assert.equal(state(stamp(header, 1, 2), header.replace('return 1;', 'return 2;')), 'stale');
   const oneLine = 'function g() { return 1;\n  more();\n}\n';
   assert.equal(state(stamp(oneLine, 1), oneLine.replace('return 1;', 'return 2;')), 'stale');
-  // A copy elsewhere does not touch the review; an edit in another declaration does not either.
+  // Two identical lines in one declaration: after a line is added above, the update command proposes the cited one,
+  // never its twin; with no single match it proposes nothing.
+  const twinLines = 'const T = () => {\n  a();\n  a();\n};\n';
+  const atSecond = stamp(twinLines, 3);
+  const shiftedTwins = `const pad = 0;\n${twinLines}`;
+  assert.equal(state(atSecond, shiftedTwins), 'stale');
+  assert.equal(proposedWhere('s', atSecond, readProbe(shiftedTwins)), 'src/probe.ts:4');
+  assert.equal(proposedWhere('s', stamp(twinLines, 2), readProbe(shiftedTwins)), 'src/probe.ts:3');
+  assert.equal(proposedWhere('s', atSecond, readProbe(twinLines.replace('a();\n};', 'b();\n};'))), null);
+  // A copy elsewhere does not touch the review; an edit in another declaration does not either, while it adds or
+  // removes no lines above the cited ones (those move the review: stale, with a proposed new line).
   const two = 'const a = {\n  size: 1,\n};\nconst b = {\n  size: 1,\n};\n';
   assert.equal(state(stamp(two, 2), two.replace(/size: 1,(?![\s\S]*size: 1,)/, 'size: 2,')), 'current');
+  assert.equal(state(stamp(two, 5), two.replace('size: 1,', 'size: 1,\n  more: 2,')), 'stale');
+  assert.equal(proposedWhere('s', stamp(two, 5), readProbe(two.replace('size: 1,', 'size: 1,\n  more: 2,'))), 'src/probe.ts:6');
   assert.equal(state(stamp(two, 2), `${two}const c = {\n  size: 1,\n};\n`), 'current');
   // A cited file that is gone is stale, and a review with no code digests its sentence alone.
   assert.equal(reviewStatus(sentence, review, () => null).state, 'stale');
@@ -662,11 +674,11 @@ test('what a review cites: its lines and the whole top-level declaration they si
   const cite = (source, first, last = first) => citedCode(citeIndex('probe.tsx', source), first, last);
   const source = '// header\nimport x from "x";\n\n/** Doc. */\nexport function F(p) {\n  return p;\n}\nconst z = 1;\n// trailing\n';
   // The declaration includes its leading comment; the file header belongs to the first statement.
-  assert.equal(cite(source, 6), '  return p;\u0000in:/** Doc. */\nexport function F(p) {\n  return p;\n}');
-  assert.equal(cite(source, 1), '// header\u0000in:// header\nimport x from "x";');
+  assert.equal(cite(source, 6), '  return p;\u0000at:2\u0000in:/** Doc. */\nexport function F(p) {\n  return p;\n}');
+  assert.equal(cite(source, 1), '// header\u0000at:0\u0000in:// header\nimport x from "x";');
   // Lines across two statements cite both; lines outside every statement cite the whole file.
-  assert.equal(cite(source, 7, 8), '}\nconst z = 1;\u0000in:/** Doc. */\nexport function F(p) {\n  return p;\n}\nconst z = 1;');
-  assert.equal(cite(source, 9), `// trailing\u0000in:${source}`);
+  assert.equal(cite(source, 7, 8), '}\nconst z = 1;\u0000at:3\u0000in:/** Doc. */\nexport function F(p) {\n  return p;\n}\nconst z = 1;');
+  assert.equal(cite(source, 9), `// trailing\u0000at:8\u0000in:${source}`);
   // Lines past the end cite nothing.
   assert.equal(cite(source, 20), null);
 });
