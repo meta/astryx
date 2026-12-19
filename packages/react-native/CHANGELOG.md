@@ -2,11 +2,12 @@
 
 ## Unreleased
 
-- **Android: the library's gradients no longer log a warning on every draw.** `TopNav`'s edge fades, and the
-  placeholder art in the components' examples, now give each gradient stop its position, at the place CSS gives a stop
-  that states none (evenly spaced from 0% to 100%). React Native passes a stop without a position to
-  Android as a null length, which Android rejected with an "Unsupported type for radius property: Null" warning for
-  each stop on every draw of the view. The gradients draw as before. No app change is needed.
+- **Android: `TopNav`'s edge fades no longer log a warning on every draw.** The fades, and the placeholder art in the
+  components' examples, now give each gradient stop its position, at the place CSS gives a stop that states none
+  (evenly spaced from 0% to 100%). React Native passes a stop without a position to Android as a null length, which
+  Android rejected with an "Unsupported type for radius property: Null" warning for each stop on every draw of the
+  view. The gradients draw as before. The gradient helpers that the `create` templates copy into a new app are not
+  part of this change. No app change is needed.
 - **Android: the app shell's activity no longer reports a soft exception at a cold start.** `AstryxReactActivity` (the
   generated `MainActivity`'s base) passes a window focus change on to React Native only once the React context exists.
   The window gains focus before the React instance has loaded, and React Native's host reported "Tried to access
