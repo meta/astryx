@@ -34,6 +34,8 @@ export interface LayoutInput {
   series: SeriesDef[];
   width: number;
   height: number;
+  /** Resolved theme spacing in CSS pixels for categorical bar ends. */
+  barEndSpacing?: number;
   /** How the y-domain is derived when `yDomain` is not provided. Default 'auto'. */
   yBaseline?: YBaseline;
   /** Explicit y-domain [min, max]. Authoritative — no baseline/headroom/nice(). */
@@ -100,6 +102,7 @@ export function computeLayout({
   series,
   width,
   height,
+  barEndSpacing = 0,
   yBaseline,
   yDomain,
   xDomain,
@@ -160,10 +163,14 @@ export function computeLayout({
     const [lo, hi] = finiteExtent(xValues as number[], hintLo, hintHi);
     xScale = scaleLinear().domain([lo, hi]).range(xRange).nice();
   } else {
-    xScale = scaleBand<string>()
-      .domain(xValues.map(String))
-      .range([0, width])
-      .padding(isCategoricalGrid ? 0 : 0.2);
+    const hasCategoricalBars =
+      !isCategoricalGrid && series.some(s => s.type === 'bar');
+    // Keep at least half the plot for bars when it is narrow.
+    const barEndGap = Math.min(barEndSpacing, width / 4);
+    const band = scaleBand<string>().domain(xValues.map(String));
+    xScale = hasCategoricalBars
+      ? band.range([barEndGap, width - barEndGap]).paddingInner(0.2)
+      : band.range([0, width]).padding(isCategoricalGrid ? 0 : 0.2);
   }
 
   // ─── 2. Y domain from all series dataKeys ────────────────────────────

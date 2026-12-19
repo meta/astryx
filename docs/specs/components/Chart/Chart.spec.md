@@ -80,6 +80,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Chart chrome     | `grid`, `axes`, `legend`, `tooltip`              | Places caller-supplied or built-in chart context consumers around the series.              | Optional.                                                                          | off/absent                                   | `component:Chart` | experimental | False/omitted boolean-or-config values disable the built-in surface.                                  |
 | Extension slots  | `interactions`, `children`                       | Adds interaction overlays and advanced SVG content in defined paint order.                 | Optional.                                                                          | absent                                       | `component:Chart` | experimental | Caller content renders as supplied.                                                                   |
 | Accessible text  | `title`, `subtitle`, generated fallback          | Names and describes the chart image.                                                       | All charts; visible when supplied.                                                 | localized generated name                     | `component:Chart` | experimental | A generic localized name is used when no primary series exists.                                       |
+| Title heading    | `titleHeadingLevel`: `1`, `2`, `3`, `4`          | Sets the visible title's heading level and size without changing the image name.           | Only when `title` is supplied.                                                     | `4`                                          | `component:Chart` | experimental | Values outside the set are rejected by TypeScript.                                                    |
 | Root DOM surface | `BaseProps<HTMLDivElement>`, `ref`               | Forwards standard DOM, data, ARIA, class, style, StyleX, events, and the root element ref. | All charts.                                                                        | absent                                       | `component:Chart` | experimental | Component-owned SVG semantics remain on the SVG.                                                      |
 
 ## Behavioral and layout contract
@@ -140,7 +141,7 @@ Draft requirements identify their basis so observed code is not mistaken for an 
 
 | Anatomy or state | Design requirement                                      | Representation authority                                   | Hierarchy role | Component contract |
 | ---------------- | ------------------------------------------------------- | ---------------------------------------------------------- | -------------- | ------------------ |
-| Header           | Core Text roles                                         | delegated to `component:Text`                              | supporting     | FR7                |
+| Header           | Core Heading title and Supporting subtitle              | delegated to Heading and `component:Text`                  | supporting     | FR7                |
 | Plot and marks   | Meaningful graphics meet rendered contrast requirements | objective WCAG threshold; mark representation is unsettled | primary        | FR2, FR4           |
 | Legend           | Labels and swatches preserve series association         | delegated to `component:ChartLegend`                       | supporting     | FR6                |
 | Tooltip          | Temporal overlay                                        | current Design Conventions                                 | supporting     | FR5, FR6, AR5      |
@@ -154,7 +155,7 @@ Draft requirements identify their basis so observed code is not mistaken for an 
 {
   "Header": {
     "none": {
-      "reason": "intentional: Text owns the visible title and subtitle styling."
+      "reason": "intentional: Heading owns the visible title styling and Text owns the subtitle styling."
     }
   },
   "Plot": {

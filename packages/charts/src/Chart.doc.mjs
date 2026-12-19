@@ -254,6 +254,13 @@ export const docs = {
         'Visible heading and accessible name for the chart image. A localized fallback is derived when omitted.',
     },
     {
+      name: 'titleHeadingLevel',
+      type: '1 | 2 | 3 | 4',
+      default: '4',
+      description:
+        'Sets the visible title’s heading level and size. Use 1, 2, or 3 for a larger heading that fits the page outline. The chart image keeps the same accessible name. Ignored when there is no title.',
+    },
+    {
       name: 'subtitle',
       type: 'string',
       description:
