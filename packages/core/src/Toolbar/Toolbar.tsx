@@ -359,6 +359,10 @@ export function Toolbar({
       orientation,
       hasRovingTabIndex: true,
       hasCaretGuard: true,
+      // A disabled control stays in the arrow order. A keyboard user can
+      // reach it, hear that it is disabled, and read the reason in its
+      // tooltip. The control stays inert.
+      reachesDisabledItems: true,
       // A read-only toolbar of disabled controls stays one Tab stop.
       tabStopOrder: toolbarTabStop,
     });
