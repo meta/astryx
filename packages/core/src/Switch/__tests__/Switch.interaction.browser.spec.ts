@@ -2866,6 +2866,18 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         });
       }
       const now = performance.now.bind(performance);
+      // The page's real clock and its last frame's time, before the freeze
+      // patches them.
+      const timelineTime = Object.getOwnPropertyDescriptor(
+        AnimationTimeline.prototype,
+        'currentTime',
+      )?.get;
+      (
+        window as unknown as {__realClock?: {now(): number; frame(): number}}
+      ).__realClock = {
+        now,
+        frame: () => Number(timelineTime?.call(document.timeline)),
+      };
       const frame = requestAnimationFrame.bind(window);
       const countBox = document.createElement('div');
       countBox.style.cssText = `position:fixed;left:0;bottom:${count.bottom}px;width:${count.side}px;height:${count.side}px;margin:0;padding:0;border:0;background:rgb(${count.rgb.join(',')});will-change:transform;contain:strict;pointer-events:none;z-index:2147483647;`;
@@ -3005,10 +3017,16 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         record.armed = true;
       }
     });
-    const beforeThaw = Date.now();
+    type RealClock = {__realClock: {now(): number; frame(): number}};
+    const frameBeforeThaw = await page.evaluate(() =>
+      (window as unknown as RealClock).__realClock.frame(),
+    );
     await thawPage(page);
     const thawFrameMs = await hold.resumed();
     const afterResume = Date.now();
+    const pageAfterResume = await page.evaluate(() =>
+      (window as unknown as RealClock).__realClock.now(),
+    );
     if (stampAtThaw) {
       // The thaw frame on the real clock: the page's clock runs the frozen
       // span behind it.
@@ -3047,13 +3065,21 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     }));
     const realAt = (pageMs: number) => origin + pageMs + frozenMs;
     const resumeAt = realAt(held.resumeMs);
-    // The resume came after the thaw began and before the test heard of it.
-    // On another clock it would sit the frozen span off.
+    // The resume is the time of the thaw frame, the first frame after the
+    // thaw: later than the frame the page had drawn before the thaw, and no
+    // later than the page's clock once the test heard of it. Both are the
+    // page's real clock. On the frozen page clock the resume would sit the
+    // frozen span early. A frame's time is when it began, so it can come
+    // before the test's request to thaw: the runner's clock cannot bound it.
+    const resumeReal = held.resumeMs + frozenMs;
     expect(
-      resumeAt,
-      `the hold's resume, between the thaw at ${beforeThaw} and its answer at ${afterResume}`,
-    ).toBeGreaterThanOrEqual(beforeThaw - CLOCK_SKEW_MS);
-    expect(resumeAt).toBeLessThanOrEqual(afterResume + CLOCK_SKEW_MS);
+      resumeReal,
+      `the hold's resume, after the frame at ${frameBeforeThaw.toFixed(1)} ms that the page drew before the thaw`,
+    ).toBeGreaterThan(frameBeforeThaw);
+    expect(
+      resumeReal,
+      `the hold's resume, no later than the page's clock at ${pageAfterResume.toFixed(1)} ms after it`,
+    ).toBeLessThanOrEqual(pageAfterResume);
     // The marker's centre in whole marker frames, as the control clock reads it.
     const shown = (await trackMarker(page, castFrames)).flatMap(frame =>
       frame.box == null ||
