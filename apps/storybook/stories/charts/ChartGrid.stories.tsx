@@ -2,6 +2,7 @@
 
 import type {Meta, StoryObj} from '@storybook/react';
 import {Chart, ChartAxis, ChartGrid, bar, line} from '@astryxdesign/charts';
+import {VStack} from '@astryxdesign/core';
 
 const CATEGORICAL_DATA = [
   {month: 'January', value: 18},
@@ -119,5 +120,46 @@ export const ContinuousX: Story = {
       }
       height={300}
     />
+  ),
+};
+
+/** Compare the zero line with positive-only data and with values on both sides. */
+export const ZeroBaseline: Story = {
+  render: args => (
+    <VStack gap={4}>
+      {[
+        {title: 'Positive values', values: [4, 8, 3], axisLine: true},
+        {
+          title: 'Positive and negative values',
+          values: [4, -8, 3],
+          axisLine: true,
+        },
+        {
+          title: 'Positive and negative values, labels only',
+          values: [4, -8, 3],
+          axisLine: false,
+        },
+      ].map(({title, values, axisLine}) => (
+        <Chart
+          key={title}
+          title={title}
+          data={values.map((value, index) => ({
+            month: ['Jan', 'Feb', 'Mar'][index],
+            value,
+          }))}
+          xKey="month"
+          yDomain={[-10, 10]}
+          series={[bar('value')]}
+          grid={<ChartGrid {...args} />}
+          axes={
+            <>
+              <ChartAxis position="bottom" showAxisLine={axisLine} />
+              <ChartAxis position="left" />
+            </>
+          }
+          height={196}
+        />
+      ))}
+    </VStack>
   ),
 };

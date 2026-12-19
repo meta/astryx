@@ -54,6 +54,7 @@ export interface LayoutResult {
    * linear `yScale` is unused.
    */
   yBandScale?: ReturnType<typeof scaleBand<string>>;
+  hasMixedSignYData: boolean;
   resolved: Map<string, ResolvedPoint[]>;
 }
 
@@ -177,11 +178,13 @@ export function computeLayout({
   const yFixed = yDomain != null && isFiniteDomain(yDomain);
   let yMin = Infinity,
     yMax = -Infinity;
+  let hintMin = Infinity,
+    hintMax = -Infinity;
   for (const s of series) {
     const hint = yFixed ? undefined : domainHintOf(s);
     if (hint?.axis === 'y') {
-      yMin = Math.min(yMin, hint.lo);
-      yMax = Math.max(yMax, hint.hi);
+      hintMin = Math.min(hintMin, hint.lo);
+      hintMax = Math.max(hintMax, hint.hi);
     }
     for (const k of s.dataKeys) {
       allKeys.add(k);
@@ -253,6 +256,11 @@ export function computeLayout({
       }
     }
   }
+
+  // Annotations and domain padding can introduce a visible zero on one-sided data.
+  const hasMixedSignYData = !isCategoricalGrid && yMin < 0 && yMax > 0;
+  yMin = Math.min(yMin, hintMin);
+  yMax = Math.max(yMax, hintMax);
 
   // ─── Resolve the final y-domain ──────────────────────────────────────
   let yDomainFinal: [number, number];
@@ -410,5 +418,5 @@ export function computeLayout({
     resolved.set(s._uid, points);
   }
 
-  return {xScale, yScale, yBandScale, resolved};
+  return {xScale, yScale, yBandScale, hasMixedSignYData, resolved};
 }

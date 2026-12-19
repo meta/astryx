@@ -9,8 +9,8 @@
 
 import {useMemo} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
-import {useChart} from './ChartContext';
+import {useChart, useChartYAxisZero} from './ChartContext';
+import {zeroBaselineStyles} from './privateAttributes/chartZeroBaseline.stylex';
 import {isBandScale} from './utils';
 import type {ScaleLinear, ScaleTime} from 'd3-scale';
 
@@ -29,7 +29,6 @@ export interface ChartGridProps {
 
 const styles = stylex.create({
   gridLine: {
-    stroke: colorVars['--color-border-emphasized'],
     strokeWidth: 1,
   },
 });
@@ -52,6 +51,8 @@ export function ChartGrid({
   tickCount = 5,
 }: ChartGridProps) {
   const {width, height, xScale, yScale} = useChart();
+  const zero = useChartYAxisZero();
+  const showZero = zero != null;
 
   // Sanitize the tick count before it reaches d3's `.ticks()`: it targets ~N
   // ticks and allocates an array that large, so a huge N throws `RangeError:
@@ -63,19 +64,16 @@ export function ChartGrid({
       ? Math.min(Math.floor(tickCount), 1000)
       : 5;
 
-  // Skip the y=0 line when emphasizing it via the axis. Without this we'd
-  // double-draw on top of the axis line. Each line carries its tick `value`,
-  // used as a stable React key — the pixel position can be NaN/duplicated for
-  // degenerate (zero-range / unmeasured) scales and would collide as a key.
+  // A rendered axis stroke suppresses its coincident guide in the same plot.
   const hLines = useMemo(() => {
     if (!horizontal) {
       return [];
     }
     return yScale
       .ticks(safeTickCount)
-      .filter(tick => tick !== 0)
+      .filter(tick => tick !== 0 || showZero)
       .map(tick => ({value: tick, pos: yScale(tick)}));
-  }, [horizontal, yScale, safeTickCount]);
+  }, [horizontal, yScale, safeTickCount, showZero]);
 
   const vLines = useMemo(() => {
     if (!vertical) {
@@ -102,7 +100,13 @@ export function ChartGrid({
           x2={width}
           y1={pos}
           y2={pos}
-          {...stylex.props(styles.gridLine)}
+          {...stylex.props(
+            styles.gridLine,
+            value === 0 && zero?.mixedSign
+              ? zeroBaselineStyles.mixedSignStroke
+              : zeroBaselineStyles.guideStroke,
+            value === 0 && zeroBaselineStyles.gridZero,
+          )}
         />
       ))}
       {vLines.map(({value, pos}) => (
@@ -112,7 +116,7 @@ export function ChartGrid({
           x2={pos}
           y1={0}
           y2={height}
-          {...stylex.props(styles.gridLine)}
+          {...stylex.props(styles.gridLine, zeroBaselineStyles.guideStroke)}
         />
       ))}
     </g>
