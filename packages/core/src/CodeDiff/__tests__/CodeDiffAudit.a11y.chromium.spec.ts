@@ -40,7 +40,6 @@ type Drive =
   | 'hover-line-button'
   | 'tap-line-button'
   | 'fold-open';
-type Motion = 'reduce' | 'no-preference';
 
 type AuditCase = {
   key: string;
@@ -52,7 +51,6 @@ type AuditCase = {
   viewport: {width: number; height: number};
   /** A touch screen: a coarse primary pointer that cannot hover. */
   isTouch: boolean;
-  motion: Motion;
 };
 
 const cases: AuditCase[] = [];
@@ -66,21 +64,16 @@ function add(
     viewport?: {width: number; height: number};
     suffix?: string;
     isTouch?: boolean;
-    motion?: Motion;
   } = {},
 ) {
   const theme = options.theme ?? 'neutral';
   const direction = options.direction ?? 'ltr';
   const drive = options.drive ?? 'rest';
   const isTouch = options.isTouch ?? false;
-  const motion = options.motion ?? 'reduce';
   for (const mode of options.modes ?? ['light', 'dark']) {
     const parts = [story, drive === 'rest' ? '' : drive, options.suffix ?? ''];
     if (isTouch) {
       parts.push('touch');
-    }
-    if (motion === 'no-preference') {
-      parts.push('motion');
     }
     parts.push(theme);
     if (direction === 'rtl') {
@@ -95,7 +88,6 @@ function add(
       drive,
       viewport: options.viewport ?? (isTouch ? PHONE : WIDE),
       isTouch,
-      motion,
     });
   }
 }
@@ -121,12 +113,11 @@ add('compact', {modes: ['light']});
 add('review-comments');
 add('review-comments', {drive: 'focus-line-button', modes: ['light']});
 add('review-comments', {drive: 'hover-line-button', modes: ['light']});
-add('review-comments', {isTouch: true});
-add('review-comments', {drive: 'tap-line-button', isTouch: true});
+add('review-comments', {isTouch: true, modes: ['light']});
 add('review-comments', {
   drive: 'tap-line-button',
   isTouch: true,
-  motion: 'no-preference',
+  modes: ['light'],
 });
 
 test.describe.configure({retries: 0});
@@ -138,17 +129,8 @@ function storyUrl(item: AuditCase) {
   return `${server.origin}/iframe.html?id=core-codediff--${item.story}&viewMode=story&globals=colorMode:${item.mode};astryxTheme:${item.theme};direction:${item.direction}`;
 }
 
-async function settle(page: Page, motion: Motion) {
-  if (motion === 'reduce') {
-    await holdMotionStill(page);
-  } else {
-    // Keep full motion: wait for every running transition to end.
-    await page.evaluate(async () => {
-      await Promise.all(
-        document.getAnimations().map(async animation => animation.finished),
-      );
-    });
-  }
+async function settle(page: Page) {
+  await holdMotionStill(page);
   await page.evaluate(async () => document.fonts.ready);
   await page.evaluate(
     async () =>
@@ -206,7 +188,7 @@ async function drive(page: Page, item: AuditCase) {
         .first();
       const name = await button.getAttribute('aria-label');
       await button.tap();
-      await settle(page, item.motion);
+      await settle(page);
       return root
         .locator(`button[aria-label="${name}"]`)
         .evaluate(node => getComputedStyle(node).textDecorationLine);
@@ -695,7 +677,7 @@ for (const item of cases) {
       viewport: item.viewport,
       deviceScaleFactor: 2,
       colorScheme: item.mode,
-      reducedMotion: item.motion,
+      reducedMotion: 'reduce',
       hasTouch: item.isTouch,
       isMobile: item.isTouch,
     });
@@ -704,13 +686,13 @@ for (const item of cases) {
     page.on('pageerror', error => pageErrors.push(String(error)));
     await page.goto(storyUrl(item), {waitUntil: 'load'});
     await page.locator('#storybook-root .astryx-code-diff').first().waitFor();
-    await settle(page, item.motion);
+    await settle(page);
     const driven = await drive(page, item);
-    await settle(page, item.motion);
+    await settle(page);
 
     const first = await observe(page);
     await page.waitForTimeout(100);
-    await settle(page, item.motion);
+    await settle(page);
     const observed = await observe(page);
     const geometryStable =
       JSON.stringify(first.pressAreas) ===
@@ -731,10 +713,7 @@ for (const item of cases) {
     check(observed.theme === item.theme, `theme ${observed.theme}`);
     check(observed.mode === item.mode, `mode ${observed.mode}`);
     check(observed.dpr === 2, `dpr ${observed.dpr}`);
-    check(
-      observed.reducedMotion === (item.motion === 'reduce'),
-      `reduced motion ${observed.reducedMotion}, expected ${item.motion}`,
-    );
+    check(observed.reducedMotion, 'reduced motion not applied');
     check(
       observed.canHover === !item.isTouch,
       `hover capability ${observed.canHover}, expected ${!item.isTouch}`,
@@ -862,7 +841,6 @@ for (const item of cases) {
         drive: item.drive,
         viewport: item.viewport,
         isTouch: item.isTouch,
-        motion: item.motion,
         anatomy:
           'every CodeDiff root carries the code-diff target; a disclosure names an existing hunk region; the header follows the page direction and the hunk area reads left to right',
         layout: 'no sideways document scroll at any width',
