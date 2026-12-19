@@ -149,11 +149,11 @@
  * momentum continues the velocity a finger handed it on release (UIScrollView's
  * coast after a flick, with its bounce at an edge), so it keeps its motion, as
  * native momentum does: it is direct movement, not a transition. A curve marked
- * `isTransition` (coast()'s spring back from past an edge), like a spring a
- * component starts on release toward a target it picks (a detent, a page), is a
- * transition: it plays through the Reduce Motion policy above, a cross-fade on
- * a coarse pointer or after a touch release (`touchRelease`) and at once
- * elsewhere.
+ * `isTransition`, such as coast()'s spring back from past an edge, is a
+ * transition. So is a spring a component starts on release toward a target it
+ * picks, such as a detent or a page. It plays through the Reduce Motion policy
+ * above: a cross-fade on a coarse pointer or after a touch release
+ * (`touchRelease`), and at once elsewhere.
  *
  * Roles: every spring and curve the animator plays passes through
  * resolveMotion.ts, which names the motion role it plays. `springs.settle`
@@ -4214,9 +4214,9 @@ export function createMotionEngine(
    * Writes the travel while the element is transparent: a plain style write,
    * never an animation (only opacity animates), so it is never shown in the
    * wrong place. In a dip the fade back in starts from here and takes what is
-   * left of the cross-fade, so the dip ends when it was due even when a busy
-   * main thread runs this timer late; past the whole fade back in (100 ms late
-   * or more) the element appears at once where it landed, with no animation,
+   * left of the cross-fade. So the dip ends when it was due, even when a busy
+   * main thread runs this timer late. Past the whole fade back in (100 ms late
+   * or more), the element appears at once where it landed, with no animation,
    * and the call settles then.
    */
   const land = (landing: Landing) => {
