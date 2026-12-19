@@ -2,18 +2,18 @@
 
 /**
  * @file ChartGrid.test.tsx
- * @input Uses vitest, @testing-library/react, Chart, ChartGrid, bar mark
- * @output Functional tests for grid lines — horizontal default, the skipped
- *         y=0 line, vertical lines at band/continuous positions, combined
- *         directions, and safe continuous tick-count handling
- * @position Colocated test for ChartGrid.tsx (issue #4295 viz coverage)
+ * @input Chart, ChartAxis, ChartGrid, bar, and referenceLine
+ * @output Regression coverage for zero guides, guide placement, and density
+ * @position Colocated test for ChartGrid.tsx
  */
 
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {render, act} from '@testing-library/react';
 import {Chart} from './Chart';
+import {ChartAxis} from './ChartAxis';
 import {ChartGrid} from './ChartGrid';
 import {bar} from './marks/bar';
+import {referenceLine} from './marks/referenceLine';
 
 const DATA = [
   {month: 'Jan', sales: 4},
@@ -64,17 +64,96 @@ function renderGrid(grid: React.ReactNode) {
 }
 
 describe('ChartGrid', () => {
-  it('draws horizontal lines across the plot for every y tick except the y=0 baseline', () => {
+  it('draws every horizontal y tick, including zero without an axis line', () => {
     const {lines} = renderGrid(<ChartGrid />);
-    // Domain [0, 10] → ticks 0,2,4,6,8,10; the 0 line is skipped → 5 lines.
-    expect(lines).toHaveLength(5);
-    for (const l of lines) {
-      expect(l.getAttribute('x1')).toBe('0');
-      expect(l.getAttribute('x2')).toBe('528'); // full plot width
-      expect(l.getAttribute('y1')).toBe(l.getAttribute('y2')); // horizontal
-      // y=0 maps to the plot bottom (244) — never double-drawn over the axis.
-      expect(l.getAttribute('y1')).not.toBe('244');
+    expect(lines).toHaveLength(6);
+    expect(lines[0]).toHaveAttribute('y1', '244');
+    for (const line of lines) {
+      expect(line).toHaveAttribute('x1', '0');
+      expect(line).toHaveAttribute('x2', '528');
+      expect(line.getAttribute('y1')).toBe(line.getAttribute('y2'));
     }
+  });
+
+  it('uses the same 1px stroke for a mixed-sign zero guide and a wrapped bottom axis', () => {
+    const example = (showAxisLine: boolean) => (
+      <Chart
+        data={[
+          {month: 'Jan', sales: -10},
+          {month: 'Feb', sales: 10},
+        ]}
+        xKey="month"
+        yDomain={[-10, 10]}
+        series={[bar('sales')]}
+        grid={<ChartGrid />}
+        axes={
+          <g>
+            <ChartAxis position="bottom" showAxisLine={showAxisLine} />
+          </g>
+        }
+      />
+    );
+    const {container, rerender} = render(example(false));
+    reportWidth(600);
+    const gridZero = container.querySelector('line[y1="122"][y2="122"]')!;
+    const otherGuide = container.querySelector('line[y1="244"][y2="244"]')!;
+    const zeroStroke = getComputedStyle(gridZero).stroke;
+    expect(zeroStroke).toBeTruthy();
+    expect(zeroStroke).not.toBe(getComputedStyle(otherGuide).stroke);
+    expect(getComputedStyle(gridZero).display).toBe('inline');
+    expect(
+      container.querySelector('[data-astryx-chart-zero-baseline]'),
+    ).toBeNull();
+
+    rerender(example(true));
+    const axis = container.querySelector('[data-astryx-chart-zero-baseline]')!;
+    expect(axis).toHaveAttribute('y1', '-122');
+    expect(getComputedStyle(axis).stroke).toBe(zeroStroke);
+    expect(Number.parseFloat(getComputedStyle(axis).strokeWidth)).toBe(1);
+    expect(getComputedStyle(gridZero).display).toBe('none');
+    expect(getComputedStyle(otherGuide).display).not.toBe('none');
+  });
+
+  it('does not emphasize zero when only a reference line crosses into the other sign', () => {
+    const {container} = render(
+      <Chart
+        data={DATA}
+        xKey="month"
+        series={[bar('sales'), referenceLine({y: -10})]}
+        grid={<ChartGrid />}
+      />,
+    );
+    reportWidth(600);
+    const zero = container.querySelector('line[y1="122"][y2="122"]')!;
+    const otherGuide = container.querySelector('line[y1="244"][y2="244"]')!;
+    const stroke = getComputedStyle(otherGuide).stroke;
+    expect(stroke).toBeTruthy();
+    expect(getComputedStyle(zero).stroke).toBe(stroke);
+  });
+
+  it('does not draw a zero guide when the explicit domain excludes it', () => {
+    const {container} = render(
+      <Chart
+        data={[
+          {month: 'Jan', sales: -10},
+          {month: 'Feb', sales: 10},
+        ]}
+        xKey="month"
+        yDomain={[2, 12]}
+        series={[bar('sales')]}
+        grid={<ChartGrid />}
+        axes={<ChartAxis position="bottom" />}
+      />,
+    );
+    reportWidth(600);
+    expect(
+      container.querySelector('[data-astryx-chart-zero-baseline]'),
+    ).toBeNull();
+    const lines = [...container.querySelectorAll('svg line')];
+    expect(lines).toHaveLength(7);
+    expect(lines.every(line => Number(line.getAttribute('y1')) <= 244)).toBe(
+      true,
+    );
   });
 
   it('draws a vertical line at each band center when vertical is enabled', () => {
@@ -93,7 +172,7 @@ describe('ChartGrid', () => {
 
   it('combines horizontal and vertical lines when both are enabled', () => {
     const {lines} = renderGrid(<ChartGrid horizontal vertical />);
-    expect(lines).toHaveLength(8); // 5 horizontal + 3 vertical
+    expect(lines).toHaveLength(9); // 6 horizontal + 3 vertical
   });
 
   it('uses zero to request no continuous grid lines', () => {
@@ -105,7 +184,7 @@ describe('ChartGrid', () => {
     const {lines} = renderGrid(
       <ChartGrid tickCount={Number.POSITIVE_INFINITY} />,
     );
-    expect(lines).toHaveLength(5);
+    expect(lines).toHaveLength(6);
   });
 
   it('caps a huge continuous tick request without throwing', () => {
