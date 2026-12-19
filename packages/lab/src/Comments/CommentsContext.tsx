@@ -112,7 +112,7 @@ function focusCommentTarget(
   (next ?? article ?? rootRef.current)?.focus();
 }
 
-/** Keep post-action focus in its originating handler (runtime INV2). */
+/** Keep post-action focus in its originating handler. */
 function commitAndFocus(
   update: () => void,
   commentId: string | null,
@@ -319,7 +319,7 @@ export function useCommentsController({
 
   // Synchronize a host-driven selection with the browser's scroll position.
   // Selection/open rendering is derived directly from selectedThreadId; this
-  // Effect performs only the idempotent external DOM operation (runtime INV3).
+  // Effect performs only the idempotent external DOM operation.
   useEffect(() => {
     if (viewerSelectionRef.current === selectedThreadId) {
       return;
@@ -709,7 +709,7 @@ export function useCommentsController({
             if (!open && !pendingActionIds.has(deleteTarget.id)) {
               const commentId = deleteTarget.id;
               // The dialog unmounts rather than closing, so commit that state
-              // and restore focus from this originating handler (runtime INV2).
+              // and restore focus from this originating handler.
               commitAndFocus(
                 () => {
                   setDeleteTarget(null);

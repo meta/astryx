@@ -268,7 +268,7 @@ export type ErrorBannerContent = {
   actionLabel?: string;
   onAction?: () => void;
   isActionDisabled?: boolean;
-  /** Its own retry is running: say nothing until the outcome (FR6). */
+  /** Its own retry is running: say nothing until the outcome. */
   isRetrying?: boolean;
   /** The failure was already announced elsewhere; this Banner stays silent. */
   isAnnounced?: boolean;
@@ -495,7 +495,7 @@ export function CommentProgressStatus({progress}: {progress: CommentProgress}) {
   const labelRef = useRef<HTMLElement>(null);
   // The label carries no live role: it mounts already holding its text. It is
   // announced politely through the shared channel, unless the chat log around
-  // it delivers it (spec:AST-086 FR2, FR4).
+  // it delivers it.
   useStatusAnnouncement(progress.label, 'polite', {ref: labelRef});
   return (
     <HStack
@@ -769,10 +769,10 @@ export function HistoryDialog({
               isBusy={history.isLoading}
               message={t('@astryx.comments.historyLoading')}
             />
-            {/* The shared channel is not exposed while a native modal is open
-                (spec:AST-086), so a failure here is delivered by a persistent
-                alert slot inside the dialog. The slot is mounted empty and the
-                Banner is added to it (FR3). */}
+            {/* The shared channel is not available while a native modal is
+                open. A persistent alert slot inside the dialog delivers the
+                failure. The slot mounts empty, and the Banner renders into
+                it. */}
             <div role="alert">
               {!history.isLoading && history.error != null && (
                 <Banner

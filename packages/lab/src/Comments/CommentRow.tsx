@@ -451,7 +451,7 @@ export function CommentRow({
   const hasUnreadReplies = replies.some(reply => reply.isUnread === true);
   const isUnreadReplyReveal = !isThreadSelected && hasUnreadReplies;
   // Selection is the open state. Derive reply visibility from it during render
-  // instead of repairing a second expansion state in an Effect (runtime INV1).
+  // instead of repairing a second expansion state in an Effect.
   const areRepliesVisible = isUnreadReplyReveal || isThreadSelected;
   const visibleReplies = areRepliesVisible ? replies : [];
   const anchorId = commentAnchorId(comment.id);
