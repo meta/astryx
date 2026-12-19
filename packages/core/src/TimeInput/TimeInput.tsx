@@ -333,7 +333,7 @@ export interface TimeInputProps extends Omit<
    *   typed field
    * - `'bottom-sheet'`: Astryx's bottom-sheet time wheels on every pointer
    * - `'native'`: the browser/OS `<input type="time">` on every pointer, with
-   *   no Astryx fallback
+   *   no Astryx fallback (FR2)
    * - `'adaptive-bottom-sheet'`: typed field on a fine pointer, bottom sheet
    *   on a coarse pointer
    * - `'adaptive-native'` (default): typed field on a fine pointer, browser/OS
