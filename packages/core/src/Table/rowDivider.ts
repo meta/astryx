@@ -4,8 +4,9 @@
  * @file rowDivider.ts
  * @input Table cells and rows, their computed borders
  * @output Exports `collapsedBottom` (the border the table paints under a
- *   cell, by the collapsing rules) and `panelDividerFor` (the divider a
- *   detail panel takes from its row)
+ *   cell, by the collapsing rules), `panelDividerFor` (the divider a
+ *   detail panel takes from its row), and `createStyleReader` (one
+ *   computed-style read per element within a single divider sync)
  * @position Table internals, shared by the sticky-columns and row-expansion
  *   plugins: a divider drawn somewhere else than the table paints it (a
  *   pinned cell's, a detail panel's) reads here which border the table would
@@ -32,11 +33,33 @@ export interface BottomEdge {
   color: string;
 }
 
-function edgeOf(element: Element | null, side: 'Bottom' | 'Top'): BottomEdge {
+export type StyleReader = (element: Element) => CSSStyleDeclaration;
+
+/**
+ * Caches `getComputedStyle` per element across one synchronous read pass so
+ * sibling and adjacent-row cells share a single lookup per element.
+ */
+export function createStyleReader(): StyleReader {
+  const styles = new Map<Element, CSSStyleDeclaration>();
+  return element => {
+    let style = styles.get(element);
+    if (style == null) {
+      style = getComputedStyle(element);
+      styles.set(element, style);
+    }
+    return style;
+  };
+}
+
+function edgeOf(
+  element: Element | null,
+  side: 'Bottom' | 'Top',
+  readStyle: StyleReader,
+): BottomEdge {
   if (element == null) {
     return {width: 0, style: 'none', color: ''};
   }
-  const style = getComputedStyle(element);
+  const style = readStyle(element);
   return {
     width:
       parseFloat(
@@ -68,7 +91,10 @@ function rowBelow(row: Element | null): Element | null {
  * one. `isOwn` says the cell's own border won; `isRow` says a row's or a
  * row group's won, which the table paints along the whole row.
  */
-export function collapsedBottom(cell: HTMLTableCellElement): BottomEdge & {
+export function collapsedBottom(
+  cell: HTMLTableCellElement,
+  readStyle: StyleReader = getComputedStyle,
+): BottomEdge & {
   isOwn: boolean;
   isRow: boolean;
 } {
@@ -78,12 +104,20 @@ export function collapsedBottom(cell: HTMLTableCellElement): BottomEdge & {
   const isSectionEdge = row != null && row.nextElementSibling == null;
   // In tie order.
   const candidates = [
-    edgeOf(cell, 'Bottom'),
-    edgeOf(nextCell, 'Top'),
-    edgeOf(row, 'Bottom'),
-    edgeOf(nextRow, 'Top'),
-    edgeOf(isSectionEdge ? (row?.parentElement ?? null) : null, 'Bottom'),
-    edgeOf(isSectionEdge ? (nextRow?.parentElement ?? null) : null, 'Top'),
+    edgeOf(cell, 'Bottom', readStyle),
+    edgeOf(nextCell, 'Top', readStyle),
+    edgeOf(row, 'Bottom', readStyle),
+    edgeOf(nextRow, 'Top', readStyle),
+    edgeOf(
+      isSectionEdge ? (row?.parentElement ?? null) : null,
+      'Bottom',
+      readStyle,
+    ),
+    edgeOf(
+      isSectionEdge ? (nextRow?.parentElement ?? null) : null,
+      'Top',
+      readStyle,
+    ),
   ];
   const own = candidates[0];
   if (candidates.some(edge => edge.style === 'hidden')) {
