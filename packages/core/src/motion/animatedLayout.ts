@@ -57,27 +57,24 @@
  *   animates height, and nothing scrolls the area.
  * - A measurement no commit claims by the next frame is dropped.
  * - The changed element plays its own entrance on the same curve, started in
- *   the same frame (`playLayoutChange`). Or it exits, kept where it is while
- *   it gives up its space and conceals (`holdLayoutExit`). Both are the
- *   edge reveal: from its block-end edge by default, or from the block-start
- *   or an inline edge it is given. Once the content on that edge's side
- *   glides, the edge rides that glide, frame by frame, so the two never part;
- *   a reversal (a close while it opens) starts from what the element shows.
- *   A disclosure's indicator turns on the same motion
- *   (`applyLayoutChangeTransition`).
+ *   the same frame (`playLayoutChange`). Or it exits, kept where it is while it
+ *   gives up its space and conceals (`holdLayoutExit`). Both are the edge
+ *   reveal: from its block-end edge by default, or from the block-start or an
+ *   inline edge it is given. Once the content on that edge's side glides, the
+ *   edge rides that glide, frame by frame, so the two never part; a reversal (a
+ *   close while it opens) starts from what the element shows. A disclosure's
+ *   indicator turns on the same motion (`applyLayoutChangeTransition`).
  * - A swap holds old content as one transient copy, inert and hidden from
  *   assistive technology, while new content enters in its place, on the same
  *   motion, and removes it when the swap ends (`holdLayoutSwap`,
- *   `playLayoutSwap`). The caller shapes the frames over
- *   the swap's progress and, riding a gliding element, how far it has moved,
- *   so every part keeps to that glide; under Reduce Motion with a coarse
- *   pointer only opacity changes.
+ *   `playLayoutSwap`). The caller shapes the frames over the swap's progress
+ *   and, riding a gliding element, how far it has moved, so every part keeps to
+ *   that glide; under Reduce Motion with a coarse pointer only opacity changes.
  * - The edge reveal's two-state form holds an element's old state as the swap's
- * copy
- *   while its edge rides a gliding element, such as a rail beside its
- *   content (`holdLayoutEdge`, `playLayoutEdge`): the larger state is
- *   clipped on that edge, from the extent the element shows, and the caller
- *   adds only its own fades.
+ *   copy while its edge rides a gliding element, such as a rail beside its
+ *   content (`holdLayoutEdge`, `playLayoutEdge`). The larger state is clipped
+ *   on that edge, from the extent the element shows. The caller adds only its
+ *   own fades.
  * - A motion reads layout only at its change's start. What a running edge
  *   reveal shows later (`LayoutEdgeMotion.shown()`) comes from the glide its
  *   clip rides, so asking it on every frame lays out nothing.
@@ -2225,10 +2222,9 @@ export function reportLayoutChange(
 // ---------------------------------------------------------------------------
 
 /**
- * The edge an element reveals from or conceals to: its
- * block-end edge by default, or its block-start, inline-start or inline-end
- * edge, such as a panel collapsing beside content. An inline edge follows
- * the element's direction.
+ * The edge an element reveals from or conceals to: its block-end edge by
+ * default, or its block-start, inline-start or inline-end edge, such as a panel
+ * collapsing beside content. An inline edge follows the element's direction.
  */
 export type LayoutEdge =
   'block-end' | 'block-start' | 'inline-start' | 'inline-end';
@@ -2737,14 +2733,13 @@ function rideEdge(
 }
 
 /**
- * The changed element's own animation, on the same motion as the content
- * after it: content that appears reveals from its
- * block-end edge downward, or from the `edge` it is given, and its edge
- * rides the glide of the content on that side once it starts. A reveal that
- * reverses a running conceal (an adopter opens it again mid-exit, after
- * `releaseLayoutExit`) starts from what the element shows. Plays only with a
- * handle, inside its area and in the area's visible part. Returns the
- * entrance it started, or null when it played none.
+ * The changed element's own animation, on the same motion as the content after
+ * it: content that appears reveals from its block-end edge downward, or from
+ * the `edge` it is given, and its edge rides the glide of the content on that
+ * side once it starts. A reveal that reverses a running conceal (an adopter
+ * opens it again mid-exit, after `releaseLayoutExit`) starts from what the
+ * element shows. Plays only with a handle, inside its area and in the area's
+ * visible part. Returns the entrance it started, or null when it played none.
  */
 export function playLayoutChange(
   handle: AnimatedLayout | null | undefined,
@@ -3026,9 +3021,9 @@ function giveUpSpace(
     parent.flexDirection.startsWith('row');
   const rtl = view?.getComputedStyle(element).direction === 'rtl';
   // The default block-end exit frees its space at its end, on the axis its
-  // container lays it out on; an exit by another edge frees it on that
-  // edge's side, so the element stays where it shows and the content beyond
-  // that edge moves.
+  // container lays it out on; an exit by another edge frees it on that edge's
+  // side, so the element stays where it shows and the content beyond that edge
+  // moves.
   const isStart = edge.endsWith('start');
   const property =
     edge === 'block-end'
@@ -3160,21 +3155,21 @@ export const paintedSurface: SurfaceClip = (element, area, edge) => {
 };
 
 /**
- * The changed element's exit: content that disappears
- * keeps its place on screen but gives up its space (a negative end margin
- * measured against the layout without it, so the content after it glides up
- * at once to exactly where it ends, and it still scrolls and clips with its
- * container), is inert (no focus, no pointer, nothing read), conceals upward
- * from its bottom edge on the same motion, and then `done` runs, when the
- * component hides or unmounts it. Under Reduce Motion with a coarse primary pointer it
- * fades instead. Call it in the layout effect of the commit that closes the
- * element, after the change's `animate()` reported it measured, in the same
- * task: the glide reads the layout once the element has given up its space.
+ * The changed element's exit: content that disappears keeps its place on screen
+ * but gives up its space (a negative end margin measured against the layout
+ * without it, so the content after it glides up at once to exactly where it
+ * ends, and it still scrolls and clips with its container), is inert (no focus,
+ * no pointer, nothing read), conceals upward from its bottom edge on the same
+ * motion, and then `done` runs, when the component hides or unmounts it. Under
+ * Reduce Motion with a coarse primary pointer it fades instead. Call it in the
+ * layout effect of the commit that closes the element, after the change's
+ * `animate()` reported it measured, in the same task: the glide reads the
+ * layout once the element has given up its space.
  *
  * It conceals to its block-end edge by default, or to the `edge` it is given,
- * and its edge rides the glide of the content on that
- * side once it starts; a conceal that reverses a running reveal (a close
- * while it opens) starts from what the element shows.
+ * and its edge rides the glide of the content on that side once it starts; a
+ * conceal that reverses a running reveal (a close while it opens) starts from
+ * what the element shows.
  *
  * In an area whose component gave `createAnimatedLayout` a kept-space `exit`,
  * the element keeps its space while it conceals, so nothing beside it moves,
@@ -3243,8 +3238,8 @@ export function holdLayoutExit(
   };
   if (kept == null && !giveUpSpace(element, area, edge)) {
     // A layout no end margin can free (a grid track and its gap, a flex-row
-    // item that sets its row's height): it hides at once, and the content
-    // after it takes its final place at once.
+    // item that sets its row's height): it hides at once, and the content after
+    // it takes its final place at once.
     for (const changed of [...batch.changed]) {
       if (changed === element || changed.contains(element)) {
         batch.changed.delete(changed);
@@ -3393,9 +3388,8 @@ export function releaseLayoutExit(element: HTMLElement): void {
 // ---------------------------------------------------------------------------
 
 /**
- * Old content held as one transient copy while new content enters in its
- * place: inert, hidden from assistive technology, and
- * removed when the swap ends.
+ * Old content held as one transient copy while new content enters in its place:
+ * inert, hidden from assistive technology, and removed when the swap ends.
  */
 export interface LayoutSwap {
   readonly area: Element;
@@ -3475,10 +3469,10 @@ function rideOn(
 
 /**
  * Before a change commits: hold `element`'s old content as one transient copy.
- * With `isVisiblePart`, the copy is the element's
- * visible part, its content scrolled as it was (a scroll container). Returns
- * null without a handle, outside its area, under an immediate change, or for
- * content too large to copy.
+ * With `isVisiblePart`, the copy is the element's visible part, its content
+ * scrolled as it was (a scroll container). Returns null without a handle,
+ * outside its area, under an immediate change, or for content too large to
+ * copy.
  */
 export function holdLayoutSwap(
   handle: AnimatedLayout | null | undefined,
@@ -3508,10 +3502,10 @@ export function holdLayoutSwap(
 
 /**
  * After the change commits, before paint: the copy leaves while the incoming
- * elements enter, on one motion, every part started on the same
- * timeline time. Under Reduce Motion with a coarse pointer, only opacity
- * changes. Returns what ends the swap at once;
- * it also ends when its motion does, and the copy is removed.
+ * elements enter, on one motion, every part started on the same timeline time.
+ * Under Reduce Motion with a coarse pointer, only opacity changes. Returns what
+ * ends the swap at once; it also ends when its motion does, and the copy is
+ * removed.
  */
 export function playLayoutSwap(
   swap: LayoutSwap,
@@ -3635,11 +3629,11 @@ export function playLayoutSwap(
 }
 
 /**
- * After a change commits, before paint: elements the page already renders
- * play frames over the change's progress on one motion, with no copy,
- * such as a surface reaching over a gap a glide opens. Under Reduce Motion
- * with a coarse pointer, only opacity changes; under an immediate change,
- * nothing plays. Returns what ends them at once.
+ * After a change commits, before paint: elements the page already renders play
+ * frames over the change's progress on one motion, with no copy, such as a
+ * surface reaching over a gap a glide opens. Under Reduce Motion with a coarse
+ * pointer, only opacity changes; under an immediate change, nothing plays.
+ * Returns what ends them at once.
  */
 export function playLayoutFrames(
   handle: AnimatedLayout | null | undefined,
@@ -3689,8 +3683,8 @@ export function playLayoutFrames(
 // ---------------------------------------------------------------------------
 
 /**
- * An element's old state, held before a change commits for the two-state
- * edge reveal.
+ * An element's old state, held before a change commits for the two-state edge
+ * reveal.
  */
 export interface LayoutEdgeHold {
   readonly element: HTMLElement;
@@ -3735,8 +3729,8 @@ const SETTLED: LayoutEdgeMotion = {end: () => {}, shown: () => null};
  * Before a change commits: hold `element`'s old state for the two-state edge
  * reveal, its box and the extent it shows along `edge`'s axis (`shown`, from a
  * running reveal, or its box), and its old state as one transient copy (null
- * when it cannot be copied, or under an immediate change). Returns null
- * without the element or without Web Animations.
+ * when it cannot be copied, or under an immediate change). Returns null without
+ * the element or without Web Animations.
  */
 export function holdLayoutEdge(
   handle: AnimatedLayout | null | undefined,
@@ -3760,18 +3754,17 @@ export function holdLayoutEdge(
 }
 
 /**
- * After the change commits, before paint: the two-state edge reveal, on
- * one motion. The state that is larger along `edge`'s axis is clipped
- * on that edge, from the extent the element showed to the new one: a conceal
- * covers the old state, held as the swap's copy, with the element raised
- * above it; a reveal opens the element, under the old state. With
- * `rideWith`, an element the glide moves after that edge (a rail's content
- * column), the edge rides its glide, frame by frame, so the two never part,
- * also when this reverses a running reveal; without it the edge follows the
- * motion's curve. `parts` gives the caller's own fades, told whether the edge
- * conceals and the element as it is now. Under Reduce Motion it changes
- * opacity only under a coarse primary pointer,
- * an immediate change otherwise. `current` is the element after the
+ * After the change commits, before paint: the two-state edge reveal, on one
+ * motion. The state that is larger along `edge`'s axis is clipped on that edge,
+ * from the extent the element showed to the new one: a conceal covers the old
+ * state, held as the swap's copy, with the element raised above it; a reveal
+ * opens the element, under the old state. With `rideWith`, an element the glide
+ * moves after that edge (a rail's content column), the edge rides its glide,
+ * frame by frame, so the two never part, also when this reverses a running
+ * reveal; without it the edge follows the motion's curve. `parts` gives the
+ * caller's own fades, told whether the edge conceals and the element as it is
+ * now. Under Reduce Motion it changes opacity only under a coarse primary
+ * pointer, an immediate change otherwise. `current` is the element after the
  * commit, when it remounted.
  */
 export function playLayoutEdge(
@@ -4151,22 +4144,21 @@ function holdExtent(
 }
 
 /**
- * Reports a resized element's edge reveal with no copy:
- * a resize controller's pane collapsing or opening beside the content it
- * shares a row with. Measure before the change commits and animate after the
- * new size is applied, as `reportLayoutChange` does; the content beside the
- * element glides through that report. A larger extent reveals by `edge` from
- * the extent the element showed. A smaller one conceals: the element is held
- * at the extent it was laid out at, the difference freed by the margin on
- * that edge's side so the content beyond it stays where the new size puts it,
- * and clipped down to its new extent; the hold goes when the motion ends.
- * Its padding, overflow and scroll offset stay as laid out while it is held,
- * so nothing inside it jumps when the new size changes them. The
- * moving edge rides the glide of the content on that side, frame by frame,
- * and a change made while it runs starts from the extent it shows. It slides:
- * nothing fades. Under Reduce Motion with a coarse primary pointer a reveal
- * fades in and a conceal lands at once; with a
- * fine one every change lands at once.
+ * Reports a resized element's edge reveal with no copy: a resize controller's
+ * pane collapsing or opening beside the content it shares a row with. Measure
+ * before the change commits and animate after the new size is applied, as
+ * `reportLayoutChange` does; the content beside the element glides through that
+ * report. A larger extent reveals by `edge` from the extent the element showed.
+ * A smaller one conceals: the element is held at the extent it was laid out at,
+ * the difference freed by the margin on that edge's side so the content beyond
+ * it stays where the new size puts it, and clipped down to its new extent; the
+ * hold goes when the motion ends. Its padding, overflow and scroll offset stay
+ * as laid out while it is held, so nothing inside it jumps when the new size
+ * changes them. The moving edge rides the glide of the content on that side,
+ * frame by frame, and a change made while it runs starts from the extent it
+ * shows. It slides: nothing fades. Under Reduce Motion with a coarse primary
+ * pointer a reveal fades in and a conceal lands at once; with a fine one every
+ * change lands at once.
  */
 export function reportLayoutEdge(
   handle: AnimatedLayout | null | undefined,
@@ -4426,7 +4418,7 @@ export function landLayoutGlideSideways(element: Element): void {
 
 /**
  * @internal The motion a change in `area` plays, for tests and for SideNav's
- * rail motion, which plays on the same clock.
+ *   rail motion, which plays on the same clock.
  */
 export function layoutMotionFor(area: Element): LayoutMotion {
   return layoutMotion(area);

@@ -28,10 +28,10 @@
  * Translation only: a scale or a rotation (a zoom transition, a lifted
  * preview) is still hit at its untransformed box.
  *
- * An engine workaround. Review condition: re-measure on
- * each iOS release, and remove this registry and the host's correction once
- * iOS WebKit hit-tests a compositor-moved element where it is drawn.
- * Regression fixture: gestures/__tests__/presentedHitTesting.test.ts.
+ * An engine workaround. Review condition: re-measure on each iOS release, and
+ * remove this registry and the host's correction once iOS WebKit hit-tests a
+ * compositor-moved element where it is drawn. Regression fixture:
+ * gestures/__tests__/presentedHitTesting.test.ts.
  */
 
 import {parentAcrossShadow} from '../utils/flatTree';

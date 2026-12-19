@@ -353,9 +353,8 @@ export const SUB_MENU_OPEN_SPRING = /* @__PURE__ */ springRole('subMenuOpen', {
 } as const);
 
 /**
- * Back out of a sub-menu (its header tapped): the card shrinks back up into
- * the row, the menu's box with it, and the parent's rows come back, on this
- * spring.
+ * Back out of a sub-menu (its header tapped): the card shrinks back up into the
+ * row, the menu's box with it, and the parent's rows come back, on this spring.
  * @source measured: UIKit lab (injected host app), iOS 26.2 simulator,
  *   iPhone 17 Pro, the same menu and readings, Oct 24 2026 (t from the
  *   tap-down; the lift at 60 ms): the box 287.2 → 284.3 (128 ms), 268.7
@@ -420,10 +419,10 @@ export const CONTEXT_MENU_MORPH_SPRING = /* @__PURE__ */ springRole(
 );
 
 /**
- * What UIKit plays for a menu with Reduce Motion on: critically damped,
- * slower, no overshoot. A reference reading of UIKit only, never played:
- * under reduced motion no core transition springs; a touch presentation
- * cross-fades instead, and nothing opts out.
+ * What UIKit plays for a menu with Reduce Motion on: critically damped, slower,
+ * no overshoot. A reference reading of UIKit only, never played: under reduced
+ * motion no core transition springs; a touch presentation cross-fades instead,
+ * and nothing opts out.
  * @source measured: UIKit lab (injected host app), iOS 26.2 simulator,
  *   iPhone 17 Pro, `_animateUsingSpringWithDampingRatio:response:tracking:`
  *   hooked with Reduce Motion on (1.0, 0.4), Oct 23 2026

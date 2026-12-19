@@ -6,16 +6,16 @@
  *   mark (reducesMotion), the primary pointer, the motion tables
  * @output reducedMotionFade (the fade the animator would play, for motion it
  *   does not drive), playReducedMotionDip, and the queries a transition spells
- * @position The one Reduced Motion policy for code
- *   beside the animator: a raw Web Animations fade, a CSS transition
+ * @position The one Reduced Motion policy for code beside the animator: a raw
+ *   Web Animations fade, a CSS transition
  *
  * Under Reduce Motion nothing moves, scales or springs. On a coarse primary
- * pointer, or for a change started by a touch drag's release on any pointer,
- * a change becomes an opacity-only cross-fade of
- * `timing.reducedMotionCrossFadeMs` (200 ms) on `timing.curves.move`; on
- * any other primary pointer it completes at once. No theme value or
- * call site lengthens the fade. The animator follows the same policy on
- * its own (animator.ts).
+ * pointer, or for a change started by a touch drag's release on any pointer, a
+ * change becomes an opacity-only cross-fade of
+ * `timing.reducedMotionCrossFadeMs` (200 ms) on `timing.curves.move`; on any
+ * other primary pointer it completes at once. No theme value or call site
+ * lengthens the fade. The animator follows the same policy on its own
+ * (animator.ts).
  *
  * In StyleX, a transition spells the two keys literally and takes its values
  * from reducedMotion.stylex.ts. A constant used as a computed key compiles to

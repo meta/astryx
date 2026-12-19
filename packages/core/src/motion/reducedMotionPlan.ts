@@ -204,9 +204,9 @@ export function planReducedMotion(
   ) {
     return {atOnce: [], opacityFade: null, holds, landing: null, joins: true};
   }
-  // Travel lands only while the element is transparent: an
-  // entrance that starts visible, or an exit that ends visible, dips instead
-  // when it has travel or a waiting landing to carry.
+  // Travel lands only while the element is transparent: an entrance that starts
+  // visible, or an exit that ends visible, dips instead when it has travel or a
+  // waiting landing to carry.
   const carries = travel.length > 0 || pending;
   if (entering && !pending && (!carries || fadeFrom <= 1e-6)) {
     // Lands at once (the travel is written at once) and fades in.

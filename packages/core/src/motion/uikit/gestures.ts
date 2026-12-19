@@ -292,10 +292,10 @@ export const UIKIT_VELOCITY = {
    * UIPanGestureRecognizer.velocity(in:) is this times the newest event's
    * instantaneous velocity plus the rest times the previous event's
    * (instantaneous velocity: position change over timestamp change between
-   * consecutive events, the touch-down counting as the first). The lift
-   * does not update it, and a finger at rest sends no events, so UIKit
-   * reports the last moving value after a pause; Astryx's release reads 0
-   * once the finger has rested.
+   * consecutive events, the touch-down counting as the first). The lift does
+   * not update it, and a finger at rest sends no events, so UIKit reports the
+   * last moving value after a pause; Astryx's release reads 0 once the finger
+   * has rested.
    * @source measured: UIKit lab, iOS 26.2 simulator, ivar reads confirmed
    *   with HID touches, Oct 23 2026: fitted to all 69 velocity(in:) values of
    *   six HID streams (constant, accelerating, pauses before the lift) to 0.0
@@ -303,10 +303,10 @@ export const UIKIT_VELOCITY = {
    */
   currentWeight: {value: 0.2, unit: 'ratio'},
   /**
-   * A scrolling surface's release (paging, a wheel) is this times the
-   * newest pan value plus the rest times the previous one.
-   * @source GUESS — UIScrollView's release taken as 0.25 x the newest pan
-   *   value + 0.75 x the previous one.
+   * A scrolling surface's release (paging, a wheel) is this times the newest
+   * pan value plus the rest times the previous one.
+   * @source GUESS — UIScrollView's release taken as 0.25 x the newest pan value
+   *   + 0.75 x the previous one.
    * @measure M-G14
    */
   scrollReleaseWeight: {value: 0.25, unit: 'ratio'},
@@ -337,9 +337,9 @@ export const UIKIT_CLICK = {
 } as const satisfies Record<string, GestureConstant>;
 
 /**
- * Every group in one object, for a reader that needs several. A reader of
- * one group imports it by name instead (`UIKIT_PAN`): object properties do
- * not tree-shake, so this object bundles every group.
+ * Every group in one object, for a reader that needs several. A reader of one
+ * group imports it by name instead (`UIKIT_PAN`): object properties do not
+ * tree-shake, so this object bundles every group.
  */
 export const UIKIT_GESTURES = {
   tap: UIKIT_TAP,
