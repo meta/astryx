@@ -543,6 +543,9 @@ export interface ComponentThemingTarget {
    *  selectors such as `[data-checked="checked"]`. Omit if the element has no
    *  state-driven selectors. */
   states?: string[];
+  /** Wrap the target's theme `:hover` rules in `@media (hover: hover)` so they
+   *  apply only when the primary input can hover. Omit for unguarded hover. */
+  hover?: 'primary-hover';
 }
 
 /**

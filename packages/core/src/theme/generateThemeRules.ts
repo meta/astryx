@@ -75,6 +75,7 @@ import {withoutUnsetComponents} from './mergeComponents';
 import {PRESS_BELIEVED_SELECTOR} from '../privateAttributes/press';
 import {ROOT_SCHEME_UNNAMED, rootSchemeIs} from '../privateAttributes/scheme';
 import {mediaDarkPageIs} from '../privateAttributes/mediaDarkPage';
+import {primaryHoverTargets} from './componentTargetHover.generated';
 import {darkPageSides} from './invertedSurfaceSide';
 
 /**
@@ -233,6 +234,7 @@ function appendPseudoToSelectorList(selector: string, pseudo: string): string {
  */
 const COARSE_POINTER_QUERY = '(pointer: coarse)';
 const ACTIVE_PSEUDO = /:active(?![-\w])/g;
+const HOVER_PSEUDO = /^:hover(?![-\w])/;
 
 /**
  * The rules for one themed pseudo-class override. A themed `:active` follows
@@ -258,7 +260,7 @@ function pseudoRules(
 
 /** Insert the disabled guard into a `:hover` pseudo, keeping any pseudo-element last. */
 function guardHoverPseudo(pseudo: string): string {
-  if (!/^:hover(?![-\w])/.test(pseudo) || pseudo.includes('[aria-disabled')) {
+  if (!HOVER_PSEUDO.test(pseudo) || pseudo.includes('[aria-disabled')) {
     return pseudo;
   }
   const pseudoElement = pseudo.indexOf('::');
@@ -1339,6 +1341,7 @@ function generateComponentRules(
   }: ComponentRuleOptions = {},
 ): void {
   for (const [component, rules] of Object.entries(components)) {
+    const primaryHoverOnly = primaryHoverTargets.has(component);
     for (const [key, styles] of Object.entries(rules)) {
       /**
        * Emit a style block on a selector: its declarations, then its
@@ -1450,7 +1453,11 @@ function generateComponentRules(
               toKebabCase,
             );
             for (const rule of pseudoRules(selector, pseudo, declarations)) {
-              parts.push(wrap(rule));
+              const guardedRule =
+                primaryHoverOnly && HOVER_PSEUDO.test(pseudo)
+                  ? `  @media (hover: hover) {\n${rule}\n  }`
+                  : rule;
+              parts.push(wrap(guardedRule));
             }
           }
         }

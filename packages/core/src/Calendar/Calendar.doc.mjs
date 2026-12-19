@@ -258,6 +258,7 @@ function PersianMonth() {
       {
         className: 'astryx-calendar-day',
         states: ['selected', 'today', 'disabled', 'in-range', 'marker'],
+        hover: 'primary-hover',
       },
       {className: 'astryx-calendar-range', states: ['start', 'end']},
       {className: 'astryx-calendar-range-preview', states: ['start', 'end']},
@@ -404,25 +405,7 @@ export const docsZh = {
       default: 'InternationalizationProvider 的历法，否则为 gregory',
     },
   ],
-  theming: {
-    targets: [
-      {
-        className: 'astryx-calendar',
-        visualProps: ['mode'],
-      },
-      {
-        className: 'astryx-calendar-nav',
-        visualProps: ['nav'],
-        states: ['disabled'],
-      },
-      {
-        className: 'astryx-calendar-day',
-        states: ['selected', 'today', 'disabled', 'in-range', 'marker'],
-      },
-      {className: 'astryx-calendar-range', states: ['start', 'end']},
-      {className: 'astryx-calendar-range-preview', states: ['start', 'end']},
-    ],
-  },
+  theming: docs.theming,
 };
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */

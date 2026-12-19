@@ -13,7 +13,12 @@
  */
 
 /** Fields of the emitted `ThemingTarget` interface, in order. */
-export const THEMING_TARGET_FIELDS = ['className', 'visualProps', 'states'];
+export const THEMING_TARGET_FIELDS = [
+  'className',
+  'visualProps',
+  'states',
+  'hover',
+];
 
 /** Fields of the emitted `ComponentVar` interface. */
 export const COMPONENT_VAR_FIELDS = [

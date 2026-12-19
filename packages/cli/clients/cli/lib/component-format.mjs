@@ -537,6 +537,15 @@ export function formatFull(docs, options = {}) {
       const targetsTable = formatTargetsTable(docs, themeData);
       sections.push(targetsTable + '\n');
 
+      const guarded = docs.theming.targets
+        .filter((/** @type {any} */ target) => target.hover === 'primary-hover')
+        .map((/** @type {any} */ target) => `\`${targetKey(target)}\``);
+      if (guarded.length > 0) {
+        sections.push(
+          `Theme \`:hover\` rules for ${guarded.join(', ')} apply only when the primary input can hover.\n`,
+        );
+      }
+
       // Note about theme variants if any are present
       if (themeData?.variants) {
         const componentKeys = docs.theming.targets.map((/** @type {any} */ t) =>
