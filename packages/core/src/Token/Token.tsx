@@ -112,9 +112,9 @@ export interface TokenProps extends BaseProps<HTMLElement> {
    */
   onRemove?: (e: React.MouseEvent) => void;
   /**
-   * Accessible name for the remove button. Use it when several tokens share a
-   * label and each remove button needs context, for example
-   * "Remove Morning from Tuesday".
+   * Fully translated accessible name for the remove button. Use it when
+   * several tokens share a label and each remove button needs context, for
+   * example "Remove Morning from Tuesday".
    * @default "Remove {label}"
    */
   removeButtonLabel?: string;
