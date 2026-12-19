@@ -920,11 +920,6 @@ interface ExportPiece {
 
 const ENDS_WITH_BLANK_LINE = /\n[ \t]*\r?\n[ \t\r]*$/;
 
-/**
- * Exports the root: unchanged groups as authored, changed and new blocks in
- * canonical form, all in the document's envelope. Reads the tree without
- * changing it, so it runs in a read of the live editor state.
- */
 /** Whether `text` is one thematic break line, as written. */
 function isRuleLine(text: string): boolean {
   return !text.includes('\n') && THEMATIC_BREAK_LINE.test(text);
@@ -966,6 +961,11 @@ function keepsRecordedTrailing(piece: ExportPiece, next: ExportPiece): boolean {
   );
 }
 
+/**
+ * Exports the root: unchanged groups as authored, changed and new blocks in
+ * canonical form, all in the document's envelope. Reads the tree without
+ * changing it, so it runs in a read of the live editor state.
+ */
 export function $exportMarkdownKeepingSource(
   transformers: ReadonlyArray<Transformer>,
 ): string {
