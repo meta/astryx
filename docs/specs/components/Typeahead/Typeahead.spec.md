@@ -31,7 +31,14 @@ architecture:
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-085]
+system_specs:
+  [
+    spec:AST-020/FR9,
+    spec:AST-085,
+    spec:AST-085/FR1,
+    spec:AST-086/FR8,
+    spec:AST-092/FR4,
+  ]
 ---
 
 # Typeahead component contract

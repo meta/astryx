@@ -511,7 +511,7 @@ const styles = stylex.create({
     whiteSpace: 'nowrap',
   },
 
-  // Grid rows (spec:AST-058): the row carries today's option chrome (padding,
+  // Grid rows: the row carries today's option chrome (padding,
   // radius, highlight); its two cells split it into the option's click
   // target and the action's slot. The action cell is a real cell for the
   // active-descendant ring, drawn with the shared focus-outline parts because
@@ -658,7 +658,7 @@ export interface MultiSelectorRenderTriggerProps extends Omit<
   /**
    * Disclosure state. A read-only selector has no surface to disclose, so
    * `aria-haspopup` and `aria-controls` are absent and `aria-expanded` is
-   * `false` (`spec:AST-011` FR4).
+   * `false`.
    */
   'aria-haspopup'?: 'listbox' | 'grid' | 'dialog';
   'aria-expanded': boolean;
@@ -947,7 +947,7 @@ export interface MultiSelectorProps<
    * trimmed query equals no option's label under the search's own matching
    * (case-insensitive). Picking it, or Enter with nothing highlighted, calls
    * `onChange` with the query appended to `value` and a `{type: 'create',
-   * query}` descriptor, then clears the search. The caller MUST add an option
+   * query}` descriptor, then clears the search. The caller must add an option
    * for the new value in that same update; the component does not mint
    * options. Nothing is offered while `isLoading`. Setting this without
    * `hasSearch` warns in development and offers nothing.
@@ -1069,8 +1069,7 @@ export interface MultiSelectorProps<
 }
 
 // Whether any declared option — at any depth of sections, before any query
-// filters it — carries an action. Presence only: the node is never read
-// (spec:AST-058 FR2, DEC-5).
+// filters it — carries an action. Presence only: the node is never read.
 function hasDeclaredAction(options: MultiSelectorOptionType[]): boolean {
   for (const option of options) {
     if (isSection(option)) {
@@ -1275,7 +1274,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const triggerRef = useRef<HTMLElement>(null);
 
   // A hover moves the highlight too, but the focus ring follows the shared
-  // interaction modality (architecture:interaction-modality INV1): it is read
+  // interaction modality: it is read
   // whenever a key or the pointer moves the highlight, so an action cell
   // highlighted after pointer input keeps the hover treatment and no ring.
   const triggerModality = useInteractionModalityTracking();
@@ -1303,8 +1302,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), triggerRef);
 
   // Disabled-reason tooltip listeners attach to the existing trigger container.
@@ -1351,7 +1349,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     [options],
   );
 
-  // Grid mode (spec:AST-058 FR2, DEC-5): decided from the declared options,
+  // Grid mode: decided from the declared options,
   // and latched — once a grid, a grid for the life of the instance, so a
   // query that filters the actioned option out, or options that arrive after
   // a loading state, never flip the role under a screen reader.
@@ -1563,7 +1561,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const hideSurface = surface.hide;
   const isSurfaceOpen = surface.isOpen;
 
-  // AR2: the caller's control must carry its own name. Checked against the
+  // The caller's control must carry its own name. Checked against the
   // rendered DOM in development, never by reading the node.
   useEffect(() => {
     if (!isGrid || !isSurfaceOpen) {
@@ -1646,8 +1644,8 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   // not re-speak on unrelated re-renders. The count, the create row and the
   // empty panel's message state one thing, how the search ended, so they go
   // through the search's own `hasReplace` announcer: one the next keystroke
-  // replaces before it is exposed is withdrawn rather than joined
-  // (`spec:AST-086` FR9, FR13), and keystrokes arriving within one frame,
+  // replaces before it is exposed is withdrawn rather than joined, and
+  // keystrokes arriving within one frame,
   // from a scanner, dictation or automation, say only the last query's.
   // Selection changes keep the plain announcer above, so they still join.
   const announceSearch = useAnnounce({hasReplace: true});
@@ -1693,8 +1691,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   // it, so the region has to say what the panel says. Both
   // `emptyText` and `emptySearchText` take a ReactNode, so the words are read
   // off the rendered element rather than guessed from the prop: a caller who
-  // puts a link in the dead end is announced their link, not a default
-  // (`spec:AST-056` AR1).
+  // puts a link in the dead end is announced their link, not a default.
   //
   // Watching the rendered STATE rather than the keystroke also covers the
   // case the old keystroke-time announcement could not: a fetch that lands
@@ -1711,8 +1708,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const isListEmpty = !isLoading && realItemCount === 0 && !hasCreateRow;
   const isPanelEmpty = surface.isOpen && isListEmpty;
   // Through the search's announcer: the empty panel is how the search ended,
-  // so it and the count replace each other while not yet exposed
-  // (`spec:AST-086` FR13).
+  // so it and the count replace each other while not yet exposed.
   useAnnounceRenderedText(emptyStateRef, isPanelEmpty, searchQuery, {
     announce: announceSearch,
   });
@@ -2304,8 +2300,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
               : undefined
           }
           // In a grid the row is named by its option cell alone, so the
-          // caller's control is never folded into the row's name
-          // (spec:AST-058 AR2).
+          // caller's control is never folded into the row's name.
           aria-labelledby={
             isGrid && !isPartiallySelected
               ? `${getItemId(flatIndex)}-option`
@@ -2313,7 +2308,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           }
           aria-disabled={item.disabled}
           // In a grid the option cell is the click target, so a press on the
-          // action cell never toggles (spec:AST-058 FR4).
+          // action cell never toggles.
           onClick={isGrid ? undefined : toggle}
           onPointerDown={isGrid ? undefined : notePress}
           onMouseEnter={
@@ -2655,7 +2650,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
 
   // A disabled trigger stays focusable but, like a natively disabled button,
   // runs no caller event handler other than focus and blur, and a press on it
-  // reaches no handler at all (`spec:AST-085` FR2).
+  // reaches no handler at all.
   const callerProps = withholdCallerHandlers(rest, isDisabled);
   const {ariaRequired, hasRequiredDescription} = resolveSearchTriggerRequired({
     hasSearch,
@@ -2787,7 +2782,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         }
       },
       // A read-only selector has no selection surface to open, so it must
-      // not advertise one: `spec:AST-011` FR4. Telling a screen-reader user
+      // not advertise one. Telling a screen-reader user
       // "collapsed, has popup" on a control that cannot open leaves them
       // pressing Enter with nothing happening and no way to tell the value
       // is read-only rather than the control broken. The field path below
@@ -2933,14 +2928,14 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
               : undefined
           }
           // A disabled trigger keeps its tab stop and says so through
-          // aria-disabled (`spec:AST-085` FR1); the isDisabled guards in
+          // aria-disabled; the isDisabled guards in
           // useMultiCombobox block every way of opening it.
           aria-disabled={isDisabled ? 'true' : undefined}>
           <span {...stylex.props(styles.triggerContent)}>
             {renderTriggerContent()}
           </span>
         </button>
-        {/* A disabled selector submits no value (`spec:AST-085` FR3). */}
+        {/* A disabled selector submits no value. */}
         {htmlName != null &&
           !isDisabled &&
           value.map(v => (

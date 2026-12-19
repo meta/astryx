@@ -52,12 +52,15 @@ system_specs:
     spec:AST-017/FR23,
     spec:AST-017/FR60,
     spec:AST-020/FR1,
+    spec:AST-020/FR9,
     spec:AST-056/FR3,
     spec:AST-058/FR9,
     spec:AST-085/FR1,
     spec:AST-085/FR4,
     spec:AST-085/FR5,
+    spec:AST-086/FR8,
     spec:AST-086/FR14,
+    spec:AST-092/FR1,
     spec:AST-094/FR13,
   ]
 ---

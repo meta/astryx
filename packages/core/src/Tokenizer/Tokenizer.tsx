@@ -270,7 +270,7 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
    */
   minQueryLength?: number;
   /**
-   * Content shown when the query matched nothing (`spec:AST-056` FR1).
+   * Content shown when the query matched nothing.
    * Takes a `ReactNode`, so a dead end can carry a link or a create row.
    *
    * The message is announced in a polite live region as the text it renders,
@@ -772,12 +772,11 @@ const CREATABLE_ID_PREFIX = '__xds_create__';
 
 // The touch sheet (BottomSheet, its gestures, the confirmation dialog, and
 // the empty state) only renders for the bottom-sheet presentation. Loading it
-// on demand keeps it out of pages whose tokenizers stay inline combobox fields
-// (`component:Tokenizer` PR6).
+// on demand keeps it out of pages whose tokenizers stay inline combobox fields.
 // One import promise, shared by the preload and the lazy element: the sheet
 // presentation loads its chunk as soon as it is active, so the first press
 // does not wait for the network, while nothing of the sheet is rendered until
-// a press (`architecture:component-style-authoring` INV7).
+// a press.
 const importTokenizerBottomSheet = async () => import('./TokenizerBottomSheet');
 // The preload: a failed preload is silent, and the press asks for the sheet
 // again.
@@ -897,9 +896,8 @@ function EndLane({
   children: ReactNode;
 }) {
   const isBusy = useIsBusy(lane);
-  // The search Spinner stays named (family:input-fields FR7) but is not a
-  // live region; the field announces each search's busy start instead
-  // (spec:AST-086 FR8).
+  // The search Spinner stays named but is not a live region; the field
+  // announces each search's busy start instead.
   useBusyAnnouncement(isBusy, loadingLabel, anchorRef);
   if (!isBusy && !hasStaticContent && !hasBusySlot) {
     return null;
@@ -1183,8 +1181,7 @@ export function Tokenizer<T extends SearchableItem>({
   // until BottomSheet has run its exit and handed focus back to the trigger.
   // Without the latch, `adaptive` resolving to `popover` mid-session (a phone
   // turned to landscape) would unmount the sheet and the trigger it returns
-  // focus to in the same render, dropping focus to the page body
-  // (`component:Tokenizer` FR16).
+  // focus to in the same render, dropping focus to the page body.
   const [isSheetPresented, setIsSheetPresented] = useState(false);
   const isSheetPresentation =
     isSheetOpen || isSheetPresented || resolvedPresentation === 'bottom-sheet';
@@ -1198,7 +1195,7 @@ export function Tokenizer<T extends SearchableItem>({
   const triggerRef = useRef<HTMLButtonElement>(null);
   // The sheet's query between presentations: the sheet is in the DOM only
   // from a press until its exit completes, and a close the field forces
-  // keeps the query (FR18). The ref follows every report; the press
+  // keeps the query. The ref follows every report; the press
   // snapshots it into the state the next presentation starts from.
   const sheetQueryRef = useRef(openingQuery ?? '');
   // The first open after mount starts with the opening query, in whichever
@@ -1282,9 +1279,8 @@ export function Tokenizer<T extends SearchableItem>({
   // When a presentation swap removes the focused control (the latch
   // releasing into the popover, or `adaptive` changing while the sheet is
   // closed), the new presentation's control takes the focus over, so focus
-  // never lands on the page body (`component:Tokenizer` FR16, `spec:AST-085`
-  // FR4). Both controls' callback refs own the hand-off
-  // (`architecture:react-component-runtime` INV6): the detaching control
+  // never lands on the page body. Both controls' callback refs own the
+  // hand-off: the detaching control
   // notes that it held focus — it is still in the document then, so this also
   // covers a control focused before hydration (`hasAutoFocus`), which no focus
   // event reported — and the attaching control takes it.
@@ -1308,7 +1304,7 @@ export function Tokenizer<T extends SearchableItem>({
   }, []);
   // The trigger's accessible description names the selected tokens: the
   // button's children are tokens whose own content assistive technology
-  // leaves out of a button's name (`spec:AST-020` FR1).
+  // leaves out of a button's name.
   const triggerTokensId = useId();
   // Each rendered token's id, for the trigger's description; the item id is
   // an arbitrary string, so it is encoded rather than used as is.
@@ -1316,7 +1312,7 @@ export function Tokenizer<T extends SearchableItem>({
     `${triggerTokensId}-${encodeURIComponent(itemId)}`;
   // Props that describe the inline combobox have no surface in the sheet
   // presentation. Say so once in development rather than dropping them
-  // silently (`architecture:public-component-api` INV3).
+  // silently.
   const inertSheetProps = isSheetPresentation
     ? (
         [
@@ -1350,7 +1346,7 @@ export function Tokenizer<T extends SearchableItem>({
     // eslint-disable-next-line @eslint-react/exhaustive-deps -- keyed by the joined names
   }, [inertSheetPropsKey]);
   // A field that becomes disabled cannot keep its sheet open, and must not
-  // reopen it when re-enabled (`component:Tokenizer` FR17). Adjusted in the
+  // reopen it when re-enabled. Adjusted in the
   // render that sees the change, not an effect, so no frame shows both.
   const [wasDisabled, setWasDisabled] = useState(isDisabled);
   // A sheet that was open when the field became disabled stays mounted,
@@ -1431,7 +1427,7 @@ export function Tokenizer<T extends SearchableItem>({
   );
 
   // The sheet presentation has no input; the public ref reaches the trigger,
-  // the control it stands for (`family:input-fields` FR10). The
+  // the control it stands for. The
   // disabled-message tooltip anchors to the field box around it, as it
   // anchors to the inline field's wrapper.
   const triggerMergedRef = useMergedRefs<HTMLButtonElement>(
@@ -1615,7 +1611,7 @@ export function Tokenizer<T extends SearchableItem>({
   // Filter out already-selected items from search results. Keyed by the ids,
   // not the array: an equal new `value` array on every render keeps the
   // filtered source, and the key tells an open list to reload only when the
-  // committed values really change (FR13).
+  // committed values really change.
   const selectedIdKey = useMemo(
     () => JSON.stringify(value.map(item => item.id)),
     [value],
@@ -1625,7 +1621,7 @@ export function Tokenizer<T extends SearchableItem>({
     [selectedIdKey],
   );
   // Tells an open list to reload when the committed values change, or to
-  // close once they reach the limit (FR13, FR15).
+  // close once they reach the limit.
   const committedChoices = useMemo(
     () => ({key: selectedIdKey, ids: selectedIds, isAtLimit: isAtMax}),
     [selectedIdKey, selectedIds, isAtMax],
@@ -1645,8 +1641,7 @@ export function Tokenizer<T extends SearchableItem>({
 
   const filteredSource: SearchSource<T> = useMemo(
     () => ({
-      // Committed values leave every list, partial or final
-      // (component:Tokenizer FR13, spec:AST-092 FR1).
+      // Committed values leave every list, partial or final.
       search: async (query: string, context?: SearchContext<T>) => {
         const results = await searchSource.search(
           query,
@@ -1712,9 +1707,9 @@ export function Tokenizer<T extends SearchableItem>({
 
   // Announce token add/remove politely via a persistent live region.
   // Announce token add/remove politely. `useAnnounce` follows where this
-  // call is made (`spec:AST-086` FR14): the inline field's words go to the
+  // call is made: the inline field's words go to the
   // shared channel, or into the modal that encloses the field. The sheet's
-  // own changes are announced from inside the sheet, where FR14 routes them
+  // own changes are announced from inside the sheet, where `useAnnounce` routes them
   // into the sheet's dialog; the handlers below stay silent for those.
   const announce = useAnnounce();
 
@@ -1818,7 +1813,7 @@ export function Tokenizer<T extends SearchableItem>({
   );
 
   // A composing component that words its own Clear all (PowerSearch) provides
-  // its words; otherwise the field's own (component:Tokenizer AR7).
+  // its words; otherwise the field's own.
   const clearAllMessage =
     use(TokenizerClearAllMessageContext) ?? t('@astryx.tokenizer.allRemoved');
   const handleClearAll = useCallback(
@@ -1962,8 +1957,7 @@ export function Tokenizer<T extends SearchableItem>({
 
   // Self-authored position styles (positioning: 'custom' below): explicit
   // anchor() insets pin the expanded layer over the field itself.
-  // `left` is physical, so this popover does not yet mirror in RTL —
-  // known follow-up from #3389.
+  // `left` is physical, so this popover does not yet mirror in RTL.
   const popoverOverrideStyle: React.CSSProperties = {
     top: 'anchor(top)',
     left: 'anchor(start)',
@@ -2105,7 +2099,7 @@ export function Tokenizer<T extends SearchableItem>({
                     minQueryLength={isAtMax ? Infinity : minQueryLength}
                     emptySearchText={emptySearchText}
                     isDisabled={isDisabled}
-                    // A disabled field keeps its tab stop (spec:AST-085 FR1). In
+                    // A disabled field keeps its tab stop. In
                     // unfocusedLayer mode the placeholder is that stop.
                     isFocusableDisabled={isDisabled}
                     hasAutoFocus={hasAutoFocus}
@@ -2124,7 +2118,7 @@ export function Tokenizer<T extends SearchableItem>({
                       isEffectivelyRequired || rest['aria-required']
                     }
                     // An error status is exposed on the combobox as on every other field
-                    // (WCAG 4.1.2; spec:AST-020 FR9). Without one, a caller's own
+                    // (WCAG 4.1.2). Without one, a caller's own
                     // aria-required / aria-invalid still applies.
                     aria-invalid={
                       localStatus?.type === 'error' || rest['aria-invalid']
@@ -2249,7 +2243,7 @@ export function Tokenizer<T extends SearchableItem>({
     }
     // Focus that returns from the field's own sheet, or that a presentation swap
     // hands over, does not enter from outside. The caller's onFocus stays quiet
-    // for it (`family:input-fields` FR10).
+    // for it.
     const isInsideTheField =
       (isReturningFromSheet && hasReportedFocusRef.current) ||
       isHandingOffFocusRef.current;
@@ -2331,10 +2325,10 @@ export function Tokenizer<T extends SearchableItem>({
             aria-disabled={isDisabled || undefined}
             // The description follows the inline input's order: the caller's
             // ids, the field description, the status message, then the
-            // disabled reason (`spec:AST-085` FR5). The hidden count and the
+            // disabled reason. The hidden count and the
             // token labels follow, each by id. The algorithm separates
-            // referenced elements, so no list punctuation is written here
-            // (AR6). A default token is display-only and is its own label. A
+            // referenced elements, so no list punctuation is written here.
+            // A default token is display-only and is its own label. A
             // custom token can hold controls, so a hidden copy of its item
             // label stands in.
             aria-describedby={
@@ -2349,8 +2343,7 @@ export function Tokenizer<T extends SearchableItem>({
             }
             // The open runs first and the caller's onClick after it, as the
             // inline input composes its click: a caller observes the click but
-            // cannot cancel the field's own handling
-            // (`family:input-fields` FR10).
+            // cannot cancel the field's own handling.
             onClick={composeEventHandlers<React.MouseEvent<HTMLButtonElement>>(
               () => {
                 if (isDisabled) {
@@ -2439,7 +2432,7 @@ export function Tokenizer<T extends SearchableItem>({
         {/* Mounted from the press until the sheet's exit has completed and
             focus is back on the trigger (`isSheetPresented`): at rest the
             field renders its trigger alone — no closed dialog, rows, search
-            field or confirmation in the DOM (INV7). */}
+            field or confirmation in the DOM. */}
         {(isSheetOpen || isSheetPresented) &&
           (!isDisabled || keepsSheetWhileDisabled) && (
             <TokenizerSheetHost

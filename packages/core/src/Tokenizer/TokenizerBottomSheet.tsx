@@ -12,8 +12,7 @@
  *   with a search row on top, stable-order checkbox rows, progressive
  *   long-list rendering, an optional create row, and a confirmed Clear all
  * @position Internal presentation surface of Tokenizer. Loaded on demand by
- *   Tokenizer.tsx so the inline combobox never carries it
- *   (`component:Tokenizer` PR6).
+ *   Tokenizer.tsx so the inline combobox never carries it.
  *
  * Selection itself stays in Tokenizer: this surface receives `onAdd`,
  * `onRemove`, and `onClearAll` so the add/remove announcements, the create
@@ -78,7 +77,7 @@ registerEnglishFallback(english);
  * real item with a `create` change.
  */
 const CREATABLE_ID_PREFIX = '__xds_create__';
-/** Rows rendered per batch while a long list scrolls (`component:Tokenizer` FR21). */
+/** Rows rendered per batch while a long list scrolls. */
 export const LIST_RENDER_BATCH_SIZE = 50;
 const EMPTY_RESULTS: never[] = [];
 /** Distance from the list's end at which the next batch renders. */
@@ -217,8 +216,7 @@ export interface TokenizerBottomSheetProps<T extends SearchableItem> {
    * a press until its exit completes, so the field keeps the query between
    * mounts from what `onChangeQuery` reported: a close the field forces
    * (becoming disabled while open) keeps it, as nothing the person did
-   * changed it, while a close the person makes clears and reports it
-   * (`component:Tokenizer` FR18).
+   * changed it, while a close the person makes clears and reports it.
    */
   initialQuery: string;
   /** The field label; names the sheet, the search field, and the list. */
@@ -352,20 +350,18 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // The Clear all confirmation is in the DOM only from the Clear all press
   // until it closes — mounted open, as the sheet itself is mounted from the
   // trigger's press — so an open sheet with no confirmation pending carries
-  // no closed dialog (`architecture:component-style-authoring` INV7). Dialog
-  // has an entrance animation and no exit, so a close is its unmount; the
-  // close handler commits that unmount at once and then places focus itself,
-  // now that the modal is gone and the sheet's content can take focus again
-  // (`architecture:react-component-runtime` INV2). After a clear, Clear all
-  // is aria-disabled but stays focusable, so it keeps focus (FR24,
-  // `spec:AST-085` FR4). Focus on the search field opens the on-screen
-  // keyboard over the cleared rows. A confirmed clear is announced too — a
-  // change the person hears about, as an add or a remove is
-  // (`component:Tokenizer` AR6) — after the confirmation's dialog has gone,
-  // so the sheet is the modal on top and the words are delivered inside it
-  // (`spec:AST-086` FR14), not into a covered sheet. Every announcement the
-  // sheet makes goes through `useAnnounce`, called inside the sheet's
-  // dialog, so FR14 routes the words into it while the sheet is open.
+  // no closed dialog. Dialog has an entrance animation and no exit, so a
+  // close is its unmount; the close handler commits that unmount at once and
+  // then places focus itself, now that the modal is gone and the sheet's
+  // content can take focus again. After a clear, Clear all is aria-disabled
+  // but stays focusable, so it keeps focus. Focus on the search field opens
+  // the on-screen keyboard over the cleared rows. A confirmed clear is
+  // announced too — a change the person hears about, as an add or a remove
+  // is — after the confirmation's dialog has gone, so the sheet is the modal
+  // on top and the words are delivered inside it, not into a covered sheet.
+  // Every announcement the sheet makes goes through `useAnnounce`, called
+  // inside the sheet's dialog, so `useAnnounce` routes the words into it
+  // while the sheet is open.
   const [isClearConfirmationOpen, setIsClearConfirmationOpen] = useState(false);
   const [isDiscardConfirmationOpen, setIsDiscardConfirmationOpen] =
     useState(false);
@@ -404,7 +400,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
 
   // ---- sheet session ----
   // Starts from the field's copy, which `onChangeQuery` keeps current, so the
-  // query survives the sheet's unmount between presentations (FR18).
+  // query survives the sheet's unmount between presentations.
   const [query, setQuery] = useState(initialQuery);
   const [sourceResults, setSourceResults] = useState<T[]>([]);
   // Matches the cap hid from the last answer: the result count names every
@@ -413,7 +409,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
   const trimmedQueryForSearch = query.trim();
   // A query shorter than `minQueryLength` is never searched: no source rows,
   // no busy feedback, no empty state, no outcome announcement, as the inline
-  // field shows nothing for such a query (`component:Tokenizer` FR20).
+  // field shows nothing for such a query.
   const isBelowMinQuery =
     trimmedQueryForSearch !== '' &&
     trimmedQueryForSearch.length < minQueryLength;
@@ -425,13 +421,13 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // comes to be: the initial one, an open, a change.
   const willSearchFor = (trimmed: string) =>
     trimmed === '' || trimmed.length >= minQueryLength;
-  // Pending from open, and from each query change, until that search settles
-  // (`component:Tokenizer` FR20). Set where the change happens rather than in
+  // Pending from open, and from each query change, until that search settles.
+  // Set where the change happens rather than in
   // the Effect, so the debounce window never shows a stale empty state. The
   // sheet mounts already open (the field mounts it from the press), so its
   // first render is its open: the initial state is derived from the initial
   // query the way an open derives it — a kept query below the threshold
-  // (after a close the field forced, FR18) starts settled, not pending for a
+  // (after a close the field forced) starts settled, not pending for a
   // search that never runs.
   const [isPending, setIsPending] = useState(
     () => !isOpen || willSearchFor(initialQuery.trim()),
@@ -478,7 +474,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
       setIsClearConfirmationOpen(false);
       setIsDiscardConfirmationOpen(false);
       // An open lists the bootstrap set, or searches a query kept across a
-      // close the field forced (FR18), and that load is pending; a kept
+      // close the field forced, and that load is pending; a kept
       // query below the threshold leaves nothing pending, since no search
       // runs for it.
       const willSearch = willSearchFor(trimmedQueryForSearch);
@@ -497,10 +493,10 @@ function TokenizerSheetContent<T extends SearchableItem>({
   }
 
   // Done, swipe, scrim, and Escape alike clear the query, so the next open
-  // lists the bootstrap set (FR18); a close the field forced (becoming
+  // lists the bootstrap set; a close the field forced (becoming
   // disabled while open) keeps it, since nothing the person did changed it.
   // Cleared and reported from the closing event through this handle, never
-  // from render (`architecture:react-component-runtime` INV2).
+  // from render.
   useImperativeHandle(
     clearQueryRef,
     () => () => {
@@ -531,10 +527,10 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // waits `debounceMs`. A layout effect, so a source that answers
   // synchronously settles before the browser paints the open commit: the
   // Loading row never reaches the screen and no busy start is announced for
-  // it (`component:Tokenizer` FR20). Cleanup clears the debounce timer so a
+  // it. Cleanup clears the debounce timer so a
   // superseded query never fetches, and the sequence guard drops a response
-  // that lands after a newer request, so the list never shows stale results
-  // (`architecture:react-component-runtime` INV3). Cleanup also cancels a
+  // that lands after a newer request, so the list never shows stale results.
+  // Cleanup also cancels a
   // request its source has not answered — on a newer query, on close and on
   // unmount — on the source that started it, as the inline field does.
   useIsomorphicLayoutEffect(() => {
@@ -633,7 +629,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // A settled search may remove the row that holds focus: it was listed from
   // the previous search and is not in this one. Focus would fall to the page
   // body behind the modal; the search field takes it instead, where the next
-  // query starts (FR20, `spec:AST-085` FR4).
+  // query starts.
   useEffect(() => {
     if (!isOpen || isPending || !isRowFocusedRef.current) {
       return;
@@ -647,7 +643,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
 
   // `action` is declared on `SearchableItem` for the grid-adopting hosts; the
   // sheet rows have not adopted it, so a row renders the item without the
-  // control and says so (`spec:AST-058` FR9), as the inline panel does.
+  // control and says so, as the inline panel does.
   if (results.some(item => item.action != null)) {
     warnOnce(
       'tokenizer-sheet:item-action',
@@ -657,10 +653,9 @@ function TokenizerSheetContent<T extends SearchableItem>({
     );
   }
 
-  // The pending Spinner below stays named, as the inline field's does
-  // (`family:input-fields` FR7), but is not a live region; the sheet announces
-  // each busy start once, through the region inside its own modal dialog
-  // (`spec:AST-086` FR8, FR14).
+  // The pending Spinner below stays named, as the inline field's does, but is
+  // not a live region; the sheet announces each busy start once, through the
+  // region inside its own modal dialog.
   useBusyAnnouncement(
     isOpen && isPending,
     t('@astryx.typeahead.loading'),
@@ -764,8 +759,8 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // nothing — nothing selected and a source whose bootstrap set is empty,
   // such as a search-only source — shows only the search field, no list, no
   // message, and announces nothing, as the inline field opens no menu and
-  // reports nothing for a bootstrap that returned nothing (`component:Tokenizer`
-  // FR20): nothing has failed, typing is what finds items.
+  // reports nothing for a bootstrap that returned nothing: nothing has
+  // failed, typing is what finds items.
   const isSettledEmpty =
     !isPending &&
     !isBelowMinQuery &&
@@ -783,16 +778,15 @@ function TokenizerSheetContent<T extends SearchableItem>({
       ? emptySearchText
       : t('@astryx.typeahead.emptySearchResults');
 
-  // How each search ended, once per settle (`component:Tokenizer` AR6),
+  // How each search ended, once per settle,
   // keyed on the search's number. The result count is an action announcement
   // this owner makes. The empty state's words are rendered content: the
   // default EmptyState announces its own title and description once when it
-  // appears (its own contract, `spec:AST-086` FR2, FR11), so the sheet speaks
+  // appears (its own contract), so the sheet speaks
   // nothing for it; a caller's `emptySearchText` element is the sheet's own
-  // rendered content, so the shared own-content module reads and speaks it
-  // (`spec:AST-056` FR3, `architecture:react-component-runtime` INV10). Both
-  // go through `useAnnounce`, which, called from inside the sheet's dialog,
-  // routes into it while the sheet is open (`spec:AST-086` FR14).
+  // rendered content, so the shared own-content module reads and speaks it.
+  // Both go through `useAnnounce`, which, called from inside the sheet's
+  // dialog, routes into it while the sheet is open.
   const hasCustomEmptyElement =
     typeof emptySearchText !== 'string' && emptySearchText != null;
   useAnnounceRenderedText(
@@ -923,15 +917,15 @@ function TokenizerSheetContent<T extends SearchableItem>({
                 // reload shows its pending state and reports the change.
                 handleQueryChange('');
                 // The row this control sits on is gone with the query; the
-                // search field is where the next value starts (FR22).
+                // search field is where the next value starts.
                 searchRef.current?.focus();
               }}
             />
           </div>
         ) : null}
         {isPending ? (
-          // Named busy feedback while the source works
-          // (`family:input-fields` FR7), above any rows still listed from
+          // Named busy feedback while the source works, above any rows still
+          // listed from
           // the previous search; the empty states wait for it.
           <div {...stylex.props(styles.pending)}>
             <Spinner
@@ -959,7 +953,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
           // A list of items: each listitem carries its place in the whole
           // set, not the rendered window, so a person moving through the
           // rows hears "n of total" and learns more exist before the list
-          // has scrolled (FR21). The position attributes live on the
+          // has scrolled. The position attributes live on the
           // listitem because `checkbox` does not admit them.
           <div role="list" {...stylex.props(styles.rows)}>
             {renderedItems.map((item, index) => {
@@ -985,7 +979,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
                         ? () => {
                             // Focus reaching the last rendered row renders the
                             // next batch, so Tab and arrow keys reach every row
-                            // without a scroll (FR21).
+                            // without a scroll.
                             setRenderedItemCount(current =>
                               Math.min(
                                 current + LIST_RENDER_BATCH_SIZE,
@@ -1051,8 +1045,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
           size="lg"
           isDisabled={draftValue.length === 0}
           // With a tooltip, Button uses aria-disabled, so Clear all stays
-          // focusable after a clear and says why it does nothing
-          // (`spec:AST-085` FR1; FR24).
+          // focusable after a clear and says why it does nothing.
           tooltip={
             draftValue.length === 0
               ? t('@astryx.tokenizer.nothingToClear')
