@@ -4,8 +4,7 @@
  * @file PressTracker.ts
  * @input Touches the arena delivers to a pressable view (TouchConsumer)
  * @output Exports createPressTracker and its PressTracker interface
- *   (UIControl's touch tracking, built by a factory per
- *   architecture:react-component-runtime INV13), its options, the
+ *   (UIControl's touch tracking, built by a factory), its options, the
  *   control event type, and PRESS_PROFILES (a control's and a table cell's
  *   tracking and release clock)
  * @position View-level consumer of packages/core/src/gestures: what a
@@ -31,8 +30,8 @@
  *
  * - `control` (a button, a switch): as above.
  * - `cell` (a table or collection row): the highlight waits the
- *   content-touch delay inside a scroll view and comes on at once outside one
- *   (`spec:AST-094` FR11), travel past the pan hysteresis cancels the press
+ *   content-touch delay inside a scroll view and comes on at once outside one,
+ * travel past the pan hysteresis cancels the press
  *   for good (the scroll view took the touch), and a quicker tap highlights
  *   at the lift straight into the release, with no flash.
  *
@@ -93,7 +92,7 @@ export interface PressTrackerOptions {
    * For a control whose own record defines a hold action (a stepper's
    * hold-repeat): pass `lockSelection` (utils/selectionLock.ts) to turn
    * text selection and the callout off for each press by a finger or a pen,
-   * under any primary pointer (`spec:AST-094` FR41). A control whose hold
+   * under any primary pointer. A control whose hold
    * does nothing passes none. @default undefined
    */
   selectionLock?: SelectionLock;
@@ -128,7 +127,7 @@ export interface PressTrackerOptions {
    * Whether this finger is braking a scroll it set moving (see
    * GestureHost.isScrollBraking): a native list highlights nothing for one,
    * and the control does not track it at all. Asked only for a finger: a
-   * mouse or a pen never brakes (`spec:AST-094` FR11).
+   * mouse or a pen never brakes.
    */
   isBraking?: (touch: GestureTouch) => boolean;
 }
@@ -160,8 +159,8 @@ export const PRESS_PROFILES = {
   },
   /**
    * A table or collection cell: inside a scroll view it highlights after the
-   * content-touch delay, outside one at once (AST-094 FR11: the delay applies
-   * only inside scroll views); cancelled by the scroll.
+   * content-touch delay, outside one at once, and the scroll cancels it. The
+   * delay applies only inside scroll views (AST-094 FR11).
    */
   cell: {
     highlightDelay: 'inScrollers',
@@ -175,8 +174,7 @@ export type PressProfileName = keyof typeof PRESS_PROFILES;
 
 /**
  * UIButton's rule, the tracker's default ancestor veto: an ancestor's
- * single-finger single tap. A tap is told apart by its `kind`
- * (`architecture:react-component-runtime` INV13).
+ * single-finger single tap. A tap is told apart by its `kind`.
  */
 export function vetoesSingleTap(recognizer: GestureRecognizer): boolean {
   if (recognizer.kind !== 'tap') {
@@ -206,7 +204,7 @@ export interface PressTracker extends TouchConsumer {
   trackingExpansion: number;
   /**
    * Whether the control takes touches now: a disabled one gives the host no
-   * reason to listen (`spec:AST-094` FR24).
+   * reason to listen.
    */
   isEnabled(): boolean;
   allowsAncestorRecognizer(recognizer: unknown): boolean;
@@ -220,7 +218,7 @@ export interface PressTracker extends TouchConsumer {
    * waits on the main thread.
    */
   readonly keepsTouch?: (touchId: number) => boolean;
-  /** The selection lock of a control whose hold acts (FR41); see the option. */
+  /** The selection lock of a control whose hold acts; see the option. */
   readonly selectionLock: SelectionLock | undefined;
 }
 
@@ -328,7 +326,7 @@ export function createPressTracker(options: PressTrackerOptions): PressTracker {
       if (
         touchId != null ||
         options.isEnabled?.() === false ||
-        // The scroll brake is a finger's (`spec:AST-094` FR11, DEC-21).
+        // The scroll brake is a finger's.
         (touch.pointerType === 'touch' && options.isBraking?.(touch) === true)
       ) {
         return;
