@@ -16,9 +16,8 @@
 #   exempt; a lookup that fails runs the suite. So is a head an engineering
 #   or design owner approved: every owner review can run full CI. A pull
 #   request from this repository reads the design owners from the repository
-#   variable, and a fork reads .github/DESIGNOWNERS on its base branch. The review-pass run, which
-#   ci-review-pass.yml starts with the workflow token, is held like a first
-#   run.
+#   variable, and a fork reads .github/DESIGNOWNERS on its base branch. A
+#   re-run the workflow token starts is held like a first run.
 # - So is a pull request labelled `release-critical` (spec:AST-030 DEC-30),
 #   the label last applied by someone with write access, as the `ci:run-*`
 #   labels count (run-labels.cjs); a lookup that fails does not count it. A
@@ -106,10 +105,10 @@ runs:
               const nodes = await openPullRequests();
               const older = list => list.filter(p => p.number < pr.number).length;
               if (older(nodes.filter(p => mine(p.headRefName))) >= OLDEST) {
-                return `Queued behind your ${OLDEST} oldest PRs: runs at a review-pass run once it is among them, or at the pre-merge re-run.`;
+                return `Queued behind your ${OLDEST} oldest PRs: runs at a push once it is among them, at an engineering or design owner's approval within six hours of this run, or at the pre-merge re-run.`;
               }
               if (shared && older(nodes) >= 5) {
-                return "Queued behind the shared login's 5 oldest PRs: runs at a review-pass run once it is among them, or at the pre-merge re-run.";
+                return "Queued behind the shared login's 5 oldest PRs: runs at a push once it is among them, at an engineering or design owner's approval within six hours of this run, or at the pre-merge re-run.";
               }
             },
             // A heavy run is a run on one of those pull requests whose heavy job
@@ -144,7 +143,7 @@ runs:
                 }
               }
               if (laneHeavy >= DAILY || (shared && loginHeavy >= 40)) {
-                return 'Daily heavy-run cap reached: runs at a review-pass run after the cap resets, or at the pre-merge re-run.';
+                return "Daily heavy-run cap reached: runs at a push after the cap resets, at an engineering or design owner's approval within six hours of this run, or at the pre-merge re-run.";
               }
             },
           ];

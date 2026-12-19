@@ -5,8 +5,8 @@
  * @input ci.yml and lint.yml, and the heavy turn's deferral reader
  * @output Tests that a required context never fails, and never passes, for a
  *   run that did not run its suites: a fork waiting for its ci:run label, a
- *   full CI, a superseded head and a deferred push report under another
- *   name and end without a failing step, so the required context stays
+ *   full CI, a superseded head and a push the heavy-suite cap holds report
+ *   under another name and end without a failing step, so the required context stays
  *   expected; a run that runs its suites reports the required name, and a
  *   suite that failed still fails it (spec:AST-030 FR7, FR16, FR17, FR20)
  * @position Workflow contract test, beside ci-heavy-deferral.test.mjs
@@ -169,10 +169,6 @@ const NOT_RUN = {
   "room's superseded head": {
     github: github(),
     needs: {room: {result: 'success', outputs: {superseded: 'true'}}},
-  },
-  'a deferred push': {
-    github: github(),
-    needs: {'heavy-ci': {result: 'success', outputs: {deferred: 'true'}}},
   },
   'a push the heavy-suite cap holds': {
     github: github(),

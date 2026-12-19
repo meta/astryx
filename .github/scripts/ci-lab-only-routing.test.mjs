@@ -230,7 +230,7 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     }
   });
 
-  it('runs no heavy suite, and defers nothing for an agent push', () => {
+  it('runs no heavy suite', () => {
     // Interaction proofs and native Swift read `applies`, which a Lab-only
     // change turns false in the scope action itself.
     expect(read('.github/actions/test-scope/action.yml')).toContain(
@@ -251,14 +251,6 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     }
     expect(read('.github/actions/test-scope/action.yml')).toContain(
       "if (specialized && classified.lab_only !== 'true') {",
-    );
-    const decide = step(
-      'heavy-ci',
-      'Defer the heavy suites unless the change is spec-only, docs-only or Lab-only',
-    );
-    expect(decide.env.LAB_ONLY).toBe('${{ steps.scope.outputs.lab_only }}');
-    expect(decide.run).toContain(
-      'if [ "$SPEC_ONLY" = true ] || [ "$LAB_ONLY" = true ] || [ "$RN_ONLY" = true ] || [ "$RELEASE_CRITICAL" = true ] || [ "$REVIEW_PASSES" = true ]; then',
     );
   });
 

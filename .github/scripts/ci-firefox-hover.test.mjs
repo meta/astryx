@@ -83,7 +83,6 @@ describe('the pull-request Firefox hover leg', () => {
     expect(job.if).toContain(
       "needs.interaction-legs.outputs.firefox == 'true'",
     );
-    expect(job.if).toContain("needs.heavy-ci.outputs.deferred != 'true'");
     expect(job.if).toContain("needs.build-storybook.result == 'success'");
   });
 
