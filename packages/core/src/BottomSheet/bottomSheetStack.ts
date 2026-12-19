@@ -530,8 +530,8 @@ function stopListeningForPresses(doc: Document): void {
  * sheet it landed in has been replaced or has closed — its target sits in
  * an inert or no longer presented dialog — or once a replace has consumed
  * it: a step advanced by code shortly after a Submit press (a "Processing"
- * interstitial) is then judged by where focus is, inside the step, and
- * hands off normally.
+ * interstitial) is then judged by where focus is: focus is inside the step,
+ * so the flip runs the step hand-off.
  */
 const PRESS_ACTOR_WINDOW_MS = 1000;
 

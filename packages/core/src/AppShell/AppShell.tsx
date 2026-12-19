@@ -758,9 +758,9 @@ export function AppShell({
 
   // With `fill`, main is the page's scroller. While its content overflows it
   // must be reachable from the keyboard even when nothing inside it is
-  // focusable: it joins the tab order, and Tab entry moves on
-  // to its first link or button when it has one. Only `fill` observes main
-  // (PR1); LayoutContent keeps owning main's overflow and styles.
+  // focusable: it joins the tab order, and Tab entry moves on to its first link
+  // or button when it has one. Only `fill` observes main; LayoutContent keeps
+  // owning main's overflow and styles.
   const [isMainOverflowing, setIsMainOverflowing] = useState(false);
   const isMainScrollRegion = isFill && isMainOverflowing;
   // Main's node is owned through a ref, never React state. Under `fill` its
