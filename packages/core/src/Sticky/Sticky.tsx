@@ -29,11 +29,13 @@ const styles = stylex.create({
 });
 
 const dynamicStyles = stylex.create({
-  insetBlockStart: (offset: number | string) => ({insetBlockStart: offset}),
-  insetBlockEnd: (offset: number | string) => ({insetBlockEnd: offset}),
   insetInlineStart: (offset: number | string) => ({insetInlineStart: offset}),
   insetInlineEnd: (offset: number | string) => ({insetInlineEnd: offset}),
 });
+
+function cssLength(value: number | string): string {
+  return typeof value === 'number' ? `${value}px` : value;
+}
 
 // =============================================================================
 // Types
@@ -145,14 +147,21 @@ export function Sticky({
   const onInlineAxis = axis === 'inline' || axis === 'both';
   const hasBlockEdge = inset?.blockStart != null || inset?.blockEnd != null;
   const hasInlineEdge = inset?.inlineStart != null || inset?.inlineEnd != null;
-  const blockEdgeStyles = [
-    inset?.blockStart != null
-      ? dynamicStyles.insetBlockStart(inset.blockStart)
-      : null,
-    inset?.blockEnd != null
-      ? dynamicStyles.insetBlockEnd(inset.blockEnd)
-      : null,
-  ];
+  // StyleX lowers insetBlockStart/insetBlockEnd to top/bottom, which are the
+  // wrong edges in a vertical writing mode, so the block edges are inline
+  // logical properties.
+  const blockEdgeStyle: React.CSSProperties = {};
+  if (isEnabled && onBlockAxis) {
+    blockEdgeStyle.insetBlockStart =
+      inset?.blockStart != null
+        ? cssLength(inset.blockStart)
+        : hasBlockEdge
+          ? undefined
+          : '0px';
+    if (inset?.blockEnd != null) {
+      blockEdgeStyle.insetBlockEnd = cssLength(inset.blockEnd);
+    }
+  }
   const inlineEdgeStyles = [
     inset?.inlineStart != null
       ? dynamicStyles.insetInlineStart(inset.inlineStart)
@@ -164,11 +173,6 @@ export function Sticky({
 
   const stickyStylexProps = stylex.props(
     isEnabled ? styles.sticky : null,
-    isEnabled && onBlockAxis
-      ? hasBlockEdge
-        ? blockEdgeStyles
-        : dynamicStyles.insetBlockStart(0)
-      : null,
     isEnabled && onInlineAxis
       ? hasInlineEdge
         ? inlineEdgeStyles
@@ -181,7 +185,10 @@ export function Sticky({
     <div
       ref={ref}
       data-testid={testId}
-      {...mergeProps(stickyStylexProps, className, style)}
+      {...mergeProps(stickyStylexProps, className, {
+        ...blockEdgeStyle,
+        ...style,
+      })}
       {...restProps}>
       {children}
     </div>

@@ -10,9 +10,9 @@ import {Sticky} from '../Sticky';
 const customStyles = stylex.create({custom: {marginTop: 16}});
 
 /**
- * The computed edge for each side. jsdom reports inline logical edges under
- * their logical names and block edges as top/bottom, and keeps StyleX's
- * `var(--x-*)` indirection, so resolve that to the value the style carries.
+ * The computed edge for each side. The block edges are inline logical
+ * properties; the inline edges come from StyleX classes, whose `var(--x-*)`
+ * indirection is resolved to the value the style carries.
  */
 function edgeValue(
   element: HTMLElement,
@@ -28,8 +28,8 @@ function edgeValue(
 function rawEdges(element: HTMLElement) {
   const style = getComputedStyle(element);
   return {
-    blockStart: style.insetBlockStart || style.top,
-    blockEnd: style.insetBlockEnd || style.bottom,
+    blockStart: style.insetBlockStart,
+    blockEnd: style.insetBlockEnd,
     inlineStart: style.insetInlineStart,
     inlineEnd: style.insetInlineEnd,
   };
@@ -197,10 +197,7 @@ describe('Sticky component', () => {
 
   it('keeps the start edge fallback on an axis with no inset set', () => {
     render(
-      <Sticky
-        axis="both"
-        inset={{blockStart: 24, inlineEnd: 8}}
-        data-testid="sticky">
+      <Sticky axis="both" inset={{blockStart: 24}} data-testid="sticky">
         <div data-testid="child">Test Content</div>
       </Sticky>,
     );
@@ -208,9 +205,30 @@ describe('Sticky component', () => {
     expect(computedEdges(screen.getByTestId('sticky'))).toEqual({
       blockStart: '24px',
       blockEnd: '',
-      inlineStart: '',
-      inlineEnd: '8px',
+      inlineStart: '0',
+      inlineEnd: '',
     });
+  });
+
+  it('sets the block edges as logical inline properties, not top and bottom', () => {
+    render(
+      <Sticky
+        axis="block"
+        inset={{blockStart: 8, blockEnd: 16}}
+        data-testid="sticky">
+        <div data-testid="child">Test Content</div>
+      </Sticky>,
+    );
+
+    const stickyElement = screen.getByTestId('sticky');
+    expect(stickyElement.style.getPropertyValue('inset-block-start')).toBe(
+      '8px',
+    );
+    expect(stickyElement.style.getPropertyValue('inset-block-end')).toBe(
+      '16px',
+    );
+    expect(getComputedStyle(stickyElement).top).toBe('');
+    expect(getComputedStyle(stickyElement).bottom).toBe('');
   });
 
   it('ignores the inset of an axis that is not enabled', () => {
