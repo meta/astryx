@@ -16,10 +16,10 @@
  *   alike. Where the primary pointer is coarse the host listens while something
  *   enabled could take a touch. Where it is fine, each element with an enabled
  *   recognizer or consumer keeps one passive `pointerdown` listener and the
- *   page has none; a press on it (a mouse's primary button, a pen, or a finger,
- *   whose `pointerdown` comes before its `touchstart`) installs the host's page
- *   listeners, which go once that press's contacts end and the arena has
- *   decided them, a tap that waits on a double tap included. After the last
+ *   page has none. A press on it installs the host's page listeners: a mouse's
+ *   primary button, a pen, or a finger, whose `pointerdown` comes before its
+ *   `touchstart`. The listeners go once that press's contacts end and the arena
+ *   has decided them, a tap that waits on a double tap included. After the last
  *   detach the host holds nothing: no listener, note, frame or timer
  *   (releaseWhenIdle). Under every pointer, an element whose recognizer claims
  *   a moving finger also keeps its blocking `touchmove`, a listener counted
@@ -272,8 +272,8 @@ export interface AttachOptions {
   perEventPointer?: boolean;
   /**
    * The element is an action group, sibling actions a held pointer slides
-   * across. It is served like every
-   * attachment, for every pointer. @default false
+   * across. It is served like every attachment, for every pointer.
+   * @default false
    */
   actionGroup?: boolean;
 }
@@ -2245,16 +2245,16 @@ export class GestureHost {
 
   /**
    * Turn text selection and the touch callout off, for as long as this finger
-   * or pen is down, only on the elements whose hold does something: a long
-   * press's (a menu, a hold-repeat), those of recognizers created with a
-   * `selectionLock` (a slider's thumb, a switch's drag, a tab bar's zero-delay
-   * lens) and that of a press tracker created with one (a stepper's
-   * hold-repeat). Anything whose hold does nothing, a plain press-tracked
-   * control or row included, keeps the browser's long-press selection. Restored
-   * when the contact ends. Callers lock for a finger or a pen under any primary
-   * pointer, never for a mouse (locksSelectionFor), and only once the arena has
-   * admitted the contact: `recognizers` and `consumer` are the ones that took
-   * it.
+   * or pen is down, only on the elements whose hold does something. These are a
+   * long press's (a menu, a hold-repeat) and those of recognizers created with
+   * a `selectionLock` (a slider's thumb, a switch's drag, a tab bar's
+   * zero-delay lens). They also include that of a press tracker created with
+   * one (a stepper's hold-repeat). Anything whose hold does nothing, a plain
+   * press-tracked control or row included, keeps the browser's long-press
+   * selection. Restored when the contact ends. Callers lock for a finger or a
+   * pen under any primary pointer, never for a mouse (locksSelectionFor), and
+   * only once the arena has admitted the contact: `recognizers` and `consumer`
+   * are the ones that took it.
    */
   private lockSelection(
     id: number,

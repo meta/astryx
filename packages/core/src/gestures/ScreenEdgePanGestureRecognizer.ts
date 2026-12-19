@@ -22,15 +22,15 @@
  * screen-edge hysteresis. On any other view, `touch-action` cannot claim per
  * touch. There the pan leaves the browser every touch behavior, so the author's
  * scrolling is untouched. A touch in the band decides at 10 px, like every
- * other claim. The edges' physical sides and the edge zone are measured
- * once, together, and serve both the element's `touch-action` and the
- * touch-down decision; the host reports a layout change (layoutChanged), and a
- * changed answer is announced (onTouchBehaviorChange) so `touch-action` follows
- * it. The writing direction is read again at each touch-down: a view switched
- * to RTL in place, with no resize, is measured again there and the change
- * announced, so a `leading` back swipe follows the new leading edge. That touch
- * landed under the touch-action from before, so it decides at 10 px unless that
- * one claimed the axis.
+ * other claim. The edges' physical sides and the edge zone are measured once,
+ * together, and serve both the element's `touch-action` and the touch-down
+ * decision; the host reports a layout change (layoutChanged), and a changed
+ * answer is announced (onTouchBehaviorChange) so `touch-action` follows it. The
+ * writing direction is read again at each touch-down: a view switched to RTL in
+ * place, with no resize, is measured again there and the change announced, so a
+ * `leading` back swipe follows the new leading edge. That touch landed under
+ * the touch-action from before, so it decides at 10 px unless that one claimed
+ * the axis.
  */
 
 import {UIKIT_PAN, UIKIT_SCREEN_EDGE_PAN} from '../motion/uikit/gestures';
@@ -194,10 +194,9 @@ export class ScreenEdgePanGestureRecognizer extends PanGestureRecognizer {
       // On an element within the band, which takes the axis across the edge, a
       // touch decides at UIKit's 15 px. On any other element, which leaves the
       // browser that axis, it decides at 10 px, before the browser commits to a
-      // scroll. The answer
-      // is the one this touch's touch-action was derived from: a touch that
-      // measured again decides at 10 px unless the layout in force claimed the
-      // axis.
+      // scroll. The answer is the one this touch's touch-action was derived
+      // from: a touch that measured again decides at 10 px unless the layout in
+      // force claimed the axis.
       const offZone = !claimedAxis || !this.measured().zone.has(edge);
       this.hysteresis = offZone
         ? Math.min(this.edgeHysteresis, UIKIT_PAN.hysteresis.value)

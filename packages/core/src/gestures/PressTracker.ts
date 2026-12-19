@@ -90,10 +90,10 @@ export interface PressTrackerOptions {
   keepsTouch?: boolean;
   /**
    * For a control whose own record defines a hold action (a stepper's
-   * hold-repeat): pass `lockSelection` (utils/selectionLock.ts) to turn
-   * text selection and the callout off for each press by a finger or a pen,
-   * under any primary pointer. A control whose hold
-   * does nothing passes none. @default undefined
+   * hold-repeat): pass `lockSelection` (utils/selectionLock.ts) to turn text
+   * selection and the callout off for each press by a finger or a pen, under
+   * any primary pointer. A control whose hold does nothing passes none.
+   * @default undefined
    */
   selectionLock?: SelectionLock;
   /**
