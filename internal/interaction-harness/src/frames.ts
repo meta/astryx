@@ -498,6 +498,9 @@ export interface MarkerColor {
   readonly region?: Box;
 }
 
+/** The most decode batches that one `trackMarkers` call runs at once. */
+const MAX_DECODE_BATCHES = 4;
+
 /**
  * `trackMarker` for several colors at once. Each frame is decoded once and
  * searched for every color, so a proof that tracks a marker and a control
@@ -537,11 +540,16 @@ export async function trackMarkers(
   const scratch = await page.context().newPage();
   try {
     const out: TrackedFrame[][] = colors.map(() => []);
-    // Batches keep each evaluate payload moderate. All batches start
-    // together, so their waits for the test process overlap too.
+    // Batches keep each evaluate payload moderate. Up to
+    // MAX_DECODE_BATCHES batches run at once, so their waits for the test
+    // process overlap and only those batches hold decoded frames.
     const decodes = [];
+    const running = new Set<Promise<void>>();
     for (let i = 0; i < frames.length; i += 12) {
       const batch = frames.slice(i, i + 12);
+      while (running.size >= MAX_DECODE_BATCHES) {
+        await Promise.race(running);
+      }
       const results = scratch.evaluate(
         async ({batch: items, palette, areas, tol, sub}) => {
           const found: {
@@ -732,8 +740,8 @@ export async function trackMarkers(
                         };
               }
             }
-            // All of a cast's frames decode at once. Each one is released
-            // when its markers are read.
+            // Several batches decode at once. Each frame is released when
+            // its markers are read.
             bitmap.close();
             found.push({boxes, pixels, scale});
           }
@@ -751,6 +759,12 @@ export async function trackMarkers(
           sub: subpixel,
         },
       );
+      const settled = results.then(
+        () => undefined,
+        () => undefined,
+      );
+      running.add(settled);
+      void settled.then(() => running.delete(settled));
       decodes.push({batch, results});
     }
     const decoded = await Promise.all(decodes.map(({results}) => results));
