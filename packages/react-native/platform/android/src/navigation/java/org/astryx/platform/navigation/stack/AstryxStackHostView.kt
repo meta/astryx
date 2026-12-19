@@ -85,6 +85,7 @@ import org.astryx.platform.navigation.AstryxTabReselectTarget
 import org.astryx.platform.navigation.BarModeTracker
 import org.astryx.platform.navigation.NavigationTheme
 import org.astryx.platform.navigation.tabs.AstryxTabScreenView
+import kotlin.math.abs
 
 public class AstryxStackHostView(context: Context, internal val engine: AstryxNavigationEngine) : ViewGroup(context), AstryxStackHostHost {
   // Props (AstryxStackHostHost: the manager writes each changed prop here, then calls didUpdateProps).
@@ -658,15 +659,24 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
    * focusable once its state arrives), and the scroll view scrolled it into sight, so the screen opened scrolled (with a
    * collapsing header, its bars hidden). A screen a change brings on top (a push, a replace, a reset, the stack's first
    * screen) holds those offers (AstryxScreenContainer.holdsFocusOffers) until it has its initial focus from its own top
-   * (giveInitialFocus): when the change settles, or, while it shows no focusable control yet (content that loads later),
-   * when one appears. Until then nothing in it is focused and it stays at its top, as a new web page leaves the focus at
-   * the document's start. Touch mode is unchanged (nothing is held or taken), and so is a pop: the revealed screen gets
-   * the focus the platform gives it.
+   * (giveInitialFocus): when the change settles, or, while it shows no control wholly in view yet (content that loads,
+   * moves or fades in later), when one is. Until then no control in it takes the focus and it stays at its top, as a new
+   * web page leaves the focus at the document's start. A focus anywhere else in the window (the person moved it to the
+   * back button, a tab bar or a pane beside the stack) ends the wait and stays where it is. Touch mode is unchanged
+   * (nothing is held or taken), and so is a pop: the revealed screen gets the focus the platform gives it.
    */
   private var initialFocusScreen: AstryxStackScreenView? = null
-  /** The held screen's change settled with nothing to focus: each held offer looks again (one look per frame). */
+  /**
+   * The held screen's change settled with nothing to focus: each held offer and each drawn frame looks again (one look
+   * per frame), so a control that turns focusable, or comes into view after it did, is found.
+   */
   private var initialFocusWaits = false
   private var initialFocusLookPosted = false
+  private var initialFocusFrames: ViewTreeObserver? = null
+  private val initialFocusFrameLook = ViewTreeObserver.OnPreDrawListener {
+    focusOfferHeld()
+    true
+  }
 
   private fun focusNewTop(screen: AstryxStackScreenView) {
     releaseFocusOffers()
@@ -681,12 +691,14 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
     val screen = initialFocusScreen ?: return null
     initialFocusScreen = null
     initialFocusWaits = false
+    initialFocusFrames?.let { if (it.isAlive) it.removeOnPreDrawListener(initialFocusFrameLook) }
+    initialFocusFrames = null
     screen.container.holdsFocusOffers = false
     screen.container.onHeldFocusOffer = null
     return screen
   }
 
-  /** A view in the held screen became focusable after its change settled: look for the initial focus again. */
+  /** A view in the held screen became focusable, or a frame is drawn, after its change settled: look again. */
   private fun focusOfferHeld() {
     if (!initialFocusWaits || initialFocusLookPosted) return
     initialFocusLookPosted = true
@@ -698,11 +710,12 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
 
   /**
    * The screen the change brought on top, if it is still the top, on screen (a stack in an unselected tab takes nothing)
-   * and has no focus in it, focuses its view nearest its top (initialFocusTarget). A focus something asked for during
-   * the change stays: an autofocus, a nested stack's own new screen, or the platform's search from the window's top when
-   * the focused view left with the outgoing screen. A scroll view that took the focus itself is no focus for this: it
-   * would hand it to whichever of its children turns focusable next. With nothing to focus yet, the screen keeps holding
-   * the offers and looks again when a view in it becomes focusable (focusOfferHeld).
+   * and nothing in the window has the focus, focuses its view nearest its top (initialFocusTarget). A focus anywhere in
+   * the window stays where it is: an autofocus, a nested stack's own new screen, the platform's search from the window's
+   * top when the focused view left with the outgoing screen, or wherever the person moved it while the screen waited.
+   * A scroll view that took the focus itself is no focus for this: it would hand it to whichever of its children turns
+   * focusable next. With nothing to focus yet, the screen keeps holding the offers and looks again when a view in it
+   * becomes focusable or a frame is drawn (focusOfferHeld).
    */
   private fun giveInitialFocus() {
     val screen = initialFocusScreen ?: return
@@ -710,14 +723,17 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
       releaseFocusOffers()
       return
     }
-    val focused = screen.findFocus()
+    val focused = rootView.findFocus()
     if (focused != null && !(focused is ViewGroup && focused.descendantFocusability == ViewGroup.FOCUS_AFTER_DESCENDANTS)) {
       releaseFocusOffers()
       return
     }
     val target = initialFocusTarget(screen)
     if (target == null) {
-      initialFocusWaits = true
+      if (!initialFocusWaits) {
+        initialFocusWaits = true
+        initialFocusFrames = viewTreeObserver.also { it.addOnPreDrawListener(initialFocusFrameLook) }
+      }
       return
     }
     releaseFocusOffers()
@@ -726,9 +742,10 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
 
   /**
    * The screen's focusable view nearest the top of what it shows, then its start edge (StackPlan.initialFocus), in the
-   * screen's content (not the app bar), by where it is seen in the window. Only a view that is seen: on screen (not
-   * below the fold of a list, not moved or clipped out of sight: a closed drawer), not under a transparent ancestor, and
-   * at least [MIN_FOCUS_TARGET_DP] on each side (not a visually hidden label). Never a text field (the initial focus
+   * screen's content (not the app bar), by where it is seen in the window. Only a view wholly in view: not below the
+   * fold of a list or cut off by its edge (a scroll view would scroll a focused child whole into sight), not moved or
+   * clipped out of sight (a closed drawer), not under a transparent ancestor, and at least [MIN_FOCUS_TARGET_DP] on each
+   * side (not a visually hidden label). Never a text field (the initial focus
    * opens no keyboard), nor a view group that takes focus only while nothing inside it can (a scroll view: focused, it
    * would hand focus to whichever of its children turns focusable next).
    */
@@ -744,6 +761,7 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
       if (view is ViewGroup && view.descendantFocusability == ViewGroup.FOCUS_AFTER_DESCENDANTS) continue
       if (StatusBarVisibility.drawsNothing(generateSequence(view) { (it.parent as? View)?.takeIf { parent -> parent !== screen } }.map { it.alpha })) continue
       if (!view.getGlobalVisibleRect(seen) || seen.width() < minPx || seen.height() < minPx) continue
+      if (seen.width() < (view.width * abs(view.scaleX)).toInt() - 1 || seen.height() < (view.height * abs(view.scaleY)).toInt() - 1) continue
       views.add(view)
       frames.add(StackPlan.FocusFrame(seen.top, seen.left, seen.right))
     }

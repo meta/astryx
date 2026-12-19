@@ -113,7 +113,7 @@ internal class NewScreenInitialFocusTest {
    * it (after the scroll view in React's order, as a floating app header is): the header's control is focusable when it
    * mounts (unless [headerLater]: content that loads after the screen settles), the rows only once [becomeFocusable] runs.
    */
-  private fun feedScreen(route: String, headerLater: Boolean = false): Feed {
+  private fun feedScreen(route: String, headerLater: Boolean = false, scrollHeight: Int = windowHeight): Feed {
     val screen = AstryxStackScreenView(themed)
     screen.applyProp("routeKey", route)
     screen.applyProp("headerShown", false)
@@ -125,7 +125,7 @@ internal class NewScreenInitialFocusTest {
     // Laid out as Fabric does: nothing above the scroll view measures or lays it out again.
     content.measure(View.MeasureSpec.makeMeasureSpec(windowWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(FEED_ROWS * ROW_PX, View.MeasureSpec.EXACTLY))
     content.layout(0, 0, windowWidth, FEED_ROWS * ROW_PX)
-    scroll.layout(0, 0, windowWidth, windowHeight)
+    scroll.layout(0, 0, windowWidth, scrollHeight)
     screen.addView(scroll)
     val header =
         ReactViewGroup(themed).apply {
@@ -258,6 +258,95 @@ internal class NewScreenInitialFocusTest {
     assertTrue("no row below the first screenful has the focus (got ${now?.id})", now !in feed.rows)
   }
 
+  @Test
+  fun focusMovedIntoTheAppBarOfAWaitingScreenStaysThere() {
+    instrumentation.setInTouchMode(false)
+    val (first, rows) = plainScreen("first", firstRows)
+    push(first, 0)
+    instrumentation.runOnMainSync { rows.last().requestFocus() }
+    val feed = feedScreen("feed", headerLater = true)
+    push(feed.screen, 1)
+    // While the feed waits for its first control, the person moves the focus into its bar: a control beside the screen's
+    // view in its container, where the app bar's controls are.
+    var bar: View? = null
+    instrumentation.runOnMainSync {
+      bar =
+          ReactViewGroup(themed).apply {
+            isFocusable = true
+            id = BAR_ID
+          }
+      feed.screen.container.addView(bar)
+      bar!!.layout(0, 0, ROW_PX, ROW_PX / 2)
+    }
+    instrumentation.waitForIdleSync()
+    instrumentation.runOnMainSync { assertTrue("the bar's control takes focus", bar!!.requestFocus()) }
+    becomeFocusable(feed.rows)
+    instrumentation.runOnMainSync { feed.header.isFocusable = true }
+    settle()
+    assertSame("the focus stays in the bar", bar, focused())
+    assertEquals("the feed did not scroll", 0, scrollY(feed.scroll))
+  }
+
+  @Test
+  fun focusMovedOutOfAWaitingScreenStaysWhereItWasPut() {
+    instrumentation.setInTouchMode(false)
+    val (first, rows) = plainScreen("first", firstRows)
+    push(first, 0)
+    instrumentation.runOnMainSync { rows.last().requestFocus() }
+    val feed = feedScreen("feed", headerLater = true)
+    push(feed.screen, 1)
+    // While the feed waits for its first control, the person moves the focus to a control beside the stack (a pane).
+    var beside: View? = null
+    instrumentation.runOnMainSync {
+      beside =
+          ReactViewGroup(themed).apply {
+            isFocusable = true
+            id = BESIDE_ID
+          }
+      activity.root.addView(beside, FrameLayout.LayoutParams(ROW_PX, ROW_PX))
+    }
+    instrumentation.waitForIdleSync()
+    instrumentation.runOnMainSync { assertTrue("the control beside the stack takes focus", beside!!.requestFocus()) }
+    becomeFocusable(feed.rows)
+    assertSame("the focus stays where the person put it", beside, focused())
+    assertEquals("the feed did not scroll", 0, scrollY(feed.scroll))
+  }
+
+  @Test
+  fun aControlCutOffByTheListsEdgeTakesNoFocusAndTheListStaysAtItsTop() {
+    instrumentation.setInTouchMode(false)
+    val (first, rows) = plainScreen("first", firstRows)
+    push(first, 0)
+    instrumentation.runOnMainSync { rows.last().requestFocus() }
+    // The list ends half a row above the window's bottom: its last row in view is cut off by that edge.
+    val feed = feedScreen("feed", headerLater = true, scrollHeight = windowHeight - ROW_PX / 2)
+    push(feed.screen, 1)
+    val cut = feed.rows[firstRows - 1]
+    becomeFocusable(listOf(cut))
+    assertEquals("the feed did not scroll", 0, scrollY(feed.scroll))
+    assertTrue("the cut-off row has no focus", focused() !== cut)
+  }
+
+  @Test
+  fun aControlThatComesIntoViewAfterItTurnedFocusableTakesTheFocus() {
+    instrumentation.setInTouchMode(false)
+    val (first, rows) = plainScreen("first", firstRows)
+    push(first, 0)
+    instrumentation.runOnMainSync { rows.last().requestFocus() }
+    val feed = feedScreen("feed", headerLater = true)
+    push(feed.screen, 1)
+    // The header's control turns focusable while it is still transparent (fading in), then shows: no new offer comes.
+    instrumentation.runOnMainSync {
+      feed.header.alpha = 0f
+      feed.header.isFocusable = true
+    }
+    settle()
+    assertTrue("a transparent control takes no focus", focused() !== feed.header)
+    instrumentation.runOnMainSync { feed.header.alpha = 1f }
+    settle()
+    assertFeedAtTop(feed)
+  }
+
   private fun assertFeedAtTop(feed: Feed, expected: View = feed.header) {
     val now = focused()
     assertEquals("the feed did not scroll", 0, scrollY(feed.scroll))
@@ -305,6 +394,8 @@ internal class NewScreenInitialFocusTest {
     const val FEED_ROWS = 40
     const val ROW_ID_BASE = 1000
     const val HEADER_ID = 999
+    const val BESIDE_ID = 998
+    const val BAR_ID = 997
     const val SETTLE_MS = 5000L
   }
 }

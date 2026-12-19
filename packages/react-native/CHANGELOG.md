@@ -6,11 +6,12 @@
   touch mode the window gave its focus to the first view that turned focusable while a new screen was still mounting,
   often a row far down a long list, and the list scrolled to it, so the screen opened scrolled (a feed at a large text
   size opened with its bars hidden). A screen a stack pushes, replaces or shows first now holds those offers until it has
-  its initial focus from its top: when its change settles, it focuses its visible control nearest its top (never a text
-  field); while it shows no control yet (content that loads later), nothing in it takes focus and it stays at its top
-  until a visible control appears, which then takes the focus. A focus something took in it during the change stays (an
-  autofocus, a nested stack's own new screen). Touch input is unchanged, and so is a pop: the revealed screen gets the
-  focus the platform gives it (its first control, not the one that pushed). No app change is needed.
+  its initial focus from its top: when its change settles, it focuses its control nearest its top that is wholly in view
+  (never a text field); while it shows no such control yet (content that loads, moves or fades in later), no control in
+  it takes focus and it stays at its top until one is in view, which then takes the focus. A focus anywhere else in the
+  window stays where it is: an autofocus, a nested stack's own new screen, or a control beside the stack the person
+  moved to. Touch input is unchanged, and so is a pop: the revealed screen gets the focus the platform gives it (its
+  first control, not the one that pushed). No app change is needed.
 
 - **A release build is about 140 KB smaller.** The generated themes' component reports (`componentReport`: the upstream
   rules a theme declares that React Native cannot draw, takes from literal colours, restates or approximates) restate
