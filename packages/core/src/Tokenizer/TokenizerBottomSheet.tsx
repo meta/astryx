@@ -7,18 +7,18 @@
  * @input Uses BottomSheet, PanelSearchInput, Button, CheckboxIndicator,
  *   EmptyState, AlertDialog, Icon, Spinner, Text, useBusyAnnouncement, and
  *   the i18n translator
- * @output Exports TokenizerBottomSheet — the touch surface of
- *   `Tokenizer presentation="bottom-sheet"`: one tall modal sheet
- *   with a search row on top, stable-order checkbox rows, progressive
- *   long-list rendering, an optional create row, and a confirmed Clear all
+ * @output Exports TokenizerBottomSheet, Tokenizer's touch surface for
+ *   `presentation="bottom-sheet"`. One tall modal sheet: a search row on top,
+ *   stable-order checkbox rows, progressive long-list rendering, an optional
+ *   create row, and a confirmed Clear all
  * @position Internal presentation surface of Tokenizer. Loaded on demand by
  *   Tokenizer.tsx so the inline combobox never carries it.
  *
- * Selection itself stays in Tokenizer: this surface receives `onAdd`,
- * `onRemove`, and `onClearAll` so the add/remove announcements, the create
- * sentinel, and the duplicate checks are the inline field's own. What lives
- * here is the sheet session — the query, the fetched results, the row order
- * snapshot taken when the sheet opens, and the rendered-row window.
+ * Selection itself stays in Tokenizer. This surface receives `onAdd`,
+ * `onRemove`, and `onClearAll`, so the add and remove announcements, the create
+ * sentinel, and the duplicate checks stay the inline field's own. This file
+ * holds the sheet session: the query, the fetched results, the row order taken
+ * when the sheet opens, and the rendered-row window.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/Tokenizer/Tokenizer.tsx (the trigger and the lazy host)
@@ -212,11 +212,11 @@ export interface TokenizerBottomSheetProps<T extends SearchableItem> {
   /** The trigger, which takes focus back after the sheet closes. */
   finalFocusRef: RefObject<HTMLElement | null>;
   /**
-   * The query this presentation starts with. The sheet is mounted only from
-   * a press until its exit completes, so the field keeps the query between
-   * mounts from what `onChangeQuery` reported: a close the field forces
-   * (becoming disabled while open) keeps it, as nothing the person did
-   * changed it, while a close the person makes clears and reports it.
+   * The query this presentation starts with. The sheet is mounted only from a
+   * press until its exit completes. So the field keeps the query between
+   * mounts, from what `onChangeQuery` reported. A close the field forces, by
+   * becoming disabled while open, keeps the query, because the person did not
+   * change it. A close the person makes clears and reports it.
    */
   initialQuery: string;
   /** The field label; names the sheet, the search field, and the list. */
@@ -398,9 +398,9 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // match, and a hidden match the sheet lists as selected counts once.
   const [sourceHidden, setSourceHidden] = useState<T[]>([]);
   const trimmedQueryForSearch = query.trim();
-  // A query shorter than `minQueryLength` is never searched: no source rows,
-  // no busy feedback, no empty state, no outcome announcement, as the inline
-  // field shows nothing for such a query.
+  // A query shorter than `minQueryLength` is never searched. It gets no source
+  // rows, busy feedback, empty state or outcome announcement, as the inline
+  // field shows nothing for it.
   const isBelowMinQuery =
     trimmedQueryForSearch !== '' &&
     trimmedQueryForSearch.length < minQueryLength;
@@ -414,11 +414,10 @@ function TokenizerSheetContent<T extends SearchableItem>({
     trimmed === '' || trimmed.length >= minQueryLength;
   // Pending from open, and from each query change, until that search settles.
   // Set where the change happens rather than in the Effect, so the debounce
-  // window never shows a stale empty state. The sheet mounts already open (the
-  // field mounts it from the press), so its first render is its open: the
-  // initial state is derived from the initial query the way an open derives it
-  // — a kept query below the threshold (after a close the field forced) starts
-  // settled, not pending for a search that never runs.
+  // window never shows a stale empty state. The sheet mounts open, so its first
+  // render is its open. The initial state comes from the initial query, as an
+  // open derives it. A kept query below the threshold starts settled, since no
+  // search runs for it.
   const [isPending, setIsPending] = useState(
     () => !isOpen || willSearchFor(initialQuery.trim()),
   );
@@ -464,9 +463,8 @@ function TokenizerSheetContent<T extends SearchableItem>({
       setIsClearConfirmationOpen(false);
       setIsDiscardConfirmationOpen(false);
       // An open lists the bootstrap set, or searches a query kept across a
-      // close the field forced, and that load is pending; a kept
-      // query below the threshold leaves nothing pending, since no search
-      // runs for it.
+      // close the field forced, and that load is pending. A kept query below
+      // the threshold leaves nothing pending, since no search runs for it.
       const willSearch = willSearchFor(trimmedQueryForSearch);
       setIsPending(willSearch);
       if (willSearch) {
@@ -482,11 +480,10 @@ function TokenizerSheetContent<T extends SearchableItem>({
     }
   }
 
-  // Done, swipe, scrim, and Escape alike clear the query, so the next open
-  // lists the bootstrap set; a close the field forced (becoming
-  // disabled while open) keeps it, since nothing the person did changed it.
-  // Cleared and reported from the closing event through this handle, never
-  // from render.
+  // Done, swipe, scrim, and Escape all clear the query, so the next open lists
+  // the bootstrap set. A close the field forces, by becoming disabled while
+  // open, keeps the query. Cleared and reported from the closing event through
+  // this handle, never from render.
   useImperativeHandle(
     clearQueryRef,
     () => () => {
@@ -510,18 +507,17 @@ function TokenizerSheetContent<T extends SearchableItem>({
     searchSourceRef.current = searchSource;
   }, [searchSource]);
   // Synchronizes the row list with the caller's `searchSource`, an external
-  // system this component does not own: it asks the source for the bootstrap
-  // set or the query's results and copies the answer into state. The bootstrap
-  // set is requested at once — on open and when the query clears — as the
-  // inline field requests its focus bootstrap; only a typed query waits
-  // `debounceMs`. A layout effect, so a source that answers synchronously
-  // settles before the browser paints the open commit: the Loading row never
-  // reaches the screen and no busy start is announced for it. Cleanup clears
-  // the debounce timer so a superseded query never fetches, and the sequence
-  // guard drops a response that lands after a newer request, so the list never
-  // shows stale results. Cleanup also cancels a request its source has not
-  // answered — on a newer query, on close and on unmount — on the source that
-  // started it, as the inline field does.
+  // system this component does not own. It asks the source for the bootstrap
+  // set or the query's results, and copies the answer into state. The bootstrap
+  // set is requested at once, on open and when the query clears, as the inline
+  // field requests its focus bootstrap. Only a typed query waits `debounceMs`.
+  // It is a layout effect, so a source that answers synchronously settles
+  // before the browser paints the open commit. The Loading row never reaches
+  // the screen, and no busy start is announced for it. Cleanup clears the
+  // debounce timer, so a superseded query never fetches. The sequence guard
+  // drops a response that lands after a newer request, so the list never shows
+  // stale results. Cleanup also cancels an unanswered request on the source
+  // that started it: on a newer query, on close and on unmount.
   useIsomorphicLayoutEffect(() => {
     if (!isOpen) {
       // Retire the closed sheet's request, so its answer never lands.
@@ -630,7 +626,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
     }
   }, [isOpen, isPending, renderedItems]);
 
-  // `action` is declared on `SearchableItem` for the grid-adopting hosts; the
+  // `action` is declared on `SearchableItem` for the grid-adopting hosts. The
   // sheet rows have not adopted it, so a row renders the item without the
   // control and says so, as the inline panel does.
   if (results.some(item => item.action != null)) {
@@ -643,7 +639,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
   }
 
   // The pending Spinner below stays named, as the inline field's does, but is
-  // not a live region; the sheet announces each busy start once, through the
+  // not a live region. The sheet announces each busy start once, through the
   // region inside its own modal dialog.
   useBusyAnnouncement(
     isOpen && isPending,
@@ -744,12 +740,12 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // An empty state only once the search has settled; while pending the busy
   // row above stands in for it.
   const isQueryEmpty = trimmedQuery === '';
-  // An empty state is a searched query's answer. An empty query that lists
-  // nothing — nothing selected and a source whose bootstrap set is empty,
-  // such as a search-only source — shows only the search field, no list, no
-  // message, and announces nothing, as the inline field opens no menu and
-  // reports nothing for a bootstrap that returned nothing: nothing has
-  // failed, typing is what finds items.
+  // An empty state is a searched query's answer. An empty query can list
+  // nothing: nothing is selected, and the source's bootstrap set is empty, as
+  // for a search-only source. Then the sheet shows only the search field, with
+  // no list or message, and announces nothing. The inline field also opens no
+  // menu and reports nothing for an empty bootstrap. Nothing has failed; typing
+  // finds items.
   const isSettledEmpty =
     !isPending &&
     !isBelowMinQuery &&
@@ -767,15 +763,14 @@ function TokenizerSheetContent<T extends SearchableItem>({
       ? emptySearchText
       : t('@astryx.typeahead.emptySearchResults');
 
-  // How each search ended, once per settle,
-  // keyed on the search's number. The result count is an action announcement
-  // this owner makes. The empty state's words are rendered content: the
-  // default EmptyState announces its own title and description once when it
-  // appears (its own contract), so the sheet speaks
-  // nothing for it; a caller's `emptySearchText` element is the sheet's own
-  // rendered content, so the shared own-content module reads and speaks it.
-  // Both go through `useAnnounce`, which, called from inside the sheet's
-  // dialog, routes into it while the sheet is open.
+  // How each search ended, once per settle, keyed on the search's number. The
+  // result count is an action announcement this owner makes. The empty state's
+  // words are rendered content. The default EmptyState announces its own title
+  // and description once when it appears, so the sheet speaks nothing for it. A
+  // caller's `emptySearchText` element is the sheet's own rendered content, so
+  // the shared own-content module reads and speaks it. Both go through
+  // `useAnnounce`, which, called from inside the sheet's dialog, routes into it
+  // while the sheet is open.
   const hasCustomEmptyElement =
     typeof emptySearchText !== 'string' && emptySearchText != null;
   useAnnounceRenderedText(
@@ -938,11 +933,11 @@ function TokenizerSheetContent<T extends SearchableItem>({
             )}
           </div>
         ) : isSettledBlank ? null : (
-          // A list of items: each listitem carries its place in the whole
-          // set, not the rendered window, so a person moving through the
-          // rows hears "n of total" and learns more exist before the list
-          // has scrolled. The position attributes live on the
-          // listitem because `checkbox` does not admit them.
+          // A list of items. Each listitem carries its place in the whole set,
+          // not the rendered window. So a person moving through the rows hears
+          // "n of total" and learns more exist before the list scrolls. The
+          // position attributes live on the listitem because `checkbox` does
+          // not admit them.
           <div role="list" {...stylex.props(styles.rows)}>
             {renderedItems.map((item, index) => {
               const isSelected = selectedIds.has(item.id);

@@ -42,10 +42,10 @@ interface UseMultiComboboxOptions {
   hasValue?: boolean;
   listboxId: string;
   /**
-   * Whether the popup is a grid: rows pair an option cell
-   * with an action cell, the inline-end arrow moves the highlight from the
-   * option to the action and the inline-start arrow back, and Enter on the
-   * action cell activates the caller's control instead of toggling.
+   * Whether the popup is a grid. Its rows pair an option cell with an action
+   * cell. The inline-end arrow moves the highlight from the option to the
+   * action, and the inline-start arrow moves it back. Enter on the action cell
+   * activates the caller's control instead of toggling.
    */
   isGrid?: boolean;
   /** Whether the row at `index` carries an action to move to. */
@@ -298,9 +298,9 @@ export function useMultiComboboxInternal({
       const enabledIndices = getEnabledIndices();
 
       // In a grid the horizontal arrows move between the row's two cells,
-      // following visual direction under RTL. Outside a
-      // grid, or with no row highlighted, they keep their default meaning
-      // (the caret, in a search input).
+      // following visual direction under RTL. Outside a grid, or with no row
+      // highlighted, they keep their default meaning (the caret, in a search
+      // input).
       if (isGrid && isOpen && highlightedIndex >= 0) {
         const isRtl = isRtlElement(e.currentTarget as HTMLElement);
         const inlineEnd = isRtl ? 'ArrowLeft' : 'ArrowRight';

@@ -274,7 +274,7 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
    * Takes a `ReactNode`, so a dead end can carry a link or a create row.
    *
    * The message is announced in a polite live region as the text it renders,
-   * read from the DOM, so an element is announced as written and anything
+   * read from the DOM. So an element is announced as written, and anything
    * marked `aria-hidden` is left out of both. Content that renders no text
    * announces nothing, matching the screen.
    *
@@ -770,13 +770,12 @@ const layerPlaceholderSizeStyles = stylex.create({
 // "Create: X" suggestions from real search results.
 const CREATABLE_ID_PREFIX = '__xds_create__';
 
-// The touch sheet (BottomSheet, its gestures, the confirmation dialog, and
-// the empty state) only renders for the bottom-sheet presentation. Loading it
-// on demand keeps it out of pages whose tokenizers stay inline combobox fields.
-// One import promise, shared by the preload and the lazy element: the sheet
-// presentation loads its chunk as soon as it is active, so the first press
-// does not wait for the network, while nothing of the sheet is rendered until
-// a press.
+// The touch sheet (BottomSheet, its gestures, the confirmation dialog, and the
+// empty state) only renders for the bottom-sheet presentation. Loading it on
+// demand keeps it out of pages whose tokenizers stay inline combobox fields.
+// The preload and the lazy element share one import promise. The sheet
+// presentation loads its chunk as soon as it is active, so the first press does
+// not wait for the network. Nothing of the sheet renders until a press.
 const importTokenizerBottomSheet = async () => import('./TokenizerBottomSheet');
 // The preload: a failed preload is silent, and the press asks for the sheet
 // again.
@@ -1179,9 +1178,9 @@ export function Tokenizer<T extends SearchableItem>({
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   // Latched for the sheet's lifetime: a sheet stays presented after it closes
   // until BottomSheet has run its exit and handed focus back to the trigger.
-  // Without the latch, `adaptive` resolving to `popover` mid-session (a phone
-  // turned to landscape) would unmount the sheet and the trigger it returns
-  // focus to in the same render, dropping focus to the page body.
+  // Without the latch, `adaptive` can resolve to `popover` mid-session, as when
+  // a phone turns to landscape. That would unmount the sheet and its
+  // focus-return trigger in one render, and focus would drop to the page body.
   const [isSheetPresented, setIsSheetPresented] = useState(false);
   const isSheetPresentation =
     isSheetOpen || isSheetPresented || resolvedPresentation === 'bottom-sheet';
@@ -1193,10 +1192,10 @@ export function Tokenizer<T extends SearchableItem>({
     }
   }, [isSheetPresentation]);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  // The sheet's query between presentations: the sheet is in the DOM only
-  // from a press until its exit completes, and a close the field forces
-  // keeps the query. The ref follows every report; the press
-  // snapshots it into the state the next presentation starts from.
+  // The sheet's query between presentations. The sheet is in the DOM only from
+  // a press until its exit completes, and a close the field forces keeps the
+  // query. The ref follows every report; the press snapshots it into the state
+  // the next presentation starts from.
   const sheetQueryRef = useRef(openingQuery ?? '');
   // The first open after mount starts with the opening query, in whichever
   // presentation the field mounted. A close the person makes clears it.
@@ -1276,14 +1275,13 @@ export function Tokenizer<T extends SearchableItem>({
   // entry, and the one focus the trigger then gets — BottomSheet's return
   // focus — is the entry to report.
   const hasReportedFocusRef = useRef(false);
-  // When a presentation swap removes the focused control (the latch
-  // releasing into the popover, or `adaptive` changing while the sheet is
-  // closed), the new presentation's control takes the focus over, so focus
-  // never lands on the page body. Both controls' callback refs own the
-  // hand-off: the detaching control
-  // notes that it held focus — it is still in the document then, so this also
-  // covers a control focused before hydration (`hasAutoFocus`), which no focus
-  // event reported — and the attaching control takes it.
+  // A presentation swap can remove the focused control: the latch releases into
+  // the popover, or `adaptive` changes while the sheet is closed. The new
+  // presentation's control then takes focus, so focus never lands on the page
+  // body. Both controls' callback refs own the hand-off. The detaching control
+  // notes that it held focus, and the attaching control takes it. The detaching
+  // control is still in the document then, so this also covers a control
+  // focused before hydration (`hasAutoFocus`), which no focus event reported.
   const isFocusPendingHandOffRef = useRef(false);
   const handOffFocusRef = useCallback((node: HTMLElement | null) => {
     if (node == null) {
@@ -1346,8 +1344,8 @@ export function Tokenizer<T extends SearchableItem>({
     // eslint-disable-next-line @eslint-react/exhaustive-deps -- keyed by the joined names
   }, [inertSheetPropsKey]);
   // A field that becomes disabled cannot keep its sheet open, and must not
-  // reopen it when re-enabled. Adjusted in the
-  // render that sees the change, not an effect, so no frame shows both.
+  // reopen it when re-enabled. Adjusted in the render that sees the change, not
+  // an effect, so no frame shows both.
   const [wasDisabled, setWasDisabled] = useState(isDisabled);
   // A sheet that was open when the field became disabled stays mounted,
   // closed, so it runs its exit and hands focus back to the trigger; a field
@@ -1427,9 +1425,8 @@ export function Tokenizer<T extends SearchableItem>({
   );
 
   // The sheet presentation has no input; the public ref reaches the trigger,
-  // the control it stands for. The
-  // disabled-message tooltip anchors to the field box around it, as it
-  // anchors to the inline field's wrapper.
+  // the control it stands for. The disabled-message tooltip anchors to the
+  // field box around it, as it anchors to the inline field's wrapper.
   const triggerMergedRef = useMergedRefs<HTMLButtonElement>(
     triggerRef,
     ref as React.Ref<HTMLButtonElement> | undefined,
@@ -1609,9 +1606,9 @@ export function Tokenizer<T extends SearchableItem>({
   const isAtMax = maxEntries != null && value.length >= maxEntries;
 
   // Filter out already-selected items from search results. Keyed by the ids,
-  // not the array: an equal new `value` array on every render keeps the
-  // filtered source, and the key tells an open list to reload only when the
-  // committed values really change.
+  // not the array. An equal new `value` array on every render keeps the
+  // filtered source. The key tells an open list to reload only when the
+  // committed values change.
   const selectedIdKey = useMemo(
     () => JSON.stringify(value.map(item => item.id)),
     [value],
@@ -2098,8 +2095,8 @@ export function Tokenizer<T extends SearchableItem>({
                     minQueryLength={isAtMax ? Infinity : minQueryLength}
                     emptySearchText={emptySearchText}
                     isDisabled={isDisabled}
-                    // A disabled field keeps its tab stop. In
-                    // unfocusedLayer mode the placeholder is that stop.
+                    // A disabled field keeps its tab stop. In unfocusedLayer
+                    // mode the placeholder is that stop.
                     isFocusableDisabled={isDisabled}
                     hasAutoFocus={hasAutoFocus}
                     inputId={inputId}
@@ -2116,8 +2113,8 @@ export function Tokenizer<T extends SearchableItem>({
                     aria-required={
                       isEffectivelyRequired || rest['aria-required']
                     }
-                    // An error status is exposed on the combobox as on every other field
-                    // (WCAG 4.1.2). Without one, a caller's own
+                    // An error status is exposed on the combobox as on every
+                    // other field (WCAG 4.1.2). Without one, a caller's own
                     // aria-required / aria-invalid still applies.
                     aria-invalid={
                       localStatus?.type === 'error' || rest['aria-invalid']
@@ -2323,13 +2320,12 @@ export function Tokenizer<T extends SearchableItem>({
             aria-expanded={isSheetOpen}
             aria-disabled={isDisabled || undefined}
             // The description follows the inline input's order: the caller's
-            // ids, the field description, the status message, then the
-            // disabled reason. The hidden count and the
-            // token labels follow, each by id. The algorithm separates
-            // referenced elements, so no list punctuation is written here.
-            // A default token is display-only and is its own label. A
-            // custom token can hold controls, so a hidden copy of its item
-            // label stands in.
+            // ids, the field description, the status message, then the disabled
+            // reason. The hidden count and the token labels follow, each by id.
+            // The algorithm separates referenced elements, so no list
+            // punctuation is written here. A default token is display-only and
+            // is its own label. A custom token can hold controls, so a hidden
+            // copy of its item label stands in.
             aria-describedby={
               [
                 ariaDescribedByProp,
@@ -2341,7 +2337,7 @@ export function Tokenizer<T extends SearchableItem>({
                 .join(' ') || undefined
             }
             // The open runs first and the caller's onClick after it, as the
-            // inline input composes its click: a caller observes the click but
+            // inline input composes its click. A caller observes the click but
             // cannot cancel the field's own handling.
             onClick={composeEventHandlers<React.MouseEvent<HTMLButtonElement>>(
               () => {

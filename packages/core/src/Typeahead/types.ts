@@ -39,11 +39,10 @@ export interface SearchableItem<TAuxData = unknown> {
   label: string;
 
   /**
-   * The item's secondary control as one node the caller renders and names;
-   * the same key with the same type as `SelectorOptionData.action`. The
-   * typeahead panel does not render it yet and warns in
-   * development when an item carries one. Absent and `null` mean the same:
-   * none.
+   * The item's secondary control as one node the caller renders and names; the
+   * same key with the same type as `SelectorOptionData.action`. The typeahead
+   * panel does not render it yet and warns in development when an item carries
+   * one. Absent and `null` mean the same: none.
    */
   action?: ReactNode;
 

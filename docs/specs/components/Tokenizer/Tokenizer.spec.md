@@ -46,6 +46,7 @@ architecture:
     architecture:interaction-modality,
     architecture:layer-runtime,
     architecture:public-component-api,
+    architecture:public-component-api/INV3,
     architecture:react-component-runtime/INV2,
     architecture:react-component-runtime/INV3,
     architecture:react-component-runtime/INV6,

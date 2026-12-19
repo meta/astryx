@@ -171,7 +171,7 @@ export interface TypeaheadProps<T extends SearchableItem> extends Omit<
    * Takes a `ReactNode`, so a dead end can carry a link or a create row.
    *
    * The message is announced in a polite live region as the text it renders,
-   * read from the DOM, so an element is announced as written and anything
+   * read from the DOM. So an element is announced as written, and anything
    * marked `aria-hidden` is left out of both. Content that renders no text
    * announces nothing, matching the screen.
    *
@@ -301,11 +301,11 @@ const styles = stylex.create({
   // While a token shows, the input keeps its place in the row and its own
   // intrinsic width — it is only made invisible and inert. That width is what
   // sizes the field, exactly as it does for TextInput, so a Typeahead is as
-  // wide with a value as without one. Collapsing it to nothing instead left
-  // the field measuring the token: in any shrink-to-fit parent it snapped to
-  // the value's length (measured 199px to 57px), and block-level
-  // parents hid it because they fill their container whatever their content
-  // is, which is why no story caught it.
+  // wide with a value as without one. Collapsing it to nothing left the field
+  // measuring the token. In a shrink-to-fit parent, the field snapped to the
+  // value's length (measured 199px to 57px). Block-level parents hid this,
+  // because they fill their container whatever their content is, so no story
+  // caught it.
   inputHidden: {
     opacity: 0,
     // The token is painted over this space and owns the pointer; the input
@@ -609,10 +609,10 @@ export function Typeahead<T extends SearchableItem>({
   );
 
   // Handle clear (explicit X button on token). Edit mode copied the label into
-  // the base's query, and the base only resets that query on a selection, so
-  // clearing the value has to empty it the way entering edit mode filled it:
-  // a native set plus a synthetic input event, which reaches the
-  // base's own change handler and its onChangeQuery.
+  // the base's query, and the base resets that query only on a selection. So
+  // clearing the value empties the query the way edit mode filled it. A native
+  // set plus a synthetic input event reaches the base's own change handler and
+  // its onChangeQuery.
   const handleClear = useCallback(() => {
     const input = inputRef.current;
     if (input && input.value !== '') {
@@ -827,8 +827,8 @@ export function Typeahead<T extends SearchableItem>({
                   // FormLayout default hides the visible marker (component:FormLayout
                   // FR5, AR2).
                   aria-required={isEffectivelyRequired || rest['aria-required']}
-                  // An error status is exposed on the combobox as on every other field
-                  // (WCAG 4.1.2). Without one, a caller's own
+                  // An error status is exposed on the combobox as on every
+                  // other field (WCAG 4.1.2). Without one, a caller's own
                   // aria-required / aria-invalid still applies.
                   aria-invalid={
                     status?.type === 'error' || rest['aria-invalid']
