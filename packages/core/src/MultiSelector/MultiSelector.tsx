@@ -1561,8 +1561,8 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const hideSurface = surface.hide;
   const isSurfaceOpen = surface.isOpen;
 
-  // The caller's control must carry its own name. Checked against the rendered
-  // DOM in development, never by reading the node.
+  // AR2: the caller's control must carry its own name. Checked against the
+  // rendered DOM in development, never by reading the node.
   useEffect(() => {
     if (!isGrid || !isSurfaceOpen) {
       return;

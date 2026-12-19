@@ -1608,7 +1608,7 @@ export function Tokenizer<T extends SearchableItem>({
   // Filter out already-selected items from search results. Keyed by the ids,
   // not the array. An equal new `value` array on every render keeps the
   // filtered source. The key tells an open list to reload only when the
-  // committed values change.
+  // committed values change (FR13).
   const selectedIdKey = useMemo(
     () => JSON.stringify(value.map(item => item.id)),
     [value],
@@ -1618,7 +1618,7 @@ export function Tokenizer<T extends SearchableItem>({
     [selectedIdKey],
   );
   // Tells an open list to reload when the committed values change, or to
-  // close once they reach the limit.
+  // close once they reach the limit (FR13, FR15).
   const committedChoices = useMemo(
     () => ({key: selectedIdKey, ids: selectedIds, isAtLimit: isAtMax}),
     [selectedIdKey, selectedIds, isAtMax],
@@ -2427,7 +2427,7 @@ export function Tokenizer<T extends SearchableItem>({
         {/* Mounted from the press until the sheet's exit has completed and
             focus is back on the trigger (`isSheetPresented`): at rest the
             field renders its trigger alone — no closed dialog, rows, search
-            field or confirmation in the DOM. */}
+            field or confirmation in the DOM (INV7). */}
         {(isSheetOpen || isSheetPresented) &&
           (!isDisabled || keepsSheetWhileDisabled) && (
             <TokenizerSheetHost
