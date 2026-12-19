@@ -120,10 +120,12 @@ export function scopeHolds(job, script) {
       step.with?.path === '.test-scope' &&
       step.with?.ref == null,
   );
+  // A cone folder, or a folder pattern a checkout without cone mode names.
   const dirs = String(scope?.with?.['sparse-checkout'] ?? '')
     .split('\n')
-    .map(line => line.trim().replace(/\/$/, ''))
-    .filter(Boolean);
+    .map(line => line.trim())
+    .filter(line => line && !line.startsWith('!') && !line.includes('*'))
+    .map(line => line.replace(/^\//, '').replace(/\/$/, ''));
   return dirs.some(dir => script.startsWith(`${dir}/`));
 }
 
