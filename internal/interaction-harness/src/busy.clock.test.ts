@@ -8,8 +8,8 @@
  *   stamped late and put out of order. A frame near a turn, or one that
  *   repeats the position before it, gets no reading. Includes the cases of
  *   the animator spec's former clock. With the control ahead, a frame
- *   stamped late after a stall is dated on its own leg, and a stale frame
- *   presented out of order is dated between its neighbours.
+ *   stamped late after a stall is dated on its own leg, and stale frames
+ *   presented out of order are dated in draw order between their neighbours.
  * @position Unit test of ./busy's controlClock and pageTimesOnControls
  */
 
@@ -323,6 +323,40 @@ describe('pageTimesOnControls', () => {
     });
     const late = times.get(start + 1620.9);
     expect(late == null || Math.abs(late - (start + 1151.7)) < 1e-6).toBe(true);
+    for (const {at, stamp} of shots) {
+      expect(times.get(start + stamp) ?? start + at).toBeCloseTo(start + at, 6);
+    }
+  });
+
+  it('dates a run of frames a stalled renderer presents one display interval apart, each between its neighbours, not a cycle late', () => {
+    // After a 470 ms stall the renderer presents three frames it queued,
+    // 16.7 ms apart, then fresh frames.
+    const start = 5000;
+    const box = (x: number) => ({x, y: 0, width: 12, height: 12});
+    const queued = [1151.7, 1151.7 + FRAME, 1151.7 + 2 * FRAME];
+    const shots = [
+      ...frameTimes(600, 1126).map(ms => ({at: ms, stamp: ms + 7})),
+      {at: 1135, stamp: 1607.7},
+      ...queued.map((at, i) => ({at, stamp: 1620.9 + i * FRAME})),
+      ...frameTimes(1660, 1900).map(ms => ({at: ms, stamp: ms + 17.5})),
+    ];
+    const track = (aheadMs: number) =>
+      shots.map(({at, stamp}) => ({
+        t: start + stamp,
+        box: box(xAt(at + aheadMs)),
+        pixels: 144,
+      }));
+    const times = pageTimesOnControls(track(0), {
+      ahead: track(200),
+      controlStarts: [start, start - 200],
+    });
+    for (const [i, at] of queued.entries()) {
+      const dated = times.get(start + 1620.9 + i * FRAME);
+      expect(dated == null || Math.abs(dated - (start + at)) < 1e-6).toBe(true);
+    }
+    expect(
+      queued.filter((_, i) => times.has(start + 1620.9 + i * FRAME)).length,
+    ).toBeGreaterThan(0);
     for (const {at, stamp} of shots) {
       expect(times.get(start + stamp) ?? start + at).toBeCloseTo(start + at, 6);
     }
