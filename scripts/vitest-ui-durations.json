@@ -1,5 +1,5 @@
 {
-  "$comment": "Seconds of test time per UI test file, from the UI legs of a full CI run. Only how scripts/vitest-shard-sequencer.mjs balances the UI legs depends on these numbers; a missing or stale entry never drops or repeats a file, and a file with no entry counts as the ninetieth percentile. Regenerate from a full run's UI legs: gh run view <run> --repo meta/astryx --log > run.log && node scripts/vitest-shard-sequencer.mjs record --ui run.log.",
+  "$comment": "Seconds of test time per UI test file, from the UI legs of a full CI run. Only how scripts/vitest-shard-sequencer.mjs balances the UI legs depends on these numbers; a missing or stale entry never drops or repeats a file, and a file with no entry counts as the ninetieth percentile. Regenerate from a full run's UI legs: gh run view <run> --repo meta/astryx --log > run.log && node scripts/vitest-shard-sequencer.mjs record --ui run.log. After each full unit run of main, the test record refresh (.github/workflows/node-record-refresh.yml) regenerates new and far-off entries from main's UI legs.",
   "source": "recorded UI leg logs",
   "seconds": {
     "apps/docsite/src/__tests__/theme-showcase/theme-showcase.test.tsx": 62.7,

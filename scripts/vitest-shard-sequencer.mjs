@@ -5,7 +5,8 @@
  * @input The test specifications Vitest collected; `--shard`; recorded
  *   seconds per Node test file (scripts/vitest-node-durations.json, or the
  *   record `VITEST_DURATIONS_FILE` names, such as the minimum-Node legs') and
- *   per UI test file (scripts/vitest-ui-durations.json); the seconds the first
+ *   per UI test file (scripts/vitest-ui-durations.json, or the record
+ *   `VITEST_UI_DURATIONS_FILE` names); the seconds the first
  *   UI leg spends on other work (`VITEST_UI_FIRST_LEG_RESERVE_SECONDS`).
  * @output The specifications this leg runs. With `record <log>…`, a fresh
  *   durations file (the same record) from Node leg logs; with `record --ui
@@ -94,8 +95,17 @@ export const UI_UNRECORDED_PERCENTILE = 0.9;
 // books them to that leg first, so its tests end when the other legs' do.
 export const UI_FIRST_LEG_RESERVE_ENV = 'VITEST_UI_FIRST_LEG_RESERVE_SECONDS';
 
+/**
+ * The UI record this run reads and writes: `VITEST_UI_DURATIONS_FILE`
+ * (relative to the repository) when set, else UI_DURATIONS.
+ */
+export function uiDurationsFile() {
+  const other = process.env.VITEST_UI_DURATIONS_FILE;
+  return other ? path.resolve(ROOT, other) : UI_DURATIONS;
+}
+
 /** Recorded seconds per UI test file, or none. */
-export function readUiDurations(file = UI_DURATIONS) {
+export function readUiDurations(file = uiDurationsFile()) {
   return readRecord(file);
 }
 
@@ -184,11 +194,30 @@ export const plainLog = text => text.replace(/(?:\x1b|\^\[)\[[0-9;]*m/g, '');
  * @returns {Map<string, string>}
  */
 export function nodeLegLogs(text) {
+  return legLogs(text, NODE_LEG_JOB);
+}
+
+/**
+ * Each UI leg's lines in a whole run's log, by the job name each line starts
+ * with (`test-ui (2)`, `test-ui (2/5)`).
+ * @param {string} text
+ * @returns {Map<string, string>}
+ */
+export function uiLegLogs(text) {
+  return legLogs(text, UI_LEG_JOB);
+}
+
+/**
+ * @param {string} text
+ * @param {RegExp} legJob
+ * @returns {Map<string, string>}
+ */
+function legLogs(text, legJob) {
   /** @type {Map<string, string[]>} */
   const legs = new Map();
   for (const line of text.split('\n')) {
     const job = line.split('\t')[0];
-    if (!NODE_LEG_JOB.test(job)) continue;
+    if (!legJob.test(job)) continue;
     // Append in place: copying the leg's lines for each line is quadratic on
     // a whole run's log.
     const lines = legs.get(job);
@@ -397,7 +426,7 @@ if (
     console.error(`No ${kind} test file times found in those logs.`);
     process.exit(1);
   }
-  const record = ui ? UI_DURATIONS : durationsFile();
+  const record = ui ? uiDurationsFile() : durationsFile();
   const current = fs.existsSync(record)
     ? JSON.parse(fs.readFileSync(record, 'utf8'))
     : {};

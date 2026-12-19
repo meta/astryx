@@ -36,7 +36,9 @@ export declare const UI_DURATIONS: string;
 export declare const UI_PER_FILE_SECONDS: number;
 export declare const UI_UNRECORDED_PERCENTILE: number;
 export declare const UI_FIRST_LEG_RESERVE_ENV: string;
+export declare function uiDurationsFile(): string;
 export declare function readUiDurations(file?: string): Record<string, number>;
+export declare function uiLegLogs(text: string): Map<string, string>;
 export declare function uiFileCost(
   files: string[],
   seconds: Record<string, number>,
