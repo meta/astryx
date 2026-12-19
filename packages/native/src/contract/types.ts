@@ -10,7 +10,7 @@
 
 import type {NativePlatform} from '../platforms.js';
 
-/** A prop type every supported platform language can express (AST-082 FR4). */
+/** A prop type every supported platform language can express. */
 export type PropType =
   | {kind: 'string'}
   | {kind: 'number'}
