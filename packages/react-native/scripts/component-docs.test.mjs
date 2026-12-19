@@ -666,9 +666,14 @@ test('a web-text review digests the lines it cites and their declaration: an edi
   assert.equal(state(stamp(two, 5), two.replace('size: 1,', 'size: 1,\n  more: 2,')), 'stale');
   assert.equal(proposedWhere('s', stamp(two, 5), readProbe(two.replace('size: 1,', 'size: 1,\n  more: 2,'))), 'src/probe.ts:6');
   assert.equal(state(stamp(two, 2), `${two}const c = {\n  size: 1,\n};\n`), 'current');
-  // A comment on the same line after the declaration above belongs to that declaration, not the cited one.
+  // A comment on the same line after a declaration belongs to that declaration: not to the next one, and an edit to it
+  // makes the reviews in its own declaration stale.
   const trailing = 'const a = {};\nconst b = {\n  x: 1,\n};\n';
   assert.equal(state(stamp(trailing, 3), trailing.replace('const a = {};', 'const a = {}; // note')), 'current');
+  assert.equal(state(stamp(trailing, 3), trailing.replace('\n};\n', '\n}; // note\n')), 'stale');
+  // A `where` one line past the end (the empty entry after a final newline) names no code either.
+  assert.equal(state({...stamp(trailing, 4), where: 'src/probe.ts:5'}, trailing), 'stale');
+  assert.equal(proposedWhere('s', {...stamp(trailing, 4), where: 'src/probe.ts:5'}, readProbe(trailing)), null);
   // Lines past the end of the file name no code: stale, and nothing is proposed.
   const short = 'const a = {\n  x: 1,\n};\nconst b = {\n  x: 1,\n};\n';
   const atEnd = stamp(short, 5);

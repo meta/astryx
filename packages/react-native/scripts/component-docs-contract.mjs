@@ -1180,22 +1180,21 @@ export function webTextDigest(sentence, cited) {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * One file read for citing: its lines, and each top-level statement with the lines it covers. A statement covers its
- * leading comments, so a file's header comment belongs to its first statement; a comment on the same line after the
- * previous statement stays with that statement.
+ * One file read for citing: its lines (a final newline ends the last line; it does not start another), and each
+ * top-level statement with the lines it covers. A statement covers its leading comments, so a file's header comment
+ * belongs to its first statement, and its own same-line trailing comments.
  */
 export function citeIndex(file, text) {
   const kind = /\.[jt]sx$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const lines = text.split('\n');
+  if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
+  const trailingEnd = pos => Math.max(pos, ...(ts.getTrailingCommentRanges(text, pos) ?? []).map(range => range.end));
   const statements = sf.statements.map((statement, i) => {
-    let start = statement.getFullStart();
-    if (i > 0) {
-      const previous = sf.statements[i - 1].getEnd();
-      for (const range of ts.getTrailingCommentRanges(text, previous) ?? []) start = Math.max(start, range.end);
-    }
+    let start = i > 0 ? Math.max(statement.getFullStart(), trailingEnd(sf.statements[i - 1].getEnd())) : statement.getFullStart();
     while (start < statement.getStart(sf) && /\s/.test(text[start])) start += 1;
-    return {start, end: statement.getEnd(), first: sf.getLineAndCharacterOfPosition(start).line + 1, last: sf.getLineAndCharacterOfPosition(statement.getEnd() - 1).line + 1};
+    const end = trailingEnd(statement.getEnd());
+    return {start, end, first: sf.getLineAndCharacterOfPosition(start).line + 1, last: sf.getLineAndCharacterOfPosition(end - 1).line + 1};
   });
   return {text, lines, statements};
 }
