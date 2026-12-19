@@ -38,17 +38,20 @@ function Fixture({
   placeholderRowCount,
   emptyState,
   tableColumns = columns,
+  'aria-busy': ariaBusy,
 }: {
   data?: Item[];
   isLoading: boolean;
   placeholderRowCount?: number;
   emptyState?: React.ReactNode;
   tableColumns?: TableColumn<Item>[];
+  'aria-busy'?: React.AriaAttributes['aria-busy'];
 }) {
   const loading = useTableLoadingState<Item>({isLoading, placeholderRowCount});
   return (
     <Table<Item>
       aria-label="Products"
+      {...(ariaBusy !== undefined && {'aria-busy': ariaBusy})}
       data={data}
       columns={tableColumns}
       idKey="id"
@@ -97,6 +100,18 @@ describe('useTableLoadingState placeholder rows', () => {
     expect(lineStyle(startCell).marginInlineStart).not.toBe('auto');
     expect(startCell.getAttribute('style')).toBeNull();
     expect(endCell.getAttribute('style')).toBeNull();
+  });
+
+  it('owns aria-busy while placeholders fill the body and restores the caller value when idle', () => {
+    const view = render(<Fixture data={[]} isLoading aria-busy={false} />);
+    const table = screen.getByRole('table', {name: 'Products'});
+    expect(bodyRows(view.container)).toHaveLength(5);
+    expect(table.getAttribute('aria-busy')).toBe('true');
+
+    view.rerender(<Fixture data={[]} isLoading={false} aria-busy={false} />);
+    expect(table.getAttribute('aria-busy')).toBe('false');
+    view.rerender(<Fixture data={[]} isLoading={false} aria-busy />);
+    expect(table.getAttribute('aria-busy')).toBe('true');
   });
 
   it('shows placeholder rows when the data is absent', () => {

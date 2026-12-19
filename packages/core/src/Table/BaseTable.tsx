@@ -1104,7 +1104,6 @@ function BaseTableInner<T extends Record<string, unknown>>({
     return (
       <table
         ref={tableRef}
-        aria-busy={loadingFallback && true}
         {...(windowPlan.isWindowed
           ? {
               'aria-rowcount': hasMoreRows
@@ -1127,6 +1126,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
           tableStyle,
         )}
         {...rest}
+        {...(loadingFallback != null && {'aria-busy': true})}
         {...(columnFocusProps && {
           onFocus: chainEventHandlers(
             tableRenderProps.htmlProps.onFocus,
