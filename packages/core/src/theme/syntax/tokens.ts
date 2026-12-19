@@ -49,9 +49,9 @@ export const syntaxTokenDefaults = {
   '--color-syntax-attribute': 'var(--color-text-teal)',
   // property -> cyan text (object properties)
   '--color-syntax-property': 'var(--color-text-cyan)',
-  // punctuation -> secondary text (brackets, semicolons). Not disabled text:
-  // disabled grey is calibrated to fail AA on purpose (WCAG exempts inactive
-  // controls), and punctuation in a code sample is normal, always-active
+  // punctuation -> secondary text (brackets, semicolons). Not disabled text.
+  // Disabled grey is calibrated to fail AA on purpose, because WCAG exempts
+  // inactive controls. Punctuation in a code sample is normal, always-active
   // text.
   '--color-syntax-punctuation': 'var(--color-text-secondary)',
   // background -> muted surface
