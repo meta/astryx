@@ -3,12 +3,12 @@
 
 /**
  * @file TooltipDescription.a11y.browser.spec.ts
- * @input The built "A11y/Tooltip Description" story in real Chromium and
- *   WebKit, the pointer and the keyboard
- * @output Browser evidence for Tooltip AR1: the trigger's accessible
- *   description is the tooltip text, from a hidden copy present before the
- *   first show, still once after the tooltip shows; a tooltip that repeats
- *   the name (Button FR12) and a cut label (Button FR18) add no description
+ * @input The built "A11y/Tooltip Description" story in Chromium, WebKit
+ *   and Firefox, the pointer and the keyboard
+ * @output Browser evidence for Tooltip AR1. The tooltip text describes the
+ *   trigger before first display and on refocus after dismissal. A tooltip
+ *   that repeats the name (Button FR12) and a cut label (Button FR18) add
+ *   no description.
  * @position Regression proof for Tooltip AR1 in every engine the contract runs
  */
 
@@ -94,6 +94,29 @@ test('a tooltip describes its trigger from a hidden copy before it first shows, 
   await expect(
     page.locator('[data-case="wrapped"] [hidden][id$="-description"]'),
   ).toHaveCount(0);
+});
+
+test('the button keeps its description on refocus after Escape', async ({
+  page,
+}) => {
+  await openPaths(page);
+  const save = page.locator('[data-case="wrapped"] button');
+  const tooltip = page.getByRole('tooltip', {includeHidden: true});
+  const description = 'Saves your changes to this draft';
+
+  await save.focus();
+  await expect(tooltip).toBeVisible();
+  await expect(save).toHaveAccessibleDescription(description);
+  await page.keyboard.press('Escape');
+  await expect(tooltip).toBeHidden();
+  await expect(save).toBeFocused();
+
+  await save.blur();
+  await expect(save).not.toBeFocused();
+  await save.focus();
+  await expect(save).toBeFocused();
+  await expect(tooltip).toBeVisible();
+  await expect(save).toHaveAccessibleDescription(description);
 });
 
 test('a tooltip that adds to the name describes the button; one that repeats it does not', async ({
