@@ -595,8 +595,7 @@ function ExpansionPanelCell({
  * Measures each expansion change for the glide, except in a table with
  * column lines (`dividers` "columns" or "grid"): they are painted at the
  * cells' static places too, and only row dividers have a moving stand-in, so
- * such a table changes at once, panel, rows and chevron, as without a handle
- * (component:Table FR15).
+ * such a table changes at once, panel, rows and chevron, as without a handle.
  */
 function ExpansionSnapshot({
   value,
@@ -871,9 +870,8 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
   // The open panels' cells, for the table's one colour-mode watch.
   const panelCellsRef = useRef(new Set<HTMLTableCellElement>());
 
-  // With an `animatedLayout` handle, a panel opening or closing glides the
-  // rows after it (`spec:AST-105`, `architecture:react-component-runtime`
-  // INV12). LayoutChangeSnapshot measures each changed row in the commit,
+  // With an `animatedLayout` handle, a panel opening or closing glides the rows
+  // after it. LayoutChangeSnapshot measures each changed row in the commit,
   // before the DOM changes; the layout effect below runs the glide after it.
   const scrollWrapperRef = useRef<HTMLDivElement | null>(null);
   // The scroll wrapper's merged ref, kept while the inner ref is the same.
@@ -937,8 +935,8 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
             };
           }
         }
-        // The chevron turns on the glide's motion (component:Table FR15);
-        // written after the measurement so the read finds the layout clean.
+        // The chevron turns on the glide's motion; written after the
+        // measurement so the read finds the layout clean.
         applyLayoutChangeTransition(
           animatedLayout,
           row.querySelector<HTMLElement>('[data-expansion-toggle] > *'),
@@ -952,9 +950,9 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
     },
     [animatedLayout, store, rowFor],
   );
-  // The chevrons back on the theme's own turn: a spring a handle set stays
-  // only while the glide runs (`spec:AST-105` FR2), so it goes without a
-  // handle and in a table with column lines.
+  // The chevrons back on the theme's own turn: a spring a handle set stays only
+  // while the glide runs, so it goes without a handle and in a table with
+  // column lines.
   const resetChevrons = useCallback(() => {
     const table = scrollWrapperRef.current?.querySelector('table');
     for (const glyph of table?.querySelectorAll<HTMLElement>(

@@ -45,7 +45,7 @@ architecture:
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-085, spec:AST-086]
+system_specs: [spec:AST-085, spec:AST-086, spec:AST-086/FR8]
 ---
 
 # TextArea component contract

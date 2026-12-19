@@ -845,7 +845,7 @@ export function NumberInput({
   // and value mutation is blocked by the isDisabled guard in the handlers.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
   // A disabled field keeps its tab stop but, like a natively disabled one,
-  // runs no caller event handler other than focus and blur (`spec:AST-085` FR2).
+  // runs no caller event handler other than focus and blur.
   const fieldProps = withholdCallerHandlers(rest, isDisabled);
   const disabledMessageTooltip = useTooltip({
     placement: 'above',
@@ -955,8 +955,7 @@ export function NumberInput({
   // the editable text in the input after focus collapses that selection to the
   // end, so typing would append. When focus arrives with the text selected,
   // the focus handler commits the swap and selects the swapped-in text itself:
-  // the work one event causes stays in its handler
-  // (architecture:react-component-runtime/INV2).
+  // the work one event causes stays in its handler.
   const handleFocus = useCallback(
     (e: FocusEvent<HTMLInputElement>) => {
       const input = e.currentTarget;
@@ -987,7 +986,7 @@ export function NumberInput({
       }
       if (isDisabled) {
         // A field disabled mid-entry commits nothing; its draft is dropped, as
-        // a natively disabled field's was (spec:AST-085 FR2).
+        // a natively disabled field's was.
         endDraft();
         return;
       }
@@ -1427,7 +1426,7 @@ export function NumberInput({
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
-        // A disabled input keeps its place in the tab order (spec:AST-085):
+        // A disabled input keeps its place in the tab order:
         // aria-disabled instead of the native attribute, with readOnly + the
         // handler guards keeping the value from changing.
         aria-disabled={isDisabled ? 'true' : undefined}
@@ -1515,7 +1514,7 @@ export function NumberInput({
                 return;
               }
               // An aria-disabled stepper does nothing, as a natively disabled
-              // one did (spec:AST-085 FR2).
+              // one did.
               if (isDisabled || isReadOnly || !canIncrement) {
                 return;
               }
@@ -1566,7 +1565,7 @@ export function NumberInput({
                 return;
               }
               // An aria-disabled stepper does nothing, as a natively disabled
-              // one did (spec:AST-085 FR2).
+              // one did.
               if (isDisabled || isReadOnly || !canDecrement) {
                 return;
               }

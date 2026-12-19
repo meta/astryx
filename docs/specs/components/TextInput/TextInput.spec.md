@@ -28,7 +28,8 @@ architecture:
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-082, spec:AST-085, spec:AST-086, spec:AST-102]
+system_specs:
+  [spec:AST-082, spec:AST-085, spec:AST-086, spec:AST-102, spec:AST-086/FR8]
 ---
 
 # TextInput component contract

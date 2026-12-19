@@ -37,7 +37,14 @@ architecture:
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-003, spec:AST-017, spec:AST-086/FR12, spec:AST-086/FR14]
+system_specs:
+  [
+    spec:AST-003,
+    spec:AST-017,
+    spec:AST-086/FR12,
+    spec:AST-086/FR14,
+    spec:AST-059/FR4,
+  ]
 ---
 
 # Tooltip component contract

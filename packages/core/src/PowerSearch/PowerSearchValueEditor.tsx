@@ -171,7 +171,7 @@ function StringEditor({
   const currentValue = filterValue?.type === 'string' ? filterValue.value : '';
 
   // When a searchSource is provided, render a typeahead instead of a plain
-  // text input so users get suggestions (#1103).
+  // text input so users get suggestions.
   if (operatorValue.searchSource) {
     const selectedItem: SearchableItem | null = currentValue
       ? {id: currentValue, label: currentValue}
@@ -252,7 +252,7 @@ function StringListEditor({
   }, [operatorValue.searchSource]);
 
   // Enable creatable mode when no searchSource is provided (free-text tags)
-  // or when isArbitraryStringAllowed is explicitly set (#1107).
+  // or when isArbitraryStringAllowed is explicitly set.
   const hasCreate =
     operatorValue.isArbitraryStringAllowed || !operatorValue.searchSource;
 
@@ -908,7 +908,7 @@ function EntityListEditor({
     };
   }, [operatorValue.searchSource]);
 
-  // Preserve photo in auxiliaryData so it round-trips through the tokenizer (#1106).
+  // Preserve photo in auxiliaryData so it round-trips through the tokenizer.
   const currentValue: SearchableItem[] = useMemo(() => {
     if (filterValue?.type !== 'entity_list') {
       return [];

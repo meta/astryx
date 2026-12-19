@@ -29,11 +29,11 @@ import * as stylex from '@stylexjs/stylex';
  *
  * `xstyle` stays declared and documented as ignored, because released 0.7.2
  * accepted it through `BaseProps`: narrowing the interface would force every
- * consumer to edit code, which is a `[breaking]` change for a planned minor
- * (`spec:AST-017/FR53`). It carries no `@deprecated` marker either — under
- * `spec:AST-017/FR28` a patch may only deprecate a surface it ships an exact
- * migration for, and this fix ships none. Dropping the prop from the interface,
- * with the migration being to delete it, belongs to a planned minor.
+ * consumer to edit code, which is a `[breaking]` change for a planned minor. It
+ * carries no `@deprecated` marker either: a patch may only deprecate a surface
+ * it ships an exact migration for, and this fix ships none. Dropping the prop
+ * from the interface, with the migration being to delete it, belongs to a
+ * planned minor.
  */
 export interface VisuallyHiddenProps extends Omit<
   BaseProps<HTMLElement>,

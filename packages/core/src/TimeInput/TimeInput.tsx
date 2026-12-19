@@ -162,7 +162,7 @@ export type TimeInputHourFormat = '12h' | '24h';
 /** @deprecated Use {@link TimeInputPresentation} via the `presentation` prop. */
 export type TimeInputNativePicker = 'touch' | 'always' | 'never';
 
-/** Which surface TimeInput uses for time selection (`spec:AST-043` FR1). */
+/** Which surface TimeInput uses for time selection. */
 export type TimeInputPresentation = InputPresentation;
 
 // Re-export shared types for convenience
@@ -319,7 +319,7 @@ export interface TimeInputProps extends Omit<
    * Native time pickers cannot preserve seconds or Astryx's arrow-key cadence,
    * so `hasSeconds` or `increment !== 1` keeps the typed field.
    * @default 'touch'
-   * @deprecated Use `presentation` (`spec:AST-043` FR3):
+   * @deprecated Use `presentation`:
    * `'touch'` → `'adaptive-native'`, `'always'` → `'native'`,
    * `'never'` → `'text-input'`. Still works exactly as released;
    * `presentation` wins when both are set.
@@ -327,19 +327,19 @@ export interface TimeInputProps extends Omit<
   nativePicker?: TimeInputNativePicker;
 
   /**
-   * Which surface selects the time (`spec:AST-043` FR1).
+   * Which surface selects the time.
    *
    * - `'text-input'`: Astryx's typed field only (today's `nativePicker="never"`)
    * - `'popover'`: no distinct popover exists for TimeInput; resolves to the
-   *   typed field (FR1 surface table)
+   *   typed field
    * - `'bottom-sheet'`: Astryx's bottom-sheet time wheels on every pointer
    * - `'native'`: the browser/OS `<input type="time">` on every pointer, with
-   *   no Astryx fallback (FR2)
+   *   no Astryx fallback
    * - `'adaptive-bottom-sheet'`: typed field on a fine pointer, bottom sheet
    *   on a coarse pointer
    * - `'adaptive-native'` (default): typed field on a fine pointer, browser/OS
    *   picker on a coarse pointer, keeping the released Astryx fallback
-   *   (`hasSeconds` or `increment !== 1`) where native cannot express it (FR2)
+   *   (`hasSeconds` or `increment !== 1`) where native cannot express it
    *
    * @default 'adaptive-native'
    */
@@ -528,7 +528,7 @@ function TimeField({
   const placeholder =
     placeholderFromProps ?? t('@astryx.timeInput.placeholder');
   const size = useSize(sizeProp, 'md');
-  // `forced` (explicit `presentation="native"`, FR2): always native, no
+  // `forced` (explicit `presentation="native"`): always native, no
   // fallback. `adaptive` (`adaptive-native` coarse) and `legacy` (deprecated
   // `nativePicker="always"`): iOS has no seconds wheel and treats step as
   // validation rather than wheel cadence, so those keep the typed field —
@@ -553,8 +553,7 @@ function TimeField({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), containerRef);
 
   // In grouped mode the status message renders as a visually-hidden node that
@@ -574,7 +573,7 @@ function TimeField({
     }
   }, [announce, inputGroup, status?.message, status?.type]);
 
-  // A disabled field never renders native `disabled` (spec:AST-085 FR1): the
+  // A disabled field never renders native `disabled`: the
   // input stays focusable via aria-disabled, and readOnly plus the value
   // mutation guards block typing. The disabled-reason tooltip's listeners
   // attach to the input container.
@@ -709,7 +708,7 @@ function TimeField({
   };
 
   // Handle keyboard navigation on input
-  // Enter in a focused disabled field would submit a surrounding form (FR2).
+  // Enter in a focused disabled field would submit a surrounding form.
   const preventDisabledEnter = (e: KeyboardEvent<HTMLInputElement>) => {
     if (isDisabled && e.key === 'Enter') {
       e.preventDefault();
@@ -919,7 +918,7 @@ function TimeField({
             aria-disabled={isDisabled ? 'true' : undefined}
             readOnly={isDisabled || undefined}
             // The browser still dispatches a click on an aria-disabled input,
-            // so a caller's onClick is skipped too (spec:AST-085 FR2).
+            // so a caller's onClick is skipped too.
             onClick={isDisabled ? undefined : controlProps.onClick}
             autoFocus={hasAutoFocus}
             data-autofocus={hasAutoFocus || undefined}
@@ -1020,9 +1019,8 @@ function TimeField({
 TimeField.displayName = 'TimeField';
 
 /**
- * A time input whose `presentation` prop chooses the selection surface
- * (`spec:AST-043`); the deprecated `nativePicker` maps to the same surfaces
- * (FR3).
+ * A time input whose `presentation` prop chooses the selection surface;
+ * the deprecated `nativePicker` maps to the same surfaces.
  *
  * Base props (`ref`, `id`, `data-*`, `aria-*`, DOM event handlers) go to the time input.
  * A DOM handler runs after the component's own handler for the same event
@@ -1056,7 +1054,7 @@ export function TimeInput(props: TimeInputProps) {
     hourFormat: resolveHourFormat(locale, props.hourFormat),
   };
   if (effective === 'native') {
-    // Deprecated `always` keeps released fallbacks (FR2 legacy); only an
+    // Deprecated `always` keeps released fallbacks (legacy); only an
     // explicit `presentation="native"` is forced.
     return (
       <TimeField
@@ -1072,7 +1070,7 @@ export function TimeInput(props: TimeInputProps) {
   }
   switch (resolveInputPresentation(effective, isTouch)) {
     case 'native':
-      // Only `adaptive-native` on a coarse pointer resolves here (FR2).
+      // Only `adaptive-native` on a coarse pointer resolves here.
       return (
         <TimeField {...rest} isDisabled={isDisabled} nativeMode="adaptive" />
       );

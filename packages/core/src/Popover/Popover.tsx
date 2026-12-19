@@ -102,11 +102,11 @@ const notCompactTouch = () => false;
 /**
  * The surface `presentation` resolves to now. `adaptive` takes the sheet on a
  * compact screen with a coarse pointer, compact as the active theme defines
- * it (spec:AST-012 FR9: narrower than its `md` point or shorter than 500).
+ * it (narrower than its `md` point or shorter than 500).
  * Only an adaptive popover reads the theme and subscribes to that query, so a
  * default popover holds no viewport or document listener. The theme is the
  * nearest Theme provider's; without one, the registered root theme's, as
- * AppShell reads it (architecture:theme-application).
+ * AppShell reads it.
  */
 function usePresentationSurface(
   presentation: AdaptivePresentation,
@@ -403,10 +403,9 @@ const styles = stylex.create({
     display: 'inline-flex',
   },
   // The sheet's fallback close control: hidden until it is reached, as the
-  // anchored surface's is, on the Button itself rather than a wrapper
-  // (architecture:component-style-authoring INV7). Taken out of flow and
-  // clipped at rest, it rejoins the flow when focused, set below the content
-  // with room for its focus ring.
+  // anchored surface's is, on the Button itself rather than a wrapper. Taken
+  // out of flow and clipped at rest, it rejoins the flow when focused, set
+  // below the content with room for its focus ring.
   sheetFallbackClose: {
     position: {
       default: 'absolute',
@@ -431,10 +430,10 @@ const styles = stylex.create({
       ':focus': 'fit-content',
     },
   },
-  // The painted surface is capped to the viewport with the layer runtime's
-  // one definition (spec:AST-059 FR2, FR3): the layer box above it caps the
-  // block axis itself and leaves the inline axis to the surface, so a flip is
-  // still chosen when the surface does not fit beside the trigger.
+  // The painted surface is capped to the viewport with the layer runtime's one
+  // definition: the layer box above it caps the block axis itself and leaves
+  // the inline axis to the surface, so a flip is still chosen when the surface
+  // does not fit beside the trigger.
   surfaceViewportFit: {
     boxSizing: 'border-box',
     maxInlineSize: stylex.firstThatWorks(
@@ -456,13 +455,13 @@ const styles = stylex.create({
     overscrollBehavior: 'contain',
   },
   // An explicit width renders at its size up to the viewport cap, never
-  // shrunk to the room beside the trigger (spec:AST-059 FR2). Keywords cannot
+  // shrunk to the room beside the trigger. Keywords cannot
   // sit inside min(); the surface cap above bounds them.
   customWidth: (width: string) => ({
     width,
   }),
   // Without a width the surface prefers the trigger's minimum width, clamped
-  // by the runtime's cap because a CSS minimum beats a maximum (FR7).
+  // by the runtime's cap because a CSS minimum beats a maximum.
   matchTrigger: {
     minWidth: stylex.firstThatWorks(
       `min(anchor-size(width), ${layerViewportInset.maxInlineSize})`,
@@ -642,25 +641,23 @@ export function Popover({
   const isSheetOpen = isControlled
     ? isOpen === true && controlledSurface === 'bottom-sheet'
     : isSheetOpenState;
-  // One presentation at a time (architecture:component-style-authoring
-  // INV7): the sheet is mounted, in place of the anchored layer, while it is
-  // the surface an opening would choose (a compact touch screen, or
-  // `'bottom-sheet'`) and the anchored popover is not the open one, while it
-  // is open, and through its exit after it was. Closed, it holds the content
-  // as the anchored layer does, so state kept in the content (a ticked box,
-  // typed text) survives a reopen. After a sheet closes on a screen that has
-  // stopped being compact, it stays through its exit, so the exit plays out
-  // and its dialog hands focus back to the trigger (component:Popover AR4),
-  // and gives way to the anchored layer once its dialog has closed.
-  // The sheet's presentation hold: from the render that opens it until its
-  // dialog has closed.
+  // One presentation at a time: the sheet is mounted, in place of the anchored
+  // layer, while it is the surface an opening would choose (a compact touch
+  // screen, or `'bottom-sheet'`) and the anchored popover is not the open one,
+  // while it is open, and through its exit after it was. Closed, it holds the
+  // content as the anchored layer does, so state kept in the content (a ticked
+  // box, typed text) survives a reopen. After a sheet closes on a screen that
+  // has stopped being compact, it stays through its exit, so the exit plays out
+  // and its dialog hands focus back to the trigger, and gives way to the
+  // anchored layer once its dialog has closed. The sheet's presentation hold:
+  // from the render that opens it until its dialog has closed.
   const sheetHold = usePresentationHold({
     isOpen: isSheetOpen,
     presentation: true,
   });
   const hasSheetBeenOpen = sheetHold.isHeld;
   const releaseSheet = sheetHold.release;
-  // The trigger's text, which names a sheet that has no `label` (DEC-8).
+  // The trigger's text, which names a sheet that has no `label`.
   const [triggerText, setTriggerText] = useState('');
   const isSheetMounted =
     isSheetOpen ||
@@ -672,7 +669,7 @@ export function Popover({
     sheetPanelRef.current = panel;
     setSheetPanelAttached(panel != null);
   }, []);
-  // Focus enters the sheet at each opening, as in the anchored popover (FR2).
+  // Focus enters the sheet at each opening, as in the anchored popover.
   // A caller's `[data-autofocus]` wins. Else the first enabled tab stop in the
   // content takes focus: never the injected fallback close or BottomSheet's
   // own scroll area. Else the scroll area does: it is the sheet's labelled
@@ -874,8 +871,8 @@ export function Popover({
   );
   const handleTriggerClick = useCallback(
     (event?: {currentTarget: EventTarget | null}) => {
-      // An aria-disabled trigger stays focusable but opens nothing
-      // (spec:AST-085 FR2), even for a click dispatched straight on it.
+      // An aria-disabled trigger stays focusable but opens nothing,
+      // even for a click dispatched straight on it.
       const trigger = event?.currentTarget;
       if (
         !isEnabled ||
@@ -944,7 +941,7 @@ export function Popover({
         );
       }
       // The trigger's text is in the DOM the caller rendered, read as the
-      // trigger attaches; it names a sheet that has no `label` (DEC-8).
+      // trigger attaches; it names a sheet that has no `label`.
       setTriggerText(readTriggerText(button));
 
       // Event handlers
@@ -1086,7 +1083,7 @@ export function Popover({
   }, [isOpen, isControlled, popover, controlledSurface]);
 
   // Popover's one sizing fact: an explicit width wins over trigger matching.
-  // Fit against the viewport is the layer runtime's (spec:AST-059).
+  // Fit against the viewport is the layer runtime's.
   const popoverSizeXstyle = !width
     ? styles.matchTrigger
     : styles.customWidth(
@@ -1105,8 +1102,8 @@ export function Popover({
   );
   // The sheet renders while it is the open surface and through its exit. It
   // always light-dismisses: a tap outside it or a swipe down closes it,
-  // whatever `hasLightDismiss` says, so a finger always has a way out
-  // (DEC-8). Escape follows `hasEscapeDismiss`, and the fallback close stays
+  // whatever `hasLightDismiss` says, so a finger always has a way out.
+  // Escape follows `hasEscapeDismiss`, and the fallback close stays
   // hidden until it is reached, as on the anchored surface.
   const sheet = isSheetMounted ? (
     <BottomSheetEscapeContext value={hasEscapeDismiss}>

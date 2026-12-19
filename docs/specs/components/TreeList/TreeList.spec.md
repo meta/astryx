@@ -30,7 +30,15 @@ architecture:
   ]
 contributing: []
 system_specs:
-  [spec:AST-002/DEC-1, spec:AST-005/DEC-1, spec:AST-094/FR4, spec:AST-105]
+  [
+    spec:AST-002/DEC-1,
+    spec:AST-005/DEC-1,
+    spec:AST-094/FR4,
+    spec:AST-105,
+    spec:AST-085/FR1,
+    spec:AST-085/FR2,
+    spec:AST-085/FR4,
+  ]
 ---
 
 # TreeList component contract

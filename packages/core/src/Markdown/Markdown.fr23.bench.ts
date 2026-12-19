@@ -2,8 +2,10 @@
 
 /**
  * @file Markdown.fr23.bench.ts
- * @input The AST-036 fixture document and the representative helper set
- * @output One JSON line of FR23 ratios on stdout, for the harness that spawns it
+ * @input The Markdown performance fixture document and the representative
+ *   helper set
+ * @output One JSON line of helper-overhead ratios on stdout, for the harness
+ *   that spawns it
  * @position Benchmark body for Markdown.fr23.perf.test.ts; not a test itself
  *
  * Run as its own process, one measurement at a time, by
@@ -34,7 +36,7 @@ import {createMarkdownTextTransform} from './plugins/textTransform';
 
 let benchmarkSink = 0;
 
-/** The fixture `spec:AST-036`'s performance evidence protocol describes. */
+/** The fixture the Markdown performance evidence protocol describes. */
 function benchmarkDocument(sections: number): string {
   return Array.from({length: sections}, (_, index) =>
     [

@@ -45,8 +45,7 @@ import {
   matchCharacterReference,
 } from './characterReferences';
 
-// The decoder Markdown renders with, public from the parser subpath
-// (spec:AST-061 DEC-5).
+// The decoder Markdown renders with, public from the parser subpath.
 export {decodeMarkdownCharacterReferences} from './characterReferences';
 import {isSafeMarkdownParserUrl, normalizedMarkdownDestination} from './url';
 
@@ -583,8 +582,8 @@ type ResolvedOptions = {
   /** Whether this parse runs inside a lazy-continuation probe. */
   readonly probing?: boolean;
   /**
-   * Whether blocks record their source lines (`module:Markdown/sourceLines`).
-   * Set only by the source-lines plugin; otherwise no line work runs.
+   * Whether blocks record their source lines. Set only by the source-lines
+   * plugin; otherwise no line work runs.
    */
   readonly sourceLines?: boolean;
   /**

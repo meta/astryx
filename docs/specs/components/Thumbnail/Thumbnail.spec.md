@@ -30,7 +30,15 @@ architecture:
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-009, spec:AST-085, spec:AST-086]
+system_specs:
+  [
+    spec:AST-009,
+    spec:AST-085,
+    spec:AST-086,
+    spec:AST-085/FR1,
+    spec:AST-085/FR2,
+    spec:AST-086/FR8,
+  ]
 ---
 
 # Thumbnail component contract

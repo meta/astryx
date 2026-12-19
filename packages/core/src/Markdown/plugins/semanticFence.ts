@@ -167,8 +167,8 @@ function createProposal(
     node.plugin !== pluginName ||
     typeof node.name !== 'string' ||
     node.name.trim() === '' ||
-    // Every extension node must have a renderer and a text projection
-    // (FR14). Checking it here is what lets Core run this helper on its
+    // Every extension node must have a renderer and a text projection.
+    // Checking it here is what lets Core run this helper on its
     // trusted path: the node is fully validated before it is inserted.
     !hasRenderer(node.name) ||
     node.display !== 'block' ||
@@ -196,7 +196,7 @@ function createProposal(
       display: 'block' as const,
       data,
       // The fence's Core-authored source lines, recorded only while the
-      // source-lines plugin is installed (module:Markdown/sourceLines FR5).
+      // source-lines plugin is installed.
       ...(sourceLines == null ? null : {position: sourceLines}),
     }),
   });

@@ -25,7 +25,7 @@ export type SelectorOptionData = {
    * as one node the caller renders and names; the host only places it. In
    * `MultiSelector`, any option carrying one turns the popup into a grid whose
    * rows pair the option with its action, reachable by pointer, touch, the
-   * inline-end arrow, and a screen reader (`spec:AST-058`). `Selector` does
+   * inline-end arrow, and a screen reader. `Selector` does
    * not render it yet and warns in development when an option carries one.
    * Absent and `null` mean the same: none.
    */

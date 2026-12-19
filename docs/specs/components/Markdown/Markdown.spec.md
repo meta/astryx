@@ -62,6 +62,11 @@ system_specs:
     spec:AST-061/FR11,
     spec:AST-064/DEC-6,
     spec:AST-036/DEC-12,
+    spec:AST-036/FR17,
+    spec:AST-061/FR5,
+    spec:AST-061/FR7,
+    spec:AST-064/FR4,
+    spec:AST-064/FR8,
   ]
 ---
 

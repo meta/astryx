@@ -135,7 +135,7 @@ const styles = stylex.create({
   },
   // Disabled: dimmed, with pointer events left on so a press can focus the
   // segment that holds the Tab stop and a reason tooltip can open on hover.
-  // Selection is blocked by the isDisabled guards (spec:AST-085 FR1, FR2).
+  // Selection is blocked by the isDisabled guards.
   disabled: {
     opacity: 0.5,
   },
@@ -360,7 +360,7 @@ export function SegmentedControl({
     useInternalListFocus<HTMLDivElement>({
       itemSelector: '[role="radio"]:not([aria-disabled="true"])',
       hasRovingTabIndex: true,
-      // One Tab stop, placed by the control (FR2, FR7): the selected segment,
+      // One Tab stop, placed by the control: the selected segment,
       // enabled or not and in a disabled control too, else the first segment
       // not disabled by its own isDisabled, else the first.
       tabStopOrder: orderTabStop,
@@ -507,7 +507,7 @@ SegmentedControl.displayName = 'SegmentedControl';
 /**
  * The control's segments, its Tab stop first: the selected segment, enabled
  * or not, else the first segment not disabled by its own isDisabled, else the
- * first (FR2, FR7).
+ * first.
  */
 function orderTabStop(list: HTMLElement): ReadonlyArray<HTMLElement> {
   const segments = Array.from(
