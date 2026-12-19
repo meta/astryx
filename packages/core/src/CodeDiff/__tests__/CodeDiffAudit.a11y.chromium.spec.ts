@@ -197,7 +197,12 @@ async function drive(page: Page, item: AuditCase) {
         .locator('button[aria-label^="Changed line "]')
         .first();
       await button.hover();
-      return button.evaluate(node => node.matches(':hover'));
+      // A mouse can hover, so the hovered number shows its underline.
+      return button.evaluate(node =>
+        node.matches(':hover')
+          ? getComputedStyle(node).textDecorationLine
+          : null,
+      );
     }
     case 'tap-line-button': {
       // A touch screen keeps :hover on the element it tapped. The tapped
@@ -729,7 +734,7 @@ for (const item of cases) {
       'focus-toggle': true,
       collapsed: 'false',
       'focus-line-button': true,
-      'hover-line-button': true,
+      'hover-line-button': 'underline',
       'tap-line-button': 'none',
       'fold-open': 'true',
     };
@@ -773,7 +778,11 @@ for (const item of cases) {
           .replace(/^code token .*/, 'code token'),
       ),
     );
-    const required = ['header path'];
+    const required = [
+      'header path',
+      'header added count',
+      'header removed count',
+    ];
     if (item.drive !== 'collapsed') {
       required.push('hunk header', 'code token');
       if (item.story !== 'compact') {
@@ -817,13 +826,14 @@ for (const item of cases) {
     }
 
     // An opened large change makes the page too tall for one capture.
-    // Capture a page over 6,000px at the viewport.
+    // Capture a page over 6,000px at the viewport. A full-page capture also
+    // drops the touch emulation, so capture a touch case at the viewport.
     const pageHeight = await page.evaluate(
       () => document.documentElement.scrollHeight,
     );
     const png = await page.screenshot({
       animations: 'disabled',
-      fullPage: pageHeight <= 6000,
+      fullPage: !item.isTouch && pageHeight <= 6000,
     });
     check(png.length > 1000, 'screenshot is empty');
     const image = `${item.key}.png`;
