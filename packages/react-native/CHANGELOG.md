@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Drawn tabs (`render="drawn"`): keyboard focus no longer reaches an unselected tab.** The drawn tabs view keeps a
+  visited tab mounted and laid out when another tab is selected, so the tab keeps its state, and draws it transparent,
+  out of touch and out of the accessibility tree. On Android, keyboard focus (Tab, the arrow keys, a D-pad, switch
+  access) moves by position over every focusable view in the window, so Tab from a control near the top of the
+  selected tab could land on a control of the hidden tab, and no visible control showed the focus. An unselected tab
+  is now inert, as the web hides an inactive tab panel: no touch, no screen reader and no keyboard focus. Selecting
+  it restores all three. TalkBack and VoiceOver already skipped it and still do. On Android a control focused in the
+  tab being left now loses the focus when another tab is selected. In touch mode (a tap or TalkBack) a text field
+  there blurs (its `onBlur` runs), its soft keyboard closes and no other field takes the focus; after a hardware key
+  press the window focuses its first focusable view outside the tab. A new Android native view,
+  `AstryxInertView` (prop `inert`), blocks keyboard focus for its subtree while `inert`. iOS does not register it, and
+  a binary without it renders a plain View with the touch and accessibility props, as before. No app change is
+  needed.
 - **Android: an `assertive` announcement interrupts TalkBack.** `announce(message, 'assertive')` from `useAnnounce()`,
   `useAnnounceOnChange(message, {priority: 'assertive'})` and the components that announce assertively (an error
   `Toast`, a `FieldStatus` error) now change an assertive live region that each window keeps on Android.
