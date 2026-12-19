@@ -326,11 +326,11 @@ export interface TimeInputProps extends Omit<
   nativePicker?: TimeInputNativePicker;
 
   /**
-   * Which surface selects the time.
+   * Which surface selects the time (`spec:AST-043` FR1).
    *
    * - `'text-input'`: Astryx's typed field only (today's `nativePicker="never"`)
    * - `'popover'`: no distinct popover exists for TimeInput; resolves to the
-   *   typed field
+   *   typed field (FR1 surface table)
    * - `'bottom-sheet'`: Astryx's bottom-sheet time wheels on every pointer
    * - `'native'`: the browser/OS `<input type="time">` on every pointer, with
    *   no Astryx fallback (FR2)
