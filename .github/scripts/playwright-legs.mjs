@@ -380,8 +380,7 @@ export function selectProofs({listed, changed, shared, filters, importers}) {
   for (const file of changed) if (isInteractionSpec(file)) out.add(file);
   for (const file of folderSpecs(listed, changed)) out.add(file);
   if (importers)
-    for (const file of motionSpecs({listed, changed, importers}))
-      out.add(file);
+    for (const file of motionSpecs({listed, changed, importers})) out.add(file);
   return [...out];
 }
 
