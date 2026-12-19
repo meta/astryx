@@ -160,8 +160,8 @@ export const PRESS_PROFILES = {
   },
   /**
    * A table or collection cell: inside a scroll view it highlights after the
-   * content-touch delay, outside one at once, and the scroll cancels it. The
-   * delay applies only inside scroll views (AST-094 FR11).
+   * content-touch delay (AST-094 FR11), outside one at once, and the scroll
+   * cancels it.
    */
   cell: {
     highlightDelay: 'inScrollers',

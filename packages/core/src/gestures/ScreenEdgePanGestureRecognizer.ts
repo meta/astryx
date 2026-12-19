@@ -127,10 +127,10 @@ export class ScreenEdgePanGestureRecognizer extends PanGestureRecognizer {
   }
 
   /**
-   * The pan takes the horizontal axis only in its edge zone, a view within the
-   * band of an edge it watches; elsewhere it leaves the browser every touch
-   * behavior, so the author's scrolling is untouched, never claiming across a
-   * whole wider element (spec:AST-094 FR18).
+   * The pan takes the horizontal axis only in its edge zone, a view within
+   * the band of an edge it watches; elsewhere it leaves the browser every
+   * touch behavior, so the author's scrolling is untouched (spec:AST-094
+   * FR18), never claiming across a whole wider element.
    */
   override get nativeTouchBehavior(): NativeTouchBehavior {
     const {watched, zone} = this.measured();

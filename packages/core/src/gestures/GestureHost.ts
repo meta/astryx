@@ -753,9 +753,8 @@ export class GestureHost {
   /** Touch.identifier → arena id, for live fingers. */
   private readonly touchIds = new Map<number, number>();
   /**
-   * Fingers cancelled because the app lost focus, kept until the browser ends
-   * them: a browser that keeps such a touch alive must not let its lift click
-   * act.
+   * Fingers cancelled when the app lost focus. They stay here until the browser
+   * ends them, so the lift of a touch the browser keeps alive does not click.
    */
   private readonly cancelledFingers = new Set<number>();
   /**
