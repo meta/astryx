@@ -28,6 +28,7 @@ design_specs: []
 architecture:
   [
     architecture:component-theming-surface,
+    architecture:interaction-modality/INV1,
     architecture:layer-runtime,
     architecture:public-component-api,
   ]

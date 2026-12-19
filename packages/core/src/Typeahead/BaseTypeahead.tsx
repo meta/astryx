@@ -1022,13 +1022,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   const isDialogMenu = menu?.role === 'dialog';
 
   // Layer for dropdown. The list is a manual popover (see usePopover below):
-  // while it is open, a press on the combobox itself (its input or its
-  // buttons) or in the list is inside, and a press anywhere else closes it.
-  // The watch starts when the list shows and
-  // stops when it hides or the field unmounts (useOutsidePress owns that).
-  // An outside press hides the
-  // popover element directly, which useLayer reconciles like the browser's
-  // own light dismiss.
+  // while it is open, a press on the combobox itself (its input or its buttons)
+  // or in the list is inside, and a press anywhere else closes it. The watch
+  // starts when the list shows and stops when it hides or the field unmounts
+  // (useOutsidePress owns that). An outside press hides the popover element
+  // directly, which useLayer reconciles like the browser's own light dismiss.
   const outsidePress = useOutsidePress();
   // A dialog-role menu holds focus. A load, an empty query or an input blur
   // does not open or close it. Only the handle opens it. Read when it is
@@ -1125,11 +1123,10 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     surfaceTarget: 'typeahead-popup',
     onShow: handleLayerShow,
     onHide: handleLayerHide,
-    // A manual popover: the browser's light dismiss counts a press in the
-    // input as outside (a text input cannot be an invoker), so it would close
-    // the list on every press in the field. handleLayerShow watches for a
-    // press outside instead; Escape stays on the
-    // shared layer stack.
+    // A manual popover: the browser's light dismiss counts a press in the input
+    // as outside (a text input cannot be an invoker), so it would close the
+    // list on every press in the field. handleLayerShow watches for a press
+    // outside instead; Escape stays on the shared layer stack.
     hasLightDismiss: false,
     hasCloseButton: false,
     // A listbox-role menu: the popup's own role="listbox" is the exposed
@@ -1216,11 +1213,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   }, [popover, anchorRef]);
 
   // Perform search. A source may show lists for the query before it settles
-  // through `context.update`, and the value it returns is the final list.
-  // The first list shown for a query may replace the rows;
-  // every later one keeps the shown rows first, so nothing moves under the
-  // pointer or the highlight. Merging is the source's work: a later list that
-  // breaks that rule is shown as given, with a development warning.
+  // through `context.update`, and the value it returns is the final list. The
+  // first list shown for a query may replace the rows; every later one keeps
+  // the shown rows first, so nothing moves under the pointer or the highlight.
+  // Merging is the source's work: a later list that breaks that rule is shown
+  // as given, with a development warning.
   const performSearch = useCallback(
     async (searchQuery: string) => {
       searchSource.cancel?.();
@@ -1496,12 +1493,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   }, [searchSource, applyBootstrapResults, setLoading]);
 
   // A list shown before the caller's committed values changed is no longer
-  // current (component:Tokenizer FR13). While the list is
-  // open, it reloads the same query, its typed text or the focus list, from
-  // the source those values now filter. A closed list stays closed; opening it
-  // loads that source.
-  // Decided from the state at the moment the committed values change, with
-  // no remembered outcome:
+  // current (component:Tokenizer FR13). While the list is open, it reloads the
+  // same query, its typed text or the focus list, from the source those values
+  // now filter. A closed list stays closed; opening it loads that source.
+  // Decided from the state at the moment the committed values change, with no
+  // remembered outcome:
   // - at the limit: close, whatever the query (FR15);
   // - a closed list with no search waiting: stays closed, and opening it
   //   loads the current source;

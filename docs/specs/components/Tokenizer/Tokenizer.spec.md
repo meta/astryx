@@ -32,13 +32,24 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:input-fields, family:overlay-dismissal]
+families:
+  [
+    family:input-fields,
+    family:input-fields/FR7,
+    family:input-fields/FR10,
+    family:overlay-dismissal,
+  ]
 design_specs: []
 architecture:
   [
+    architecture:component-style-authoring/INV7,
     architecture:interaction-modality,
     architecture:layer-runtime,
     architecture:public-component-api,
+    architecture:react-component-runtime/INV2,
+    architecture:react-component-runtime/INV3,
+    architecture:react-component-runtime/INV6,
+    architecture:react-component-runtime/INV10,
   ]
 contributing: [contributing:api-conventions]
 system_specs:

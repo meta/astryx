@@ -1705,12 +1705,11 @@ export function Tokenizer<T extends SearchableItem>({
     [],
   );
 
-  // Announce token add/remove politely via a persistent live region.
-  // Announce token add/remove politely. `useAnnounce` follows where this
-  // call is made: the inline field's words go to the
-  // shared channel, or into the modal that encloses the field. The sheet's
-  // own changes are announced from inside the sheet, where `useAnnounce` routes them
-  // into the sheet's dialog; the handlers below stay silent for those.
+  // Announce token add/remove politely. `useAnnounce` follows where this call
+  // is made: the inline field's words go to the shared channel, or into the
+  // modal that encloses the field. The sheet's own changes are announced from
+  // inside the sheet, where `useAnnounce` routes them into the sheet's dialog;
+  // the handlers below stay silent for those.
   const announce = useAnnounce();
 
   // Handle adding an item — detect creatable synthetic items

@@ -22,7 +22,13 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:input-fields, family:overlay-dismissal]
+families:
+  [
+    family:input-fields,
+    family:input-fields/FR7,
+    family:input-fields/FR10,
+    family:overlay-dismissal,
+  ]
 design_specs: []
 architecture:
   [

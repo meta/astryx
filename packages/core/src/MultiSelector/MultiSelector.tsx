@@ -1274,9 +1274,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const triggerRef = useRef<HTMLElement>(null);
 
   // A hover moves the highlight too, but the focus ring follows the shared
-  // interaction modality: it is read
-  // whenever a key or the pointer moves the highlight, so an action cell
-  // highlighted after pointer input keeps the hover treatment and no ring.
+  // interaction modality: it is read whenever a key or the pointer moves the
+  // highlight, so an action cell highlighted after pointer input keeps the
+  // hover treatment and no ring.
   const triggerModality = useInteractionModalityTracking();
   const readModality = triggerModality.readModality;
   const triggerButtonRef = useMergedRefs<HTMLElement>(
@@ -1645,9 +1645,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   // empty panel's message state one thing, how the search ended, so they go
   // through the search's own `hasReplace` announcer: one the next keystroke
   // replaces before it is exposed is withdrawn rather than joined, and
-  // keystrokes arriving within one frame,
-  // from a scanner, dictation or automation, say only the last query's.
-  // Selection changes keep the plain announcer above, so they still join.
+  // keystrokes arriving within one frame, from a scanner, dictation or
+  // automation, say only the last query's. Selection changes keep the plain
+  // announcer above, so they still join.
   const announceSearch = useAnnounce({hasReplace: true});
   const handleSearchChange = useCallback(
     (nextQuery: string) => {
@@ -2781,12 +2781,12 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           surface.preloadSheet();
         }
       },
-      // A read-only selector has no selection surface to open, so it must
-      // not advertise one. Telling a screen-reader user
-      // "collapsed, has popup" on a control that cannot open leaves them
-      // pressing Enter with nothing happening and no way to tell the value
-      // is read-only rather than the control broken. The field path below
-      // already respects this; the anchor-only path must not regress it.
+      // A read-only selector has no selection surface to open, so it must not
+      // advertise one. Telling a screen-reader user "collapsed, has popup" on a
+      // control that cannot open leaves them pressing Enter with nothing
+      // happening and no way to tell the value is read-only rather than the
+      // control broken. The field path below already respects this; the
+      // anchor-only path must not regress it.
       'aria-haspopup': isEffectivelyReadOnly
         ? undefined
         : surface.activePresentation === 'bottom-sheet'

@@ -413,13 +413,12 @@ function TokenizerSheetContent<T extends SearchableItem>({
   const willSearchFor = (trimmed: string) =>
     trimmed === '' || trimmed.length >= minQueryLength;
   // Pending from open, and from each query change, until that search settles.
-  // Set where the change happens rather than in
-  // the Effect, so the debounce window never shows a stale empty state. The
-  // sheet mounts already open (the field mounts it from the press), so its
-  // first render is its open: the initial state is derived from the initial
-  // query the way an open derives it — a kept query below the threshold
-  // (after a close the field forced) starts settled, not pending for a
-  // search that never runs.
+  // Set where the change happens rather than in the Effect, so the debounce
+  // window never shows a stale empty state. The sheet mounts already open (the
+  // field mounts it from the press), so its first render is its open: the
+  // initial state is derived from the initial query the way an open derives it
+  // — a kept query below the threshold (after a close the field forced) starts
+  // settled, not pending for a search that never runs.
   const [isPending, setIsPending] = useState(
     () => !isOpen || willSearchFor(initialQuery.trim()),
   );
@@ -512,18 +511,17 @@ function TokenizerSheetContent<T extends SearchableItem>({
   }, [searchSource]);
   // Synchronizes the row list with the caller's `searchSource`, an external
   // system this component does not own: it asks the source for the bootstrap
-  // set or the query's results and copies the answer into state. The
-  // bootstrap set is requested at once — on open and when the query clears —
-  // as the inline field requests its focus bootstrap; only a typed query
-  // waits `debounceMs`. A layout effect, so a source that answers
-  // synchronously settles before the browser paints the open commit: the
-  // Loading row never reaches the screen and no busy start is announced for
-  // it. Cleanup clears the debounce timer so a
-  // superseded query never fetches, and the sequence guard drops a response
-  // that lands after a newer request, so the list never shows stale results.
-  // Cleanup also cancels a
-  // request its source has not answered — on a newer query, on close and on
-  // unmount — on the source that started it, as the inline field does.
+  // set or the query's results and copies the answer into state. The bootstrap
+  // set is requested at once — on open and when the query clears — as the
+  // inline field requests its focus bootstrap; only a typed query waits
+  // `debounceMs`. A layout effect, so a source that answers synchronously
+  // settles before the browser paints the open commit: the Loading row never
+  // reaches the screen and no busy start is announced for it. Cleanup clears
+  // the debounce timer so a superseded query never fetches, and the sequence
+  // guard drops a response that lands after a newer request, so the list never
+  // shows stale results. Cleanup also cancels a request its source has not
+  // answered — on a newer query, on close and on unmount — on the source that
+  // started it, as the inline field does.
   useIsomorphicLayoutEffect(() => {
     if (!isOpen) {
       // Retire the closed sheet's request, so its answer never lands.
@@ -916,8 +914,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
         ) : null}
         {isPending ? (
           // Named busy feedback while the source works, above any rows still
-          // listed from
-          // the previous search; the empty states wait for it.
+          // listed from the previous search; the empty states wait for it.
           <div {...stylex.props(styles.pending)}>
             <Spinner
               size="md"
