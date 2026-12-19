@@ -1806,6 +1806,40 @@ describe('claim-scoped references', () => {
     );
   });
 
+  it('checks a bare deciding_specs entry as a one-entry list', async () => {
+    const root = fixtureRoot();
+    writeClaimSpec(root);
+    writeCurrentArchitecture(root);
+    const recordPath = path.join(root, 'docs/architecture/theme-test.md');
+    fs.writeFileSync(
+      recordPath,
+      fs
+        .readFileSync(recordPath, 'utf8')
+        .replace('deciding_specs: []', 'deciding_specs: spec:AST-900/DEC-9'),
+    );
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /deciding_specs reference spec:AST-900\/DEC-9 names claim DEC-9, which spec:AST-900 does not define/,
+    );
+  });
+
+  it('checks claims in a system spec affects_architecture list', async () => {
+    const root = fixtureRoot();
+    writeCurrentArchitecture(root);
+    writeSystemSpec(
+      root,
+      'AST-901',
+      systemSpecRecord({
+        id: 'spec:AST-901',
+        affects_architecture: '[architecture:theme-test/INV999]',
+      }),
+    );
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /affects_architecture reference architecture:theme-test\/INV999 names claim INV999, which architecture:theme-test does not define/,
+    );
+  });
+
   it('does not check claim references in draft records', async () => {
     const root = fixtureRoot();
     writeClaimSpec(root);

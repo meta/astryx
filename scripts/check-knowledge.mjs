@@ -2268,6 +2268,8 @@ const CLAIM_REFERENCE_FIELDS = [
   'design_specs',
   'references',
   'deciding_specs',
+  'affects_architecture',
+  'affects_families',
 ];
 
 /**
@@ -2331,8 +2333,13 @@ export function validateClaimReferences(root, records, ids, schema) {
     const kindSchema = schema.kinds[document.frontmatter.get('kind')];
     const resolvedElsewhere = new Set(kindSchema?.referenceFields ?? []);
     for (const field of CLAIM_REFERENCE_FIELDS) {
-      const references = document.frontmatter.get(field);
-      if (!Array.isArray(references)) continue;
+      const value = document.frontmatter.get(field);
+      // `pnpm specs:for` reads a single bare entry as a one-entry list.
+      const references = Array.isArray(value)
+        ? value
+        : typeof value === 'string' && value !== ''
+          ? [value]
+          : [];
       for (const reference of references) {
         const {recordId, claimId} = splitClaimReference(reference, ids);
         if (claimId == null) continue;
