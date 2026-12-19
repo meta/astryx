@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Android: an `assertive` announcement interrupts TalkBack.** `announce(message, 'assertive')` from `useAnnounce()`,
+  `useAnnounceOnChange(message, {priority: 'assertive'})` and the components that announce assertively (an error
+  `Toast`, a `FieldStatus` error) now change an assertive live region that each window keeps on Android.
+  TalkBack stops its current speech and reads the words at once, as the web's assertive live region does. React
+  Native's Android announcement drops the queue option, so an assertive message waited behind TalkBack's current
+  speech, such as the readout of a newly focused element. The window on top takes the words: each window has one
+  region (the app's root `LayerProvider`, a modal route or sheet, a `Dialog` or modal `Drawer`, an open `Lightbox` or
+  `AppShell` mobile drawer), and a `LayerProvider` nested in a page has none. Messages of one frame are joined, the same
+  words again are spoken again, and the region is emptied two seconds after the last message. Without a mounted
+  `LayerProvider` (`AstryxAppRoot` mounts one), an assertive message still waits like a polite one. Polite
+  announcements and iOS are unchanged. Android gives an app no signal when TalkBack has finished speaking, so there is
+  no Android counterpart of iOS's `announcementFinished` event. No app change is needed.
 - **Android: a screen a stack brings on top while a keyboard, D-pad or switch access is in use opens at its top.** Out of
   touch mode the window gave its focus to the first view that turned focusable while a new screen was still mounting,
   often a row far down a long list, and the list scrolled to it, so the screen opened scrolled (a feed at a large text

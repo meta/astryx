@@ -34,6 +34,7 @@ import {useInspectable} from '../platform/inspect/InspectProvider';
 import {OverMaterialContext} from '../internal/overMaterial';
 import {isAndroid, isIOS} from '../platform/constants';
 import {ModalWindow} from '../internal/modalWindow';
+import {AnnounceWindow} from '../Layer/internal/context';
 import {useNativeZoomPager} from '../platform/gestures/zoomPager';
 import {LightboxZoomPager} from './internal/LightboxZoomPager';
 
@@ -244,7 +245,8 @@ export function Lightbox({
     </OverMaterialContext.Provider>
   );
   // iOS: the library's window (the presentation host's over-full-screen presentation, internal/modalWindow), never React
-  // Native's Modal, whose window can outlive its owner. Android: React Native's Modal.
+  // Native's Modal, whose window can outlive its owner. Android: React Native's Modal, with the window's own assertive
+  // announcement region.
   if (isIOS()) {
     return (
       <ModalWindow isPresented={isOpen} animation="fade" onRequestClose={close}>
@@ -260,7 +262,7 @@ export function Lightbox({
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={close}>
-      {windowContent}
+      <AnnounceWindow>{windowContent}</AnnounceWindow>
     </Modal>
   );
 }
