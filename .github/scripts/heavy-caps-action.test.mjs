@@ -488,6 +488,28 @@ describe('per-author caps on heavy suites (spec:AST-030 FR16)', () => {
             );
             continue;
           }
+          // A link step names the folder of the try that succeeded: the link
+          // carries those checkouts' refs.
+          const link = /^ln -s "\$CHECKOUT_PATH" (\S+)$/.exec(
+            String(step.run ?? '').trim(),
+          );
+          if (link) {
+            const tries = [
+              ...String(step.env?.CHECKOUT_PATH ?? '').matchAll(/'(\.[^']+)'/g),
+            ].map(([, folder]) => path.normalize(folder));
+            expect(tries.length, `${name}/${id} ${step.name}`).toBeGreaterThan(
+              0,
+            );
+            for (const folder of tries)
+              expect(checkouts.has(folder), `${name}/${id} ${folder}`).toBe(
+                true,
+              );
+            checkouts.set(
+              path.normalize(link[1]),
+              tries.map(folder => checkouts.get(folder)).join(' '),
+            );
+            continue;
+          }
           if (
             !step.uses?.startsWith('./') ||
             step.uses === './.github/actions/setup'
