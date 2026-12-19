@@ -18,10 +18,10 @@ export const docs = {
     'check',
   ],
   description:
-    'An icon-only button that writes text to the clipboard and flips its icon from copy to check while the copied confirmation is active. Thin wrapper over IconButton and the useClipboard hook, which owns the clipboard write, the transient copied flag with its reset timer, and the polite screen-reader announcement.',
+    'An icon-only button that writes text to the clipboard and flips its icon from copy to check while the copied confirmation is active, or to a cross while a failed write is shown. Thin wrapper over IconButton and the clipboard hook, which owns the clipboard write, the transient copied and failed flags with their reset timers, and the polite copied and assertive failure announcements.',
   usage: {
     description:
-      'CopyToClipboard copies a fixed string to the clipboard when activated. Use it wherever people need the exact text — an install command, an invitation code, a share link — without selecting it manually. The copy behavior itself lives in the useClipboard hook; this control is a thin shell over it.',
+      'CopyToClipboard copies a fixed string to the clipboard when activated. Use it wherever people need the exact text — an install command, an invitation code, a share link — without selecting it manually. The copy behavior itself lives in the clipboard hook; this control is a thin shell over it.',
     bestPractices: [
       {
         guidance: true,
@@ -34,6 +34,11 @@ export const docs = {
           'Render the copied confirmation through the icon flip and the built-in announcement; do not replace the tooltip text after a copy.',
       },
       {
+        guidance: true,
+        description:
+          'Keep the button enabled for ordinary clicks; a failed write shows a cross and announces the failure, so no extra error UI is needed.',
+      },
+      {
         guidance: false,
         description:
           'Use CopyToClipboard for long dynamic content people may want to edit before copying. Render the content in an editable field and let people copy from there.',
@@ -44,7 +49,7 @@ export const docs = {
         name: 'IconButton',
         required: true,
         description:
-          'The icon-only button root. Renders the copy icon in the default state and the check icon while the copied confirmation is active.',
+          'The icon-only button root. Renders the copy icon in the default state, the check icon while the copied confirmation is active, and the close icon while a failed write is shown.',
       },
     ],
   },
@@ -52,7 +57,8 @@ export const docs = {
     {
       name: 'text',
       type: 'string',
-      description: 'The text written to the clipboard when the control is activated.',
+      description:
+        'The text written to the clipboard when the control is activated.',
       required: true,
     },
     {
@@ -64,7 +70,26 @@ export const docs = {
     {
       name: 'onCopy',
       type: 'function',
-      description: 'Called after the clipboard write succeeds. A rejected write is a silent no-op that never calls this.',
+      description:
+        'Called after the clipboard write succeeds. A rejected write calls nothing and shows the failed state instead.',
+    },
+    {
+      name: 'variant',
+      type: "'primary' | 'secondary' | 'ghost' | 'destructive'",
+      description: 'Visual style variant of the underlying button.',
+      default: "'ghost'",
+    },
+    {
+      name: 'size',
+      type: "'sm' | 'md' | 'lg'",
+      description: 'Size of the underlying button.',
+      default: "'md'",
+    },
+    {
+      name: 'isDisabled',
+      type: 'boolean',
+      description: 'Whether the button is disabled.',
+      default: 'false',
     },
   ],
 };
@@ -72,28 +97,35 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
   description:
-    'Icon-only button that copies text to the clipboard. Icon flips copy to check while the copied confirmation is active.',
+    'Icon-only button that copies text to the clipboard. Icon flips copy to check while the copied confirmation is active, or to a cross while a failed write is shown.',
   usage: {
     description:
-      'Copies a fixed string on activation. Behavior lives in the useClipboard hook; this control is a thin shell over it.',
+      'Copies a fixed string on activation. Behavior lives in the clipboard hook; this control is a thin shell over it.',
     bestPractices: [
       {
         guidance: true,
-        description: 'Use a specific label when several copy controls share a page.',
+        description:
+          'Use a specific label when several copy controls share a page.',
       },
       {
         guidance: true,
-        description: 'Show confirmation through the icon flip and built-in announcement, not a tooltip change.',
+        description:
+          'Show confirmation through the icon flip and built-in announcement, not a tooltip change.',
       },
       {
         guidance: false,
-        description: 'Not for long dynamic content people may edit before copying.',
+        description:
+          'Not for long dynamic content people may edit before copying.',
       },
     ],
   },
   propDescriptions: {
     text: 'text written to the clipboard on activation.',
-    label: 'accessible label and tooltip override; defaults to the localized "Copy to clipboard".',
+    label:
+      'accessible label and tooltip override; defaults to the localized "Copy to clipboard".',
     onCopy: 'called after the clipboard write succeeds.',
+    variant: 'visual style variant of the underlying button.',
+    size: 'size of the underlying button.',
+    isDisabled: 'whether the button is disabled.',
   },
 };

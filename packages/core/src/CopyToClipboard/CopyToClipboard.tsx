@@ -4,15 +4,16 @@
 
 /**
  * @file CopyToClipboard.tsx
- * @input Uses IconButton, Icon, useClipboard, useTranslator
+ * @input Uses IconButton, Icon, useClipboardCopy, useTranslator
  * @output Exports CopyToClipboard component and CopyToClipboardProps type
  * @position Thin wrapper over IconButton; delegates the clipboard write, the
- *   transient "copied" flag and its reset timer to the useClipboard hook
+ *   transient "copied" and failed flags and their reset timers to
+ *   useClipboardCopy
  *
  * Per [API Conventions → Behaviors: Hooks Over Wrappers], the copy behavior is
- * the useClipboard hook and this control is a thin shell over it: an icon-only
- * button whose icon flips from copy to check for the reset window, with a
- * polite announcement instead of relying on the aria-label swap alone.
+ * the clipboard hook and this control is a thin shell over it: an icon-only
+ * button whose icon flips from copy to check for the reset window, or to a
+ * cross with an assertive failure announcement when the write fails.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/CopyToClipboard/index.ts (exports if types change)
@@ -24,10 +25,10 @@
 import type React from 'react';
 import type {ReactNode} from 'react';
 
-import {IconButton} from '../IconButton';
+import {IconButton} from '../IconButton/IconButton';
 import type {ButtonSize, ButtonVariant} from '../Button';
-import {Icon} from '../Icon';
-import {useClipboard} from '../hooks/useClipboard';
+import {Icon} from '../Icon/Icon';
+import {useClipboardCopy} from '../hooks/useClipboard';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -51,14 +52,17 @@ export interface CopyToClipboardProps extends BaseProps<HTMLButtonElement> {
   /** The size of the underlying button. @default 'md' */
   size?: ButtonSize;
 
+  /** Whether the button is disabled. @default false */
+  isDisabled?: boolean;
+
   /**
    * The text written to the clipboard when the control is activated.
    */
   text: string;
 
   /**
-   * Called after the clipboard write succeeds. A rejected write is a silent
-   * no-op that never calls this.
+   * Called after the clipboard write succeeds. A rejected write calls nothing
+   * and shows the failed state instead.
    */
   onCopy?: () => void;
 
@@ -76,8 +80,9 @@ export interface CopyToClipboardProps extends BaseProps<HTMLButtonElement> {
 
 /**
  * An icon-only button that copies text to the clipboard. The icon flips from
- * copy to check while the copied confirmation is active; the confirmation is
- * announced to assistive technology by the useClipboard hook.
+ * copy to check while the copied confirmation is active, and to a cross while
+ * a failed write is shown. The useClipboardCopy hook announces both the polite
+ * confirmation and the assertive failure.
  *
  * @example
  * ```
@@ -96,28 +101,42 @@ export function CopyToClipboard({
   onCopy,
   label,
   variant,
+  size,
+  isDisabled,
   onClick,
   ...props
 }: CopyToClipboardProps): ReactNode {
   const t = useComponentTranslator();
-  const {copy, isCopied} = useClipboard({
+  const {
+    copy,
+    isCopied,
+    isFailed: copyFailed,
+  } = useClipboardCopy({
     announce: t('@astryx.copyToClipboard.copied'),
+    announceFailure: t('@astryx.copyToClipboard.copyFailed'),
   });
 
   const defaultLabel = t('@astryx.copyToClipboard.copy');
-  // The tooltip stays on the copy label in both states: the copy → check icon
-  // flip is the confirmation, not a tooltip change.
-  const tooltip = label ?? defaultLabel;
+  const failedLabel = t('@astryx.copyToClipboard.copyFailed');
+  // The tooltip stays on the copy label after a successful copy: the copy →
+  // check icon flip is the confirmation, not a tooltip change. A failed write
+  // says so in the tooltip and the label.
+  const tooltip = copyFailed ? failedLabel : (label ?? defaultLabel);
+  const accessibleLabel = copyFailed
+    ? failedLabel
+    : isCopied
+      ? t('@astryx.copyToClipboard.copied')
+      : (label ?? defaultLabel);
 
   return (
     <IconButton
       {...props}
       ref={ref}
       variant={variant ?? 'ghost'}
+      size={size}
+      isDisabled={isDisabled}
       tooltip={tooltip}
-      label={
-        isCopied ? t('@astryx.copyToClipboard.copied') : (label ?? defaultLabel)
-      }
+      label={accessibleLabel}
       onClick={event => {
         onClick?.(event);
         void copy(text).then(succeeded => {
@@ -127,7 +146,11 @@ export function CopyToClipboard({
         });
       }}
       icon={
-        <Icon icon={isCopied ? 'check' : 'copy'} size="sm" color="inherit" />
+        <Icon
+          icon={copyFailed ? 'close' : isCopied ? 'check' : 'copy'}
+          size="sm"
+          color="inherit"
+        />
       }
     />
   );
