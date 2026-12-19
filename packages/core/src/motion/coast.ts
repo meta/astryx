@@ -20,8 +20,7 @@
  * - released past an edge, it springs straight back with the release
  *   velocity: a transition, not momentum, so under Reduce Motion `decay`
  *   plays it as `animate` does, a cross-fade on a coarse pointer or after a
- *   touch release (`touchRelease`) and at once on any other
- *   (`design:reduced-motion` DR2, DR3);
+ *   touch release (`touchRelease`) and at once on any other;
  * - at zero velocity inside its bounds, it rests where it is.
  *
  * SYNC: When modified, update coast.test.ts.
@@ -40,7 +39,7 @@ export interface CoastOptions {
   bounds?: Partial<Record<'x' | 'y', {min: number; max: number}>>;
   /**
    * The edge spring; `scroll.bounce` by default, which plays its table value
-   * (it is not a motion role: `spec:AST-094` FR4 lists no scroll spring).
+   * (it is not a motion role: the motion roles include no scroll spring).
    */
   bounce?: SpringDescription;
   /**
@@ -67,7 +66,7 @@ function settling(
 /**
  * The momentum curves of a release with `velocity` (px per second on each
  * translate axis), for `animator.decay`, which moves only `x` and `y`:
- * momentum continues a finger's throw (design:reduced-motion DR2).
+ * momentum continues a finger's throw.
  *
  * @example
  * ```
@@ -109,7 +108,8 @@ export function coast(
           t => back.value(t),
           t => back.velocity(t),
         ),
-        // A spring the release starts, not momentum (Reduce Motion: DR2).
+        // Reduce Motion treats a spring the release starts as a transition,
+        // not as momentum.
         isTransition: true,
       };
       continue;

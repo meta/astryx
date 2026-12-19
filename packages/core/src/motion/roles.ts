@@ -13,8 +13,8 @@
  *
  * A motion role is one value of a motion table: a
  * spring, a duration (a key ending in `Ms`, in milliseconds) or a curve (four
- * cubic-bézier control points). The roles are the ones `spec:AST-094` FR4
- * names, each by its table path, such as `springs.settle` or
+ * cubic-bézier control points). The roles are a fixed set, each named by its
+ * table path, such as `springs.settle` or
  * `timing.curves.move`: a table lists its roles when it registers, and every
  * other value, a component's measured spring included, stays an internal
  * constant. No shipped component reads the roles yet.

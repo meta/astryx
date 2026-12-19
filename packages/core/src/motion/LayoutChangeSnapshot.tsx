@@ -6,15 +6,15 @@
  * @output Exports LayoutChangeSnapshot: calls the callback in the commit that
  *   changes the value, before React changes the DOM
  * @position Motion foundation, internal to core; how a component that takes
- *   an `animatedLayout` handle measures each change before it lands
- *   (`spec:AST-105` FR1), whatever caused it: a click, an owner-set prop, or
+ *   an `animatedLayout` handle measures each change before it lands,
+ * whatever caused it: a click, an owner-set prop, or
  *   a group's value
  *
  * `getSnapshotBeforeUpdate` runs in the commit, after render and before any
  * DOM mutation of that commit, so the layout it reads is the old one. Unlike
  * a read during render, it runs only for a render that commits, once (a
  * StrictMode replay or a render React throws away never reaches it), and it
- * keeps render pure (`architecture:react-component-runtime` INV1, INV3).
+ * keeps render pure.
  * Only a class component has it.
  *
  * SYNC: When modified, update Collapsible.tsx and TreeList.tsx.

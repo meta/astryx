@@ -14,7 +14,7 @@
  *   with it
  *
  * Every touch motion passes through here, so the role a value plays is named
- * in one place. The per-role tables stay internal (`spec:AST-094` DEC-15).
+ * in one place. The per-role tables stay internal.
  * Nothing reads a role's own CSS variable, and no page or theme style sets a
  * role. Nothing here reads layout, listens or observes, imports a table, or
  * runs on import or on the server.
