@@ -5,9 +5,9 @@
 // from assistive technology, as the drawn tabs view keeps it. Android moves keyboard focus by geometry over every
 // focusable view in the window, so Tab from tab A's top control reached tab B's tiles (a grid right under it). In
 // AstryxInertView with `inert`, tab B's tiles never take the focus, a focus held inside leaves when it turns inert (in
-// touch mode a focused text field blurs, its soft keyboard closes and no other field takes the focus; left by keyboard,
-// the soft keyboard a field inside left up closes, and a field outside keeps its own), TalkBack's tree skips it, and
-// turning it active restores everything. Runs on an emulator:
+// touch mode a focused text field blurs, its soft keyboard closes and no other field takes the focus; left by keyboard
+// from the tab bar or a control in the tab, the soft keyboard a field inside left up closes, and a field outside keeps
+// its own), TalkBack's tree skips it, and turning it active restores everything. Runs on an emulator:
 // `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through `am instrument`.
 package org.astryx.platform.focus
 
@@ -314,6 +314,31 @@ internal class InertViewFocusTest {
     instrumentation.runOnMainSync { inert.inert = true }
     instrumentation.waitForIdleSync()
     assertFalse("the soft keyboard closed when the tab turned inert", awaitIme(shown = false))
+  }
+
+  @Test
+  fun byKeyboardFromAControlInsideTheSoftKeyboardOfAFieldInsideCloses() {
+    // The keyboard user moved from the field to a button in the same tab that switches tabs, then pressed Enter.
+    instrumentation.setInTouchMode(false)
+    val a = tabA()
+    val inert = AstryxInertView(themed)
+    val b = tabB(inert)
+    lateinit var field: EditText
+    instrumentation.runOnMainSync {
+      field = EditText(activity)
+      field.id = B_FIELD
+      field.layout(0, 3 * ROW, width, 4 * ROW)
+      b.layer.addView(field)
+    }
+    mount(a, b)
+    focus(field)
+    showKeyboard(field)
+    focus(b.tiles.first())
+    assertTrue("the keyboard stays up after the focus moves to a control in the tab", awaitIme(shown = true))
+    instrumentation.runOnMainSync { inert.inert = true }
+    instrumentation.waitForIdleSync()
+    assertFalse("the soft keyboard closed when the tab turned inert", awaitIme(shown = false))
+    assertFalse("the control in the inert tab lost the focus", focused() in b.tiles)
   }
 
   @Test

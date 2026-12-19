@@ -15,8 +15,8 @@
 // the focus to its first focusable view outside the subtree. In touch mode nothing takes it. Android 8.1 and older, and
 // Android 9 for an app that targets below API 28, would move it to the window's first focusable view (possibly another
 // text field), so up to Android 9 the window's root blocks focus for that one clear, as React Native's text input does.
-// A keyboard user leaves a tab by moving the focus to the tab bar first, so a text field inside has already lost the
-// focus when the tab turns inert, but the soft keyboard it opened stays up: when the last text field that held the
+// A keyboard user leaves a tab from the tab bar or from a button in the tab, so a text field inside has already lost
+// the focus when the tab turns inert, but the soft keyboard it opened stays up: when the last text field that held the
 // window's focus is inside and no text field holds it now, the view closes the soft keyboard too. Not inert, the view takes its descendant focus rule back and is a plain View. Touch and the accessibility tree are
 // the caller's props. Emulator evidence only.
 package org.astryx.platform.focus
@@ -80,8 +80,8 @@ public class AstryxInertView(context: ThemedReactContext) : ReactViewGroup(conte
   }
 
   /**
-   * A text field inside lost the focus to a view outside (a keyboard user moved to the tab bar) and left its soft
-   * keyboard up: closes it, unless a text field outside holds the focus now.
+   * A text field inside lost the focus (a keyboard user moved to the tab bar, or to a button in the tab that switches
+   * tabs) and left its soft keyboard up: closes it, unless a text field holds the focus now.
    */
   private fun closeKeyboardLeftInside() {
     if (!editorFocusInside) return
@@ -92,7 +92,7 @@ public class AstryxInertView(context: ThemedReactContext) : ReactViewGroup(conte
 
   /**
    * Clears a focus held by a view inside, without handing it to another view in touch mode, and closes the soft keyboard
-   * a text field there opened. Returns whether a view inside held the focus.
+   * of a text field that held it. Returns whether it closed that keyboard.
    */
   private fun releaseFocusInside(): Boolean {
     val focused = findFocus()?.takeIf { it !== this } ?: return false
@@ -109,8 +109,9 @@ public class AstryxInertView(context: ThemedReactContext) : ReactViewGroup(conte
     }
     if (editor && token != null) {
       (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(token, 0)
+      return true
     }
-    return true
+    return false
   }
 
   /** The engine-neutral seam (org.astryx.platform.seam): `inert` writes this view's state. */
