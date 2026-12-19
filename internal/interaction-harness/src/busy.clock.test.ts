@@ -8,7 +8,8 @@
  *   stamped late and put out of order. A frame near a turn, or one that
  *   repeats the position before it, gets no reading. Includes the cases of
  *   the animator spec's former clock. With the control ahead, a frame
- *   stamped late after a stall is dated on its own leg.
+ *   stamped late after a stall is dated on its own leg, and a stale frame
+ *   presented out of order is dated between its neighbours.
  * @position Unit test of ./busy's controlClock and pageTimesOnControls
  */
 
@@ -294,6 +295,36 @@ describe('pageTimesOnControls', () => {
         start + at,
         6,
       );
+    }
+  });
+
+  it('dates a frame a stalled renderer presents a display interval after a capture burst between its neighbours, not a cycle late', () => {
+    // The renderer stalls for 470 ms. It then presents the frame it drew at
+    // 1135, and 13 ms later the one it drew at 1151.7, before fresh frames
+    // from 1620 on. The second stale frame is too far after the first for a
+    // capture burst, and its stamp is 469 ms late.
+    const start = 5000;
+    const box = (x: number) => ({x, y: 0, width: 12, height: 12});
+    const shots = [
+      ...frameTimes(600, 1126).map(ms => ({at: ms, stamp: ms + 7})),
+      {at: 1135, stamp: 1607.7},
+      {at: 1151.7, stamp: 1620.9},
+      ...frameTimes(1620, 1900).map(ms => ({at: ms, stamp: ms + 17.5})),
+    ];
+    const track = (aheadMs: number) =>
+      shots.map(({at, stamp}) => ({
+        t: start + stamp,
+        box: box(xAt(at + aheadMs)),
+        pixels: 144,
+      }));
+    const times = pageTimesOnControls(track(0), {
+      ahead: track(200),
+      controlStarts: [start, start - 200],
+    });
+    const late = times.get(start + 1620.9);
+    expect(late == null || Math.abs(late - (start + 1151.7)) < 1e-6).toBe(true);
+    for (const {at, stamp} of shots) {
+      expect(times.get(start + stamp) ?? start + at).toBeCloseTo(start + at, 6);
     }
   });
 });

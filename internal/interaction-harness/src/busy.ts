@@ -592,8 +592,11 @@ function readControlClock(control: readonly TrackedFrame[]): {
  * the burst, which can be its stamp's own cycle. It gets no time when more
  * than one cycle does. With no dated frame before the burst, `notBefore`
  * stands in for the time before it; a burst with no time before it, or with
- * no dated frame after it, keeps its stamps' cycles. A frame stamped 400 ms
- * late or more outside such a burst still reads whole cycles late. Each control
+ * no dated frame after it, keeps its stamps' cycles. A frame whose time then
+ * comes after the next dated frame's was drawn before it, so it takes the one
+ * cycle that puts it between its dated neighbours, or no time
+ * (`placeOutOfOrder`). A frame stamped 400 ms late or more that stays in order
+ * still reads whole cycles late. Each control
  * counts from its start (`controlStarts`), or else from the origin that most
  * of its frames' stamps agree with (`controlClock`). A frame with no reading
  * has no time here.
@@ -747,6 +750,47 @@ function placeAfterCaptureGaps(
   }
 }
 
+/**
+ * Dates again each frame whose time comes after the next dated frame's. The
+ * cast delivers frames in the order they were drawn, so such a frame was
+ * drawn before the next one: a frame that a stalled renderer presents late,
+ * one display interval after another, keeps a stamp too late for its cycle.
+ * The one cycle that puts it between the dated frames before and after it
+ * dates it. When no cycle or more than one does, it gets no time.
+ */
+function placeOutOfOrder(
+  times: Map<number, number>,
+  stamps: readonly number[],
+): void {
+  const cycle = 2 * CONTROL_LEG_MS;
+  const order = [...new Set(stamps)]
+    .filter(stamp => times.has(stamp))
+    .sort((a, b) => a - b);
+  for (let i = 0; i + 1 < order.length; i++) {
+    const time = times.get(order[i]);
+    const next = times.get(order[i + 1]);
+    if (time == null || next == null || time <= next) {
+      continue;
+    }
+    let before = -Infinity;
+    for (let j = i - 1; j >= 0; j--) {
+      const earlier = times.get(order[j]);
+      if (earlier != null) {
+        before = earlier;
+        break;
+      }
+    }
+    const fits = [-3, -2, -1, 1, 2, 3]
+      .map(k => time + k * cycle)
+      .filter(at => at > before && at < next);
+    if (fits.length === 1) {
+      times.set(order[i], fits[0]);
+    } else {
+      times.delete(order[i]);
+    }
+  }
+}
+
 /** `pageTimesOnControls`, with `fine`: the stamps each vernier dated. */
 function controlTimes(
   control: readonly TrackedFrame[],
@@ -798,6 +842,10 @@ function controlTimes(
     times,
     [...control, ...(ahead ?? [])].map(frame => frame.t),
     notBefore,
+  );
+  placeOutOfOrder(
+    times,
+    [...control, ...(ahead ?? [])].map(frame => frame.t),
   );
   const fine = new Map<number, VernierDating>();
   const vernierStart = controlStarts?.[0] ?? firstClock.origin;
