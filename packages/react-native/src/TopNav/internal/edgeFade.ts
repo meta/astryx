@@ -8,7 +8,9 @@
  *   which edges have hidden items
  * @position Private to TopNav (accessibility fixes: the second example's destinations were cut at "Products" with no
  *   cue that more scroll in from the side). Both stops are the surface token itself, so the fade does not pass through
- *   another colour; a colour React Native cannot resolve to a number (a PlatformColor) draws no fade.
+ *   another colour; a colour React Native cannot resolve to a number (a PlatformColor) draws no fade. Each stop states
+ *   its position (0% and 100%, where CSS places two stops without one): Android reads a stop with no position as a null
+ *   length and logs a warning for it on every draw.
  */
 import {processColor} from 'react-native';
 import type {ColorValue} from 'react-native';
@@ -58,5 +60,5 @@ export function edgeFadeImage(
   const clear = `#${rgb}00`;
   // Physical direction of the gradient: toward the edge the fade sits at.
   const towardRight = (edge === 'end') !== isRTL;
-  return `linear-gradient(${towardRight ? 'to right' : 'to left'}, ${clear}, ${solid})`;
+  return `linear-gradient(${towardRight ? 'to right' : 'to left'}, ${clear} 0%, ${solid} 100%)`;
 }

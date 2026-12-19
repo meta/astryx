@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Android: the library's gradients no longer log a warning on every draw.** `TopNav`'s edge fades, and the
+  placeholder art in the components' examples, now give each gradient stop its position, at the place CSS gives a stop
+  that states none (evenly spaced from 0% to 100%). React Native passes a stop without a position to
+  Android as a null length, which Android rejected with an "Unsupported type for radius property: Null" warning for
+  each stop on every draw of the view. The gradients draw as before. No app change is needed.
+- **Android: the app shell's activity no longer reports a soft exception at a cold start.** `AstryxReactActivity` (the
+  generated `MainActivity`'s base) passes a window focus change on to React Native only once the React context exists.
+  The window gains focus before the React instance has loaded, and React Native's host reported "Tried to access
+  onWindowFocusChange while context is not ready" and dropped the change. Nothing in the app hears a focus change
+  before that context exists (`AppState` registers for them with it), so the early change is still dropped, now
+  without the report; later changes reach `AppState`'s `focus` and `blur` events as before. No app change is needed.
 - **A menu, popover or tooltip in a `LayerProvider` draws in the theme of the place it opens from.** The surface's
   panel and its contents now both use the theme at its trigger, as core's layers do: a `MediaTheme`, a nested `Theme`,
   a component's token scope (such as a `Card` variant's), a stack screen's `appearance` and a size scope. This covers
