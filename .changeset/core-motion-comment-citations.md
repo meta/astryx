@@ -2,5 +2,5 @@
 '@astryxdesign/core': patch
 ---
 
-[chore] Most source comments in Core motion drop their record, claim and quote citations; 33 claim citations stay until a record can hold them. Published files change only in comment text; no behavior change.
+[chore] Source comments in Core motion drop duplicate citations and the whole-record citations that the records' path links now hold; each record and claim pair a comment cited stays cited once per file. Published files change only in comment text; no behavior change.
 @cixzhang
