@@ -909,6 +909,7 @@ describe('the interaction proof legs in ci.yml', () => {
         '/.github/scripts/',
         '/scripts/lib/',
         '*.interaction.browser.spec.ts',
+        '/packages/core/src/gestures/__tests__/browser/*.browser.spec.ts',
       ]);
       expect(scope.with['sparse-checkout-cone-mode']).toBe(false);
       // The head checkout replaces the workspace, so a step before it keeps
@@ -1443,7 +1444,28 @@ describe('the interaction proof legs in ci.yml', () => {
   });
 
   it('gets every interaction spec in the scope checkout of each job that counts legs', () => {
-    // Applies each scope checkout's sparse patterns with git to a small tree.
+    // Applies each scope checkout's sparse patterns with git to a small tree:
+    // one file of each kind isInteractionSpec counts, near misses it does not
+    // count, and every spec the repository tracks now.
+    const specs = [
+      'packages/core/src/A/__tests__/A.interaction.browser.spec.ts',
+      'packages/lab/src/B/__tests__/B.interaction.browser.spec.ts',
+      'internal/interaction-harness/src/C/C.interaction.browser.spec.ts',
+      'packages/core/src/gestures/__tests__/browser/Swipe.browser.spec.ts',
+    ];
+    const nearMisses = [
+      'packages/core/src/A/__tests__/A.a11y.browser.spec.ts',
+      'packages/core/src/gestures/__tests__/browser/deep/Pinch.browser.spec.ts',
+    ];
+    expect(specs.filter(isInteractionSpec)).toEqual(specs);
+    expect(nearMisses.filter(isInteractionSpec)).toEqual([]);
+    const tracked = execFileSync('git', ['-C', root, 'ls-files'], {
+      encoding: 'utf8',
+      maxBuffer: 1 << 26,
+    })
+      .split('\n')
+      .filter(isInteractionSpec);
+    expect(tracked.length).toBeGreaterThan(0);
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'legs-sparse-'));
     const files = [
       'package.json',
@@ -1457,8 +1479,8 @@ describe('the interaction proof legs in ci.yml', () => {
       'scripts/lib/duration-split.mjs',
       'scripts/other/tool.mjs',
       'packages/core/src/A/A.tsx',
-      'packages/core/src/A/__tests__/A.interaction.browser.spec.ts',
-      'packages/lab/src/B/__tests__/B.interaction.browser.spec.ts',
+      ...nearMisses,
+      ...new Set([...specs, ...tracked]),
     ];
     const kept = new Set([
       'package.json',
@@ -1468,8 +1490,8 @@ describe('the interaction proof legs in ci.yml', () => {
       '.github/actions/test-scope/action.yml',
       '.github/scripts/playwright-legs.mjs',
       'scripts/lib/duration-split.mjs',
-      'packages/core/src/A/__tests__/A.interaction.browser.spec.ts',
-      'packages/lab/src/B/__tests__/B.interaction.browser.spec.ts',
+      ...specs,
+      ...tracked,
     ]);
     const runGit = (args, input) =>
       execFileSync('git', ['-C', repo, ...args], {encoding: 'utf8', input});

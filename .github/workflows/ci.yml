@@ -5040,6 +5040,7 @@ jobs:
             /.github/scripts/
             /scripts/lib/
             *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
           sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
@@ -5318,6 +5319,7 @@ jobs:
             /.github/scripts/
             /scripts/lib/
             *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
           sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
@@ -5345,6 +5347,7 @@ jobs:
             /.github/scripts/
             /scripts/lib/
             *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
           sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
@@ -5696,6 +5699,7 @@ jobs:
             /.github/scripts/
             /scripts/lib/
             *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
           sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
@@ -5723,6 +5727,7 @@ jobs:
             /.github/scripts/
             /scripts/lib/
             *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
           sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
