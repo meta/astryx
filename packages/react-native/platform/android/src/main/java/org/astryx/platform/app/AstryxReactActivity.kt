@@ -219,9 +219,16 @@ public open class AstryxReactActivity : AppCompatActivity(), DefaultHardwareBack
     delegate.onRequestPermissionsResult(requestCode, permissions, grantResults)
   }
 
+  /**
+   * The window's focus reaches React only once its context exists (WindowFocusForwarding). The window gains focus at a
+   * cold start before the React instance has loaded; React Native's host then reports a soft exception and drops the
+   * change. Nothing in React listens before the context exists (AppState registers its focus listener with the context),
+   * so dropping the change early is what already happened, without the report: as React Native's delegate does on the
+   * legacy architecture, which forwards only while an instance exists.
+   */
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
-    delegate.onWindowFocusChanged(hasFocus)
+    if (WindowFocusForwarding.forwards(delegate.reactHost)) delegate.onWindowFocusChanged(hasFocus)
   }
 
   override fun onConfigurationChanged(newConfig: Configuration) {
@@ -275,6 +282,16 @@ public open class AstryxReactActivity : AppCompatActivity(), DefaultHardwareBack
 
     fun load(appKey: String) = loadApp(appKey)
   }
+}
+
+/**
+ * Whether a window focus change goes on to React (pure; JVM-tested): always without a React host (the delegate's legacy
+ * path checks for an instance itself), and with one only once its React context exists.
+ */
+internal object WindowFocusForwarding {
+  fun forwards(host: ReactHost?): Boolean = forwards(hostPresent = host != null, contextReady = host?.currentReactContext != null)
+
+  fun forwards(hostPresent: Boolean, contextReady: Boolean): Boolean = !hostPresent || contextReady
 }
 
 /**

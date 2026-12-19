@@ -24,20 +24,34 @@ const script = action.runs.steps.find(step =>
   step.uses?.startsWith('actions/github-script@'),
 ).with.script;
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+// The head's commit time, its push, and a review before and after the push.
+const COMMITTED_AT = '2026-12-16T08:00:00Z';
+const PUSHED_AT = '2026-12-16T09:00:00Z';
+const BEFORE_PUSH = '2026-12-16T08:30:00Z';
+const AFTER_PUSH = '2026-12-16T10:00:00Z';
 // The release-critical label check, run for real against the stub GitHub.
 const RUN_LABELS_MODULE = path.join(root, '.github/scripts/run-labels.cjs');
 const runLabels = await import(RUN_LABELS_MODULE);
+// The review decision's approval reader, run for real against the stub.
+const REVIEW_DECISION_MODULE = path.join(
+  root,
+  '.github/scripts/review-signal-decision.cjs',
+);
+const reviewDecision = await import(REVIEW_DECISION_MODULE);
+// The heavy turn's roster rule, which the owner exemption shares.
+const HEAVY_TURN_MODULE = path.join(root, '.github/scripts/lib/heavy-turn.mjs');
+const heavyTurn = await import(HEAVY_TURN_MODULE);
 const nodeUrl = await import('node:url');
 
 const isCaps = step =>
   step.uses?.startsWith('./') &&
   step.uses.endsWith('/.github/actions/heavy-caps');
 const QUEUED =
-  'Queued behind your 15 oldest PRs: runs at a review-pass run once it is among them, or at the pre-merge re-run.';
+  "Queued behind your 15 oldest PRs: runs at a push once it is among them, at an engineering or design owner's approval within six hours of this run, or at the pre-merge re-run.";
 const BACKSTOP =
-  "Queued behind the shared login's 5 oldest PRs: runs at a review-pass run once it is among them, or at the pre-merge re-run.";
+  "Queued behind the shared login's 5 oldest PRs: runs at a push once it is among them, at an engineering or design owner's approval within six hours of this run, or at the pre-merge re-run.";
 const CAPPED =
-  'Daily heavy-run cap reached: runs at a review-pass run after the cap resets, or at the pre-merge re-run.';
+  "Daily heavy-run cap reached: runs at a push after the cap resets, at an engineering or design owner's approval within six hours of this run, or at the pre-merge re-run.";
 const ENGOWNERS =
   '# Engineering owners\n# @commented-out\n\n@owner-one @Owner-Two # was @trailing-comment\n';
 
@@ -66,6 +80,12 @@ async function check({
   attempt = '1',
   triggeringActor = 'author',
   engowners = ENGOWNERS,
+  designowners = '@designer-one\n',
+  // The repository variables the heavy turn reads for a run from this
+  // repository.
+  engOwnersVar = '@owner-one',
+  designOwnersVar = '@designer-one',
+  reviews = [],
   labelers = {},
   permissions = {},
 } = {}) {
@@ -77,10 +97,20 @@ async function check({
       if (name === 'reason') messages.held.push(value);
     },
     setFailed: message => messages.failed.push(message),
+    info: () => {},
     warning: message => messages.warning.push(message),
     notice: message => messages.notice.push(message),
   };
   const github = {
+    // Reads every page, as Octokit's paginate does.
+    paginate: async (method, options) => {
+      const all = [];
+      for (let page = 1; ; page += 1) {
+        const {data} = await method({...options, page});
+        all.push(...data);
+        if (data.length < (options.per_page ?? 30)) return all;
+      }
+    },
     graphql: async query => {
       // Who applied each label, newest last (run-labels.cjs).
       if (query.includes('timelineItems'))
@@ -107,13 +137,33 @@ async function check({
           if (permission instanceof Error) throw permission;
           return {data: {permission: permission ?? 'none'}};
         },
-        // The roster is read from the base commit only.
+        getCommit: async () => ({
+          data: {commit: {committer: {date: COMMITTED_AT}}},
+        }),
+        // The rosters are read from the base commit only.
         getContent: async ({path: file, ref}) => {
-          if (file !== '.github/ENGOWNERS' || ref !== 'base-sha')
+          const roster = {
+            '.github/ENGOWNERS': engowners,
+            '.github/DESIGNOWNERS': designowners,
+          }[file];
+          // The base commit, or for a fork's owner rosters the base branch.
+          if (roster === undefined || (ref !== 'base-sha' && ref !== 'main'))
             throw new Error(`unexpected read ${file}@${ref}`);
-          if (engowners instanceof Error) throw engowners;
-          return {data: {content: Buffer.from(engowners).toString('base64')}};
+          if (roster instanceof Error) throw roster;
+          return {data: {content: Buffer.from(roster).toString('base64')}};
         },
+      },
+      pulls: {
+        // One page of reviews, as the API returns them.
+        listReviews: async ({per_page = 30, page = 1}) => ({
+          data: reviews.slice((page - 1) * per_page, page * per_page),
+        }),
+      },
+      // The head was committed, then pushed at PUSHED_AT (its first check suite).
+      checks: {
+        listSuitesForRef: async () => ({
+          data: {check_suites: [{created_at: PUSHED_AT}]},
+        }),
       },
       actions: {
         // Today's ci.yml runs on a branch name, from any repository.
@@ -145,6 +195,10 @@ async function check({
   process.env.GITHUB_RUN_ATTEMPT = attempt;
   process.env.GITHUB_TRIGGERING_ACTOR = triggeringActor;
   process.env.RUN_LABELS_MODULE = RUN_LABELS_MODULE;
+  process.env.REVIEW_DECISION_MODULE = REVIEW_DECISION_MODULE;
+  process.env.HEAVY_TURN_MODULE = HEAVY_TURN_MODULE;
+  process.env.ENG_OWNERS = engOwnersVar;
+  process.env.DESIGN_OWNERS = designOwnersVar;
   try {
     // The script loads modules with `import()`, which a function built here
     // cannot call; the test passes them in.
@@ -155,7 +209,13 @@ async function check({
       'importModule',
       script.replaceAll('await import(', 'await importModule('),
     )(github, context, core, async specifier =>
-      specifier === 'node:url' ? nodeUrl : runLabels,
+      specifier === 'node:url'
+        ? nodeUrl
+        : specifier.includes('review-signal-decision')
+          ? reviewDecision
+          : specifier.includes('heavy-turn')
+            ? heavyTurn
+            : runLabels,
     );
   } finally {
     if (saved === undefined) delete process.env.GITHUB_RUN_ATTEMPT;
@@ -353,6 +413,114 @@ describe('per-author caps on heavy suites (spec:AST-030 FR16)', () => {
     });
     expect(unread.held).toEqual([]);
     expect(unread.warning[0]).toContain('running the heavy suite');
+  });
+
+  it('never holds a head an engineering or design owner approved (Cindy, 2026-12-16)', async () => {
+    const crowded = {open: [...older15(), me], runs: runsOn(120)};
+    const approval = (login, sha = 'head-sha', submittedAt = AFTER_PUSH) => ({
+      user: {login},
+      commit_id: sha,
+      state: 'APPROVED',
+      submitted_at: submittedAt,
+    });
+    // A fork's run: the heavy turn reads the checked-in rosters on the base
+    // branch.
+    const context = pullRequestContext({
+      head: {ref: 'fix/a', repo: {full_name: 'author/r'}, sha: 'head-sha'},
+      base: {sha: 'base-sha', ref: 'main'},
+    });
+    for (const login of ['owner-one', 'designer-one']) {
+      expect(
+        (await check({...crowded, context, reviews: [approval(login)]})).held,
+        login,
+      ).toEqual([]);
+    }
+    // Anyone else's approval, or an owner's approval of an older head, holds.
+    expect(
+      (await check({...crowded, context, reviews: [approval('someone')]})).held,
+    ).toEqual([QUEUED]);
+    expect(
+      (
+        await check({
+          ...crowded,
+          context,
+          reviews: [approval('owner-one', 'older-sha')],
+        })
+      ).held,
+    ).toEqual([QUEUED]);
+    // A run from this repository: the owners are the repository variables,
+    // as the heavy turn reads them, not the checked-in files. An approver the
+    // heavy turn counted is never held here, so its re-run cannot repeat.
+    const here = pullRequestContext({
+      head: {ref: 'fix/a', repo: {full_name: 'o/r'}, sha: 'head-sha'},
+      base: {sha: 'base-sha', ref: 'main'},
+    });
+    expect(
+      (
+        await check({
+          ...crowded,
+          context: here,
+          engOwnersVar: '@owner-var',
+          reviews: [approval('owner-var')],
+        })
+      ).held,
+    ).toEqual([]);
+    expect(
+      (
+        await check({
+          ...crowded,
+          context: here,
+          engOwnersVar: '@owner-var',
+          reviews: [approval('owner-one')],
+        })
+      ).held,
+    ).toEqual([QUEUED]);
+    // GitHub moves an older head's approval onto a new head: an approval
+    // submitted before the head was pushed is a re-bound one, and holds.
+    expect(
+      (
+        await check({
+          ...crowded,
+          context,
+          reviews: [approval('owner-one', 'head-sha', BEFORE_PUSH)],
+        })
+      ).held,
+    ).toEqual([QUEUED]);
+    // Every page of reviews is read: an owner's approval after the first
+    // hundred still exempts the head.
+    const comments = Array.from({length: 120}, (_, i) => ({
+      user: {login: `reader-${i}`},
+      commit_id: 'head-sha',
+      state: 'COMMENTED',
+      submitted_at: AFTER_PUSH,
+    }));
+    expect(
+      (
+        await check({
+          ...crowded,
+          context,
+          reviews: [...comments, approval('designer-one')],
+        })
+      ).held,
+    ).toEqual([]);
+    // An owner who later asked for changes no longer exempts the head.
+    expect(
+      (
+        await check({
+          ...crowded,
+          context,
+          reviews: [
+            approval('owner-one'),
+            {
+              user: {login: 'owner-one'},
+              commit_id: 'head-sha',
+              state: 'CHANGES_REQUESTED',
+              submitted_at: AFTER_PUSH,
+            },
+          ],
+        })
+      ).held,
+    ).toEqual([QUEUED]);
   });
 
   it('exempts bots and does not count the run deciding', async () => {

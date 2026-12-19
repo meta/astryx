@@ -173,7 +173,7 @@ describe('React Native routing', () => {
       ]);
       expect(job.if).toMatch(/^\$\{\{ \(github\.event_name != 'pull_request'/);
       expect(ungated(job.if)).toBe(
-        "github.event_name != 'workflow_dispatch' && always() && !cancelled()",
+        "!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())",
       );
       expect(job['runs-on']).toBe(
         runsOn === 'ubuntu-latest'
