@@ -9,7 +9,8 @@
  *   tap-opened tooltip, picker list), a dismiss shield under the layers that takes the dismissing touch, so it never
  *   reaches the view under it; while a modal surface is open (a picker's option list) the host is the
  *   accessibility modal (iOS `accessibilityViewIsModal`: VoiceOver ignores the app beside it); LayerContext, LayerFrameContext (safe bounds ending at the docked software keyboard) and TooltipHostContext for the subtree, and the gesture-owner
- *   registry (a nested provider passes its parent's through)
+ *   registry (a nested provider passes its parent's through); on Android, the assertive live region that speaks an
+ *   `assertive` announcement made while this is the deepest provider mounted (src/Layer/internal/announceRegion.tsx)
  * @position Mounted once by the app inside AstryxProvider (and InsetsProvider); nearest provider wins (core passes a
  *   nested provider through). `toast` places the toast region; core
  *   `inset` (numbers or CSS lengths) is not in the generated contract yet.
@@ -73,6 +74,7 @@ import {
 } from '../AppHeader/internal/screenBar';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {INSPECT_NO_HOST} from '../platform/inspect/registry';
+import {AnnounceDepthContext, AnnounceRegion} from './internal/announceRegion';
 
 export type LayerProviderProps = LayerProviderCoreProps & RNBaseProps;
 export type {LayerApi};
@@ -112,6 +114,7 @@ export function LayerProvider({
   // The provider under this one, and whether a presented surface hosts this one (it then registers with that one).
   const outer = useLayerContext();
   const isPresentedLayer = React.useContext(PresentedLayerContext);
+  const announceDepth = React.useContext(AnnounceDepthContext) + 1;
   const insets = useInsets();
   const providedChrome = useChromeInsets();
   // Bars the focused screens report (platform/barsRegistry; iOS): the navigator's native bars and drawn chrome, which
@@ -509,7 +512,9 @@ export function LayerProvider({
                     {...base}
                     style={[styles.root.fill, base.style]}
                     onTouchStart={onTouchStart}>
-                    {children}
+                    <AnnounceDepthContext.Provider value={announceDepth}>
+                      {children}
+                    </AnnounceDepthContext.Provider>
                     <View
                       ref={hostRef}
                       style={styles.root.host}
@@ -555,11 +560,14 @@ export function LayerProvider({
                         {/* An AppHeader in a layer (a sheet, a dialog) draws in place: it is never the screen's bar. */}
                         <HeaderScreenContext.Provider value={null}>
                           <HeaderPlacementContext.Provider value="inline">
-                            {layers.map(entry => (
-                              <React.Fragment key={entry.key}>
-                                {entry.render()}
-                              </React.Fragment>
-                            ))}
+                            <AnnounceDepthContext.Provider
+                              value={announceDepth}>
+                              {layers.map(entry => (
+                                <React.Fragment key={entry.key}>
+                                  {entry.render()}
+                                </React.Fragment>
+                              ))}
+                            </AnnounceDepthContext.Provider>
                           </HeaderPlacementContext.Provider>
                         </HeaderScreenContext.Provider>
                         {tip ? (
@@ -574,6 +582,7 @@ export function LayerProvider({
                         ) : null}
                       </LayerFrameContext.Provider>
                     </View>
+                    <AnnounceRegion depth={announceDepth} />
                   </View>
                 </TooltipHostContext.Provider>
               </LayerContext.Provider>

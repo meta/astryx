@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Android: an `assertive` announcement interrupts TalkBack.** `announce(message, 'assertive')` from `useAnnounce()`,
+  `useAnnounceOnChange(message, {priority: 'assertive'})` and the components that announce assertively (an error
+  `Toast`, a `FieldStatus` error) now change an assertive live region that each `LayerProvider` keeps on Android.
+  TalkBack stops its current speech and reads the words at once, as the web's assertive live region does. React
+  Native's Android announcement drops the queue option, so an assertive message waited behind TalkBack's current
+  speech, such as the readout of a newly focused element. The region of the deepest, most recently mounted
+  `LayerProvider` takes the words (a modal surface's window above the page). Messages of one frame are joined, the same
+  words again are spoken again, and the region is emptied two seconds after the last message. Without a mounted
+  `LayerProvider` (`AstryxAppRoot` mounts one), an assertive message still waits like a polite one. Polite
+  announcements and iOS are unchanged. Android gives an app no signal when TalkBack has finished speaking, so there is
+  no Android counterpart of iOS's `announcementFinished` event. No app change is needed.
 - **A release build is about 140 KB smaller.** The generated themes' component reports (`componentReport`: the upstream
   rules a theme declares that React Native cannot draw, takes from literal colours, restates or approximates) restate
   the same long upstream selectors in many entries; each generated theme module now writes every string its report
