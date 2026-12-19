@@ -963,8 +963,7 @@ function keepsRecordedTrailing(piece: ExportPiece, next: ExportPiece): boolean {
 
 /**
  * Exports the root: unchanged groups as authored, changed and new blocks in
- * canonical form, all in the document's envelope. Reads the tree without
- * changing it, so it runs in a read of the live editor state.
+ * canonical form, all in the document's envelope.
  */
 export function $exportMarkdownKeepingSource(
   transformers: ReadonlyArray<Transformer>,
