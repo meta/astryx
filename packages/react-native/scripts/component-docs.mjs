@@ -4,21 +4,19 @@
 //
 //   node scripts/component-docs.mjs --update-reviewed-digests
 //
-// Each review digests its sentence and the code at its `where` lines (component-docs-contract.mjs `citedDigest`): each
-// syntax unit a code token on those lines belongs to, whole; a function, class, interface or enum header gives its
-// signature plus the units of its body on the cited lines; a comment line gives its own text. Code that appears more than
-// once in its file digests the whole top-level declaration around it instead, or the whole file when there is none or
-// the code is that whole statement. A review never stays current when the code it cites changes; it may also go stale when
-// nearby code changes or when repeated code moves. For each review the command:
+// Each review digests its sentence, the text of its `where` lines and the whole top-level declaration they sit in (or the
+// whole file outside any): component-docs-contract.mjs `citedDigest`. A review never stays current when the code it
+// cites changes; it also goes stale when anything else in that declaration changes. For each review the command:
 //   - leaves a current review as it is;
-//   - moves `where` to other lines of the same file that give the same digest;
-//   - writes a new digest for any other stale review, and lists it: read its sentence against the code at `where` again
-//     before you commit, and fix the sentence, the verdict or `where` when they no longer hold.
-// It exits 1, and writes nothing, when a review cites a file or lines that are not there.
+//   - moves `where` when exactly one other place in the file gives the review's digest, and lists it;
+//   - otherwise writes a new digest at `where`, and lists it.
+// Read each listed sentence against the code at its `where` before you commit, and fix the sentence, the verdict or
+// `where` when they no longer hold. It exits 1, and writes nothing, when a review cites a file or lines that are not
+// there.
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {reviewStatus, webTextDigest, citeIndex, citedDigest, parseWhere} from './component-docs-contract.mjs';
+import {reviewStatus, proposedWhere, webTextDigest, citeIndex, citedDigest, parseWhere} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REVIEWED = path.join(PACKAGE_ROOT, 'scripts/component-docs-web-text-reviewed.json');
@@ -35,8 +33,8 @@ function digestNow(sentence, entry) {
 }
 
 /**
- * The reviews brought up to date, as a new record, with one line per change. `restamped` lists the reviews whose cited
- * code changed; `broken` the ones whose `where` names no code.
+ * The reviews brought up to date, as a new record, with one line per change. `moved` lists the reviews given a new
+ * `where` (`proposedWhere`), `restamped` the ones given a new digest, `broken` the ones whose `where` names no code.
  */
 export function updateReviewedDigests(record) {
   const next = structuredClone(record);
@@ -48,9 +46,10 @@ export function updateReviewedDigests(record) {
     for (const [sentence, entry] of Object.entries(entries)) {
       const status = reviewStatus(sentence, entry, undefined, cache);
       if (status.state === 'current') continue;
-      if (status.state === 'moved') {
-        moved.push(`${component}: ${entry.where} -> ${status.where}: ${sentence}`);
-        entry.where = status.where;
+      const where = proposedWhere(sentence, entry, undefined, cache);
+      if (where) {
+        moved.push(`${component}: ${entry.where} -> ${where}: ${sentence}`);
+        entry.where = where;
         continue;
       }
       const digest = digestNow(sentence, entry);
@@ -77,8 +76,8 @@ function main() {
     console.error(`Reviews whose \`where\` names no code (fix \`where\`, then run this again):\n${broken.map(line => `  ${line}`).join('\n')}`);
     process.exit(1);
   }
-  if (moved.length) console.log(`Moved (cited code unchanged, \`where\` updated):\n${moved.map(line => `  ${line}`).join('\n')}`);
-  if (restamped.length) console.log(`Stale (cited or nearby code changed): read each sentence against its code again before you commit:\n${restamped.map(line => `  ${line}`).join('\n')}`);
+  if (moved.length) console.log(`Moved (exactly one other place gives the review's digest; read each at its new \`where\` before you commit):\n${moved.map(line => `  ${line}`).join('\n')}`);
+  if (restamped.length) console.log(`Stale (cited code or its declaration changed): read each sentence against its code again before you commit:\n${restamped.map(line => `  ${line}`).join('\n')}`);
   if (moved.length || restamped.length) fs.writeFileSync(REVIEWED, `${JSON.stringify(next, null, 2)}\n`);
   console.log(`${restamped.length} review(s) re-stamped, ${moved.length} moved, ${Object.values(record.components).reduce((sum, entries) => sum + Object.keys(entries).length, 0) - restamped.length - moved.length} current.`);
 }

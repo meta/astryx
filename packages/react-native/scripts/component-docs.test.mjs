@@ -23,7 +23,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {allowedApiNames, loadWebText, nativePropTypes, splitSentences, webComparable, webTextDigest, citeIndex, citedCode, citedDigest, reviewStatus, notOfferedForms, notOfferedNames, propTypeReviewProblems, propsWithOtherTypes, reviewedPropTypes, webPropTypes, webPropTypesFromSources, webExports, webExportsFromSources, contractProjections, contractProps, contractWebOnly, defaultFits, nativeDefault, exportedComponents, exportFields, typePromises, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
+import {allowedApiNames, loadWebText, nativePropTypes, splitSentences, webComparable, webTextDigest, citeIndex, citedCode, citedDigest, reviewStatus, proposedWhere, notOfferedForms, notOfferedNames, propTypeReviewProblems, propsWithOtherTypes, reviewedPropTypes, webPropTypes, webPropTypesFromSources, webExports, webExportsFromSources, contractProjections, contractProps, contractWebOnly, defaultFits, nativeDefault, exportedComponents, exportFields, typePromises, packageIdentifiers, statesDefault, hostProps, propVocabulary, sourceProps, typeLiterals, unknownCode, webCatalogNames} from './component-docs-contract.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -595,7 +595,7 @@ test("every sentence a doc carries word for word from the web doc has a current 
   assert.equal(webTextDigest('x', 'f(a,\n  b,\n);'), webTextDigest('x', 'f(a,b);'));
 });
 
-test('a web-text review digests the code it cites: other edits leave it current, moved code keeps it, a cited edit makes it stale', () => {
+test('a web-text review digests the lines it cites and their declaration: an edit to either is stale, other edits are not', () => {
   const reviewed = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-web-text-reviewed.json'), 'utf8')).components;
   const sentence = "Don't put long or multi-line content in a toast; it disappears after 5 seconds and the user may not finish reading.";
   const review = reviewed.Toast[sentence];
@@ -606,94 +606,69 @@ test('a web-text review digests the code it cites: other edits leave it current,
   const withFile = text => name => (name === file ? text : fs.readFileSync(path.join(PACKAGE_ROOT, name), 'utf8'));
   assert.deepEqual(reviewStatus(sentence, review, withFile(original)), {state: 'current', where: review.where, digest: review.digest});
 
-  // An edit to other code in the same file, and to the component's own source, leaves the review current.
-  const otherLine = lines.findIndex(text => /uniqueID: \{kind: 'string', required: false\}/.test(text));
-  assert.notEqual(otherLine, -1);
-  const otherEdit = lines.map((text, index) => (index === otherLine ? text.replace("kind: 'string'", "kind: 'number'") : text)).join('\n');
-  assert.equal(reviewStatus(sentence, review, withFile(`${otherEdit}\nexport const appended = 1;\n`)).state, 'current');
+  // A new top-level statement, in the cited file or the component's own source, leaves the reviews current.
+  assert.equal(reviewStatus(sentence, review, withFile(`${original}\nexport const appended = 1;\n`)).state, 'current');
   const toastSource = fs.readFileSync(path.join(PACKAGE_ROOT, 'src/Toast/Toast.tsx'), 'utf8');
   const readEditedToast = name => (name === 'src/Toast/Toast.tsx' ? `${toastSource}\nexport const appended = 1;\n` : fs.readFileSync(path.join(PACKAGE_ROOT, name), 'utf8'));
-  for (const [text, entry] of Object.entries(reviewed.Toast)) assert.notEqual(reviewStatus(text, entry, readEditedToast).state, 'stale', text);
+  for (const [text, entry] of Object.entries(reviewed.Toast)) assert.equal(reviewStatus(text, entry, readEditedToast).state, 'current', text);
 
-  // Moved code keeps the review, at its new line.
-  const moved = reviewStatus(sentence, review, withFile(`// one\n// two\n// three\n${original}`));
-  assert.deepEqual(moved, {state: 'moved', where: `${file}:${Number(line) + 3}`, digest: review.digest});
-
-  // An edit to the cited line makes it stale.
+  // An edit to the cited line, or elsewhere in its declaration, is stale.
   const citedEdit = lines.map((text, index) => (index === Number(line) - 1 ? text.replace('5000', '4000') : text)).join('\n');
   assert.equal(reviewStatus(sentence, review, withFile(citedEdit)).state, 'stale');
-  // Cited code that repeats in its file digests the whole top-level declaration around it: an edit to the cited copy
-  // is stale, never a move to the other copy; moving keeps the review; a copy added in another declaration does not
-  // touch it (an edit to another copy, or a removed copy, may make it stale).
-  const twice = 'const a = {\n  size: 1,\n};\nconst b = {\n  size: 1,\n};\n';
-  const stamped = {where: 'src/probe.ts:2', digest: citedDigest('s', citeIndex('src/probe.ts', twice), 2, 2)};
+  const otherLine = lines.findIndex(text => /uniqueID: \{kind: 'string', required: false\}/.test(text));
+  assert.notEqual(otherLine, -1);
+  const declarationEdit = lines.map((text, index) => (index === otherLine ? text.replace("kind: 'string'", "kind: 'number'") : text)).join('\n');
+  assert.equal(reviewStatus(sentence, review, withFile(declarationEdit)).state, 'stale');
+
+  // Moved code is stale for the docs test; the update command proposes the one place that gives the digest.
+  const shifted = original.replace(/\n(?=export )/, '\nexport const before = 1;\n');
+  assert.notEqual(shifted, original);
+  assert.equal(reviewStatus(sentence, review, withFile(shifted)).state, 'stale');
+  assert.equal(proposedWhere(sentence, review, withFile(shifted)), `${file}:${Number(line) + 1}`);
+
+  // Probes on small sources.
   const readProbe = text => name => (name === 'src/probe.ts' ? text : null);
-  assert.equal(reviewStatus('s', stamped, readProbe(twice)).state, 'current');
-  assert.equal(reviewStatus('s', stamped, readProbe(twice.replace('size: 1,', 'size: 2,'))).state, 'stale');
-  assert.equal(reviewStatus('s', stamped, readProbe(twice.replace('size: 1,', 'size: 1,\n  other: 2,'))).state, 'stale');
-  assert.deepEqual(reviewStatus('s', stamped, readProbe(`// moved\n${twice}`)), {state: 'moved', where: 'src/probe.ts:3', digest: stamped.digest});
-  const third = 'const c = {\n  size: 1,\n};\n';
-  assert.equal(reviewStatus('s', stamped, readProbe(`${twice}${third}`)).state, 'current');
-  assert.equal(reviewStatus('s', stamped, readProbe(`${twice.replace('size: 1,', 'size: 2,')}${third}`)).state, 'stale');
-  // A whole top-level statement that repeats: an edit to the cited copy is stale, not a move to the next copy.
+  const stamp = (text, first, last = first) => ({where: `src/probe.ts:${first}${last > first ? `-${last}` : ''}`, digest: citedDigest('s', citeIndex('src/probe.ts', text), first, last)});
+  const state = (entry, text) => reviewStatus('s', entry, readProbe(text)).state;
+  // A twinned declaration: an edit inside the cited one is stale; the twin is only proposed, for a person to read.
+  const twins = 'const t = () => {\n  a();\n  b();\n};\nconst t = () => {\n  a();\n  b();\n};\n';
+  const atTwin = stamp(twins, 2);
+  assert.equal(state(atTwin, twins), 'current');
+  const editedTwin = twins.replace('b();', 'c();');
+  assert.equal(state(atTwin, editedTwin), 'stale');
+  assert.equal(proposedWhere('s', atTwin, readProbe(editedTwin)), 'src/probe.ts:6');
+  // A line of an arrow function's expression body: an edit to another line of it is stale.
+  const arrow = 'const g = (p) =>\n  p.a +\n  p.b;\n';
+  assert.equal(state(stamp(arrow, 2), arrow.replace('p.b', 'p.c')), 'stale');
+  // A repeated whole top-level statement: an edit to the cited copy is stale.
   const statements = 'register(1);\nregister(1);\nregister(1);\n';
-  const atStatement = {where: 'src/probe.ts:1', digest: citedDigest('s', citeIndex('src/probe.ts', statements), 1, 1)};
-  assert.equal(reviewStatus('s', atStatement, readProbe(statements)).state, 'current');
-  assert.equal(reviewStatus('s', atStatement, readProbe(statements.replace('register(1);', 'register(2);'))).state, 'stale');
-  // A range that starts on a declaration header also cites its body's units on those lines.
+  assert.equal(state(stamp(statements, 1), statements.replace('register(1);', 'register(2);')), 'stale');
+  // A range starting on a function header, and a one-line header: an edit to the body is stale.
   const header = 'function f() {\n  return 1;\n  more();\n}\n';
-  const atHeader = {where: 'src/probe.ts:1-2', digest: citedDigest('s', citeIndex('src/probe.ts', header), 1, 2)};
-  assert.equal(reviewStatus('s', atHeader, readProbe(header.replace('more();', 'other();'))).state, 'current');
-  assert.equal(reviewStatus('s', atHeader, readProbe(header.replace('return 1;', 'return 2;'))).state, 'stale');
+  assert.equal(state(stamp(header, 1, 2), header.replace('more();', 'other();')), 'stale');
+  assert.equal(state(stamp(header, 1, 2), header.replace('return 1;', 'return 2;')), 'stale');
   const oneLine = 'function g() { return 1;\n  more();\n}\n';
-  const atOneLine = {where: 'src/probe.ts:1', digest: citedDigest('s', citeIndex('src/probe.ts', oneLine), 1, 1)};
-  assert.equal(reviewStatus('s', atOneLine, readProbe(oneLine.replace('return 1;', 'return 2;'))).state, 'stale');
-  // Code that becomes repeated reads as a change.
-  const once = {where: 'src/probe.ts:2', digest: citedDigest('s', citeIndex('src/probe.ts', 'const a = {\n  size: 1,\n};\n'), 2, 2)};
-  assert.equal(reviewStatus('s', once, readProbe(twice)).state, 'stale');
-  // So does a cited file that is gone, and a review with no code digests its sentence alone.
+  assert.equal(state(stamp(oneLine, 1), oneLine.replace('return 1;', 'return 2;')), 'stale');
+  // A copy elsewhere does not touch the review; an edit in another declaration does not either.
+  const two = 'const a = {\n  size: 1,\n};\nconst b = {\n  size: 1,\n};\n';
+  assert.equal(state(stamp(two, 2), two.replace(/size: 1,(?![\s\S]*size: 1,)/, 'size: 2,')), 'current');
+  assert.equal(state(stamp(two, 2), `${two}const c = {\n  size: 1,\n};\n`), 'current');
+  // A cited file that is gone is stale, and a review with no code digests its sentence alone.
   assert.equal(reviewStatus(sentence, review, () => null).state, 'stale');
   assert.equal(reviewStatus('x', {digest: webTextDigest('x', ''), verdict: 'removed'}).state, 'current');
 });
 
-test('the code a review cites: the units on its lines, whole, and no more', () => {
+test('what a review cites: its lines and the whole top-level declaration they sit in', () => {
   const cite = (source, first, last = first) => citedCode(citeIndex('probe.tsx', source), first, last);
-  // One element of a list, not the list.
-  assert.equal(cite('function f({\n  a,\n  b = 1,\n}) {\n  return a + b;\n}\n', 3), 'b = 1');
-  // A declaration cited on its header gives its signature; its body does not count.
-  const signature = (source, line = 1) => cite(source, line).replace(/\s+/g, '');
-  assert.equal(signature('export function F(p: P) {\n  return p;\n}\n'), 'exportfunctionF(p:P)');
-  assert.equal(signature('export interface P {\n  a: number;\n}\n'), 'exportinterfaceP');
-  assert.equal(signature('class C extends B {\n  m() {}\n}\n'), 'classCextendsB');
-  assert.equal(signature('enum E {\n  A,\n}\n'), 'enumE');
-  assert.equal(signature('export const F = forwardRef(function F(p: P, ref) {\n  return p;\n});\n'), 'exportconstF=forwardRef(functionF(p:P,ref)');
-  assert.equal(signature('const G = memo((p: P) =>\n  p.a,\n);\n'), 'constG=memo((p:P)=>');
-  // Any other call is a value, cited whole: a hook's function argument is not a body.
-  assert.equal(signature('const style = React.useMemo(() => ({\n  color: c,\n}), [c]);\n'), 'conststyle=React.useMemo(()=>({color:c,}),[c]);');
-  assert.equal(signature('const Wrapped = React.memo(\n  function W() {\n    return null;\n  },\n);\n'), 'constWrapped=React.memo(functionW()');
-  // Only a `const` bound to a function gives its signature; a `let` is cited whole.
-  assert.equal(signature('let f = () => {\n  return 1;\n};\n'), 'letf=()=>{return1;};');
-  // A declaration that ends on its cited lines is cited whole.
-  assert.equal(signature('function H() { return 1; }\n'), 'functionH(){return1;}');
-  // A prop's type, a JSX attribute, an array element (one entry of a style list).
-  assert.equal(cite('type P = {\n  isOn?: boolean;\n  size: number;\n};\n', 2), 'isOn?: boolean;');
-  assert.equal(cite('const x = <View\n  accessible\n  style={[a, b]}\n/>;\n', 3), 'style={[a, b]}');
-  assert.equal(cite('const s = [\n  base,\n  isOn && on,\n];\n', 3), 'isOn && on');
-  // A statement spanning more lines is cited whole.
-  assert.equal(cite('const y =\n  a\n    ? b\n    : c;\nconst z = 1;\n', 3), 'const y =\n  a\n    ? b\n    : c;');
-  // A `case` clause is a unit; a line of a JSX child element cites that element, not the statement around it.
-  assert.equal(cite('switch (k) {\n  case 1:\n    go();\n    break;\n  default:\n    stop();\n}\n', 2), 'case 1:\n    go();\n    break;');
-  assert.equal(cite('const x = (\n  <View>\n    <Text>\n      Hello\n    </Text>\n  </View>\n);\n', 4), '<Text>\n      Hello\n    </Text>');
-  // A line of punctuation only gives the unit its punctuation belongs to; a token spanning lines counts on each of them.
-  assert.equal(cite('const x = <View\n  accessible\n/>;\n', 3), 'const x = <View\n  accessible\n/>;');
-  assert.equal(cite('f({\n  a: 1,\n});\n', 3), 'f({\n  a: 1,\n});');
-  assert.equal(cite('const x = (\n  <Text>\n    Hello\n    world\n  </Text>\n);\n', 4), '<Text>\n    Hello\n    world\n  </Text>');
-  assert.equal(cite('const t = `a\nb`;\nconst z = 1;\n', 2), 'const t = `a\nb`;');
-  // A comment line beside code gives itself too; a blank line adds nothing.
-  assert.equal(cite('const a = {\n  // why\n  size: 1,\n\n  more: 2,\n};\n', 2, 4), '  // why\nsize: 1');
-  // A comment line gives itself, and lines past the end give nothing.
-  assert.equal(cite('/**\n * @output a view\n */\nconst a = 1;\n', 2), ' * @output a view');
-  assert.equal(cite('const a = 1;\n', 5), null);
+  const source = '// header\nimport x from "x";\n\n/** Doc. */\nexport function F(p) {\n  return p;\n}\nconst z = 1;\n// trailing\n';
+  // The declaration includes its leading comment; the file header belongs to the first statement.
+  assert.equal(cite(source, 6), '  return p;\u0000in:/** Doc. */\nexport function F(p) {\n  return p;\n}');
+  assert.equal(cite(source, 1), '// header\u0000in:// header\nimport x from "x";');
+  // Lines across two statements cite both; lines outside every statement cite the whole file.
+  assert.equal(cite(source, 7, 8), '}\nconst z = 1;\u0000in:/** Doc. */\nexport function F(p) {\n  return p;\n}\nconst z = 1;');
+  assert.equal(cite(source, 9), `// trailing\u0000in:${source}`);
+  // Lines past the end cite nothing.
+  assert.equal(cite(source, 20), null);
 });
 
 test("every prop's default is one its React Native type takes", async () => {
