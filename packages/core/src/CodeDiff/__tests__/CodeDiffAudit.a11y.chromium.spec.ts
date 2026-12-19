@@ -27,6 +27,7 @@ import {
 const OUTPUT = path.resolve('code-diff-audit-evidence');
 const WIDE = {width: 1120, height: 900};
 const NARROW = {width: 320, height: 700};
+const PHONE = {width: 390, height: 844};
 
 type Mode = 'light' | 'dark';
 type Theme = 'neutral' | 'gothic' | 'y2k';
@@ -37,7 +38,9 @@ type Drive =
   | 'collapsed'
   | 'focus-line-button'
   | 'hover-line-button'
+  | 'tap-line-button'
   | 'fold-open';
+type Motion = 'reduce' | 'no-preference';
 
 type AuditCase = {
   key: string;
@@ -47,6 +50,9 @@ type AuditCase = {
   direction: Direction;
   drive: Drive;
   viewport: {width: number; height: number};
+  /** A touch screen: a coarse primary pointer that cannot hover. */
+  isTouch: boolean;
+  motion: Motion;
 };
 
 type AuditReceipt = {
@@ -65,13 +71,23 @@ function add(
     drive?: Drive;
     viewport?: {width: number; height: number};
     suffix?: string;
+    isTouch?: boolean;
+    motion?: Motion;
   } = {},
 ) {
   const theme = options.theme ?? 'neutral';
   const direction = options.direction ?? 'ltr';
   const drive = options.drive ?? 'rest';
+  const isTouch = options.isTouch ?? false;
+  const motion = options.motion ?? 'reduce';
   for (const mode of options.modes ?? ['light', 'dark']) {
     const parts = [story, drive === 'rest' ? '' : drive, options.suffix ?? ''];
+    if (isTouch) {
+      parts.push('touch');
+    }
+    if (motion === 'no-preference') {
+      parts.push('motion');
+    }
     parts.push(theme);
     if (direction === 'rtl') {
       parts.push('rtl');
@@ -83,7 +99,9 @@ function add(
       theme,
       direction,
       drive,
-      viewport: options.viewport ?? WIDE,
+      viewport: options.viewport ?? (isTouch ? PHONE : WIDE),
+      isTouch,
+      motion,
     });
   }
 }
@@ -109,6 +127,13 @@ add('compact', {modes: ['light']});
 add('review-comments');
 add('review-comments', {drive: 'focus-line-button'});
 add('review-comments', {drive: 'hover-line-button', modes: ['light']});
+add('review-comments', {isTouch: true});
+add('review-comments', {drive: 'tap-line-button', isTouch: true});
+add('review-comments', {
+  drive: 'tap-line-button',
+  isTouch: true,
+  motion: 'no-preference',
+});
 
 test.describe.configure({retries: 0});
 let server: StaticServer;
@@ -165,6 +190,19 @@ async function drive(page: Page, item: AuditCase) {
       await button.hover();
       return button.evaluate(node => node.matches(':hover'));
     }
+    case 'tap-line-button': {
+      // A touch screen keeps :hover on the element it tapped. The tapped
+      // number must not show the pointer's hover underline.
+      const button = root
+        .locator('button[aria-label^="Changed line "]')
+        .first();
+      const name = await button.getAttribute('aria-label');
+      await button.tap();
+      await settle(page);
+      return root
+        .locator(`button[aria-label="${name}"]`)
+        .evaluate(node => getComputedStyle(node).textDecorationLine);
+    }
     case 'fold-open': {
       const show = root.getByRole('button', {name: 'Show full diff'});
       await show.click();
@@ -187,8 +225,8 @@ async function observe(page: Page) {
       const [r, g, b, a = 1] = match[1].split(/[ ,/]+/).map(Number);
       return {r, g, b, a};
     }
-    // A solid colour drawn by a two-stop gradient of one colour, as the row
-    // tints and inline marks are.
+    // Row tints and inline marks paint one colour as a two-stop gradient.
+    // Read that colour.
     function gradientColor(image: string): RGBA | null {
       if (!image.startsWith('linear-gradient')) {
         return null;
@@ -569,6 +607,7 @@ async function observe(page: Page) {
       viewport: {width: innerWidth, height: innerHeight},
       dpr: devicePixelRatio,
       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      canHover: matchMedia('(hover: hover)').matches,
       fonts: document.fonts.status,
       storybookError:
         document.querySelector('.sb-show-errordisplay') != null ||
@@ -625,7 +664,9 @@ for (const item of cases) {
       viewport: item.viewport,
       deviceScaleFactor: 2,
       colorScheme: item.mode,
-      reducedMotion: 'reduce',
+      reducedMotion: item.motion,
+      hasTouch: item.isTouch,
+      isMobile: item.isTouch,
     });
     const page = await context.newPage();
     const pageErrors: string[] = [];
@@ -659,7 +700,14 @@ for (const item of cases) {
     check(observed.theme === item.theme, `theme ${observed.theme}`);
     check(observed.mode === item.mode, `mode ${observed.mode}`);
     check(observed.dpr === 2, `dpr ${observed.dpr}`);
-    check(observed.reducedMotion, 'reduced motion not applied');
+    check(
+      observed.reducedMotion === (item.motion === 'reduce'),
+      `reduced motion ${observed.reducedMotion}, expected ${item.motion}`,
+    );
+    check(
+      observed.canHover === !item.isTouch,
+      `hover capability ${observed.canHover}, expected ${!item.isTouch}`,
+    );
     check(observed.fonts === 'loaded', `fonts ${observed.fonts}`);
     check(geometryStable, 'geometry changed between samples');
     check(observed.diffs.length > 0, 'no CodeDiff rendered');
@@ -673,6 +721,7 @@ for (const item of cases) {
       collapsed: 'false',
       'focus-line-button': true,
       'hover-line-button': true,
+      'tap-line-button': 'none',
       'fold-open': 'true',
     };
     check(
@@ -706,9 +755,39 @@ for (const item of cases) {
       }
     });
 
-    // WCAG 1.4.3 and 1.4.11 on every rendered pair. The one recorded
-    // exception is the Gothic theme's header line counts (the component
-    // record's contrast gap).
+    // Each story must yield the parts it renders, so a selector that stops
+    // matching fails here and does not leave the contrast check empty.
+    const parts = new Set(
+      observed.pairs.map(pair =>
+        pair.part
+          .replace(/ \(.*\)$/, '')
+          .replace(/^code token .*/, 'code token'),
+      ),
+    );
+    const required = ['header path'];
+    if (item.drive !== 'collapsed') {
+      required.push('hunk header', 'code token');
+      if (item.story !== 'compact') {
+        required.push('line number');
+      }
+      if (['no-background', 'split-independent-scroll'].includes(item.story)) {
+        required.push('change bar');
+      } else if (item.story !== 'large-change' || item.drive === 'fold-open') {
+        required.push('change glyph');
+      }
+    }
+    if (item.story === 'multi-file-patch') {
+      required.push('message');
+    }
+    if (item.story === 'large-change') {
+      required.push('fold label');
+    }
+    for (const part of required) {
+      check(parts.has(part), `no ${part} pair measured`);
+    }
+    // WCAG 1.4.3 and 1.4.11 on every measured pair. The Gothic theme's
+    // header line counts are a theme-token pair, not the component's
+    // choice, so they are recorded and not checked.
     for (const pair of observed.pairs) {
       const isRecordedGap =
         item.theme === 'gothic' &&
@@ -718,9 +797,9 @@ for (const item of cases) {
         `${pair.part} ${pair.fg} on ${pair.bg} is ${pair.ratio}:1, under ${pair.threshold}:1`,
       );
     }
-    // Each line-number button takes presses across at least 24px of width
-    // in its own row. The rows are 20px apart, so the areas do not meet the
-    // WCAG 2.5.8 spacing exception; the receipt records each such pair.
+    // Each visible line-number button takes presses across at least 24px of
+    // width in its own row. The rows are 20px apart, so the areas fail the
+    // WCAG 2.5.8 spacing test. The receipt records each failing pair.
     for (const area of observed.pressAreas) {
       check(area.width >= 23.5, `${area.name} press width ${area.width}px`);
     }
@@ -728,8 +807,8 @@ for (const item of cases) {
       check(observed.pressAreas.length > 0, 'no line-number button measured');
     }
 
-    // A page over ~6,000px tall (an opened large change) exceeds the
-    // capture limit, so it is captured at the viewport.
+    // An opened large change makes the page too tall for one capture.
+    // Capture a page over 6,000px at the viewport.
     const pageHeight = await page.evaluate(
       () => document.documentElement.scrollHeight,
     );
@@ -749,11 +828,17 @@ for (const item of cases) {
         direction: item.direction,
         drive: item.drive,
         viewport: item.viewport,
+        isTouch: item.isTouch,
+        motion: item.motion,
         anatomy:
           'every CodeDiff root carries the code-diff target; a disclosure names an existing hunk region; the header follows the page direction and the hunk area reads left to right',
         layout: 'no sideways document scroll at any width',
-        measured:
-          'rendered contrast pairs (WCAG 1.4.3 text 4.5:1, 1.4.11 bars 3:1), line-number press areas and the 2.5.8 spacing test, and the focused or hovered control, recorded as observations',
+        contrast:
+          'every measured text pair reaches 4.5:1 and every change bar 3:1 against its composited backdrop (WCAG 1.4.3, 1.4.11), except the Gothic header line counts; each story yields the parts it renders',
+        pressAreas:
+          'each visible line-number button takes presses across at least 24px of width; the WCAG 2.5.8 spacing pairs are recorded, not checked',
+        touch:
+          'on a touch screen a tapped line number shows no hover underline (sticky touch hover)',
       },
       observed: {
         build: storybookSha,
