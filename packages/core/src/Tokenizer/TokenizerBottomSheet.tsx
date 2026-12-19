@@ -7,18 +7,19 @@
  * @input Uses BottomSheet, PanelSearchInput, Button, CheckboxIndicator,
  *   EmptyState, AlertDialog, Icon, Spinner, Text, useBusyAnnouncement, and
  *   the i18n translator
- * @output Exports TokenizerBottomSheet, Tokenizer's touch surface for
- *   `presentation="bottom-sheet"`. One tall modal sheet: a search row on top,
- *   stable-order checkbox rows, progressive long-list rendering, an optional
- *   create row, and a confirmed Clear all
+ * @output Exports TokenizerBottomSheet — the touch surface of
+ *   `Tokenizer presentation="bottom-sheet"`: one tall modal sheet
+ *   with a search row on top, stable-order checkbox rows, progressive
+ *   long-list rendering, an optional create row, and a confirmed Clear all
  * @position Internal presentation surface of Tokenizer. Loaded on demand by
- *   Tokenizer.tsx so the inline combobox never carries it.
+ *   Tokenizer.tsx so the inline combobox never carries it
+ *   (`component:Tokenizer` PR6).
  *
- * Selection itself stays in Tokenizer. This surface receives `onAdd`,
- * `onRemove`, and `onClearAll`, so the add and remove announcements, the create
- * sentinel, and the duplicate checks stay the inline field's own. This file
- * holds the sheet session: the query, the fetched results, the row order taken
- * when the sheet opens, and the rendered-row window.
+ * Selection itself stays in Tokenizer: this surface receives `onAdd`,
+ * `onRemove`, and `onClearAll` so the add/remove announcements, the create
+ * sentinel, and the duplicate checks are the inline field's own. What lives
+ * here is the sheet session — the query, the fetched results, the row order
+ * snapshot taken when the sheet opens, and the rendered-row window.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/Tokenizer/Tokenizer.tsx (the trigger and the lazy host)
@@ -347,13 +348,23 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // so the hand-off below fires only when it was a row that a settled search
   // removed — not the search field or a footer action.
   const isRowFocusedRef = useRef(false);
-  // The Clear all confirmation is in the DOM only while it is open. Dialog
-  // has no exit animation, so its close is its unmount, and the close handler
-  // then moves focus back into the sheet
-  // (`architecture:react-component-runtime` INV2). After a clear, Clear all is
-  // aria-disabled but keeps focus (FR24, `spec:AST-085` FR4). Focus on the
-  // search field would open the on-screen keyboard over the cleared rows. A confirmed clear is announced
-  // once the confirmation has closed, so the words reach the sheet on top.
+  // The Clear all confirmation is in the DOM only from the Clear all press
+  // until it closes — mounted open, as the sheet itself is mounted from the
+  // trigger's press — so an open sheet with no confirmation pending carries
+  // no closed dialog (`architecture:component-style-authoring` INV7). Dialog
+  // has an entrance animation and no exit, so a close is its unmount; the
+  // close handler commits that unmount at once and then places focus itself,
+  // now that the modal is gone and the sheet's content can take focus again
+  // (`architecture:react-component-runtime` INV2). After a clear, Clear all
+  // is aria-disabled but stays focusable, so it keeps focus (FR24,
+  // `spec:AST-085` FR4). Focus on the search field opens the on-screen
+  // keyboard over the cleared rows. A confirmed clear is announced too — a
+  // change the person hears about, as an add or a remove is
+  // (`component:Tokenizer` AR6) — after the confirmation's dialog has gone,
+  // so the sheet is the modal on top and the words are delivered inside it
+  // (`spec:AST-086` FR14), not into a covered sheet. Every announcement the
+  // sheet makes goes through `useAnnounce`, called inside the sheet's
+  // dialog, so FR14 routes the words into it while the sheet is open.
   const [isClearConfirmationOpen, setIsClearConfirmationOpen] = useState(false);
   const [isDiscardConfirmationOpen, setIsDiscardConfirmationOpen] =
     useState(false);
@@ -482,10 +493,11 @@ function TokenizerSheetContent<T extends SearchableItem>({
     }
   }
 
-  // Done, swipe, scrim, and Escape all clear the query, so the next open lists
-  // the bootstrap set (FR18). A close the field forces, by becoming disabled
-  // while open, keeps the query. Cleared and reported from the closing event
-  // through this handle, never from render.
+  // Done, swipe, scrim, and Escape alike clear the query, so the next open
+  // lists the bootstrap set (FR18); a close the field forced (becoming
+  // disabled while open) keeps it, since nothing the person did changed it.
+  // Cleared and reported from the closing event through this handle, never
+  // from render (`architecture:react-component-runtime` INV2).
   useImperativeHandle(
     clearQueryRef,
     () => () => {
@@ -616,7 +628,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // A settled search may remove the row that holds focus: it was listed from
   // the previous search and is not in this one. Focus would fall to the page
   // body behind the modal; the search field takes it instead, where the next
-  // query starts (FR20).
+  // query starts (FR20, `spec:AST-085` FR4).
   useEffect(() => {
     if (!isOpen || isPending || !isRowFocusedRef.current) {
       return;
