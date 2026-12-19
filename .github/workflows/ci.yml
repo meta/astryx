@@ -667,7 +667,8 @@ jobs:
           git show "origin/${{ github.base_ref }}:scripts/lib/workspace-globs.mjs" \
             > "$TRUSTED_POLICY/scripts/lib/workspace-globs.mjs"
 
-      - name: Setup Node and pnpm
+      - &setup-node-and-pnpm
+        name: Setup Node and pnpm
         uses: ./.github/actions/setup
 
       - name: Require generated release bookkeeping or a proven test repair
@@ -1114,7 +1115,8 @@ jobs:
         continue-on-error: true
 
       - *stop-when-the-checkout-failed-twice
-      - uses: ./.github/actions/setup
+      - &github-actions-setup
+        uses: ./.github/actions/setup
 
       - name: Install Playwright
         run: npx playwright install chromium
@@ -1320,7 +1322,8 @@ jobs:
       # Another run's admission counts at most this many live legs of this
       # matrix: GitHub lists the legs max-parallel holds back as queued, but
       # they hold no runner (count.mjs AT_ONCE_STEP).
-      - name: Run at most ${{ strategy.max-parallel }} legs at once
+      - &run-at-most-strategy-max-parallel-legs-a
+        name: Run at most ${{ strategy.max-parallel }} legs at once
         run: echo "This matrix runs at most ${{ strategy.max-parallel }} legs at once."
 
       # This job decides its own scope (no separate scope job): the step
@@ -1389,7 +1392,8 @@ jobs:
             echo 'any=false' >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: ./.github/actions/setup
+      - &github-actions-setup-2
+        uses: ./.github/actions/setup
         if: steps.spec-readers.outputs.any == 'true'
 
       # No --passWithNoTests: the list holds this project's tests only, so a
@@ -1613,9 +1617,7 @@ jobs:
       # Another run's admission counts at most this many live legs of this
       # matrix: GitHub lists the legs max-parallel holds back as queued, but
       # they hold no runner (count.mjs AT_ONCE_STEP).
-      - name: Run at most ${{ strategy.max-parallel }} legs at once
-        run: echo "This matrix runs at most ${{ strategy.max-parallel }} legs at once."
-
+      - *run-at-most-strategy-max-parallel-legs-a
       # A Node suite that does not fit its legs fails every leg with room's
       # reason, before any setup, so the run cannot pass on legs that would
       # outrun their job limit.
@@ -1670,9 +1672,7 @@ jobs:
             echo 'any=false' >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: ./.github/actions/setup
-        if: steps.spec-readers.outputs.any == 'true'
-
+      - *github-actions-setup-2
       # No --passWithNoTests: the list holds this project's tests only, so a
       # run that finds none is a lister fault.
       - name: Run the Node tests that read a changed record
@@ -2044,9 +2044,9 @@ jobs:
           fetch-depth: 2
 
       - *stop-when-the-checkout-failed-twice
-      - uses: ./.github/actions/setup
-
-      - name: Build core package
+      - *github-actions-setup
+      - &build-core-package
+        name: Build core package
         run: pnpm -F @astryxdesign/core build
 
       # The shard watchdog (scripts/vitest-shard-watchdog.mjs) fires a minute
@@ -2096,11 +2096,8 @@ jobs:
       - *check-out-the-repository
       - *check-out-the-repository-second-try
       - *stop-when-the-checkout-failed-twice
-      - uses: ./.github/actions/setup
-
-      - name: Build core package
-        run: pnpm -F @astryxdesign/core build
-
+      - *github-actions-setup
+      - *build-core-package
       - name: Install Chromium for the swizzle proof
         run: npx playwright install chromium
 
@@ -2452,8 +2449,7 @@ jobs:
       - *check-out-the-repository
       - *check-out-the-repository-second-try
       - *stop-when-the-checkout-failed-twice
-      - uses: ./.github/actions/setup
-
+      - *github-actions-setup
       - name: Build registry package exports
         run: pnpm build
 
@@ -3855,9 +3851,7 @@ jobs:
       - *checkout
       - *checkout-second-try
       - *stop-when-the-checkout-failed-twice
-      - name: Setup Node and pnpm
-        uses: ./.github/actions/setup
-
+      - *setup-node-and-pnpm
       - *download-storybook-artifact
       - name: Download accessibility audit shards
         uses: actions/download-artifact@v8
