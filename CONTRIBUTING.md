@@ -981,9 +981,9 @@ Storybook story for anything you added or altered.
   pre-merge re-run.
   Engineering owners listed in `.github/ENGOWNERS` are not limited.
 - **CI runs on every push; review is its own gate.** A pull request into
-  `main` that is not a draft, from any author, runs every suite its change
-  reaches on each push, and when it is opened, reopened or marked ready, whatever its reviews
-  say. `test`, `build` and `docsite-test` report under their own names. The
+  `main` that may run CI (not a draft; a fork once it has `ci:run`) runs every
+  suite its change reaches on each push, and when it is opened, reopened or
+  marked ready, whatever its reviews say. `test`, `build` and `docsite-test` report under their own names. The
   `review-required` check alone says whether the head has the reviews it
   needs to merge.
 
