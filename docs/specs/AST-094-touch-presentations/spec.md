@@ -499,7 +499,7 @@ a measured, sourced difference exists.
   popover, a grow from the trigger, hit-area growth (FR42), touch press timing
   (FR11) and haptics (FR23). A touch presentation changes only what the touch
   interaction requires (`architecture:public-component-api` INV32); it does not restyle a component's static visuals such
-  as color, weight, fades or borders (DEC-36). Implementation gaps: under a coarse pointer, the scroll edge fade of CodeBlock and Table shows only there; DropdownMenu's checkbox and radio items draw their markers at the inline end; AlertDialog in a compact viewport takes a 320 px width; NumberInput hides its stepper buttons; and TabList hides its scroll arrows where no hover is available. A fine pointer draws each as on a desktop. A touch presentation never decides whether a part follows a pointer
+  as color, weight, fades or borders (DEC-36). Implementation gaps: under a coarse pointer, the scroll edge fade of CodeBlock and Table shows only there; DropdownMenu's checkbox and radio items draw their markers at the inline end; AlertDialog in a compact viewport takes a 320 px width; and NumberInput hides its stepper buttons. A fine pointer draws each as on a desktop. A touch presentation never decides whether a part follows a pointer
   or whether a gesture's settle springs (FR43, FR45). In a tap component its
   other motion plays the theme's duration and easing tokens, and in a gesture
   component its springs (FR45); its exit plays as FR7 states.
