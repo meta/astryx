@@ -7,6 +7,13 @@
         "packages/core/src/Layer/inputHold.ts"
       ],
       "reason": "INV16: the animator and the input hold share one curve-end map by name, with no module of its own"
+    },
+    "@astryxdesign/core/context/ThemeNestingContext": {
+      "files": [
+        "packages/core/src/theme/Theme.tsx",
+        "packages/core/src/Toast/useToast.tsx"
+      ],
+      "reason": "spec:AST-110 FR3: one nesting context under one versioned key; useToast's detached toast root provides the context Theme reads without importing Theme"
     }
   },
   "entries": {

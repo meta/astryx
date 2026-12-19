@@ -203,7 +203,7 @@ jobs:
             scripts/lib
             packages/cli/test/swizzle-proof
             packages/cli/api/swizzle
-          path: .ci-admission
+          path: .ci-admission-primary
           persist-credentials: false
 
       - name: Check out the admission action (second try)
@@ -220,7 +220,8 @@ jobs:
             scripts/lib
             packages/cli/test/swizzle-proof
             packages/cli/api/swizzle
-          path: .ci-admission
+          # A timed-out checkout can leave its index or cleanup in flight.
+          path: .ci-admission-retry
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
@@ -228,6 +229,12 @@ jobs:
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
+
+      - name: Use the successful admission checkout
+        if: steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success'
+        env:
+          CHECKOUT_PATH: ${{ steps.checkout.outcome == 'success' && '.ci-admission-primary' || '.ci-admission-retry' }}
+        run: ln -s "$CHECKOUT_PATH" .ci-admission
 
       # A run that a newer run for another head supersedes (a re-run of an
       # older head) stops before it takes room. The required contexts report
@@ -344,7 +351,7 @@ jobs:
           sparse-checkout: |
             .github/actions/ci-admission
             .github/scripts/lib
-          path: .ci-admission
+          path: .ci-admission-primary
           persist-credentials: false
 
       - name: Check out the admission action (second try)
@@ -357,7 +364,8 @@ jobs:
           sparse-checkout: |
             .github/actions/ci-admission
             .github/scripts/lib
-          path: .ci-admission
+          # A timed-out checkout can leave its index or cleanup in flight.
+          path: .ci-admission-retry
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
@@ -365,6 +373,12 @@ jobs:
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
+
+      - name: Use the successful admission checkout
+        if: steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success'
+        env:
+          CHECKOUT_PATH: ${{ steps.checkout.outcome == 'success' && '.ci-admission-primary' || '.ci-admission-retry' }}
+        run: ln -s "$CHECKOUT_PATH" .ci-admission
 
       - name: Wait for room under the CI ceiling
         id: rest
@@ -781,8 +795,9 @@ jobs:
   # run into main: its first attempt, and a later attempt the workflow token
   # started. Every push runs the heavy suites whatever the review state
   # (FR20); the review is the review-required gate. A release merge-back, a
-  # release-branch pull request and a pull request whose release-critical
-  # label someone with write access applied last are never capped.
+  # release-branch pull request, a pull request whose release-critical label
+  # someone with write access applied last, and a head an engineering or
+  # design owner approved are never capped.
   # Every other run skips this job at once, so it delays nothing; every job
   # below it carries a status check, so the skip never skips them. It needs
   # only room, beside admission, so the Storybook build it gates still starts
@@ -795,6 +810,9 @@ jobs:
     permissions:
       # actions: read lets the per-author caps count the author's heavy runs.
       actions: read
+      # checks: read lets the caps read when the head was pushed, so only an
+      # owner's approval of this head exempts it.
+      checks: read
       contents: read
       pull-requests: read
     outputs:
@@ -827,6 +845,9 @@ jobs:
         id: caps
         if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.rn_only != 'true'
         uses: ./.test-scope/.github/actions/heavy-caps
+        with:
+          eng-owners: ${{ vars.ENGOWNERS }}
+          design-owners: ${{ vars.DESIGNOWNERS }}
 
   docsite-build:
     needs: [room, admission, heavy-ci]
