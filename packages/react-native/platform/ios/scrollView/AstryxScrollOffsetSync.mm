@@ -72,8 +72,9 @@ static UIView *AstryxScrollComponentIn(NSArray<UIView *> *roots, NSInteger tag, 
 /**
  * Every window a transaction's scroll views may be in: `host`'s window first, then the other windows of its scene (a
  * sheet's or a project's own window), then the windows of the other connected scenes. It does not depend on where
- * `host` is: the first host to see a transaction handles it, and that host may be in no window (behind a full-screen
- * presentation, in a tab that is not selected, under the top screen).
+ * `host` is: in an app the first host to see a transaction handles it, and that host may be in no window (behind a
+ * full-screen presentation, in a tab that is not selected, under the top screen). Inside an app extension there are no
+ * scenes to list, so only `host`'s own window is returned, and only a host in a window handles the transaction.
  */
 static NSArray<UIView *> *AstryxWindowRoots(UIView *host)
 {
