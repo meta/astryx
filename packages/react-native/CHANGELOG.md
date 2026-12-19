@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Drawn tabs (`render="drawn"`): keyboard focus no longer reaches an unselected tab.** The drawn tabs view keeps a
+  visited tab mounted and laid out when another tab is selected, so the tab keeps its state, and draws it transparent,
+  out of touch and out of the accessibility tree. On Android, keyboard focus (Tab, the arrow keys, a D-pad, switch
+  access) moves by position over every focusable view in the window, so Tab from a control near the top of the
+  selected tab could land on a control of the hidden tab, and no visible control showed the focus. An unselected tab
+  is now inert, as the web hides an inactive tab panel: no touch, no screen reader and no keyboard focus. Selecting
+  it restores all three. TalkBack and VoiceOver already skipped it and still do. A new Android native view,
+  `AstryxInertView` (prop `inert`), blocks keyboard focus for its subtree while `inert`. iOS does not register it, and
+  a binary without it renders a plain View with the touch and accessibility props, as before. No app change is
+  needed.
 - **A menu, popover or tooltip in a `LayerProvider` draws in the theme of the place it opens from.** The surface's
   panel and its contents now both use the theme at its trigger, as core's layers do: a `MediaTheme`, a nested `Theme`,
   a component's token scope (such as a `Card` variant's), a stack screen's `appearance` and a size scope. This covers

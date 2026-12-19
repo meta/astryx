@@ -2,7 +2,9 @@
 /**
  * The drawn tabs view (`render="drawn"`): visited tabs as full-size layers, the focused one shown, and the app's
  * `tabBar` floating over their bottom edge (its height reaches each tab's `useScreenInsets()`). Unfocused visited tabs stay mounted, laid out and unhidden by
- * `<Activity>`, but are transparent, not touchable and out of the accessibility tree.
+ * `<Activity>` (so they keep their state), but are transparent and inert, as the web hides an inactive tab panel: not
+ * touchable, out of the accessibility tree and out of keyboard focus (platform/src/focus/InertView.tsx; Android moves
+ * keyboard focus by geometry, so without that Tab reached a hidden tab's controls).
  *
  * The focused tab's `bottomAccessory` has one owner. A tab bar that draws it (the default drawn bar, or a custom `tabBar`
  * that renders the library's `TabBar` with a `bottomAccessory`) lays it out with the bar, above it as the system tab
@@ -34,6 +36,7 @@ import {useAstryx} from '../../theme/useAstryx';
 import {DrawnTabAccessory} from './DrawnTabAccessory';
 import {screenContentLaidOut} from '../core/performance';
 import {LAUNCH_CONTENT_NATIVE_ID} from '../../../platform/src/performance/launchHold';
+import {InertView} from '../../../platform/src/focus/InertView';
 import {useRootContext} from '../core/useNavigator';
 import {
   ThemeValueScope,
@@ -203,14 +206,10 @@ export function TabsView({
             return null;
           }
           return (
-            <View
+            <InertView
               key={route.key}
+              inert={!focused}
               style={[StyleSheet.absoluteFill, !focused && styles.unfocused]}
-              pointerEvents={focused ? 'auto' : 'none'}
-              accessibilityElementsHidden={!focused}
-              importantForAccessibility={
-                focused ? 'auto' : 'no-hide-descendants'
-              }
               nativeID={LAUNCH_CONTENT_NATIVE_ID}
               onLayout={() => screenContentLaidOut(store, route, 'tabs')}>
               <ScreenInsetsProvider drawnBars={drawnBars} isFocused={focused}>
@@ -219,7 +218,7 @@ export function TabsView({
                   {descriptor.render()}
                 </TopScreenAppearanceContext.Provider>
               </ScreenInsetsProvider>
-            </View>
+            </InertView>
           );
         })}
       </View>

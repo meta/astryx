@@ -508,6 +508,7 @@ fun org.astryx.platform.seam.AstryxImageViewSeamPriority.Companion.fromWire  # n
 fun org.astryx.platform.seam.AstryxImagesModule.clearCache  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxImagesModule.constants  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxImagesModule.prefetch  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+fun org.astryx.platform.seam.AstryxInertViewHost.didUpdateProps  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxKeyboardDockEvents.onKeyboardDockChange  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxKeyboardDockHost.didUpdateProps  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxLaunchModule.constants  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
@@ -822,6 +823,8 @@ interface org.astryx.platform.seam.AstryxImageMarkupModule  # native seam, gener
 interface org.astryx.platform.seam.AstryxImageViewEvents  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 interface org.astryx.platform.seam.AstryxImageViewHost  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 interface org.astryx.platform.seam.AstryxImagesModule  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+interface org.astryx.platform.seam.AstryxInertViewEvents  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+interface org.astryx.platform.seam.AstryxInertViewHost  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 interface org.astryx.platform.seam.AstryxKeyboardDockEvents  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 interface org.astryx.platform.seam.AstryxKeyboardDockHost  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 interface org.astryx.platform.seam.AstryxLaunchModule  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
@@ -2195,6 +2198,7 @@ var org.astryx.platform.seam.AstryxImageViewHost.priority  # native seam, genera
 var org.astryx.platform.seam.AstryxImageViewHost.thumbhash  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxImageViewHost.transitionDuration  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxImageViewHost.uri  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxInertViewHost.inert  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxKeyboardDockHost.animatesSideInsets  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxKeyboardDockHost.bottomInset  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxKeyboardDockHost.eventSink  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
