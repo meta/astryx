@@ -25,14 +25,16 @@ import * as stylex from '@stylexjs/stylex';
 import {useLocale} from '@astryxdesign/core';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
 import {characterCount, truncateCharacters} from '@astryxdesign/core/utils';
-import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {
   colorVars,
   spacingVars,
   typeScaleVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
-import {zeroBaselineProps} from './privateAttributes/zeroBaseline.stylex';
-import {useChart} from './ChartContext';
+import {
+  zeroBaselineProps,
+  zeroBaselineStyles,
+} from './privateAttributes/chartZeroBaseline.stylex';
+import {useChart, useChartMixedSignYData} from './ChartContext';
 import type {ChartValueFormat} from './types';
 import {DEFAULT_TICK_COUNT, isBandScale} from './utils';
 import {defaultValueText} from './valueText';
@@ -69,8 +71,6 @@ export interface ChartAxisProps {
   showAxisLine?: boolean;
   /** Width of the axis line in CSS pixels. Does not affect tick marks. Default: `1`. */
   axisLineWidth?: number;
-  /** Use a stronger theme color for the zero baseline without changing its width. Default: `false`. */
-  emphasizeZeroBaseline?: boolean;
   /** Show perpendicular tick marks at each tick label. Default: `false`. */
   showTicks?: boolean;
 }
@@ -81,9 +81,6 @@ const styles = stylex.create({
   },
   zeroBaseline: {
     stroke: colorVars['--color-border-emphasized'],
-  },
-  emphasizedZeroBaseline: {
-    stroke: `light-dark(${dataVars['--color-data-gray-4']}, ${dataVars['--color-data-neutral']})`,
   },
   tickMark: {
     stroke: colorVars['--color-text-primary'],
@@ -157,13 +154,13 @@ export function ChartAxis({
   animated = true,
   showAxisLine = position === 'bottom',
   axisLineWidth = 1,
-  emphasizeZeroBaseline = false,
   showTicks = false,
 }: ChartAxisProps) {
   // Tick marks need an axis line to anchor against; force it on when ticks
   // are enabled so the two visuals stay coherent.
   const renderAxisLine = showAxisLine || showTicks;
   const {width, height, xScale, yScale, yBandScale} = useChart();
+  const hasMixedSignYData = useChartMixedSignYData();
   const locale = useLocale();
   const calendar = useCalendarSystem(undefined, 'Chart');
 
@@ -260,8 +257,8 @@ export function ChartAxis({
     Number.isFinite(axisLineWidth) && axisLineWidth > 0 ? axisLineWidth : 1;
   const axisLineStyle = !isZeroBaseline
     ? styles.axisLine
-    : emphasizeZeroBaseline
-      ? styles.emphasizedZeroBaseline
+    : hasMixedSignYData && yMin < 0
+      ? zeroBaselineStyles.mixedSign
       : styles.zeroBaseline;
 
   const tickTransition = animated

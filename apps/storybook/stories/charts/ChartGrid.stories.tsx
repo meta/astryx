@@ -6,7 +6,6 @@ import {Chart, ChartAxis, ChartGrid, bar, line} from '@astryxdesign/charts';
 
 type PreviewArgs = ComponentProps<typeof ChartGrid> & {
   xAxis?: 'Labels and line' | 'Labels only' | 'Hidden';
-  emphasizeZero?: boolean;
   multipleLegendItems?: boolean;
 };
 
@@ -50,7 +49,6 @@ const meta = {
     vertical: false,
     tickCount: 5,
     xAxis: 'Labels and line',
-    emphasizeZero: false,
   },
   argTypes: {
     tickCount: {control: {type: 'range', min: 0, max: 10, step: 1}},
@@ -59,10 +57,9 @@ const meta = {
       options: ['Labels and line', 'Labels only', 'Hidden'],
       name: 'X axis',
     },
-    emphasizeZero: {control: 'boolean', name: 'Emphasize zero line'},
     multipleLegendItems: {table: {disable: true}, control: false},
   },
-  render: ({xAxis, emphasizeZero, multipleLegendItems, ...args}) => (
+  render: ({xAxis, multipleLegendItems, ...args}) => (
     <Chart
       data={CATEGORICAL_DATA}
       xKey="month"
@@ -82,7 +79,6 @@ const meta = {
             <ChartAxis
               position="bottom"
               showAxisLine={xAxis !== 'Labels only'}
-              emphasizeZeroBaseline={emphasizeZero}
             />
           )}
           <ChartAxis position="left" />

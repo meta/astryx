@@ -168,8 +168,8 @@ export const XAxisLabelsOnly: typeof AxisHidden = {
 
 type BaselineComparison = {
   label: string;
-  width: number;
-  emphasizeZeroBaseline?: boolean;
+  data: typeof MONTHLY_PROFIT;
+  showAxisLine?: boolean;
 };
 
 function CompareBaselines({variants}: {variants: BaselineComparison[]}) {
@@ -180,10 +180,10 @@ function CompareBaselines({variants}: {variants: BaselineComparison[]}) {
         gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
         gap: 24,
       }}>
-      {variants.map(({label, width, emphasizeZeroBaseline}) => (
+      {variants.map(({label, data, showAxisLine}) => (
         <Chart
           key={label}
-          data={MONTHLY_PROFIT}
+          data={data}
           xKey="month"
           yDomain={[-20, 20]}
           title={`Monthly profit: ${label}`}
@@ -191,11 +191,7 @@ function CompareBaselines({variants}: {variants: BaselineComparison[]}) {
           grid={<ChartGrid />}
           axes={
             <>
-              <ChartAxis
-                position="bottom"
-                axisLineWidth={width}
-                emphasizeZeroBaseline={emphasizeZeroBaseline}
-              />
+              <ChartAxis position="bottom" showAxisLine={showAxisLine} />
               <ChartAxis position="left" formatTick={value => `$${value}K`} />
             </>
           }
@@ -207,8 +203,8 @@ function CompareBaselines({variants}: {variants: BaselineComparison[]}) {
 }
 
 /**
- * Compare two 1 px zero lines for charts where zero marks an important split.
- * The emphasized variant changes the color, not the width.
+ * An axis and a grid draw the same 1 px Data neutral line for mixed-sign data.
+ * With positive-only data, zero keeps the regular gridline color.
  */
 export const ZeroBaseline: Story = {
   globals: {astryxTheme: 'neutral'},
@@ -216,11 +212,18 @@ export const ZeroBaseline: Story = {
   render: () => (
     <CompareBaselines
       variants={[
-        {label: 'Regular zero line · 1 px', width: 1},
+        {label: 'Mixed signs · axis draws zero', data: MONTHLY_PROFIT},
         {
-          label: 'Emphasized zero line · 1 px',
-          width: 1,
-          emphasizeZeroBaseline: true,
+          label: 'Mixed signs · grid draws zero',
+          data: MONTHLY_PROFIT,
+          showAxisLine: false,
+        },
+        {
+          label: 'Positive only · regular zero line',
+          data: MONTHLY_PROFIT.map(({month, profit}) => ({
+            month,
+            profit: Math.abs(profit),
+          })),
         },
       ]}
     />

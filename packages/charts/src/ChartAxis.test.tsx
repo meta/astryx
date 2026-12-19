@@ -124,47 +124,13 @@ describe('ChartAxis bottom (band scale)', () => {
     ).toBeNull();
   });
 
-  it('uses the regular grid stroke at the bottom zero baseline without changing its width', () => {
-    const example = (emphasizeZeroBaseline: boolean) => (
+  it('draws zero with Data neutral only when the plotted data crosses zero', () => {
+    const example = (sales: number[], axisLineWidth?: number) => (
       <Chart
-        data={DATA}
-        xKey="month"
-        yDomain={[0, 10]}
-        series={[bar('sales')]}
-        axes={
-          <ChartAxis
-            position="bottom"
-            emphasizeZeroBaseline={emphasizeZeroBaseline}
-          />
-        }
-      />
-    );
-    const {rerender} = render(example(false));
-    reportWidth(600);
-    const baseline = () =>
-      screen.getByRole('group', {name: 'bottom axis'}).querySelector('line');
-    const regularColorClass = baseline()?.getAttribute('class');
-    expect(regularColorClass).toBeTruthy();
-    expect(baseline()).toHaveAttribute('y1', '0');
-    expect(baseline()).toHaveAttribute('stroke-width', '1');
-
-    rerender(example(true));
-    expect(baseline()?.getAttribute('class')).not.toBe(regularColorClass);
-    expect(baseline()).toHaveAttribute('y1', '0');
-    expect(baseline()).toHaveAttribute('stroke-width', '1');
-  });
-
-  it('sets zero baseline width and color independently without moving the line or changing ticks', () => {
-    const mixedData = [
-      {month: 'Jan', sales: -10},
-      {month: 'Feb', sales: 10},
-    ];
-    const example = (
-      axisLineWidth?: number,
-      emphasizeZeroBaseline?: boolean,
-    ) => (
-      <Chart
-        data={mixedData}
+        data={sales.map((value, i) => ({
+          month: `Month ${i + 1}`,
+          sales: value,
+        }))}
         xKey="month"
         yDomain={[-10, 10]}
         series={[bar('sales')]}
@@ -173,46 +139,40 @@ describe('ChartAxis bottom (band scale)', () => {
             position="bottom"
             showTicks
             axisLineWidth={axisLineWidth}
-            emphasizeZeroBaseline={emphasizeZeroBaseline}
           />
         }
       />
     );
-    const {rerender} = render(example());
+    const {rerender} = render(example([0, 10]));
     reportWidth(600);
     const getStrokes = () =>
       screen.getByRole('group', {name: 'bottom axis'}).querySelectorAll('line');
     const [baseline, tick] = getStrokes();
+    const regularClass = baseline.getAttribute('class');
+    expect(regularClass).toBeTruthy();
     expect(baseline).toHaveAttribute('stroke-width', '1');
     expect(baseline).toHaveAttribute('y1', '-122');
-    expect(baseline).toHaveAttribute('y2', '-122');
     const tickMarkup = tick.outerHTML;
-    const regularBaselineClass = baseline.getAttribute('class');
-    expect(regularBaselineClass).toBeTruthy();
 
-    rerender(example(2));
-    expect(getStrokes()[0]).toHaveAttribute('stroke-width', '2');
+    rerender(example([-10, 0]));
+    expect(getStrokes()[0].getAttribute('class')).toBe(regularClass);
+
+    rerender(example([-10, 10]));
+    const mixedClass = getStrokes()[0].getAttribute('class');
+    expect(mixedClass).toBeTruthy();
+    expect(mixedClass).not.toBe(regularClass);
+    expect(getStrokes()[0]).toHaveAttribute('stroke-width', '1');
     expect(getStrokes()[0]).toHaveAttribute('y1', '-122');
-    expect(getStrokes()[0].getAttribute('class')).toBe(regularBaselineClass);
     expect(getStrokes()[1].outerHTML).toBe(tickMarkup);
 
-    rerender(example(2, true));
+    rerender(example([-10, 10], 2));
     expect(getStrokes()[0]).toHaveAttribute('stroke-width', '2');
-    expect(getStrokes()[0]).toHaveAttribute('y1', '-122');
-    expect(getStrokes()[0].getAttribute('class')).not.toBe(
-      regularBaselineClass,
-    );
+    expect(getStrokes()[0].getAttribute('class')).toBe(mixedClass);
     expect(getStrokes()[1].outerHTML).toBe(tickMarkup);
 
-    rerender(example(undefined, true));
+    rerender(example([-10, 10], -1));
     expect(getStrokes()[0]).toHaveAttribute('stroke-width', '1');
-    expect(getStrokes()[0].getAttribute('class')).not.toBe(
-      regularBaselineClass,
-    );
-
-    rerender(example(-1));
-    expect(getStrokes()[0]).toHaveAttribute('stroke-width', '1');
-    expect(getStrokes()[0].getAttribute('class')).toBe(regularBaselineClass);
+    expect(getStrokes()[0].getAttribute('class')).toBe(mixedClass);
   });
 
   it('keeps the category text when formatTick returns undefined', () => {

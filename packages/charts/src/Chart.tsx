@@ -33,12 +33,13 @@ import type {ChartValueFormat, SeriesDef, YBaseline} from './types';
 import type {ChartContext, ChartMargin, ChartPointerEvent} from './types';
 import {computeLayout} from './layout';
 import {
+  ChartMixedSignYContext,
   ChartPointModeContext,
   ChartProvider,
   ChartValueTextContext,
   type ChartPointerInput,
 } from './ChartContext';
-import {plotGridScope} from './privateAttributes/zeroBaseline.stylex';
+import {plotGridScope} from './privateAttributes/chartZeroBaseline.stylex';
 import {
   Heading,
   Text,
@@ -644,7 +645,7 @@ export function Chart({
   );
 
   function renderSvg() {
-    return (
+    const svg = (
       <svg
         ref={svgRef}
         role="img"
@@ -713,6 +714,11 @@ export function Chart({
           {children}
         </g>
       </svg>
+    );
+    return (
+      <ChartMixedSignYContext.Provider value={layout.hasMixedSignYData}>
+        {svg}
+      </ChartMixedSignYContext.Provider>
     );
   }
 

@@ -13,6 +13,16 @@ const Ctx = createSharedContext<ChartContext | null>('ChartContext', 1, null);
 Ctx.displayName = 'ChartContext';
 export const ChartProvider = Ctx.Provider;
 
+export const ChartMixedSignYContext = createSharedContext(
+  'ChartMixedSignYContext',
+  1,
+  false,
+);
+
+export function useChartMixedSignYData(): boolean {
+  return useContext(ChartMixedSignYContext);
+}
+
 export function useChart(): ChartContext {
   const ctx = useContext(Ctx);
   if (!ctx) {

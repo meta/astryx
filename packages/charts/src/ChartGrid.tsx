@@ -10,8 +10,8 @@
 import {useMemo} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
-import {zeroBaselineStyles} from './privateAttributes/zeroBaseline.stylex';
-import {useChart} from './ChartContext';
+import {zeroBaselineStyles} from './privateAttributes/chartZeroBaseline.stylex';
+import {useChart, useChartMixedSignYData} from './ChartContext';
 import {DEFAULT_TICK_COUNT, isBandScale} from './utils';
 import type {ScaleLinear, ScaleTime} from 'd3-scale';
 
@@ -53,6 +53,9 @@ export function ChartGrid({
   tickCount = DEFAULT_TICK_COUNT,
 }: ChartGridProps) {
   const {width, height, xScale, yScale} = useChart();
+  const hasMixedSignYData = useChartMixedSignYData();
+  const [yMin, yMax] = yScale.domain();
+  const distinguishZero = hasMixedSignYData && yMin < 0 && yMax > 0;
 
   // Sanitize the tick count before it reaches d3's `.ticks()`: it targets ~N
   // ticks and allocates an array that large, so a huge N throws `RangeError:
@@ -103,6 +106,7 @@ export function ChartGrid({
           {...stylex.props(
             styles.gridLine,
             value === 0 && zeroBaselineStyles.guide,
+            value === 0 && distinguishZero && zeroBaselineStyles.mixedSign,
           )}
         />
       ))}

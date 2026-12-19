@@ -13,6 +13,7 @@ import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {render, act} from '@testing-library/react';
 import {Chart} from './Chart';
 import {ChartGrid} from './ChartGrid';
+import {ChartAxis} from './ChartAxis';
 import {bar} from './marks/bar';
 
 const DATA = [
@@ -74,6 +75,46 @@ describe('ChartGrid', () => {
       expect(l.getAttribute('x2')).toBe('528');
       expect(l.getAttribute('y1')).toBe(l.getAttribute('y2'));
     }
+  });
+
+  it('uses the same Data neutral stroke for mixed-sign zero with or without an X-axis line', () => {
+    const example = (sales: number[], showAxisLine: boolean) => (
+      <Chart
+        data={sales.map((value, i) => ({
+          month: `Month ${i + 1}`,
+          sales: value,
+        }))}
+        xKey="month"
+        yDomain={[-10, 10]}
+        series={[bar('sales')]}
+        grid={<ChartGrid />}
+        axes={<ChartAxis position="bottom" showAxisLine={showAxisLine} />}
+      />
+    );
+    const {container, rerender} = render(example([0, 10], false));
+    reportWidth(600);
+    const gridZero = () => container.querySelector('line[y1="122"][y2="122"]');
+    const ordinaryClass = gridZero()?.getAttribute('class');
+    expect(ordinaryClass).toBeTruthy();
+
+    rerender(example([-10, 10], false));
+    const neutralClass = gridZero()?.getAttribute('class');
+    expect(neutralClass).toBeTruthy();
+    expect(neutralClass).not.toBe(ordinaryClass);
+    expect(container.querySelector('line[y1="-122"]')).toBeNull();
+
+    rerender(example([-10, 10], true));
+    const axis = container.querySelector('line[y1="-122"][y2="-122"]');
+    const axisStroke = axis?.getAttribute('class')?.split(' ');
+    expect(
+      axisStroke?.some(
+        c =>
+          neutralClass?.split(' ').includes(c) &&
+          !ordinaryClass?.split(' ').includes(c),
+      ),
+    ).toBe(true);
+    expect(axis).toHaveAttribute('stroke-width', '1');
+    expect(gridZero()).toHaveAttribute('class', neutralClass);
   });
 
   it('draws a vertical line at each band center when vertical is enabled', () => {

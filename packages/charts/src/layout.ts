@@ -58,6 +58,7 @@ export interface LayoutResult {
    */
   yBandScale?: ReturnType<typeof scaleBand<string>>;
   resolved: Map<string, ResolvedPoint[]>;
+  hasMixedSignYData: boolean;
 }
 
 /** True only when both ends of an explicit domain are usable finite numbers. */
@@ -186,11 +187,6 @@ export function computeLayout({
   let yMin = Infinity,
     yMax = -Infinity;
   for (const s of series) {
-    const hint = yFixed ? undefined : domainHintOf(s);
-    if (hint?.axis === 'y') {
-      yMin = Math.min(yMin, hint.lo);
-      yMax = Math.max(yMax, hint.hi);
-    }
     for (const k of s.dataKeys) {
       allKeys.add(k);
     }
@@ -258,6 +254,19 @@ export function computeLayout({
         if (n > yMax) {
           yMax = n;
         }
+      }
+    }
+  }
+
+  // Padding, explicit domains, and reference lines can put zero inside
+  // the plot even when the plotted values themselves don't cross it.
+  const hasMixedSignYData = !isCategoricalGrid && yMin < 0 && yMax > 0;
+  if (!yFixed) {
+    for (const s of series) {
+      const hint = domainHintOf(s);
+      if (hint?.axis === 'y') {
+        yMin = Math.min(yMin, hint.lo);
+        yMax = Math.max(yMax, hint.hi);
       }
     }
   }
@@ -418,5 +427,5 @@ export function computeLayout({
     resolved.set(s._uid, points);
   }
 
-  return {xScale, yScale, yBandScale, resolved};
+  return {xScale, yScale, yBandScale, resolved, hasMixedSignYData};
 }

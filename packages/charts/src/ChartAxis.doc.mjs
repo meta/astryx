@@ -12,7 +12,7 @@ export const docs = {
 
   usage: {
     description:
-      'ChartAxis renders tick labels and optional edge and tick lines from the scales owned by a parent Chart. Use it in the Chart axes slot for physical top, right, bottom, or left plot edges.',
+      'ChartAxis renders tick labels and optional edge and tick lines from the scales owned by a parent Chart. Use it in the Chart axes slot for physical top, right, bottom, or left plot edges. When the bottom axis draws zero between positive and negative values, it uses Data neutral instead of the regular gridline color.',
     bestPractices: [
       {
         guidance: true,
@@ -134,13 +134,6 @@ export const docs = {
       description:
         'Width of the axis line in CSS pixels. It does not change the line color, tick marks, gridlines, or whether the line is shown. Non-positive or non-finite values fall back to 1.',
       default: '1',
-    },
-    {
-      name: 'emphasizeZeroBaseline',
-      type: 'boolean',
-      description:
-        'Use the theme’s primary text color instead of the regular gridline color when the bottom axis represents zero, at the plot edge or within the plot. Use with axisLineWidth: 2 if the line also needs to be thicker. This option does not change the line width or affect other axes.',
-      default: 'false',
     },
     {
       name: 'showTicks',
