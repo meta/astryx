@@ -229,6 +229,9 @@ control-box part, so this record carries no anatomy-theming map.
   admission, disabled reasons, input busy, Transition Actions, status
   placement, the focus-zoom floor, prop targets, and the clear tooltip;
   TextInput adopts them, with the FR5 gap.
+- The [input-fields spec](../../../families/input-fields.md#cross-component-invariants)
+  defines which control shows keyboard focus on a standalone field with status
+  and when a theme can use the ordinary field's focus stroke (FR8a–FR8b).
 - `spec:AST-085` owns disabled focusability; TextInput meets it.
 - `spec:AST-086` FR8 owns the busy announcement.
 - `architecture:component-size-cascade` owns size inheritance.

@@ -479,6 +479,8 @@ export const neutralTheme = defineTheme({
       },
     },
 
+    field: {base: {'--status-field-focus-color': 'var(--color-accent)'}},
+
     switch: {
       base: {
         '--color-background-gray': 'var(--color-border-emphasized)',

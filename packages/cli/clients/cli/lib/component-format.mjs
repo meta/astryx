@@ -621,7 +621,12 @@ export function formatFull(docs, options = {}) {
           : docs.theming.componentKey || '';
         const derivedExamples = docs.theming.derived
           .filter((/** @type {any} */ d) => d.vars?.length)
-          .map((/** @type {any} */ d) => `${d.property}: '...'`);
+          .map((/** @type {any} */ d) => {
+            const key = d.property.startsWith('--')
+              ? `'${d.property}'`
+              : d.property;
+            return `${key}: '...'`;
+          });
         const expandExamples = docs.theming.derived
           .filter((/** @type {any} */ d) => d.expand === 'container')
           .map(

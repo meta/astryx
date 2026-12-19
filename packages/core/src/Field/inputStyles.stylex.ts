@@ -27,6 +27,9 @@ import {
   sizeVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
+import {fieldFocusPaint} from '../utils/focusOutline.stylex';
+
+const FOCUSED_SHADOW = `${fieldFocusPaint.shadowGeometry} ${colorVars['--color-accent-muted']}`;
 
 /**
  * Base wrapper styles shared by all input components.
@@ -53,7 +56,7 @@ export const inputWrapperStyles = stylex.create({
       default: colorVars['--color-border-control'],
       ':focus-within': {
         default: colorVars['--color-accent'],
-        '@media (forced-colors: active)': 'Highlight',
+        '@media (forced-colors: active)': fieldFocusPaint.forcedBorder,
       },
     },
     '--_field-radius': radiusVars['--radius-element'],
@@ -71,7 +74,7 @@ export const inputWrapperStyles = stylex.create({
         {
           '@media (hover: hover)': `inset 0px 0px 0px 2px color-mix(in srgb, ${colorVars['--color-border-control']} 30%, transparent)`,
         },
-      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+      ':focus-within': FOCUSED_SHADOW,
     },
     outline: 'none',
   },
@@ -228,7 +231,7 @@ export const inputStatusHoverShadowStyles = stylex.create({
       // This boxShadow replaces the base one whole, so it keeps the base
       // focus ring: the status border does not change on focus, and the ring
       // is the only sign of keyboard focus.
-      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+      ':focus-within': FOCUSED_SHADOW,
     },
   },
   error: {
@@ -241,7 +244,7 @@ export const inputStatusHoverShadowStyles = stylex.create({
       // This boxShadow replaces the base one whole, so it keeps the base
       // focus ring: the status border does not change on focus, and the ring
       // is the only sign of keyboard focus.
-      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+      ':focus-within': FOCUSED_SHADOW,
     },
   },
   success: {
@@ -254,7 +257,7 @@ export const inputStatusHoverShadowStyles = stylex.create({
       // This boxShadow replaces the base one whole, so it keeps the base
       // focus ring: the status border does not change on focus, and the ring
       // is the only sign of keyboard focus.
-      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+      ':focus-within': FOCUSED_SHADOW,
     },
   },
 });
