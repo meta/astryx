@@ -173,6 +173,9 @@ const styles = stylex.create({
   title: {
     marginBlockEnd: spacingVars['--spacing-4'],
   },
+  titleAboveLegend: {
+    marginBlockEnd: spacingVars['--spacing-2'],
+  },
   chartArea: {
     flex: 1,
     minWidth: 0,
@@ -314,11 +317,25 @@ export function Chart({
     new Set(),
   );
 
+  // Utility marks do not consume palette or legend slots. Resolve colors before
+  // deriving the legend so its visibility can select the measurement target.
+  const chartColors = useChartColors();
+  const needsColor = series.filter(
+    s => !isUtilityMarkType(s.type) && s.color == null,
+  );
+  const palette = chartColors.categorical(Math.max(needsColor.length, 1));
+  for (let i = 0; i < needsColor.length; i++) {
+    needsColor[i]._resolvedColor = palette[i % palette.length];
+  }
+
   const legendConfig = legend === true ? {} : legend || null;
   const legendPosition = legendConfig?.position ?? 'bottom';
-  const isLegendHorizontal =
-    legendPosition === 'start' || legendPosition === 'end';
-  const hasSideLegend = legendConfig != null && isLegendHorizontal;
+  const legendItems = legendConfig
+    ? (legendConfig.items ?? deriveLegendItems(series))
+    : [];
+  const hasLegend = legendItems.length > 0;
+  const hasSideLegend =
+    hasLegend && (legendPosition === 'start' || legendPosition === 'end');
 
   // The plot takes the width of the element that holds the svg. That is the
   // root, or the chart area beside a start or end legend, which takes part of
@@ -421,22 +438,6 @@ export function Chart({
   const innerHeight = Number.isFinite(rawInnerHeight)
     ? Math.max(0, rawInnerHeight)
     : 0;
-
-  // ─── Color assignment ─────────────────────────────────────────────────
-  // Give every primary series that doesn't supply a static color (auto-colored
-  // or accessor-colored) a distinct color from the theme's categorical palette.
-  // Utility marks (band/errorBar/referenceLine) don't consume palette slots.
-  // Assigned during render (like the layout pass annotates `_uid`) so the first
-  // paint is already colored; intentionally not a `useMemo` — it mutates the
-  // caller's series defs, and useMemo is allowed to drop its cached result.
-  const chartColors = useChartColors();
-  const needsColor = series.filter(
-    s => !isUtilityMarkType(s.type) && s.color == null,
-  );
-  const palette = chartColors.categorical(Math.max(needsColor.length, 1));
-  for (let i = 0; i < needsColor.length; i++) {
-    needsColor[i]._resolvedColor = palette[i % palette.length];
-  }
 
   // ─── Layout pass ──────────────────────────────────────────────────────
   const layout = useMemo(
@@ -621,11 +622,11 @@ export function Chart({
     ].join(' ') || undefined;
 
   // ─── Legend ────────────────────────────────────────────────────────────
-  const legendElement = legendConfig ? (
+  const legendElement = hasLegend ? (
     <ChartLegend
-      items={legendConfig.items ?? deriveLegendItems(series)}
-      position={legendConfig.position}
-      alignment={legendConfig.alignment}
+      items={legendItems}
+      position={legendPosition}
+      alignment={legendConfig?.alignment}
     />
   ) : null;
 
@@ -651,7 +652,11 @@ export function Chart({
       {...mergeProps(stylex.props(styles.container, xstyle), className, style)}
       {...rest}>
       {(title || subtitle) && (
-        <div {...stylex.props(styles.title)}>
+        <div
+          {...stylex.props(
+            styles.title,
+            hasLegend && legendPosition === 'top' && styles.titleAboveLegend,
+          )}>
           {/* Text in one script reads in its own direction, so punctuation
               stays at its end. Mixed text follows the region. The block
               keeps the region's direction and alignment. */}
@@ -671,10 +676,10 @@ export function Chart({
         <ChartLabelRoomContext.Provider value={labelRoomValue}>
           <ChartValueTextContext.Provider value={textContext}>
             <ChartPointModeContext.Provider value={pointModeValue}>
-              {legendConfig == null ? (
+              {!hasLegend ? (
                 renderPlot()
-              ) : isLegendHorizontal ? (
-                <HStack gap={4}>
+              ) : hasSideLegend ? (
+                <HStack gap={8}>
                   {legendPosition === 'start' && legendElement}
                   <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
                     {plotAreaWidth > 0 ? (
@@ -688,7 +693,7 @@ export function Chart({
                   {legendPosition === 'end' && legendElement}
                 </HStack>
               ) : (
-                <VStack gap={4}>
+                <VStack gap={8}>
                   {legendPosition === 'top' && legendElement}
                   {renderPlot()}
                   {legendPosition === 'bottom' && legendElement}
