@@ -68,14 +68,27 @@ static UIView *AstryxScrollComponentIn(NSArray<UIView *> *roots, NSInteger tag, 
   return nil;
 }
 
-/** `host`'s window, then the other windows of its scene (a sheet's or a project's own window). */
+/**
+ * Every window a transaction's scroll views may be in: `host`'s window first, then the other windows of its scene (a
+ * sheet's or a project's own window), then the windows of the other connected scenes. It does not depend on where
+ * `host` is: the first host to see a transaction handles it, and that host may be in no window (behind a full-screen
+ * presentation, in a tab that is not selected, under the top screen).
+ */
 static NSArray<UIView *> *AstryxWindowRoots(UIView *host)
 {
+  NSMutableArray<UIView *> *windows = [NSMutableArray array];
   UIWindow *own = host.window;
-  if (own == nil) return @[];
-  NSMutableArray<UIView *> *windows = [NSMutableArray arrayWithObject:own];
-  for (UIWindow *other in own.windowScene.windows) {
-    if (other != own) [windows addObject:other];
+  if (own != nil) {
+    [windows addObject:own];
+    for (UIWindow *other in own.windowScene.windows) {
+      if (![windows containsObject:other]) [windows addObject:other];
+    }
+  }
+  for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+    if (![scene isKindOfClass:UIWindowScene.class]) continue;
+    for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+      if (![windows containsObject:window]) [windows addObject:window];
+    }
   }
   return windows;
 }

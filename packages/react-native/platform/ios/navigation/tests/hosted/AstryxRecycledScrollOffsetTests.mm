@@ -315,6 +315,29 @@ CGFloat AstryxShadowY(const std::shared_ptr<AstryxScrollFamily> &fabric)
 }
 
 /**
+ * The host React Native calls first may be in no window (a stack in a tab that is not selected, under the top screen,
+ * or behind a full-screen route): it handles the transaction and still finds the reused scroll view in the window.
+ */
+- (void)testAHostInNoWindowCalledFirstReportsAScrollViewInTheWindow
+{
+  UIViewController *screen = [self pushScreen:@"Social"];
+  std::shared_ptr<AstryxScrollFamily> reused;
+  RCTScrollViewComponentView *view = [self reusedScrollViewIn:screen family:reused];
+  AstryxStackHostView *offscreen = [[AstryxStackHostView alloc] initWithFrame:CGRectMake(0, 0, 1, 1)];
+  UIView *detached = [[UIView alloc] initWithFrame:_window.bounds];
+  [detached addSubview:offscreen];
+  AstryxStackHostView *onscreen = [[AstryxStackHostView alloc] initWithFrame:CGRectMake(0, 0, 1, 1)];
+  [screen.view addSubview:onscreen];
+  XCTAssertNil(offscreen.window);
+  MountingTransaction transaction = AstryxInsertTransaction(reused, 110);
+  [(id<RCTMountingTransactionObserving>)offscreen mountingTransactionDidMount:transaction withSurfaceTelemetry:SurfaceTelemetry{}];
+  XCTAssertEqualWithAccuracy(AstryxShadowY(reused), view.scrollView.contentOffset.y, 0.5, @"the first host, in no window, reports it");
+  [(id<RCTMountingTransactionObserving>)onscreen mountingTransactionDidMount:transaction withSurfaceTelemetry:SurfaceTelemetry{}];
+  XCTAssertEqual(reused->stateUpdates, 1);
+  XCTAssertEqual(reused->scrollEvents, 1, @"one report for the transaction");
+}
+
+/**
  * Another runtime's scroll view with the same tag (tags repeat across runtimes), found first in the window, is passed
  * over: only the view the transaction inserted (its props object) reports.
  */
