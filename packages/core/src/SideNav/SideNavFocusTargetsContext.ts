@@ -6,7 +6,8 @@
  * @file SideNavFocusTargetsContext.ts
  * @input The SideNav rail's rows and its collapse toggle, registered by their
  *   callback refs
- * @output Where focus goes when collapsing the rail removes the focused row
+ * @output Where focus goes when collapsing the rail removes the focused row,
+ *   and the rail id that a toggle inside it controls
  * @position Internal to SideNav: not exported from the SideNav entry. SideNav
  *   provides it; SideNavItem registers its row and SideNavCollapseButton,
  *   rendered inside the SideNav, registers itself (`component:SideNav` AR3).
@@ -22,6 +23,8 @@ export interface SideNavFocusTargets {
   registerRow: (element: HTMLElement, isKeptInRail: boolean) => () => void;
   /** Registers a collapse toggle rendered inside the SideNav. */
   registerToggle: (element: HTMLElement) => () => void;
+  /** The rail's id, which a toggle inside the SideNav names with `aria-controls`. */
+  railId: string;
 }
 
 export const SideNavFocusTargetsContext =

@@ -3,7 +3,8 @@
 /**
  * @file Timestamp.stories.tsx
  * @input Uses Timestamp, Text, and the Storybook theme decorator
- * @output Stories for timestamp formats, sequential keyboard access and lazy details
+ * @output Stories for timestamp formats, links, sequential keyboard access and
+ *   lazy details
  * @position Storybook examples for Timestamp
  */
 
@@ -130,6 +131,50 @@ export const RelativeFormat: Story = {
       <Timestamp value={Date.now() / 1000 - 259200} format="relative" />
       <Timestamp value={Date.now() / 1000 - 90 * 86400} format="relative" />
       <Timestamp value={Date.now() / 1000 - 730 * 86400} format="relative" />
+    </div>
+  ),
+};
+
+export const Linked: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'With `href`, the timestamp is a link, such as a comment permalink. The link takes the tab stop. On a relative timestamp it also opens the details card on hover and on focus. Enter follows the link.',
+      },
+    },
+  },
+  render: () => (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '8px',
+        alignItems: 'flex-start',
+      }}>
+      <Text type="body">
+        Ada commented{' '}
+        <Timestamp
+          value={Date.now() / 1000 - 300}
+          format="relative_short"
+          href="#comment-1"
+          isLive
+        />
+      </Text>
+      <Text type="body">
+        Grace commented{' '}
+        <Timestamp
+          value={Date.now() / 1000 - 3 * 3600}
+          format="relative"
+          href="#comment-2"
+        />
+      </Text>
+      <Timestamp
+        value="2026-03-21T14:51:53Z"
+        format="date"
+        timezoneID="UTC"
+        href="#revision-1"
+      />
     </div>
   ),
 };

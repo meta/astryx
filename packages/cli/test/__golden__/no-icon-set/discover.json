@@ -7,7 +7,10 @@
       "package": "@acme/glyphs",
       "category": "@acme/glyphs",
       "components": [],
-      "version": "1.0.0"
+      "version": "1.0.0",
+      "iconSets": [
+        "glyphs"
+      ]
     }
   ],
   "meta": {
@@ -58,7 +61,7 @@
         "package": "@astryxdesign/theme-gothic",
         "components": [],
         "version": "<version>",
-        "description": "Deep blue-grays and a signature display serif. Dramatic and editorial, for surfaces that want to be remembered.",
+        "description": "Dark-only deep blue-grays with a blackletter display face. Dramatic and editorial, for surfaces that want to be remembered.",
         "themes": [
           "gothic"
         ],
@@ -82,7 +85,7 @@
         "package": "@astryxdesign/theme-neutral",
         "components": [],
         "version": "<version>",
-        "description": "Restrained warm grays. Minimal and quiet, so the content stays the focus.",
+        "description": "Restrained, true-neutral grays. Minimal and quiet, so the content stays the focus.",
         "themes": [
           "neutral"
         ],
@@ -106,7 +109,7 @@
         "package": "@astryxdesign/theme-y2k",
         "components": [],
         "version": "<version>",
-        "description": "Hot pinks, lime greens, and Poppins. Bubbly, playful, and unmistakably retro.",
+        "description": "Soft periwinkle, neon green and holographic pastels, with Poppins and a Crimson Text display serif. Bubbly, playful, and unmistakably retro.",
         "themes": [
           "y2k"
         ],

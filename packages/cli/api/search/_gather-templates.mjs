@@ -11,6 +11,7 @@ import {listAvailableThemes} from '../theme/_adapter.mjs';
 import {
   componentNameBound,
   componentsInSource,
+  templateCommand,
   templateLookupIds,
 } from '../../foundation/discovery/template-adapter.mjs';
 import {sameWord, wordsOf} from './_words.mjs';
@@ -60,8 +61,8 @@ export async function gatherTemplates(cwd) {
   }
   return templates.map(t => {
     // A replacement's target is its canonical unqualified lookup id. Keep the
-    // integration-owned id as a keyword and response label, but score and print
-    // commands against the id that `template()` resolves back to this entry.
+    // integration-owned id as a keyword and response label, but score against
+    // the id that `template()` resolves back to this entry.
     // This matters for replacement chains: one replacement's own id can be the
     // target of another, so using that shadowed id as the command would select
     // the other template.
@@ -131,11 +132,18 @@ export async function gatherTemplates(cwd) {
       // A display name that names the block's subject is another name of it
       // and its title (subjectName).
       ...subjectName(t),
+      // The components a block uses, as its doc lists them: search reads
+      // them as what the block renders, not as its own keywords
+      // (_named-keywords.mjs).
+      ...(Array.isArray(t.componentsUsed) && t.componentsUsed.length
+        ? {_uses: [...t.componentsUsed]}
+        : {}),
       _displayName: t.name,
       _package: t.package ?? CORE_PACKAGE,
       _kind: t.type, // 'page' | 'block'
       _resultName: t.dirName,
       _commandName: commandName,
+      _command: templateCommand(t, templates),
       ...(t.isReady === false ? {_notReady: /** @type {const} */ (true)} : {}),
     };
     if (readSource)

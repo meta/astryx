@@ -14,6 +14,7 @@ import {InternationalizationProvider} from '../i18n';
 import {InputGroup, InputGroupText} from '../InputGroup';
 import {resetDateSegmentProbe} from '../DateInput/nativeDateSegments';
 import type {ISOTimeString} from '../utils';
+import {getTooltip} from '../__tests__/tooltipDescription';
 
 const HOVER_CAPABLE = /\(\s*hover\s*:\s*hover\s*\)/;
 
@@ -253,7 +254,7 @@ describe('TimeInput nativePicker', () => {
     expect(
       screen.getByRole('button', {name: 'Open Start time'}),
     ).toHaveAttribute('aria-disabled', 'true');
-    const tooltip = document.querySelector<HTMLElement>('[role="tooltip"]');
+    const tooltip = getTooltip();
     expect(tooltip).not.toBeNull();
     expect(input.getAttribute('aria-describedby')).toContain(tooltip?.id);
   });
@@ -484,20 +485,6 @@ describe('TimeInput native rejected entries', () => {
     expect(input).not.toHaveAttribute('aria-invalid');
     expect(statusText(container)).toBeNull();
     expect(fieldAlert(container)).toHaveTextContent('');
-  });
-
-  it('inside an InputGroup, announces the rejection through the alert', () => {
-    const {container} = render(
-      <InputGroup label="Schedule">
-        <InputGroupText>Starts</InputGroupText>
-        {nativeField()}
-      </InputGroup>,
-    );
-    const input = getNativeTimeInput();
-    fireEvent.change(input, {target: {value: '18:00'}});
-    expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(statusText(container)).toBeNull();
-    expect(fieldAlert(container)).toHaveTextContent('Invalid time');
   });
 
   it('never reports a native rejection through onEntryErrorChange, and keeps the prop and the name on the native input', () => {

@@ -20,6 +20,7 @@ import {
 import {jsonOut} from '../../../foundation/response/json.mjs';
 import {resultSet, resultSetOf} from '../../../foundation/debug/index.mjs';
 import {
+  docText,
   emit,
   formatDeprecation,
   section,
@@ -35,6 +36,7 @@ import {defineCommand} from '../lib/define-command.mjs';
 import {build as buildApi} from '../../../api/build/build.mjs';
 import {doc as buildCommand} from './build.doc.mjs';
 import {doc as buildFn} from '../../../api/build/build.doc.mjs';
+import {limitArg} from '../lib/limit-arg.mjs';
 
 /**
  * Playbook commands as records whose field names are the JSON keys, so a
@@ -98,15 +100,37 @@ export function registerBuild(program) {
       const run = getCliInvocation();
       const json = program.opts().json || false;
 
-      // No query → the playbook. Still routed through the API for the envelope.
+      // The API validates --limit (a positive integer) and throws
+      // ERR_INVALID_ARGUMENT, rather than a generic code here (parity with
+      // `search`).
+      const limit = options.limit != null ? limitArg(options.limit) : 60;
+
+      // No query → the playbook. Still routed through the API for the envelope,
+      // and with the flags, so a bad --type or --limit fails here as it does
+      // with a query.
       if (!query || !String(query).trim()) {
-        const result =
-          /** @type {import('../../../api/build/build.type.mjs').BuildHelpResponse} */ (
-            await buildApi(undefined, {cwd: process.cwd()})
-          );
-        // The playbook is a document, not a lookup: one doc, always the same
-        // one. Counting it as a result keeps "what did this run answer with"
-        // true for the no-argument form too.
+        /** @type {import('../../../api/build/build.type.mjs').BuildHelpResponse} */
+        let result;
+        try {
+          result =
+            /** @type {import('../../../api/build/build.type.mjs').BuildHelpResponse} */ (
+              await buildApi(undefined, {
+                cwd: process.cwd(),
+                type: options.type,
+                limit,
+              })
+            );
+        } catch (e) {
+          const err =
+            /** @type {import('../../../api/error.mjs').AstryxError} */ (e);
+          return cliError(err.message, {
+            suggestions: err.suggestions,
+            code: err.code,
+          });
+        }
+        // The playbook is a document, not a lookup: one doc, whose theme
+        // wiring follows the project. Counting it as a result keeps "what did
+        // this run answer with" true for the no-argument form too.
         const playbook = resultSet({count: 1, resultKind: 'doc'});
         pointToSearch(options.type, json);
         if (json) {
@@ -116,12 +140,6 @@ export function registerBuild(program) {
         printPlaybook(result.data);
         return playbook;
       }
-
-      // Arg validation stays in the CLI.
-      // Parse --limit to a number; the API validates it (positive integer) and
-      // throws ERR_INVALID_ARGUMENT, so we pass NaN through rather than
-      // pre-rejecting with a generic code here (parity with `search`).
-      const limit = options.limit != null ? Number(options.limit) : 60;
 
       /** @type {import('../../../api/build/build.type.mjs').BuildKitResponse} */
       let result;
@@ -181,8 +199,8 @@ export function registerBuild(program) {
       }
 
       // Four sections, one job each: the TEMPLATE to scaffold, OTHER
-      // TEMPLATES if its layout is wrong, BLOCKS for parts it lacks, and
-      // COMPONENTS for the rest. Descriptions stop at their first sentence and
+      // TEMPLATES if its layout is wrong, BLOCK EXAMPLES to read, and
+      // COMPONENTS for the parts. Descriptions stop at their first sentence and
       // blocks and components share one command line in their heading; the
       // JSON and --verbose carry everything.
       const verbose = Boolean(options.verbose);
@@ -210,14 +228,19 @@ export function registerBuild(program) {
           'description',
           'command',
         ],
-        format: {command: formatCliCommand, deprecated: formatDeprecation},
+        format: {
+          command: formatCliCommand,
+          description: docText,
+          deprecated: formatDeprecation,
+        },
       };
       /** @param {string[]} fields */
       const brief = fields => ({
         fields,
         format: {
           command: formatCliCommand,
-          description: firstSentence,
+          description: (/** @type {string} */ value) =>
+            docText(firstSentence(value)),
           deprecated: formatDeprecation,
         },
       });
@@ -237,8 +260,8 @@ export function registerBuild(program) {
         section(`Build kit for "${q}"`),
         text(
           start
-            ? 'Start from the TEMPLATE, fill it with BLOCKS, and use COMPONENTS only for what is left.\n' +
-                'Changing a page you already have? Keep it, and use only the blocks and components.'
+            ? 'Start from the TEMPLATE and build its parts with COMPONENTS. A BLOCK EXAMPLE shows how a part is built.\n' +
+                'Changing a page you already have? Keep it, and add components; read a block example when it helps.'
             : 'This kit is narrowed by --type, so it names no template.',
         ),
       ];
@@ -249,7 +272,7 @@ export function registerBuild(program) {
             'TEMPLATE',
             `${start.reason} ${
               start.basis === 'fallback'
-                ? 'Scaffold it, then put blocks inside it.'
+                ? 'For a new page, scaffold it and build inside it.'
                 : 'Scaffold it, then replace its content. Keep its layout and spacing.'
             }`,
           ),
@@ -265,7 +288,7 @@ export function registerBuild(program) {
                     'fit',
                     'command',
                   ],
-                  format: {command: formatCliCommand},
+                  format: {command: formatCliCommand, description: docText},
                 }
               : brief(['name', 'package', 'description', 'command']),
           ),
@@ -304,8 +327,8 @@ export function registerBuild(program) {
       if (blocks.length) {
         out.push(
           section(
-            'BLOCKS',
-            `Ready-made sections for parts the template lacks${more(blocks)}. Print one: ${formatCliCommand('template <name>')}`,
+            'BLOCK EXAMPLES',
+            `Examples of parts like yours, for reference only${more(blocks)}. Read one: ${formatCliCommand('template <name>')}`,
           ),
           records(
             shown(blocks.map(tagged)),
@@ -313,11 +336,7 @@ export function registerBuild(program) {
           ),
         );
       }
-      out.push(
-        section(
-          'COMPONENTS',
-          `For what the template and blocks do not cover${more(domain)}. Read one: ${formatCliCommand('component <name>')}`,
-        ),
+      const componentLines = [
         ...(domain.length
           ? [
               records(
@@ -328,8 +347,20 @@ export function registerBuild(program) {
               ),
             ]
           : []),
-        record({frame, foundation}),
-      );
+        ...(frame.length + foundation.length
+          ? [record({frame, foundation})]
+          : []),
+      ];
+      // A section with no lines under it is left out.
+      if (componentLines.length > 0) {
+        out.push(
+          section(
+            'COMPONENTS',
+            `For the parts you build in the template${more(domain)}. Read one: ${formatCliCommand('component <name>')}`,
+          ),
+          ...componentLines,
+        );
+      }
 
       // Last, so it is the line the reader leaves with — and only when the kit
       // was thin enough that "the package has nothing" is the wrong conclusion.

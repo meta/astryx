@@ -10,13 +10,46 @@
     "demoMediaReplaced": 0,
     "demoContentReplaced": 0,
     "notes": [
-      "<text>",
       "<text>"
     ],
     "missingPackages": [
+      "@astryxdesign/theme-neutral",
       "@heroicons/react"
     ],
-    "installCommand": "pnpm add @heroicons/react@\"^2.2.0\"",
+    "installCommand": "pnpm add @astryxdesign/theme-neutral @heroicons/react@\"^2.2.0\"",
+    "components": [
+      "VStack",
+      "Text",
+      "Card",
+      "Divider",
+      "Stack",
+      "StackItem",
+      "HStack",
+      "Icon",
+      "TextInput",
+      "Selector",
+      "Switch",
+      "Button",
+      "Token",
+      "Theme",
+      "AspectRatio",
+      "Grid",
+      "SelectableCard",
+      "SegmentedControl",
+      "SegmentedControlItem",
+      "IconButton",
+      "Kbd",
+      "Tooltip",
+      "ListItem",
+      "SideNav",
+      "Heading",
+      "SideNavSection",
+      "SideNavItem",
+      "LayoutContent",
+      "Center",
+      "Dialog",
+      "Layout"
+    ],
     "isReady": true
   },
   "meta": {
