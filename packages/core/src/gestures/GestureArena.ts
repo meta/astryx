@@ -16,7 +16,7 @@
  * - Participation. A new touch is offered to every recognizer on its hit
  *   path, innermost first; each one that accepts it tracks it until it ends.
  * - Exclusivity. Two recognizers that share a touch are not active at once
- *   unless both allow it (`shouldRecognizeSimultaneously`, FR15). The first
+ *   unless both allow it (`shouldRecognizeSimultaneously`). The first
  *   to recognize fails the other possible ones; a recognizer that tries to
  *   begin while a conflicting one is active fails instead.
  * - Failure requirements. A recognizer that requires another to fail waits
@@ -129,7 +129,7 @@ export interface GestureArenaOptions {
   /**
    * The arena dropped its last touch, as after a lifted touch's decision
    * waited on a timer (a tap waiting on a double tap): its host may stop
-   * listening now (`spec:AST-094` FR24).
+   * listening now.
    */
   onIdle?: () => void;
   /**
@@ -298,7 +298,7 @@ export class GestureArena {
           if (!this.active.includes(recognizer)) {
             // Resolution follows `active`, so a recognizer joins ahead of any
             // that sits further out on this touch's path: when two recognize
-            // on the same event the innermost wins (FR15), whichever finger
+            // on the same event the innermost wins, whichever finger
             // brought the outer one in first.
             const outer = this.active.findIndex(
               other => input.recognizers.indexOf(other) > depth,
@@ -465,7 +465,7 @@ export class GestureArena {
       }
       // A lift can decide a waiting recognition (its requirement lifted
       // undecided and failed): settle those first, so each click's answer is
-      // the final one, never a `defer` for a click already replayed (FR21).
+      // the final one, never a `defer` for a click already replayed.
       this.reviewPending();
       for (const touch of changed) {
         const record = this.records.get(touch.id);
@@ -512,7 +512,7 @@ export class GestureArena {
    * recognizers sharing them fail and active ones are cancelled, as UIKit
    * fails everything a scroll view's pan beats, except a recognizer that
    * keeps observing the touch. Such a watcher never claims it: a drag the
-   * browser took stays the browser's (FR14).
+   * browser took stays the browser's.
    */
   browserTookOver(ids: ReadonlyArray<number>, time: number): void {
     this.noteArrival(
@@ -606,8 +606,7 @@ export class GestureArena {
    * unblock: the recognitions waiting on them, the touches they held from
    * a view, the resets. A pass a microtask later resolves all of it, at the
    * last event's time, so the listeners and consumers it reaches hear it
-   * outside the caller's frame and read the recognized state
-   * (react-component-runtime INV2).
+   * outside the caller's frame and read the recognized state.
    */
   deferResolution(body: () => void): void {
     this.deferDepth += 1;
@@ -716,9 +715,9 @@ export class GestureArena {
     }
     this.claim(recognizer);
     // A watcher takes nothing from the view either: the press and the click
-    // under it stay (spec:AST-094 FR11, FR19; FR15 exempts watchers). Only
-    // `cancelTouchesInView` takes them, as a pager's catch on a release's settle
-    // does.
+    // under it stay (spec:AST-094 FR11). Watchers are exempt from exclusivity.
+    // Only `cancelTouchesInView` takes them, as a pager's catch on a release's
+    // settle does.
     if (recognizer.claimsTouches && recognizer.cancelsTouchesInView) {
       this.cancelViewTouchesOf(recognizer);
     }
@@ -791,7 +790,7 @@ export class GestureArena {
    * them, so a finger still resting there can pinch-zoom the page. A gesture
    * that cancels itself on a finger's move (a long press past its tolerance)
    * keeps that finger until it lifts: the drag goes on, and the page never
-   * takes it over midway (`spec:AST-094` FR14), as UIKit's scroll view never
+   * takes it over midway, as UIKit's scroll view never
    * takes a touch another recognizer had.
    */
   private releaseClaim(
@@ -891,7 +890,7 @@ export class GestureArena {
         !record.isClaimed &&
         !record.touch.takenByBrowser
       ) {
-        // A touch the browser took stays the browser's (FR14).
+        // A touch the browser took stays the browser's.
         record.isClaimed = true;
         claimed.push(touch.id);
       }
@@ -1190,7 +1189,7 @@ export class GestureArena {
           (due == null ||
             entry[1].deadline < due[1].deadline ||
             // Same instant: the innermost (earlier in `active`) goes first,
-            // as FR15's innermost rule decides a tie on one event.
+            // as the innermost rule decides a tie on one event.
             (entry[1].deadline === due[1].deadline &&
               this.rank(entry[0]) < this.rank(due[0])))
         ) {

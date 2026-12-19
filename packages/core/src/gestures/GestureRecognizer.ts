@@ -66,8 +66,8 @@ export interface GestureRecognizerOptions<R = GestureRecognizer> {
   /**
    * For a hold that does something (a slider's thumb, a switch's or a
    * segmented control's drag): the lock that turns text selection and the
-   * touch callout off on this recognizer's element for each held press
-   * (`spec:AST-094` FR41). Pass `lockSelection` from utils/selectionLock.ts;
+   * touch callout off on this recognizer's element for each held press.
+   * Pass `lockSelection` from utils/selectionLock.ts;
    * the host calls it and never imports it, so a component without such a
    * hold does not bundle it. Content under a sheet's or a pager's pan stays
    * selectable, so there is none by default; a mouse keeps desktop selection
@@ -100,7 +100,7 @@ export interface GestureRecognizerOptions<R = GestureRecognizer> {
    * recognizes. `false` makes a watcher (a tab bar that minimizes while the
    * page scrolls): it never claims, so it gets only passive listeners and
    * never delays a scroll; it prevents no other recognizer and none prevents
-   * it (`spec:AST-094` FR15); it cancels no press or click under it; and it
+   * it; it cancels no press or click under it; and it
    * keeps tracking a touch the browser takes for a scroll,
    * reporting through the native scroll and ending at the lift.
    * @default true
@@ -192,7 +192,7 @@ export const MANIPULATION: NativeTouchBehavior = {
 
 /**
  * What a recognizer is. The gesture code tells the family apart by it, never
- * by `instanceof` (`architecture:react-component-runtime` INV13); a
+ * by `instanceof`; a
  * screen-edge pan is its own kind, though it is built on the pan.
  */
 export type RecognizerKind =
@@ -364,7 +364,7 @@ export abstract class GestureRecognizer {
   /**
    * @internal Whether this and `other` may be active together: both allow it
    * (`recognizeSimultaneouslyWith` sets both sides; each delegate answers for
-   * its own recognizer), so one delegate alone keeps them exclusive (FR15).
+   * its own recognizer), so one delegate alone keeps them exclusive.
    */
   protected allowsSimultaneous(other: GestureRecognizer): boolean {
     return (
@@ -382,7 +382,7 @@ export abstract class GestureRecognizer {
   /**
    * @internal Whether this recognizer holds `touchId` before it begins: the
    * host then cancels that finger's moves as for a touch a recognizer owns.
-   * None does by default (`spec:AST-094` FR19); a scroll-edge pan holds a
+   * None does by default; a scroll-edge pan holds a
    * finger pulling away from an edge every scroller under it is at.
    */
   protected keepsTouch(_touchId: number): boolean {
@@ -467,7 +467,7 @@ export abstract class GestureRecognizer {
    * The browser took these touches for its own pan or zoom (their pointer
    * stream is gone). Return true to keep observing them; by default they are
    * treated as cancelled. An observer never claims them: a drag the browser
-   * took stays the browser's (FR14).
+   * took stays the browser's.
    */
   protected touchesTakenByBrowser(
     touches: ReadonlyArray<GestureTouch>,

@@ -20,8 +20,8 @@ import {sharedState} from '../utils/sharedRealm';
 /**
  * How many hooks are driving a recognizer from an Effect right now: an
  * `isEnabled` sync, or the detach of a replaced node that cancels a gesture
- * in flight. While one runs no hook's listener calls its caller's callback
- * (react-component-runtime INV2, INV3): the recognizer it stops is cancelled
+ * in flight. While one runs no hook's listener calls its caller's callback:
+ * the recognizer it stops is cancelled
  * silently, and what that stop unblocks (a recognizer that required it to
  * fail) resolves in the arena's next pass, a microtask later, where its
  * listener reports as usual (`deferringResolution` in useGestureRecognizer).

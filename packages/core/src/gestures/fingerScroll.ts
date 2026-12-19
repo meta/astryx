@@ -170,8 +170,8 @@ function start(host: GestureHost, watch: Watch): () => void {
       }
     }
   };
-  // Its listeners are on only while the primary pointer is coarse
-  // (`spec:AST-094` FR19, FR24): elsewhere no finger scrolls, as far as the
+  // Its listeners are on only while the primary pointer is coarse:
+  // elsewhere no finger scrolls, as far as the
   // touch presentation is concerned. Passive, on the window's capture phase
   // through the shared input stream.
   const view = doc.defaultView;

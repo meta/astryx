@@ -40,8 +40,8 @@ export type UsePressTrackerOptions = Omit<
   'getBounds' | 'view'
 > & {
   /**
-   * Accepted and ignored: every attachment reads each event's pointer
-   * (`spec:AST-094` FR43). Kept so callers written before FR43 compile.
+   * Accepted and ignored: every attachment reads each event's pointer.
+   * Kept so that older callers still compile.
    * @deprecated
    */
   perEventPointer?: boolean;
@@ -52,7 +52,7 @@ export type UsePressTrackerOptions = Omit<
  * callbacks are read through a ref, like a recognizer's listener. Releasing
  * the element (unmount, or a replaced node) ends any press without calling
  * them: that release runs in an Effect, which never calls a caller's
- * callback (react-component-runtime INV2, INV3).
+ * callback.
  */
 export function usePressTracker(
   ref: RefObject<Element | null>,
@@ -76,8 +76,7 @@ export function usePressTracker(
   // after unmount. While any gesture hook's isEnabled sync runs (turning off
   // a recognizer the press waits on resolves the press in that arena pass,
   // inside the Effect), the call waits for a microtask after it, in order,
-  // so the press still ends, un-highlighted, outside the Effect
-  // (react-component-runtime INV2).
+  // so the press still ends, un-highlighted, outside the Effect.
   const [deliver] = useState(() => (call: () => void) => {
     if (isReleasingRef.current || isUnmountedRef.current) {
       return;
