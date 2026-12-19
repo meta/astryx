@@ -355,7 +355,8 @@ AnnounceDepthContext.displayName = 'AstryxAnnounceDepthContext';
 interface AnnounceRegionEntry {
   readonly depth: number;
   readonly order: number;
-  readonly write: (text: string) => void;
+  readonly clear: () => void;
+  readonly put: (text: string) => void;
 }
 
 const announceRegions = new Set<AnnounceRegionEntry>();
@@ -386,7 +387,7 @@ function scheduleAnnounceClear(): void {
   // Empties the region after the last message, so a later swipe through the screen does not find old words.
   announceClearTimer = setTimeout(() => {
     announceClearTimer = null;
-    announceWritten?.write('');
+    announceWritten?.clear();
     announceWritten = null;
   }, ANNOUNCE_CLEAR_DELAY_MS);
 }
@@ -404,11 +405,12 @@ export function writeAssertive(message: string): boolean {
     announcePending.push(message);
   }
   if (announceFrame === null) {
-    // Clear now and write on the next frame: the same words again are then a change that TalkBack reads.
+    // Clear now and write on the next frame, in the other slot: the same words again are then a change that TalkBack
+    // reads.
     if (announceWritten !== null && announceWritten !== target) {
-      announceWritten.write('');
+      announceWritten.clear();
     }
-    target.write('');
+    target.clear();
     announceWritten = target;
     announceFrame = requestAnimationFrame(() => {
       announceFrame = null;
@@ -416,7 +418,7 @@ export function writeAssertive(message: string): boolean {
       announcePending = [];
       const region = topAnnounceRegion();
       if (region !== null) {
-        region.write(text);
+        region.put(text);
         announceWritten = region;
       }
     });
@@ -425,14 +427,32 @@ export function writeAssertive(message: string): boolean {
   return true;
 }
 
+interface AnnounceSlots {
+  readonly words: readonly [string, string];
+  readonly last: 0 | 1;
+}
+
+const EMPTY_SLOTS: AnnounceSlots = {words: ['', ''], last: 1};
+
 function AnnounceRegion({depth}: {depth: number}): React.JSX.Element {
-  const [words, setWords] = React.useState('');
+  const [slots, setSlots] = React.useState(EMPTY_SLOTS);
   React.useEffect(() => {
     announceMountOrder += 1;
     const region: AnnounceRegionEntry = {
       depth,
       order: announceMountOrder,
-      write: setWords,
+      clear: () =>
+        setSlots(current =>
+          current.words[0] === '' && current.words[1] === ''
+            ? current
+            : {words: ['', ''], last: current.last},
+        ),
+      put: text =>
+        setSlots(current =>
+          current.last === 0
+            ? {words: ['', text], last: 1}
+            : {words: [text, ''], last: 0},
+        ),
     };
     announceRegions.add(region);
     return () => {
@@ -442,15 +462,32 @@ function AnnounceRegion({depth}: {depth: number}): React.JSX.Element {
       }
     };
   }, [depth]);
-  // TalkBack reads a live region's children only when they are visible, so the words are the region's own label.
-  // `collapsable={false}` keeps a View with no paint in the native tree.
+  // Two slots, written in turn. A message goes into the slot that the message before it emptied. So the same words
+  // again are still a change, even when the clear and the write reach the native view together.
+  return React.createElement(
+    View,
+    {
+      collapsable: false,
+      pointerEvents: 'none',
+      style: announceStyles.region,
+      testID: 'astryx-announce-assertive',
+    },
+    announceSlot(slots.words[0], 0),
+    announceSlot(slots.words[1], 1),
+  );
+}
+
+// TalkBack reads a live region's children only when they are visible, so the words are the slot's own label. The
+// label is an empty string, never undefined: a removed label stays on the native view, so a clear never reached it.
+// `collapsable={false}` keeps a View with no paint in the native tree.
+function announceSlot(words: string, index: 0 | 1): React.JSX.Element {
   return React.createElement(View, {
-    accessibilityLabel: words === '' ? undefined : words,
+    key: index,
+    accessibilityLabel: words,
     accessibilityLiveRegion: 'assertive',
     collapsable: false,
-    pointerEvents: 'none',
     style: announceStyles.region,
-    testID: 'astryx-announce-assertive',
+    testID: 'astryx-announce-assertive-slot',
   });
 }
 
