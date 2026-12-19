@@ -16,14 +16,14 @@
  *   alike. Where the primary pointer is coarse the host listens while something
  *   enabled could take a touch. Where it is fine, each element with an enabled
  *   recognizer or consumer keeps one passive `pointerdown` listener and the
- *   page has none. A press on it installs the host's page listeners: a mouse's
- *   primary button, a pen, or a finger, whose `pointerdown` comes before its
- *   `touchstart`. The listeners go once that press's contacts end and the arena
- *   has decided them, a tap that waits on a double tap included. After the last
- *   detach the host holds nothing: no listener, note, frame or timer
- *   (releaseWhenIdle). Under every pointer, an element whose recognizer claims
- *   a moving finger also keeps its blocking `touchmove`, a listener counted
- *   apart from the press's one.
+ *   page has none. A press on it installs the host's page listeners. The press
+ *   comes from a mouse's primary button, a pen, or a finger; a finger's
+ *   `pointerdown` comes before its `touchstart`. The listeners go once that
+ *   press's contacts end and the arena has decided them, a tap that waits on a
+ *   double tap included. After the last detach the host holds nothing: no
+ *   listener, note, frame or timer (releaseWhenIdle). Under every pointer, an
+ *   element whose recognizer claims a moving finger also keeps its blocking
+ *   `touchmove`, a listener counted apart from the press's one.
  * - A press consumer takes a mouse press as a press: PressTracker's
  *   fine-pointer profile paints at once and brakes no scroll.
  * - The host follows the query (a tablet docking or undocking a mouse):
@@ -38,10 +38,10 @@
  *   the scroll to the lift needs), and every event lists all the fingers at
  *   once. A finger's movement is sampled from ONE channel: its `pointermove`s,
  *   once its pointerdown has paired with its touchstart (by target and
- *   position), since Chromium sends no `touchmove` until a finger has travelled
- *   about 16 px while a tap fails and a pan begins at 10; touch events sample
- *   only a finger no pointer event reported. The other channel keeps its
- *   control duties but feeds no sample.
+ *   position). Chromium sends no `touchmove` until a finger has travelled about
+ *   16 px, while a tap fails and a pan begins at 10. Touch events sample only a
+ *   finger no pointer event reported. The other channel keeps its control
+ *   duties but feeds no sample.
  * - A finger's events go to the element it landed on even after that
  *   element leaves the document, and then never reach the document. Each
  *   tracked finger's target therefore gets its own listeners, and a finger
@@ -222,7 +222,7 @@ interface Registration {
    * element for its other recognizers only.
    */
   readonly unstyled: Set<GestureRecognizer>;
-  /** An action group. */
+  /** Sibling actions a held pointer slides across. */
   actionGroup: boolean;
   /** The attachments that asked for the action group; it lasts while one does. */
   actionGroupAsks: number;

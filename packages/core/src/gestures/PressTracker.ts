@@ -30,9 +30,9 @@
  *
  * - `control` (a button, a switch): as above.
  * - `cell` (a table or collection row): the highlight waits the content-touch
- *   delay inside a scroll view and comes on at once outside one, travel past
+ *   delay inside a scroll view and comes on at once outside one. Travel past
  *   the pan hysteresis cancels the press for good (the scroll view took the
- *   touch), and a quicker tap highlights at the lift straight into the release,
+ *   touch). A quicker tap highlights at the lift straight into the release,
  *   with no flash.
  *
  * And UIControl's iOS 6 rule: a single-finger single tap recognizer on an

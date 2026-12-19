@@ -3,11 +3,11 @@
 /**
  * @file touchActionRule.ts
  * @input An element and the touch-action its recognizers derive
- * @output Exports markTouchAction and unmarkTouchAction: the element carries
- *   the derived value in TOUCH_ACTION_ATTRIBUTE, and its document or shadow
- *   root holds one zero-specificity rule per value in the first cascade layer
- *   (`reset`), so any author rule, in any layer or none, or inline value
- *   outranks the host's; a root's rules go with its last marked element
+ * @output Exports markTouchAction and unmarkTouchAction. The element carries
+ *   the derived value in TOUCH_ACTION_ATTRIBUTE. Its document or shadow root
+ *   holds one zero-specificity rule per value in the first cascade layer
+ *   (`reset`), so any author rule, in any layer or none, or an inline value
+ *   outranks the host's. A root's rules go with its last marked element
  * @position The gesture host's touch-action writer (GestureHost.ts)
  *
  * The mark is set as a recognizer attaches, so a subtree that mounts with
