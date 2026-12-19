@@ -488,7 +488,7 @@ describe('a column drag', () => {
     // whose release raised no click is no drag's click.
     fireEvent.pointerDown(handle, {...mouse, clientX: 50});
     fireEvent.pointerMove(area, {...mouse, clientX: 60});
-    fireEvent.pointerUp(area, {...mouse, clientX: 160});
+    fireEvent.pointerUp(area, {...mouse, clientX: 60});
     fireEvent.keyDown(handle, {key: 'Enter'});
     expect(drag.takeDrag(handle)).toBe(false);
     detach();
