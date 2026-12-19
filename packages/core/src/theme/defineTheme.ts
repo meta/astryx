@@ -329,7 +329,7 @@ export interface DefineThemeInput<
    */
   typography?: TypographyConfig;
   /**
-   * Motion configuration: two knobs (spec:AST-108), a motion scale, or both.
+   * Motion configuration: two knobs, a motion scale, or both.
    *
    * - `tempo` (default 1, clamped to 0.75–1.5) scales every motion duration:
    *   the duration tokens and touch motion's springs.
@@ -928,7 +928,7 @@ export function defineTheme<
   // Motion inherits field by field (spec:AST-108 FR5): a duration-scale field
   // or knob the child leaves unset keeps its base's value, so the child's
   // motion tokens come from the merged configuration. They resolve base first,
-  // then generated (`architecture:theme-authoring-contract`): what the child
+  // then generated: what the child
   // generates replaces the base's tokens, its explicit ones included. A
   // child's motion regenerates only what it sets: an inherited slow band and
   // an inherited easing keep the base's tokens.

@@ -151,9 +151,9 @@ const styles = stylex.create({
   // overflow shift keeps inside the viewport, so a layer that would end
   // inside the gutter — or under a declared bar — does not fit there and the
   // next option is tried. A flip tactic swaps the two values with the insets,
-  // so the clearance stays on the anchor side and the gutter on the far side
-  // (#4803); for the same reason the gutter is one value for both edges, the
-  // larger of the two block gutters.
+  // so the clearance stays on the anchor side and the gutter on the far side.
+  // For the same reason the gutter is one value for both edges, the larger of
+  // the two block gutters.
   placementBelow: (offset: string) => ({
     marginBlockStart: offset,
     marginBlockEnd: layerViewportInset.gutterBlock,
