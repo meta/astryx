@@ -908,8 +908,10 @@ function usePopoverImplementation(
   // Effect: synchronizes the touch-outside hold on the document with this
   // hook's life, releasing it when the popover unmounts while shown. Not a
   // callback, ref callback or CSS because the layer reports no hide at
-  // unmount, the hook renders no `[popover]` element, and a caller may attach
-  // `contentRef`, a ref object, itself, so no ref callback of the hook runs.
+  // unmount, and the hook's one ref callback inside the layer, the surface's
+  // merged ref, runs again whenever a caller's `surfaceRef` changes identity.
+  // Its cleanup would then release a live hold, and nothing would take it
+  // again while the popover stays shown.
   useEffect(
     () => () => {
       releaseTouchOutsideRef.current?.();
