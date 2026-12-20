@@ -167,8 +167,8 @@ internal object AstryxDialogBack {
   /**
    * React Native's default back for the main window's Escape press (JVM-tested). React Native calls the default when
    * JavaScript took none of a press, and also for BackHandler.exitApp(), with nothing to tell them apart; so the default
-   * is dropped only while an Escape press is unfinished. The activity starts each press it hands on, and finishes it once
-   * JavaScript's queue has run past it (a default JavaScript sends for that press arrives before that).
+   * is dropped only while an Escape press is unfinished. The activity starts each press it hands on, and finishes it
+   * behind the path a default for that press takes (JavaScript's queue, the native modules queue, then the UI thread).
    */
   internal class EscapeDefaultGate {
     private var lastPress = 0L

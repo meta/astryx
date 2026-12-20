@@ -114,9 +114,21 @@ public open class AstryxReactActivity : AppCompatActivity(), DefaultHardwareBack
             invokeDefaultOnBackPressed()
             escapeDefault.pressFinished(press)
           } else {
-            // JavaScript has the press. A default it sends for it is posted to this thread from its queue, so the press
-            // is finished once that queue has run past it and this thread has run what it posted.
-            val posted = delegate.currentReactContext?.runOnJSQueueThread { runOnUiThread { escapeDefault.pressFinished(press) } } == true
+            // JavaScript has the press. A default it sends for it travels JS queue -> native modules queue (the
+            // invokeDefaultBackPressHandler call, flushed at the end of the JS batch that handled the event) -> this
+            // thread. The finish takes the same three hops, so it lands behind that default on each queue:
+            // - the JS queue: runs after the batch that handled the event (its native calls are already enqueued);
+            // - the native modules queue: runs after invokeDefaultBackPressHandler, which posts the default here;
+            // - this thread: runs after that posted default.
+            // If a hop cannot be posted the press finishes now: a miss is the old behaviour (Escape's default leaves).
+            val context = delegate.currentReactContext
+            val jsQueue = context?.jsMessageQueueThread
+            val nativeModulesQueue = context?.nativeModulesMessageQueueThread
+            val finish = Runnable { escapeDefault.pressFinished(press) }
+            val posted =
+                jsQueue != null &&
+                    nativeModulesQueue != null &&
+                    jsQueue.runOnQueue { if (!nativeModulesQueue.runOnQueue { runOnUiThread(finish) }) runOnUiThread(finish) }
             if (!posted) escapeDefault.pressFinished(press)
           }
         }
