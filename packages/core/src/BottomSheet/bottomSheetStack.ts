@@ -1878,8 +1878,7 @@ function focusFirstEligibleAutofocus(panel: HTMLElement): boolean {
     if (
       candidate.closest('dialog') !== dialog ||
       candidate.closest('[inert]') != null ||
-      (typeof candidate.checkVisibility === 'function' &&
-        !candidate.checkVisibility())
+      !isRendered(candidate)
     ) {
       continue;
     }

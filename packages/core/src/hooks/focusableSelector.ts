@@ -153,9 +153,10 @@ export function isRendered(element: Element): boolean {
 
 /**
  * Whether an ancestor that computes `display: none` still shows its content.
- * Without `checkVisibility()`, an open popover's computed display may not
- * follow its open state (jsdom), and a dialog shown as a popover or displayed
- * in flow while closed computes `display: none` there too.
+ * This read applies only without `checkVisibility()`, as in jsdom. There, an
+ * open popover's computed display may not follow its open state. A dialog
+ * shown as a popover, or displayed in flow while closed, also computes
+ * `display: none` there.
  */
 function isShownWithoutComputedDisplay(element: Element): boolean {
   if (element.hasAttribute('popover')) {
