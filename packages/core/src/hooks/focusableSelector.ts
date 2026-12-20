@@ -76,7 +76,8 @@ export function preferTabStops<T extends Element>(
 
 /**
  * Whether an element is currently perceivable/focusable — excludes ones hidden
- * via `display:none`/`visibility:hidden` or inside an `inert`/`hidden` subtree,
+ * via `display:none` (its own or an ancestor's)/`visibility:hidden`, ones a
+ * disabled fieldset disables, or ones inside an `inert`/`hidden` subtree,
  * which the browser skips for Tab, and ones inside an `aria-hidden="true"`
  * subtree, which sighted-keyboard users could Tab to while AT skips them
  * (WCAG 4.1.2 — focusable content must be exposed to assistive tech).
@@ -103,8 +104,22 @@ export function isVisiblyFocusable(el: HTMLElement): boolean {
   if (el.closest('[aria-hidden="true"]')) {
     return false;
   }
-  // offsetParent is null for display:none (and fixed elements); pair with a
-  // visibility check via getComputedStyle when available.
+  // An enclosing `<fieldset disabled>` disables a control without a
+  // `disabled` attribute of its own, so FOCUSABLE_SELECTOR does not see it.
+  if (el.matches(':disabled')) {
+    return false;
+  }
+  // `display: none` on an ancestor hides the element while its own value stays
+  // as authored. `checkVisibility()` reads the whole chain where the browser
+  // has it.
+  const withVisibility = el as HTMLElement & {checkVisibility?: () => boolean};
+  if (
+    typeof withVisibility.checkVisibility === 'function' &&
+    !withVisibility.checkVisibility()
+  ) {
+    return false;
+  }
+  // `visibility` inherits, so the element's own value covers its ancestors.
   if (typeof window !== 'undefined' && window.getComputedStyle) {
     const style = window.getComputedStyle(el);
     if (style.visibility === 'hidden' || style.display === 'none') {
