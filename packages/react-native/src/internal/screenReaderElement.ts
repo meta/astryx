@@ -3,13 +3,13 @@
 /**
  * @file src/internal/screenReaderElement.ts
  * @input none (reads the platform and its version)
- * @output `screenReaderElementProps()`: the view props of a screen-reader element that is no control
- * @position Accessibility props for read-only elements (an Avatar or a Badge that is no press target). React Native
- *   on Android makes an `accessible` view keyboard-focusable: a Tab, arrow key and D-pad stop. A read-only element is
- *   one screen-reader element and no keyboard stop, as an image or a label is not in the web's Tab order. From
- *   Android 9 (API 28) the view is `screenReaderFocusable` instead of `accessible`: TalkBack still lands on it, and
- *   Tab moves from the control before it to the control after it. Android 8.1 and older have no screen-reader-only
- *   element, so there it stays `accessible` (and a keyboard stop) to stay in TalkBack's order. iOS: `accessible`.
+ * @output `screenReaderElementProps()`: the view props of a read-only element (no control)
+ * @position Focus props for read-only elements: an Avatar or a Badge that is no press target. React Native on Android
+ *   makes an `accessible` view keyboard-focusable, so it is a Tab, arrow key and D-pad stop. An image or a label is not
+ *   in the web's Tab order. From Android 9 (API 28) the view sets `screenReaderFocusable` and not `accessible`, so it
+ *   is not keyboard-focusable. It also sets `collapsable: false`. Without `accessible` nothing else keeps the view in
+ *   the native tree, and React Native would mount its text beside it, outside the element. Android 8.1 and older have
+ *   no `screenReaderFocusable`, so there the view stays `accessible`. iOS: `accessible`.
  */
 import {Platform} from 'react-native';
 import {isAndroid} from '../platform/constants';
@@ -20,8 +20,9 @@ const SCREEN_READER_FOCUSABLE_API = 28;
 export function screenReaderElementProps(): {
   accessible: boolean;
   screenReaderFocusable?: boolean;
+  collapsable?: boolean;
 } {
   return isAndroid() && Number(Platform.Version) >= SCREEN_READER_FOCUSABLE_API
-    ? {accessible: false, screenReaderFocusable: true}
+    ? {accessible: false, screenReaderFocusable: true, collapsable: false}
     : {accessible: true};
 }

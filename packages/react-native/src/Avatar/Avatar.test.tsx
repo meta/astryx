@@ -229,7 +229,7 @@ describe('Avatar', () => {
     ).toBe(false);
   });
 
-  it('Android 9+: a named plain avatar is a screen-reader stop, not a keyboard stop; in an Item row the row is the one keyboard stop', () => {
+  it('Android 9+: a named plain avatar is screenReaderFocusable, not keyboard-focusable, and kept whole (collapsable false); in an Item row only the row is keyboard-focusable', () => {
     const os = jest.replaceProperty(Platform, 'OS', 'android');
     const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue(28);
     try {
@@ -238,6 +238,7 @@ describe('Avatar', () => {
       ).root;
       expect(plain.props.accessible).toBe(false);
       expect(plain.props.screenReaderFocusable).toBe(true);
+      expect(plain.props.collapsable).toBe(false);
       expectAccessible(plain, {role: 'image', label: 'Jane Doe'});
       const row = renderWithTheme(
         <Item
@@ -251,13 +252,14 @@ describe('Avatar', () => {
       expect(avatar.props.accessible).toBe(false);
       expect(avatar.props.focusable).not.toBe(true);
       expect(avatar.props.screenReaderFocusable).toBe(true);
+      expect(avatar.props.collapsable).toBe(false);
     } finally {
       version.mockRestore();
       os.restore();
     }
   });
 
-  it('Android 8.1 and older: a named plain avatar stays accessible (no screen-reader-only element there)', () => {
+  it('preservation, Android 8.1 and older: a named plain avatar stays accessible (no screenReaderFocusable there)', () => {
     const os = jest.replaceProperty(Platform, 'OS', 'android');
     const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue(27);
     try {
@@ -266,6 +268,7 @@ describe('Avatar', () => {
       ).root;
       expect(plain.props.accessible).toBe(true);
       expect(plain.props.screenReaderFocusable).toBeUndefined();
+      expect(plain.props.collapsable).toBeUndefined();
       expectAccessible(plain, {role: 'image', label: 'Jane Doe'});
     } finally {
       version.mockRestore();

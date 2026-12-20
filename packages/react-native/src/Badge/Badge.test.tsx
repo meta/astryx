@@ -306,7 +306,7 @@ describe('Badge', () => {
     });
   });
 
-  it('Android: a badge is a screen-reader element and no keyboard stop from API 28; up to API 27 it stays accessible', () => {
+  it('Android: from API 28 a badge is screenReaderFocusable, not keyboard-focusable, and kept whole (collapsable false); up to API 27 it stays accessible', () => {
     const os = jest.replaceProperty(Platform, 'OS', 'android');
     const version = jest.spyOn(Platform, 'Version', 'get');
     try {
@@ -314,11 +314,13 @@ describe('Badge', () => {
       const modern = renderBadge(<Badge id="b" label="3:34" />, '3:34').root;
       expect(modern.props.accessible).toBe(false);
       expect(modern.props.screenReaderFocusable).toBe(true);
+      expect(modern.props.collapsable).toBe(false);
       expectAccessible(modern, {role: 'text', label: '3:34'});
       version.mockReturnValue(27);
       const older = renderBadge(<Badge id="b" label="3:34" />, '3:34').root;
       expect(older.props.accessible).toBe(true);
       expect(older.props.screenReaderFocusable).toBeUndefined();
+      expect(older.props.collapsable).toBeUndefined();
     } finally {
       version.mockRestore();
       os.restore();

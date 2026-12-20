@@ -7,8 +7,8 @@
 // avatar at the row's start edge. A React Native scroll view then takes Tab from that avatar back to a control to its
 // end side higher up the list, so Tab never leaves the list. The avatar mounts with the props
 // src/internal/screenReaderElement.ts gives it on Android 9 and later (`AVATAR_ON_ANDROID`): it is no Tab stop, Tab goes
-// from row to row and from the last row to the control after the list, and TalkBack still lands on the avatar with its
-// name. Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through
+// from row to row and from the last row to the control after the list, and its accessibility node is
+// screenReaderFocusable with its name and takes no input focus. Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through
 // `am instrument`.
 package org.astryx.platform.focus
 
@@ -154,7 +154,7 @@ internal class AvatarKeyboardFocusTest {
   }
 
   @Test
-  fun talkBackStillLandsOnTheAvatarWithItsName() {
+  fun theAvatarNodeIsScreenReaderFocusableWithItsName() {
     assumeTrue("screen-reader focusability needs API 28", Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
     val list = mount(AVATAR_ON_ANDROID)
     val face = list.avatars[1]
@@ -165,7 +165,7 @@ internal class AvatarKeyboardFocusTest {
     assertEquals("Person 1", info.contentDescription?.toString())
     var reachable = false
     instrumentation.runOnMainSync { reachable = ReactAccessibilityDelegate.isAccessibilityFocusable(info, face) }
-    assertTrue("TalkBack can put its focus on the avatar", reachable)
+    assertTrue("React Native's accessibility delegate counts the avatar as accessibility-focusable", reachable)
     assertFalse("the avatar takes no input focus", info.isFocusable)
   }
 

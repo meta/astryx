@@ -3,22 +3,22 @@
   "components": {
     "Avatar": {
       "AvatarStatusDot reports its `label` to the avatar, which composes it into the accessible name (e.g. \"Jane Doe, Online\") so screen readers announce the status.": {
-        "digest": "462bf5e1",
+        "digest": "f88daba7",
         "verdict": "native",
         "reason": "The reported label is composed into the accessible name.",
-        "where": "src/Avatar/Avatar.tsx:122"
+        "where": "src/Avatar/Avatar.tsx:123"
       },
       "Corner content for status indicators.": {
-        "digest": "9550b557",
+        "digest": "8d7e2402",
         "verdict": "native",
         "reason": "status is drawn in the corner slot, sized and placed by the slot context.",
-        "where": "src/Avatar/Avatar.tsx:104"
+        "where": "src/Avatar/Avatar.tsx:105"
       },
       "Reporting goes through context, so it still works when the dot sits inside a wrapper component of your own.": {
-        "digest": "139a0b6a",
+        "digest": "c10674e2",
         "verdict": "native",
         "reason": "report travels on the slot context, so a wrapper between them does not break it.",
-        "where": "src/Avatar/Avatar.tsx:105"
+        "where": "src/Avatar/Avatar.tsx:106"
       }
     },
     "Banner": {

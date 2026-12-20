@@ -2,15 +2,15 @@
 
 ## Unreleased
 
-- **Android: an Avatar or a Badge that is not a press target is no keyboard focus stop.** React Native makes an
-  `accessible` view keyboard-focusable on Android, so a named Avatar without `onClick`, `href` or a tooltip, and every
-  Badge (alone or anchored), took a Tab, arrow key and D-pad stop of its own: an Item row with an Avatar at its start
-  took two stops, a duration Badge on a thumbnail took one, and in a scroll view whose last stop was such an element at
-  the start edge, Tab went back to a control higher up instead of leaving the list (to a tab bar below it). On Android
-  9 (API 28) and later these elements are now screen-reader elements only (`screenReaderFocusable`): TalkBack still
-  lands on them and reads their words, and Tab goes from the control before them to the control after them, as on the
-  web. Android 8.1 and older have no screen-reader-only element, so there they stay keyboard stops to stay in
-  TalkBack's order. iOS is unchanged. No app change is needed.
+- **Android 9 and later: a plain Avatar or a Badge that is not a press target is no keyboard focus stop.** React
+  Native makes an `accessible` view keyboard-focusable on Android, so a named Avatar without `onClick`, `href` or a
+  tooltip, a label Badge and an anchored Badge that is not a button each took a Tab, arrow key and D-pad stop of its
+  own: an Item row with an Avatar at its start took two stops, a duration Badge on a thumbnail took one, and in a
+  scroll view whose last stop was such an element at the start edge, Tab went back to a control higher up instead of
+  leaving the list (to a tab bar below it). On Android 9 (API 28) and later these views now set `screenReaderFocusable`
+  and `collapsable: false` instead of `accessible`: they are not keyboard-focusable, and their text stays inside them.
+  Android 8.1 and older keep `accessible`, so there they stay keyboard stops. iOS is unchanged. No app change is
+  needed.
 - **Android: a screen in a stack nested in another stack's new screen takes its initial focus from its own top.** Out
   of touch mode, when a stack's new screen holds another stack whose own new screen is still settling (an app opened
   inside another app), the outer screen could settle first and focus whatever of the inner screen was ready at that
