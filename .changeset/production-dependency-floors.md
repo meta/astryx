@@ -10,7 +10,7 @@
 '@astryxdesign/theme-y2k': patch
 ---
 
-[fix] Dependency floors move to their latest patch and minor releases:
+[fix] Dependency floors move to newer patch and minor releases:
 
 - `@astryxdesign/build`: `autoprefixer` `^10.7.1` and `browserslist` `^4.29.6`. Its `vite` peer stays `^8.1.3`.
 - `@astryxdesign/cli`: `postcss` `^8.5.35`, `postcss-selector-parser` `^7.2.1`, `ignore` `^7.0.17`, `globals` `17.15.0` and `@csstools/css-syntax-patches-for-csstree` `1.1.17`.
