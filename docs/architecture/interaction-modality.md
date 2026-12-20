@@ -25,7 +25,7 @@ verified_by:
     packages/core/src/DropdownMenu/DropdownMenu.test.tsx,
     packages/core/src/Selector/Selector.test.tsx,
     packages/core/src/Slider/Slider.test.tsx,
-    packages/core/src/utils/hoverIntent.test.ts,
+    packages/core/src/Tooltip/hoverIntent.test.ts,
   ]
 deciding_specs: [spec:AST-100/DEC-1, spec:AST-094/DEC-17, spec:AST-020/DEC-6]
 ---

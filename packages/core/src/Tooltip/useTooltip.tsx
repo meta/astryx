@@ -54,7 +54,7 @@ import {
   type LayerTouchTrigger,
 } from '../Layer/useTouchTrigger';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
-import {HoverGestureRecognizer, type HoverIntent} from '../utils/hoverIntent';
+import {HoverGestureRecognizer, type HoverIntent} from './hoverIntent';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {registerLayerSurface} from '../Layer/layerSurfacePress';

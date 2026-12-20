@@ -5,9 +5,9 @@
  * @input Mouse and pen hover entries and exits that an owner hook reports
  * @output Exports HoverGestureRecognizer, its HoverIntent setting and the
  *   HoverOwner callbacks it drives
- * @position Shared hover timing for Core hover-shown surfaces: the entry
- *   delay, the exit guard and the hand-off within a group. It holds no touch
- *   code, so components that must not load the gesture modules can use it
+ * @position Tooltip's hover timing: the entry delay, the exit guard and the
+ *   hand-off within a group. It holds no touch code, so components that must
+ *   not load the gesture modules can use Tooltip
  *
  * The owner hook listens for hover itself and calls `enter` and `leave`.
  * This module only times them, so it never sees a finger and registers no

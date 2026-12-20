@@ -18,7 +18,7 @@ verified_by:
     packages/core/src/Layer/__tests__/TouchTrigger.a11y.chromium.spec.ts,
     packages/core/src/Tooltip/useTooltip.test.tsx,
     packages/core/src/Tooltip/useTooltip.hoverGroup.test.tsx,
-    packages/core/src/utils/hoverIntent.test.ts,
+    packages/core/src/Tooltip/hoverIntent.test.ts,
     packages/core/src/Tooltip/__tests__/TooltipHoverGroup.a11y.chromium.spec.ts,
     packages/core/src/Layer/touchTriggerTargets.test.tsx,
     packages/core/src/Tooltip/__tests__/Tooltip.a11y.test.tsx,
