@@ -77,9 +77,10 @@ export interface ThumbnailProps extends BaseProps<HTMLDivElement> {
   alt?: string;
   /**
    * Accessible label for the thumbnail (e.g. file name).
-   * Not rendered visually — shown in a tooltip on hover, exposed as the
-   * accessible name of the thumbnail group, and used as the accessible
-   * name for the remove button.
+   * Not rendered visually — shown in a tooltip on hover and on keyboard
+   * focus of the open or remove button, exposed as the accessible name of
+   * the thumbnail group, and used in the accessible names of its buttons.
+   * A tap on the open button opens the thumbnail and does not show it.
    */
   label?: string;
   /**
@@ -548,7 +549,18 @@ export function Thumbnail({
   );
 
   if (label != null) {
-    return <Tooltip content={label}>{thumbnail}</Tooltip>;
+    return (
+      <Tooltip
+        content={label}
+        // The group is not focusable, so focus on Open or Remove inside it
+        // opens the label.
+        focusTrigger="always"
+        // With Open, every tap lands on an action whose name already holds
+        // the label, so a tap only performs the action.
+        touchTrigger={hasOpen ? 'none' : 'auto'}>
+        {thumbnail}
+      </Tooltip>
+    );
   }
 
   return thumbnail;
