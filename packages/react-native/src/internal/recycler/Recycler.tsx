@@ -367,8 +367,7 @@ function SlotViewInner<T>({
       </Animated.View>
     );
   }
-  // Inert while parked: off screen and hidden from assistive technology, a parked row's controls would still be
-  // keyboard focus stops on Android, whose focus search ignores position and the accessibility tree.
+  // Android's focus search ignores position and the accessibility tree. Inert keeps a parked row's controls out of it.
   return (
     <InertView
       ref={parked ? undefined : hostRef}
