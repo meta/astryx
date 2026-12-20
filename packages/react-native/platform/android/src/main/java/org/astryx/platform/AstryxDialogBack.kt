@@ -42,11 +42,15 @@
 // activity, answers an Escape no view or the activity handled (an unhandled-key listener on its decor view: a focused
 // field or a key handler that takes Escape keeps it) with the same outcome as in a dialog: the DOWN is consumed and the
 // UP goes to the activity's dispatcher once, or first hides the software keyboard. It takes the press only when
-// something answers it: the software keyboard shows, or the activity's dispatcher has an enabled callback (a stack that
-// can go back, a JavaScript back consumer such as an open menu; the root back gate keeps it off otherwise). With neither,
-// Escape stays unhandled, as before: it never leaves the app as Back at the root does. A Modal, dialog or sheet is its own
+// something in the app answers it: the software keyboard shows, or JavaScript last said it can consume a back press at
+// the root (AstryxRootBack.canConsumeBack: a navigator that can go back, or a back consumer such as an open menu). The
+// activity's dispatcher alone cannot say so: below Android 12, and before JavaScript's first word, the root gate's
+// callback stays on so that Back reaches JavaScript, which then moves the app to the background. With neither, Escape
+// stays unhandled, as before: it never leaves the app as Back at the root does. A Modal, dialog or sheet is its own
 // window and answers its Escape first, as above. The listener answers the escape key only and returns false for every other
-// key, so other unhandled-key listeners on the same decor view (the Tab order's) keep theirs, in any order.
+// key, so any other unhandled-key listener on the same decor view keeps its keys, whatever the order. Android calls
+// unhandled-key listeners only after the window's callback (the activity's dispatchKeyEvent, which runs its onKeyDown)
+// returned false, so an activity that handles Escape itself keeps it.
 //
 // Main thread only. Process-wide state: `adopted`, the dialogs adopted, and `adoptedActivities`, the activities whose
 // main window is adopted (weak keys) — platform/scripts/host-state.json.
@@ -67,6 +71,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.facebook.react.bridge.ReactContext
 import java.lang.ref.WeakReference
 import org.astryx.platform.app.AstryxImeBack
+import org.astryx.platform.app.AstryxRootBack
 import java.util.WeakHashMap
 
 internal object AstryxDialogBack {
@@ -124,13 +129,13 @@ internal object AstryxDialogBack {
 
   /**
    * An escape key the activity's main window left unhandled (JVM-tested). Its DOWN is consumed when something answers
-   * the press ([imeShown], or [hasCallbacks]: an enabled callback on the activity's dispatcher), else passed. Its UP is
-   * ours only for the press whose DOWN we consumed ([pressDown], that DOWN's down time), and then has the dialog's escape
+   * the press ([imeShown], or [canConsumeBack]: JavaScript last said it can consume a back press at the root), else
+   * passed. Its UP is ours only for the press whose DOWN we consumed ([pressDown], that DOWN's down time), and then has the dialog's escape
    * outcome: HIDE_IME, DISPATCHER, or CONSUMED for a press the dispatcher already answered.
    */
-  fun mainWindowOutcome(isUp: Boolean, downTime: Long, pressDown: Long?, imeShown: Boolean, hasCallbacks: Boolean, handledAt: Long?): KeyOutcome =
+  fun mainWindowOutcome(isUp: Boolean, downTime: Long, pressDown: Long?, imeShown: Boolean, canConsumeBack: Boolean, handledAt: Long?): KeyOutcome =
       when {
-        !isUp -> if (imeShown || hasCallbacks) KeyOutcome.CONSUMED else KeyOutcome.PASS
+        !isUp -> if (imeShown || canConsumeBack) KeyOutcome.CONSUMED else KeyOutcome.PASS
         pressDown != downTime -> KeyOutcome.PASS
         else -> outcome(isBackKey = true, isUp = true, downTime = downTime, handledAt = handledAt, imeShown = imeShown, isEscape = true)
       }
@@ -218,15 +223,15 @@ internal object AstryxDialogBack {
       val isUp = event.action == KeyEvent.ACTION_UP
       val dispatcher = owner.onBackPressedDispatcher
       val result =
-          mainWindowOutcome(isUp, event.downTime, pressDown, imeShown(owner.window?.peekDecorView()), dispatcher.hasEnabledCallbacks(), AstryxBackOrder.handledAt())
+          mainWindowOutcome(isUp, event.downTime, pressDown, imeShown(owner.window?.peekDecorView()), AstryxRootBack.canConsumeBack(owner), AstryxBackOrder.handledAt())
       if (!isUp && event.repeatCount == 0) pressDown = if (result == KeyOutcome.CONSUMED) event.downTime else null
       if (isUp && result != KeyOutcome.PASS) pressDown = null
       if (event.repeatCount == 0) Log.d(TAG, "main window escape ${if (isUp) "up" else "down"}: $result")
       when (result) {
         KeyOutcome.CONSUMED -> true
         KeyOutcome.DISPATCHER -> {
-          // The callback can have turned off since the DOWN (its stack popped by a touch): then nothing answers.
-          if (dispatcher.hasEnabledCallbacks()) dispatcher.onBackPressed()
+          // JavaScript can have withdrawn its word since the DOWN (its stack popped by a touch): then nothing answers.
+          if (AstryxRootBack.canConsumeBack(owner) && dispatcher.hasEnabledCallbacks()) dispatcher.onBackPressed()
           true
         }
         KeyOutcome.HIDE_IME -> {

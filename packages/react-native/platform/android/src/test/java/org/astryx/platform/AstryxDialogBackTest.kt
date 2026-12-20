@@ -5,6 +5,8 @@ package org.astryx.platform
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
 import org.astryx.platform.AstryxDialogBack.KeyOutcome
+import org.astryx.platform.app.AstryxRootBack
+import org.astryx.platform.app.RootBackGate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -84,8 +86,8 @@ class AstryxDialogBackTest {
   }
 
   // The activity's main window: an Escape no view handled is the same press as Back when something answers it, once.
-  private fun main(isUp: Boolean, pressDown: Long? = 1000, imeShown: Boolean = false, hasCallbacks: Boolean = true, handledAt: Long? = null) =
-      AstryxDialogBack.mainWindowOutcome(isUp, downTime = 1000, pressDown = pressDown, imeShown = imeShown, hasCallbacks = hasCallbacks, handledAt = handledAt)
+  private fun main(isUp: Boolean, pressDown: Long? = 1000, imeShown: Boolean = false, canConsumeBack: Boolean = true, handledAt: Long? = null) =
+      AstryxDialogBack.mainWindowOutcome(isUp, downTime = 1000, pressDown = pressDown, imeShown = imeShown, canConsumeBack = canConsumeBack, handledAt = handledAt)
 
   @Test
   fun anUnhandledEscapeInTheMainWindowIsOnePressToTheActivitysDispatcher() {
@@ -93,7 +95,7 @@ class AstryxDialogBackTest {
     assertEquals(KeyOutcome.CONSUMED, main(isUp = false, pressDown = null))
     assertEquals(KeyOutcome.DISPATCHER, main(isUp = true))
     // With the software keyboard up, the UP hides it and goes no further (the next Escape goes back).
-    assertEquals(KeyOutcome.CONSUMED, main(isUp = false, pressDown = null, imeShown = true, hasCallbacks = false))
+    assertEquals(KeyOutcome.CONSUMED, main(isUp = false, pressDown = null, imeShown = true, canConsumeBack = false))
     assertEquals(KeyOutcome.HIDE_IME, main(isUp = true, imeShown = true))
     // A press the dispatcher already answered stays consumed.
     assertEquals(KeyOutcome.CONSUMED, main(isUp = true, handledAt = 1040))
@@ -101,11 +103,31 @@ class AstryxDialogBackTest {
 
   @Test
   fun anEscapeNothingAnswersInTheMainWindowStaysUnhandled() {
-    // At the root, with no enabled callback and no keyboard, Escape is not taken: it never leaves the app as Back does.
-    assertEquals(KeyOutcome.PASS, main(isUp = false, pressDown = null, hasCallbacks = false))
+    // At the root (JavaScript said nothing takes back, or said nothing yet) and no keyboard, Escape is not taken: it never
+    // leaves the app as Back does, also where the root gate's callback stays on (below Android 12).
+    assertEquals(KeyOutcome.PASS, main(isUp = false, pressDown = null, canConsumeBack = false))
     // An UP whose DOWN this window did not consume (a field took it, or it went to another window) is not ours.
     assertEquals(KeyOutcome.PASS, main(isUp = true, pressDown = null))
     assertEquals(KeyOutcome.PASS, main(isUp = true, pressDown = 900))
+  }
+
+  // The main window's Escape follows JavaScript's word, not the root gate's callback: below Android 12, and before
+  // JavaScript's first word, that callback stays on (Back then reaches JavaScript, which moves the app to the background),
+  // and Escape at the root must not.
+  @Test
+  fun atTheRootEscapeIsLeftAloneBelowAndroid12AndBeforeJavaScriptsFirstWord() {
+    for (sdk in listOf(24, 30)) {
+      for (word in listOf(null, false)) {
+        assertEquals("the gate stays on, API $sdk, word $word", true, RootBackGate.enabled(word, sdk))
+        assertEquals("Escape is not taken, API $sdk, word $word", KeyOutcome.PASS, main(isUp = false, pressDown = null, canConsumeBack = AstryxRootBack.answers(word)))
+      }
+    }
+    // Before JavaScript's first word on any version: the gate is on, Escape is left alone.
+    assertEquals(true, RootBackGate.enabled(null, sdk = 36))
+    assertEquals(KeyOutcome.PASS, main(isUp = false, pressDown = null, canConsumeBack = AstryxRootBack.answers(null)))
+    // Once JavaScript says something takes back (a screen that can go back, an open menu), Escape is that press.
+    assertEquals(KeyOutcome.CONSUMED, main(isUp = false, pressDown = null, canConsumeBack = AstryxRootBack.answers(true)))
+    assertEquals(KeyOutcome.DISPATCHER, main(isUp = true, canConsumeBack = AstryxRootBack.answers(true)))
   }
 
   // The adopted activities are held weakly: one destroyed by a configuration change is not retained (no leak).

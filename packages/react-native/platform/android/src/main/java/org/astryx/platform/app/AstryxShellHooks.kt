@@ -62,10 +62,18 @@ internal object AstryxShellHooks {
  * The root back gate's registry: the activity that holds the app's back callback for the gate, and how to apply
  * JavaScript's word to it (AstryxBackModule: `setRootBackEnabled`). The generated shell's activity registers its own
  * callback; an app's own React Native activity registers the app-lifecycle host's (AstryxAppLifecycleHost). Weak keys: an activity that goes away is
- * forgotten. Main thread.
+ * forgotten. It also keeps JavaScript's last word per activity, gate or not (`canConsumeBack`): the main window's Escape
+ * (AstryxDialogBack.adoptMainWindow) is a back press only when JavaScript said something takes it. Main thread.
  */
 internal object AstryxRootBack {
   private val targets = java.util.WeakHashMap<Activity, (Boolean?) -> Unit>()
+  private val words = java.util.WeakHashMap<Activity, Boolean>()
+
+  /** Whether JavaScript last said it can consume a back press at the root in [activity] (false when it said nothing). */
+  fun canConsumeBack(activity: Activity?): Boolean = answers(activity?.let { words[it] })
+
+  /** JavaScript's last word, or null before its first (or after its runtime went away): only a true takes a press. */
+  fun answers(word: Boolean?): Boolean = word == true
 
   fun register(activity: Activity, apply: (Boolean?) -> Unit) {
     targets[activity] = apply
@@ -77,6 +85,9 @@ internal object AstryxRootBack {
 
   /** Applies JavaScript's word (null: withdrawn) to [activity]'s gate; false when it registered none. */
   fun apply(activity: Activity?, value: Boolean?): Boolean {
+    if (activity != null) {
+      if (value == null) words.remove(activity) else words[activity] = value
+    }
     val target = activity?.let { targets[it] } ?: return false
     target(value)
     return true

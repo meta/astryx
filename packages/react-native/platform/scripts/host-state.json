@@ -1217,6 +1217,12 @@
       "reason": "The root back gate's registry (AstryxRootBack): weak activity keys to the app's back callback setter, written by the generated shell's activity or the app-lifecycle host. Only the app runtime's AstryxBack applies through it (a namespaced runtime returns before reaching it), and an activity that goes away is forgotten: nothing of a runtime is stored."
     },
     {
+      "file": "android/src/main/java/org/astryx/platform/app/AstryxShellHooks.kt",
+      "symbol": "words",
+      "scope": "process",
+      "reason": "JavaScript's last word on the root back gate per activity (AstryxRootBack, weak activity keys), read by the main window's Escape listener. Only the app runtime's AstryxBack writes it (a namespaced runtime returns before reaching it), withdrawn when that runtime goes away; an activity that goes away is forgotten."
+    },
+    {
       "file": "android/src/main/java/org/astryx/platform/app/AstryxAppLifecycleHost.kt",
       "symbol": "metaDataForTesting",
       "scope": "test-only",
