@@ -12,12 +12,15 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {afterEach, describe, expect, it} from 'vitest';
+import {parse as parseYaml} from 'yaml';
 import {checkContracts, partTargets, recordRowIds} from './check-contracts.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const roots = [];
 
 const fence = body => ['```astryx', body.trim(), '```'].join('\n');
+const record = (kind, id, body) =>
+  ['---', `kind: ${kind}`, `id: ${id}`, '---', '', body].join('\n');
 
 const COMPONENT = `
 component: Pick
@@ -68,6 +71,7 @@ function root({
   module = MODULE,
   shared = SHARED,
   platform = PLATFORM,
+  extra = {},
 } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contracts-'));
   roots.push(dir);
@@ -83,6 +87,7 @@ function root({
     'docs/specs/components/Pick/Pick.spec.md',
     [
       '---',
+      'kind: component',
       'id: component:Pick',
       '---',
       '',
@@ -92,9 +97,19 @@ function root({
       fence(component),
     ].join('\n'),
   );
-  write('docs/specs/components/Pick/modules/choice.spec.md', fence(module));
-  write('docs/families/fields.md', fence(shared));
-  write('docs/platforms/web.md', fence(platform));
+  write(
+    'docs/specs/components/Pick/modules/choice.spec.md',
+    record('module', 'module:Pick/choice', fence(module)),
+  );
+  write(
+    'docs/families/fields.md',
+    record('family', 'family:fields', fence(shared)),
+  );
+  write(
+    'docs/architecture/platform-web.md',
+    record('architecture', 'architecture:platform-web', fence(platform)),
+  );
+  for (const [rel, text] of Object.entries(extra)) write(rel, text);
   return dir;
 }
 
@@ -213,6 +228,209 @@ describe('check-contracts', () => {
   it('refuses a platform key in a component block', () => {
     const p = problems({component: `${COMPONENT.trim()}\nplatform: web`});
     expect(p.length).toBeGreaterThan(0);
+  });
+
+  it('refuses a source of a kind a rule may not read', () => {
+    for (const src of ['view.open', 'props.isDisabled', 'state.open']) {
+      const p = problems({
+        component: COMPONENT.replace('set: prop.isDisabled}', `set: ${src}}`),
+      });
+      expect(p.join('\n')).toMatch(
+        new RegExp(
+          `reads ${src.replace('.', '\\.')}, which is not a prop, module or const source`,
+        ),
+      );
+    }
+  });
+
+  it('checks a block indented inside a list item', () => {
+    const indented = [
+      '- An item:',
+      '',
+      '  ```astryx',
+      ...SHARED.trim()
+        .replace('type: text', 'type: txt')
+        .split('\n')
+        .map(l => `  ${l}`),
+      '  ```',
+    ].join('\n');
+    const p = problems({
+      extra: {
+        'docs/families/more.md': record(
+          'family',
+          'family:more',
+          indented.replace('shared: field', 'shared: more'),
+        ),
+      },
+    });
+    expect(p.join('\n')).toMatch(/more\.md:\d+: .*props\.description\.type/);
+  });
+
+  it('checks a block in a four-backtick fence', () => {
+    const four = [
+      '````astryx',
+      SHARED.trim()
+        .replace('shared: field', 'shared: four')
+        .replace('type: text', 'type: txt'),
+      '````',
+    ].join('\n');
+    const p = problems({
+      extra: {'docs/families/four.md': record('family', 'family:four', four)},
+    });
+    expect(p.join('\n')).toMatch(/four\.md:\d+: .*props\.description\.type/);
+  });
+
+  it('refuses a block outside the kind of record that governs it', () => {
+    const cases = [
+      [
+        'component',
+        COMPONENT,
+        'family',
+        /component block belongs in its component's spec record/,
+      ],
+      [
+        'module',
+        MODULE,
+        'component',
+        /module block belongs in its module's record/,
+      ],
+      [
+        'shared',
+        SHARED,
+        'component',
+        /shared block belongs in a family record/,
+      ],
+      [
+        'platform',
+        PLATFORM,
+        'family',
+        /platform block belongs in its platform's architecture record/,
+      ],
+    ];
+    for (const [kind, body, recordKind, message] of cases) {
+      const renamed = body
+        .replace('component: Pick', 'component: Pick')
+        .replace(`${kind}: `, `${kind}: `);
+      const p = problems({
+        [kind]: '',
+        extra: {
+          [`docs/misplaced/${kind}.md`]: record(
+            recordKind,
+            `${recordKind}:x`,
+            fence(renamed),
+          ),
+        },
+      });
+      expect(p.join('\n'), kind).toMatch(message);
+    }
+  });
+
+  it('resolves the sources of satisfiers, reachability and provided fields', () => {
+    const withRules = `${COMPONENT.trim().replace('  name: visible-label', '  name: visible-label\n  reachable: when prop.isHidden')}
+provides:
+  pick-group: {value: prop.lable}
+constraints:
+  target:
+    rule: FR1
+    strength: floor
+    requires: A large target.
+    satisfiers:
+      - {when: {set: prop.size}, means: {}}`;
+    const p = problems({component: withRules}).join('\n');
+    expect(p).toMatch(
+      /outcome\.reachable reads prop\.isHidden, which this component does not have/,
+    );
+    expect(p).toMatch(
+      /provides pick-group\.value from prop\.lable, which this component does not have/,
+    );
+    expect(p).toMatch(
+      /constraint "target" satisfier reads prop\.size, which this component does not have/,
+    );
+  });
+
+  it('resolves a shared set that takes another set', () => {
+    const nested = `${SHARED.trim()}\n  _use: base`;
+    const base =
+      'shared: base\nprops:\n  name: {type: text, doc: Names the field.}';
+    expect(problems({shared: nested}).join('\n')).toMatch(
+      /shared set "field" takes "base", which no shared block declares/,
+    );
+    const ok = problems({
+      shared: nested,
+      component: COMPONENT.replace('set: prop.isDisabled}', 'set: prop.name}'),
+      extra: {
+        'docs/families/base.md': record('family', 'family:base', fence(base)),
+      },
+    });
+    expect(ok).toEqual([]);
+  });
+
+  it('resolves a module field against the ports and provided fields of the module', () => {
+    const p = problems({
+      component: COMPONENT.replace(
+        'set: prop.isDisabled}',
+        'set: module.choice.isOpen}',
+      ),
+    });
+    expect(p.join('\n')).toMatch(
+      /reads module\.choice\.isOpen, which module "choice" does not have/,
+    );
+    expect(
+      problems({
+        component: COMPONENT.replace(
+          'set: prop.isDisabled}',
+          'set: module.choice.value}',
+        ),
+      }),
+    ).toEqual([]);
+  });
+
+  it('reports a platform prop that shadows a prop of a shared set', () => {
+    const p = problems({
+      platform: PLATFORM.replace('  ref:', '  description:'),
+    });
+    expect(p.join('\n')).toMatch(
+      /prop "description" is portable here and also a web platform prop/,
+    );
+  });
+
+  it('refuses keys the vocabulary does not name', () => {
+    const cases = [
+      COMPONENT.replace(
+        'cites: [FR1, FR2]',
+        'cites: [FR1, FR2]\nspec: component:Pick',
+      ),
+      COMPONENT.replace(
+        '  name: visible-label',
+        '  name: visible-label\n  adjustable: true',
+      ),
+      COMPONENT.replace(
+        '    target: pick',
+        '    target: pick\n    shown: painted',
+      ),
+      COMPONENT.replace(
+        '    target: pick',
+        '    target: pick\n    primary: true',
+      ),
+      `${COMPONENT.trim()}\navailability: {needs: [element-refs]}`,
+      `${COMPONENT.trim()}\ntheme: {accent: {part: root}}`,
+      COMPONENT.replace('type: boolean', 'type: opt-number'),
+      COMPONENT.replace('type: boolean', 'type: "runtime(Ref)"'),
+    ];
+    for (const component of cases)
+      expect(problems({component}).length, component).toBeGreaterThan(0);
+  });
+
+  it('runs in CI whenever the workspace dependencies are installed, not only for spec-only changes', () => {
+    const ci = parseYaml(
+      fs.readFileSync(path.join(REPO, '.github/workflows/ci.yml'), 'utf8'),
+    );
+    const steps = Object.values(ci.jobs).flatMap(job => job.steps ?? []);
+    const check = steps.find(
+      step => step.run === 'node scripts/check-contracts.mjs',
+    );
+    expect(check, 'a CI step runs the check').toBeTruthy();
+    expect(check.if).not.toMatch(/spec_only == 'true'|decided/);
   });
 
   it('lists the part targets the theme validates against', () => {
