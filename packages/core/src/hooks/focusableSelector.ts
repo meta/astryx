@@ -114,8 +114,7 @@ export function isVisiblyFocusable(el: HTMLElement): boolean {
 
 /**
  * Whether the browser renders `element`: neither it nor an ancestor has
- * `hidden` or `display: none`, and it is not `visibility: hidden` or
- * `collapse`.
+ * `display: none`, and it is not `visibility: hidden` or `collapse`.
  */
 export function isRendered(element: Element): boolean {
   const checkVisibility = (
@@ -137,9 +136,6 @@ export function isRendered(element: Element): boolean {
     current != null;
     current = current.parentElement
   ) {
-    if (current.hasAttribute('hidden')) {
-      return false;
-    }
     const style = view?.getComputedStyle(current);
     if (
       style?.display === 'none' &&
@@ -164,8 +160,8 @@ function isInvisible(style: CSSStyleDeclaration | undefined): boolean {
  * This read applies only without `checkVisibility()`. An engine that lays
  * out pages computes `display` from a popover's or dialog's open state, so
  * there `display: none` always hides. An engine that does no layout (jsdom)
- * computes `display: none` for an open popover and a shown dialog too, so
- * there neither is a reason to skip.
+ * computes `display: none` for an open popover and for a closed dialog, even
+ * one a test gives a box, so there neither is a reason to skip.
  */
 function isShownWithoutComputedDisplay(element: Element): boolean {
   if (hasLayout(element.ownerDocument)) {
