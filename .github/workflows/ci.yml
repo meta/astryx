@@ -1318,10 +1318,13 @@ jobs:
     needs: [admission, heavy-ci]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
     # One runner ran the whole UI project in ~16 minutes and set the PR's wall
-    # time. Vitest's --shard gives each leg an equal share of the files; the
-    # two slowest files (~3.5 minutes each) bound a leg, so more legs stop
-    # paying. `test` joins the legs: the job result is success only when
-    # every leg passed.
+    # time. Each leg runs files chosen by their recorded time
+    # (scripts/vitest-ui-durations.json, scripts/vitest-shard-sequencer.mjs),
+    # so the legs end together and the slowest file (~7 minutes) sets the
+    # floor. There are as many legs as end inside the job budget (AST-030
+    # DEC-17): four, about thirteen minutes each on the recorded suite.
+    # `test` joins the legs: the job result is success only when every leg
+    # passed.
     strategy:
       fail-fast: false
       # A pull request or merge-queue entry runs at most two legs at a time,
@@ -1500,6 +1503,11 @@ jobs:
         env:
           SCOPED: ${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
+          # Leg 1 also runs the checks above and the isolated benchmark below:
+          # 85 to 165 s more than the other legs in the measured runs. At
+          # three workers, that is about 420 s of recorded test time. Every
+          # leg reads the same value, so all legs split the files the same way.
+          VITEST_UI_FIRST_LEG_RESERVE_SECONDS: 420
         run: |
           if [ "$LAB_ONLY" = true ]; then
             # A change only to the Lab package runs every Lab test across the
