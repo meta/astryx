@@ -131,6 +131,10 @@ export const examples = defineExamples<ContextMenuProps>({
       text: 'Opens on a long press (500 ms) instead of a right-click; a pointer’s secondary button is not read.',
     },
     {
+      kind: 'platform',
+      text: 'Hardware keyboard, Android: the Menu key or Shift+F10 on the focused trigger opens the menu against the area, as the web’s keyboard-opened menu does; its first row takes the keyboard focus, Escape or Back closes it, and the trigger takes the focus back. iOS (an iPad’s hardware keyboard): not built; no key opens the menu.',
+    },
+    {
       kind: 'missing',
       text: 'Drawn menu: the hold that opens the menu cancels the press of a library control inside the area (its highlight goes; the release does nothing); its single child’s own onPress/onClick (an app’s cell, a React Native Pressable) skips that release too; a pressable deeper inside an app’s cell guards its handler with useContextMenuPressScope. The drawn menu has no lifted preview or dimmed backdrop (audit row 3); the iOS system context menu (SystemMenuProvider with the platform package) has both and cancels every touch inside the area, as UIKit does.',
     },

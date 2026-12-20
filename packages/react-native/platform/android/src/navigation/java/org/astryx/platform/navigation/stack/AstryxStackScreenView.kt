@@ -22,6 +22,7 @@
 // Emulator evidence only; not a device, accessibility or support claim.
 package org.astryx.platform.navigation.stack
 
+import org.astryx.platform.focus.ContextMenuKey
 import org.astryx.platform.seam.AstryxSeamColor
 import org.astryx.platform.seam.AstryxStackScreenEvents
 import org.astryx.platform.seam.AstryxStackScreenHost
@@ -42,6 +43,7 @@ import org.astryx.platform.seam.AstryxStackScreenSeamVerticalBarBehavior
 import org.astryx.platform.seam.AstryxStackScreenSeamVerticalBarCompression
 import android.content.Context
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -154,6 +156,9 @@ public class AstryxStackScreenView(context: Context) : ReactViewGroup(context), 
     }
     return super.dispatchTouchEvent(event)
   }
+
+  /** The context-menu keys (the Menu key, Shift+F10) open the focused control's context menu (ContextMenuKey). */
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean = super.dispatchKeyEvent(event) || ContextMenuKey.handle(this, event)
 
   /** The physical index among content children for a child inserted at React index [reactIndex]. */
   internal fun contentIndexFor(reactIndex: Int): Int = reactChildren.take(reactIndex.coerceAtMost(reactChildren.size)).count { it !is AstryxHeaderSlotView }

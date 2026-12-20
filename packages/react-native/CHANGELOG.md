@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Android: the Menu key and Shift+F10 open a `ContextMenu` from a hardware keyboard.** A keyboard-only user (no
+  screen reader) could not open a context menu: it opened from a touch hold, from the screen reader's "Show menu"
+  action and from the More button a screen reader adds, and no key opened it. Now, on the focused trigger, the Menu
+  key or Shift+F10 opens the menu against the trigger, as the web's keyboard-opened menu does: the key runs the
+  trigger's "Show menu" action. The menu's first row then takes the keyboard focus. Escape or Back closes the menu,
+  and the trigger takes the focus back; focus that the person moved out of the open menu stays where they put it.
+  Other keys, and a focused control with no context menu, are left alone. This works in a stack screen; iOS is not
+  built (no key opens the menu there). No app change is needed.
 - **Android: Chat's scroll-to-latest button is no keyboard stop while it is faded out.** At the end of a transcript the
   button stays mounted for its fade, hidden from touch and screen readers, but Tab, a D-pad or switch access could still
   land on it. It now sits in the platform's inert view while hidden, as an unselected drawn tab does, and comes back

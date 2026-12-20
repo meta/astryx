@@ -1,0 +1,220 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+// Instrumented: the context-menu keys (the Menu key, Shift+F10) on a focused control with React Native's `showMenu`
+// accessibility action (a ContextMenu trigger), through a host that hands them to ContextMenuKey as
+// AstryxStackScreenView does. The control's accessibility delegate stands in for React Native's: it lists the named
+// action under a custom id and, when the action runs, mounts a menu with two rows in a layer above the screen (as the
+// drawn ContextMenu does). The key's release runs the action, the menu's first row takes the keyboard focus, and when
+// the menu closes the control has the focus again. Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`,
+// or the test APK through `am instrument`.
+package org.astryx.platform.focus
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import androidx.test.platform.app.InstrumentationRegistry
+import com.facebook.react.R
+import com.facebook.react.bridge.JavaOnlyArray
+import com.facebook.react.bridge.JavaOnlyMap
+import org.astryx.platform.web.AstryxWebTestActivity
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+internal class ContextMenuKeyTest {
+  private val instrumentation = InstrumentationRegistry.getInstrumentation()
+  private lateinit var activity: AstryxWebTestActivity
+  private lateinit var screen: Host
+  private lateinit var before: View
+  private lateinit var bubble: View
+  private lateinit var plain: View
+  /** The drawn menu the action mounts over the screen (null while closed). */
+  private var menu: ViewGroup? = null
+  private var menuRows: List<View> = emptyList()
+  private var actionsRun = 0
+
+  /** A screen that hands keys no view handled to ContextMenuKey, as AstryxStackScreenView does. */
+  private class Host(context: Context) : LinearLayout(context) {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = super.dispatchKeyEvent(event) || ContextMenuKey.handle(this, event)
+  }
+
+  @Before
+  fun setUp() {
+    val intent = Intent(instrumentation.targetContext, AstryxWebTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    activity = instrumentation.startActivitySync(intent) as AstryxWebTestActivity
+    instrumentation.waitForIdleSync()
+    instrumentation.runOnMainSync {
+      screen = Host(activity).apply { orientation = LinearLayout.VERTICAL }
+      fun control(): View = View(activity).apply { isFocusable = true }
+      before = control()
+      bubble = control()
+      plain = control()
+      // React Native's props on the bubble: accessibilityActions = [{name: 'showMenu', label: 'Show menu'}].
+      bubble.setTag(R.id.accessibility_actions, JavaOnlyArray.of(JavaOnlyMap.of("name", "showMenu", "label", LABEL)))
+      bubble.accessibilityDelegate =
+          object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+              super.onInitializeAccessibilityNodeInfo(host, info)
+              info.addAction(AccessibilityNodeInfo.AccessibilityAction(CUSTOM_ID, LABEL))
+            }
+
+            override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+              if (action != CUSTOM_ID) return super.performAccessibilityAction(host, action, args)
+              actionsRun += 1
+              // JavaScript opens the menu a moment later: a layer above the screen with its rows.
+              host.postDelayed({ openMenu() }, 50)
+              return true
+            }
+          }
+      for (view in listOf(before, bubble, plain)) screen.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+      activity.root.addView(screen, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+    instrumentation.waitForIdleSync()
+  }
+
+  @After
+  fun tearDown() {
+    instrumentation.setInTouchMode(true)
+    instrumentation.runOnMainSync { activity.finish() }
+    instrumentation.waitForIdleSync()
+  }
+
+  private fun openMenu() {
+    val layer = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+    val rows = List(2) { View(activity).apply { isFocusable = true } }
+    for (row in rows) layer.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+    activity.root.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 2 * ROW_PX).apply { topMargin = 3 * ROW_PX })
+    menu = layer
+    menuRows = rows
+  }
+
+  private fun closeMenu() {
+    instrumentation.runOnMainSync {
+      menu?.let { activity.root.removeView(it) }
+      menu = null
+    }
+    instrumentation.waitForIdleSync()
+  }
+
+  /** Sends [keyCode] (down, then up) with [meta] through the window, as a hardware keyboard does. */
+  private fun press(keyCode: Int, meta: Int = 0) {
+    val now = SystemClock.uptimeMillis()
+    instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, meta))
+    instrumentation.sendKeySync(KeyEvent(now, now + 20, KeyEvent.ACTION_UP, keyCode, 0, meta))
+    instrumentation.waitForIdleSync()
+  }
+
+  private fun focused(): View? {
+    var view: View? = null
+    instrumentation.runOnMainSync { view = activity.window.decorView.findFocus() }
+    return view
+  }
+
+  private fun waitForFocus(expected: View, what: String) {
+    val deadline = SystemClock.uptimeMillis() + 3_000
+    while (SystemClock.uptimeMillis() < deadline) {
+      if (focused() === expected) return
+      SystemClock.sleep(20)
+    }
+    assertSame(what, expected, focused())
+  }
+
+  /** The menu's first row once the action's menu has mounted (JavaScript opens it a moment after the key). */
+  private fun firstMenuRow(): View {
+    val deadline = SystemClock.uptimeMillis() + 3_000
+    while (SystemClock.uptimeMillis() < deadline) {
+      var row: View? = null
+      instrumentation.runOnMainSync { row = if (menu != null) menuRows.first() else null }
+      row?.let { return it }
+      SystemClock.sleep(20)
+    }
+    throw AssertionError("the menu opened")
+  }
+
+  private fun focusBubble() {
+    instrumentation.setInTouchMode(false)
+    // The window leaves touch mode asynchronously.
+    val deadline = SystemClock.uptimeMillis() + 3_000
+    var touch = true
+    while (touch && SystemClock.uptimeMillis() < deadline) {
+      instrumentation.waitForIdleSync()
+      instrumentation.runOnMainSync { touch = bubble.isInTouchMode }
+      if (touch) SystemClock.sleep(20)
+    }
+    var taken = false
+    var state = ""
+    instrumentation.runOnMainSync {
+      taken = bubble.requestFocus()
+      state = "touchMode=${bubble.isInTouchMode} shown=${bubble.isShown} size=${bubble.width}x${bubble.height} focusable=${bubble.isFocusable} attached=${bubble.isAttachedToWindow} windowFocus=${bubble.hasWindowFocus()}"
+    }
+    instrumentation.waitForIdleSync()
+    assertTrue("the bubble takes focus ($state)", taken)
+  }
+
+  @Test
+  fun theMenuKeyOpensTheFocusedControlsMenuAndTheMenuTakesTheFocus() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    assertEquals("the key's release ran the showMenu action once", 1, actionsRun)
+    waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  @Test
+  fun shiftF10OpensItToo() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_F10, KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON)
+    assertEquals(1, actionsRun)
+    waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back")
+  }
+
+  @Test
+  fun focusMovedOutOfTheOpenMenuStaysWhereThePersonPutIt() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    instrumentation.runOnMainSync { assertTrue(before.requestFocus()) }
+    closeMenu()
+    SystemClock.sleep(200)
+    assertSame("the focus stays on the control the person moved to", before, focused())
+  }
+
+  @Test
+  fun otherKeysAndControlsWithoutTheActionAreLeftAlone() {
+    focusBubble()
+    // F10 alone and the Menu key with Ctrl are not context-menu keys.
+    press(KeyEvent.KEYCODE_F10)
+    press(KeyEvent.KEYCODE_MENU, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
+    assertEquals("no action ran", 0, actionsRun)
+    // A focused control with no showMenu action: the key is not consumed and nothing opens.
+    instrumentation.runOnMainSync { assertTrue(plain.requestFocus()) }
+    var consumed = true
+    instrumentation.runOnMainSync {
+      val now = SystemClock.uptimeMillis()
+      consumed = screen.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MENU, 0))
+    }
+    assertFalse("the key is left to the window", consumed)
+    assertEquals(0, actionsRun)
+  }
+
+  private companion object {
+    const val LABEL = "Show menu"
+    /** React Native numbers custom actions from 0x3f000000. */
+    const val CUSTOM_ID = 0x3f000001
+    const val ROW_PX = 120
+  }
+}
