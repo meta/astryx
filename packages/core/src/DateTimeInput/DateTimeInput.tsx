@@ -610,7 +610,7 @@ export interface DateTimeInputProps extends Omit<
    * pointer.
    *
    * @default 'touch'
-   * @deprecated Use `presentation`:
+   * @deprecated Use `presentation` (`spec:AST-043` FR3):
    * `'touch'` → `'adaptive-native'`, `'always'` → `'native'`,
    * `'never'` → `'adaptive-bottom-sheet'`. Still works exactly as released;
    * `presentation` wins when both are set.

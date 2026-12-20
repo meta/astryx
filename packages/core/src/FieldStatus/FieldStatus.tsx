@@ -150,8 +150,8 @@ export interface FieldStatusProps extends BaseProps<HTMLDivElement> {
 // call, a `FieldStatusVariant`-typed value included, resolves to the second,
 // which `ComponentProps<typeof FieldStatus>` reads.
 /**
- * @deprecated FieldStatus has no `tooltip` presentation:
- * it draws a plain message box with no tooltip.
+ * @deprecated FieldStatus has no `tooltip` presentation
+ * (`component:FieldStatus` FR7): it draws a plain message box with no tooltip.
  * Set `statusVariant="tooltip"` on the field control instead, which shows the
  * message from its on-field status icon. Removed in the next minor release.
  */
