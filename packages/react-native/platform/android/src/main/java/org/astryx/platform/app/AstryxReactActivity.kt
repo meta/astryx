@@ -42,6 +42,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import androidx.activity.OnBackPressedCallback
@@ -53,6 +54,7 @@ import com.facebook.react.ReactHost
 import com.facebook.react.modules.core.DefaultHardwareBackBtnHandler
 import com.facebook.react.modules.core.PermissionAwareActivity
 import com.facebook.react.modules.core.PermissionListener
+import org.astryx.platform.AstryxDialogBack
 import org.astryx.platform.AstryxPlatformInitializer
 import org.astryx.platform.AstryxPlatformRegistry
 import org.astryx.platform.ComponentRevision
@@ -63,6 +65,8 @@ public open class AstryxReactActivity : AppCompatActivity(), DefaultHardwareBack
     /** The behaviour revision of the shell classes (AstryxPlatformInfo.components: `AstryxReactActivity`). */
     public const val REVISION: Int = 1
     private const val PLACEHOLDER_MODULE = "main"
+    /** How soon after an Escape press React Native's default back still answers that press (its JavaScript round trip). */
+    private const val ESCAPE_DEFAULT_WINDOW_MS = 1500L
     private const val TAG = "AstryxPlatform"
     private const val SCREENS_FRAGMENT_FACTORY = "com.swmansion.rnscreens.fragment.restoration.RNScreensFragmentFactory"
     @Volatile private var registered = false
@@ -91,10 +95,18 @@ public open class AstryxReactActivity : AppCompatActivity(), DefaultHardwareBack
   /** What JavaScript last said about the root (null: it has not, so back goes to it as ReactActivity sends it). */
   private var jsCanConsumeBack: Boolean? = null
 
+  /**
+   * When the press JavaScript has now was the main window's Escape (AstryxDialogBack.takeEscapePress; uptime ms, else
+   * null): if JavaScript takes none of it, React Native's default back for it is dropped instead of leaving the app. Only
+   * the default that answers that press soon after counts, so a later BackHandler.exitApp() still leaves.
+   */
+  private var escapePressAt: Long? = null
+
   /** The one back callback: React Native's back handling (BackHandler → the library's BackRegistry → the navigators). */
   private val jsBackCallback =
       object : OnBackPressedCallback(RootBackGate.enabled(null)) {
         override fun handleOnBackPressed() {
+          escapePressAt = if (AstryxDialogBack.takeEscapePress()) SystemClock.uptimeMillis() else null
           // The keyboard's press: hide the IME, keep the focus, reach nothing in JavaScript (the IME's own back).
           if (AstryxImeBack.hideIfVisible(window)) return
           // False: no React instance yet (still loading): nothing in JavaScript can take it; the system finishes.
@@ -189,13 +201,19 @@ public open class AstryxReactActivity : AppCompatActivity(), DefaultHardwareBack
    * task back). This callback is off for that one press and then back to the gate's state.
    */
   override fun invokeDefaultOnBackPressed() {
-    jsBackCallback.isEnabled = false
-    // Below Android 12, when no other callback takes the press (a fragment back stack, an app's own callback), the system
-    // would finish the activity: move the task to the back instead, as API 31 does for the root. moveTaskToBack(false)
-    // declines when this activity is not the task's root; then the dispatcher has it.
-    val movedBack = RootBackGate.moveTaskBackAtRoot(otherCallbackEnabled = onBackPressedDispatcher.hasEnabledCallbacks()) && moveTaskToBack(false)
-    if (!movedBack) onBackPressedDispatcher.onBackPressed()
-    jsBackCallback.isEnabled = RootBackGate.enabled(jsCanConsumeBack)
+    // The main window's Escape that JavaScript did not take: nothing happens (Back here would leave the app).
+    val escapeAt = escapePressAt
+    escapePressAt = null
+    val escapeDropped = escapeAt != null && SystemClock.uptimeMillis() - escapeAt < ESCAPE_DEFAULT_WINDOW_MS
+    if (!escapeDropped) {
+      jsBackCallback.isEnabled = false
+      // Below Android 12, when no other callback takes the press (a fragment back stack, an app's own callback), the
+      // system would finish the activity: move the task to the back instead, as API 31 does for the root.
+      // moveTaskToBack(false) declines when this activity is not the task's root; then the dispatcher has it.
+      val movedBack = RootBackGate.moveTaskBackAtRoot(otherCallbackEnabled = onBackPressedDispatcher.hasEnabledCallbacks()) && moveTaskToBack(false)
+      if (!movedBack) onBackPressedDispatcher.onBackPressed()
+      jsBackCallback.isEnabled = RootBackGate.enabled(jsCanConsumeBack)
+    }
   }
 
   override fun onNewIntent(intent: Intent) {

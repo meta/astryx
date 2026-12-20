@@ -130,6 +130,16 @@ class AstryxDialogBackTest {
     assertEquals(KeyOutcome.DISPATCHER, main(isUp = true, canConsumeBack = AstryxRootBack.answers(true)))
   }
 
+  // The press the main window sends is marked as Escape's for the callback that answers it, once, and only during it.
+  @Test
+  fun theMainWindowsPressIsMarkedAsEscapeOnceAndOnlyWhileItIsDispatched() {
+    assertEquals(false, AstryxDialogBack.takeEscapePress())
+    val seen = AstryxDialogBack.asEscapePress { listOf(AstryxDialogBack.takeEscapePress(), AstryxDialogBack.takeEscapePress()) }
+    assertEquals("the answering callback sees it once", listOf(true, false), seen)
+    AstryxDialogBack.asEscapePress { Unit }
+    assertEquals("nothing is left marked after the dispatch", false, AstryxDialogBack.takeEscapePress())
+  }
+
   // The adopted activities are held weakly: one destroyed by a configuration change is not retained (no leak).
   @Test
   fun anAdoptedKeyIsAddedOnceAndNotRetainedOnceUnreachable() {

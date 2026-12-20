@@ -1,13 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Instrumented: Escape in the activity's main window, adopted as the AstryxBack module adopts it when its host resumes.
+// Instrumented: Escape in an activity's main window, adopted as the AstryxBack module adopts the shell's activity when its
+// host resumes (here a test activity, adopted directly).
 // Real key events go through the window (the input dispatcher, its view tree, the activity's own key handling and then
 // the window's unhandled-key listeners) with the window out of touch mode, as a hardware keyboard leaves it. JavaScript's
-// word through the module (setRootBackEnabled) says whether a stack screen can go back or a back consumer is open, and an
+// word on the root back gate (AstryxRootBack) says whether a stack screen can go back or a back consumer is open, and an
 // enabled callback on the activity's dispatcher stands for the root gate's (it stays on below Android 12): one Escape
 // reaches it once. With a React Native Modal's dialog open, Escape closes only the dialog. At the root (JavaScript said
 // nothing takes back) Escape is left alone even with the callback on, and the activity stays. A focused view, or the
-// activity's own key handling, that takes Escape keeps it. Runs on an
+// activity's own onKeyDown, that takes Escape keeps it. Runs on an
 // emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through `am instrument`.
 package org.astryx.platform
 
@@ -15,15 +16,13 @@ import android.content.Intent
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.ViewGroup
-import android.view.Window
 import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.test.platform.app.InstrumentationRegistry
 import com.facebook.react.bridge.BridgeReactContext
-import com.facebook.react.bridge.JavaOnlyMap
-import java.lang.reflect.Proxy
+import org.astryx.platform.app.AstryxRootBack
 import org.astryx.platform.web.AstryxWebTestActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -72,11 +71,11 @@ internal class MainWindowEscapeKeyTest {
             }
           }
       activity.onBackPressedDispatcher.addCallback(activity, callback)
-      // The AstryxBack module of the app's runtime, its host resumed with this activity current.
+      // A React Native context reports the Modal windows (AstryxBack adopts each); the main window is adopted directly.
       val context = BridgeReactContext(activity)
       module = AstryxBackModule(context)
-      context.onHostResume(activity)
       reactContext = context
+      AstryxDialogBack.adoptMainWindow(activity)
     }
     instrumentation.waitForIdleSync()
     setJsCanConsumeBack(true)
@@ -90,6 +89,7 @@ internal class MainWindowEscapeKeyTest {
   fun tearDown() {
     instrumentation.runOnMainSync {
       dialog?.dismiss()
+      AstryxRootBack.apply(activity, null)
       module?.invalidate()
       activity.finish()
     }
@@ -99,9 +99,9 @@ internal class MainWindowEscapeKeyTest {
     instrumentation.setInTouchMode(true)
   }
 
-  /** JavaScript's word on the root back gate, as the library sends it on every change (applied on the main thread). */
+  /** JavaScript's word on the root back gate, as AstryxBack applies it to the current activity. */
   private fun setJsCanConsumeBack(value: Boolean) {
-    instrumentation.runOnMainSync { module?.setRootBackEnabled(JavaOnlyMap.of("enabled", value)) }
+    instrumentation.runOnMainSync { AstryxRootBack.apply(activity, value) }
     instrumentation.waitForIdleSync()
   }
 
@@ -180,25 +180,15 @@ internal class MainWindowEscapeKeyTest {
   }
 
   @Test
-  fun theActivitysOwnEscapeHandlingKeepsIt() {
+  fun anActivityWhoseOnKeyDownTakesEscapeKeepsIt() {
     var activityEscapes = 0
-    instrumentation.runOnMainSync {
-      // The activity is its window's callback: a callback that takes Escape stands for the activity's own key handling.
-      val window = activity.window
-      val original = window.callback
-      window.callback =
-          Proxy.newProxyInstance(Window.Callback::class.java.classLoader, arrayOf(Window.Callback::class.java)) { _, method, args ->
-            val event = args?.firstOrNull() as? KeyEvent
-            if (method.name == "dispatchKeyEvent" && event?.keyCode == KeyEvent.KEYCODE_ESCAPE) {
-              if (event.action == KeyEvent.ACTION_UP) activityEscapes++
-              true
-            } else {
-              if (args == null) method.invoke(original) else method.invoke(original, *args)
-            }
-          } as Window.Callback
+    activity.onKeyDownHook = { keyCode, _ -> keyCode == KeyEvent.KEYCODE_ESCAPE }
+    activity.onKeyUpHook = { keyCode, _ ->
+      if (keyCode == KeyEvent.KEYCODE_ESCAPE) activityEscapes++
+      keyCode == KeyEvent.KEYCODE_ESCAPE
     }
     press(KeyEvent.KEYCODE_ESCAPE)
-    assertEquals("the activity's Escape presses", 1, activityEscapes)
+    assertEquals("the activity's onKeyUp Escapes", 1, activityEscapes)
     assertEquals("pops while the activity handles Escape", 0, pops)
   }
 
