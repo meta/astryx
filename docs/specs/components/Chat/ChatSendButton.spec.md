@@ -107,6 +107,59 @@ observable semantic surface without duplicating the prop table.
 | Size         | `sm`; `md`                                                     | Selects the delegated Button size while preserving circular treatment.                 | Both states.                              | `md`.                                                       | `component:ChatSendButton`          | Stable    | Values outside the public union are rejected by TypeScript.                                 |
 | Root surface | ref; supported Button DOM/data/ARIA/events; style/class/xstyle | Extends and styles the rendered Button without replacing component-owned action logic. | Every render.                             | Omitted.                                                    | `architecture:public-component-api` | Stable    | Unsupported BaseProps omissions remain unsupported; owned semantics win accidental clashes. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChatSendButton
+cites: [FR1, FR2, FR7, AR2, AR3, AV3, FR6, ORD3, ORD5, PR1, FR5, ORD1, ORD2]
+outcome:
+  role: button
+  name: own
+  reachable: when-enabled
+  sequential: confirm
+  states: [disabled]
+parts:
+  root: {}
+  action button: {}
+props:
+  isStopShown: {type: boolean, doc: Whether the stop button is shown.}
+  isDisabled: {type: boolean, doc: Whether the send button is disabled.}
+  onSend: {type: callback(), doc: Called when the user clicks send.}
+  onStop:
+    type: callback()
+    doc: Called when the user clicks stop during streaming.
+  sendIcon: {type: content, doc: Custom icon for the send state.}
+  stopIcon: {type: content, doc: Custom icon for the stop state.}
+  size: {type: 'enum[sm,md]', default: md, doc: Button size.}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  send-state:
+    part: action button
+    bind: {}
+```
+
+### Send state module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: send-state
+doc: Send or stop, explicit props over context; the state action runs before a generic click.
+ports: {}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                         | Basis                                                                                    |

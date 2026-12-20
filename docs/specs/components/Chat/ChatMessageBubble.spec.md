@@ -104,6 +104,61 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 Consumer syntax and prop defaults remain in `ChatMessageBubble.doc.mjs`.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChatMessageBubble
+cites:
+  - FR1
+  - FR2
+  - FR3
+  - FR4
+  - FR9
+  - AR1
+  - AR2
+  - AR3
+  - AV2
+  - FR6
+  - FR7
+  - FR8
+  - ORD1
+  - ORD2
+  - PR1
+  - PR2
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  children:
+    type: content
+    required: true
+    doc: 'Bubble content: text, Markdown, or any ReactNode.'
+  variant:
+    type: named(ChatMessageBubbleVariant:enum[filled,ghost])
+    default: filled
+    doc: Visual variant.
+  name:
+    type: content
+    doc: Sender name rendered above the bubble, aligned with bubble text padding.
+  metadata:
+    type: content
+    doc: Metadata content rendered below the bubble, aligned with bubble text padding.
+  group:
+    type: enum[first,middle,last]
+    doc: Position within a multi-bubble group.
+  width:
+    type: named(SizeValue:length)
+    doc: Width of the bubble (number = pixels, string = used as-is).
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                   | Basis                                                                      |

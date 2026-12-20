@@ -99,6 +99,161 @@ imperative editing handle.
 | imperative editing | insert token; expand token; insert text; focus; get value                   | Lets composing features such as dictation operate through the editor's owned behavior.      | while mounted                   | none                        | `component:ChatComposerInput` | stable    | Calls without a mounted editor are no-ops or return an empty value.   |
 | Return key label   | `EnterKeyHint`: `enter`, `done`, `go`, `next`, `previous`, `search`, `send` | What the touch keyboard's Return key says; it does not change what Enter does.              | every editor                    | `send`                      | `component:ChatComposerInput` | stable    | TypeScript rejects other values.                                      |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChatComposerInput
+cites:
+  - FR1
+  - FR2
+  - FR3
+  - FR8
+  - FR17
+  - AR1
+  - AR2
+  - AV2
+  - FR9
+  - PR1
+  - PR2
+  - PR3
+  - FR5
+  - FR6
+  - ORD4
+  - ORD5
+  - ORD1
+  - ORD2
+  - FR7
+  - FR10
+  - FR11
+  - FR12
+  - FR13
+  - FR14
+  - FR15
+  - ORD3
+outcome:
+  role: text-box
+  name: label-prop
+  reachable: when-enabled
+  sequential: read-then-actions
+  states: [disabled]
+parts:
+  root: {}
+  input root: {}
+  editable surface: {}
+  placeholder: {}
+  trigger menu: {}
+  inline token: {}
+props:
+  handleRef:
+    type: runtime(React.Ref<ChatComposerInputHandle>)
+    class: web
+    doc: 'Imperative handle for programmatic control: insertToken, expandToken, insertText, focus, and getValue.'
+  value: {type: string, doc: Controlled input value.}
+  onChange: {type: callback(string), doc: Called when the input value changes.}
+  placeholder:
+    type: string
+    default: Type a message...
+    doc: Placeholder text shown when the input is empty.
+  maxRows:
+    type: integer
+    default: 8
+    doc: Maximum visible rows before the input scrolls.
+  triggers:
+    type: runtime(ChatComposerTrigger[])
+    class: web
+    doc: Trigger definitions for typeahead menus.
+  debounceMs:
+    type: number
+    default: 150
+    doc: Debounce delay for async search sources to avoid excessive network requests.
+  hasHistory:
+    type: boolean
+    default: true
+    doc: Enable ArrowUp/Down to recall previously submitted messages.
+  label:
+    type: string
+    default: Message input
+    doc: Accessible label announced by screen readers.
+  isDisabled: {type: boolean, default: false, doc: Disables the input.}
+  onPaste:
+    type: 'runtime(( event: ClipboardEvent<HTMLDivElement>, text: string, ) => boolean | void)'
+    class: web
+    doc: Called when plain text is pasted.
+  pasteAsToken:
+    type: runtime(UseChatPasteAsTokenReturn | false)
+    class: web
+    doc: Paste-as-token behavior.
+  onFiles:
+    type: 'runtime((files: File[]) => void)'
+    class: web
+    doc: Called when files are pasted or dropped onto the input.
+  onSubmit:
+    type: callback(string)
+    doc: Called when the user presses Enter without Shift.
+  onKeyDown:
+    type: 'runtime((event: KeyboardEvent<HTMLDivElement>) => void)'
+    class: web
+    doc: Key-down handler invoked before the built-in Enter/history behavior (after any open trigger menu).
+  enterKeyHint:
+    type: named(EnterKeyHint:enum[enter,done,go,next,previous,search,send])
+    default: send
+    doc: What the Return key of a touch keyboard says (the native enterkeyhint).
+offers:
+  text-entry:
+    - physical-keys
+    - scan-keyboard
+    - touch-keyboard
+    - dictation
+    - character-wheel
+    - handwriting
+    - grid-keyboard
+    - handoff
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  composer-intake:
+    part: editable surface
+    bind: {}
+  draft-source:
+    part: editable surface
+    bind: {}
+  composer-trigger:
+    part: trigger menu
+    bind: {}
+```
+
+### Composer intake module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: composer-intake
+doc: Paste goes to onPaste, then paste-as-token, then plain text; files stop native handling and reach onFiles when enabled.
+ports: {}
+```
+
+### Composer trigger module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: composer-trigger
+doc: 'Trigger queries in a composer: when they start and end, which answers count, how keys reach them.'
+ports: {}
+```
+
+### Draft source module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: draft-source
+doc: The draft comes from value, then context, then the DOM; edits go to the matching callback.
+ports: {}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Basis                                                                       |

@@ -113,6 +113,40 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 Consumer syntax and prop defaults remain in `ChatLayoutScrollButton.doc.mjs`.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChatLayoutScrollButton
+cites: [FR1, FR2, FR4, FR6, AR1, AR2, AR5, FR9, PR1]
+outcome:
+  role: button
+  name: label-prop
+  reachable: when-enabled
+  sequential: confirm
+parts:
+  root: {}
+props:
+  isVisible: {type: boolean, required: true, doc: Whether the button is visible.}
+  label: {type: string, doc: Optional label that expands the button (e.g.}
+  onClick:
+    type: callback()
+    required: true
+    doc: 'Click handler: typically scrolls to bottom and dismisses the new message indicator.'
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                            | Basis                                                                          |
