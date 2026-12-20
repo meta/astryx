@@ -747,6 +747,94 @@
     "defaultMessage": "此 {itemName} 已位於{boundary, select, first {最前面} last {最後面} other {}}。",
     "description": "Screen-reader-only live announcement when an arrow-key reorder attempt has no effect because the record is already at that end of the list. `{itemName}` is the consumer's singular noun for one record; `{boundary}` is always exactly \"first\" or \"last\"."
   },
+  "@astryx.codeDiff.label": {
+    "defaultMessage": "差異",
+    "description": "Accessible name of a CodeDiff's scrollable code area when the file has no path to name it."
+  },
+  "@astryx.codeDiff.renamedPath": {
+    "defaultMessage": "{oldPath} → {newPath}",
+    "description": "File path shown in a CodeDiff header when the file was renamed. `{oldPath}` and `{newPath}` are file paths and must stay untranslated; keep the arrow pointing from the old path to the new one."
+  },
+  "@astryx.codeDiff.statusAdded": {
+    "defaultMessage": "已新增",
+    "description": "Badge in a CodeDiff file header marking a file that the change creates."
+  },
+  "@astryx.codeDiff.statusDeleted": {
+    "defaultMessage": "已刪除",
+    "description": "Badge in a CodeDiff file header marking a file that the change removes."
+  },
+  "@astryx.codeDiff.statusRenamed": {
+    "defaultMessage": "已重新命名",
+    "description": "Badge in a CodeDiff file header marking a file that the change moves to a new path."
+  },
+  "@astryx.codeDiff.addedCount": {
+    "defaultMessage": "+{count, number}",
+    "description": "Compact count of added lines shown in a CodeDiff file header, e.g. \"+12\". Hidden from screen readers, which hear `@astryx.codeDiff.stats` instead."
+  },
+  "@astryx.codeDiff.removedCount": {
+    "defaultMessage": "−{count, number}",
+    "description": "Compact count of removed lines shown in a CodeDiff file header, e.g. \"−3\" (a minus sign). Hidden from screen readers, which hear `@astryx.codeDiff.stats` instead."
+  },
+  "@astryx.codeDiff.stats": {
+    "defaultMessage": "{added, plural, other {新增 # 行}}，{removed, plural, other {刪除 # 行}}",
+    "description": "Screen-reader text for the line counts in a CodeDiff file header, e.g. \"12 lines added, 3 lines removed\"."
+  },
+  "@astryx.codeDiff.added": {
+    "defaultMessage": "已新增",
+    "description": "Screen-reader text marking one line of a CodeDiff as added by the change; sighted readers see a + sign and a tinted row."
+  },
+  "@astryx.codeDiff.removed": {
+    "defaultMessage": "已刪除",
+    "description": "Screen-reader text marking one line of a CodeDiff as removed by the change; sighted readers see a - sign and a tinted row."
+  },
+  "@astryx.codeDiff.lineNumberButton": {
+    "defaultMessage": "{side, select, old {原始第 {line, number} 行} other {變更後第 {line, number} 行}}",
+    "description": "Accessible label of a clickable line number in a CodeDiff (callers use it, for example, to start a comment on that line). `side` is `old` for the file before the change and `new` for the file after it; `line` is the line number in that version."
+  },
+  "@astryx.codeDiff.columnOldLine": {
+    "defaultMessage": "原始行號",
+    "description": "Screen-reader-only header of a CodeDiff column holding line numbers in the file before the change. Pairs with `@astryx.codeDiff.lineNumberButton` (\"Original line …\")."
+  },
+  "@astryx.codeDiff.columnNewLine": {
+    "defaultMessage": "變更後行號",
+    "description": "Screen-reader-only header of a CodeDiff column holding line numbers in the file after the change. Pairs with `@astryx.codeDiff.lineNumberButton` (\"Changed line …\")."
+  },
+  "@astryx.codeDiff.columnChange": {
+    "defaultMessage": "變更",
+    "description": "Screen-reader-only header of a CodeDiff column that marks each line as added or removed (noun: the kind of change)."
+  },
+  "@astryx.codeDiff.columnCode": {
+    "defaultMessage": "程式碼",
+    "description": "Screen-reader-only header of the source-code column in a CodeDiff's single-column (unified) view."
+  },
+  "@astryx.codeDiff.columnOldCode": {
+    "defaultMessage": "原始程式碼",
+    "description": "Screen-reader-only header of the source-code column for the file before the change, in a CodeDiff's side-by-side (split) view."
+  },
+  "@astryx.codeDiff.columnNewCode": {
+    "defaultMessage": "變更後的程式碼",
+    "description": "Screen-reader-only header of the source-code column for the file after the change, in a CodeDiff's side-by-side (split) view."
+  },
+  "@astryx.codeDiff.binary": {
+    "defaultMessage": "不顯示二進位檔案",
+    "description": "Message in place of line changes in a CodeDiff when the file is binary and has no text diff."
+  },
+  "@astryx.codeDiff.noChanges": {
+    "defaultMessage": "無內容變更",
+    "description": "Message in a CodeDiff when a file changed only its path or mode, so there are no line changes to show."
+  },
+  "@astryx.codeDiff.largeChange": {
+    "defaultMessage": "大量變更：{count, plural, other {# 行}}",
+    "description": "Label of a folded block in a CodeDiff. The change was too large to compare line by line, so the block shows its old lines as removed and its new lines as added, folded until the reader opens it. `{count}` is the number of removed plus added lines in the block; some can be the same on both sides, because the block was not compared. Keep it short: it shares one row with the Show full diff button."
+  },
+  "@astryx.codeDiff.showFullDiff": {
+    "defaultMessage": "顯示完整差異",
+    "description": "Button beside `@astryx.codeDiff.largeChange` in a CodeDiff that shows the folded lines of a large change. Pairs with `@astryx.codeDiff.hideFullDiff`."
+  },
+  "@astryx.codeDiff.hideFullDiff": {
+    "defaultMessage": "隱藏完整差異",
+    "description": "Button beside `@astryx.codeDiff.largeChange` in a CodeDiff that folds the lines of a large change again after `@astryx.codeDiff.showFullDiff` showed them."
+  },
   "@astryx.markdownHeadingLinks.copied": {
     "defaultMessage": "已複製連結",
     "description": "Accessible name on the Markdown heading copy button and text announced to a polite live region for ~1.5s after a successful copy. Sentence meaning \"Link copied\"; pairs with `markdownHeadingLinks.copy`."
