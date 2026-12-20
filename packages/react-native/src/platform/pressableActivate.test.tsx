@@ -12,9 +12,16 @@ import {act} from 'react-test-renderer';
 import type {ReactTestInstance} from 'react-test-renderer';
 import {renderWithTheme} from '../../test/render';
 import {findByTestID} from '../../test/tree';
+import {AppShellContext} from '../AppShell/internal/context';
 import {Button} from '../Button/Button';
+import {PageDotsView} from '../Carousel/internal/pageDots';
 import {DropdownMenu} from '../DropdownMenu/DropdownMenu';
 import {IconButton} from '../IconButton/IconButton';
+import {MobileNavToggle} from '../MobileNav/MobileNavToggle';
+import {
+  resetToggleOrigin,
+  sideFromLastToggle,
+} from '../MobileNav/internal/toggleOrigin';
 import {MoreMenu} from '../MoreMenu/MoreMenu';
 import {ToggleButton} from '../ToggleButton/ToggleButton';
 import {Pressable} from './Pressable';
@@ -152,6 +159,64 @@ describe('iOS: a VoiceOver double-tap or Full Keyboard Access Space activates th
       act(() => tap?.());
       expect(blocked).not.toHaveBeenCalled();
       act(() => off.unmount());
+    });
+  });
+});
+
+describe('iOS: a press that reads its touch answers the activation itself (an activation has no position)', () => {
+  it('page dots (adjustable): the double-tap steps forward, as the increment action does; at the last page or disabled it does nothing', () => {
+    withOS('ios', () => {
+      const onChange = jest.fn();
+      const dots = (page: number, isDisabled = false) =>
+        renderWithTheme(
+          <PageDotsView
+            id="dots"
+            inspectName="PageDots"
+            page={page}
+            totalPages={4}
+            onChange={onChange}
+            isDisabled={isDisabled}
+          />,
+        );
+      activate(findByTestID(dots(2).root, 'dots'));
+      expect(onChange).toHaveBeenLastCalledWith(3);
+      activate(findByTestID(dots(4).root, 'dots'));
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(
+        findByTestID(dots(2, true).root, 'dots').props.onAccessibilityTap,
+      ).toBeUndefined();
+    });
+  });
+
+  it('MobileNavToggle: the double-tap opens the drawer from the toggle’s side (its measured centre stands for the touch)', () => {
+    withOS('ios', () => {
+      resetToggleOrigin();
+      const setMobileNavOpen = jest.fn();
+      const tree = renderWithTheme(
+        <AppShellContext.Provider
+          value={{
+            isMobile: true,
+            hasMobileNav: true,
+            isMobileNavOpen: false,
+            setMobileNavOpen,
+          }}>
+          <MobileNavToggle id="toggle" />
+        </AppShellContext.Provider>,
+      );
+      // The toggle measured at the window's right end (a trailing toggle).
+      const node = findByTestID(tree.root, 'toggle');
+      const owner = node.instance ? node : node.parent;
+      (
+        owner?.instance as {
+          measureInWindow: (
+            callback: (x: number, y: number, width: number) => void,
+          ) => void;
+        }
+      ).measureInWindow = callback => callback(700, 0, 44);
+      activate(node);
+      expect(setMobileNavOpen).toHaveBeenCalledWith(true);
+      expect(sideFromLastToggle(false)).toBe('end');
+      act(() => tree.unmount());
     });
   });
 });

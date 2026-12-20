@@ -13,9 +13,8 @@
  * - `pressRetentionOffset` is PRESS_RETENTION_OFFSET (0): the press rect is the frame + hitSlop, so leaving the element
  *   is an exit, which the controller turns into a cancel.
  * - With `onLongPress`, the long-press delay makes the whole hold LONG_PRESS_MS whatever `unstable_pressDelay` is (R4).
- * - iOS: VoiceOver's double-tap and Full Keyboard Access's Space run `onPress`, as a tap does, unless the caller gives
- *   its own activation; a disabled target runs nothing. Without this, iOS taps the element's centre, and another
- *   control there can take that touch.
+ * - iOS: VoiceOver double-tap and Full Keyboard Access Space run `onPress`. A caller's `onAccessibilityTap` replaces
+ *   it. A disabled target gets none.
  * Responder-model facts only; nothing here is device feel.
  */
 import React from 'react';
@@ -106,11 +105,20 @@ export function Pressable({
   );
 }
 
-/** The press event an assistive activation passes to `onPress`: no touch, so no position (a press handler reads none). */
+/**
+ * The press event an assistive activation passes to `onPress`. There is no touch, so it has no position and no
+ * touches; a handler that reads a position names its own `onAccessibilityTap` (a library test finds the ones that do).
+ */
 function accessibilityTapEvent(): GestureResponderEvent {
+  const timestamp = Date.now();
   return {
-    nativeEvent: {},
+    nativeEvent: {timestamp, touches: [], changedTouches: []},
+    timeStamp: timestamp,
     persist: () => undefined,
+    preventDefault: () => undefined,
+    stopPropagation: () => undefined,
+    isDefaultPrevented: () => false,
+    isPropagationStopped: () => false,
   } as unknown as GestureResponderEvent;
 }
 

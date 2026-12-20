@@ -101,6 +101,25 @@ function ToggleButton({
         recordTogglePress(event.nativeEvent?.pageX ?? Number.NaN, window.width);
         shell.setMobileNavOpen(!shell.isMobileNavOpen);
       }}
+      // An assistive activation (iOS: VoiceOver double-tap, Full Keyboard Access Space) has no touch position: the
+      // toggle's own centre stands for it, so the drawer opens from the toggle's side as a tap there would.
+      onAccessibilityTap={() => {
+        const toggle = () => shell.setMobileNavOpen(!shell.isMobileNavOpen);
+        const node = ref.current as {
+          measureInWindow?: (
+            callback: (x: number, y: number, width: number) => void,
+          ) => void;
+        } | null;
+        if (typeof node?.measureInWindow !== 'function') {
+          recordTogglePress(Number.NaN, window.width);
+          toggle();
+          return;
+        }
+        node.measureInWindow((x, _y, width) => {
+          recordTogglePress(x + width / 2, window.width);
+          toggle();
+        });
+      }}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       android_ripple={feedback.androidRipple}

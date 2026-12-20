@@ -4,11 +4,14 @@
 
 - **iOS: a library press target answers its own assistive activation.** On React Native's new architecture,
   `accessibilityActivate` (VoiceOver's double-tap, Full Keyboard Access's Space) calls only a view's
-  `onAccessibilityTap`; without one, UIKit taps the element's centre. Every library press target (Button, IconButton,
-  ToggleButton, a DropdownMenu or MoreMenu trigger, and the rest built on the library's Pressable) now answers
+  `onAccessibilityTap`; without one, UIKit taps the element's centre. Every press target built on the library's
+  Pressable (Button, IconButton, ToggleButton, a DropdownMenu or MoreMenu trigger and the rest) now answers
   `accessibilityActivate` with its own press instead of that tap at its centre; a disabled target runs nothing, and a
-  target that names its own activation keeps it. Android is unchanged: TalkBack's double-tap goes through the press. No
-  app change is needed.
+  target that names its own activation keeps it. The activation has no touch position: Carousel's page dots step forward
+  one page (as their increment action does), and MobileNavToggle opens the drawer from its own side. An app's own
+  `onPress` or `onClick` on such a target gets an event with no position then. Not covered: a link inside text
+  (Markdown's inline links), which keeps UIKit's tap. Android is unchanged: TalkBack's double-tap goes through the
+  press. No app change is needed.
 - **Android: a tab bar hidden by scroll is no keyboard stop.** With `minimize="onScrollDown"` (drawn tabs) or
   `tabBarMinimizeBehavior: 'onScrollDown'` (the system tabs host), the bar slides below the screen as the content
   scrolls down, and Android's focus search ignores the slide, so Tab and the arrow keys stopped on tab items nobody could
