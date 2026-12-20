@@ -15,6 +15,15 @@
   without a stack, a dialog or other modal window), other keys, touch and screen readers are unchanged. No app change is
   needed.
 
+- **Android: a tab bar hidden by scroll is no keyboard stop.** With `minimize="onScrollDown"` (drawn tabs) or
+  `tabBarMinimizeBehavior: 'onScrollDown'` (the system tabs host), the bar slides below the screen as the content
+  scrolls down, and Android's focus search ignores the slide, so Tab and the arrow keys stopped on tab items nobody could
+  see (the last stops of a long screen). While the bar is wholly away, it and its bottom accessory now leave keyboard
+  focus and the accessibility tree, and a focus inside moves out; as it slides back, both return. The drawn bar's
+  floating action button, whose lane the slide leaves on screen, keeps its touch and focus; under Reduce Motion, where
+  the bar fades instead, it leaves with the bar. A drawn bar hidden with `isVisible={false}` leaves keyboard focus too,
+  its floating action button included. No app change is needed.
+
 - **Android: Chat's scroll-to-latest button is no keyboard stop while it is faded out.** At the end of a transcript the
   button stays mounted for its fade, hidden from touch and screen readers, but Tab, a D-pad or switch access could still
   land on it. It now sits in the platform's inert view while hidden, as an unselected drawn tab does, and comes back

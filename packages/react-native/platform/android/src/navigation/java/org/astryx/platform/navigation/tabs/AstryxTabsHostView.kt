@@ -31,7 +31,8 @@
 //
 // Hide-on-scroll (`tabBarMinimizeBehavior` `onScrollDown`/`onScrollUp`; `automatic` = `never` on Android): the selected
 // tab's scroll target (core's AstryxScrollTarget, not HideViewOnScrollBehavior) slides the bar and the accessory down
-// and back; the content's insets do not change while it slides. The rail never hides. `tabBarHidden` removes the bar.
+// and back; the content's insets do not change while it slides. Slid away, they leave keyboard focus and the
+// accessibility tree, and take both back as they return. The rail never hides. `tabBarHidden` removes the bar.
 //
 // Insets: the window's system bars and cut-out within the host, with the bar (or rail) and the accessory folded in,
 // reach each tab as WindowInsets (a nested stack reads them normally) and, for a stack-less tab, as onScreenInsetsChange.
@@ -1001,10 +1002,33 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
   private fun applyHidden(animated: Boolean) {
     if (!hideOnScroll.hidden) barHiddenByScroll = false
     val view = navView ?: return
-    val distance = if (barHiddenByScroll && kind == TabBarKind.BAR) (view.height + accessorySlot.height).toFloat() else 0f
-    for (target in listOf<View>(view, accessorySlot)) {
+    val away = barHiddenByScroll && kind == TabBarKind.BAR
+    val distance = if (away) (view.height + accessorySlot.height).toFloat() else 0f
+    for (target in listOf<ViewGroup>(view, accessorySlot)) {
       target.animate().cancel()
       if (animated) target.animate().translationY(distance).setDuration(BAR_SLIDE_MS).start() else target.translationY = distance
+      setReachable(target, !away)
+    }
+  }
+
+  /** Each slid-away view's descendant focus rule and accessibility setting before it left, restored when it is back. */
+  private val reachBefore = java.util.WeakHashMap<View, Pair<Int, Int>>()
+
+  /**
+   * Slid away by scroll, the bar and the accessory leave keyboard focus (AstryxFocusBlock, as an inert view does; a
+   * focus inside is cleared) and the accessibility tree: Android's focus search ignores a translation, so Tab would stop
+   * on a tab item below the screen. Back on screen they take both back.
+   */
+  private fun setReachable(target: ViewGroup, reachable: Boolean) {
+    if (!reachable) {
+      if (reachBefore.containsKey(target)) return
+      reachBefore[target] = target.descendantFocusability to target.importantForAccessibility
+      org.astryx.platform.focus.AstryxFocusBlock.block(target)
+      target.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    } else {
+      val (focusability, accessibility) = reachBefore.remove(target) ?: return
+      org.astryx.platform.focus.AstryxFocusBlock.unblock(target, focusability)
+      target.importantForAccessibility = accessibility
     }
   }
 
