@@ -315,6 +315,26 @@ describe('specReaderTests: the tests a spec-only change runs (spec:AST-030 FR2)'
     ).toEqual(['scripts/plan.test.mjs']);
   });
 
+  it('lists the tests that read the recorded UI test times for a change to them', () => {
+    const timesSources = {
+      'scripts/split.mjs':
+        "import fs from 'node:fs';\nexport const UI_DURATIONS = path.join(ROOT, 'scripts/vitest-ui-durations.json');",
+      'scripts/split.test.mjs': "import {UI_DURATIONS} from './split.mjs';",
+      'scripts/other.test.mjs':
+        "import fs from 'node:fs';\nfs.readFileSync('scripts/other.json');",
+    };
+    const timesFiles = [
+      ...Object.keys(timesSources),
+      'scripts/vitest-ui-durations.json',
+      'scripts/other.json',
+    ];
+    expect(
+      specReaderTests(timesFiles, file => timesSources[file] ?? '', [
+        'scripts/vitest-ui-durations.json',
+      ]),
+    ).toEqual(['scripts/split.test.mjs']);
+  });
+
   it('lists the tests that read the recorded interaction test times for a change to them', () => {
     const timesSources = {
       '.github/scripts/legs.mjs':

@@ -649,8 +649,8 @@ describe('duration-balanced UI legs', () => {
   // benchmark. The record comes from the run that measured 165 s, so the
   // model books that. The model, three workers taking the slowest file
   // first, matched the four measured legs of that run within 0.2 minutes.
-  // Thirteen minutes leaves the watchdog's minute and room for a slower
-  // runner inside the fifteen-minute budget.
+  // Thirteen minutes leaves room for a slower runner inside the
+  // fifteen-minute budget.
   const WORKERS = 3;
   const LEG_SETUP_SECONDS = 50;
   const FIRST_LEG_EXTRA_SECONDS = 165;
