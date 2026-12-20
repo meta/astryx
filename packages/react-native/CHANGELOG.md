@@ -7,8 +7,10 @@
   did nothing while Back went up a level. Now, in the generated shell's activity, an Escape that no view or the activity
   handles goes to the activity's back dispatcher once, on the key's release: an open menu or other back consumer closes
   first, a stack that can go back pops one screen, and the software keyboard, when it shows, hides first. A Modal,
-  dialog or sheet still answers its own Escape. Escape never leaves the app: at the root, and when JavaScript takes none
-  of the press, it does nothing. An app's own React Native activity keeps Escape as before. No app change is needed.
+  dialog or sheet still answers its own Escape. Escape never leaves the app: when nothing in the app takes back it stays
+  unhandled, and when a `BackHandler` listener gets the press but none takes it, nothing happens. An activity subclass
+  whose `onKeyDown` handles Escape before calling `super` keeps it, and an app's own React Native activity keeps Escape as
+  before. No app change is needed.
 
 - **Android: in a stack screen's scroll view, Tab and Shift+Tab follow reading order.** React Native mounts the children
   of a view that only draws a background (a list item's root with a fill) beside that view, so the background view spans

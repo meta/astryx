@@ -209,7 +209,7 @@ public open class AstryxReactActivity : AppCompatActivity(), DefaultHardwareBack
     delegate.onActivityResult(requestCode, resultCode, data)
   }
 
-  // Escape after React Native's own keys: an activity subclass that handles Escape in its own onKeyDown keeps it.
+  // Escape after React Native's own keys: a subclass whose onKeyDown handles Escape before calling super keeps it.
   override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = delegate.onKeyDown(keyCode, event) || mainWindowEscape.onKey(event) || super.onKeyDown(keyCode, event)
 
   override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = delegate.onKeyUp(keyCode, event) || mainWindowEscape.onKey(event) || super.onKeyUp(keyCode, event)

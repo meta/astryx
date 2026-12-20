@@ -40,10 +40,12 @@
 // The activity's main window has no dialog key handling, so there Escape did nothing on a stack screen while Back went up
 // a level (API 36, a hardware keyboard: a catalog page in the app's main window). `MainWindowEscape`, one per activity,
 // answers Escape from the activity's own onKeyDown / onKeyUp (AstryxReactActivity calls it), so it hears only an Escape
-// no view handled, and an activity subclass that handles Escape in its own onKeyDown keeps it. Its outcome is the
+// no view handled, and an activity subclass whose own onKeyDown handles Escape before calling super keeps it (one that
+// calls super first gets this handling). Its outcome is the
 // dialog's: the DOWN is consumed and the UP goes to the activity's dispatcher once, or first hides the software keyboard.
 // It takes the press only when something in the app answers it: the software keyboard shows, or JavaScript last said it
-// can consume a back press at the root (a navigator that can go back, or a back consumer such as an open menu). The
+// can consume a back press at the root (a navigator that can go back, a back consumer such as an open menu, or any
+// BackHandler listener, which may still decline: then nothing happens, see EscapeDefaultGate). The
 // activity's dispatcher alone cannot say so: below Android 12, and before JavaScript's first word, the root gate's
 // callback stays on so that Back reaches JavaScript, which then moves the app to the background. With neither, Escape
 // stays unhandled, as before. While it dispatches, `isDispatching` is true, so the activity's back callback knows the
