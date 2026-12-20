@@ -1,5 +1,20 @@
 # @astryxdesign/cli
 
+# 0.7.31
+
+#### Fixes
+
+- `doctor integration components` compares an integration linked into node_modules from a workspace or `npm link` folder outside node_modules from that real folder. Before, it read the package through the link, so a relative `extends` in its `tsconfig.json` could fail (every component listed as not compared because the config "has an error") or pick up another config, such as the app's own, and read the package's types with the wrong options.
+- When `theme use` or `theme add` leaves out an added theme whose folder or package is gone, the receipt now reports `changed: true`, so `theme use` no longer prints "nothing changed" after rewriting the app theme module without that theme. The `theme use` line for a change now reads "<slug> is the app's default theme" instead of "is now", since the default may not have moved.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+
+---
+
 # 0.7.30
 
 #### New Components
