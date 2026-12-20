@@ -162,9 +162,11 @@ work.
   gap: Thumbnail, MultiSelector, and SideNavItem write their own ring
   conditions. ChatComposer's body keeps its own keyboard-only ring condition,
   because the shared `:focus-visible` style would also ring the body on a
-  pointer click, which `component:ChatComposer` FR8 rules out; and keyboard
-  focus on its Send button shows the body's `:focus-within` ring beside Send's
-  own, two indicators for one focus move.
+  pointer click, which `component:ChatComposer` FR8 rules out; and in a flat
+  (`elevation="none"`) body, keyboard focus on any control beside the editor,
+  such as Send or a header, footer, or send action, shows the body's
+  `:focus-within` ring beside that control's own, two indicators for one focus
+  move.
 - **INV4 — Every modality has an operable path.** Keyboard, pointer, and touch or
   pen can reach each supported interaction. Hover is never the only discovery or
   activation path. A tooltip's scrolling overflow is the one exception, as
