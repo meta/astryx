@@ -24,8 +24,11 @@ package org.astryx.platform.focus
 
 import android.content.Context
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.inputmethod.InputMethodManager
+import android.widget.HorizontalScrollView
+import android.widget.ScrollView
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.annotations.ReactProp
@@ -86,6 +89,38 @@ public class AstryxInertView(context: ThemedReactContext) : ReactViewGroup(conte
     if (rootView.findFocus()?.onCheckIsTextEditor() == true) return
     val token = windowToken ?: return
     (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(token, 0)
+  }
+
+  /**
+   * A focus search from a view inside this one. React Native's scroll view answers a search that leaves it with a view
+   * from Fabric's tree, which does not know a blocked subtree, so it can offer a control in an inert view (a parked List
+   * row). That view refuses the focus and the key would move nothing. Such a result is replaced by the search one level
+   * above the scroll view: the window's next focus outside it (the control above the list, or the next one after it).
+   */
+  override fun focusSearch(focused: View?, direction: Int): View? {
+    val next = super.focusSearch(focused, direction)
+    if (next == null || !AstryxFocusBlock.isBlocked(next)) return next
+    val scroller = scrollerAround(next) ?: return null
+    return scroller.parent?.focusSearch(focused, direction)?.takeUnless { AstryxFocusBlock.isBlocked(it) }
+  }
+
+  /** The nearest scroll view above this view that also holds [view]. */
+  private fun scrollerAround(view: View): ViewGroup? {
+    var at = parent
+    while (at is ViewGroup) {
+      if ((at is ScrollView || at is HorizontalScrollView) && isDescendant(view, at)) return at
+      at = at.parent
+    }
+    return null
+  }
+
+  private fun isDescendant(view: View, group: ViewGroup): Boolean {
+    var at = view.parent
+    while (at != null) {
+      if (at === group) return true
+      at = at.parent
+    }
+    return false
   }
 
   /** The engine-neutral seam (org.astryx.platform.seam): `inert` writes this view's state. */

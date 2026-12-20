@@ -5,14 +5,20 @@
 // technology, and keeps the row it last showed, a focusable cell included. Android's focus search ignores position
 // and the accessibility tree, so the parked cell was a focus-search result (a Tab stop nobody could see). In
 // AstryxInertView with `inert`, as the recycler now renders a parked slot, it is never one; a live slot's cell is.
+// React Native's scroll view answers a search that leaves it with a view from Fabric's tree, which can be the parked
+// cell; from a live slot (an AstryxInertView too) the search then goes on outside the list, so Shift+Tab, Up, Tab and
+// Down leave the list instead of moving nothing.
 // Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through `am instrument`.
 package org.astryx.platform.focus
 
+import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ScrollView
 import androidx.test.platform.app.InstrumentationRegistry
 import com.facebook.react.soloader.OpenSourceMergedSoMapping
 import com.facebook.react.uimanager.DisplayMetricsHolder
@@ -22,7 +28,9 @@ import com.facebook.soloader.SoLoader
 import org.astryx.platform.web.AstryxWebTestActivity
 import org.astryx.platform.web.NoInstanceReactHost
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -62,7 +70,7 @@ internal class RecyclerParkedSlotFocusTest {
   }
 
   /** A slot showing one row with a focusable cell (a photo cell), laid out at [top] as the recycler places it. */
-  private fun slot(view: ReactViewGroup, top: Int, cellId: Int): View {
+  private fun slot(view: ReactViewGroup, top: Int, cellId: Int, into: ViewGroup = content): View {
     view.layout(0, top, width, top + ROW)
     val cell = ReactViewGroup(themed).apply {
       isFocusable = true
@@ -70,7 +78,7 @@ internal class RecyclerParkedSlotFocusTest {
       layout(0, 0, width / 3, ROW)
     }
     view.addView(cell)
-    content.addView(view)
+    into.addView(view)
     return cell
   }
 
@@ -132,11 +140,103 @@ internal class RecyclerParkedSlotFocusTest {
     assertTrue("live again, the slot's cell is a focus-search result", cell in focusables())
   }
 
+  /**
+   * As React Native's scroll view searches (ReactScrollView.focusSearch with its clipped-element search on): a window
+   * result outside it is replaced by the view Fabric's tree offers inside it, here always [offer].
+   */
+  private class FabricLikeScrollView(context: Context, val offer: () -> View?) : ScrollView(context) {
+    override fun focusSearch(focused: View?, direction: Int): View? {
+      val next = super.focusSearch(focused, direction)
+      if (next != null && findViewById<View>(next.id) != null) return next
+      return offer() ?: next
+    }
+  }
+
+  private fun focusable(id: Int, top: Int): ReactViewGroup =
+      ReactViewGroup(themed).apply {
+        isFocusable = true
+        this.id = id
+        layout(0, top, width / 3, top + ROW)
+      }
+
+  /** A control above a list, the list (one live slot, one parked slot holding a cell) and a control after it. */
+  private fun listBetweenControls(liveSlot: ReactViewGroup): Map<Int, View> {
+    val views = HashMap<Int, View>()
+    val inner = ReactViewGroup(themed)
+    lateinit var parked: View
+    val scroller = FabricLikeScrollView(themed) { parked }
+    scroller.addView(inner)
+    views[LIVE] = slot(liveSlot, 0, LIVE, into = inner)
+    val parkedSlot = AstryxInertView(themed).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
+    parked = slot(parkedSlot, PARKED_TOP, PARKED, into = inner)
+    parkedSlot.host.inert = true
+    views[PARKED] = parked
+    views[ABOVE] = focusable(ABOVE, 0).also { content.addView(it) }
+    content.addView(scroller)
+    scroller.layout(0, ROW, width, 4 * ROW)
+    inner.layout(0, 0, width, 3 * ROW)
+    views[AFTER] = focusable(AFTER, 5 * ROW).also { content.addView(it) }
+    return views
+  }
+
+  @Test
+  fun aSearchThatLeavesTheListFromALiveRowGoesOnOutsideIt() {
+    lateinit var views: Map<Int, View>
+    instrumentation.runOnMainSync { views = listBetweenControls(AstryxInertView(themed)) }
+    instrumentation.waitForIdleSync()
+    val live = views.getValue(LIVE)
+    instrumentation.runOnMainSync {
+      assertSame("Up from the first live row: the control above", views[ABOVE], live.focusSearch(View.FOCUS_UP))
+      assertSame("Shift+Tab: the control above", views[ABOVE], live.focusSearch(View.FOCUS_BACKWARD))
+      assertSame("Down from the last live row: the control after", views[AFTER], live.focusSearch(View.FOCUS_DOWN))
+      assertSame("Tab: the control after", views[AFTER], live.focusSearch(View.FOCUS_FORWARD))
+    }
+    for ((key, meta, expected) in listOf(
+        Triple(KeyEvent.KEYCODE_TAB, KeyEvent.META_SHIFT_ON, ABOVE),
+        Triple(KeyEvent.KEYCODE_DPAD_UP, 0, ABOVE),
+        Triple(KeyEvent.KEYCODE_TAB, 0, AFTER),
+        Triple(KeyEvent.KEYCODE_DPAD_DOWN, 0, AFTER),
+    )) {
+      instrumentation.runOnMainSync { live.requestFocus() }
+      instrumentation.waitForIdleSync()
+      press(key, meta)
+      var focusedId = 0
+      instrumentation.runOnMainSync { focusedId = activity.window.decorView.findFocus()?.id ?: 0 }
+      assertEquals("key $key meta $meta from the live row", expected, focusedId)
+    }
+  }
+
+  @Test
+  fun aPlainLiveSlotGetsTheParkedCellFromTheScrollViewsSearch() {
+    // The defect this covers: from a live row in a plain view, the scroll view's search offers the parked cell, which
+    // refuses the focus.
+    lateinit var views: Map<Int, View>
+    instrumentation.runOnMainSync { views = listBetweenControls(ReactViewGroup(themed)) }
+    instrumentation.waitForIdleSync()
+    instrumentation.runOnMainSync {
+      val live = views.getValue(LIVE)
+      live.requestFocus()
+      val next = live.focusSearch(View.FOCUS_UP)
+      assertSame(views[PARKED], next)
+      assertFalse("the parked cell refuses the focus", next!!.requestFocus())
+      assertTrue(live.isFocused)
+    }
+  }
+
+  private fun press(key: Int, meta: Int) {
+    val now = SystemClock.uptimeMillis()
+    instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, key, 0, meta))
+    instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_UP, key, 0, meta))
+    instrumentation.waitForIdleSync()
+  }
+
   private companion object {
     const val ROW = 200
     const val PARKED_TOP = -1_000_000
     const val LIVE = 0x5101
     const val PARKED = 0x5102
     const val PLAIN_PARKED = 0x5103
+    const val ABOVE = 0x5104
+    const val AFTER = 0x5105
   }
 }

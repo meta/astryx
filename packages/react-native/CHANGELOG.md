@@ -7,7 +7,9 @@
   focus search ignores position and the accessibility tree, so a parked row's controls (a photo cell in a grid) stayed
   in the keyboard focus order. A parked slot is now inert (the platform's inert view): its row takes no keyboard focus
   and no touch, and it is hidden from assistive technology as before. A slot that shows a row again takes all three
-  back. No app change is needed.
+  back. A key that leaves the list from a live row (Shift+Tab or Up from the first, Tab or Down from the last)
+  goes on to the control outside it: React Native's scroll view offers a parked row in that search, and a live row
+  passes it over. No app change is needed.
 - **Android: in a stack screen's scroll view, Tab and Shift+Tab follow reading order.** React Native mounts the children
   of a view that only draws a background (a list item's root with a fill) beside that view, so the background view spans
   the whole item, and the window's Tab order took the item's controls by their start edge alone. With React Native's

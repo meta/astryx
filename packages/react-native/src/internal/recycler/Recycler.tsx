@@ -22,9 +22,11 @@
  *     UIKit reconfigures only visible cells). A scroll that reaches a waiting row refreshes it in the same render.
  *   - No motion in JS: the scroll is the platform's; JS only places a slot when it changes rows. Sticky rows follow the
  *     scroll through a native-driver interpolation of the scroll offset (UI thread).
- *   - Assistive technology reads live rows in row order (screen readers order siblings by their frames; with `slotOrder`
- *     `row` the views are in row order too); parked slots are off screen and inert (InertView: hidden from
- *     assistive technology, no touch and, on Android, no keyboard focus). While a screen reader runs, the row it focused keeps its slot through the page scroll it makes at the edge.
+ *   - Assistive technology reads live rows in row order. Screen readers order siblings by their frames; with
+ *     `slotOrder` `row` the views are in row order too. While a screen reader runs, the row it focused keeps its slot
+ *     through the page scroll it makes at the edge.
+ *   - Parked slots are off screen and inert (InertView). They are hidden from assistive technology and take no touch.
+ *     On Android they take no keyboard focus, and a focus search from a live row passes over them.
  */
 import React from 'react';
 import {
