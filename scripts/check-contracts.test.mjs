@@ -366,7 +366,7 @@ constraints:
     strength: floor
     requires: A large target.
     satisfiers:
-      - {when: {set: prop.size}, means: {}}`;
+      - {when: {set: prop.size}}`;
     const p = problems({component: withRules}).join('\n');
     expect(p).toMatch(
       /outcome\.reachable reads prop\.isHidden, which this component does not have/,
@@ -396,7 +396,7 @@ constraints:
     expect(ok).toEqual([]);
   });
 
-  it('resolves a module field against the ports and provided fields of the module', () => {
+  it('resolves a module field against the ports of the module', () => {
     const p = problems({
       component: COMPONENT.replace(
         'set: prop.isDisabled}',
@@ -462,6 +462,206 @@ constraints:
     );
     expect(check, 'a CI step runs the check').toBeTruthy();
     expect(check.if).not.toMatch(/spec_only == 'true'|decided/);
+  });
+
+  it('places a module block in each real module record, named as its id names it', () => {
+    const records = [];
+    const walk = dir => {
+      for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name.endsWith('.md')) {
+          const text = fs.readFileSync(full, 'utf8');
+          const id = /^id:\s*(module:\S+)\s*$/m.exec(text)?.[1];
+          if (/^kind:\s*module\s*$/m.test(text) && id && !id.includes('<'))
+            records.push(id);
+        }
+      }
+    };
+    walk(path.join(REPO, 'docs'));
+    expect(records.length).toBeGreaterThanOrEqual(35);
+    const extra = {};
+    records.forEach((id, i) => {
+      const name = id.split('/').pop();
+      extra[`docs/real-modules/${i}.md`] = record(
+        'module',
+        id,
+        fence(
+          `module: ${name}\nports:\n  value: {type: string, doc: A value.}`,
+        ),
+      );
+    });
+    expect(problems({extra})).toEqual([]);
+  });
+
+  it('refuses a component block that names another component in a namespaced component record', () => {
+    const p = problems({
+      extra: {
+        'docs/specs/swift/Pick.spec.md': record(
+          'component',
+          'component:swift/Pick',
+          fence(
+            COMPONENT.replace('component: Pick', 'component: Choose').replace(
+              'cites: [FR1, FR2]',
+              'cites: []',
+            ),
+          ),
+        ),
+      },
+    });
+    expect(p.join('\n')).toMatch(/describes Choose, but the record is Pick's/);
+  });
+
+  it('closes a fence on a longer or slightly indented closing fence', () => {
+    const bad = SHARED.trim().replace('type: text', 'type: txt');
+    for (const [name, body] of [
+      [
+        'longer',
+        [
+          '```astryx',
+          bad.replace('shared: field', 'shared: longer'),
+          '````',
+        ].join('\n'),
+      ],
+      [
+        'indented',
+        [
+          '```astryx',
+          bad.replace('shared: field', 'shared: indented'),
+          ' ```',
+        ].join('\n'),
+      ],
+    ]) {
+      const p = problems({
+        extra: {
+          [`docs/families/${name}.md`]: record(
+            'family',
+            `family:${name}`,
+            body,
+          ),
+        },
+      });
+      expect(p.join('\n'), name).toMatch(
+        new RegExp(`${name}\\.md:\\d+: .*props\\.description\\.type`),
+      );
+    }
+  });
+
+  it('reports an astryx fence that never closes', () => {
+    const p = problems({
+      extra: {
+        'docs/families/open.md': record(
+          'family',
+          'family:open',
+          [
+            '```astryx',
+            SHARED.trim().replace('shared: field', 'shared: open'),
+          ].join('\n'),
+        ),
+      },
+    });
+    expect(p.join('\n')).toMatch(/open\.md:\d+: the astryx fence never closes/);
+  });
+
+  it('resolves the references in a module block', () => {
+    const withParts = `${MODULE.trim()}
+parts:
+  track:
+    reflects:
+      disabled: {set: prop.isDisable}
+events:
+  press: knob`;
+    const p = problems({module: withParts}).join('\n');
+    expect(p).toMatch(
+      /module "choice": part "track" reflects disabled and reads prop\.isDisable, which this module has no port for/,
+    );
+    expect(p).toMatch(
+      /module "choice" lands press on part "knob", which it does not have/,
+    );
+    const kinds = problems({
+      module: withParts.replace('prop.isDisable}', 'view.open}'),
+    }).join('\n');
+    expect(kinds).toMatch(
+      /reads view\.open, which is not a prop or const source/,
+    );
+  });
+
+  it('reports an event part for an event the module does not take', () => {
+    const p = problems({
+      module: `${MODULE.trim()}\nparts:\n  track: {}\nevents:\n  press: track`,
+      component: COMPONENT.replace(
+        '    part: root\n',
+        '    part: root\n    event_parts: {tap: root}\n',
+      ),
+    });
+    expect(p.join('\n')).toMatch(
+      /module "choice" has no event "tap"; its events are press/,
+    );
+  });
+
+  it('refuses module, platform and satisfier keys the vocabulary does not name, and misspelled type arguments', () => {
+    const cases = [
+      ['module', `${MODULE.trim()}\ndoc: A module.`],
+      ['module', `${MODULE.trim()}\ncites: [FR1]`],
+      ['module', `${MODULE.trim()}\nprovides: {pick-group: true}`],
+      ['module', `${MODULE.trim()}\nreads: {pick-group: true}`],
+      [
+        'platform',
+        PLATFORM.replace(
+          'element-refs: {doc: A caller may hold the element.}',
+          'element-refs: {doc: A caller may hold the element., kind: runtime}',
+        ),
+      ],
+      [
+        'platform',
+        PLATFORM.replace(
+          'needs: element-refs, doc: The element.}',
+          'needs: element-refs, doc: The element., forwards: ref}',
+        ),
+      ],
+      [
+        'platform',
+        PLATFORM.replace(
+          'needs: element-refs, doc: The element.}',
+          'needs: element-refs, doc: The element., components: [Pick]}',
+        ),
+      ],
+      [
+        'component',
+        `${COMPONENT.trim()}\nconstraints:\n  target:\n    rule: FR1\n    strength: floor\n    requires: A large target.\n    satisfiers:\n      - {when: {always: true}, means: {}}`,
+      ],
+      ['component', COMPONENT.replace('type: boolean', 'type: "list[txt]"')],
+      [
+        'component',
+        COMPONENT.replace('type: boolean', 'type: "record{a:txt}"'),
+      ],
+      [
+        'component',
+        COMPONENT.replace('type: boolean', 'type: "union[text,boolan]"'),
+      ],
+    ];
+    for (const [kind, body] of cases)
+      expect(problems({[kind]: body}).length, body).toBeGreaterThan(0);
+    expect(
+      problems({
+        component: COMPONENT.replace(
+          'type: boolean',
+          'type: "union[text,list[record{a:text,b?:enum[x,y]}]]"',
+        ),
+      }),
+    ).toEqual([]);
+  });
+
+  it('reads the front matter the way the knowledge check does', () => {
+    const quoted = [
+      '---',
+      'kind: "family"',
+      'id: family:quoted',
+      '---',
+      '',
+      fence(SHARED.replace('shared: field', 'shared: quoted')),
+    ].join('\n');
+    expect(problems({extra: {'docs/families/quoted.md': quoted}})).toEqual([]);
   });
 
   it('lists the part targets the theme validates against', () => {
