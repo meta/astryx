@@ -77,6 +77,32 @@ None.
 
 No component-local concept beyond the consumer props.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: SideNavSection
+cites: [FR1, FR2, FR3, AR1, AV1, FR4]
+outcome:
+  role: group
+  name: visible-label
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  title: {type: string, required: true, doc: Section title.}
+  subtitle: {type: string, doc: Section subtitle.}
+  children: {type: content, doc: Section items.}
+  endContent:
+    type: content
+    doc: 'Content at the inline end of the section header, after the title: on the right in a left-to-right layout, on the left in a right-to-left one.'
+  isHeaderHidden: {type: boolean, default: false, doc: Visually hides the section header.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                              | Basis                    |
