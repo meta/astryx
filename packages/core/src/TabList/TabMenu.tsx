@@ -507,6 +507,11 @@ export function TabMenu({
                 onKeyDown={e => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
+                    // The key that opened the menu, held down, auto-repeats
+                    // into it; a repeat is never an activation.
+                    if (e.repeat) {
+                      return;
+                    }
                     handleSelect(option.value);
                   }
                 }}

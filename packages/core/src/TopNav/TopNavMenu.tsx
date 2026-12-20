@@ -476,6 +476,11 @@ export function TopNavMenu({
         const focused = document.activeElement as HTMLElement | null;
         if (focused?.getAttribute('role') === 'menuitem') {
           e.preventDefault();
+          // The key that opened the menu, held down, auto-repeats into the menu
+          // once focus has moved there; a repeat is never an activation.
+          if (e.repeat) {
+            return;
+          }
           focused.click();
           return;
         }

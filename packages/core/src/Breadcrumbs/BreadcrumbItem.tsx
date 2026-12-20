@@ -617,6 +617,11 @@ function BreadcrumbMenuTrigger({
       }
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
+        // The key that opened the menu, held down, auto-repeats into the menu
+        // once focus has moved there; a repeat is never an activation.
+        if (e.repeat) {
+          return;
+        }
         const focused = document.activeElement as HTMLElement | null;
         if (
           focused &&
