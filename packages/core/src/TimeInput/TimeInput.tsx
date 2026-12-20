@@ -672,7 +672,8 @@ function TimeField({
       : '';
   }, [pendingInput, optimisticValue, formatDisplayTime, hasSeconds]);
 
-  // Placeholder that shows format hint when focused and empty
+  // A focused, empty field shows the format hint. A disabled field keeps its
+  // placeholder, because it takes no typing.
   const displayPlaceholder = useMemo(() => {
     if (isFocused && !isDisabled && !displayValue) {
       return hourFormat === '12h'
@@ -691,14 +692,8 @@ function TimeField({
 
   // Handle focus
   const handleFocus = useCallback(() => {
-    // A disabled input stays focusable (via aria-disabled) so its reason is
-    // discoverable, but it must not present editing affordances — keep the
-    // static placeholder rather than swapping in the format hint.
-    if (isDisabled) {
-      return;
-    }
     setIsFocused(true);
-  }, [isDisabled]);
+  }, []);
 
   // Blur commits the draft; a rejected draft stays in the field.
   const handleBlur = (_e: FocusEvent<HTMLInputElement>) => {
