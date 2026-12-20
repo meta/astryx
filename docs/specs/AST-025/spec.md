@@ -28,7 +28,10 @@ affects_consumer_docs:
 
 ```json
 {
-  "paths": ["packages/core/src/AppShell/observeMainOverflow.ts"]
+  "paths": [
+    "packages/core/src/hooks/useScrollableArea.ts",
+    "packages/core/src/AppShell/observeMainOverflow.ts"
+  ]
 }
 ```
 

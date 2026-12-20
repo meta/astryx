@@ -24,7 +24,10 @@ review_triggers: [public-api, accessibility, compatibility]
 
 ```json
 {
-  "paths": ["packages/core/src/Chat/ChatComposerInput.tsx"]
+  "paths": [
+    "packages/core/src/hooks/useAnnounceRenderedText.ts",
+    "packages/core/src/Chat/ChatComposerInput.tsx"
+  ]
 }
 ```
 

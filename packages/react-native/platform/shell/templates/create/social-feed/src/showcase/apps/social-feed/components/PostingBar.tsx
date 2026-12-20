@@ -21,13 +21,20 @@
  * words) with View and the close button always in a row under them, and shows the same progress bar while the post
  * uploads. It is the app's own card, not the library's Toast, because at those sizes the library Toast runs off the
  * screen (from about AX3 up: its region keeps core's widest width at the end edge while its words keep a minimum width
- * that grows with the text; Foundation's foundation-toast-runs-off-screen-at-large-text). So no word is clipped in the
- * expanded bar or on the card. The card is kept for the text size it was needed at (and larger), whatever the hidden
- * bar reports meanwhile; a smaller size tries the bar again. The one place words shrink is the minimized accessory
+ * that grows with the text; the library has fixed this since, and moving back to its Toast is a later change).
+ * So no word is clipped in the expanded bar or on the card. The card is kept for the text size it was needed at (and
+ * larger), whatever the hidden bar reports meanwhile; a smaller size tries the bar again. The one place words shrink is the minimized accessory
  * beside the iOS tab bar (after a scroll), which has room for one line only.
  *
- * Screen readers hear both phases ("Posting…", then "Your post is shared") once each, when they begin: VoiceOver and
- * TalkBack are asked to speak them, queued after current speech (the library's `useAnnounceOnChange`). Not a live region
+ * Screen readers hear both phases ("Posting…", then "Your post is shared") once each, when they begin (the library's
+ * `useAnnounceOnChange`). "Posting…" is queued after current speech; "Your post is shared" is assertive, so it is spoken
+ * while it is on screen rather than after whatever the screen reader is saying then: just after the composer sheet closes
+ * the screen reader reads where its focus landed, and a queued "Your post is shared" waited behind that (on Android up to
+ * after the bar had gone). VoiceOver honours assertive; on Android the library speaks an assertive announcement through
+ * the top window's assertive live region, so TalkBack interrupts too. The shared phase also stays on screen until it has been heard:
+ * at least the hold, stretched to the system's recommended time for content with a control (`getRecommendedTimeoutMillis`,
+ * which a screen reader lengthens: TalkBack makes it 10 s), and while VoiceOver runs until it reports the words spoken
+ * (`announcementFinished`). Not a live region
  * on Android: "Posting…" begins while the composer sheet's window still covers the page, and Android delivers no change
  * from a covered window, so a region on the page never speaks that phase. The bar itself stays one toolbar holding its
  * words and View, the one element that reads them (no hidden copy for screen readers: that would be a second stop).
@@ -35,7 +42,7 @@
  * that moves to the card is announced once, wherever it shows; the card itself is not a live region.
  */
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {View} from 'react-native';
+import {AccessibilityInfo, Platform, View} from 'react-native';
 import {
   Button,
   IconButton,
@@ -65,8 +72,17 @@ import type {DockedBarPlacement} from '../../../../nav';
  */
 export type PostingBar = {tabOptions: object; element?: React.ReactNode};
 
-/** How long the bar says "Your post is shared" before it leaves. */
+/**
+ * How long the bar says "Your post is shared" before it leaves, at least: the system's recommended time for content with a
+ * control can make it longer (a screen reader does), and while VoiceOver runs it also waits for the words to be spoken.
+ */
 export const POSTED_HOLD_MS = 4000;
+
+/**
+ * The longest the shared phase waits for VoiceOver to report its words spoken (if the report never comes, say VoiceOver
+ * was turned off mid-sentence, the status still leaves).
+ */
+export const POSTED_SPEECH_WAIT_MS = 16000;
 
 /** The bar's words in each phase. */
 const POSTING_WORDS: Record<PostingPhase, string> = {
@@ -179,7 +195,12 @@ function PostingContent({
   );
 }
 
-/** Moves the bar through its phases: upload done after a short simulated wait, gone a few seconds later. */
+/**
+ * Moves the bar through its phases: upload done after a short simulated wait, gone a few seconds later. The shared phase
+ * leaves once its hold is over (at least `POSTED_HOLD_MS`, or the system's recommended time for content with a control
+ * when that is longer) and, while VoiceOver runs, once VoiceOver reports "Your post is shared" spoken (at most
+ * `POSTED_SPEECH_WAIT_MS`), so the status with View is on screen while it is heard.
+ */
 function usePostingTimeline(): void {
   const a = useAstryx();
   const haptics = useHaptics();
@@ -194,11 +215,68 @@ function usePostingTimeline(): void {
       return () => clearTimeout(timer);
     }
     if (phase === 'posted') {
-      const timer = setTimeout(
-        () => dispatch({type: 'clearPosting'}),
-        POSTED_HOLD_MS,
-      );
-      return () => clearTimeout(timer);
+      let live = true;
+      let held = false;
+      // VoiceOver reports when it has spoken an announcement; TalkBack reports nothing, so there the hold alone decides.
+      const reports = Platform.OS === 'ios';
+      let speaking = false;
+      let heard = false;
+      const leave = () => {
+        if (live && held && (!speaking || heard)) {
+          live = false;
+          dispatch({type: 'clearPosting'});
+        }
+      };
+      const start = Date.now();
+      const holdFor = (ms: number) =>
+        setTimeout(() => {
+          held = true;
+          leave();
+        }, ms);
+      // The hold starts at once; a longer recommended time, when it is answered, only extends it.
+      let hold = holdFor(POSTED_HOLD_MS);
+      Promise.resolve(
+        AccessibilityInfo.getRecommendedTimeoutMillis(POSTED_HOLD_MS),
+      )
+        .then(ms => {
+          if (!live || held || typeof ms !== 'number' || ms <= POSTED_HOLD_MS) {
+            return;
+          }
+          clearTimeout(hold);
+          hold = holdFor(Math.max(0, ms - (Date.now() - start)));
+        })
+        .catch(() => undefined);
+      const finished = reports
+        ? AccessibilityInfo.addEventListener('announcementFinished', event => {
+            if (event.announcement !== STRINGS.posted) {
+              return;
+            }
+            heard = true;
+            leave();
+          })
+        : null;
+      const giveUp = reports
+        ? setTimeout(() => {
+            heard = true;
+            leave();
+          }, POSTED_SPEECH_WAIT_MS)
+        : undefined;
+      if (reports) {
+        Promise.resolve(AccessibilityInfo.isScreenReaderEnabled())
+          .then(running => {
+            speaking = running === true && !heard;
+            leave();
+          })
+          .catch(() => undefined);
+      }
+      return () => {
+        live = false;
+        clearTimeout(hold);
+        if (giveUp !== undefined) {
+          clearTimeout(giveUp);
+        }
+        finished?.remove();
+      };
     }
     return undefined;
   }, [phase, dispatch, haptics, a.tokens.motion.slow]);
@@ -353,8 +431,11 @@ export function usePostingBar(onView: () => void): PostingBar {
     posting !== null && (!system || onCard || settled === phaseKey(posting));
   const words = posting && ready ? POSTING_WORDS[posting.phase] : undefined;
   // The screen reader speaks each phase as it begins, in the bar or on the card (never at mount; not again for the
-  // same words, so a phase that moves to the card is not spoken twice).
-  useAnnounceOnChange(words);
+  // same words, so a phase that moves to the card is not spoken twice). "Your post is shared" is assertive: it is said
+  // while it is on screen, not after whatever the screen reader is reading when it appears.
+  useAnnounceOnChange(words, {
+    priority: posting?.phase === 'posted' ? 'assertive' : 'polite',
+  });
 
   const render = useCallback(
     (placement: DockedBarPlacement) => (

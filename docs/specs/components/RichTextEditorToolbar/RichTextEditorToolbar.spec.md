@@ -20,7 +20,7 @@ families: []
 design_specs: []
 architecture: [architecture:icon-resolution-and-component-slots]
 contributing: []
-system_specs: [spec:AST-061, spec:AST-087/FR11]
+system_specs: [spec:AST-061, spec:AST-061/DEC-8, spec:AST-087/FR11]
 ---
 
 # RichTextEditorToolbar component contract

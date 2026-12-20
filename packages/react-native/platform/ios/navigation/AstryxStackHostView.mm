@@ -151,8 +151,8 @@ static_assert((int)AstryxStackHostColorScheme::Dark == AstryxStackHostSeamColorS
 {
   if (_mountStart != 0) [self logMountOf:transaction];
   [_surface contentDidChange];
-  // A reused scroll view whose drawn offset never reached Fabric (AstryxScrollOffsetSync.h).
-  AstryxReportStaleInsertedScrollOffsets(transaction, self);
+  // A scroll view whose drawn offset Fabric does not hold (AstryxScrollOffsetSync.h).
+  AstryxReportStaleMountedScrollOffsets(transaction, self);
 }
 
 /**

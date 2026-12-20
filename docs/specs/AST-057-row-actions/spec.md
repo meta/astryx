@@ -60,7 +60,8 @@ review_triggers: [public-api, accessibility, behavior]
     "packages/core/src/motion/uikit/swipeActions.ts",
     "packages/cli/assets/codemods/transforms/*/migrate-item-swipe-actions-to-swipe.mjs",
     "packages/cli/assets/codemods/transforms/*/__tests__/migrate-item-swipe-actions-to-swipe.test.mjs",
-    "packages/core/src/List/ListItem.swipeKey.test.tsx"
+    "packages/core/src/List/ListItem.swipeKey.test.tsx",
+    "packages/core/src/utils/clickGuard.ts"
   ]
 }
 ```
