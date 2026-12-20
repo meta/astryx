@@ -88,6 +88,28 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ------- | -------------------------------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------- | ------- | -------------------------- | --------- | --------------------------------------------------------------------------------------------------------------- |
 | Element | An intrinsic element, or a component that forwards `className` and `ref` to the element it renders | The rendered element, inline or block. | Always                                    | `span`  | `component:VisuallyHidden` | Stable    | A component that does not forward `className` and `ref` renders its content unclipped, and the ref stays unset. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: VisuallyHidden
+cites: [FR1, FR2, AR1, AR2, AV1, FR3, ORD1, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  children:
+    type: content
+    doc: Content exposed to assistive technology while hidden from sight.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Basis                    |

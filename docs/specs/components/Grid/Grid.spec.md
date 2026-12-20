@@ -90,6 +90,64 @@ Consumer migration instructions belong in consumer docs and release notes.
 | box size             | number; CSS value string; absent           | Sizes the Grid box; numbers become pixels.                              | Every Grid                                | caller/container-determined | `family:layout-primitives` | Stable    | Browser validates strings                    |
 | implicit row height  | number; absent                             | Sets pixel height for implicit rows used by row spans.                  | Every Grid                                | browser `auto`              | `component:Grid`           | Stable    | Browser validates the resulting CSS          |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Grid
+cites:
+  - FR6
+  - AR1
+  - AV1
+  - AV2
+  - AV3
+  - FR1
+  - FR2
+  - FR3
+  - FR4
+  - FR5
+  - ORD1
+  - ORD2
+  - ORD3
+  - PR1
+  - FR7
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  grid container: {}
+  spanning item: {}
+props:
+  columns: {type: runtime(GridColumns), class: web, doc: Column configuration.}
+  width: {type: 'named(SizeValue:length)', doc: Container width.}
+  height: {type: 'named(SizeValue:length)', doc: Container height.}
+  maxWidth: {type: 'named(SizeValue:length)', doc: Maximum container width.}
+  minHeight: {type: 'named(SizeValue:length)', doc: Minimum container height.}
+  gap:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Spacing between all items.
+  rowGap:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Row spacing; overrides `gap` for the row axis.
+  columnGap:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Column spacing; overrides `gap` for the column axis.
+  rowHeight: {type: number, doc: Height of each implicit row track in pixels.}
+  align:
+    type: named(GridAlignment:enum[start,center,end,stretch])
+    doc: Vertical alignment of items (`align-items`).
+  justify:
+    type: named(GridAlignment:enum[start,center,end,stretch])
+    doc: Horizontal alignment of items (`justify-items`).
+  children: {type: content, doc: Grid content.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                              | Basis                                                           |

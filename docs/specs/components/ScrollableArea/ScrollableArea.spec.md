@@ -71,6 +71,90 @@ shared behavior hook, not the exclusive owner of that behavior.
 | Sticky containment | `whenScrollable`, `always`                 | whether fitting content captures Sticky     | all                                       | `whenScrollable` | `spec:AST-025`                   | stable    | type error             |
 | viewport semantics | `group`, `region` plus required label      | names a conditional keyboard scroll target  | all                                       | `group`          | `component:ScrollableArea`       | stable    | type error             |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ScrollableArea
+cites: [FR1, FR5, FR6, ORD1, AR1, AR2]
+outcome:
+  role: group
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  viewport: {}
+  content box: {}
+props:
+  axis:
+    type: enum[inline,block,both]
+    default: block
+    doc: Logical axis or axes where scrolling is allowed.
+  label:
+    type: text
+    required: true
+    doc: Names the viewport when it becomes keyboard scrollable.
+  role: {type: 'enum[group,region]', doc: region only for landmark areas.}
+  overscroll:
+    type: enum[allow,contain]
+    default: allow
+    doc: Whether an edge passes the scroll to an ancestor.
+  width:
+    type: length
+    doc: Width of the viewport; a number is interpreted as pixels, a string is used as-is.
+  height:
+    type: length
+    doc: Height of the viewport; a number is interpreted as pixels, a string is used as-is.
+  maxWidth: {type: length, doc: Maximum width of the viewport.}
+  minHeight: {type: length, doc: Minimum height of the viewport.}
+  stickyContainment:
+    type: enum[whenScrollable,always]
+    default: whenScrollable
+    doc: Whether fitting content passes Sticky ownership to an outer container or deliberately keeps this viewport as the CSS Sticky boundary.
+  padding:
+    type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]
+    doc: Content padding on every logical edge; publishes matching inset geometry.
+  paddingInline:
+    type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]
+    doc: Logical inline-axis content padding; overrides `padding` on that axis.
+  paddingInlineStart:
+    type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]
+    doc: Logical inline-start content padding; overrides broader padding values.
+  paddingInlineEnd:
+    type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]
+    doc: Logical inline-end content padding; overrides broader padding values.
+  paddingBlock:
+    type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]
+    doc: Logical block-axis content padding; overrides `padding` on that axis.
+  paddingBlockStart:
+    type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]
+    doc: Logical block-start content padding; overrides broader padding values.
+  paddingBlockEnd:
+    type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]
+    doc: Logical block-end content padding; overrides broader padding values.
+  isFullBleed:
+    type: boolean
+    default: false
+    doc: Lets the viewport escape inherited container padding without changing content padding.
+  children: {type: content, doc: Content rendered inside the observed content box.}
+offers:
+  scroll-input:
+    - scroll-scan
+    - scroll-drag
+    - scroll-rotary
+    - scroll-spoken
+    - scroll-steps
+    - scroll-follows-focus
+  scroll-motion: [scroll-smooth, scroll-instant, scroll-pages]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  scrollable-area:
+    part: viewport
+    bind: {axis: prop.axis, overscroll: prop.overscroll}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                        | Basis                            | Acceptance and implementation state |

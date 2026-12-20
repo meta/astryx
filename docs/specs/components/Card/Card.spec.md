@@ -104,6 +104,51 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Padding   | Spacing steps 0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10; omitted                                                                              | Uniform padding; omitted uses the theme's card padding. | Always                                    | theme card padding | `component:Card` | Stable    | TypeScript rejects other values.                                                                    |
 | Sizing    | `width`, `height`, `maxWidth`, `minHeight`: numbers in pixels or CSS strings                                                             | The card's box size.                                    | Always                                    | unset              | `component:Card` | Stable    | Strings pass through as CSS.                                                                        |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Card
+cites: [FR1, FR5, FR7, AR1, AV2, FR4, FR6, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  container: {}
+  content: {}
+props:
+  width:
+    type: named(SizeValue:length)
+    doc: Width of the card (number = pixels, string = used as-is).
+  height:
+    type: named(SizeValue:length)
+    doc: Height of the card (number = pixels, string = used as-is).
+  maxWidth: {type: 'named(SizeValue:length)', doc: Maximum width of the card.}
+  minHeight: {type: 'named(SizeValue:length)', doc: Minimum height of the card.}
+  children:
+    type: content
+    doc: 'Content to render inside the card: one discrete item; a page’s people, principles or contacts are page content, so set them under headings with Dividers or in one List, not a Card each, on a phone too.'
+  padding:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    default: the theme's card padding (spacing step 4 with no theme)
+    doc: Internal padding using the spacing scale.
+  variant:
+    type: runtime(CardVariant)
+    class: web
+    default: default
+    doc: Background color variant.
+  elevation:
+    type: named(Elevation:enum[none,low,med,high])
+    default: none
+    doc: Resting shadow depth.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Basis                                              |
