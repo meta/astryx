@@ -14,7 +14,11 @@
  *   public barrel — internal implementation detail.
  */
 
-import {isDialogShown, isDisplayedWhileClosed} from '../utils/nodeType';
+import {
+  isDialogShown,
+  isDisplayedWhileClosed,
+  isShownAsPopover,
+} from '../utils/nodeType';
 import {sharedWeakMap} from '../utils/sharedRealm';
 
 /**
@@ -123,10 +127,15 @@ export function isRendered(element: Element): boolean {
       checkVisibility?: (options?: {visibilityProperty?: boolean}) => boolean;
     }
   ).checkVisibility;
-  if (typeof checkVisibility === 'function') {
-    return checkVisibility.call(element, {visibilityProperty: true});
-  }
   const view = element.ownerDocument.defaultView;
+  if (typeof checkVisibility === 'function') {
+    // Chrome and Edge before 121 ignore `visibilityProperty`, so the
+    // element's own visibility is read too.
+    return (
+      checkVisibility.call(element, {visibilityProperty: true}) &&
+      !isInvisible(view?.getComputedStyle(element))
+    );
+  }
   for (
     let current: Element | null = element;
     current != null;
@@ -143,11 +152,15 @@ export function isRendered(element: Element): boolean {
       return false;
     }
     // `visibility` inherits, so the element's own value covers its ancestors.
-    if (current === element && style?.visibility === 'hidden') {
+    if (current === element && isInvisible(style)) {
       return false;
     }
   }
   return true;
+}
+
+function isInvisible(style: CSSStyleDeclaration | undefined): boolean {
+  return style?.visibility === 'hidden' || style?.visibility === 'collapse';
 }
 
 /**
@@ -159,13 +172,26 @@ export function isRendered(element: Element): boolean {
  */
 function isShownWithoutComputedDisplay(element: Element): boolean {
   if (element.hasAttribute('popover')) {
-    return true;
+    return isShownAsPopover(element) || !hasNativePopovers(element);
   }
   if (element.tagName !== 'DIALOG') {
     return false;
   }
   const dialog = element as HTMLDialogElement;
   return isDialogShown(dialog) || isDisplayedWhileClosed(dialog);
+}
+
+/**
+ * Whether the engine itself implements popovers, so `:popover-open` reports
+ * their state. jsdom does not: its test setup adds a script `showPopover`,
+ * and this check tells that script apart from a native one.
+ */
+function hasNativePopovers(element: Element): boolean {
+  const show = (element as HTMLElement).showPopover as unknown;
+  return (
+    typeof show === 'function' &&
+    Function.prototype.toString.call(show).includes('[native code]')
+  );
 }
 
 /**
