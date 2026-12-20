@@ -81,6 +81,73 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ------------ | ---------------------------------------------------------- | ----------------------------------------- | ----------------------------------------- | ----------------- | --------------------------------- | ------------------------------ | ---------------------- |
 | State source | `collapsible`, `handleRef` (deprecated), enclosing SideNav | Where collapse state is read and toggled. | Everywhere.                               | Enclosing SideNav | `component:SideNavCollapseButton` | Stable; `handleRef` deprecated | Not applicable.        |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: SideNavCollapseButton
+cites: [FR3, FR4, AR1, AR2, AV1, ORD2, ORD1]
+outcome:
+  role: button
+  name: label-prop
+  reachable: when-enabled
+  sequential: confirm
+  states: [expanded]
+parts:
+  root: {}
+  primary:
+    primary: true
+    element:
+      is view:form link: link
+      is view:form button: button
+      always: inline
+    reflects:
+      current: {set: view.current}
+      disabled: {set: view.disabled}
+props:
+  collapsible:
+    type: runtime(SideNavControlledCollapsible)
+    class: web
+    doc: The same controlled collapsible config passed to SideNav, with all its keys.
+  handleRef:
+    type: runtime(React.RefObject<SideNavImperativeCollapseHandle | null>)
+    class: web
+    doc: Deprecated.
+  label:
+    type: string
+    doc: Accessible name for the icon-only button, used in both states.
+  size: {type: 'named(ElementSize:enum[sm,md,lg])', doc: Button size.}
+  children:
+    type: content
+    doc: Replaces the chevron icon; the button stays icon-only and keeps its name.
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  collapse-source:
+    part: root
+    bind: {}
+```
+
+### Collapse source module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: collapse-source
+doc: Collapsible, then the handleRef SideNav, then the enclosing SideNav.
+ports: {}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                          | Basis                    |

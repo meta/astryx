@@ -108,6 +108,75 @@ Consumer migration instructions belong in consumer docs and release notes.
 No component-local concept beyond the consumer props; row props are
 `component:Item`'s.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ListItem
+cites: [FR1, AR1, AR2, AV1, FR5, ORD2]
+outcome:
+  role: list-item
+  name: visible-label
+  described_by: visible-label
+  reachable: never
+  sequential: confirm
+  states: [selected, disabled]
+parts:
+  root: {}
+  start content: {filled_by: startContent}
+  label text: {filled_by: label}
+  description:
+    filled_by: description
+    marks: [describes]
+  end content: {filled_by: endContent}
+  actions: {}
+props:
+  label: {type: content, required: true, doc: Names the row.}
+  description: {type: content, doc: A second line.}
+  startContent: {type: content, doc: Content before the label.}
+  endContent: {type: content, doc: Content after the label.}
+  onClick: {type: callback( preventable), doc: The row's primary action.}
+  href: {type: destination, doc: The row goes here.}
+  align:
+    type: enum[center,start,first-line]
+    default: center
+    doc: Where start content sits beside a tall row.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  isSelected: {type: boolean, default: false, doc: The current or chosen row.}
+  swipeActions:
+    type: 'runtime({leading?: ItemSwipeAction[]; trailing?: ItemSwipeAction[]})'
+    class: web
+    doc: Secondary actions (row actions).
+  swipeBehavior:
+    type: enum[reveal,commit]
+    doc: Rest open, or run the outermost at the confirm point.
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+  row-actions:
+    - assistive-actions
+    - swipe-reveal
+    - more-input
+    - actions-control
+    - spoken-actions
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  context-trigger:
+    part: root
+    bind: {isDisabled: prop.isDisabled}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Basis                    |

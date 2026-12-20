@@ -98,6 +98,66 @@ Consumer migration instructions belong in consumer docs and release notes.
 No component-local concept beyond the consumer props in
 `TopNavMegaMenu.doc.mjs`.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TopNavMegaMenu
+cites: [FR1, AV1, FR7, FR8, ORD1, PR1, FR5, FR4]
+outcome:
+  role: button
+  name: visible-label
+  reachable: when-enabled
+  sequential: confirm
+  states: [expanded]
+parts:
+  root: {}
+props:
+  label:
+    type: string
+    required: true
+    doc: Visible label for the trigger button.
+  items:
+    type: content
+    doc: 'Menu items slot: typically TopNavMegaMenuItem components, but accepts any ReactNode.'
+  featured:
+    type: content
+    doc: 'Featured content slot: rendered in the right panel on desktop, below items in the mobile drawer.'
+  delay:
+    type: number
+    default: 150
+    doc: Delay in milliseconds before showing the menu on hover.
+  hideDelay:
+    type: number
+    default: 250
+    doc: Delay in milliseconds before hiding the menu after the mouse leaves.
+  onOpenChange:
+    type: callback(boolean)
+    doc: Callback fired when the mega menu opens or closes.
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  dismiss-return:
+    part: root
+    bind: {}
+  menu-hover:
+    part: root
+    bind:
+      showDelay: prop.delay
+      hideDelay: prop.hideDelay
+      onOpenChange: prop.onOpenChange
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Basis                    |

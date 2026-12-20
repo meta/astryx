@@ -102,6 +102,47 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Render mode | `default`, `mobile-bar`, `drawer` | Full bar, compact phone bar, or drawer content. | Set by AppShell or the exported context.  | `default` | `component:AppShell` | Stable    | TypeScript rejects other values.    |
 | Slot        | `start`, `center`, `end`          | The region a descendant renders in.             | `default` mode.                           | `start`   | `component:TopNav`   | Stable    | Not caller-settable; set by TopNav. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TopNav
+cites: [FR1, FR2, AR1, AV1, FR3, FR7, FR8, FR9, ORD1, PR1]
+outcome:
+  role: navigation
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  product icon and name: {}
+  navigation items: {}
+  more menu: {}
+  flex area: {}
+props:
+  heading:
+    type: content
+    doc: 'Heading slot content (logo, brand): positioned at the left edge of the nav bar.'
+  startContent:
+    type: content
+    doc: 'Start content slot for navigation items or breadcrumbs: positioned after the heading, left-aligned.'
+  children: {type: content, doc: Alias for startContent.}
+  centerContent:
+    type: content
+    doc: 'Center content slot (tabs, search bar, primary navigation): when provided, switches the layout to three regions that keep it at the middle of the bar while they fit one row; the bar wraps when they do not.'
+  endContent:
+    type: content
+    doc: 'End content slot for search, icons, or user profile: positioned at the right edge.'
+  label:
+    type: string
+    default: Top navigation
+    doc: Accessible label for the navigation landmark, applied as aria-label on the <nav> element.
+provides: {top-nav: true}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Basis                    |

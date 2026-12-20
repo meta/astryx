@@ -115,6 +115,41 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ------- | ----------------------- | ------------------------------------------------------- | ----------------------------------------- | ------- | -------------------------- | --------- | -------------------------------- |
 | Size    | `sm`, `md`, `lg`        | Menu minimum width (160, 200, 240 px) and item padding. | Menu and every item through context.      | `md`    | `component:NavHeadingMenu` | Stable    | TypeScript rejects other values. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: NavHeadingMenu
+cites: [FR1, AR1, AR4, FR2, FR3, FR7, ORD2, FR8]
+outcome:
+  role: menu
+  name: visible-label
+  reachable: when-enabled
+  sequential: read-then-actions
+parts:
+  root: {}
+  menu: {}
+  item: {}
+  icon: {}
+  text-rendered item label: {}
+  caller-rendered item label: {}
+  item description: {}
+props:
+  children: {type: content, required: true, doc: Menu items.}
+  size:
+    type: named(NavHeadingMenuSize:enum[sm,md,lg])
+    default: md
+    doc: Controls min-width and item padding.
+  minWidth: {type: length, doc: Minimum width override.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  menu-press:
+    part: menu
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Basis                           |
