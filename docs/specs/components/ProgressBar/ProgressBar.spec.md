@@ -145,6 +145,56 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Marks            | `{value, label}` list                                                                                   | Labelled ticks on the track.                                        | Determinate                               | none                    | caller                  | Stable                     | Non-finite values are dropped; others clamp to the track.        |
 | Visual treatment | a fill at 3:1 against the track, enabled; a dimmed fill, disabled                                       | How the graphic distinguishes completed from remaining progress.    | Determinate                               | —                       | `component:ProgressBar` | Decided by DEC-1 and DEC-3 | No incomplete public mode.                                       |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ProgressBar
+cites: [FR3, FR5, FR6, FR7, AR2, FR2, FR8, FR9, PR1]
+outcome:
+  role: progress-bar
+  name: visible-label
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  label text: {filled_by: label}
+  value text: {}
+  track: {}
+  fill: {}
+  marks: {}
+props:
+  label: {type: text, required: true, doc: Names the bar; visible unless hidden.}
+  value: {type: number, default: 0, doc: 'Progress so far, clamped to [0, max].'}
+  max: {type: number, default: 100, doc: The value at completion.}
+  isLabelHidden: {type: boolean, default: false, doc: The label only names.}
+  hasValueLabel:
+    type: boolean
+    default: false
+    doc: Shows the value text beside the label.
+  formatValueLabel:
+    type: function(number,number->string)
+    doc: The value text; defaults to the rounded percentage.
+  variant:
+    type: enum[accent,success,warning,error,neutral]
+    default: accent
+    doc: The fill's tone.
+  isIndeterminate:
+    type: boolean
+    default: false
+    doc: 'Under way with no value: the fill slides (FR6).'
+  marks:
+    type: list[record{value:number,label:string}]
+    doc: Labelled ticks on the track (FR7).
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Mutes the bar; adds no state (FR5).
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Basis                                                                                           |

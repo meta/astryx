@@ -120,6 +120,46 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Status icon      | present when `icon` is renderable; absent                           | Adds a non-color mark inside the dot.                                                                                                                                               | All tones                                 | absent   | `component:StatusDot` | Stable    | `false`, `true`, `null`, `undefined`, and `''` render no icon wrapper.                                                                      |
 | Tooltip          | present when `tooltip` is a non-empty string; absent                | Explains the status; a standalone dot becomes a button whose press pins it, reachable by hover, touch, and keyboard; inside an interactive element the host carries the text (FR5). | All tones                                 | absent   | `component:StatusDot` | Stable    | An empty string renders no tooltip.                                                                                                         |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: StatusDot
+cites: [FR1, FR4, AR1, AR3, AR4, FR6, ORD1, PR1, FR5]
+outcome:
+  role: image
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  dot: {}
+  status icon: {}
+props:
+  variant:
+    type: runtime(StatusDotVariant)
+    class: web
+    required: true
+    doc: Semantic color variant.
+  label:
+    type: string
+    required: true
+    doc: Accessible label surfaced via aria-label.
+  isPulsing:
+    type: boolean
+    default: false
+    doc: 'Enables a pulse animation; respects prefers-reduced-motion: reduce.'
+  tooltip:
+    type: string
+    doc: Tooltip text shown on hover to explain the status meaning.
+  icon:
+    type: content
+    doc: Optional icon rendered centered inside the dot, painted in currentColor (the variant's ink).
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Basis                                                          |

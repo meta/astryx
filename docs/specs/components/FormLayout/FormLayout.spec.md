@@ -85,6 +85,60 @@ This table is a review projection; the body below is authoritative.
 | entry error behavior | unset; `complete`; `blur-or-enter`               | Sets when descendant inputs reveal their own rejections; a field's own prop wins. | All directions; the nearest nested layout shadows the outer. | unset / `complete`   | `spec:AST-117`         | Stable    | Type-constrained       |
 | layout context       | direction, optionality, and entry error behavior | Lets Field and inputs adapt layout, required state, and rejection timing.         | Descendants in the same layer scope.                         | vertical / unset     | `component:FormLayout` | Stable    | Nearest provider wins  |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: FormLayout
+cites:
+  - FR4
+  - FR6
+  - AR1
+  - AR3
+  - AV1
+  - AV2
+  - AV3
+  - FR1
+  - FR2
+  - FR3
+  - ORD1
+  - ORD2
+  - PR1
+  - FR7
+  - ORD4
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  layout container: {}
+  form title: {}
+  fields: {}
+  footer: {}
+props:
+  direction:
+    type: named(FormLayoutDirection:enum[vertical,horizontal,horizontal-labels])
+    default: vertical
+    doc: Controls field arrangement.
+  defaultOptionality:
+    type: named(FormOptionality:enum[optional,required])
+    doc: The state the form treats as its default, so only the exception shows an optional/required indicator.
+  defaultEntryErrorBehavior:
+    type: named(EntryErrorBehavior:enum[complete,blur-or-enter])
+    doc: 'When DateInput, DateTimeInput, TimeInput, and NumberInput fields in the layout show their own entry errors: a date, time, or number the field rejects.'
+  children: {type: content, doc: Form fields to arrange.}
+provides: {form-layout: true}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  entry-error-mode:
+    part: fields
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Basis                                                           |

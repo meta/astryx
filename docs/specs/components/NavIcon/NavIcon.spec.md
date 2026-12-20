@@ -76,6 +76,31 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 No component-local concept beyond the consumer props.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: NavIcon
+cites: [FR1, FR2, FR3, AR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  container: {}
+  icon: {}
+props:
+  icon:
+    type: content
+    required: true
+    doc: The icon element to render inside the circular background.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                           | Basis                           |

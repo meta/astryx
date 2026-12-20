@@ -101,6 +101,34 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Activation      | static; clickable               | `onClick` selects the button form and is called on activation.                  | Both inside and outside a group           | static                   | `component:AvatarGroupOverflow` | Stable    | —                                            |
 | Presentation    | group-supplied; standalone      | Size, shape, and overlap from AvatarGroup, else medium, circle, and no overlap. | All sizes and shapes; both directions     | standalone medium circle | `component:AvatarGroupOverflow` | Stable    | —                                            |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: AvatarGroupOverflow
+cites: [FR2, FR5, AR1, AR2, AV1, AV2, ORD3, PR1]
+outcome:
+  role: image
+  name: own
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  count label: {}
+  button behavior: {}
+props:
+  count: {type: integer, required: true, doc: The number of hidden avatars.}
+  children:
+    type: content
+    doc: Optional custom count text rendered inside the indicator.
+  onClick:
+    type: callback()
+    doc: Callback fired when the overflow indicator is clicked.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Basis                                |
