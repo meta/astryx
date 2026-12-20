@@ -106,7 +106,7 @@ function ChannelRow({item}: {item: Video}): React.JSX.Element {
         android_ripple={feedback.androidRipple}>
         {pressState => (
           <>
-            <Avatar name={ch.name} size="md" tooltip={false} />
+            <Avatar name={ch.name} alt="" size="md" tooltip={false} />
             <View style={s.channelWords}>
               <Text type="body" weight="semibold" maxLines={1}>
                 {ch.name}
@@ -225,7 +225,7 @@ function CommentsPreview({item}: {item: Video}): React.JSX.Element {
           </View>
           {top ? (
             <View style={s.commentRow}>
-              <Avatar name={top.name} size={24} tooltip={false} />
+              <Avatar name={top.name} alt="" size={24} tooltip={false} />
               <View style={s.channelWords}>
                 <Text type="supporting" maxLines={2}>
                   {top.text}

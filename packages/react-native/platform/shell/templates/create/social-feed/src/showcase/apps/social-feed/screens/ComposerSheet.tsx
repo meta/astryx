@@ -192,6 +192,8 @@ export function ComposerSheet({
       navigation.goBack();
     }
   }, [isPosted, navigation]);
+  // When the sheet's content goes (the sheet has closed), the posting bar may say "Posting…" (PostingBar).
+  useEffect(() => () => dispatch({type: 'composerClosed'}), [dispatch]);
 
   return (
     <View style={s.root} testID="social-composer">

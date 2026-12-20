@@ -88,8 +88,8 @@ export type NotificationFilter = 'all' | 'unread';
 
 /**
  * How the title shows (pure; exported for tests): the large title, except on iOS at accessibility text sizes. There the
- * system bar's large title is one line in UIKit's own large face, which cut "Notifications" to "Notifica…" (AX5, builds
- * 178 and 179); the inline title in the bar shows the word whole. Android's drawn large title showed it whole at font 2.0
+ * system bar's large title is one line in UIKit's own large face, which cut "Notifications" to "Notifica…" at AX5; the
+ * inline title in the bar shows the word whole. Android's drawn large title showed it whole at font 2.0
  * and stays large. The shared rule (`shared/largeTextTitle`), as Marketplace's.
  */
 export const notificationsTitleDisplayMode = largeTextTitleDisplayMode;
