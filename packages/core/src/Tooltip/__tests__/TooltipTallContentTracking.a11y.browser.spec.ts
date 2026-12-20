@@ -1076,8 +1076,9 @@ test('placing a shown tooltip afresh keeps every animation in its content in its
       const w = window as unknown as Record<string, unknown>;
       return {
         rows,
-        // The clock the rows' animations run on. It moves only when the page
-        // renders a frame, so it can be behind performance.now().
+        // The clock of the running rows on the document timeline. It moves
+        // only when the page renders a frame, so it can be behind
+        // performance.now().
         at: Number(document.timeline.currentTime),
         scrollY: window.scrollY,
         scriptSame: script === w.__scriptAnimation,
@@ -1092,8 +1093,9 @@ test('placing a shown tooltip afresh keeps every animation in its content in its
   if (browserName === 'chromium') {
     await expectPlacedClear(page);
   }
-  // The animations' clock moves only when a frame runs, so after a long task
-  // it is behind performance.now(). Their state must still match it.
+  // The document timeline moves only when a frame runs, so after a long task
+  // it is behind performance.now(). The running rows on it must still match
+  // it.
   await page.evaluate(() => {
     (window as unknown as {__busyMs: number}).__busyMs = 500;
   });
