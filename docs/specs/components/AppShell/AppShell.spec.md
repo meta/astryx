@@ -167,6 +167,57 @@ the only component record in the AppShell root.
 | Breakpoint      | `sm`, `md`, `lg`, `xl`, `2xl`, `none`                      | Width point below which the mobile layout applies.                   | Config object only.                          | `md`       | `spec:AST-012`       | Stable    | TypeScript rejects other names.                                                             |
 | Content padding | Spacing steps `0`–`10`                                     | Inset of the main region.                                            | All layouts.                                 | `0`        | `component:AppShell` | Stable    | TypeScript rejects other steps.                                                             |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: AppShell
+cites: [FR1, FR2, FR3, FR4, AV1, AV3, FR6, FR15, ORD2, PR1, PR2]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  page shell: {}
+  skip link: {}
+  banner: {}
+  top navigation: {}
+  side navigation: {}
+  main content: {}
+  mobile nav drawer: {}
+props:
+  children:
+    type: content
+    doc: Main content area, rendered inside a <main> element.
+  contentPadding:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    default: 0
+    doc: Padding for the main content area.
+  topNav: {type: content, doc: 'Top navigation slot, typically TopNav.'}
+  sideNav: {type: content, doc: 'Side navigation slot, typically SideNav.'}
+  mobileNav:
+    type: runtime(false | MobileNavConfig | ReactNode)
+    class: web
+    doc: Mobile navigation configuration.
+  banner:
+    type: content
+    doc: Banner slot for system-wide announcements, placed above the topNav.
+  height:
+    type: enum[fill,auto]
+    default: fill
+    doc: 'Height behavior: ''fill'' makes the shell fill the viewport (100dvh) with independent scroll containers; ''auto'' lets the shell grow with content and uses sticky positioning for nav.'
+  variant:
+    type: runtime(AppShellVariant)
+    class: web
+    default: elevated
+    doc: Navigation background style controlling how nav areas contrast with content.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Basis                                                                          |

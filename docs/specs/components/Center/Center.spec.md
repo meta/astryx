@@ -99,6 +99,69 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Box size | `width`, `height`, `maxWidth`, `minHeight`: numbers in pixels or CSS strings | Center's own box size.                 | Always                                    | unset   | `family:layout-primitives` | Stable    | Strings pass through as CSS.     |
 | Padding  | Spacing steps per edge, per axis, or uniform                                 | Local inner padding.                   | Always                                    | unset   | `family:layout-primitives` | Stable    | TypeScript rejects other values. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Center
+cites: [FR1, FR6, AR1, AR2, AV1, AV2, FR2, FR3, FR4, FR5, FR7, ORD1, ORD2, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  container: {}
+  content: {}
+props:
+  axis:
+    type: named(CenterAxis:enum[both,horizontal,vertical])
+    default: both
+    doc: Which Center mode to use.
+  width:
+    type: named(SizeValue:length)
+    doc: Container width (px or CSS value).
+  height:
+    type: named(SizeValue:length)
+    doc: Container height (px or CSS value).
+  maxWidth:
+    type: named(SizeValue:length)
+    doc: Maximum container width (px or CSS value).
+  minHeight:
+    type: named(SizeValue:length)
+    doc: Minimum container height (px or CSS value).
+  padding:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Inner padding on all sides, using the spacing scale (0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10).
+  paddingInline:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Logical inline-axis padding, using the spacing scale.
+  paddingInlineStart:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Logical inline-start padding, using the spacing scale.
+  paddingInlineEnd:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Logical inline-end padding, using the spacing scale.
+  paddingBlock:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Logical block-axis padding, using the spacing scale.
+  paddingBlockStart:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Logical block-start padding, using the spacing scale.
+  paddingBlockEnd:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Logical block-end padding, using the spacing scale.
+  isInline:
+    type: boolean
+    default: false
+    doc: Use inline-flex (useful for text/icons).
+  children: {type: content, doc: Content to center.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                      | Basis                                    |

@@ -96,6 +96,33 @@ None.
 | Inset    | spacing step; `0`; unset              | Uniform padding that replaces the automatic inset; `0` is full bleed.       | Always                                    | automatic                 | `component:LayoutFooter` | Stable    | Closed union; rejected by types. |
 | Landmark | caller `role` and `label`             | Exposes the footer as the role the caller names, with that accessible name. | Always                                    | none                      | caller                   | Stable    | —                                |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: LayoutFooter
+cites: [FR1, AR1, AV1, AV2, FR2, FR4, FR5, FR6, ORD2, PR1]
+outcome:
+  role: generic
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  children: {type: content, doc: Footer content.}
+  hasDivider: {type: boolean, default: false, doc: Border at top edge.}
+  height: {type: 'named(SizeValue:length)', doc: Footer height.}
+  label: {type: string, doc: Accessible label for the landmark element.}
+  padding:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Internal padding on every edge, using the spacing scale.
+  role: {type: runtime(AriaRole), class: web, doc: ARIA landmark role.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Basis                                                                                   |

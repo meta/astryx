@@ -86,6 +86,39 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Shape   | `rectangle`, `ellipse`              | Whether the box is clipped to an ellipse (a circle at ratio 1).                                                                           | Always                                    | `rectangle` | `component:AspectRatio` | Stable    | TypeScript rejects other values. |
 | Fit     | `cover`, `contain`, `center`; unset | How the child fills the box: stretched and cropped, stretched and letterboxed, or natural size centered; unset leaves the child unstyled. | Always                                    | unset       | `component:AspectRatio` | Stable    | TypeScript rejects other values. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: AspectRatio
+cites: [FR1, FR5, AR1, AV1, FR3, FR4, FR6, ORD1, ORD2, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  ratio box: {}
+  content slot: {}
+props:
+  ratio: {type: number, required: true, doc: Aspect ratio as width/height (e.g.}
+  shape:
+    type: named(AspectRatioShape:enum[rectangle,ellipse])
+    default: rectangle
+    doc: Container shape.
+  fit:
+    type: named(AspectRatioFit:enum[cover,contain,center])
+    doc: How the child is sized inside the ratio box.
+  children:
+    type: content
+    required: true
+    doc: Content positioned absolutely to fill the container.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                 | Basis                                   |

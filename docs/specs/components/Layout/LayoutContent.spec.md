@@ -107,6 +107,32 @@ one inside a Dialog, Drawer, or BottomSheet, keeps its own block spacing (FR2).
 | Inset     | spacing step; `0`; unset  | Uniform padding that replaces the automatic inset; `0` is full bleed.       | Always                                    | automatic | `component:LayoutContent` | Stable    | Closed union; rejected by types. |
 | Landmark  | caller `role` and `label` | Exposes the region as the role the caller names, with that accessible name. | Always                                    | none      | caller                    | Stable    | —                                |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: LayoutContent
+cites: [FR1, AR1, AR2, AV1, AV2, FR3, FR4, FR5, FR6, PR1]
+outcome:
+  role: generic
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  children: {type: content, doc: Content.}
+  padding:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Internal padding using the spacing scale.
+  isScrollable: {type: boolean, default: true, doc: Enable scrollable overflow.}
+  label: {type: string, doc: Accessible label for the landmark element.}
+  role: {type: runtime(AriaRole), class: web, doc: ARIA landmark role.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Basis                                                                                                                     |
