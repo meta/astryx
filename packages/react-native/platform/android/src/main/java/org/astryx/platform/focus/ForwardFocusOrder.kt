@@ -75,7 +75,7 @@ internal object ForwardFocusOrder {
     entry.owners.add(owner)
   }
 
-  /** [owner] no longer needs the listener on [root]'s window; the last owner's call removes it. */
+  /** [owner] no longer needs the listener on [root]'s window; with no owner left, the listener is removed. */
   fun uninstall(root: View, owner: View) {
     val entry = installed[root] ?: return
     entry.owners.remove(owner)
