@@ -59,9 +59,8 @@ props:
 
 const PLATFORM = `
 platform: web
-announces: web
 capabilities:
-  element-refs: {doc: A caller may hold the element.}
+  element-refs: true
 props:
   ref: {type: "runtime(Ref<HTMLElement>)", needs: element-refs, doc: The element.}
 `;
@@ -607,10 +606,7 @@ events:
       ['module', `${MODULE.trim()}\nreads: {pick-group: true}`],
       [
         'platform',
-        PLATFORM.replace(
-          'element-refs: {doc: A caller may hold the element.}',
-          'element-refs: {doc: A caller may hold the element., kind: runtime}',
-        ),
+        PLATFORM.replace('element-refs: true', 'element-refs: {kind: runtime}'),
       ],
       [
         'platform',
@@ -662,6 +658,86 @@ events:
       fence(SHARED.replace('shared: field', 'shared: quoted')),
     ].join('\n');
     expect(problems({extra: {'docs/families/quoted.md': quoted}})).toEqual([]);
+  });
+
+  it('accepts callback flags after the type and a function that returns a function', () => {
+    for (const type of [
+      'callback(text awaitable)',
+      'callback(text awaitable preventable)',
+      'callback(record{value:text} preventable)',
+      'callback()',
+      'function(text->function(text->boolean))',
+      'function(text,number->list[text])',
+    ])
+      expect(
+        problems({
+          component: COMPONENT.replace('type: boolean', `type: "${type}"`),
+        }),
+        type,
+      ).toEqual([]);
+    expect(
+      problems({
+        component: COMPONENT.replace(
+          'type: boolean',
+          'type: "callback(text later)"',
+        ),
+      }).join('\n'),
+    ).toMatch(/unknown flag/);
+  });
+
+  it('checks platform prop types, where runtime types are allowed', () => {
+    for (const type of ['boolan', 'list[txt]', 'record{a:txt}'])
+      expect(
+        problems({
+          platform: PLATFORM.replace(
+            'type: "runtime(Ref<HTMLElement>)"',
+            `type: "${type}"`,
+          ),
+        }).join('\n'),
+        type,
+      ).toMatch(/platform prop "ref" type/);
+    expect(
+      problems({
+        platform: PLATFORM.replace(
+          'type: "runtime(Ref<HTMLElement>)"',
+          'type: "list[runtime(Ref)]"',
+        ),
+      }),
+    ).toEqual([]);
+  });
+
+  it("resolves a module part's filled_by against the module's ports", () => {
+    const p = problems({
+      module: `${MODULE.trim()}\nparts:\n  track: {filled_by: vlaue}`,
+    });
+    expect(p.join('\n')).toMatch(
+      /module "choice": part "track" is filled by "vlaue", which this module has no port for/,
+    );
+    expect(
+      problems({
+        module: `${MODULE.trim()}\nparts:\n  track: {filled_by: value}`,
+      }),
+    ).toEqual([]);
+  });
+
+  it('refuses platform and shared keys the vocabulary does not name', () => {
+    expect(
+      problems({platform: PLATFORM.replace('announces: web\n', '')}),
+    ).toEqual([]);
+    for (const [kind, body] of [
+      [
+        'platform',
+        PLATFORM.replace('platform: web\n', 'platform: web\ndoc: The web.\n'),
+      ],
+      [
+        'shared',
+        SHARED.replace('shared: field\n', 'shared: field\ndoc: Field props.\n'),
+      ],
+    ])
+      expect(
+        problems({[kind]: body.replace('announces: web\n', '')}).length,
+        body,
+      ).toBeGreaterThan(0);
   });
 
   it('lists the part targets the theme validates against', () => {
