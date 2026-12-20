@@ -1,0 +1,313 @@
+{
+  "schemaVersion": 2,
+  "version": "0.7.31",
+  "branch": "release/v0.7.31",
+  "cutSha": "78530a951b17e07de5f20ff0b3b3df39afbbb400",
+  "changesets": [
+    {
+      "path": ".changeset/chat-composer-input-external-mutation.md",
+      "sha256": "95d5ab02f058b454bee57800aa4c87ed94572609452da01925065c5646079349",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "ChatComposerInput hides its placeholder and reports the value when text arrives without an input event.",
+      "contributors": [
+        "sontoriyama"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/chat-first-fill-keeps-reader.md",
+      "sha256": "4f5f14fbc844e43199375ed7bce600edb6affaedfc839a88cd75055c343b7e8c",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "ChatLayout and useChatStreamScroll keep a reader who scrolls away just after the transcript opens where they are. The opening frame no longer moves them back to the newest message.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/code-diff-touch-hover-underline.md",
+      "sha256": "6c348d28ad904fd94b0a31cc6d9f86fc5ae3f8d13c7407216e26ec45d04f9bf8",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "CodeDiff: a line number underlines on hover only where the device's main pointer can hover, so on a phone or tablet a tap no longer leaves the tapped number underlined. A mouse or trackpad still underlines it on hover where it is the main pointer.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/core-a-l-comment-citations.md",
+      "sha256": "cbd81b71d9af7fe29153fcdca970d539c95cc705d8b4798c7fe1caf1b877ceb4",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Source comments in Core components A to L, except Layer and the other folders separate cleanups cover, drop pull request, issue and date citations, and record and claim citations once a record holds the link. A citation no record can hold, or whose bare id could name more than one record, stays in its comment, and so does a held citation that shares that comment; lint-directive reasons and the JSDoc notes that mark a retired API keep theirs. Published files change only in comment text; no behavior change.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/core-m-z-comment-citations.md",
+      "sha256": "754202938109ed2ef6a76274c976dc32f24ffb6ad266f978aad5bb16cbd41da5",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Source comments in Core components Markdown to VisuallyHidden, except MultiSelector, Tokenizer, Typeahead and the other folders separate cleanups cover, drop pull request, issue and date citations, and record and claim citations once a record holds the link. A citation no record can hold, or whose bare id could name more than one record, stays in its comment, and so does a held citation that shares that comment; JSDoc notes that mark a retired API keep their text. No behavior, type or API change; published declaration maps shift where comment edits move lines.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/core-motion-comment-citations.md",
+      "sha256": "0a67c422ac74006fc289b5ab85395423d84039a74ec7dd067228e1921dc875c4",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "A source comment in Core motion drops one decision date. Published files change only in comment text; no behavior change.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/core-theme-layer-utils-hooks-citations.md",
+      "sha256": "2d5cc1dd16a77fa419e6535ba06d519dbbc081e7675c9e46a026a719f0ab4681",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Source comments in Core's theme, Layer, utils and hooks folders drop their pull request and issue citations, and most of their whole-record citations. Published files change only in comment text and in the declaration maps that shift with it; no behavior change.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/core-tokenizer-typeahead-multiselector-citations.md",
+      "sha256": "a5a18af7f06ff13f1f32434878478045797dab3d9753c5f292bddb731f8bd6ab",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Source comments in Core's Tokenizer, Typeahead and MultiSelector drop most of their record, claim, pull request and date citations. No behavior, type or API change.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/dropdownmenu-focus-lifecycle.md",
+      "sha256": "323cad396062b22c142b2411162cc722e5cb6b0960739e2b55f4f959a1d8d404",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "DropdownMenu cancels obsolete initial-focus work after close, unmount or reopen.",
+      "contributors": [
+        "sneamonitakis"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/i18n-no-values-apostrophe.md",
+      "sha256": "554e709cc0e0772cba3d82834fcb144e48a1377b4c1b6e7e02ff2971cb9b305a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A translated message with no values now reads its apostrophe quoting as ICU MessageFormat does: an app override such as `Don''t save` shows \"Don't save\", and a quoted brace shows the brace. A message with no apostrophe is still returned as written.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/inline-aligned-layer-anchor.md",
+      "sha256": "ab9fa07b3031f11aa86fc97bf9096393094812673cd7e29bcde277352bc497dd",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "In Firefox, a Popover or HoverCard placed above or below its trigger keeps its start or end alignment in a right-to-left region on a left-to-right page.",
+      "contributors": [
+        "korkt-kim"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/prop-check-linked-tsconfig.md",
+      "sha256": "407b8b8621b308e6701845492defc50eb63993077d8272ba40e58823788ff507",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`doctor integration components` compares an integration linked into node_modules from a workspace or `npm link` folder outside node_modules from that real folder. Before, it read the package through the link, so a relative `extends` in its `tsconfig.json` could fail (every component listed as not compared because the config \"has an error\") or pick up another config, such as the app's own, and read the package's types with the wrong options.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/retarget-continues-from-screen.md",
+      "sha256": "1d41f58c28776344b56d12968f6a10045131593dc2f46d9f84f0949cd6f62f3a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A spring retarget made in a later task, before an on-time frame (within 34 ms) that commits an earlier retarget of the same property, now starts from where the screen shows the element, unless the call sets its own start time. Before, it started from the earlier retarget's curve, which never reached the screen, so a moving element could step backward for one frame, such as a Switch thumb turned back mid-travel on a busy page.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/richtext-comment-citations.md",
+      "sha256": "2f51d9d0b915b3b683e3fd021f0eeed014483c163655046ee394b103a98b607d",
+      "packages": [
+        {
+          "name": "@astryxdesign/richtext",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Source comments in @astryxdesign/richtext move header claim citations beside the code they govern, and drop the citations a record now links and one pull request reference. Published source and declarations change only in comment text; no behavior change.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/selectablecardgroup-disabled-target.md",
+      "sha256": "fb5109f1fade4cb998a807f544b0a539bcdbf59b011736f9f569e30a801304c9",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`SelectableCardGroup`'s `selectable-card-group` theme target now reflects a disabled group as `data-disabled=\"disabled\"`, so a theme can style a disabled group's layout element. No shipped theme styles it, so nothing changes on screen.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/theme-dropped-record-changed.md",
+      "sha256": "b76e022d6fc7236fd21116d9b0e5c30d9515398836a3d0210258dddd900ad432",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "When `theme use` or `theme add` leaves out an added theme whose folder or package is gone, the receipt now reports `changed: true`, so `theme use` no longer prints \"nothing changed\" after rewriting the app theme module without that theme. The `theme use` line for a change now reads \"<slug> is the app's default theme\" instead of \"is now\", since the default may not have moved.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/thumbnail-remove-target-role.md",
+      "sha256": "e81cc8b8da694e721c9c7d7865cdbc8648ef9be59430938e55ecc6c98b1c23a1",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Thumbnail: the remove button takes presses across 24 by 24 px for every pointer (it was 20 by 20 with a mouse); a caller `role` no longer replaces the thumbnail's group role; and a disabled thumbnail reflects `data-disabled` on its `thumbnail` target, so a theme can style it.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tokenizer-sheet-disabled-focus-ring.md",
+      "sha256": "189c6a632e537edd500309ce76d97c50ad3b91a22e0c8d42dad18734128fa490",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A disabled Tokenizer in its bottom-sheet presentation now shows the field's focus ring when a keyboard user tabs to it, as the inline field does. Under forced colors its border stays GrayText at rest and turns Highlight on keyboard focus.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tooltip-hover-group.md",
+      "sha256": "4602962c4c703edbfe04162bdd856f0b4fb138c8289205a5e5eb3a7f17dee83e",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Tooltip: while a tooltip that a hover opened is still open, and keyboard focus has not reached its trigger since, moving the pointer to another tooltip's trigger in the same document opens it at once, instead of waiting the show delay again. The first tooltip closes unless it is controlled or pinned. Once no such tooltip is open, the next one waits the delay as before. Thanks to @SemihSan for the approach.",
+      "contributors": [
+        "SemihSan",
+        "cixzhang"
+      ],
+      "body": ""
+    }
+  ]
+}
