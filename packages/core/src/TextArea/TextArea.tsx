@@ -460,9 +460,9 @@ export function TextArea({
     containerStyle,
   });
   const size = useSize(sizeProp, 'md');
-  // One presence check for the start icon's slot and its padding
-  // (`architecture:react-component-runtime` INV16), on the value the caller
-  // passed: an icon component counts as present, as any non-empty value does.
+  // One presence check for the start icon's slot and its padding, on the value
+  // the caller passed: an icon component counts as present, as any non-empty
+  // value does.
   const hasStartIcon = isRenderable(startIcon as ReactNode);
   const t = useComponentTranslator();
   const isEffectivelyRequired = useResolvedRequired({isRequired, isOptional});
@@ -483,8 +483,7 @@ export function TextArea({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), containerRef);
 
   // Disabled-reason tooltip. The tooltip listeners attach to the textarea container (which already exists)
@@ -492,8 +491,8 @@ export function TextArea({
   // disabled attribute. The field is made read-only so it can't be typed into,
   // and value mutation is blocked by the isDisabled guard in handleChange.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
-  // A disabled field keeps its tab stop but, like a natively disabled one,
-  // runs no caller event handler other than focus and blur (`spec:AST-085` FR2).
+  // A disabled field keeps its tab stop but, like a natively disabled one, runs
+  // no caller event handler other than focus and blur.
   const fieldProps = withholdCallerHandlers(rest, isDisabled);
   const disabledMessageTooltip = useTooltip({
     placement: 'above',
@@ -686,10 +685,9 @@ export function TextArea({
             autoCapitalize,
             hasAutoCorrect,
           })}
-          // A disabled textarea keeps its place in the tab order
-          // (spec:AST-085): aria-disabled instead of the native attribute,
-          // with readOnly + the handleChange guard keeping the value from
-          // changing.
+          // A disabled textarea keeps its place in the tab order: aria-disabled
+          // instead of the native attribute, with readOnly + the handleChange
+          // guard keeping the value from changing.
           aria-disabled={isDisabled ? 'true' : undefined}
           readOnly={isReadOnly || isDisabled || undefined}
           spellCheck={hasSpellCheck}

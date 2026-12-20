@@ -65,9 +65,9 @@ export const docs = {
       description:
         'A slide-out drawer for mobile navigation. Accepts SideNav children.',
       // The drawer opens via showModal() and renders nothing while closed —
-      // overlay mode gives the Properties preview an open trigger instead of
-      // an empty stage (#2706). Declared on this entry (not the directory
-      // doc) so MobileNavToggle does not inherit it.
+      // overlay mode gives the Properties preview an open trigger instead of an
+      // empty stage. Declared on this entry (not the directory doc) so
+      // MobileNavToggle does not inherit it.
       playground: {
         overlay: true,
         defaults: {
@@ -170,8 +170,8 @@ export const docs = {
         'Hamburger button that opens/closes the mobile nav drawer. Reads open state from AppShell context automatically: does NOT accept isOpen or onOpenChange props. Renders nothing above the mobile breakpoint, without an AppShell mobile context (from AppShell, or an AppShellMobileContext you provide), or when AppShell has no mobile navigation (no side or top nav, mobileNav={false}, or a mobileNav node). Host attributes and DOM handlers (id, data-*, aria-*) reach the button; its aria-expanded and aria-controls stay component-owned, and a caller onClick runs after the toggle.',
       // The toggle renders null unless AppShell mobile context reports an
       // enabled mobile viewport — the default context outside AppShell never
-      // does, so the Properties preview was an empty stage. appShellMobile
-      // has the preview simulate that context instead (#4983).
+      // does, so the Properties preview was an empty stage. appShellMobile has
+      // the preview simulate that context instead.
       playground: {
         appShellMobile: true,
       },
