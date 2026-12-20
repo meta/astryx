@@ -387,6 +387,8 @@ export function Tooltip({
   ]);
   React.useEffect(() => () => layer?.dismiss(key), [layer, key]);
 
+  // An opener-on-touch ancestor (a Popover around this) still needs the centre tap.
+  const keepsCentreTap = React.useContext(CentreTapContext);
   const base = baseTargetProps(inspectBase);
   const triggers = isEnabled
     ? {
@@ -409,7 +411,7 @@ export function Tooltip({
       onLayout={onLayout}
       {...triggers}>
       <WrappedTooltipContext.Provider value={wrapped}>
-        <CentreTapContext.Provider value={tapEnabled}>
+        <CentreTapContext.Provider value={keepsCentreTap || tapEnabled}>
           {children}
         </CentreTapContext.Provider>
       </WrappedTooltipContext.Provider>

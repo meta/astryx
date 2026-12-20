@@ -311,6 +311,8 @@ export function HoverCard({
       : null;
 
   const isText = typeof children === 'string' || typeof children === 'number';
+  // An opener-on-touch ancestor (a Popover around this) still needs the centre tap.
+  const keepsCentreTap = React.useContext(CentreTapContext);
   const base = baseTargetProps(inspectBase);
   return (
     <View
@@ -326,7 +328,7 @@ export function HoverCard({
           {children}
         </Text>
       ) : (
-        <CentreTapContext.Provider value={touchEnabled}>
+        <CentreTapContext.Provider value={keepsCentreTap || touchEnabled}>
           {children}
         </CentreTapContext.Provider>
       )}

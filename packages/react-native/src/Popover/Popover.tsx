@@ -383,6 +383,8 @@ export function Popover({
     }
   };
 
+  // An opener-on-touch ancestor (a Popover around this) still needs the centre tap.
+  const keepsCentreTap = React.useContext(CentreTapContext);
   const base = baseTargetProps(inspectBase);
   return (
     <View
@@ -419,7 +421,7 @@ export function Popover({
               }
             : null)}>
           <AccessibilityFocusTargetContext.Provider value={reportChild}>
-            <CentreTapContext.Provider value={isEnabled}>
+            <CentreTapContext.Provider value={keepsCentreTap || isEnabled}>
               {children}
             </CentreTapContext.Provider>
           </AccessibilityFocusTargetContext.Provider>

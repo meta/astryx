@@ -402,6 +402,47 @@ describe('iOS, no screen reader: inside a wrapper that opens from its child’s 
     });
   });
 
+  it('nested wrappers compose: a Popover whose trigger wraps its Button in a Tooltip or a HoverCard still opens; a Tooltip alone keeps the Pressable’s own activation', () => {
+    withOS('ios', () => {
+      for (const wrap of [
+        (child: React.ReactElement) => (
+          <Tooltip content="Share this post">{child}</Tooltip>
+        ),
+        (child: React.ReactElement) => (
+          <HoverCard content={<Text>Card</Text>} touchTrigger="none">
+            {child}
+          </HoverCard>
+        ),
+      ]) {
+        const onOpenChange = jest.fn();
+        const tree = renderWithTheme(
+          <Popover
+            label="Options"
+            content={<Text>Options</Text>}
+            onOpenChange={onOpenChange}>
+            {wrap(<Button id="trigger" label="Share" />)}
+          </Popover>,
+        );
+        const target = findByTestID(tree.root, 'trigger');
+        expect(target.props.onAccessibilityTap).toBeUndefined();
+        assistiveActivate(target);
+        expect(onOpenChange).toHaveBeenLastCalledWith(true);
+        act(() => tree.unmount());
+      }
+      const onPress = jest.fn();
+      const alone = renderWithTheme(
+        <Tooltip content="Share this post">
+          <Button id="trigger" label="Share" onClick={onPress} />
+        </Tooltip>,
+      );
+      const target = findByTestID(alone.root, 'trigger');
+      expect(typeof target.props.onAccessibilityTap).toBe('function');
+      assistiveActivate(target);
+      expect(onPress).toHaveBeenCalledTimes(1);
+      act(() => alone.unmount());
+    });
+  });
+
   it('a HoverCard or a Tooltip that opens on a tap opens around a Button', () => {
     withOS('ios', () => {
       const onCard = jest.fn();
