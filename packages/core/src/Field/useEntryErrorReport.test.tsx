@@ -4,7 +4,7 @@
  * @file useEntryErrorReport.test.tsx
  * @input Uses vitest, @testing-library/react renderHook, useEntryErrorReport
  * @output Unit tests for the parts of the shared hook that its members' suites
- *   do not reach on their own: field comparison and both precedence modes
+ *   do not reach on their own: field comparison and caller error precedence
  * @position Testing; validates Field/useEntryErrorReport.ts. The DateInput,
  *   DateTimeInput, and NumberInput suites test the status, alert, and report
  *   in place.
@@ -33,7 +33,6 @@ function renderReport(options: Partial<UseEntryErrorReportOptions<TestError>>) {
       rejectionMessage: MESSAGE,
       status: undefined,
       isStatusAnnounced: true,
-      callerErrorPrecedence: 'always',
       onEntryErrorChange: undefined,
       ...options,
     }),
@@ -59,29 +58,24 @@ describe('isSameEntryError', () => {
 describe('useEntryErrorReport caller error precedence', () => {
   const callerError: InputStatus = {type: 'error', message: 'Pick 1 to 40'};
 
-  it("with 'always', a caller error shows without the callback, and the alert carries the rejection", () => {
+  it('shows a caller error without the callback, and the alert carries the rejection', () => {
     const report = renderReport({status: callerError});
     expect(report.fieldStatus).toBe(callerError);
     expect(report.alertMessage).toBe(MESSAGE);
-  });
-
-  it("with 'withCallback', the field's message wins over a caller error without the callback", () => {
-    const report = renderReport({
-      status: callerError,
-      callerErrorPrecedence: 'withCallback',
-    });
-    expect(report.fieldStatus).toEqual(OWN_STATUS);
-    expect(report.alertMessage).toBe('');
   });
 
   it.each<InputStatus>([
     {type: 'warning', message: 'Few left'},
     {type: 'success', message: 'Looks good'},
     {type: 'error'},
-  ])('never lets a $type status hide a rejection in either mode', status => {
-    for (const callerErrorPrecedence of ['always', 'withCallback'] as const) {
-      const report = renderReport({status, callerErrorPrecedence});
-      expect(report.fieldStatus).toEqual(OWN_STATUS);
-    }
-  });
+  ])(
+    'never lets a $type status hide a rejection, with or without the callback',
+    status => {
+      for (const onEntryErrorChange of [undefined, () => {}]) {
+        const report = renderReport({status, onEntryErrorChange});
+        expect(report.fieldStatus).toEqual(OWN_STATUS);
+        expect(report.alertMessage).toBe('');
+      }
+    },
+  );
 });
