@@ -141,17 +141,15 @@ export function getResolve(
     }
 
     if (values === undefined) {
-      // A message with no apostrophe needs no unquoting: it is returned as
-      // written, with no parse. An apostrophe can quote a literal brace or
-      // stand for itself doubled ('' is one apostrophe), so such a message is
-      // formatted. One that also needs values it was not given stays as
-      // written.
+      // ICU quoting needs the formatter: '' is one apostrophe, and an
+      // apostrophe can quote a brace. A message with no apostrophe has none.
       if (!result.includes("'")) {
         return result;
       }
       try {
         return getFormatter(result, locale).format() as string;
       } catch {
+        // The formatter throws when an argument has no value.
         return result;
       }
     }
