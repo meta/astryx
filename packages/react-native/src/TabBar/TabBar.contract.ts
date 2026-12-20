@@ -7,6 +7,11 @@
 // pill with the accessory circle beside it) or system (spanning the width); badges; `minimize` with the screen's scroll
 // (iOS 26's tabBarMinimizeBehavior, drawn: the pill shrinks to the selected tab and the bottom accessory moves inline;
 // Android hides the bar on scroll); a `bottomAccessory` (iOS 26's UITabAccessory). Core TabList's vocabulary names the parts (a tab list, tabs, the selected one).
+// On-screen keyboard (Android): in a tab navigator (drawn, or the system tabs host's bar) the bar and its docked accessory
+// hide while a docked on-screen keyboard is up and leave the touch, screen-reader and keyboard-focus order, and the tab
+// screens' bottom inset drops them; they come back as the keyboard hides. The bar goes once the keyboard's show has
+// settled and returns as its hide starts, so the keyboard covers it through both, as on iOS, where the keyboard covers
+// the bar. A hardware keyboard with no on-screen keyboard, or a floating keyboard, keeps the bar.
 // web-only, not offered here: TabBarItem panelId (no panel element to point at on a phone screen), aria-label and
 //   aria-labelledby (label names the tab list), TabBarMoreList (the More list is the app's screen)
 // diverges from upstream: onLongPress, layout, minimize, accessory (an IconButton),
