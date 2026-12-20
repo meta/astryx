@@ -12,7 +12,8 @@
   activation has no touch position: Carousel's page dots step forward one page (as their increment action does), and
   MobileNavToggle opens the drawer from its own side. An app's own `onPress` or `onClick` on such a target gets an event
   with no position then. Not covered: a link inside text (Markdown's inline links), which keeps UIKit's tap. Android is
-  unchanged: TalkBack's double-tap goes through the press. No app change is needed.
+  unchanged: TalkBack's double-tap goes through the press. An app's own Pressable whose `onPress` reads the press
+  position sets its own `onAccessibilityTap`, as the page dots and MobileNavToggle do.
 - **Android: in a stack screen's scroll view, Tab and Shift+Tab follow reading order.** React Native mounts the children
   of a view that only draws a background (a list item's root with a fill) beside that view, so the background view spans
   the whole item, and the window's Tab order took the item's controls by their start edge alone. With React Native's
