@@ -114,6 +114,53 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Nesting depth | `0`, `1`, `2`, … (derived, not a prop)         | The number of SideNavItem ancestors of a row within the same list. A collapsed rail's flyout restarts at 0.                                            | Expanded rail; mobile drawer; flyout      | `0`     | `component:SideNav` | stable    | Not caller-settable    |
 | Row size      | `sm`, `md`, `lg` (existing SideNavItem `size`) | Sets an expanded row's minimum height and every row's base inline padding; the indent adds to that padding. A collapsed rail row keeps a fixed square. | Every row                                 | `md`    | `component:SideNav` | stable    | Rejected by the type   |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: SideNav
+cites: [FR1, AV3, FR5, FR7, ORD1, PR1, AR3]
+outcome:
+  role: navigation
+  name: own
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  product icon and name: {}
+  navigation items: {}
+  collapse/expand toggle: {}
+props:
+  header: {type: content, doc: Header area (typically SideNavHeading).}
+  topContent: {type: content, doc: 'Content below the header, e.g., a create button.'}
+  children: {type: content, doc: Navigation sections and items.}
+  footer: {type: content, doc: Footer area above the icon bar.}
+  footerIcons: {type: content, doc: Footer icon bar.}
+  collapsible:
+    type: runtime(boolean | SideNavCollapsibleConfig)
+    class: web
+    default: false
+    doc: Enables collapse behavior.
+  resizable:
+    type: runtime(boolean | ResizableConfig | ResizableRegion)
+    class: web
+    default: false
+    doc: Enables a resize handle at the inline-end edge.
+  handleRef:
+    type: runtime(React.Ref<SideNavImperativeCollapseHandle>)
+    class: web
+    doc: Deprecated.
+provides:
+  side-nav: {isCollapsed: collapsible.isCollapsed, isCollapsible: collapsible}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  focus-rescue:
+    part: root
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Basis                                                                         | Draft review state                                                                                                                                                                                                    |
