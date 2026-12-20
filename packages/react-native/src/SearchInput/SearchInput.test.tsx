@@ -185,34 +185,6 @@ describe('SearchInput', () => {
     });
   });
 
-  it('a Cancel that is not shown takes no keyboard focus (laid out to measure it, or sliding away); shown, it does', () => {
-    withOS('ios', () => {
-      // A host the Android keyboard stops on: focusable (a Pressable is unless told otherwise), or accessible (Android
-      // makes an accessible view focusable).
-      const keyboardStops = (tree: ReactTestRenderer) =>
-        findByTestID(tree.root, 'search-cancel-clip').findAll(
-          node =>
-            typeof node.type === 'string' &&
-            typeof node.props.onResponderRelease === 'function' &&
-            (node.props.focusable !== false || node.props.accessible === true),
-        );
-      const tree = renderWithTheme(<Controlled onCancel={() => undefined} />);
-      // At rest: Cancel is laid out (to measure its width) but hidden; nothing in it is a keyboard stop.
-      expect(
-        findByTestID(tree.root, 'search-cancel-clip').props
-          .importantForAccessibility,
-      ).toBe('no-hide-descendants');
-      expect(keyboardStops(tree)).toHaveLength(0);
-      // Editing: Cancel shows and is a keyboard stop again.
-      act(() => field(tree).props.onFocus());
-      expect(
-        findByTestID(tree.root, 'search-cancel-clip').props
-          .importantForAccessibility,
-      ).toBe('auto');
-      expect(keyboardStops(tree)).toHaveLength(1);
-    });
-  });
-
   it('presentation native: the platform text field in its search style, with the search defaults and the way out', () => {
     withOS('ios', () => {
       const onCancel = jest.fn();

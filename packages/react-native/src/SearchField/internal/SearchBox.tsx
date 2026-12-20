@@ -42,10 +42,6 @@ import {opaqueOver} from '../../internal/paint';
 import {SearchClearButton} from './clear';
 import {IconFrameContext} from '../../internal/iconFrame';
 import {MIN_TOUCH_TARGET, isIOSAtLeast} from '../../platform/constants';
-import {
-  HiddenScope,
-  hiddenSubtreeProps,
-} from '../../platform/internal/hiddenScope';
 import {focusNowAndWhenSettled} from '../../internal/settledFocus';
 import {USE_NATIVE_DRIVER} from '../../internal/nativeDriver';
 import {SurroundingText} from '../../internal/surroundingText';
@@ -508,70 +504,70 @@ export const SearchBox = React.forwardRef<InputHandle, SearchFieldProps>(
             {trailing}
           </View>
         ) : null}
-        {/* While Cancel is not shown (laid out to measure it, or sliding away) it takes no keyboard focus either. */}
-        <HiddenScope isHidden={!showsCancel}>
-          <Animated.View
-            // The glass circle is not clipped: its halo reaches past the circle, and a clip cut it into a visible square (iOS
-            // 26.2 simulator); it is mounted only while laid out instead, so nothing shows at rest.
-            style={[
-              s.cancelClip,
-              glassClose && s.cancelGlass,
-              isCancelLaidOut ? {width: cancelRoom} : s.cancelClosed,
-            ]}
-            pointerEvents={showsCancel ? 'box-none' : 'none'}
-            {...hiddenSubtreeProps(!showsCancel)}
-            {...(base.id !== undefined
-              ? {testID: `${base.id}-cancel-clip`}
-              : null)}>
-            {/* The word fades as it slides; the glass circle only slides (the clip hides it): a glass view created inside a part
+        <Animated.View
+          // The glass circle is not clipped: its halo reaches past the circle, and a clip cut it into a visible square (iOS
+          // 26.2 simulator); it is mounted only while laid out instead, so nothing shows at rest.
+          style={[
+            s.cancelClip,
+            glassClose && s.cancelGlass,
+            isCancelLaidOut ? {width: cancelRoom} : s.cancelClosed,
+          ]}
+          pointerEvents={showsCancel ? 'box-none' : 'none'}
+          accessibilityElementsHidden={!showsCancel}
+          importantForAccessibility={
+            showsCancel ? 'auto' : 'no-hide-descendants'
+          }
+          {...(base.id !== undefined
+            ? {testID: `${base.id}-cancel-clip`}
+            : null)}>
+          {/* The word fades as it slides; the glass circle only slides (the clip hides it): a glass view created inside a part
             at opacity 0 and faded in never draws its glass on iOS 26 (FloatingHeader), and UIKit slides its circle in. */}
-            <Animated.View
-              style={[
-                s.cancel,
-                rowWidth > 0 && {
-                  width: Math.min(CANCEL_MEASURE_WIDTH, rowWidth / 2 - gap),
-                },
-                {
-                  opacity: glassClose ? 1 : progress,
-                  transform: [{translateX: cancelShift}],
-                },
-              ]}>
-              <View onLayout={onCancelLayout} style={s.cancelButton}>
-                {glassClose ? (
-                  // iOS 26+: the system search field's own way out, a 44 pt glass circle with × beside the pill (Photos,
-                  // UISearchController), named Close (closeWord); one size at every text size (IconButton glass). Mounted
-                  // while laid out (from the moment Cancel comes until it has slid away).
-                  isCancelLaidOut ? (
-                    <IconButton
-                      label={closeWord}
-                      icon="close"
-                      variant="secondary"
-                      surface="glass"
-                      onClick={cancel}
-                      {...(base.id !== undefined
-                        ? {id: `${base.id}-cancel`}
-                        : null)}
-                    />
-                  ) : null
-                ) : (
-                  // Before iOS 26: the word Cancel. One line, its growth with the text size capped, so the field keeps its
-                  // width (labelLayout).
-                  <CompactLabelContext.Provider value={CANCEL_LABEL}>
-                    <Button
-                      label={cancelWord}
-                      variant="ghost"
-                      size="sm"
-                      onClick={cancel}
-                      {...(base.id !== undefined
-                        ? {id: `${base.id}-cancel`}
-                        : null)}
-                    />
-                  </CompactLabelContext.Provider>
-                )}
-              </View>
-            </Animated.View>
+          <Animated.View
+            style={[
+              s.cancel,
+              rowWidth > 0 && {
+                width: Math.min(CANCEL_MEASURE_WIDTH, rowWidth / 2 - gap),
+              },
+              {
+                opacity: glassClose ? 1 : progress,
+                transform: [{translateX: cancelShift}],
+              },
+            ]}>
+            <View onLayout={onCancelLayout} style={s.cancelButton}>
+              {glassClose ? (
+                // iOS 26+: the system search field's own way out, a 44 pt glass circle with × beside the pill (Photos,
+                // UISearchController), named Close (closeWord); one size at every text size (IconButton glass). Mounted
+                // while laid out (from the moment Cancel comes until it has slid away).
+                isCancelLaidOut ? (
+                  <IconButton
+                    label={closeWord}
+                    icon="close"
+                    variant="secondary"
+                    surface="glass"
+                    onClick={cancel}
+                    {...(base.id !== undefined
+                      ? {id: `${base.id}-cancel`}
+                      : null)}
+                  />
+                ) : null
+              ) : (
+                // Before iOS 26: the word Cancel. One line, its growth with the text size capped, so the field keeps its
+                // width (labelLayout).
+                <CompactLabelContext.Provider value={CANCEL_LABEL}>
+                  <Button
+                    label={cancelWord}
+                    variant="ghost"
+                    size="sm"
+                    onClick={cancel}
+                    {...(base.id !== undefined
+                      ? {id: `${base.id}-cancel`}
+                      : null)}
+                  />
+                </CompactLabelContext.Provider>
+              )}
+            </View>
           </Animated.View>
-        </HiddenScope>
+        </Animated.View>
       </View>
     );
   },

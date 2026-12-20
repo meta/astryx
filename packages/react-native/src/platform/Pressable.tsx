@@ -18,7 +18,6 @@
 import React from 'react';
 import {Animated, Pressable as RNPressable} from 'react-native';
 import type {PressableStateCallbackType} from 'react-native';
-import {useIsInHiddenScope} from './internal/hiddenScope';
 import {
   longPressDelay,
   usePressControl,
@@ -61,11 +60,6 @@ export function Pressable({
     onPressCancel,
   });
   const {isCancelled} = control;
-  // In a hidden library subtree (platform/internal/hiddenScope): no keyboard focus. Android makes an accessible view
-  // focusable, so both props go.
-  const keyboardHidden = useIsInHiddenScope()
-    ? {focusable: false, accessible: false}
-    : null;
   const settle = React.useCallback(
     (state: PressableStateCallbackType): PressableStateCallbackType =>
       isCancelled && state.pressed ? {...state, pressed: false} : state,
@@ -93,7 +87,6 @@ export function Pressable({
       {...(android_ripple !== undefined && !isCancelled
         ? {android_ripple}
         : null)}
-      {...keyboardHidden}
       style={look}>
       {content}
     </RNPressable>

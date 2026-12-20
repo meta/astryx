@@ -5,6 +5,7 @@
  * VoiceOver or TalkBack read or what a device draws.
  */
 import React from 'react';
+import {Platform} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import {expectAccessible} from '../../test/a11y';
 import {fakeAccessibilityInfo} from '../../test/fakeAccessibilityInfo';
@@ -18,6 +19,7 @@ import {expectTwoThemes} from '../../test/themes';
 import {findAllByRole, findByTestID, press} from '../../test/tree';
 import {Button} from '../Button/Button';
 import {IconButton} from '../IconButton/IconButton';
+import {setViewRegisteredForTesting} from '../../platform/src/platform';
 import {ChatLayoutScrollButton} from './ChatLayoutScrollButton';
 import {CHAT_LAYOUT_SCROLL_BUTTON_CONTRACT} from './ChatLayoutScrollButton.contract';
 import {examples} from './ChatLayoutScrollButton.examples';
@@ -56,38 +58,39 @@ describe('ChatLayoutScrollButton', () => {
     expect(calls).toEqual([[]]);
   });
 
-  it('not visible: the button stays mounted for the fade but takes no keyboard focus; visible, it does', () => {
-    // A host the Android keyboard stops on: a press target that is focusable (a Pressable is unless told otherwise) or
-    // accessible (Android makes an accessible view focusable).
-    const keyboardStops = (tree: renderer.ReactTestRenderer) =>
-      tree.root.findAll(
-        node =>
-          typeof node.type === 'string' &&
-          typeof node.props.onResponderRelease === 'function' &&
-          (node.props.focusable !== false || node.props.accessible === true),
-      );
-    for (const label of [undefined, 'New messages']) {
-      const tree = renderWithTheme(
-        <ChatLayoutScrollButton
-          isVisible={false}
-          {...(label !== undefined ? {label} : null)}
-          onClick={() => undefined}
-        />,
-      );
-      expect(findAllByRole(tree.root, 'button')).toHaveLength(1);
-      expect(keyboardStops(tree)).toHaveLength(0);
-      act(() =>
-        tree.update(
-          themedElement(
-            <ChatLayoutScrollButton
-              isVisible
-              {...(label !== undefined ? {label} : null)}
-              onClick={() => undefined}
-            />,
-          ),
-        ),
-      );
-      expect(keyboardStops(tree)).toHaveLength(1);
+  it('Android: while not visible the pill sits in an inert native view (no keyboard focus, touch or TalkBack); visible, it does not', () => {
+    const originalOS = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      value: 'android',
+      configurable: true,
+    });
+    setViewRegisteredForTesting('AstryxInertView', true);
+    try {
+      const inertOf = (tree: renderer.ReactTestRenderer) =>
+        tree.root.findAll(node => (node.type as unknown) === 'AstryxInertView');
+      for (const label of [undefined, 'New messages']) {
+        const element = (isVisible: boolean) => (
+          <ChatLayoutScrollButton
+            isVisible={isVisible}
+            {...(label !== undefined ? {label} : null)}
+            onClick={() => undefined}
+          />
+        );
+        const tree = renderWithTheme(element(false));
+        const hidden = inertOf(tree);
+        expect(hidden).toHaveLength(1);
+        expect(hidden[0]!.props.inert).toBe(true);
+        // The button is inside it (the native view blocks focus for its descendants).
+        expect(findAllByRole(hidden[0]!, 'button')).toHaveLength(1);
+        act(() => tree.update(themedElement(element(true))));
+        expect(inertOf(tree)[0]!.props.inert).toBe(false);
+      }
+    } finally {
+      setViewRegisteredForTesting('AstryxInertView', undefined);
+      Object.defineProperty(Platform, 'OS', {
+        value: originalOS,
+        configurable: true,
+      });
     }
   });
 
