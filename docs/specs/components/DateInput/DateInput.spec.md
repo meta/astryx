@@ -37,7 +37,7 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:input-fields, family:overlay-dismissal]
+families: [family:input-fields, family:overlay-dismissal, family:buttons/FR4]
 design_specs: [design:reduced-motion/DR2, design:reduced-motion/DR3]
 architecture:
   [
@@ -66,6 +66,11 @@ system_specs:
     spec:AST-111,
     spec:AST-117,
     spec:AST-118,
+    spec:AST-086/FR8,
+    spec:AST-043/FR1,
+    spec:AST-043/FR3,
+    spec:AST-043/FR2,
+    spec:AST-085/FR6,
   ]
 ---
 

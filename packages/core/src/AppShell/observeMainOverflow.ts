@@ -11,8 +11,7 @@
  *   overflows it on either axis, once the browser first lays it out and on
  *   every change, and returns the function that stops observing
  * @position Internal and never exported. AppShell makes main a
- *   keyboard stop only while it overflows (`spec:AST-025` FR12,
- *   `component:AppShell` FR4 and PR1). useScrollRegionProps names a
+ *   keyboard stop only while it overflows. useScrollRegionProps names a
  *   scrolling region only while it overflows. Main has no inner content
  *   box, so its content grows inside it without resizing it: its direct
  *   children's sizes are watched instead.

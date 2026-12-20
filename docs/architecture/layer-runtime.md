@@ -11,6 +11,7 @@ approved_at: 2026-08-30
 owners: [cixzhang, imdreamrunner]
 applies_to:
   [
+    packages/core/src/DateTimeInput/DateTimeInput.tsx,
     packages/core/src/Layer/,
     packages/core/src/Popover/,
     packages/core/src/Dialog/,

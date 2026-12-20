@@ -146,7 +146,7 @@ export type ISODateTimeString = string & {
 /** @deprecated Use {@link DateTimeInputPresentation} via the `presentation` prop. */
 export type DateTimeInputNativePicker = 'touch' | 'always' | 'never';
 
-/** Which surfaces collect the date and time (`spec:AST-043` FR1; no `text-input` — TimeInput-only). */
+/** Which surfaces collect the date and time (no `text-input`: that one is TimeInput-only). */
 export type DateTimeInputPresentation = PickerPresentation;
 
 export type DateTimeInputHourFormat = '12h' | '24h';
@@ -811,8 +811,7 @@ function PointerDateTimeField({
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isPendingChange = optimisticValue !== value;
   const isBusy = isLoading || isPendingChange;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), dateInputRef);
   // A native wheel emits several edits while it remains open. Disabling the
   // control after the first optimistic edit detaches the iOS picker, so pending
@@ -935,7 +934,7 @@ function PointerDateTimeField({
   const resolvedTimeLabel =
     timeLabel ?? t('@astryx.dateTimeInput.timeSuffix', {label});
 
-  // --- Preset time options (#2727) ---
+  // --- Preset time options ---
   // Opt-in: without timeOptionInterval the time field keeps exactly the
   // semantics it shipped with — a plain text input, no combobox role, no
   // second listbox in the accessibility tree.
@@ -1246,7 +1245,7 @@ function PointerDateTimeField({
     [popover, commitDatePendingInput, isEffectivelyDisabled, isDatePending],
   );
 
-  // --- Time-option popover (#2727) ---
+  // --- Time-option popover ---
   const timeListboxId = useId();
   const [highlightedTimeIndex, setHighlightedTimeIndex] = useState(-1);
 
@@ -1356,7 +1355,7 @@ function PointerDateTimeField({
       ? timeOptions.length - 1
       : highlightedTimeIndex;
 
-  // Keep the active option visible; hover highlights never scroll (#6077).
+  // Keep the active option visible; hover highlights never scroll.
   // Both sides live in useHighlightedOptionScroll.
   const highlightTimeOnHover = useHighlightedOptionScroll({
     isOpen: timePopover.isOpen,
@@ -1502,7 +1501,7 @@ function PointerDateTimeField({
 
   const handleTimeInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      // The input is never natively disabled (AST-085 FR1), so
+      // The input is never natively disabled, so
       // guard value mutation explicitly (readOnly also blocks typing).
       if (isEffectivelyDisabled) {
         return;
@@ -2158,9 +2157,9 @@ PointerDateTimeField.displayName = 'PointerDateTimeField';
 
 /**
  * A combined date and time picker whose `presentation` prop chooses both
- * surfaces (`spec:AST-043`). Native modes use OS-owned date and time controls
+ * surfaces. Native modes use OS-owned date and time controls
  * in Astryx field chrome; the deprecated `nativePicker` maps to the same
- * surfaces (FR3).
+ * surfaces.
  *
  * Base props (`ref`, `id`, `data-*`, `aria-*`, DOM event handlers) go to the date input.
  * A DOM handler runs after the component's own handler for the same event
