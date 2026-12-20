@@ -36,12 +36,13 @@
 // Insets: the window's system bars and cut-out within the host, with the bar (or rail) and the accessory folded in,
 // reach each tab as WindowInsets (a nested stack reads them normally) and, for a stack-less tab, as onScreenInsetsChange.
 //
-// On-screen keyboard: while a docked IME is up the bar and the accessory are GONE (out of touch, TalkBack and keyboard
-// focus), as on iOS, where the keyboard covers them; the content's insets drop them. Under edge-to-edge the window keeps
+// On-screen keyboard: while a docked IME is up the bar and the accessory are GONE (out of touch, the accessibility tree
+// and keyboard focus), as on iOS, where the keyboard covers them; the content's insets drop them. Under edge-to-edge the window keeps
 // its height with the IME up, so the IME would draw over the bar and take its taps. The bar goes when the IME's show
 // animation ends and comes back when its hide starts (WindowInsetsAnimationCompat), so the IME covers it through both
 // (AstryxTabsLogic.imeCoversBarAfter); a change with no animation applies at once. A hardware keyboard with no
-// on-screen IME, or a floating IME, has no bottom IME inset and leaves the bar. The rail stays.
+// on-screen IME, or a floating IME, has no bottom IME inset and leaves the bar. The rail stays; an accessory beside it
+// docks at the bottom, under the IME, and leaves as with the bar.
 //
 // Work in progress: built and JVM-tested, not registered (AstryxPlatformNavigationPackage.kt); no device evidence yet,
 // so nothing here is a device, accessibility or support claim.
@@ -312,10 +313,13 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
   private var imeDocked = false
   /** An IME animation is running (between its onPrepare and onEnd): its end-state insets dispatch is not applied. */
   private var imeAnimating = false
-  /** The IME takes the bar and the accessory away (the bar kind only: the rail stays). */
+  /** The IME takes the bar away (the bar kind only: the rail stays). */
   private val imeRemovesBar: Boolean
     get() = AstryxTabsLogic.imeRemovesBar(kind, imeDocked)
   /** The bar (or rail) is out of the layout: `tabBarHidden`, or a docked IME covers the bar. */
+  /** The IME takes the docked bottom accessory away (beside the rail too: the accessory docks at the bottom). */
+  private val imeRemovesAccessory: Boolean
+    get() = AstryxTabsLogic.imeRemovesAccessory(imeDocked)
   private val isBarOut: Boolean
     get() = tabBarHidden || imeRemovesBar
 
@@ -329,7 +333,7 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
 
   private fun applyBarVisibility() {
     navView?.visibility = if (isBarOut) View.GONE else View.VISIBLE
-    accessorySlot.visibility = if (accessory != null && !imeRemovesBar) View.VISIBLE else View.GONE
+    accessorySlot.visibility = if (accessory != null && !imeRemovesAccessory) View.VISIBLE else View.GONE
   }
 
   /** The IME's bottom inset in [insets] (px), 0 while it is not visible. */
@@ -503,7 +507,7 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
       is AstryxTabAccessoryView -> {
         child.host = this
         accessorySlot.addView(child)
-        accessorySlot.visibility = if (imeRemovesBar) View.GONE else View.VISIBLE
+        accessorySlot.visibility = if (imeRemovesAccessory) View.GONE else View.VISIBLE
         child.retagInteraction()
       }
       else -> content.addView(child) // not part of the contract; kept mounted so Fabric's bookkeeping holds
@@ -1211,7 +1215,7 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
     val view = navView
     val barVisible = view != null && !isBarOut
     val barHeight = if (barVisible && kind == TabBarKind.BAR) view!!.height else 0
-    val accessoryHeight = if (accessory != null && !imeRemovesBar) dpToPx(ACCESSORY_HEIGHT_DP) else 0
+    val accessoryHeight = if (accessory != null && !imeRemovesAccessory) dpToPx(ACCESSORY_HEIGHT_DP) else 0
     val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
     val insetsDp = AstryxTabsLogic.contentInsets(
         TabInsets(dp(system.top), dp(system.right), dp(system.bottom), dp(system.left)),

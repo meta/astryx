@@ -260,8 +260,11 @@ internal object AstryxTabsLogic {
   fun imeCoversBarAfter(current: Boolean, imeBottomPx: Int, settled: Boolean): Boolean =
       if (imeBottomPx <= 0) false else if (settled) true else current
 
-  /** Whether a docked IME takes the bar (and the accessory above it) away: the bar kind only; the rail keeps its place. */
+  /** Whether a docked IME takes the bar away: the bar kind only; the rail keeps its place at the start edge. */
   fun imeRemovesBar(kind: TabBarKind, imeCoversBar: Boolean): Boolean = imeCoversBar && kind == TabBarKind.BAR
+
+  /** Whether a docked IME takes the docked bottom accessory away: with the bar and with the rail (it docks at the bottom). */
+  fun imeRemovesAccessory(imeCoversBar: Boolean): Boolean = imeCoversBar
 
   /**
    * The insets a tab's content gets (dp): the system bars and cut-out within the host ([system]), with the host's own
