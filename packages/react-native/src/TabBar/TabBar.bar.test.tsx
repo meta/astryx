@@ -772,13 +772,56 @@ describe('TabBar', () => {
         inert: true,
         pointerEvents: 'none',
       });
-      // Outside every inert container, focusable and pressable.
-      expect(inertHolderOf(tree.root, 'bar-accessory')).toBeNull();
-      const fab = findByTestID(tree.root, 'bar-accessory');
-      expect(fab.props.focusable).not.toBe(false);
-      press(fab);
+      // Its own container is not inert: it keeps its touch and focus.
+      expect(inertHolderOf(tree.root, 'bar-accessory')).toEqual({
+        inert: false,
+        pointerEvents: 'box-none',
+      });
+      press(findByTestID(tree.root, 'bar-accessory'));
       expect(onClick).toHaveBeenCalledTimes(1);
     } finally {
+      Object.defineProperty(Platform, 'OS', {
+        value: original,
+        configurable: true,
+      });
+    }
+  });
+
+  it('Android: the floating action button is inert while the bar is hidden, and while it is faded away under Reduce Motion (no slide keeps its lane in sight)', () => {
+    const original = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      value: 'android',
+      configurable: true,
+    });
+    try {
+      const accessory = {
+        label: 'Create',
+        icon: 'plus' as const,
+        onClick: jest.fn(),
+      };
+      const hidden = renderBar({accessory, isVisible: false});
+      expect(inertHolderOf(hidden.tree.root, 'bar-accessory')).toEqual({
+        inert: true,
+        pointerEvents: 'none',
+      });
+      act(() => fakeAccessibilityInfo.set('reduceMotion', true));
+      const {tree, source} = renderBar({
+        accessory,
+        minimize: 'onScrollDown',
+      });
+      act(() =>
+        findByTestID(tree.root, 'bar').props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 402, height: 200}},
+        }),
+      );
+      expect(inertHolderOf(tree.root, 'bar-accessory')?.inert).toBe(false);
+      act(() => source.scrollY.setValue(800));
+      expect(inertHolderOf(tree.root, 'bar-accessory')?.inert).toBe(true);
+      expect(inertHolderOf(tree.root, 'bar-tabs')?.inert).toBe(true);
+      act(() => source.scrollY.setValue(0));
+      expect(inertHolderOf(tree.root, 'bar-accessory')?.inert).toBe(false);
+    } finally {
+      act(() => fakeAccessibilityInfo.set('reduceMotion', false));
       Object.defineProperty(Platform, 'OS', {
         value: original,
         configurable: true,

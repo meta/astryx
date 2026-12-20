@@ -14,10 +14,11 @@
  *   (`animatesLayout`), a real morph inside the group. The bottom accessory sits above the bar otherwise. Android:
  *   Material 3's navigation bar (equal tabs, the selected glyph in a neutral active indicator) with the accessory as a
  *   floating action button; `minimize` slides the bar away as the content scrolls down and back on the way up (native
- *   driver). Wholly away or hidden, the bar and the bottom accessory are inert (InertView: no keyboard focus, touch or
- *   accessibility tree); the floating action button, whose lane the slide leaves on screen, stays reachable. A tab
- *   list named by `label`: tabs with the selected state, a badge read as the tab's value; on iOS each tab
- *   and the accessory show the large content viewer (the label keeps its size, as the system bar's does).
+ *   driver). Out of sight, a part is inert (InertView: no keyboard focus, touch or accessibility tree): the tabs and the
+ *   bottom accessory while hidden or wholly scrolled away, the floating action button while hidden or faded away
+ *   (Reduce Motion); the slide leaves the button's lane on screen. A tab list named by `label`: tabs with the selected
+ *   state, a badge read as the tab's value; on iOS each tab and the accessory show the large content viewer (the label
+ *   keeps its size, as the system bar's does).
  * @position the foot of a screen (`placement="screen"`: laid over its parent's bottom, clear of the home indicator, the
  *   content scrolling under it; a navigator's `tabBar` render prop returns `TabBar.ForNavigation`), or in flow
  *   (`inline`)
@@ -241,7 +242,6 @@ function TabBarView({
     !ios && follows ? source : null,
     height,
   );
-  // Hidden (`isVisible={false}`) or wholly scrolled away: the bar and the bottom accessory are inert on Android.
   const tabsInert = !isVisible || isScrolledAway;
   const latest = React.useRef(onHeightChange);
   latest.current = onHeightChange;
@@ -675,7 +675,6 @@ function TabBarView({
           ? {accessibilityHint: accessory.accessibilityHint}
           : null)}
         {...accessoryActionProps(accessory, strings.holdAction)}
-        {...(!ios && !isShown ? {focusable: false} : null)}
         {...(ios
           ? {
               accessibilityShowsLargeContentViewer: true,
@@ -716,6 +715,17 @@ function TabBarView({
           accessoryGlyph
         )}
       </Pressable>
+    ) : null;
+
+  // In the root's whole frame, so the button keeps the place it is laid out at from the root's top.
+  const fab =
+    accessoryButton !== null && !ios ? (
+      <InertView
+        inert={!isShown || (motion.reduced && isScrolledAway)}
+        activePointerEvents="box-none"
+        style={StyleSheet.absoluteFill}>
+        {accessoryButton}
+      </InertView>
     ) : null;
 
   const tabListProps = {
@@ -842,18 +852,17 @@ function TabBarView({
         </GlassGroup>
       ) : (
         // Android (never minimizes): the bottom accessory above Material 3's bar; the floating action button is not a
-        // tab: outside the tab list, above its end. The bar and the bottom accessory are inert while hidden or wholly
-        // scrolled away (Android's focus search ignores the slide, so Tab would stop on a tab below the screen). The
-        // button stays outside: the slide leaves its lane on screen, so it keeps its touch and focus.
+        // tab: outside the tab list, above its end. Android's focus search ignores a slide or a fade, so what is out of
+        // sight is inert. The slide leaves the button's lane on screen; a hide or Reduce Motion's fade does not.
         <>
           <InertView inert={tabsInert} activePointerEvents="box-none">
             {extra}
           </InertView>
-          {accessoryEdge === 'start' ? accessoryButton : null}
+          {accessoryEdge === 'start' ? fab : null}
           <InertView inert={tabsInert} activePointerEvents="box-none">
             {tabs}
           </InertView>
-          {accessoryEdge === 'end' ? accessoryButton : null}
+          {accessoryEdge === 'end' ? fab : null}
         </>
       )}
     </Animated.View>
