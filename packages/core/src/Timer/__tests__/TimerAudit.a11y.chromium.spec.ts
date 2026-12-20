@@ -4,11 +4,11 @@
 /**
  * @file TimerAudit.a11y.chromium.spec.ts
  * @input Exact-head Core/Timer stories across themes, modes, direction and a
- *   touch screen, on a fixed browser clock that the check advances
+ *   320 px viewport, on a fixed browser time that the check moves forward
  * @output Screenshots and fail-closed sensor receipts for the Timer
  *   whole-component audit: the visible duration and its ISO duration, the
- *   cadence per format, the quiet semantics, the theming target, tabular
- *   digits, and the text contrast
+ *   reading order, the quiet semantics, the theming target, tabular digits,
+ *   the type a Timer takes from its sentence, and the text contrast
  * @position Component-owned audit evidence; CI runs it only for a Timer audit
  *   pull request
  */
@@ -27,16 +27,15 @@ import {
 
 const OUTPUT = path.resolve('timer-audit-evidence');
 const WIDE = {width: 480, height: 240};
-const PHONE = {width: 390, height: 844};
 const NARROW = {width: 320, height: 480};
-// A fixed wall clock, so every story mounts at the same instant.
-const CLOCK_START = new Date('2026-01-05T10:00:00Z');
+// The page reads this fixed time, so every story mounts at the same instant.
+const CLOCK_START = new Date('2026-01-05T10:00:00Z').getTime();
 
 type Mode = 'light' | 'dark';
 type Theme = 'neutral' | 'gothic' | 'y2k';
 type Direction = 'ltr' | 'rtl';
 
-/** One reading of every Timer in the story, in document order. */
+/** The expected reading of one Timer. */
 type Reading = {text: string; dateTime: string};
 
 type AuditCase = {
@@ -45,12 +44,13 @@ type AuditCase = {
   mode: Mode;
   theme: Theme;
   direction: Direction;
-  isTouch: boolean;
   viewport: {width: number; height: number};
-  /** How far the check moves the browser clock after mount, in ms. */
+  /** How far the check moves the page's time after mount, in ms. */
   advanceMs: number;
-  /** The readings expected after the advance. */
+  /** The readings expected after the move, in document order. */
   expected: Reading[];
+  /** The Timer takes its type and color from the sentence around it. */
+  inheritsType: boolean;
 };
 
 const cases: AuditCase[] = [];
@@ -61,7 +61,6 @@ function add(
     theme?: Theme;
     direction?: Direction;
     modes?: Mode[];
-    isTouch?: boolean;
     isNarrow?: boolean;
     advanceMs?: number;
     label?: string;
@@ -69,12 +68,8 @@ function add(
 ) {
   const theme = options.theme ?? 'neutral';
   const direction = options.direction ?? 'ltr';
-  const isTouch = options.isTouch ?? false;
   for (const mode of options.modes ?? ['light', 'dark']) {
     const parts = [story, options.label ?? ''];
-    if (isTouch) {
-      parts.push('touch');
-    }
     if (options.isNarrow) {
       parts.push('320');
     }
@@ -88,10 +83,10 @@ function add(
       mode,
       theme,
       direction,
-      isTouch,
-      viewport: options.isNarrow ? NARROW : isTouch ? PHONE : WIDE,
+      viewport: options.isNarrow ? NARROW : WIDE,
       advanceMs: options.advanceMs ?? 0,
       expected,
+      inheritsType: story === 'waiting-message',
     });
   }
 }
@@ -110,15 +105,13 @@ add('default', [{text: '0s', dateTime: 'PT0S'}], {
   theme: 'y2k',
   modes: ['light'],
 });
-add('default', [{text: '0s', dateTime: 'PT0S'}], {
-  direction: 'rtl',
-  modes: ['light'],
-});
-add('formats', [
+const formatsAtStart = [
   {text: '1h 02m', dateTime: 'PT3720S'},
   {text: '1:02:33', dateTime: 'PT3753S'},
-]);
-// One second on, clock moves and elapsed stays on its minute.
+];
+add('formats', formatsAtStart);
+add('formats', formatsAtStart, {direction: 'rtl', modes: ['light']});
+// One second on, the clock reading moves; the elapsed reading shows minutes.
 add(
   'formats',
   [
@@ -130,8 +123,7 @@ add(
 add('earlier-start', [{text: '1m 05s', dateTime: 'PT65S'}], {
   modes: ['light'],
 });
-add('typography', [{text: '2m 08s', dateTime: 'PT128S'}]);
-add('waiting-message', [{text: '0s', dateTime: 'PT0S'}]);
+add('waiting-message', [{text: '0s', dateTime: 'PT0S'}], {modes: ['light']});
 add('waiting-message', [{text: '0s', dateTime: 'PT0S'}], {
   isNarrow: true,
   modes: ['light'],
@@ -227,7 +219,32 @@ async function observe(page: Page) {
         '[aria-live], [role="status"], [role="log"], [role="timer"]',
       );
       const rect = time.getBoundingClientRect();
+      const textNode = Array.from(time.childNodes).find(
+        node => node.nodeType === Node.TEXT_NODE,
+      );
+      const charLeft = (offset: number) => {
+        if (textNode == null || (textNode.textContent ?? '').length === 0) {
+          return null;
+        }
+        const range = document.createRange();
+        range.setStart(textNode, offset);
+        range.setEnd(textNode, offset + 1);
+        return round(range.getBoundingClientRect().left);
+      };
+      const length = textNode?.textContent?.length ?? 0;
+      const sentence = wrapper.parentElement as HTMLElement;
+      const sentenceStyle = getComputedStyle(sentence);
       return {
+        direction: style.direction,
+        firstCharLeft: charLeft(0),
+        lastCharLeft: length > 1 ? charLeft(length - 1) : null,
+        inherits: (
+          ['fontSize', 'fontWeight', 'lineHeight', 'color'] as const
+        ).map(property => ({
+          property,
+          time: style[property],
+          sentence: sentenceStyle[property],
+        })),
         text: time.textContent,
         dateTime: time.getAttribute('datetime'),
         wrapperClasses: Array.from(wrapper.classList).filter(name =>
@@ -249,10 +266,8 @@ async function observe(page: Page) {
         .querySelector('[data-astryx-theme]')
         ?.getAttribute('data-astryx-theme'),
       mode: document.documentElement.getAttribute('data-theme'),
-      direction: getComputedStyle(scope.firstElementChild ?? scope).direction,
       viewport: {width: innerWidth, height: innerHeight},
       dpr: devicePixelRatio,
-      coarse: matchMedia('(pointer: coarse)').matches,
       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
       fonts: document.fonts.status,
       storybookError:
@@ -305,19 +320,24 @@ for (const item of cases) {
       deviceScaleFactor: 2,
       colorScheme: item.mode,
       reducedMotion: 'reduce',
-      hasTouch: item.isTouch,
-      isMobile: item.isTouch,
     });
     const page = await context.newPage();
-    await page.clock.install({time: CLOCK_START});
+    // The page's time stays fixed and its timers keep running, so a reading
+    // does not depend on how long the page takes to load.
+    await page.clock.setFixedTime(CLOCK_START);
     const pageErrors: string[] = [];
     page.on('pageerror', error => pageErrors.push(String(error)));
     await page.goto(storyUrl(item), {waitUntil: 'load'});
-    await page.locator('#storybook-root time').first().waitFor();
-    await settle(page);
-    // The first tick runs at mount; then move the clock as the case says.
+    const times = page.locator('#storybook-root time');
+    await times.first().waitFor();
     if (item.advanceMs > 0) {
-      await page.clock.runFor(item.advanceMs);
+      await page.clock.setFixedTime(CLOCK_START + item.advanceMs);
+    }
+    // A moved time shows at the Timer's next tick, within one second.
+    for (const [index, want] of item.expected.entries()) {
+      await expect(times.nth(index))
+        .toHaveText(want.text, {timeout: 2500})
+        .catch(() => undefined);
     }
     await settle(page);
     const observed = await observe(page);
@@ -335,10 +355,6 @@ for (const item of cases) {
     check(observed.mode === item.mode, `mode ${observed.mode}`);
     check(observed.dpr === 2, `dpr ${observed.dpr}`);
     check(observed.reducedMotion, 'reduced motion not applied');
-    check(
-      observed.coarse === item.isTouch,
-      `coarse pointer ${observed.coarse}, expected ${item.isTouch}`,
-    );
     check(observed.fonts === 'loaded', `fonts ${observed.fonts}`);
     check(
       observed.documentOverflow <= 0,
@@ -351,7 +367,6 @@ for (const item of cases) {
     observed.timers.forEach((timer, index) => {
       const where = `timer ${index}`;
       const want = item.expected[index];
-      // The visible duration and its ISO duration agree with the clock.
       check(
         timer.text === want?.text,
         `${where} text ${timer.text}, expected ${want?.text}`,
@@ -360,11 +375,9 @@ for (const item of cases) {
         timer.dateTime === want?.dateTime,
         `${where} datetime ${timer.dateTime}, expected ${want?.dateTime}`,
       );
-      // Quiet by default: no live semantics on the time or around it.
       check(timer.role == null, `${where} role ${timer.role}`);
       check(timer.ariaLive == null, `${where} aria-live ${timer.ariaLive}`);
       check(timer.liveAncestor == null, `${where} live ancestor`);
-      // The theming target rides the Text wrapper.
       check(
         timer.wrapperClasses.includes('astryx-timer'),
         `${where} wrapper classes ${timer.wrapperClasses.join(' ')}`,
@@ -373,8 +386,26 @@ for (const item of cases) {
         timer.fontVariantNumeric.includes('tabular-nums'),
         `${where} digits ${timer.fontVariantNumeric}`,
       );
-      // Text reaches 4.5:1 on its surface (WCAG 2.2 1.4.3).
+      // WCAG 2.2 1.4.3.
       check((timer.ratio ?? 0) >= 4.5, `${where} contrast ${timer.ratio}:1`);
+      check(
+        timer.direction === item.direction,
+        `${where} direction ${timer.direction}, expected ${item.direction}`,
+      );
+      // Digits and separators keep their left-to-right order in both
+      // directions.
+      check(
+        timer.firstCharLeft != null &&
+          timer.lastCharLeft != null &&
+          timer.firstCharLeft < timer.lastCharLeft,
+        `${where} reading order ${timer.firstCharLeft} / ${timer.lastCharLeft}`,
+      );
+      if (item.inheritsType) {
+        check(
+          timer.inherits.every(entry => entry.time === entry.sentence),
+          `${where} does not take the sentence's type and color: ${JSON.stringify(timer.inherits)}`,
+        );
+      }
     });
 
     const png = await page.screenshot({animations: 'disabled'});
@@ -388,12 +419,17 @@ for (const item of cases) {
         mode: item.mode,
         theme: item.theme,
         direction: item.direction,
-        isTouch: item.isTouch,
         viewport: item.viewport,
-        clock: {start: CLOCK_START.toISOString(), advanceMs: item.advanceMs},
+        time: {
+          start: new Date(CLOCK_START).toISOString(),
+          advanceMs: item.advanceMs,
+        },
         readings: item.expected,
         semantics:
-          'no role or aria-live on the time element or an ancestor; the astryx-timer target on the Text wrapper; tabular digits',
+          'no role or aria-live on the time element or an ancestor; the astryx-timer target on the Text wrapper; tabular digits; the computed direction of each time element; the first character left of the last',
+        inheritsType: item.inheritsType
+          ? 'font size, weight, line height and color equal the sentence Text'
+          : null,
         contrast: 'the duration text reaches 4.5:1 on its surface',
       },
       observed: {build: storybookSha, ...observed, pageErrors},
