@@ -9,8 +9,8 @@
  *   (a marker outline the frames can find) and `trackMarker` (per-frame
  *   marker box and the cast's position step). `trackMarkers` tracks several
  *   colors from one decode of each frame. Also `colorBlockPx` (a frame's color
- *   resolution), `sampleRects` (per-rAF rect sampling, each frame dated by
- *   its callback and by the scene's time) and `frameStats`.
+ *   resolution), `sampleRects` (per-rAF rect sampling, each frame dated on
+ *   the page's clock and with the frozen span added back) and `frameStats`.
  *   `requireFrames` gives a proof its frames, or fails it by name when the
  *   page drew too few.
  * @position Frame evidence for motion proofs. The screencast is captured off
@@ -819,15 +819,16 @@ export async function trackMarkers(
 
 export interface RectSample {
   /**
-   * Epoch ms of the rAF callback. A page freeze holds it at the instant the
-   * freeze began until the thaw.
+   * Epoch ms of the frame: `pageT` plus the span the page was frozen. It
+   * stays at the instant a page freeze began until the thaw.
    */
   readonly t: number;
   /**
-   * Epoch ms of the frame on the page's clock: the time of the scene it
-   * shows. A page freeze stops it, and `advanceFrozenPage` moves it on by the
-   * step, so two frames a step apart are that step apart, as the scene moved.
-   * Outside a freeze its gaps are those of `t`.
+   * Epoch ms of the frame on the page's clock, the time its rAF callback
+   * receives: the time of the scene it shows. A page freeze stops it, and
+   * `advanceFrozenPage` moves it on by the step, so two frames a step apart
+   * are that step apart, as the scene moved. Outside a freeze its gaps are
+   * those of `t`.
    */
   readonly pageT: number;
   readonly box: Box | null;

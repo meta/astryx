@@ -53,7 +53,7 @@ import {
   test,
   type Page,
 } from '@astryxdesign/a11y-spec/playwright';
-import type {CastFrame} from './frames';
+import type {CastFrame, RectSample} from './frames';
 import {
   advanceFrozenPage,
   ANSWER_SLACK_MS,
@@ -8756,21 +8756,33 @@ test.describe('page freeze', () => {
     await freezePage(page);
     const sampling = sampleRects(page.locator('#box'), 600);
     await page.waitForTimeout(150);
+    // The scene's time where it stands, on the page's clock.
+    const frozenAt = await page.evaluate(
+      () => performance.timeOrigin + performance.now(),
+    );
     await advanceFrozenPage(page, 120);
     await page.waitForTimeout(150);
     await thawPage(page);
     const samples = await sampling;
-    const x = (index: number) => samples[index].box?.x ?? NaN;
-    // The first frame that shows the box moved is the first after the
-    // advance: the frozen scene stood still before it.
-    const moved = samples.findIndex(
-      (_sample, index) => index > 0 && x(index) - x(index - 1) > 1,
-    );
-    expect(moved, JSON.stringify(samples)).toBeGreaterThan(0);
-    expect(x(moved) - x(moved - 1)).toBeCloseTo(24, 1);
-    expect(samples[moved].pageT - samples[moved - 1].pageT).toBeCloseTo(120, 3);
-    // The callback's time holds at the freeze's instant across the advance.
-    expect(samples[moved].t).toBe(samples[moved - 1].t);
+    // A starved runner can sample no frame on one side of the advance: the
+    // proof then fails by name, not on the step.
+    const atScene = (sceneT: number) => (sample: RectSample) =>
+      Math.abs(sample.pageT - sceneT) < 0.01;
+    const before = requireFrames(samples, {
+      min: 1,
+      during: 'the frozen scene before its advance',
+      where: atScene(frozenAt),
+    }).at(-1)!;
+    const after = requireFrames(samples, {
+      min: 1,
+      during: 'the frozen scene after its advance',
+      where: atScene(frozenAt + 120),
+    })[0];
+    // The box moved by 120 ms of its run between the two frames.
+    expect((after.box?.x ?? NaN) - (before.box?.x ?? NaN)).toBeCloseTo(24, 1);
+    expect(after.pageT - before.pageT).toBeCloseTo(120, 3);
+    // `t` stays at the freeze's instant across the advance.
+    expect(after.t).toBe(before.t);
   });
 
   test('a freeze on a condition stops the scene on the first frame it holds, and rejects when it never does', async ({
