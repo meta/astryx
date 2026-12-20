@@ -187,7 +187,7 @@ async function drive(page: Page, item: AuditCase): Promise<unknown> {
           }
         ).__STORYBOOK_ADDONS_CHANNEL__;
         channel.emit('updateStoryArgs', {
-          storyId: 'core-timeinput--default',
+          storyId: `core-timeinput--${item.story}`,
           updatedArgs: {isDisabled: true},
         });
       });
@@ -211,12 +211,18 @@ async function observe(page: Page) {
     const round = (value: number) => Math.round(value * 100) / 100;
     type RGBA = {r: number; g: number; b: number; a: number};
     function parse(color: string): RGBA | null {
-      const match = color.match(/rgba?\(([^)]+)\)/);
-      if (match == null) {
-        return null;
+      const rgb = color.match(/rgba?\(([^)]+)\)/);
+      if (rgb != null) {
+        const [r, g, b, a = 1] = rgb[1].split(/[ ,/]+/).map(Number);
+        return {r, g, b, a};
       }
-      const [r, g, b, a = 1] = match[1].split(/[ ,/]+/).map(Number);
-      return {r, g, b, a};
+      // Chromium writes some computed colors as color(srgb r g b / a).
+      const srgb = color.match(/color\(srgb ([^)]+)\)/);
+      if (srgb != null) {
+        const [r, g, b, a = 1] = srgb[1].split(/[ /]+/).map(Number);
+        return {r: r * 255, g: g * 255, b: b * 255, a};
+      }
+      return null;
     }
     function over(top: RGBA, bottom: RGBA): RGBA {
       return {
@@ -602,22 +608,29 @@ for (const item of cases) {
         `height ${field.box.height}, token ${observed.elementSizes[size]}`,
       );
       // Text reaches 4.5:1 on its surface (WCAG 2.2 1.4.3); a genuinely
-      // disabled control is exempt.
+      // disabled control is exempt. A missing reading fails.
       if (field.disabled !== 'disabled') {
-        if (control.valueRatio != null) {
-          check(control.valueRatio >= 4.5, `value ${control.valueRatio}:1`);
-        }
-        if (control.placeholderRatio != null) {
+        if (control.value) {
           check(
-            control.placeholderRatio >= 4.5,
+            (control.valueRatio ?? 0) >= 4.5,
+            `value ${control.valueRatio}:1`,
+          );
+        } else {
+          check(
+            (control.placeholderRatio ?? 0) >= 4.5,
             `placeholder ${control.placeholderRatio}:1`,
           );
         }
       }
     }
-    if (field.statusMessage?.ratio != null) {
+    const hasStatus = item.story.endsWith('-status') || item.drive === 'reject';
+    check(
+      !hasStatus || field.statusMessage != null,
+      'no status message describes the field',
+    );
+    if (field.statusMessage != null) {
       check(
-        field.statusMessage.ratio >= 4.5,
+        (field.statusMessage.ratio ?? 0) >= 4.5,
         `status message ${field.statusMessage.ratio}:1`,
       );
     }
@@ -637,10 +650,11 @@ for (const item of cases) {
           control?.placeholder === 'e.g., 2:30 PM',
           `placeholder ${control?.placeholder}`,
         );
+        // The focus indicator is the border: 3:1 against the page (WCAG 2.2
+        // 1.4.11).
         check(
-          field.ring.boxShadow !== 'none' ||
-            !field.ring.outline.startsWith('none'),
-          'no focus ring on the control box',
+          (field.border.ratio ?? 0) >= 3,
+          `focus border ${field.border.ratio}:1`,
         );
         break;
       case 'hover':
@@ -666,9 +680,8 @@ for (const item of cases) {
           'no reason tooltip on keyboard focus',
         );
         check(
-          field.ring.boxShadow !== 'none' ||
-            !field.ring.outline.startsWith('none'),
-          'no focus ring on the disabled control box',
+          (field.border.ratio ?? 0) >= 3,
+          `focus border on the disabled field ${field.border.ratio}:1`,
         );
         break;
       case 'focus-clear':
@@ -726,7 +739,7 @@ for (const item of cases) {
           'a fine pointer gets the typed text field; a touch screen gets the native time input with a named picker button; bottom-sheet gets a read-only combobox that opens Hour and Minute wheels',
         size: 'the control box height equals the element-size token for its size',
         focus:
-          'keyboard focus shows a ring on the control box; an enabled empty field shows the format hint; a disabled field keeps its placeholder and opens its reason tooltip; a focused empty field that becomes disabled keeps focus and shows its placeholder',
+          'keyboard focus turns the control box border to at least 3:1 against the page; an enabled empty field shows the format hint; a disabled field keeps its placeholder and opens its reason tooltip; a focused empty field that becomes disabled keeps focus and shows its placeholder',
         rejection:
           'unreadable typed text stays after blur with an error status, aria-invalid and the invalid-time message in the description',
         clear: 'the clear button takes presses across at least 24 x 24 px',

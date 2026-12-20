@@ -605,7 +605,7 @@ describe('TimeInput', () => {
       expect(assertiveRegion()).toHaveTextContent('');
     });
 
-    it('describes the grouped field by its own status message under statusVariant="tooltip"', () => {
+    it('describes the grouped field by its own status message under the tooltip status variant', () => {
       render(
         <InputGroup label="Schedule">
           <InputGroupText>Starts</InputGroupText>
@@ -867,6 +867,23 @@ describe('TimeInput', () => {
       rerender(field(true));
       expect(input).toHaveAttribute('placeholder', 'Select a time');
     });
+
+    it('shows the format hint when a focused, disabled field becomes enabled', () => {
+      const field = (isDisabled: boolean) => (
+        <TimeInput
+          label="Time"
+          isDisabled={isDisabled}
+          placeholder="Select a time"
+        />
+      );
+      const {rerender} = render(field(true));
+      const input = screen.getByLabelText('Time');
+      fireEvent.focus(input);
+      expect(input).toHaveAttribute('placeholder', 'Select a time');
+
+      rerender(field(false));
+      expect(input).toHaveAttribute('placeholder', 'e.g., 2:30 PM');
+    });
   });
 
   describe('arrow-key stepping', () => {
@@ -887,7 +904,7 @@ describe('TimeInput', () => {
       expect(onChange).toHaveBeenLastCalledWith('10:14');
     });
 
-    it('commits and announces nothing for a step that would leave the range', () => {
+    it('commits and announces nothing for a step that would leave the range', async () => {
       const onChange = vi.fn();
       render(
         <TimeInput
@@ -901,11 +918,16 @@ describe('TimeInput', () => {
 
       fireEvent.keyDown(screen.getByRole('textbox'), {key: 'ArrowUp'});
       expect(onChange).not.toHaveBeenCalled();
-      expect(politeRegion()?.textContent ?? '').toBe('');
       expect(screen.getByRole('textbox')).toHaveValue('5:00 PM');
 
+      // Announcements land on a later frame, so wait for the in-range step and
+      // check that the refused step left nothing beside it.
       fireEvent.keyDown(screen.getByRole('textbox'), {key: 'ArrowDown'});
       expect(onChange).toHaveBeenCalledWith('16:45');
+      await waitFor(() => {
+        expect(politeRegion()).toHaveTextContent('4:45 PM');
+      });
+      expect(politeRegion()).not.toHaveTextContent('5:15 PM');
     });
   });
 });

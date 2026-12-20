@@ -233,7 +233,7 @@ describe('TimeInput nativePicker', () => {
     expect(describedText).toContain('Business hours only');
   });
 
-  it('describes the grouped native field by its own status message under statusVariant="tooltip"', () => {
+  it('describes the grouped native field by its own status message under the tooltip status variant', () => {
     stubPointer(true);
     render(
       <InputGroup label="Schedule">
