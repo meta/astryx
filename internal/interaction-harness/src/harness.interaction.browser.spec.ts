@@ -8754,32 +8754,35 @@ test.describe('page freeze', () => {
     await startRun(page);
     await waitForAnimation(page.locator('#box'), {minProgressMs: 50});
     await freezePage(page);
-    const sampling = sampleRects(page.locator('#box'), 600);
+    const box = page.locator('#box');
+    const heldX = async () =>
+      box.evaluate(element => element.getBoundingClientRect().x);
+    const sampling = sampleRects(box, 600);
     await page.waitForTimeout(150);
-    // The scene's time where it stands, on the page's clock.
-    const frozenAt = await page.evaluate(
-      () => performance.timeOrigin + performance.now(),
-    );
+    // Where the frozen scene holds the box before and after the advance.
+    const xBefore = await heldX();
     await advanceFrozenPage(page, 120);
+    const xAfter = await heldX();
     await page.waitForTimeout(150);
     await thawPage(page);
     const samples = await sampling;
-    // A starved runner can sample no frame on one side of the advance: the
-    // proof then fails by name, not on the step.
-    const atScene = (sceneT: number) => (sample: RectSample) =>
-      Math.abs(sample.pageT - sceneT) < 0.01;
+    // The box moved by 120 ms of its run.
+    expect(xAfter - xBefore).toBeCloseTo(24, 1);
+    // Each side's frames are picked by where they show the box, never by
+    // their dates. A runner that samples no frame on one side fails by name.
+    const showing = (x: number) => (sample: RectSample) =>
+      Math.abs((sample.box?.x ?? NaN) - x) < 0.01;
     const before = requireFrames(samples, {
       min: 1,
       during: 'the frozen scene before its advance',
-      where: atScene(frozenAt),
+      where: showing(xBefore),
     }).at(-1)!;
     const after = requireFrames(samples, {
       min: 1,
       during: 'the frozen scene after its advance',
-      where: atScene(frozenAt + 120),
+      where: showing(xAfter),
     })[0];
-    // The box moved by 120 ms of its run between the two frames.
-    expect((after.box?.x ?? NaN) - (before.box?.x ?? NaN)).toBeCloseTo(24, 1);
+    // The two frames are the advance apart on the scene's clock.
     expect(after.pageT - before.pageT).toBeCloseTo(120, 3);
     // `t` stays at the freeze's instant across the advance.
     expect(after.t).toBe(before.t);
