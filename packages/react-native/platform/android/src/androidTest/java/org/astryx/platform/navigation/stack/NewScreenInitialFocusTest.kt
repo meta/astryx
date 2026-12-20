@@ -569,8 +569,7 @@ internal class NewScreenInitialFocusTest {
         Triple("Tab", secondRowsMade.first(), View.FOCUS_FORWARD),
         Triple("Shift+Tab", secondRowsMade.last(), View.FOCUS_BACKWARD))) {
       val focusAfter = keyboardWalk(start, direction, presses)
-      val under = focusAfter.count { it in firstRowsMade }
-      assertEquals("$name leaves the focus only on the top screen (under it $under times)", 0, under)
+      assertTrue("$name leaves the focus only on the top screen (got ${focusAfter.map { it?.id }})", focusAfter.all { it in secondRowsMade })
       assertTrue("$name reaches every row of the top screen", focusAfter.containsAll(secondRowsMade.minus(start)))
     }
   }
@@ -591,8 +590,8 @@ internal class NewScreenInitialFocusTest {
         Triple("Tab", firstRowsMade.first(), View.FOCUS_FORWARD),
         Triple("Shift+Tab", firstRowsMade.last(), View.FOCUS_BACKWARD))) {
       val focusAfter = keyboardWalk(start, direction, presses)
+      assertTrue("$name leaves the focus only on the revealed screen (got ${focusAfter.map { it?.id }})", focusAfter.all { it in firstRowsMade })
       assertTrue("$name reaches every row of the revealed screen", focusAfter.containsAll(firstRowsMade.minus(start)))
-      assertTrue("$name reaches nothing of the popped screen", focusAfter.none { it in secondRowsMade })
     }
   }
 
