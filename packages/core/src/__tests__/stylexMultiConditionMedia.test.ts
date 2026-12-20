@@ -55,7 +55,7 @@ const secondSimple = stylex.create({
 });
 
 // A multi-condition query inside a one-condition one, which StyleX keys by
-// the inner query alone.
+// both preludes and the rule inside them.
 const nestedFirst = stylex.create({
   rule: {
     color: {
