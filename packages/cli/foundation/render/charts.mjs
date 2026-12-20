@@ -444,7 +444,7 @@ export async function chartDocument() {
       return measuredBox(this);
     },
   });
-  // Recharts 3.11 reads a legend's border box from offsetWidth and
+  // Recharts 3.11.3 reads a legend's border box from offsetWidth and
   // offsetHeight when the element has no layout boxes, so the document has
   // none and these give the same box.
   Object.defineProperty(window.Element.prototype, 'getClientRects', {
