@@ -1,0 +1,132 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+import {afterEach, describe, expect, it} from 'vitest';
+import {firstSequentiallyFocusable} from '../BottomSheet/bottomSheetStack';
+import {tabbablesIn} from '../DropdownMenu/menuRegionStops';
+import {focusableWithin} from '../utils/focusReturn';
+import {getFocusableElements, isRendered} from './focusableSelector';
+
+const mounted: HTMLElement[] = [];
+
+function mount(html: string): HTMLElement {
+  const container = document.createElement('div');
+  container.innerHTML = html;
+  document.body.append(container);
+  mounted.push(container);
+  return container;
+}
+
+function labels(elements: ReadonlyArray<Element>): (string | null)[] {
+  return elements.map(element => element.textContent);
+}
+
+afterEach(() => {
+  for (const container of mounted.splice(0)) {
+    container.remove();
+  }
+});
+
+// jsdom has no checkVisibility(), so these cases read the ancestor walk that
+// engines without it use. A popover stands in with its own `display: none`,
+// as jsdom computes for an open popover.
+describe('isRendered', () => {
+  it('reports an element under an ancestor that does not display as not rendered', () => {
+    const container = mount(
+      '<div style="display: none"><span><a href="/inside">Inside</a></span></div>',
+    );
+    expect(isRendered(container.querySelector('a') as Element)).toBe(false);
+  });
+
+  it('reports an element under a hidden ancestor as not rendered', () => {
+    const container = mount('<div hidden><a href="/inside">Inside</a></div>');
+    expect(isRendered(container.querySelector('a') as Element)).toBe(false);
+  });
+
+  it('does not count a popover ancestor whose computed display does not follow its open state', () => {
+    const container = mount(
+      '<div popover style="display: none"><a href="/inside">Inside</a></div>',
+    );
+    expect(isRendered(container.querySelector('a') as Element)).toBe(true);
+  });
+
+  it('reports an element that does not display itself as not rendered, a popover included', () => {
+    const container = mount(
+      '<a href="/own" style="display: none">Own</a><a href="/popover" popover style="display: none">Popover</a>',
+    );
+    for (const link of container.querySelectorAll('a')) {
+      expect(isRendered(link)).toBe(false);
+    }
+  });
+
+  it('reports an element that is visibility: hidden as not rendered', () => {
+    const container = mount(
+      '<a href="/hidden" style="visibility: hidden">Hidden</a>',
+    );
+    expect(isRendered(container.querySelector('a') as Element)).toBe(false);
+  });
+
+  it("asks the browser's checkVisibility(), with the visibility property, where it has one", () => {
+    const container = mount('<a href="/link">Link</a>');
+    const link = container.querySelector('a') as Element;
+    const calls: unknown[] = [];
+    Object.defineProperty(link, 'checkVisibility', {
+      value: (options: unknown) => {
+        calls.push(options);
+        return false;
+      },
+    });
+    expect(isRendered(link)).toBe(false);
+    expect(calls).toEqual([{visibilityProperty: true}]);
+  });
+});
+
+describe('every caller reads one reachability check', () => {
+  // A control under a wrapper that does not display, between two that are
+  // rendered, and one inside a popover.
+  const ROW =
+    '<a href="/first">First</a>' +
+    '<div style="display: none"><a href="/wrapped">Wrapped</a></div>' +
+    '<div popover style="display: none"><a href="/in-popover">In popover</a></div>' +
+    '<a href="/last">Last</a>';
+
+  it('the focus trap leaves out the wrapped control', () => {
+    expect(labels(getFocusableElements(mount(ROW)))).toEqual([
+      'First',
+      'In popover',
+      'Last',
+    ]);
+  });
+
+  it("a DropdownMenu's header or footer finds the same stops as the focus trap", () => {
+    const region = mount(ROW);
+    expect(labels(tabbablesIn(region))).toEqual(
+      labels(getFocusableElements(region)),
+    );
+  });
+
+  it('focus return skips a first stop that is not rendered', () => {
+    const container = mount(
+      '<div style="display: none"><a href="/wrapped">Wrapped</a></div><a href="/next">Next</a>',
+    );
+    expect(focusableWithin(container)?.textContent).toBe('Next');
+  });
+
+  it("a bottom sheet's first stop skips a control that is not rendered", () => {
+    const container = mount(
+      '<div style="display: none"><a href="/wrapped">Wrapped</a></div><a href="/next">Next</a>',
+    );
+    expect(firstSequentiallyFocusable(container)?.textContent).toBe('Next');
+  });
+
+  it("a bottom sheet's first stop still counts a control the focus trap leaves out for assistive technology only", () => {
+    // Sequential focus navigation, which the bottom sheet mirrors, reaches an
+    // aria-hidden control; the focus trap does not.
+    const container = mount(
+      '<a href="/hidden-from-at" aria-hidden="true">Hidden from AT</a><a href="/next">Next</a>',
+    );
+    expect(firstSequentiallyFocusable(container)?.textContent).toBe(
+      'Hidden from AT',
+    );
+    expect(labels(getFocusableElements(container))).toEqual(['Next']);
+  });
+});
