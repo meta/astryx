@@ -1019,8 +1019,9 @@ function TimeField({
 TimeField.displayName = 'TimeField';
 
 /**
- * A time input whose `presentation` prop chooses the selection surface; the
- * deprecated `nativePicker` maps to the same surfaces.
+ * A time input whose `presentation` prop chooses the selection surface
+ * (`spec:AST-043`); the deprecated `nativePicker` maps to the same surfaces
+ * (FR3).
  *
  * Base props (`ref`, `id`, `data-*`, `aria-*`, DOM event handlers) go to the time input.
  * A DOM handler runs after the component's own handler for the same event
