@@ -100,6 +100,85 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Measured box     | `observeSelf`; `observeParent`         | Whether the list measures its own width or its parent's.                 | Always                                    | `observeSelf` | `component:OverflowList` | Stable    | Closed union; rejected by types.   |
 | Overflow outputs | `overflowRenderer`; `onOverflowChange` | An indicator for the collapsed items; a callback with the collapsed set. | Optional                                  | none          | caller                   | Stable    | —                                  |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: OverflowList
+cites:
+  - FR1
+  - FR3
+  - AR1
+  - AR2
+  - AV1
+  - FR4
+  - FR5
+  - FR6
+  - FR7
+  - ORD2
+  - ORD3
+  - PR1
+  - PR2
+  - FR2
+  - ORD1
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  list: {}
+  items: {}
+  overflow indicator: {}
+props:
+  children: {type: content, required: true, doc: Items to render.}
+  overflowRenderer:
+    type: 'runtime((overflowItems: OverflowItem[]) => ReactNode)'
+    class: web
+    doc: Render function for the overflow indicator.
+  onOverflowChange:
+    type: 'runtime((overflowItems: OverflowItem[]) => void)'
+    class: web
+    doc: 'Called whenever the collapsed set changes: with the collapsed items once something collapses, and with an empty array once the row widens back out.'
+  gap:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    default: 2
+    doc: Gap between items as a spacing token step (0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10).
+  minVisibleItems:
+    type: integer
+    default: 0
+    doc: Minimum number of items to always show, even when overflowing.
+  maxVisibleItems:
+    type: integer
+    default: undefined (no cap)
+    doc: Maximum number of items to ever show, even when they all fit.
+  maxRows:
+    type: integer
+    default: undefined (single line)
+    doc: Wrap items across up to this many rows before collapsing the rest into the overflow indicator.
+  collapseFrom:
+    type: enum[start,end]
+    default: end
+    doc: Which end to collapse items from when overflow occurs.
+  behavior:
+    type: enum[observeParent,observeSelf]
+    default: observeSelf
+    doc: Controls which element is measured for available width.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  overflow:
+    part: list
+    bind:
+      minVisibleItems: prop.minVisibleItems
+      maxVisibleItems: prop.maxVisibleItems
+      maxRows: prop.maxRows
+      collapseFrom: prop.collapseFrom
+      onOverflowChange: prop.onOverflowChange
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Basis                                                                   |

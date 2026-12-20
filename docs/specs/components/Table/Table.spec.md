@@ -270,6 +270,105 @@ sole source of rendered output.
 Consumer data, columns, props, module signatures and usage remain documented in
 `Table.doc.mjs` and the member and module docs.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Table
+cites: [FR2, FR3, FR5, FR6, FR16, FR18, AV1, AV2, FR1]
+outcome:
+  role: table
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+  states: [selected, busy]
+parts:
+  scroll region: {}
+  header section: {}
+  column header cell: {}
+  sort control: {}
+  sort indicator: {}
+  sort priority: {}
+  selection control: {}
+  body section: {}
+  row: {}
+  cell: {}
+  empty state: {filled_by: emptyState}
+  footer section: {}
+props:
+  data: {type: 'list[host-data]', doc: Rows (data mode).}
+  columns:
+    type: list[named(TableColumn:record{key:string,header?:text,width?:named(ColumnWidth:record{kind:enum[proportional,pixel],value:number,minWidth?:number}),align?:enum[start,center,end],sortable?:boolean,resizable?:boolean})]
+    doc: 'Columns: key, header, width, alignment, sortable, resizable; rows (`data`) come from the host.'
+  idKey:
+    type: 'runtime((keyof T & string) | ((item: T) => string | number))'
+    doc: Each row's canonical key; focus and selection follow it (FR16).
+  density:
+    type: enum[compact,balanced,spacious]
+    default: balanced
+    doc: Row density controlling cell padding. The font size is the same at every density.
+  dividers:
+    type: enum[rows,columns,grid,none]
+    default: rows
+    doc: Divider style rendered between cells.
+  isStriped:
+    type: boolean
+    default: false
+    doc: 'Stripes alternate rows (every other row, zebra striping): a background wash on the even-numbered body and footer rows. A theme restyles either stripe of a data-driven table through the `table-row` target''s `parity` (odd or even); every row a striped table may stripe (body and footer rows, not the header row) carries the `striped` state. A pinned column (`useTableStickyColumns`) follows the row''s stripe.'
+  hasHover:
+    type: boolean
+    default: false
+    doc: Applies a hover highlight background to rows on pointer devices.
+  verticalAlign:
+    type: enum[middle,top,bottom]
+    default: middle
+    doc: Vertical alignment for body row cells. Controls `vertical-align` on the `<td>` elements.
+  textOverflow:
+    type: enum[wrap,truncate]
+    default: wrap
+    doc: 'How cell text behaves when it exceeds the column width. ''wrap'' lets text wrap and the row grow taller; ''truncate'' clips with an ellipsis (default-rendered cells show a tooltip on hover when truncated). Header cells follow the same mode: under ''wrap'' a long heading wraps in a data-driven table, and in children mode its column grows to keep it on one line. When you pass `columns`, a data-driven table sizes them from their definitions, not their content, so under ''wrap'' a token longer than its column, such as a code identifier or a URL, breaks inside the token where the line ends. To keep such tokens whole, give that column a floor that fits them, or compose the table in children mode, whose columns follow their content. When textOverflow is not set and the table is windowed, or has a columns virtualization capability, cells truncate; a rows capability that falls back to full rendering still wraps.'
+  virtualization:
+    type: runtime(TableVirtualizationCapability | TableVirtualizationCapability[])
+    doc: Rows (and columns) window; every row stays reachable.
+  plugins:
+    type: runtime(Record<string, TablePlugin<T>>)
+    doc: Sort, selection, grid, expansion and other modules.
+  rowIndexStart:
+    type: integer
+    default: 1
+    doc: ARIA row index (1-based) for the first rendered body row. The row ordinal is an accessibility concern independent of any visible index column, so setting this (or rowCount) makes the table emit aria-rowindex on body rows and aria-rowcount on the table. For a paginated/windowed view, pass the offset of the first visible row (e.g. (page - 1) * pageSize + 1) so aria-rowindex reflects position in the full dataset. Data-driven mode only.
+  rowCount: {type: integer, doc: The full row count when rows load incrementally.}
+  emptyState:
+    type: content
+    doc: 'Content that shows when data is an empty array, for example an EmptyState that says no rows match the filters. It renders in one row across all columns. Omit it for a compact "No data" EmptyState. Pass false for an empty body. Table does not know why data is empty: choose the content from your own state, for example "No results" when filters are active and "No users yet" when they are not.'
+  children:
+    type: content
+    doc: 'Children mode: compose the table yourself from TableHeader / TableBody / TableFooter, each holding TableRow and TableCell, instead of using data-driven rendering. The children are passed straight to the <table>, so the section is yours to supply. A TableRow placed directly in Table emits <table><tr>, which is invalid HTML and mismatches on hydration (the parser inserts an implied <tbody> for server-rendered markup; React does not on the client). Data-driven mode renders the sections for you.'
+  aria-label:
+    type: text
+    doc: Names the table and its scroll region (Core reads it from the table's attributes).
+  aria-labelledby:
+    type: string
+    doc: Names the table by another element's id; wins over aria-label (FR1).
+offers:
+  table-focus: [grid-rows, grid-cells, grid-direct]
+  scroll-input:
+    - scroll-scan
+    - scroll-drag
+    - scroll-rotary
+    - scroll-spoken
+    - scroll-steps
+    - scroll-follows-focus
+  scroll-motion: [scroll-smooth, scroll-instant, scroll-pages]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  scrollable-area:
+    part: scroll region
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Basis                                                                                                                                                                                          | Evidence state                                                                                                                                                                       |

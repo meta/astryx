@@ -107,6 +107,30 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Context actions | action list or getter; unset                | Actions shown in a context menu on the header. | Always                                    | none    | caller | Stable    | An empty list renders no menu. |
 | Content         | ReactNode                                   | The heading.                                   | Always                                    | —       | caller | Stable    | —                              |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TableHeaderCell
+cites: [FR1, AV1, FR4, ORD1, PR1, FR2]
+outcome:
+  role: column-header
+  name: visible-label
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  children: {type: content, doc: Header cell content.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  truncation-tip:
+    part: root
+    bind: {keyboardOnly: 'const:true'}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Basis                                                                   |

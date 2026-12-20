@@ -97,6 +97,181 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Pending change  | idle, busy              | A `changeAction` is pending or `isLoading` is set; no edit commits. | Always.                                   | idle        | `component:TransferListSelector` | Stable                 | Not applicable.                  |
 | Value           | `ReadonlyArray<T>`      | The applied values, in their order.                                 | Always; required.                         | required    | `component:TransferListSelector` | Stable                 | As `component:TransferList`.     |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TransferListSelector
+cites: [FR1, FR6, FR2, FR3, FR4, FR5, ORD1, ORD2]
+outcome:
+  role: list-box
+  name: visible-label
+  reachable: when-enabled
+  sequential: choices
+  states: [expanded, disabled]
+parts:
+  root: {}
+  field label and description: {}
+  selector trigger: {}
+  transfer list: {}
+  apply and cancel footer: {}
+props:
+  label:
+    type: string
+    required: true
+    doc: Accessible field label shown outside the popover unless isLabelHidden is true.
+  options:
+    type: runtime(readonly TransferListOption<T>[])
+    class: web
+    required: true
+    doc: Complete option pool.
+  value:
+    type: list[host-data]
+    required: true
+    doc: Committed selected values in display order.
+  onChange:
+    type: callback(list[host-data])
+    required: true
+    doc: Called after every permitted list edit in immediate behavior, or once when Apply commits a changed draft in staged behavior.
+  commitBehavior:
+    type: named(TransferListSelectorCommitBehavior:enum[immediate,staged])
+    default: immediate
+    doc: Controls when changes commit.
+  triggerLabel:
+    type: content
+    default: '`${value.length} selected`'
+    doc: Content shown in the closed selector trigger.
+  description:
+    type: string
+    doc: Supporting field guidance shown with the external label.
+  isLabelHidden:
+    type: boolean
+    default: false
+    doc: Visually hides the field label while preserving its accessible name.
+  selectedLabel:
+    type: string
+    default: Selected
+    doc: Heading and accessible name for the selected list.
+  availableLabel:
+    type: string
+    default: Available
+    doc: Heading and accessible name for the available list.
+  hasSearch:
+    type: boolean
+    default: false
+    doc: Shows a shared search field that filters both lists by label, description and group.
+  searchLabel:
+    type: string
+    default: '''Search '' followed by label'
+    doc: Accessible label for the shared search field.
+  searchPlaceholder:
+    type: string
+    default: Search...
+    doc: Placeholder shown in the shared search field.
+  reorderable:
+    type: runtime(Reorderable<T>)
+    class: web
+    doc: 'Makes the selected options reorderable: pass the object createReorderable makes.'
+  hasSelectAll:
+    type: boolean
+    default: false
+    doc: Shows Add all and adds every transfer-enabled available option to the current selection.
+  hasClear:
+    type: boolean
+    default: false
+    doc: Shows Clear and removes every transfer-enabled selected option from the current selection.
+  renderOption:
+    type: 'runtime((option: TransferListOption<T>) => ReactNode)'
+    class: web
+    doc: Customizes row content while retaining built-in labels, actions, constraints, and reorder interaction.
+  selectedEmptyText:
+    type: string
+    default: No selected options
+    doc: Message shown when the selected list is empty.
+  availableEmptyText:
+    type: string
+    default: No available options
+    doc: Message shown when every option has been selected.
+  emptySearchText:
+    type: content
+    default: No results
+    doc: Shown in a list while the search matches none of its options.
+  applyLabel: {type: string, default: Apply, doc: Label for the staged Apply action.}
+  cancelLabel:
+    type: string
+    default: Cancel
+    doc: Label for the staged Cancel action.
+  size: {type: 'enum[sm,md,lg]', default: md, doc: Trigger and field size.}
+  width:
+    type: named(SizeValue:length)
+    default: min(41rem, calc(100vw - 32px))
+    doc: Width of the field and its popup; both track this one value.
+  placement:
+    type: enum[above,below,start,end]
+    default: below
+    doc: Popover placement relative to the trigger.
+  isOptional: {type: boolean, doc: Marks the field optional.}
+  isRequired: {type: boolean, doc: Marks the field required.}
+  isDisabled:
+    type: boolean
+    doc: Disables the selector trigger and transfer interaction.
+  isLoading:
+    type: boolean
+    doc: Shows loading state on the trigger and disables transfer interaction while busy.
+  status:
+    type: named(TransferListSelectorStatus:record{type:enum[warning,error,success],message?:string})
+    doc: Validation status for the field.
+  statusVariant:
+    type: enum[attached,detached,tooltip]
+    doc: Placement treatment for the status message.
+  labelTooltip: {type: string, doc: Tooltip text displayed next to the field label.}
+  changeAction:
+    type: callback(list[host-data] awaitable)
+    doc: Optional async action run after each immediate commit or a changed staged Apply; drives optimistic and busy state.
+  containerXstyle:
+    type: runtime(StyleXStyles)
+    class: web
+    doc: StyleX styles for the field container (label, control, and status together).
+  containerClassName: {type: string, class: web, doc: Class name for the field container.}
+  containerStyle:
+    type: runtime(CSSProperties)
+    class: web
+    doc: Inline styles for the field container.
+  controlXstyle:
+    type: runtime(StyleXStyles)
+    class: web
+    doc: StyleX styles for the external selector's bordered control box.
+  controlClassName:
+    type: string
+    class: web
+    doc: Class name applied to the external selector's control box.
+  controlStyle:
+    type: runtime(CSSProperties)
+    class: web
+    doc: Inline styles applied to the external selector's control box.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  transfer-commit:
+    part: root
+    bind: {disabled: prop.isDisabled, loading: prop.isLoading}
+```
+
+### Transfer commit module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: transfer-commit
+doc: A transfer selector's edits commit at once or behind Apply, never while busy.
+ports:
+  value: {type: 'list[number]', doc: 'The applied value, as option indices.'}
+  staged: {type: boolean, doc: '`commitBehavior` is `staged`.'}
+  disabled: {type: boolean, doc: The disabled the component binds.}
+  loading: {type: boolean, doc: The loading the component binds.}
+```
+
 ## Behavioral and layout contract
 
 Draft requirements identify their basis so observed code is not mistaken for an
