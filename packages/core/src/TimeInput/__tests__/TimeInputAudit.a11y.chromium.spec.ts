@@ -650,8 +650,8 @@ for (const item of cases) {
           control?.placeholder === 'e.g., 2:30 PM',
           `placeholder ${control?.placeholder}`,
         );
-        // The focus indicator is the border: 3:1 against the page (WCAG 2.2
-        // 1.4.11).
+        // The focus indicator is the border: 3:1 against the field's backdrop
+        // (WCAG 2.2 1.4.11).
         check(
           (field.border.ratio ?? 0) >= 3,
           `focus border ${field.border.ratio}:1`,
@@ -739,7 +739,7 @@ for (const item of cases) {
           'a fine pointer gets the typed text field; a touch screen gets the native time input with a named picker button; bottom-sheet gets a read-only combobox that opens Hour and Minute wheels',
         size: 'the control box height equals the element-size token for its size',
         focus:
-          'keyboard focus turns the control box border to at least 3:1 against the page; an enabled empty field shows the format hint; a disabled field keeps its placeholder and opens its reason tooltip; a focused empty field that becomes disabled keeps focus and shows its placeholder',
+          'keyboard focus turns the control box border to at least 3:1 against the field backdrop; an enabled empty field shows the format hint; a disabled field keeps its placeholder and opens its reason tooltip; a focused empty field that becomes disabled keeps focus and shows its placeholder',
         rejection:
           'unreadable typed text stays after blur with an error status, aria-invalid and the invalid-time message in the description',
         clear: 'the clear button takes presses across at least 24 x 24 px',
@@ -779,11 +779,32 @@ test.afterAll(() => {
     .map(file => {
       const receipt = JSON.parse(
         fs.readFileSync(path.join(OUTPUT, file), 'utf8'),
-      ) as {passed: boolean; failures: string[]};
-      return {file, passed: receipt.passed, failures: receipt.failures};
-    });
+      ) as {
+        passed: boolean;
+        failures: string[];
+        expected: {build: string};
+      };
+      return {
+        key: file.replace(/\.sensors\.json$/, ''),
+        passed: receipt.passed,
+        failures: receipt.failures,
+        build: receipt.expected.build,
+      };
+    })
+    // A receipt from another build is left over from an earlier run.
+    .filter(receipt => receipt.build === checkoutSha);
+  const written = new Set(receipts.map(receipt => receipt.key));
   fs.writeFileSync(
     path.join(OUTPUT, 'manifest.json'),
-    `${JSON.stringify({build: checkoutSha, cases: cases.length, receipts}, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        build: checkoutSha,
+        cases: cases.length,
+        missing: cases.map(item => item.key).filter(key => !written.has(key)),
+        receipts,
+      },
+      null,
+      2,
+    )}\n`,
   );
 });

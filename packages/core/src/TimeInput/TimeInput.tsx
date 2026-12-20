@@ -690,7 +690,6 @@ function TimeField({
     }
   };
 
-  // Handle focus
   const handleFocus = useCallback(() => {
     setIsFocused(true);
   }, []);
