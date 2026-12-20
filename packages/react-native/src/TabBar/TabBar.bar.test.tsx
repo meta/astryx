@@ -113,6 +113,28 @@ function renderBar(
   );
   return {tree, onSelect, source};
 }
+/** The innermost InertView around the node with `testID`: its `inert` and the touch rule it renders with; null when none. */
+function inertHolderOf(
+  root: ReactTestInstance,
+  testID: string,
+): {inert: boolean; pointerEvents: string} | null {
+  const holders = root.findAll(
+    node =>
+      node.props.inert !== undefined &&
+      typeof node.type !== 'string' &&
+      node.findAll(child => child.props.testID === testID).length > 0,
+  );
+  const holder = holders[holders.length - 1];
+  if (holder === undefined) {
+    return null;
+  }
+  // What it renders: a View (no native inert view under Jest) with the touch rule.
+  const host = holder.children[0] as ReactTestInstance;
+  return {
+    inert: holder.props.inert as boolean,
+    pointerEvents: host.props.pointerEvents as string,
+  };
+}
 const tabs = (root: ReactTestInstance) =>
   root
     .findAll(
@@ -697,20 +719,13 @@ describe('TabBar', () => {
           nativeEvent: {layout: {x: 0, y: 0, width: 412, height: 160}},
         }),
       );
-      // The one inert container holding the tabs and the bottom accessory.
+      // The inert containers around the tabs and around the bottom accessory: both in one state.
       const inert = () => {
-        const holder = tree.root.find(
-          node =>
-            node.props.inert !== undefined &&
-            node.findAll(child => child.props.testID === 'mini').length > 0 &&
-            node.findAll(child => child.props.testID === 'bar-tabs').length > 0,
+        const [tabsState, miniState] = ['bar-tabs', 'mini'].map(testID =>
+          inertHolderOf(tree.root, testID),
         );
-        // What it renders: a View (no native inert view under Jest) with the touch rule.
-        const host = holder.children[0] as ReactTestInstance;
-        return {
-          inert: holder.props.inert as boolean,
-          pointerEvents: host.props.pointerEvents as string,
-        };
+        expect(miniState).toEqual(tabsState);
+        return tabsState!;
       };
       expect(inert()).toEqual({inert: false, pointerEvents: 'box-none'});
       // Partly away (80 of 160): still reachable.
@@ -725,6 +740,44 @@ describe('TabBar', () => {
       expect(inert().inert).toBe(false);
       act(() => tree.update(themedElement(element(false))));
       expect(inert().inert).toBe(true);
+    } finally {
+      Object.defineProperty(Platform, 'OS', {
+        value: original,
+        configurable: true,
+      });
+    }
+  });
+
+  it('Android: with the bar wholly scrolled away the floating action button, whose lane stays on screen, keeps its touch and keyboard focus while the tabs are inert', () => {
+    const original = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      value: 'android',
+      configurable: true,
+    });
+    try {
+      const onClick = jest.fn();
+      const {tree, source} = renderBar({
+        minimize: 'onScrollDown',
+        accessory: {label: 'Create', icon: 'plus', onClick},
+      });
+      const lane = flattenedStyle(findByTestID(tree.root, 'bar'))
+        .paddingTop as number;
+      act(() =>
+        findByTestID(tree.root, 'bar').props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 402, height: 114 + lane}},
+        }),
+      );
+      act(() => source.scrollY.setValue(600));
+      expect(inertHolderOf(tree.root, 'bar-tabs')).toEqual({
+        inert: true,
+        pointerEvents: 'none',
+      });
+      // Outside every inert container, focusable and pressable.
+      expect(inertHolderOf(tree.root, 'bar-accessory')).toBeNull();
+      const fab = findByTestID(tree.root, 'bar-accessory');
+      expect(fab.props.focusable).not.toBe(false);
+      press(fab);
+      expect(onClick).toHaveBeenCalledTimes(1);
     } finally {
       Object.defineProperty(Platform, 'OS', {
         value: original,

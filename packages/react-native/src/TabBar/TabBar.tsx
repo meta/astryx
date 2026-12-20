@@ -14,7 +14,9 @@
  *   (`animatesLayout`), a real morph inside the group. The bottom accessory sits above the bar otherwise. Android:
  *   Material 3's navigation bar (equal tabs, the selected glyph in a neutral active indicator) with the accessory as a
  *   floating action button; `minimize` slides the bar away as the content scrolls down and back on the way up (native
- *   driver). Wholly away or hidden, it is inert (InertView): no keyboard focus, touch or accessibility tree. A tab list named by `label`: tabs with the selected state, a badge read as the tab's value; on iOS each tab
+ *   driver). Wholly away or hidden, the bar and the bottom accessory are inert (InertView: no keyboard focus, touch or
+ *   accessibility tree); the floating action button, whose lane the slide leaves on screen, stays reachable. A tab
+ *   list named by `label`: tabs with the selected state, a badge read as the tab's value; on iOS each tab
  *   and the accessory show the large content viewer (the label keeps its size, as the system bar's does).
  * @position the foot of a screen (`placement="screen"`: laid over its parent's bottom, clear of the home indicator, the
  *   content scrolling under it; a navigator's `tabBar` render prop returns `TabBar.ForNavigation`), or in flow
@@ -239,6 +241,8 @@ function TabBarView({
     !ios && follows ? source : null,
     height,
   );
+  // Hidden (`isVisible={false}`) or wholly scrolled away: the bar and the bottom accessory are inert on Android.
+  const tabsInert = !isVisible || isScrolledAway;
   const latest = React.useRef(onHeightChange);
   latest.current = onHeightChange;
   // Over a screen the bar reports its height (foot included; 0 while hidden) to the drawn tabs view around it, which
@@ -671,6 +675,7 @@ function TabBarView({
           ? {accessibilityHint: accessory.accessibilityHint}
           : null)}
         {...accessoryActionProps(accessory, strings.holdAction)}
+        {...(!ios && !isShown ? {focusable: false} : null)}
         {...(ios
           ? {
               accessibilityShowsLargeContentViewer: true,
@@ -837,17 +842,19 @@ function TabBarView({
         </GlassGroup>
       ) : (
         // Android (never minimizes): the bottom accessory above Material 3's bar; the floating action button is not a
-        // tab: outside the tab list, above its end. Hidden or scrolled away, all of it is inert: Android's focus search
-        // ignores the slide, so Tab would stop on a tab below the screen. The lane offset keeps the button's place.
-        <InertView
-          inert={!isShown || isScrolledAway}
-          activePointerEvents="box-none"
-          style={fabLane > 0 ? s.m3FabLane : null}>
-          {extra}
+        // tab: outside the tab list, above its end. The bar and the bottom accessory are inert while hidden or wholly
+        // scrolled away (Android's focus search ignores the slide, so Tab would stop on a tab below the screen). The
+        // button stays outside: the slide leaves its lane on screen, so it keeps its touch and focus.
+        <>
+          <InertView inert={tabsInert} activePointerEvents="box-none">
+            {extra}
+          </InertView>
           {accessoryEdge === 'start' ? accessoryButton : null}
-          {tabs}
+          <InertView inert={tabsInert} activePointerEvents="box-none">
+            {tabs}
+          </InertView>
           {accessoryEdge === 'end' ? accessoryButton : null}
-        </InertView>
+        </>
       )}
     </Animated.View>
   );

@@ -1015,20 +1015,19 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
   private val reachBefore = java.util.WeakHashMap<View, Pair<Int, Int>>()
 
   /**
-   * Slid away by scroll, the bar and the accessory leave keyboard focus and the accessibility tree: Android's focus
-   * search ignores a translation, so Tab would stop on a tab item below the screen. A focus inside is cleared (out of
-   * touch mode the window gives it to its first focusable view outside). Back on screen they take both back.
+   * Slid away by scroll, the bar and the accessory leave keyboard focus (AstryxFocusBlock, as an inert view does; a
+   * focus inside is cleared) and the accessibility tree: Android's focus search ignores a translation, so Tab would stop
+   * on a tab item below the screen. Back on screen they take both back.
    */
   private fun setReachable(target: ViewGroup, reachable: Boolean) {
     if (!reachable) {
       if (reachBefore.containsKey(target)) return
       reachBefore[target] = target.descendantFocusability to target.importantForAccessibility
-      target.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+      org.astryx.platform.focus.AstryxFocusBlock.block(target)
       target.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-      target.findFocus()?.clearFocus()
     } else {
       val (focusability, accessibility) = reachBefore.remove(target) ?: return
-      target.descendantFocusability = focusability
+      org.astryx.platform.focus.AstryxFocusBlock.unblock(target, focusability)
       target.importantForAccessibility = accessibility
     }
   }
