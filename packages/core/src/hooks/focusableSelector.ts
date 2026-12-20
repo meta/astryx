@@ -4,7 +4,7 @@
  * @file focusableSelector.ts
  * @input None (a plain CSS selector string constant)
  * @output Exports FOCUSABLE_SELECTOR, isDisabledWithin, preferTabStops,
- *   isVisiblyFocusable, getFocusableElements, notePopoverSource,
+ *   isVisiblyFocusable, isRendered, getFocusableElements, notePopoverSource,
  *   popoverSourceOptions, readsPopoverSource, inTabOrder and
  *   isTabStop
  * @position Internal utility; the canonical CSS selector for focusable
@@ -109,24 +109,63 @@ export function isVisiblyFocusable(el: HTMLElement): boolean {
   if (el.matches(':disabled')) {
     return false;
   }
-  // `display: none` on an ancestor hides the element while its own value stays
-  // as authored. `checkVisibility()` reads the whole chain where the browser
-  // has it.
-  const withVisibility = el as HTMLElement & {checkVisibility?: () => boolean};
-  if (
-    typeof withVisibility.checkVisibility === 'function' &&
-    !withVisibility.checkVisibility()
-  ) {
-    return false;
+  return isRendered(el);
+}
+
+/**
+ * Whether the browser renders `element`: neither it nor an ancestor has
+ * `hidden` or `display: none`, and it is not `visibility: hidden`. The focus
+ * trap, a menu's own Tab stops, focus return and a bottom sheet's first stop
+ * all read this, so they agree on what can take focus.
+ */
+export function isRendered(element: Element): boolean {
+  const checkVisibility = (
+    element as Element & {
+      checkVisibility?: (options?: {visibilityProperty?: boolean}) => boolean;
+    }
+  ).checkVisibility;
+  if (typeof checkVisibility === 'function') {
+    return checkVisibility.call(element, {visibilityProperty: true});
   }
-  // `visibility` inherits, so the element's own value covers its ancestors.
-  if (typeof window !== 'undefined' && window.getComputedStyle) {
-    const style = window.getComputedStyle(el);
-    if (style.visibility === 'hidden' || style.display === 'none') {
+  const view = element.ownerDocument.defaultView;
+  for (
+    let current: Element | null = element;
+    current != null;
+    current = current.parentElement
+  ) {
+    if (current.hasAttribute('hidden')) {
+      return false;
+    }
+    const style = view?.getComputedStyle(current);
+    if (
+      style?.display === 'none' &&
+      (current === element || !isShownWithoutComputedDisplay(current))
+    ) {
+      return false;
+    }
+    // `visibility` inherits, so the element's own value covers its ancestors.
+    if (current === element && style?.visibility === 'hidden') {
       return false;
     }
   }
   return true;
+}
+
+/**
+ * Whether an ancestor that computes `display: none` still shows its content.
+ * Without `checkVisibility()`, an open popover's computed display may not
+ * follow its open state (jsdom), and a dialog shown as a popover or displayed
+ * in flow while closed computes `display: none` there too.
+ */
+function isShownWithoutComputedDisplay(element: Element): boolean {
+  if (element.hasAttribute('popover')) {
+    return true;
+  }
+  if (element.tagName !== 'DIALOG') {
+    return false;
+  }
+  const dialog = element as HTMLDialogElement;
+  return isDialogShown(dialog) || isDisplayedWhileClosed(dialog);
 }
 
 /**
