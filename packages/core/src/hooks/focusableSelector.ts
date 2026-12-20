@@ -14,11 +14,7 @@
  *   public barrel — internal implementation detail.
  */
 
-import {
-  isDialogShown,
-  isDisplayedWhileClosed,
-  isShownAsPopover,
-} from '../utils/nodeType';
+import {isDialogShown, isDisplayedWhileClosed} from '../utils/nodeType';
 import {sharedWeakMap} from '../utils/sharedRealm';
 
 /**
@@ -165,16 +161,18 @@ function isInvisible(style: CSSStyleDeclaration | undefined): boolean {
 
 /**
  * Whether an ancestor that computes `display: none` still shows its content.
- * This read applies only without `checkVisibility()`. A popover ancestor
- * shows its content when it is open. An engine that does no layout (jsdom)
- * computes `display: none` for an open popover and never matches
- * `:popover-open`, so there no popover ancestor is a reason to skip. A dialog
- * shown as a popover, or displayed in flow while closed, also computes
- * `display: none` in such an engine.
+ * This read applies only without `checkVisibility()`. An engine that lays
+ * out pages computes `display` from a popover's or dialog's open state, so
+ * there `display: none` always hides. An engine that does no layout (jsdom)
+ * computes `display: none` for an open popover and a shown dialog too, so
+ * there neither is a reason to skip.
  */
 function isShownWithoutComputedDisplay(element: Element): boolean {
+  if (hasLayout(element.ownerDocument)) {
+    return false;
+  }
   if (element.hasAttribute('popover')) {
-    return isShownAsPopover(element) || !hasLayout(element.ownerDocument);
+    return true;
   }
   if (element.tagName !== 'DIALOG') {
     return false;
