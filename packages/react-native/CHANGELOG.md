@@ -8,6 +8,20 @@
   in the keyboard focus order. A parked slot is now inert (the platform's inert view): its row takes no keyboard focus
   and no touch, and it is hidden from assistive technology as before. A slot that shows a row again takes all three
   back. No app change is needed.
+- **Android: in a stack screen's scroll view, Tab and Shift+Tab follow reading order.** React Native mounts the children
+  of a view that only draws a background (a list item's root with a fill) beside that view, so the background view spans
+  the whole item, and the window's Tab order took the item's controls by their start edge alone. With React Native's
+  scroll view rule for Tab (when the next focus lies outside the scroll view, the topmost view below the focused one or
+  to its end side), Tab could cycle inside one list item and never leave it: in a feed post it went photo, Like, author,
+  Comment, Share, More options and back to the photo. In a stack screen, Tab and Shift+Tab now take a scroll view's
+  focusable views in reading order (rows from the top, each row from its start edge), a carousel's cards one by one,
+  then the first view of the next clipped row, then the next view after the scroll view; Tab into the list from outside
+  it (a control above it, an app bar) takes its first view in reading order, and Shift+Tab into it from below takes its
+  last mounted view (the last on screen in a list that clips its rows). Rows read from the scroll view's own start edge,
+  so an app forced to right-to-left reads them from the right. A held Tab moves one stop per repeat. An app's own order
+  (`nextFocusForward`) is kept. Scroll views outside a stack screen (a tab without a stack, a dialog or other modal
+  window), other keys, touch and screen readers are unchanged. No app change is needed.
+
 - **Android: a tab bar hidden by scroll is no keyboard stop.** With `minimize="onScrollDown"` (drawn tabs) or
   `tabBarMinimizeBehavior: 'onScrollDown'` (the system tabs host), the bar slides below the screen as the content
   scrolls down, and Android's focus search ignores the slide, so Tab and the arrow keys stopped on tab items nobody could
@@ -16,6 +30,7 @@
   floating action button, whose lane the slide leaves on screen, keeps its touch and focus; under Reduce Motion, where
   the bar fades instead, it leaves with the bar. A drawn bar hidden with `isVisible={false}` leaves keyboard focus too,
   its floating action button included. No app change is needed.
+
 - **Android: Chat's scroll-to-latest button is no keyboard stop while it is faded out.** At the end of a transcript the
   button stays mounted for its fade, hidden from touch and screen readers, but Tab, a D-pad or switch access could still
   land on it. It now sits in the platform's inert view while hidden, as an unselected drawn tab does, and comes back
