@@ -9,8 +9,13 @@
  * actions are on the listing's page, R11).
  *
  * A listing (pushed) shows its photos in the library's Pager with PageDots, under the library's InlineSheet — an
- * in-screen detent sheet (peek: price and title; half; full) holding Message Seller, Save (an IconButton toggle with
- * the library's filled bookmark), a More menu with the cell's actions, the condition, the description and the seller. The exit nub does not move for the
+ * in-screen detent sheet (peek: title, price and the actions; half; full). The actions — Message Seller, Save (an
+ * IconButton toggle with the library's filled bookmark) and a More menu with the cell's actions — sit in the sheet's
+ * pinned header, so the lowest stop (which the sheet grows to show the whole header) shows every button above the tab
+ * bar at every text size, and the sheet opens there with nothing hidden. At large text Message Seller takes its own
+ * row and Save and More the row below, so its words are never squeezed beside the grown icon buttons. In the body the
+ * buttons were below the peek, and the listing opened with them under the tab bar until the sheet was dragged up.
+ * The body holds the place, the condition, the description and the seller. The exit nub does not move for the
  * sheet (the host alone places it). M4: the sheet itself rests on the tab bar and pads its content with
  * the page gutter (it was under the bar, text on the edge); its body is the sheet's own scroll view (no nested one).
  */
@@ -40,7 +45,10 @@ import {PlaceholderArt} from '../../../../local-components/PlaceholderArt';
 import {RichText} from '../../../../local-components/RichText';
 import type {ContextMenuOption} from '@astryxdesign/react-native';
 import {formatMessage} from '@astryxdesign/react-native/i18n';
-import {useScreenReaderEnabled} from '@astryxdesign/react-native';
+import {
+  useScreenReaderEnabled,
+  useStackAtLargeText,
+} from '@astryxdesign/react-native';
 import {createStyles} from '@astryxdesign/react-native/styles';
 import {useNotify} from '../chrome';
 import {ago, listing, LISTING_CATEGORIES, LISTINGS, person} from '../data';
@@ -90,7 +98,7 @@ export function filterListings(
   );
 }
 
-/** The listing sheet's stops: peek (header only, grown by the sheet to fit), half, full. */
+/** The listing sheet's stops: peek (the header — title, price and the actions — grown by the sheet to fit), half, full. */
 export const LISTING_SNAP_POINTS: number[] = [0.18, 0.5];
 
 const useMarketStyles = createStyles(a => {
@@ -102,9 +110,12 @@ const useMarketStyles = createStyles(a => {
     cell: {flex: 1, paddingBottom: space.s4},
     cellWords: {paddingTop: space.s1_5, gap: space.s0_5},
     listing: {flex: 1, backgroundColor: color.backgroundBody},
-    sheetHeader: {gap: space.s0_5, paddingBottom: space.s2},
+    sheetHeader: {gap: space.s0_5, paddingBottom: space.s3},
+    // The actions under the price, inside the pinned header: the peek shows them.
+    headerActions: {marginTop: space.s2},
     sheetBody: {gap: space.s4, paddingBottom: space.s6},
     actions: {flexDirection: 'row', alignItems: 'center', gap: space.s2},
+    stackedActions: {gap: space.s2},
     message: {flex: 1},
     dots: {alignItems: 'center', paddingTop: space.s2},
   };
@@ -280,6 +291,40 @@ export function ListingScreen({
   const [page, setPage] = useState(1);
   const price = formatPrice(item.price);
   const isSaved = state.savedListings[item.id] === true;
+  const isLargeText = useStackAtLargeText();
+  const message = (
+    <Button
+      label={STRINGS.listingMessage}
+      icon="send"
+      variant="primary"
+      width="fill"
+      onClick={() =>
+        notify(formatMessage(STRINGS.listingMessageSent, {name: seller.first}))
+      }
+      id="social-listing-message"
+    />
+  );
+  const save = (
+    <IconButton
+      label={STRINGS.listingSaveToggle}
+      icon="bookmark"
+      pressedIcon="bookmarkFill"
+      isPressed={isSaved}
+      onPressedChange={() =>
+        dispatch({type: 'toggleSaveListing', listingId: item.id})
+      }
+      variant="secondary"
+      id="social-listing-save"
+    />
+  );
+  const more = (
+    <MoreMenu
+      label={STRINGS.listingMenu}
+      variant="secondary"
+      items={menuFor(item)}
+      id="social-listing-more"
+    />
+  );
   return (
     <View style={s.listing} testID="social-listing">
       <Pager
@@ -326,45 +371,27 @@ export function ListingScreen({
             <Text type="large" weight="semibold">
               {price}
             </Text>
+            {isLargeText ? (
+              // Large text (AX1 and up, Android 1.6 and up): Message Seller takes the row (its words never squeezed to
+              // a letter per line beside the grown icon buttons), Save and More on the row below.
+              <View style={[s.stackedActions, s.headerActions]}>
+                {message}
+                <View style={s.actions}>
+                  {save}
+                  {more}
+                </View>
+              </View>
+            ) : (
+              <View style={[s.actions, s.headerActions]}>
+                <View style={s.message}>{message}</View>
+                {save}
+                {more}
+              </View>
+            )}
           </View>
         }
         id="social-listing-sheet">
         <View style={s.sheetBody}>
-          <View style={s.actions}>
-            <View style={s.message}>
-              <Button
-                label={STRINGS.listingMessage}
-                icon="send"
-                variant="primary"
-                width="fill"
-                onClick={() =>
-                  notify(
-                    formatMessage(STRINGS.listingMessageSent, {
-                      name: seller.first,
-                    }),
-                  )
-                }
-                id="social-listing-message"
-              />
-            </View>
-            <IconButton
-              label={STRINGS.listingSaveToggle}
-              icon="bookmark"
-              pressedIcon="bookmarkFill"
-              isPressed={isSaved}
-              onPressedChange={() =>
-                dispatch({type: 'toggleSaveListing', listingId: item.id})
-              }
-              variant="secondary"
-              id="social-listing-save"
-            />
-            <MoreMenu
-              label={STRINGS.listingMenu}
-              variant="secondary"
-              items={menuFor(item)}
-              id="social-listing-more"
-            />
-          </View>
           <Text color="secondary">
             {formatMessage(STRINGS.listingPosted, {city: item.city})}
           </Text>

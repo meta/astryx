@@ -26,7 +26,7 @@ export function PersonRow({
   const nav = useTextFeedNav();
   const {state, dispatch} = useTextFeedStore();
   const isFollowing = state.following[who.id] === true;
-  const avatar = <Avatar name={who.name} size="md" tooltip={false} />;
+  const avatar = <Avatar name={who.name} alt="" size="md" tooltip={false} />;
   return (
     <Item
       {...FULL_WIDTH_ROW}
