@@ -41,7 +41,8 @@ type Drive =
   | 'reject'
   | 'focus-disabled'
   | 'focus-clear'
-  | 'open-sheet';
+  | 'open-sheet'
+  | 'disable-while-focused';
 
 type AuditCase = {
   key: string;
@@ -100,6 +101,7 @@ add('default');
 add('default', {drive: 'focus'});
 add('default', {drive: 'hover', modes: ['light']});
 add('default', {drive: 'reject'});
+add('default', {drive: 'disable-while-focused'});
 add('default', {theme: 'gothic', modes: ['light']});
 add('default', {theme: 'y2k', modes: ['light']});
 add('default', {direction: 'rtl', modes: ['light']});
@@ -171,6 +173,31 @@ async function drive(page: Page, item: AuditCase): Promise<unknown> {
         .locator('button[aria-label^="Clear "]')
         .first()
         .evaluate(node => node === document.activeElement);
+    }
+    case 'disable-while-focused': {
+      await page.keyboard.press('Tab');
+      const hint = await control.getAttribute('placeholder');
+      // Storybook's preview channel sets a story arg without a remount.
+      await page.evaluate(() => {
+        const channel = (
+          window as unknown as {
+            __STORYBOOK_ADDONS_CHANNEL__: {
+              emit: (event: string, payload: unknown) => void;
+            };
+          }
+        ).__STORYBOOK_ADDONS_CHANNEL__;
+        channel.emit('updateStoryArgs', {
+          storyId: 'core-timeinput--default',
+          updatedArgs: {isDisabled: true},
+        });
+      });
+      await root.locator('.astryx-time-input[data-disabled]').first().waitFor();
+      return {
+        hintWhileEnabled: hint,
+        stillFocused: await control.evaluate(
+          node => node === document.activeElement,
+        ),
+      };
     }
     case 'open-sheet':
       await control.tap();
@@ -647,6 +674,24 @@ for (const item of cases) {
       case 'focus-clear':
         check(driven === true, 'Tab did not reach the clear button');
         break;
+      case 'disable-while-focused': {
+        const result = driven as {
+          hintWhileEnabled: string | null;
+          stillFocused: boolean;
+        };
+        check(
+          result.hintWhileEnabled === 'e.g., 2:30 PM',
+          `hint while enabled ${result.hintWhileEnabled}`,
+        );
+        check(result.stillFocused, 'the field lost focus when disabled');
+        check(field.disabled === 'disabled', 'the field is not disabled');
+        // A disabled field shows its placeholder, not the format hint.
+        check(
+          control?.placeholder === 'Select a time',
+          `placeholder ${control?.placeholder}`,
+        );
+        break;
+      }
       case 'open-sheet':
         check(driven === 'true', `aria-expanded ${String(driven)}`);
         check(observed.sheet != null, 'no open sheet');
@@ -681,7 +726,7 @@ for (const item of cases) {
           'a fine pointer gets the typed text field; a touch screen gets the native time input with a named picker button; bottom-sheet gets a read-only combobox that opens Hour and Minute wheels',
         size: 'the control box height equals the element-size token for its size',
         focus:
-          'keyboard focus shows a ring on the control box; an enabled empty field shows the format hint; a disabled field keeps its placeholder and opens its reason tooltip',
+          'keyboard focus shows a ring on the control box; an enabled empty field shows the format hint; a disabled field keeps its placeholder and opens its reason tooltip; a focused empty field that becomes disabled keeps focus and shows its placeholder',
         rejection:
           'unreadable typed text stays after blur with an error status, aria-invalid and the invalid-time message in the description',
         clear: 'the clear button takes presses across at least 24 x 24 px',
