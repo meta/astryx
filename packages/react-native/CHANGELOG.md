@@ -20,9 +20,27 @@
     content's end. Touch focus (a tapped text field) is unchanged. No app change is needed.
 - **Android: words for screen readers are no longer invisible keyboard stops.** `VisuallyHidden` (a Carousel's region
   name, a group's name) and a dialog or sheet's hidden name were `accessible`, and on Android that makes a view
-  focusable, so Tab and the arrow keys stopped on them with nothing to see (a 2 × 2 "Carousel" stop between a
-  carousel's cards). On Android they are now TalkBack stops through `screenReaderFocusable` (API 28 and later) and
-  never keyboard stops; iOS is unchanged. Undrawn close buttons (Popover, BottomSheet) are unchanged.
+  focusable, so Tab and the arrow keys stopped on them with nothing to see (a 2 × 2 "Carousel" stop between a carousel's
+  cards). On Android 9 (API 28) and later they are now TalkBack stops through `screenReaderFocusable` (the read-only
+  element props Avatar and Badge use) and never keyboard stops. Android 8.1 and older keep `accessible`, so there they
+  stay keyboard stops. iOS is unchanged. Undrawn close buttons (Popover, BottomSheet) are unchanged.
+- **Android 9 and later: a plain Avatar or a Badge that is not a press target is no keyboard focus stop.** React
+  Native makes an `accessible` view keyboard-focusable on Android, so a named Avatar without `onClick`, `href` or a
+  tooltip, a label Badge and an anchored Badge that is not a button each took a Tab, arrow key and D-pad stop of its
+  own: an Item row with an Avatar at its start took two stops, a duration Badge on a thumbnail took one, and in a
+  scroll view whose last stop was such an element at the start edge, Tab went back to a control higher up instead of
+  leaving the list (to a tab bar below it). On Android 9 (API 28) and later these views now set `screenReaderFocusable`
+  and `collapsable: false` instead of `accessible`: they are not keyboard-focusable, and their text stays inside them.
+  Android 8.1 and older keep `accessible`, so there they stay keyboard stops. iOS is unchanged. No app change is
+  needed.
+- **Android: a hardware keyboard's Escape in a Modal is the same press as Back.** Android's Dialog cancels a
+  cancelable dialog as the Escape key goes down, and a React Native Modal's dialog let that key through, so Escape
+  removed the whole Modal window without `onRequestClose`: a menu open in a full-screen modal route closed together with
+  the route's window (the route stayed presented in JavaScript), and a dialog, sheet or palette in a Modal went away
+  without its owner hearing it. Escape is now the same press as Back there, answered once on its release: a stack in the
+  Modal that can go back pops, otherwise `onRequestClose` lets the topmost layer close, and the window stays up until its
+  owner closes it. While the software keyboard shows in the Modal, Escape first hides it, as Back does. No app change
+  is needed.
 - **Android: a screen in a stack nested in another stack's new screen takes its initial focus from its own top.** Out
   of touch mode, when a stack's new screen holds another stack whose own new screen is still settling (an app opened
   inside another app), the outer screen could settle first and focus whatever of the inner screen was ready at that

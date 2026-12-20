@@ -134,7 +134,7 @@ import english from '../i18n/generated-english/DropdownMenu/DropdownMenuSubMenu.
 registerEnglishFallback(english);
 
 // The flyout's own lower cap on the placement axis; the viewport cap under
-// it and the inline gutter beside it are the layer runtime's (spec:AST-059).
+// it and the inline gutter beside it are the layer runtime's.
 const MENU_BLOCK_CAP = '300px';
 const MENU_MAX_BLOCK_SIZE = `min(${MENU_BLOCK_CAP}, ${layerViewportInset.maxBlockSize})`;
 const MENU_MAX_BLOCK_SIZE_FALLBACK = `min(${MENU_BLOCK_CAP}, ${layerViewportInset.maxBlockSizeFallback})`;
@@ -759,10 +759,10 @@ export function DropdownMenuSubMenu(
   // hover: a finger drives it, and a press opens it. Hover is also gated on
   // the root menu being open, so a hover-open scheduled before the menu
   // closed from elsewhere is cancelled instead of firing into the hidden
-  // menu (#6893).
+  // menu.
   const isRootMenuOpen = useDropdownMenuRootOpen();
   // The loading Spinner on the trigger is decorative; the submenu announces
-  // its busy start instead (spec:AST-086 FR8), once its level is shown: a
+  // its busy start instead, once its level is shown: a
   // closed menu stays mounted but hidden, and announces nothing.
   useBusyAnnouncement(
     hasSpinner && isRootMenuOpen,
@@ -919,7 +919,7 @@ export function DropdownMenuSubMenu(
         open({focusFirst: !isPointer});
         return;
       }
-      // Toggles, except for the click that follows a hover-open (#3121).
+      // Toggles, except for the click that follows a hover-open.
       if (isFlyoutOpen) {
         if (confirmHoverOpen()) {
           if (!focusFirst()) {

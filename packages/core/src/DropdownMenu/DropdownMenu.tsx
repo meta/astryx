@@ -144,7 +144,7 @@ registerEnglishFallback(english);
 const MENU_SURFACE_MOTION = {holdUntilFirstFrame: true};
 
 // The menu's own lower cap on the placement axis; the viewport cap underneath
-// it is the layer runtime's (spec:AST-059 FR3).
+// it is the layer runtime's.
 const MENU_BLOCK_CAP = '300px';
 const MENU_MAX_BLOCK_SIZE = `min(${MENU_BLOCK_CAP}, ${layerViewportInset.maxBlockSize})`;
 const MENU_MAX_BLOCK_SIZE_FALLBACK = `min(${MENU_BLOCK_CAP}, ${layerViewportInset.maxBlockSizeFallback})`;
@@ -257,7 +257,7 @@ const styles = stylex.create({
     ),
   },
   // Without a width the menu prefers the trigger's minimum width, clamped by
-  // the runtime's cap because a CSS minimum beats a maximum (spec:AST-059 FR7).
+  // the runtime's cap because a CSS minimum beats a maximum.
   popoverMatchTrigger: {
     minWidth: stylex.firstThatWorks(
       `min(anchor-size(width), ${layerViewportInset.maxInlineSize})`,
@@ -1050,7 +1050,7 @@ function DropdownMenuPopover({
   );
   // Whether the menu element itself took focus from the keyboard. A pointer
   // open focuses it programmatically, and pointer history must not paint the
-  // keyboard ring (architecture:interaction-modality INV1).
+  // keyboard ring.
   const [isMenuKeyboardFocused, setIsMenuKeyboardFocused] = useState(false);
   // The press model is mounted below (it needs the popover); the hide path
   // above it ends the gesture in flight through this ref.
@@ -1077,7 +1077,7 @@ function DropdownMenuPopover({
   // `popover="auto"` element, so the browser's light dismiss of the menu never
   // reaches them: without a sweep they keep their open state and their
   // top-layer entry while the menu is hidden, and re-anchor to the viewport
-  // corner when the menu reopens (#6893). Closing them through the popover
+  // corner when the menu reopens. Closing them through the popover
   // API lets useLayer's toggle handling reset their state. Only flyouts that
   // are actually open are touched: `:popover-open` ships wherever
   // `hidePopover` does (they are one API), and the display fallback keeps its
@@ -1185,7 +1185,7 @@ function DropdownMenuPopover({
   // How the next open was initiated. Keyboard (and programmatic) opens focus
   // the first enabled item per the APG menu-button pattern; pointer opens
   // focus the menu container instead, so no item is visually highlighted as
-  // if pre-selected (#4477). Reset to 'keyboard' after every open so
+  // if pre-selected. Reset to 'keyboard' after every open so
   // programmatic controlled opens keep the item-focus behavior.
   const openModalityRef = useRef<'keyboard' | 'pointer'>('keyboard');
   // ArrowUp opens with the LAST enabled row highlighted.
@@ -1351,7 +1351,7 @@ function DropdownMenuPopover({
 
   // Mounting already open (`isMenuOpen` true on the first render) is not an
   // open anyone asked for, so it must not move focus into the menu — that
-  // drops keyboard users mid-page (#5976). The flag is decided once at mount
+  // drops keyboard users mid-page. The flag is decided once at mount
   // rather than per effect run, because the layer may defer the first show
   // until its popover element mounts; it clears once the consumer closes the
   // menu, so every later open follows the modality rules above.
@@ -1394,7 +1394,7 @@ function DropdownMenuPopover({
   // honoring the input modality: keyboard (and programmatic) opens land on
   // the first enabled item per the APG menu-button pattern; pointer opens
   // focus the menu container itself (tabIndex={-1}) so no item is
-  // highlighted as if pre-selected (#4477). Container focus keeps arrows,
+  // highlighted as if pre-selected. Container focus keeps arrows,
   // typeahead, Escape and Tab in the menu's onKeyDown, and is also the
   // fallback when no item is focusable (e.g. all disabled), mirroring the
   // submenu flyout fallback.
@@ -1843,7 +1843,7 @@ function DropdownMenuPopover({
       // Open with focus still on the trigger — a menu that mounted open, or
       // a pointer open followed by Shift+Tab — has nothing in the tab order
       // to reach its items, so ArrowDown walks in the way a keyboard open
-      // would land (#5976). Enter/Space keep toggling the menu closed, and
+      // would land. Enter/Space keep toggling the menu closed, and
       // once focus is inside, key events go to the menu container instead.
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -1864,7 +1864,7 @@ function DropdownMenuPopover({
     ) : undefined);
 
   // An explicit menuWidth is clamped to the viewport, never to the room
-  // beside the trigger (spec:AST-059 FR2, FR7).
+  // beside the trigger.
   const resolvedMenuWidth = menuWidth
     ? resolveMenuWidth(menuWidth, layerViewportInset.maxInlineSizeFallback)
     : null;

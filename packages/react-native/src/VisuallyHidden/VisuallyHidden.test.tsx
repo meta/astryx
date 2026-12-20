@@ -74,8 +74,9 @@ describe('VisuallyHidden', () => {
     expect(focusableNodes(tree.root)).toEqual([node]);
   });
 
-  it('Android: a TalkBack stop, never a keyboard stop (an `accessible` Text is focusable there, so Tab and the arrow keys would stop on the invisible words)', () => {
+  it('Android 9+: a TalkBack stop, never a keyboard stop (an `accessible` Text is focusable there, so Tab and the arrow keys would stop on the invisible words)', () => {
     const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue(28);
     try {
       const tree = renderWithTheme(
         <VisuallyHidden id="vh">Carousel</VisuallyHidden>,
@@ -89,8 +90,26 @@ describe('VisuallyHidden', () => {
         </VisuallyHidden>,
       );
       expect(hiddenText(hidden.root).props.accessible).toBe(false);
-      expect(hiddenText(hidden.root).props.screenReaderFocusable).toBe(false);
+      expect(
+        hiddenText(hidden.root).props.screenReaderFocusable,
+      ).toBeUndefined();
     } finally {
+      version.mockRestore();
+      os.restore();
+    }
+  });
+
+  it('preservation, Android 8.1 and older: the words stay `accessible` (there is no screenReaderFocusable there)', () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue(27);
+    try {
+      const node = hiddenText(
+        renderWithTheme(<VisuallyHidden id="vh">Carousel</VisuallyHidden>).root,
+      );
+      expect(node.props.accessible).toBe(true);
+      expect(node.props.screenReaderFocusable).toBeUndefined();
+    } finally {
+      version.mockRestore();
       os.restore();
     }
   });

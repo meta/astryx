@@ -1085,8 +1085,8 @@ export function CodeBlock({
   // the polite copy announcement (a swapped aria-label alone is not reliably
   // announced) — shared with Timestamp via the same hook.
   // A failed write shows a cross for as long as a copy shows the check, and
-  // is named and announced as the localized failure (Owner decision, Nov 6
-  // 2026). The error itself goes only to `onCopyError`.
+  // is named and announced as the localized failure. The error itself goes
+  // only to `onCopyError`.
   const {
     copy,
     isCopied: copied,
@@ -1187,7 +1187,7 @@ export function CodeBlock({
   const regionId = useId();
 
   // The code viewport enters the Tab order only while its content actually
-  // overflows (AST-025 FR12–FR13): the shared scroll capability measures
+  // overflows: the shared scroll capability measures
   // both axes, keeps focus where it is when overflow goes away, and owns the
   // overflow declarations. role="group" (not "region") so several code
   // blocks on a page don't create duplicate same-named landmarks.
@@ -1308,7 +1308,7 @@ export function CodeBlock({
           )}>
           {canCollapse && (
             // The collapsed chevron points toward the inline end, so it mirrors
-            // in RTL (design:bidirectionality DR4). The mirror sits on this box
+            // in RTL. The mirror sits on this box
             // so the glyph's own rotation still eases: rotated down when
             // expanded, a mirrored glyph still points down.
             <span {...stylex.props(styles.collapseChevron, rtlStyles.mirror)}>
