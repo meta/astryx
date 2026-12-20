@@ -101,8 +101,8 @@ function ToggleButton({
         recordTogglePress(event.nativeEvent?.pageX ?? Number.NaN, window.width);
         shell.setMobileNavOpen(!shell.isMobileNavOpen);
       }}
-      // An assistive activation (iOS: VoiceOver double-tap, Full Keyboard Access Space) has no touch position: the
-      // toggle's own centre stands for it, so the drawer opens from the toggle's side as a tap there would.
+      // An assistive activation has no touch position. The toggle's own centre stands for it, so the drawer opens from
+      // the toggle's side.
       onAccessibilityTap={() => {
         const toggle = () => shell.setMobileNavOpen(!shell.isMobileNavOpen);
         const node = ref.current as {

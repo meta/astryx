@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- **iOS: a library press target answers its own assistive activation.** On React Native's new architecture,
-  `accessibilityActivate` (VoiceOver's double-tap, Full Keyboard Access's Space) calls only a view's
+- **iOS: a press target built on the library's Pressable answers its own assistive activation.** On React Native's
+  new architecture, `accessibilityActivate` (VoiceOver's double-tap, Full Keyboard Access's Space) calls only a view's
   `onAccessibilityTap`; without one, UIKit taps the element's centre. Every press target built on the library's
   Pressable (Button, IconButton, ToggleButton, a DropdownMenu or MoreMenu trigger and the rest) now answers
   `accessibilityActivate` with its own press instead of that tap at its centre; a disabled target runs nothing, and a

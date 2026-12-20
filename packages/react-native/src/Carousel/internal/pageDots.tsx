@@ -239,8 +239,8 @@ export function PageDotsView({
       onPress={(event: GestureResponderEvent) => {
         go(current + tapStep(event.nativeEvent.locationX, rowWidth, a.isRTL));
       }}
-      // An assistive activation (iOS: VoiceOver's double-tap, Full Keyboard Access's Space) has no touch position to
-      // pick a side from: it steps forward, as the increment action does.
+      // An assistive activation has no touch position to pick a side from. It steps forward, as the increment action
+      // does.
       {...(isDisabled ? null : {onAccessibilityTap: () => go(current + 1)})}
       {...(isDisabled ? {disabled: true} : null)}
       onFocus={() => setFocused(true)}
