@@ -107,6 +107,15 @@ describe('isRendered on older engines', () => {
     }
   });
 
+  it('reports a hidden element that an author style displays as rendered without checkVisibility(), as the browser does', () => {
+    // It renders and takes focus. jsdom computes `display: none` for
+    // `[hidden]` without the style, so the walk reads the computed display.
+    const container = mount(
+      '<button hidden style="display: inline-block">Shown</button>',
+    );
+    expect(isRendered(container.querySelector('button') as Element)).toBe(true);
+  });
+
   it('reports a visibility: collapse element as not rendered without checkVisibility()', () => {
     const container = mount(
       '<a href="/collapsed" style="visibility: collapse">Collapsed</a>',
