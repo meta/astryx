@@ -38,6 +38,7 @@ import {
   useComponentOverrides,
 } from '../theme/componentOverrides';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type ProgressBarProps = ProgressBarCoreProps & RNBaseProps;
 
@@ -200,7 +201,7 @@ export function ProgressBar({
 
   return (
     <View
-      accessible
+      {...screenReaderElementProps()}
       accessibilityRole="progressbar"
       accessibilityLabel={composeLabel(strings, [label])}
       accessibilityValue={

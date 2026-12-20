@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Android 9 and later: read-only views are no keyboard focus stops.** React Native makes an `accessible` view
+  keyboard-focusable on Android, so Tab, the arrow keys and a D-pad stopped on views that are only a picture, a status
+  or words: a labelled Icon (a chat message's "Read" receipt), an Image or Thumbnail with `alt` and no press, a labelled
+  Vector, StatusDot and AvatarStatusDot, a MetadataListItem with a words value, Kbd, Spinner, ProgressBar, FieldStatus,
+  a Banner's message, a Citation that is no link, a Carousel's page dots that are no control, a chat message's delivery
+  status and a tool-call row, the CommandPalette's empty words and key hints, a Token that is no press target, a Toast's
+  message, a Lightbox's picture, a Table's named cells and loading rows, a Calendar's week numbers, a FileInput's file
+  name, a TopNav featured card's picture, and placeholder art and previews with a name. On Android 9 (API 28) and later
+  these views set `screenReaderFocusable` and `collapsable: false` instead of `accessible`, as a plain Avatar or a Badge
+  does: they are not keyboard-focusable. Android 8.1 and older keep `accessible`, so there they stay keyboard stops.
+  Live regions keep announcing. A Thumbnail that is a press target stays a button. iOS is unchanged. No app change is
+  needed.
+
 - **Android: in a stack screen's scroll view, Tab and Shift+Tab follow reading order.** React Native mounts the children
   of a view that only draws a background (a list item's root with a fill) beside that view, so the background view spans
   the whole item, and the window's Tab order took the item's controls by their start edge alone. With React Native's

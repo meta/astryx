@@ -64,6 +64,7 @@ import {TOAST_SWIPE, useToastStyles} from './Toast.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {inspectRefFor} from '../platform/inspect/registry';
 import {reportUnknownProps} from '../../platform/src/warnings';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type ToastProps = ToastCoreProps & RNBaseProps;
 
@@ -600,7 +601,7 @@ export function Toast({
                 <ToastBody>
                   {words !== undefined ? (
                     <View
-                      accessible
+                      {...screenReaderElementProps()}
                       accessibilityRole="text"
                       accessibilityLabel={spoken}
                       {...(id !== undefined
@@ -636,7 +637,7 @@ export function Toast({
               <ToastBody>
                 {words !== undefined ? (
                   <View
-                    accessible
+                    {...screenReaderElementProps()}
                     accessibilityRole="text"
                     accessibilityLabel={spoken}
                     {...(id !== undefined ? {testID: `${id}-message`} : null)}>

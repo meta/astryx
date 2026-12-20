@@ -121,6 +121,7 @@ import {
 } from './internal/validate';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {withInspectRef} from '../platform/inspect/registry';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type FileInputProps = FileInputCoreProps & RNBaseProps;
 
@@ -876,7 +877,7 @@ function FileRow({
         </View>
         <View
           style={s.fileText}
-          accessible
+          {...screenReaderElementProps()}
           accessibilityLabel={composeLabel(strings, [
             file.name,
             size,

@@ -41,6 +41,7 @@ import {
 } from './context';
 import {spokenWords, useReportWords, useRowCells} from './rowA11y';
 import type {TableColumnFilter, TableColumnWidth} from './types';
+import {screenReaderElementProps} from '../../internal/screenReaderElement';
 
 export interface CellFrameProps {
   isHeader: boolean;
@@ -142,7 +143,9 @@ export function CellFrame({
     cellName !== undefined &&
     !holdsControls &&
     (isHeading || row?.isGrouped !== true);
-  const a11y = named ? {accessible: true, accessibilityLabel: cellName} : null;
+  const a11y = named
+    ? {...screenReaderElementProps(), accessibilityLabel: cellName}
+    : null;
   const direction = sorting?.direction ?? null;
   const headingWords = isWords ? String(children) : null;
   const sortValue =

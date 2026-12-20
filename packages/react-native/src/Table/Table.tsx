@@ -82,6 +82,7 @@ export type {
   TableSortState,
   TableStackedRenderer,
 } from './internal/types';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 export {compareRows, nextSort, sortKeyOf, sortRows} from './internal/sort';
 
 export type TableProps = TableCoreProps & RNBaseProps;
@@ -825,7 +826,7 @@ function LoadingRows({
   return (
     <View
       style={[s.loadingRows, s.padding.balanced]}
-      accessible
+      {...screenReaderElementProps()}
       accessibilityLabel={label}
       accessibilityState={{busy: true}}>
       {[0, 1, 2].map(row => (
