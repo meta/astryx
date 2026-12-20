@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Android 9 and later: a plain Avatar or a Badge that is not a press target is no keyboard focus stop.** React
+  Native makes an `accessible` view keyboard-focusable on Android, so a named Avatar without `onClick`, `href` or a
+  tooltip, a label Badge and an anchored Badge that is not a button each took a Tab, arrow key and D-pad stop of its
+  own: an Item row with an Avatar at its start took two stops, a duration Badge on a thumbnail took one, and in a
+  scroll view whose last stop was such an element at the start edge, Tab went back to a control higher up instead of
+  leaving the list (to a tab bar below it). On Android 9 (API 28) and later these views now set `screenReaderFocusable`
+  and `collapsable: false` instead of `accessible`: they are not keyboard-focusable, and their text stays inside them.
+  Android 8.1 and older keep `accessible`, so there they stay keyboard stops. iOS is unchanged. No app change is
+  needed.
 - **Android: a hardware keyboard's Escape in a Modal is the same press as Back.** Android's Dialog cancels a
   cancelable dialog as the Escape key goes down, and a React Native Modal's dialog let that key through, so Escape
   removed the whole Modal window without `onRequestClose`: a menu open in a full-screen modal route closed together with
