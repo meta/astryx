@@ -7,7 +7,8 @@
 // that becomes focusable, so a row far down a long list took it and the scroll view scrolled to it. The screen a change
 // brings on top takes its initial focus from its own top instead: its list stays at offset 0 and the control nearest its
 // top has the focus. Touch mode is unchanged (nothing takes focus), and a pop leaves the revealed screen the focus the
-// platform gives it. Runs on an emulator (needs the `navigation` capability):
+// platform gives it. Tab and Shift+Tab from a pushed screen never land in the screen it covers, and walk the revealed
+// screen again after a pop. Runs on an emulator (needs the `navigation` capability):
 // `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through `am instrument`.
 package org.astryx.platform.navigation.stack
 
@@ -529,6 +530,63 @@ internal class NewScreenInitialFocusTest {
     // gives it a row (not necessarily the one the push left), with or without the initial focus of new screens.
     val now = focused()
     assertTrue("after the pop the focus is on the revealed screen (got ${now?.id})", now in rows)
+  }
+
+  /**
+   * Tab (FOCUS_FORWARD) and Shift+Tab (FOCUS_BACKWARD) from the focused view, as the window's key handling searches,
+   * [presses] times each way from the top screen's focus; every view the search lands on.
+   */
+  private fun keyboardWalk(start: View, presses: Int): List<View> {
+    val landed = ArrayList<View>()
+    for (direction in listOf(View.FOCUS_FORWARD, View.FOCUS_BACKWARD)) {
+      instrumentation.runOnMainSync { start.requestFocus() }
+      repeat(presses) {
+        var next: View? = null
+        instrumentation.runOnMainSync {
+          next = activity.window.decorView.findFocus()?.focusSearch(direction)
+          next?.requestFocus(direction)
+        }
+        next?.let { landed.add(it) }
+      }
+    }
+    return landed
+  }
+
+  @Test
+  fun tabAndShiftTabNeverReachTheScreenAPushCovers() {
+    instrumentation.setInTouchMode(false)
+    val (first, firstRowsMade) = plainScreen("first", 4)
+    push(first, 0)
+    // The control that pushes the next screen has the focus, as a keyboard user leaves it.
+    instrumentation.runOnMainSync { assertTrue("a first-screen row takes focus", firstRowsMade.last().requestFocus()) }
+    val (second, secondRowsMade) = plainScreen("second", 3)
+    push(second, 1)
+    val now = focused()
+    assertTrue("the pushed screen has the focus (got ${now?.id})", now in secondRowsMade)
+    var coveredInWindow = true
+    instrumentation.runOnMainSync { coveredInWindow = firstRowsMade.any { it.isAttachedToWindow && it.isShown } }
+    assertTrue("the covered screen's views are out of the window", !coveredInWindow)
+    // More presses than the top screen has stops: the walk wraps or stops, and never lands under the top screen.
+    val landed = keyboardWalk(now!!, presses = 3 * (secondRowsMade.size + firstRowsMade.size))
+    val under = landed.filter { it in firstRowsMade }
+    assertTrue("Tab and Shift+Tab land only on the top screen (landed under it ${under.size} times)", under.isEmpty())
+    assertTrue("Tab reaches every row of the top screen", landed.containsAll(secondRowsMade))
+  }
+
+  @Test
+  fun afterAPopTabWalksTheRevealedScreenAgain() {
+    instrumentation.setInTouchMode(false)
+    val (first, firstRowsMade) = plainScreen("first", 4)
+    push(first, 0)
+    instrumentation.runOnMainSync { firstRowsMade.last().requestFocus() }
+    val (second, secondRowsMade) = plainScreen("second", 3)
+    push(second, 1)
+    pop(second)
+    val now = focused()
+    assertTrue("after the pop the focus is on the revealed screen (got ${now?.id})", now in firstRowsMade)
+    val landed = keyboardWalk(now!!, presses = 3 * firstRowsMade.size)
+    assertTrue("Tab reaches every row of the revealed screen", landed.containsAll(firstRowsMade))
+    assertTrue("nothing of the popped screen is reached", landed.none { it in secondRowsMade })
   }
 
   private companion object {
