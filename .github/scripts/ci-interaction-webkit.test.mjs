@@ -87,15 +87,16 @@ describe('WebKit interaction proof routing', () => {
 
   it('always reports, behind the same pull-request gate as the Chromium proofs', () => {
     // The Chromium proofs also run for main's nightly full run; the WebKit
-    // proofs run for the weekly full run on main (spec:AST-030 DEC-24).
+    // proofs run for the weekly and daily full runs on main (spec:AST-030
+    // DEC-24).
     const nightly =
       "(github.event_name != 'workflow_dispatch' || inputs.operation == 'interaction-full' && github.ref == 'refs/heads/main') && always()";
     const weekly =
-      "(github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always()";
+      "(github.event_name != 'workflow_dispatch' || (inputs.operation == 'webkit-weekly' || inputs.operation == 'webkit-interaction') && needs.webkit-weekly-request.result == 'success') && always()";
     expect(chromium.if).toContain(nightly);
     expect(webkit.if).toBe(chromium.if.replace(nightly, weekly));
     expect(ungated(webkit.if)).toBe(
-      "(github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true'",
+      "(github.event_name != 'workflow_dispatch' || (inputs.operation == 'webkit-weekly' || inputs.operation == 'webkit-interaction') && needs.webkit-weekly-request.result == 'success') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true'",
     );
     // Admission too: the Storybook build starts beside it (spec:AST-030 FR16).
     expect(webkit.needs).toEqual([
@@ -126,7 +127,7 @@ describe('WebKit interaction proof routing', () => {
     );
     expect(decide(webkit).with).toMatchObject({
       'outside-pull-request':
-        "${{ inputs.operation == 'webkit-weekly' && 'run' || 'skip' }}",
+        "${{ (inputs.operation == 'webkit-weekly' || inputs.operation == 'webkit-interaction') && 'run' || 'skip' }}",
       'requires-head-file': 'playwright.interaction.config.ts',
     });
     expect(step(webkit, 'Skip the WebKit proofs outside their scope').if).toBe(

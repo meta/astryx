@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Contract tests for the weekly full WebKit run and the release check's
- * WebKit scope (spec:AST-030 DEC-24).
+ * Contract tests for the weekly and the daily full WebKit runs and the
+ * release check's WebKit scope (spec:AST-030 DEC-24).
  */
 
 import fs from 'node:fs';
@@ -172,7 +172,7 @@ describe('the weekly full WebKit run', () => {
   it('runs only from main, like the other operations', () => {
     const request = ci.jobs['webkit-weekly-request'];
     expect(request.if).toBe(
-      "github.event_name == 'workflow_dispatch' && inputs.operation == 'webkit-weekly'",
+      "github.event_name == 'workflow_dispatch' && (inputs.operation == 'webkit-weekly' || inputs.operation == 'webkit-interaction')",
     );
     expect(step(request, 'Require main').run).toContain(
       '[ "$GITHUB_REF" != \'refs/heads/main\' ]',
@@ -223,11 +223,13 @@ describe('the weekly full WebKit run', () => {
   it('runs every WebKit spec at the dispatched main commit', () => {
     const webkit = ci.jobs['pr-interaction-webkit'];
     expect(webkit.env.WEBKIT_WEEKLY).toBe(
-      "${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'webkit-weekly' }}",
+      "${{ github.event_name == 'workflow_dispatch' && (inputs.operation == 'webkit-weekly' || inputs.operation == 'webkit-interaction') }}",
     );
     expect(
       step(webkit, "Decide this job's scope").with['outside-pull-request'],
-    ).toBe("${{ inputs.operation == 'webkit-weekly' && 'run' || 'skip' }}");
+    ).toBe(
+      "${{ (inputs.operation == 'webkit-weekly' || inputs.operation == 'webkit-interaction') && 'run' || 'skip' }}",
+    );
     expect(step(webkit, 'Checkout').with.ref).toBe(
       '${{ github.event.pull_request.head.sha || github.sha }}',
     );
@@ -253,6 +255,128 @@ describe('the weekly full WebKit run', () => {
       `\${{ needs.pr-interaction-webkit.result == 'success' && '${GREEN}' || '${FAILED}' }}`,
     );
     expect(upload.with['retention-days']).toBe(90);
+  });
+});
+
+const dailyDispatch = {
+  ...weeklyDispatch,
+  inputs: {operation: 'webkit-interaction', recheck: false},
+};
+
+describe('the daily full WebKit run (report-only)', () => {
+  const daily = read('webkit-daily.yml');
+
+  it('dispatches the WebKit interaction operation of ci.yml on main from Monday to Saturday at 10:00 UTC', () => {
+    expect(daily.on.schedule).toEqual([{cron: '0 10 * * 1-6'}]);
+    expect(Object.keys(daily.on)).toEqual(['schedule', 'workflow_dispatch']);
+    expect(daily.permissions).toEqual({});
+    const job = Object.values(daily.jobs)[0];
+    expect(job.permissions).toEqual({actions: 'write'});
+    const dispatch = job.steps.at(-1).run;
+    expect(dispatch).toContain('gh workflow run ci.yml');
+    expect(dispatch).toContain('--ref main');
+    expect(dispatch).toContain('-f operation=webkit-interaction');
+    expect(ci.on.workflow_dispatch.inputs.operation.options).toContain(
+      'webkit-interaction',
+    );
+    // Sunday keeps the weekly run, which also runs the accessibility and
+    // Firefox reports.
+    expect(read('webkit-weekly.yml').on.schedule).toEqual([
+      {cron: '0 10 * * 0'},
+    ]);
+  });
+
+  it('starts only the Storybook build, the WebKit legs and its result: no new job', () => {
+    const started = Object.keys(ci.jobs).filter(id =>
+      starts(id, dailyDispatch),
+    );
+    expect(started.sort()).toEqual(
+      [
+        'admission',
+        'build-storybook',
+        'interaction-legs',
+        'pr-interaction-webkit',
+        'room',
+        'webkit-weekly-request',
+        'webkit-interaction-verdict',
+      ].sort(),
+    );
+  });
+
+  it('runs only from main, and no WebKit leg when the main-only guard fails', () => {
+    expect(ci.jobs['webkit-weekly-request'].if).toBe(
+      "github.event_name == 'workflow_dispatch' && (inputs.operation == 'webkit-weekly' || inputs.operation == 'webkit-interaction')",
+    );
+    expect(
+      starts('build-storybook', {
+        ...dailyDispatch,
+        github: {...dailyDispatch.github, ref: 'refs/heads/feature'},
+      }),
+    ).toBe(false);
+  });
+
+  it('waits in a group of its own, so a release-check never replaces it and it never replaces the weekly run', () => {
+    const group = ci.concurrency.group;
+    const own =
+      "(github.event_name == 'workflow_dispatch' && inputs.operation == 'webkit-interaction' && github.ref == 'refs/heads/main' && 'webkit-interaction')";
+    expect(group).toContain(own);
+    expect(group.indexOf(own)).toBeLessThan(
+      group.indexOf("'main-heavy-lanes'"),
+    );
+  });
+
+  it('names its commit, so admission and the main heavy lanes tell it from a release-check', () => {
+    expect(ci['run-name']).toContain(
+      "github.event_name == 'workflow_dispatch' && inputs.operation == 'webkit-interaction' && format('WebKit interaction of {0}', github.sha)",
+    );
+  });
+
+  it('runs every WebKit spec at the dispatched main commit', () => {
+    for (const [id, scope] of [
+      ['interaction-legs', "Decide the WebKit proofs' scope"],
+      ['pr-interaction-webkit', "Decide this job's scope"],
+    ]) {
+      const job = ci.jobs[id];
+      expect(job.env.WEBKIT_WEEKLY, id).toBe(
+        "${{ github.event_name == 'workflow_dispatch' && (inputs.operation == 'webkit-weekly' || inputs.operation == 'webkit-interaction') }}",
+      );
+      expect(step(job, scope).with['outside-pull-request'], id).toBe(
+        "${{ (inputs.operation == 'webkit-weekly' || inputs.operation == 'webkit-interaction') && 'run' || 'skip' }}",
+      );
+    }
+  });
+
+  it('publishes its result with the commit it ran, and no check or join reads it', () => {
+    const verdict = ci.jobs['webkit-interaction-verdict'];
+    expect(verdict.needs).toEqual([
+      'webkit-weekly-request',
+      'pr-interaction-webkit',
+    ]);
+    expect(verdict.if).toBe(
+      "${{ always() && github.event_name == 'workflow_dispatch' && inputs.operation == 'webkit-interaction' && needs.webkit-weekly-request.result == 'success' }}",
+    );
+    const write = step(verdict, 'Write the result').run;
+    expect(write).toContain('"sha":"%s","result":"%s","run":"%s"');
+    expect(write).toContain('"$GITHUB_SHA" "$RESULT" "$GITHUB_RUN_ID"');
+    expect(write).toContain('>> "$GITHUB_STEP_SUMMARY"');
+    const upload = step(verdict, 'Record the result');
+    expect(upload.with.name).toBe(
+      "${{ needs.pr-interaction-webkit.result == 'success' && 'webkit-interaction-green' || 'webkit-interaction-failed' }}",
+    );
+    expect(upload.with['retention-days']).toBe(90);
+    // Report-only: no job waits for the result, so it fails no join and
+    // holds no release.
+    for (const [id, job] of Object.entries(ci.jobs))
+      expect([job.needs ?? []].flat(), id).not.toContain(
+        'webkit-interaction-verdict',
+      );
+    // A release check never runs it.
+    expect(
+      starts('webkit-interaction-verdict', {
+        ...weeklyDispatch,
+        inputs: {operation: 'release-check', recheck: false},
+      }),
+    ).toBe(false);
   });
 });
 
@@ -292,7 +416,9 @@ describe('the release check WebKit scope', () => {
     expect(ci.jobs['interaction-legs'].permissions.actions).toBeUndefined();
     // heavy-ci reads the author's runs for the heavy-suite caps, so the WebKit
     // lane needs no Actions read of its own.
-    expect(ci.jobs['pr-interaction-webkit'].permissions.actions).toBeUndefined();
+    expect(
+      ci.jobs['pr-interaction-webkit'].permissions.actions,
+    ).toBeUndefined();
     expect(ci.jobs['heavy-ci'].permissions.actions).toBe('read');
   });
 });

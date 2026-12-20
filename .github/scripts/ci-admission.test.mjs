@@ -76,6 +76,8 @@ const CEILING = Number(/const CI_CEILING = (\d+);/.exec(counter)[1]);
 const REPLAY_CEILING = 90;
 const needsOf = job => [job.needs ?? []].flat();
 const stepOf = job => job.steps.find(step => step.name === STEP);
+/** The daily full WebKit run's peak: its WebKit legs (webkit-daily.yml). */
+const DAILY_WEBKIT_PEAK = 10;
 const estimateOf = workflow =>
   new RegExp(`'\\.github/workflows/${workflow}': [^\\n]*`).exec(counter)[0];
 
@@ -246,7 +248,7 @@ describe('where runs wait', () => {
     const ADMITTED =
       /needs\.(admission|run-labels)\.result == 'success'|needs\.run-labels\.outputs\./;
     const DISPATCH_ONLY =
-      /^(always\(\) && )?\(?github\.event_name == 'workflow_dispatch' && inputs\.operation == '(release-check|webkit-weekly)'/;
+      /^(always\(\) && )?\(?github\.event_name == 'workflow_dispatch' && inputs\.operation == '(release-check|webkit-weekly|webkit-interaction)'/;
     // Its every step after the runner pick reads native-swift-runner's
     // `applies`, empty when that job skipped behind admission.
     const NO_WORK_ALONE = [
@@ -578,13 +580,61 @@ describe('peaks', () => {
     const held = [...wave, ...first.filter(name => !before.includes(name))]
       .map(name => legs(ci.jobs[name]))
       .reduce((sum, count) => sum + count, 0);
+    // Every dispatch but the daily full WebKit run takes this peak.
     const peak = Number(
-      /&& (\d+) \|\|/.exec(stepOf(ci.jobs.admission).with.peak)[1],
+      /\|\| (\d+)\) \|\|/.exec(stepOf(ci.jobs.admission).with.peak)[1],
     );
     expect(peak).toBeGreaterThanOrEqual(held);
     expect(peak).toBeLessThanOrEqual(CEILING);
     // Other runs count a running release-check at the same peak.
-    expect(estimateOf('ci.yml')).toContain(`'workflow_dispatch' ? ${peak} :`);
+    expect(estimateOf('ci.yml')).toContain(
+      `'workflow_dispatch' ? (isDailyWebKit(run) ? ${DAILY_WEBKIT_PEAK} : ${peak}) :`,
+    );
+  });
+
+  it('gives the daily full WebKit run a peak that covers its WebKit legs, the most it holds at once', () => {
+    // The daily run starts the Storybook build, the legs' plan and its main
+    // guard, which all end before the legs start, then the WebKit legs, then
+    // its result after them (ci-webkit-weekly.test.mjs lists those jobs).
+    const webkit = ci.jobs['pr-interaction-webkit'];
+    for (const before of [
+      'build-storybook',
+      'interaction-legs',
+      'webkit-weekly-request',
+    ])
+      expect(needsOf(webkit)).toContain(before);
+    expect(needsOf(ci.jobs['webkit-interaction-verdict'])).toContain(
+      'pr-interaction-webkit',
+    );
+    expect(DAILY_WEBKIT_PEAK).toBeGreaterThanOrEqual(legs(webkit));
+    expect(estimateOf('ci.yml')).toContain(
+      `isDailyWebKit(run) ? ${DAILY_WEBKIT_PEAK} :`,
+    );
+  });
+
+  it('admits a dispatch with its own peak and priority: the daily full WebKit run yields', () => {
+    const decide = (value, inputs) =>
+      Function(
+        'github',
+        'inputs',
+        `return (${String(value).replace(/^\$\{\{\s*|\s*\}\}$/g, '')});`,
+      )({event_name: 'workflow_dispatch'}, inputs);
+    for (const job of [ci.jobs.room, ci.jobs.admission]) {
+      const {peak, main} = stepOf(job).with;
+      expect(decide(peak, {operation: 'webkit-interaction'})).toBe(
+        DAILY_WEBKIT_PEAK,
+      );
+      expect(decide(main, {operation: 'webkit-interaction'})).toBe(false);
+      for (const operation of [
+        'release-check',
+        'capture',
+        'interaction-full',
+        'webkit-weekly',
+      ]) {
+        expect(decide(peak, {operation})).toBe(48);
+        expect(decide(main, {operation})).toBe(true);
+      }
+    }
   });
 
   it("gives Main's unit run a peak that covers all its jobs, and a push one for its fast checks", () => {
@@ -2261,6 +2311,67 @@ describe('ci admission', () => {
         })
       ).looks,
     ).toBe(1);
+  });
+
+  describe('the daily full WebKit run, which is report-only, yields', () => {
+    // ci.yml names it "WebKit interaction of <commit>" (count.mjs
+    // isDailyWebKit). Here it began waiting five minutes before the others.
+    const daily = () => {
+      const run = waitingRun(77, {event: 'workflow_dispatch'});
+      run.display_title = 'WebKit interaction of 0123abc';
+      run.jobs[0].steps[0].started_at = new Date(
+        NOW - 5 * 60_000,
+      ).toISOString();
+      return run;
+    };
+
+    it('never delays a waiting release-check: it holds only its waiting job, though it began waiting first', async () => {
+      // 20 + 1 + 18 + 48 = 87 fits under 90; at its peak of ten it would not.
+      const check = await admit({
+        active: [...prs(1, 20), daily()],
+        peak: 48,
+        isMain: true,
+        maxWait: 120,
+        maxLooks: 30,
+      });
+      expect(check.looks).toBe(1);
+      expect(check.outputs.fits).toBe('true');
+      expect(check.info.find(line => line.startsWith('Look 1:'))).toContain(
+        'ci 77 workflow_dispatch: 1 waiting',
+      );
+    });
+
+    it('never makes a pull-request run wait, such as a release interaction check or a merge-back', async () => {
+      const pull = await admit({
+        active: [...prs(2), daily()],
+        peak: 16,
+        maxWait: 12,
+        maxLooks: 2,
+      });
+      expect(pull.looks).toBe(1);
+      expect(pull.outputs.fits).toBe('true');
+      expect(pull.info.join('\n')).not.toContain('a main check waiting');
+    });
+
+    it('waits for a waiting release-check, then starts once it runs', async () => {
+      // The daily run admits as a dispatch with `main: false` (ci.yml).
+      const releaseCheck = waitingRun(70, {event: 'workflow_dispatch'});
+      const result = await admit({
+        active: look =>
+          look < 2
+            ? [releaseCheck]
+            : [admittedRun(70, 30, {event: 'workflow_dispatch'})],
+        merge: true,
+        peak: DAILY_WEBKIT_PEAK,
+        maxWait: 120,
+        maxLooks: 30,
+      });
+      expect(result.looks).toBe(2);
+      expect(result.info.find(line => line.startsWith('Look 1:'))).toContain(
+        'ci 70 workflow_dispatch: 48 waiting',
+      );
+      expect(result.outputs.fits).toBe('true');
+    });
   });
 
   it("adds the jobs a pull request's opt-in labels bring", async () => {

@@ -768,13 +768,13 @@ describe('pr-component-a11y-contracts routing', () => {
       'build-storybook',
     ]);
     // The same gate as the WebKit interaction proofs, which the test join
-    // also reads, without the weekly full WebKit run.
+    // also reads, without the weekly and daily full WebKit runs.
     expect(contracts.if).toBe(
       // The caps hold only the proofs themselves.
       ci.jobs['pr-interaction-webkit'].if
         .replace("needs.heavy-ci.outputs.held != 'true' && ", '')
         .replace(
-          "(github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always()",
+          "(github.event_name != 'workflow_dispatch' || (inputs.operation == 'webkit-weekly' || inputs.operation == 'webkit-interaction') && needs.webkit-weekly-request.result == 'success') && always()",
           "github.event_name != 'workflow_dispatch' && always()",
         ),
     );

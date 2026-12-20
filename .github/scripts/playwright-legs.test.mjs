@@ -713,8 +713,8 @@ describe('the interaction leg count job in ci.yml', () => {
       ci.jobs['pr-interaction-webkit'].if
         .replace("needs.heavy-ci.outputs.held != 'true' && ", '')
         .replace(
-          "(github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always()",
-          "(github.event_name != 'workflow_dispatch' || inputs.operation == 'interaction-full' && github.ref == 'refs/heads/main' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always()",
+          "(github.event_name != 'workflow_dispatch' || (inputs.operation == 'webkit-weekly' || inputs.operation == 'webkit-interaction') && needs.webkit-weekly-request.result == 'success') && always()",
+          "(github.event_name != 'workflow_dispatch' || inputs.operation == 'interaction-full' && github.ref == 'refs/heads/main' || (inputs.operation == 'webkit-weekly' || inputs.operation == 'webkit-interaction') && needs.webkit-weekly-request.result == 'success') && always()",
         ),
     );
     expect(counter.env).toEqual(ci.jobs['pr-interaction-webkit'].env);

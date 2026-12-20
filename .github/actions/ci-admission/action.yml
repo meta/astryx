@@ -28,6 +28,11 @@
 #   `main` full check or release re-check is waiting, for that wait's first
 #   fifteen minutes, so `main` fits first; pull-request runs never wait for
 #   each other.
+# - The daily full WebKit run (webkit-daily.yml, a ci.yml dispatch named
+#   "WebKit interaction of <commit>") is report-only, so it yields. It admits
+#   with `main: false`: it waits for a waiting `main` check, as a pull-request
+#   run does. While it waits, every other run counts only the jobs it runs,
+#   and no run waits for it (count.mjs `isDailyWebKit`).
 # - It waits at most `max-wait-minutes` (120 for `main`, on a standard runner,
 #   since a slim job stops at fifteen minutes; twelve for a pull request,
 #   inside its fifteen-minute job budget), looking at even intervals

@@ -126,7 +126,8 @@ export function liveJobs(jobs) {
   return holds;
 }
 
-// The most jobs a run holds at once, by workflow: ci.yml's release-check and
+// The most jobs a run holds at once, by workflow: ci.yml's dispatches (the
+// daily full WebKit run, and every other dispatch such as a release-check) and
 // Main's runs (a push's fast checks or a unit run) from their `peak`
 // (ci-admission.test.mjs), a pull-request ci.yml run from its measured most
 // at the leg width its admission picked: `peak` at tight width, plus the jobs
@@ -135,7 +136,7 @@ export function liveJobs(jobs) {
 // One line per workflow: ci-admission.test.mjs reads each estimate from it.
 // prettier-ignore
 const ESTIMATE = {
-  '.github/workflows/ci.yml': (run, jobs) => (run.event === 'workflow_dispatch' ? 48 : (legWidth(jobs) === 'tight' ? 21 : 21 + widenOf(jobs)) + swizzleOf(jobs)),
+  '.github/workflows/ci.yml': (run, jobs) => (run.event === 'workflow_dispatch' ? (isDailyWebKit(run) ? 10 : 48) : (legWidth(jobs) === 'tight' ? 21 : 21 + widenOf(jobs)) + swizzleOf(jobs)),
   '.github/workflows/deploy.yml': run => (run.event === 'push' ? 4 : 23),
   '.github/workflows/review-signal.yml': () => 2,
   '.github/workflows/audits-at-head.yml': () => 10,
@@ -168,6 +169,16 @@ export const isMain = run =>
   ['.github/workflows/ci.yml', '.github/workflows/deploy.yml'].includes(
     run.path,
   );
+/**
+ * The daily full WebKit run (webkit-daily.yml), by the name ci.yml gives it.
+ * It is report-only, so it yields: while it waits, other runs count only the
+ * jobs it runs and never wait for it, and it waits for a waiting `main` check
+ * as a pull-request run does (it admits with `main: false`).
+ */
+export const isDailyWebKit = run =>
+  run.event === 'workflow_dispatch' &&
+  run.path === '.github/workflows/ci.yml' &&
+  /^WebKit interaction of /.test(run.display_title ?? '');
 
 /**
  * When a run's wait began and, once admitted, ended: its first wait step's
@@ -345,13 +356,15 @@ export async function countLook({
         // to the lower run id: a `main` run that began after this one holds
         // only what it runs, so of two waiting `main` runs exactly one counts
         // the other's peak.
-        const mine = main && isMain(run) ? await ownWaitStart() : NaN;
+        // The daily full WebKit run waits behind every other run.
+        const mainRun = isMain(run) && !isDailyWebKit(run);
+        const mine = main && mainRun ? await ownWaitStart() : NaN;
         const ahead =
           !main ||
           !(span.began > mine || (span.began === mine && run.id > selfId));
         const holds =
-          isMain(run) && ahead ? estimate(run) : Math.max(1, liveJobs(jobs));
-        if (isMain(run) && !main && !(Date.now() - span.began >= MAIN_YIELD_MS))
+          mainRun && ahead ? estimate(run) : Math.max(1, liveJobs(jobs));
+        if (mainRun && !main && !(Date.now() - span.began >= MAIN_YIELD_MS))
           mainWaiting = true;
         large += holds;
         counted.push(`${short(run)} ${run.id} ${run.event}: ${holds} waiting`);
@@ -431,7 +444,7 @@ function ghJson(path) {
  */
 export function pullRequestPeak(workflow, labels, autoLegs = 0) {
   const peak =
-    /peak: \$\{\{ github\.event_name == 'workflow_dispatch' && \d+ \|\| (\d+) \}\}/.exec(
+    /peak: \$\{\{ github\.event_name == 'workflow_dispatch' && (?:\d+|\([^)]*\)) \|\| (\d+) \}\}/.exec(
       workflow,
     );
   const legs = /label-legs: '([^']*)'/.exec(workflow);

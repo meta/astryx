@@ -45,7 +45,7 @@ describe("a pull request's peak", () => {
     // ci-admission.test.mjs against the jobs a release-check holds at once.
     expect(workflow).toMatch(
       new RegExp(
-        `peak: \\$\\{\\{ github\\.event_name == 'workflow_dispatch' && \\d+ \\|\\| ${base} \\}\\}`,
+        `peak: \\$\\{\\{ github\\.event_name == 'workflow_dispatch' && \\(inputs\\.operation == 'webkit-interaction' && \\d+ \\|\\| \\d+\\) \\|\\| ${base} \\}\\}`,
       ),
     );
     const legs = JSON.parse(/label-legs: '([^']*)'/.exec(workflow)[1]);
