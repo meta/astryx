@@ -533,23 +533,20 @@ internal class NewScreenInitialFocusTest {
   }
 
   /**
-   * Tab (FOCUS_FORWARD) and Shift+Tab (FOCUS_BACKWARD) from the focused view, as the window's key handling searches,
-   * [presses] times each way from the top screen's focus; every view the search lands on.
+   * Presses Tab ([direction] FOCUS_FORWARD) or Shift+Tab (FOCUS_BACKWARD) [presses] times from [start], moving the focus
+   * as the window's key handling does (a search from the focused view, then a request on its result); the view that has
+   * the focus after each press.
    */
-  private fun keyboardWalk(start: View, presses: Int): List<View> {
-    val landed = ArrayList<View>()
-    for (direction in listOf(View.FOCUS_FORWARD, View.FOCUS_BACKWARD)) {
-      instrumentation.runOnMainSync { start.requestFocus() }
-      repeat(presses) {
-        var next: View? = null
-        instrumentation.runOnMainSync {
-          next = activity.window.decorView.findFocus()?.focusSearch(direction)
-          next?.requestFocus(direction)
-        }
-        next?.let { landed.add(it) }
+  private fun keyboardWalk(start: View, direction: Int, presses: Int): List<View?> {
+    val focusAfter = ArrayList<View?>()
+    instrumentation.runOnMainSync { start.requestFocus() }
+    repeat(presses) {
+      instrumentation.runOnMainSync {
+        activity.window.decorView.findFocus()?.focusSearch(direction)?.requestFocus(direction)
+        focusAfter.add(activity.window.decorView.findFocus())
       }
     }
-    return landed
+    return focusAfter
   }
 
   @Test
@@ -563,14 +560,19 @@ internal class NewScreenInitialFocusTest {
     push(second, 1)
     val now = focused()
     assertTrue("the pushed screen has the focus (got ${now?.id})", now in secondRowsMade)
-    var coveredInWindow = true
-    instrumentation.runOnMainSync { coveredInWindow = firstRowsMade.any { it.isAttachedToWindow && it.isShown } }
-    assertTrue("the covered screen's views are out of the window", !coveredInWindow)
-    // More presses than the top screen has stops: the walk wraps or stops, and never lands under the top screen.
-    val landed = keyboardWalk(now!!, presses = 3 * (secondRowsMade.size + firstRowsMade.size))
-    val under = landed.filter { it in firstRowsMade }
-    assertTrue("Tab and Shift+Tab land only on the top screen (landed under it ${under.size} times)", under.isEmpty())
-    assertTrue("Tab reaches every row of the top screen", landed.containsAll(secondRowsMade))
+    var coveredAttached = true
+    instrumentation.runOnMainSync { coveredAttached = firstRowsMade.any { it.isAttachedToWindow } }
+    assertTrue("the covered screen's views are out of the window", !coveredAttached)
+    // More presses than both screens have stops: each walk wraps or stops, and never lands under the top screen.
+    val presses = 3 * (secondRowsMade.size + firstRowsMade.size)
+    for ((name, start, direction) in listOf(
+        Triple("Tab", secondRowsMade.first(), View.FOCUS_FORWARD),
+        Triple("Shift+Tab", secondRowsMade.last(), View.FOCUS_BACKWARD))) {
+      val focusAfter = keyboardWalk(start, direction, presses)
+      val under = focusAfter.count { it in firstRowsMade }
+      assertEquals("$name leaves the focus only on the top screen (under it $under times)", 0, under)
+      assertTrue("$name reaches every row of the top screen", focusAfter.containsAll(secondRowsMade.minus(start)))
+    }
   }
 
   @Test
@@ -584,9 +586,14 @@ internal class NewScreenInitialFocusTest {
     pop(second)
     val now = focused()
     assertTrue("after the pop the focus is on the revealed screen (got ${now?.id})", now in firstRowsMade)
-    val landed = keyboardWalk(now!!, presses = 3 * firstRowsMade.size)
-    assertTrue("Tab reaches every row of the revealed screen", landed.containsAll(firstRowsMade))
-    assertTrue("nothing of the popped screen is reached", landed.none { it in secondRowsMade })
+    val presses = 3 * firstRowsMade.size
+    for ((name, start, direction) in listOf(
+        Triple("Tab", firstRowsMade.first(), View.FOCUS_FORWARD),
+        Triple("Shift+Tab", firstRowsMade.last(), View.FOCUS_BACKWARD))) {
+      val focusAfter = keyboardWalk(start, direction, presses)
+      assertTrue("$name reaches every row of the revealed screen", focusAfter.containsAll(firstRowsMade.minus(start)))
+      assertTrue("$name reaches nothing of the popped screen", focusAfter.none { it in secondRowsMade })
+    }
   }
 
   private companion object {
