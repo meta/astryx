@@ -108,6 +108,16 @@ unreachable days, take no entry error behavior.
 type EntryErrorBehavior = 'complete' | 'blur-or-enter';
 ```
 
+### Entry error mode module block
+
+The entry error behavior members compose, in the vocabulary of `architecture:component-contracts`: a field's own behavior, then the layout default, then `complete`.
+
+```astryx
+module: entry-error-mode
+doc: 'A field''s entry error behavior: its own, then the layout default, then complete.'
+ports: {}
+```
+
 ## Requirements
 
 ### Terms
