@@ -42,6 +42,7 @@ export * from './platformRoles';
 export * from './pressProps';
 export * from './rowGroup';
 export * from './rowItemFill';
+export * from './screenReaderElement';
 export * from './searchSheet';
 export * from './searchSource';
 export * from './selection';
