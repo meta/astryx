@@ -83,6 +83,31 @@ class AstryxDialogBackTest {
     assertEquals(KeyOutcome.CONSUMED, AstryxDialogBack.outcome(isBackKey = true, isUp = true, downTime = 1000, handledAt = 1040, imeShown = true, isEscape = true))
   }
 
+  // The activity's main window: an Escape no view handled is the same press as Back when something answers it, once.
+  private fun main(isUp: Boolean, pressDown: Long? = 1000, imeShown: Boolean = false, hasCallbacks: Boolean = true, handledAt: Long? = null) =
+      AstryxDialogBack.mainWindowOutcome(isUp, downTime = 1000, pressDown = pressDown, imeShown = imeShown, hasCallbacks = hasCallbacks, handledAt = handledAt)
+
+  @Test
+  fun anUnhandledEscapeInTheMainWindowIsOnePressToTheActivitysDispatcher() {
+    // The DOWN is consumed (the press is answered on the UP), and the UP of that press goes to the dispatcher.
+    assertEquals(KeyOutcome.CONSUMED, main(isUp = false, pressDown = null))
+    assertEquals(KeyOutcome.DISPATCHER, main(isUp = true))
+    // With the software keyboard up, the UP hides it and goes no further (the next Escape goes back).
+    assertEquals(KeyOutcome.CONSUMED, main(isUp = false, pressDown = null, imeShown = true, hasCallbacks = false))
+    assertEquals(KeyOutcome.HIDE_IME, main(isUp = true, imeShown = true))
+    // A press the dispatcher already answered stays consumed.
+    assertEquals(KeyOutcome.CONSUMED, main(isUp = true, handledAt = 1040))
+  }
+
+  @Test
+  fun anEscapeNothingAnswersInTheMainWindowStaysUnhandled() {
+    // At the root, with no enabled callback and no keyboard, Escape is not taken: it never leaves the app as Back does.
+    assertEquals(KeyOutcome.PASS, main(isUp = false, pressDown = null, hasCallbacks = false))
+    // An UP whose DOWN this window did not consume (a field took it, or it went to another window) is not ours.
+    assertEquals(KeyOutcome.PASS, main(isUp = true, pressDown = null))
+    assertEquals(KeyOutcome.PASS, main(isUp = true, pressDown = 900))
+  }
+
   // When React Native's own dialog callback answers (an app Modal whose stack is at its root, or a namespaced
   // runtime at its root), the press must still be marked, or the key's UP would dispatch it a second time (two
   // onRequestClose). The guard sits between React Native's callback and ours: it marks and hands the press on.

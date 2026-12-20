@@ -310,6 +310,12 @@
       "reason": "The React Native Modal dialogs (weak keys) given the back-key listener that skips a press our callbacks already took. A dialog belongs to whichever runtime rendered its Modal; the listener reads no runtime data."
     },
     {
+      "file": "android/src/main/java/org/astryx/platform/AstryxDialogBack.kt",
+      "symbol": "adoptedActivities",
+      "scope": "process",
+      "reason": "The activities (weak keys) whose main window has the unhandled Escape listener that sends the press to the activity's own dispatcher. An activity belongs to the app, not to one runtime; the listener reads no runtime data."
+    },
+    {
       "file": "android/src/main/java/org/astryx/platform/AstryxFragmentHosts.kt",
       "symbol": "hosts",
       "scope": "per-namespace",

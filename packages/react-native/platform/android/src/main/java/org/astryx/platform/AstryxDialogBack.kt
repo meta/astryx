@@ -37,13 +37,26 @@
 // as React Native reports the window (ReactContext.onExtraWindowCreate, after each dialog's show), so a Modal with no stack
 // inside it (a dialog, a sheet, a palette) answers Escape the same way.
 //
-// Main thread only. Process-wide state: `adopted`, the dialogs adopted (weak keys) — platform/scripts/host-state.json.
+// The activity's main window has no dialog key handling, so there Escape did nothing on a stack screen while Back went up
+// a level (API 36, a hardware keyboard: a catalog page in the app's main window). `adoptMainWindow(activity)`, once per
+// activity, answers an Escape no view or the activity handled (an unhandled-key listener on its decor view: a focused
+// field or a key handler that takes Escape keeps it) with the same outcome as in a dialog: the DOWN is consumed and the
+// UP goes to the activity's dispatcher once, or first hides the software keyboard. It takes the press only when
+// something answers it: the software keyboard shows, or the activity's dispatcher has an enabled callback (a stack that
+// can go back, a JavaScript back consumer such as an open menu; the root back gate keeps it off otherwise). With neither,
+// Escape stays unhandled, as before: it never leaves the app as Back at the root does. A Modal, dialog or sheet is its own
+// window and answers its Escape first, as above.
+//
+// Main thread only. Process-wide state: `adopted`, the dialogs adopted, and `adoptedActivities`, the activities whose
+// main window is adopted (weak keys) — platform/scripts/host-state.json.
 package org.astryx.platform
 
 import android.app.Dialog
+import android.util.Log
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
+import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
@@ -58,6 +71,7 @@ import java.util.WeakHashMap
 internal object AstryxDialogBack {
   private const val TAG = "AstryxDialogBack"
   private val adopted = WeakHashMap<Dialog, Boolean>()
+  private val adoptedActivities = WeakHashMap<ComponentActivity, Boolean>()
 
   /** What the key listener does with one key event (JVM-tested). */
   enum class KeyOutcome {
@@ -89,6 +103,19 @@ internal object AstryxDialogBack {
         isEscape -> if (imeShown) KeyOutcome.HIDE_IME else KeyOutcome.DISPATCHER
         imeShown || (imeHiddenAt != null && imeHiddenAt >= downTime) -> KeyOutcome.CONSUMED
         else -> KeyOutcome.DISPATCHER
+      }
+
+  /**
+   * An escape key the activity's main window left unhandled (JVM-tested). Its DOWN is consumed when something answers
+   * the press ([imeShown], or [hasCallbacks]: an enabled callback on the activity's dispatcher), else passed. Its UP is
+   * ours only for the press whose DOWN we consumed ([pressDown], that DOWN's down time), and then has the dialog's escape
+   * outcome: HIDE_IME, DISPATCHER, or CONSUMED for a press the dispatcher already answered.
+   */
+  fun mainWindowOutcome(isUp: Boolean, downTime: Long, pressDown: Long?, imeShown: Boolean, hasCallbacks: Boolean, handledAt: Long?): KeyOutcome =
+      when {
+        !isUp -> if (imeShown || hasCallbacks) KeyOutcome.CONSUMED else KeyOutcome.PASS
+        pressDown != downTime -> KeyOutcome.PASS
+        else -> outcome(isBackKey = true, isUp = true, downTime = downTime, handledAt = handledAt, imeShown = imeShown, isEscape = true)
       }
 
   /** Whether the software keyboard shows in [view]'s window (its root insets: a nested view's own may be consumed). */
@@ -161,8 +188,44 @@ internal object AstryxDialogBack {
     }
   }
 
+  /** Adopts [activity]'s main window, once per activity: an Escape left unhandled there is the same press as Back. */
+  fun adoptMainWindow(activity: ComponentActivity) {
+    if (adoptedActivities.containsKey(activity)) return
+    val decor = activity.window?.decorView ?: return
+    adoptedActivities[activity] = true
+    val held = WeakReference(activity)
+    // The down time of the escape press whose DOWN this window consumed, until its UP.
+    var pressDown: Long? = null
+    ViewCompat.addOnUnhandledKeyEventListener(decor) { _, event ->
+      val owner = held.get()
+      if (event.keyCode != KeyEvent.KEYCODE_ESCAPE || owner == null) return@addOnUnhandledKeyEventListener false
+      val isUp = event.action == KeyEvent.ACTION_UP
+      val dispatcher = owner.onBackPressedDispatcher
+      val result =
+          mainWindowOutcome(isUp, event.downTime, pressDown, imeShown(owner.window?.peekDecorView()), dispatcher.hasEnabledCallbacks(), AstryxBackOrder.handledAt())
+      if (!isUp && event.repeatCount == 0) pressDown = if (result == KeyOutcome.CONSUMED) event.downTime else null
+      if (isUp && result != KeyOutcome.PASS) pressDown = null
+      if (event.repeatCount == 0) Log.d(TAG, "main window escape ${if (isUp) "up" else "down"}: $result")
+      when (result) {
+        KeyOutcome.CONSUMED -> true
+        KeyOutcome.DISPATCHER -> {
+          // The callback can have turned off since the DOWN (its stack popped by a touch): then nothing answers.
+          if (dispatcher.hasEnabledCallbacks()) dispatcher.onBackPressed()
+          true
+        }
+        KeyOutcome.HIDE_IME -> {
+          AstryxImeBack.hideIfVisible(owner.window)
+          true
+        }
+        KeyOutcome.ACTIVITY,
+        KeyOutcome.PASS -> false
+      }
+    }
+  }
+
   /** Test seam (JVM tests only). */
   internal fun clearForTesting() {
     adopted.clear()
+    adoptedActivities.clear()
   }
 }

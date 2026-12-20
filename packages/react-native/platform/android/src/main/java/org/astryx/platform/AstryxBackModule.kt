@@ -16,10 +16,12 @@
 // It also adopts every React Native Modal dialog of its runtime (AstryxDialogBack) as React Native reports the window
 // (ReactContext.onExtraWindowCreate, after each dialog's show), so with or without a stack inside it Escape is the same
 // press as Back there (one press to the dialog's dispatcher, or first the software keyboard hidden) and never cancels the
-// dialog natively.
+// dialog natively; and, when the host resumes, the current activity's main window (AstryxDialogBack.adoptMainWindow), so
+// an Escape nothing there handles is the same press as Back on a stack screen too.
 package org.astryx.platform
 
 import android.view.Window
+import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReactApplicationContext
@@ -63,7 +65,11 @@ public class AstryxBackModule(reactContext: ReactApplicationContext) : NativeAst
   override fun setRootBackEnabled(request: ReadableMap): Unit =
       seam.setRootBackEnabled(AstryxBackSeamRootBackRequest(enabled = request.hasKey("enabled") && !request.isNull("enabled") && request.getBoolean("enabled")))
 
-  override fun onHostResume(): Unit = work.onHostResume()
+  override fun onHostResume() {
+    work.onHostResume()
+    // On the main thread (React Native's lifecycle events): an activity re-created after a configuration change is new.
+    (reactApplicationContext.currentActivity as? ComponentActivity)?.let { AstryxDialogBack.adoptMainWindow(it) }
+  }
 
   override fun onHostPause(): Unit = Unit
 

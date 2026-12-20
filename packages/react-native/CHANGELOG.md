@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Android: a hardware keyboard's Escape on a stack screen in the activity's main window is the same press as
+  Back.** Escape already went back one level inside a Modal's window, but on a stack screen in the app's main window it
+  did nothing while Back went up a level. Now an Escape that no view handles there goes to the activity's back
+  dispatcher once, on the key's release: an open menu or other back consumer closes first, a stack that can go back pops
+  one screen, and the software keyboard, when it shows, hides first. A Modal, dialog or sheet still answers its own
+  Escape, a focused view that handles Escape keeps it, and at the root, where Back would leave the app, Escape does
+  nothing. No app change is needed.
+
 - **Android: a tab bar hidden by scroll is no keyboard stop.** With `minimize="onScrollDown"` (drawn tabs) or
   `tabBarMinimizeBehavior: 'onScrollDown'` (the system tabs host), the bar slides below the screen as the content
   scrolls down, and Android's focus search ignores the slide, so Tab and the arrow keys stopped on tab items nobody could
