@@ -27,6 +27,22 @@
   `screenReaderFocusable` and `collapsable: false` instead of `accessible`, as a plain Avatar or Badge does: they are
   not keyboard-focusable. Android 8.1 and older keep `accessible`, so there they stay keyboard stops. iOS is unchanged.
   Undrawn close buttons (Popover, BottomSheet) are unchanged.
+
+- **Android: a tab navigator's bar hides while an on-screen keyboard is docked.** Under edge-to-edge (enforced from
+  Android 15; React Native 0.88 turns it on by default), `adjustResize` no longer shrinks the window for the keyboard,
+  so the tab bar stayed at the window's bottom under the keyboard, which drew over it and took the taps meant for it.
+  While a docked on-screen keyboard is up, the bar and a docked bottom accessory now hide (drawn tabs and the system
+  tabs host's bar alike; they are GONE / `display: 'none'`, so they leave touch, the accessibility tree and keyboard
+  focus), and the tab screens' bottom inset drops them, as on iOS, where the keyboard covers the bar. On Android 11
+  and later, with the platform's keyboard dock (the system tabs host always), the bar goes when the keyboard's show
+  animation ends and comes back when its hide starts, so the keyboard covers it through both; on older versions the
+  system tabs host changes it when the keyboard's insets change; drawn tabs in a binary without the dock follow React
+  Native's keyboard events instead (the bar goes as the show starts and comes back after the keyboard has gone). A
+  hardware keyboard with no on-screen keyboard, or a floating keyboard, keeps the bar. Surfaces that already ride the
+  keyboard (KeyboardAccessoryView, a drawn sheet's lift) keep their place above it. While drawn tabs are mounted, the
+  shared keyboard frame hears the keyboard's hide as its animation starts (it did so already whenever a
+  KeyboardAccessoryView was mounted). The rail on wide windows stays. No app change is needed.
+
 - **Android 9 and later: a plain Avatar or a Badge that is not a press target is no keyboard focus stop.** React
   Native makes an `accessible` view keyboard-focusable on Android, so a named Avatar without `onClick`, `href` or a
   tooltip, a label Badge and an anchored Badge that is not a button each took a Tab, arrow key and D-pad stop of its

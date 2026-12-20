@@ -450,11 +450,8 @@ Every record is either:
   cited claim, such as `AST-108 FR4`. A claim-scoped reference in the file's
   own component, module, or theme record keeps it, in the reference field for
   the cited record's kind, such as `system_specs: [spec:AST-108/FR4]` in the
-  `Spinner` record for `Spinner.tsx`. `pnpm check:knowledge` resolves only a
-  `/DEC-N` claim in a theme or module record's `references`, so a claim
-  citation in a theme or module file, such as `AST-079 FR2` in
-  `butterTheme.ts`, stays until that check resolves any claim suffix. Until a
-  record holds one of these links, the citation stays. Comments follow the
+  `Spinner` record for `Spinner.tsx`. Until a record holds one of these
+  links, the citation stays. Comments follow the
   ASD-STE100 Simplified Technical English style: at most 20 words in an
   instruction and 25 in a description,
   one topic per sentence, active voice, present tense, simple words with one
