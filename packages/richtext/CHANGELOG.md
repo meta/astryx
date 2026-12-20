@@ -1,5 +1,19 @@
 # @astryxdesign/richtext
 
+# 0.7.31
+
+#### Other Changes
+
+- Source comments in @astryxdesign/richtext move header claim citations beside the code they govern, and drop the citations a record now links and one pull request reference. Published source and declarations change only in comment text; no behavior change.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
 # 0.7.30
 
 ---
