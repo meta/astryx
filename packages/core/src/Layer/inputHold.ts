@@ -1956,8 +1956,8 @@ export type TouchOutsideHold = (
  * tap. A pan still scrolls the page. A native control that acts on the touch
  * itself, such as a range input, still can. A press inside a closed shadow
  * root that holds the menu counts as inside. An anchored menu passes it to
- * usePopoverInternal's `touchOutsideHold`, so usePopover itself, and every
- * popover that is not a menu, does not import the input hold.
+ * usePopoverInternal's `touchOutsideHold`, so usePopover itself does not
+ * import the input hold.
  */
 export const holdMenuTouchOutside: TouchOutsideHold = (
   layer,
