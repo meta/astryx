@@ -60,7 +60,7 @@ class AstryxDialogBackTest {
     assertEquals(KeyOutcome.PASS, AstryxDialogBack.outcome(isBackKey = false, isUp = false, downTime = 1000, handledAt = null))
   }
 
-  // Measured (API 36, the Showcase's full-screen app window, a menu open in it): a hardware keyboard's Escape went down
+  // Measured (API 36, an app presented as a full-screen route, a menu open in it): a hardware keyboard's Escape went down
   // through the listener to Dialog.onKeyDown, which cancels a cancelable dialog on the escape key's DOWN (API 28 and
   // later). The whole window went away with no onRequestClose and its UP never reached the listener. The back and escape
   // keys' DOWN is consumed, so the press is answered on its UP alone, as Back's is.

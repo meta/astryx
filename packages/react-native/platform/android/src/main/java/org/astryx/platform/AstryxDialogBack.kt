@@ -21,7 +21,7 @@
 //   see it. From API 28 Dialog.onKeyDown cancels a cancelable dialog on the escape key's DOWN (React Native's Modal dialog
 //   is one), and React Native's listener lets that DOWN through: a hardware keyboard's Escape removed the whole Modal
 //   window with no onRequestClose, so a menu open in a full-screen route closed with the route's window around it
-//   (the API 36 emulator runs: the Showcase's app window gone, its route still presented in JavaScript), where Back
+//   (the API 36 emulator runs: an app presented as a full-screen route was gone with its menu), where Back
 //   closes only the menu. With the DOWN consumed, Escape is the same press as Back: the UP goes to the dispatcher once,
 //   whose newest callback answers it (a stack inside that can go back pops; otherwise React Native's callback sends
 //   onRequestClose, and JavaScript closes the topmost layer). The IME never takes Escape, so while the software keyboard
