@@ -433,9 +433,16 @@ export function useChatStreamScroll({
       el.addEventListener('scrollend', onScrollEnd);
     }
 
-    // Initial scroll to bottom — content already present at mount.
+    // Initial scroll to bottom — content already present at mount. It moves
+    // only a first fill that is not positioned yet, and only while the hook
+    // follows: the layout's resize callback can position the fill first, and
+    // the reader can scroll away before this frame runs.
     requestAnimationFrame(() => {
-      if (el.scrollHeight > el.clientHeight) {
+      if (
+        initialFillPendingRef.current &&
+        lockedRef.current &&
+        el.scrollHeight > el.clientHeight
+      ) {
         el.scrollTop = el.scrollHeight - el.clientHeight;
         lastScrollTopRef.current = el.scrollTop;
         initialFillPendingRef.current = false;

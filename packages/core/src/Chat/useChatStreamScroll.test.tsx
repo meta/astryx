@@ -164,6 +164,26 @@ describe('useChatStreamScroll — initial positioning', () => {
     expect(el.scrollTop).toBe(600);
   });
 
+  it('leaves a reader who scrolled away from the positioned first fill where they are when the mount frame runs', () => {
+    const {api, el} = renderHook();
+    // The layout's ResizeObserver positions the first fill before the
+    // mount's animation frame runs.
+    setGeometry(el, {scrollHeight: 1000, clientHeight: 400});
+    act(() => api.current!.scrollIfLocked());
+    expect(el.scrollTop).toBe(600);
+
+    // The reader scrolls to the top before that frame.
+    el.scrollTop = 0;
+    act(() => {
+      el.dispatchEvent(new Event('scroll'));
+    });
+    expect(api.current!.isLocked).toBe(false);
+
+    flushRaf();
+    expect(el.scrollTop).toBe(0);
+    expect(api.current!.isScrolledUp).toBe(true);
+  });
+
   it('default: starts locked', () => {
     const {api} = renderHook();
     expect(api.current!.isLocked).toBe(true);
