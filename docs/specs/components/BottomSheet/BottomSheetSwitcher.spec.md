@@ -141,6 +141,47 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Dismissal request   | `onActiveSheetChange(null)`                          | Reports an allowed implicit close without taking control from the caller                                                                                                                                     | Escape/platform close, scrim click, or swipe according to active child purpose | none                                   | `component:BottomSheetSwitcher`; `family:overlay-dismissal` owns ordering | deprecated (DEP-0015) | The caller may retain its controlled value                                                 |
 | Dialog surface      | inherited dialog props plus `ref` and `onCancel`     | Dialog props and handlers, `onCancel` included, reach every sheet dialog; `ref`, `id`, and `data-testid` resolve to the host dialog, which is never null for an object ref while a sheet is mounted (DEC-2). | Entire flow                                                                    | none                                   | `component:BottomSheetSwitcher`                                           | deprecated (DEP-0015) | Component-owned semantics and handlers retain precedence                                   |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: BottomSheetSwitcher
+cites: [FR1, FR9, PR2, AR1]
+outcome:
+  role: dialog
+  name: visible-label
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  sheet dialogs: {}
+  sheet panels: {}
+  scrim: {}
+props:
+  onCancel:
+    type: callback( preventable)
+    doc: Called before the switcher handles a native cancel request (Escape or the platform close).
+  activeSheet:
+    type: string
+    required: true
+    doc: ID of the interactive BottomSheet, or null when the flow should close.
+  onActiveSheetChange:
+    type: callback(string)
+    required: true
+    doc: Called with null when the active sheet dismisses according to its purpose.
+  hasScrim:
+    type: boolean
+    default: true
+    doc: Whether the sheet dialogs are modal.
+  children:
+    type: content
+    required: true
+    doc: BottomSheets identified by unique sheetId values.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Basis                                                            |

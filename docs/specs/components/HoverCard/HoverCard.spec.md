@@ -130,6 +130,71 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Touch trigger  | `auto`, `tap`, `none`       | Whether it is safe to consume a tap to show the card (DEC-1): `auto` shows it on a tap unless the trigger itself performs an action, a disabled control excepted (FR5); `tap` shows it on every tap; `none` on no tap.                            | Touch and pen without hover.              | `auto`     | `component:HoverCard` | Stable    | TypeScript rejects other values.                                                                                                                                                                                                                                                                                                   |
 | Trigger source | `children`; `renderTrigger` | `children` are wrapped and wired as the trigger (FR2); `renderTrigger` is a function that renders the trigger itself from `HoverCardRenderTriggerProps`, with no wrapper; the card is then a named `dialog`, and the type requires `label` (FR3). | Every card.                               | `children` | `component:HoverCard` | Stable    | Given both, the caller's control is the only trigger, `children` are not rendered, and a development warning fires (`spec:AST-055` FR7). TypeScript requires `label` with `renderTrigger`; an untyped call without it hands only `ref`, renders the caller's control with no card, and warns in development (`spec:AST-002` FR15). |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: HoverCard
+cites: [FR1, AV1, FR2, FR7, FR8, PR1, FR3, FR12]
+outcome:
+  role: dialog
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  trigger: {}
+  card: {}
+  body: {}
+  actions: {}
+props:
+  children: {type: content, doc: The trigger.}
+  content: {type: content, required: true, doc: Hover card content.}
+  placement:
+    type: named(LayerPlacement:enum[above,below,start,end])
+    default: above
+    doc: Position relative to the anchor element.
+  alignment:
+    type: named(LayerAlignment:enum[start,center,end])
+    default: center
+    doc: Alignment along the placement axis.
+  delay: {type: number, default: 300, doc: Show delay in milliseconds.}
+  hideDelay: {type: number, default: 200, doc: Hide delay in milliseconds.}
+  focusTrigger:
+    type: named(HoverCardFocusTrigger:enum[auto,always,never])
+    default: auto
+    doc: When focus should open the hover card.
+  touchTrigger:
+    type: named(HoverCardTouchTrigger:named(LayerTouchTrigger:enum[auto,tap,none]))
+    default: auto
+    doc: What a tap does where there is no hover.
+  isEnabled:
+    type: boolean
+    default: true
+    doc: Enables or disables the hover and focus triggers.
+  label: {type: string, doc: Accessible name for the hover card popup.}
+  onOpenChange:
+    type: callback(boolean)
+    doc: Callback fired when hover card visibility changes.
+  hasHoverIndication:
+    type: runtime('auto' | boolean)
+    class: web
+    default: auto
+    doc: Shows a dashed underline on a text trigger.
+  isDefaultOpen: {type: boolean, doc: Whether the hover card should be shown on mount.}
+  isOpen: {type: boolean, doc: Controlled open state.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  layer:
+    part: card
+    bind: {}
+  input-modality:
+    part: trigger
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Basis                                                        |

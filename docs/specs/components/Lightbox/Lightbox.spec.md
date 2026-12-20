@@ -135,6 +135,76 @@ No new stable public concept is introduced. `experimental.sourceFor` is an
 experimental option inside the `experimental` prop object (`spec:AST-017`
 FR21). Consumer props and usage remain documented in `Lightbox.doc.mjs`.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Lightbox
+cites: [ORD1, FR7, FR14, FR10, ORD3]
+outcome:
+  role: dialog
+  name: own
+  reachable: never
+  sequential: read-then-actions
+parts:
+  lightbox: {}
+  media: {}
+  caption: {}
+  counter: {}
+props:
+  isOpen: {type: boolean, doc: Controlled open state.}
+  onOpenChange:
+    type: callback(boolean)
+    doc: The layer asks to open or close; the owner decides (overlay-dismissal FR7).
+  media:
+    type: list[named(LightboxMedia:record{src:string,alt:text,caption?:text,type?:enum[image,video]})]
+    required: true
+    doc: 'The items: source, alternative text, caption, image or video.'
+  index:
+    type: integer
+    doc: The shown item (controlled); opens on the nearest valid item (FR17).
+  defaultIndex:
+    type: integer
+    default: 0
+    doc: Initial image index in gallery mode for uncontrolled usage.
+  onIndexChange: {type: callback(number), doc: The person paged to another item.}
+  hasZoom: {type: boolean, default: true, doc: false turns off zoom (FR13).}
+  hasAutoPlay:
+    type: boolean
+    doc: Automatically start video playback when a video media item is shown.
+offers:
+  presentation: [full-screen-focus, spoken]
+  dismissal: [back-input, drag-to-dismiss, outside-press, close-control]
+  focus-scope: [focus-region, conversation-turn]
+  zoom:
+    - assistive-zoom
+    - pinch
+    - rotary-zoom
+    - zoom-steps
+    - zoom-controls
+    - spoken-zoom
+  pan: [drag-pan, scroll-pan, engaged-directions]
+availability:
+  needs:
+    - {atom: Display}
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  lightbox-chrome:
+    part: media
+    bind: {}
+```
+
+### Lightbox chrome module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: lightbox-chrome
+doc: A photo tap hides the controls; while hidden, a tap beside the photo restores them instead of closing.
+ports: {}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Basis                                        | Draft review state          |

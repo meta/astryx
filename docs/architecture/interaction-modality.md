@@ -135,6 +135,16 @@ change the current outcome's content, selection, status or announcement, visibil
 focus, or activation. This rule does not cancel or reassign unrelated background
 work.
 
+### Input modality module block
+
+The text-entry record above, as the module the touch triggers compose, in the vocabulary of `architecture:component-contracts`.
+
+```astryx
+module: input-modality
+doc: Text typed after a tap is not keyboard input; named keys are.
+ports: {}
+```
+
 ## Boundaries and invariants
 
 - **INV1 — Last input owns programmatic focus visibility.** Programmatic focus

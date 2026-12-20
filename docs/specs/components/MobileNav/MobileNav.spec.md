@@ -138,6 +138,70 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ------- | ----------------------- | -------------------------------------------------------------------------------- | ----------------------------------------- | ------- | --------------------- | --------- | -------------------------------- |
 | Side    | `start`, `end`, `auto`  | The inline edge the drawer enters from; `auto` picks from the opener's position. | Every open.                               | `auto`  | `component:MobileNav` | Stable    | TypeScript rejects other values. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: MobileNav
+cites:
+  - FR1
+  - FR2
+  - FR10
+  - ORD1
+  - ORD2
+  - AR1
+  - FR5
+  - FR9
+  - FR12
+  - AV2
+  - AV3
+  - ORD3
+  - PR1
+  - AR4
+outcome:
+  role: dialog
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  navigation overlay: {}
+  drawer: {}
+  header: {}
+  content: {}
+  close button: {}
+  toggle button: {}
+props:
+  isOpen: {type: boolean, doc: Whether the drawer is open.}
+  onOpenChange:
+    type: callback(boolean)
+    doc: Called when the drawer visibility changes (backdrop click, Escape key, or close button).
+  children:
+    type: content
+    required: true
+    doc: 'Drawer content: typically SideNavSection/SideNavItem, or any ReactNode.'
+  header: {type: content, doc: Header content for the drawer.}
+  width: {type: number, default: 320, doc: Drawer width in pixels.}
+  side:
+    type: enum[start,end,auto]
+    default: auto
+    doc: Which side the drawer slides from.
+  label:
+    type: string
+    doc: Accessible name for the drawer's dialog and its navigation landmark.
+offers:
+  presentation: [edge-panel, lens-card, full-screen-focus, spoken]
+  dismissal: [back-input, outside-press, close-control]
+  focus-scope: [focus-region, conversation-turn]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  layer:
+    part: drawer
+    bind: {open: prop.isOpen, onOpenChange: prop.onOpenChange}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Basis                                                                                                                                                                                                                      |

@@ -172,6 +172,80 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Touch trigger | `auto`, `tap`, `none`                                                                                          | Whether it is safe to consume a tap to show the tooltip (DEC-1): `auto` shows it on a tap unless the trigger itself performs an action, a disabled control excepted (FR5); `tap` shows it on every tap; `none` on no tap. | Touch and pen without hover; on a button that pins through `show()`, its click decides taps (FR9). | `auto`  | `component:Tooltip` | Stable    | TypeScript rejects other values.                                                                                                                                                                                                |
 | Maximum width | A positive number of pixels, or a plain positive CSS length (an unsigned number with no exponent, then a unit) | The widest the surface grows before its content wraps (FR1).                                                                                                                                                              | Every trigger mode.                                                                                | 300 px  | `component:Tooltip` | Stable    | Any other value keeps the 300 px default: a number that is not positive and finite, or a string such as a percentage, a keyword, a function, a zero or negative length, a number without a unit, or a unit the browser rejects. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Tooltip
+cites: [FR6, FR7, FR9, FR10, FR12, ORD1, AR6, PR1, AR4, FR13]
+outcome:
+  role: tooltip
+  name: visible-label
+  reachable: never
+  sequential: read-then-actions
+parts:
+  trigger: {}
+  surface: {}
+  text: {}
+props:
+  children: {type: content, doc: Trigger element(s) that activate the tooltip.}
+  anchorRef:
+    type: runtime(RefObject<HTMLElement | null>)
+    doc: External anchor ref for sibling mode.
+  content:
+    type: content
+    required: true
+    doc: Tooltip content, typically short text.
+  placement:
+    type: enum[above,below,start,end]
+    default: above
+    doc: Position relative to the anchor; logical.
+  alignment:
+    type: enum[start,center,end]
+    default: center
+    doc: Alignment along the placement axis; logical.
+  delay:
+    type: number
+    default: 200
+    doc: Show delay in milliseconds (a default; the person's timing may lengthen it).
+  hideDelay: {type: number, default: 0, doc: Hide delay in milliseconds.}
+  focusTrigger:
+    type: enum[auto,always,never]
+    default: auto
+    doc: When focus opens the tooltip.
+  touchTrigger:
+    type: enum[auto,tap,none]
+    default: auto
+    doc: What a tap does where there is no hover.
+  isEnabled: {type: boolean, default: true, doc: Enables or disables the triggers.}
+  hasHoverIndication:
+    type: enum[auto,true,false]
+    default: auto
+    doc: A hover cue on an inline trigger.
+  isDefaultOpen: {type: boolean, doc: 'Open on mount, still dismissible.'}
+  isOpen: {type: boolean, doc: Controlled open state.}
+  onOpenChange:
+    type: callback(boolean)
+    doc: The layer asks to open or close; the owner decides (overlay-dismissal FR7).
+offers:
+  tip-trigger:
+    - tip-hover-focus
+    - tip-hover
+    - tip-focus
+    - tip-tap
+    - tip-long-press
+    - tip-always
+    - tip-described-only
+  tip-presentation: [tip-overlay, tip-inline, tip-announced]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  input-modality:
+    part: trigger
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Basis                                                                                                                                                 |
