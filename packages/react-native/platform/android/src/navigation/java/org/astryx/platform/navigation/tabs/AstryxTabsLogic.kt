@@ -251,6 +251,22 @@ internal object AstryxTabsLogic {
   fun stackSettleShowsBar(isSelected: Boolean): Boolean = isSelected
 
   /**
+   * Whether a docked on-screen IME covers the bar after an IME change, from [current]: [imeBottomPx] is the IME's bottom
+   * inset in the change's end state (0 when it is not visible: hidden, a hardware keyboard with no on-screen IME, a
+   * floating IME), [settled] false at an IME animation's start and true at its end or for a change with no animation.
+   * The bar goes once a show has settled (the IME has risen over it) and comes back at a hide's start (before the IME
+   * uncovers it), so the IME covers the bar's own change both ways.
+   */
+  fun imeCoversBarAfter(current: Boolean, imeBottomPx: Int, settled: Boolean): Boolean =
+      if (imeBottomPx <= 0) false else if (settled) true else current
+
+  /** Whether a docked IME takes the bar away: the bar kind only; the rail keeps its place at the start edge. */
+  fun imeRemovesBar(kind: TabBarKind, imeCoversBar: Boolean): Boolean = imeCoversBar && kind == TabBarKind.BAR
+
+  /** Whether a docked IME takes the docked bottom accessory away: with the bar and with the rail (it docks at the bottom). */
+  fun imeRemovesAccessory(imeCoversBar: Boolean): Boolean = imeCoversBar
+
+  /**
    * The insets a tab's content gets (dp): the system bars and cut-out within the host ([system]), with the host's own
    * chrome folded in — on the bottom bar, the bar (its measured height already includes the navigation-bar inset it
    * pads itself by) plus the docked accessory; on the rail, the content starts after the rail (no start inset for it)

@@ -236,6 +236,25 @@ const styles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
   },
+  // The shared disabled style drops the field's focus ring, but a disabled
+  // editor stays a tab stop. Restore the ring while its editing surface,
+  // nested below the toolbar and body, has keyboard focus. A focused toolbar
+  // button keeps only its own outline.
+  disabledFocusRing: {
+    borderColor: {
+      default: colorVars['--color-border-control'],
+      ':has([contenteditable][aria-disabled="true"]:focus-visible)': {
+        default: colorVars['--color-accent'],
+        // Forced colors repaint author borders in one system color and drop
+        // the inset shadow. Highlight keeps the focused editor visible.
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+    boxShadow: {
+      default: 'none',
+      ':has([contenteditable][aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+    },
+  },
   counter: {
     display: 'flex',
     justifyContent: 'flex-end',
@@ -368,9 +387,10 @@ export interface RichTextEditorProps extends Omit<
    */
   isReadOnly?: boolean;
   /**
-   * Whether the editor is disabled: non-editable, dimmed, out of the tab
-   * order, and announced as disabled. Its links do not navigate and are not
-   * tab stops. Wins when `isReadOnly` is also set.
+   * Whether the editor is disabled: non-editable, dimmed, and announced as
+   * disabled. It stays in the tab order, so people can find it and hear why
+   * it takes no input. Its links do not navigate and are not tab stops.
+   * Wins when `isReadOnly` is also set.
    * Takes effect when changed after mount.
    * @default false
    */
@@ -677,6 +697,7 @@ export const RichTextEditor = function RichTextEditor({
             // keeps full-opacity text and stays keyboard-reachable.
             isDisabled && inputWrapperStyles.disabled,
             isDisabled && styles.disabled,
+            isDisabled && styles.disabledFocusRing,
             status && inputStatusBorderStyles[status.type],
             status &&
               !isDisabled &&
@@ -1072,14 +1093,19 @@ function EditorContentEditable({
     'aria-required': ariaRequired ? ('true' as const) : undefined,
     'aria-invalid': ariaInvalid ? ('true' as const) : undefined,
     // Lexical announces every non-editable surface as aria-readonly and
-    // leaves it out of the tab order. Split the two states: read-only stays
-    // reachable and is announced read-only; disabled is announced disabled
-    // instead. These keys land after Lexical's computed attributes, so the
-    // disabled branch's explicit `undefined` removes the wrong read-only
-    // announcement. With neither prop set no keys are passed, so a plugin
-    // that drives editor.setEditable keeps Lexical's own aria-readonly.
+    // leaves it out of the tab order. Both states stay tab stops here. A
+    // read-only editor is announced read-only. A disabled editor is announced
+    // disabled, so a person can find it and hear why it takes no input. These
+    // keys land after Lexical's computed attributes, so the disabled branch's
+    // explicit `undefined` removes the wrong read-only announcement. With
+    // neither prop set, no keys are passed, so a plugin that drives
+    // editor.setEditable keeps Lexical's own aria-readonly.
     ...(isDisabled
-      ? {'aria-disabled': 'true' as const, 'aria-readonly': undefined}
+      ? {
+          tabIndex: 0,
+          'aria-disabled': 'true' as const,
+          'aria-readonly': undefined,
+        }
       : isReadOnly
         ? {tabIndex: 0, 'aria-readonly': 'true' as const}
         : null),

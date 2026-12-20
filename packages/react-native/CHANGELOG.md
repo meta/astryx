@@ -13,6 +13,53 @@
   list takes its first view in reading order. An app's own order (`nextFocusForward`) is kept. Scroll views outside a
   stack screen (a tab without a stack, a dialog or other modal window), other keys, touch and screen readers are
   unchanged. No app change is needed.
+
+- **Android: Chat's scroll-to-latest button is no keyboard stop while it is faded out.** At the end of a transcript the
+  button stays mounted for its fade, hidden from touch and screen readers, but Tab, a D-pad or switch access could still
+  land on it. It now sits in the platform's inert view while hidden, as an unselected drawn tab does, and comes back
+  when shown. iOS is unchanged (the hidden button already takes no keyboard focus there). No app change is needed.
+
+- **Android, in activity and navigator windows: Tab no longer stops under the system bars or a bar drawn over a library
+  scroll view, or off screen in a snapping carousel.** In an activity's window or a window with an Astryx stack or tabs
+  host, a focus change out of touch mode (Tab, the arrow keys, a D-pad, switch access) now scrolls every scroll view
+  around the focused view, innermost first, until the view is clear of the system bars, the soft keyboard and a bar
+  drawn over the scroll view. Surfaces in their own modal window (Dialog, AlertDialog, BottomSheet, Lightbox, a modal
+  Drawer and other React Native Modals without a stack or tabs host), rows under a sticky header and a tab bar that
+  hides while its screen scrolls are unchanged.
+  - A carousel that snaps (`hasSnap` and other `snapToInterval`/`snapToOffsets` rows, which React Native's ScrollView
+    turns into paging on Android) never scrolled for focus, so Tab walked onto cards off screen. It now scrolls the
+    card into view; its offset is then where the card shows, not a snap point, until the next drag.
+  - A screen's scroll view lies under the system bars in an edge-to-edge window and under a header, tab bar or docked
+    bar drawn over it, and React Native scrolls a focused row only into the scroll view's frame, so Tab could stop on a
+    row under the navigation bar or the tab bar. What covers the scroll view now counts: the window's system bar,
+    display cutout and soft keyboard insets, and a view drawn over it (by drawing order or a higher elevation) that
+    draws something, spans at least half its width and less than half its height, and lies across the focused view's
+    columns (a small floating button does not count).
+  - React Native's `scrollsChildToFocus={false}` still turns it off for a scroll view, and a scroll stops at the
+    content's end. Touch focus (a tapped text field) is unchanged. No app change is needed.
+- **Android 9 and later: hidden words are no longer invisible keyboard stops.** `VisuallyHidden` (a Carousel's region
+  name, a group's name) and a Popover's or HoverCard's hidden name were `accessible`, and React Native makes an
+  `accessible` view keyboard-focusable on Android, so Tab and the arrow keys stopped on them with nothing to see (a
+  2 × 2 "Carousel" stop between a carousel's cards). On Android 9 (API 28) and later these views now set
+  `screenReaderFocusable` and `collapsable: false` instead of `accessible`, as a plain Avatar or Badge does: they are
+  not keyboard-focusable. Android 8.1 and older keep `accessible`, so there they stay keyboard stops. iOS is unchanged.
+  Undrawn close buttons (Popover, BottomSheet) are unchanged.
+
+- **Android: a tab navigator's bar hides while an on-screen keyboard is docked.** Under edge-to-edge (enforced from
+  Android 15; React Native 0.88 turns it on by default), `adjustResize` no longer shrinks the window for the keyboard,
+  so the tab bar stayed at the window's bottom under the keyboard, which drew over it and took the taps meant for it.
+  While a docked on-screen keyboard is up, the bar and a docked bottom accessory now hide (drawn tabs and the system
+  tabs host's bar alike; they are GONE / `display: 'none'`, so they leave touch, the accessibility tree and keyboard
+  focus), and the tab screens' bottom inset drops them, as on iOS, where the keyboard covers the bar. On Android 11
+  and later, with the platform's keyboard dock (the system tabs host always), the bar goes when the keyboard's show
+  animation ends and comes back when its hide starts, so the keyboard covers it through both; on older versions the
+  system tabs host changes it when the keyboard's insets change; drawn tabs in a binary without the dock follow React
+  Native's keyboard events instead (the bar goes as the show starts and comes back after the keyboard has gone). A
+  hardware keyboard with no on-screen keyboard, or a floating keyboard, keeps the bar. Surfaces that already ride the
+  keyboard (KeyboardAccessoryView, a drawn sheet's lift) keep their place above it. While drawn tabs are mounted, the
+  shared keyboard frame hears the keyboard's hide as its animation starts (it did so already whenever a
+  KeyboardAccessoryView was mounted). The rail on wide windows stays. No app change is needed.
+
 - **Android 9 and later: a plain Avatar or a Badge that is not a press target is no keyboard focus stop.** React
   Native makes an `accessible` view keyboard-focusable on Android, so a named Avatar without `onClick`, `href` or a
   tooltip, a label Badge and an anchored Badge that is not a button each took a Tab, arrow key and D-pad stop of its

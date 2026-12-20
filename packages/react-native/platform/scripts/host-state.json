@@ -268,6 +268,12 @@
       "reason": "The app's activities as they are created and resumed (Application.registerActivityLifecycleCallbacks): the window stack both hosts live in. No runtime data."
     },
     {
+      "file": "android/src/main/java/org/astryx/platform/focus/AstryxFocusReveal.kt",
+      "symbol": "installed",
+      "scope": "process",
+      "reason": "The window roots whose focus changes it follows (weakly held), so a window gets its one listener once. The listener reads only the views of the window the focus moved in. No runtime data."
+    },
+    {
       "file": "android/src/main/java/org/astryx/platform/AstryxBackOrder.kt",
       "symbol": "inner",
       "scope": "process",
