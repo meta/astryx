@@ -184,8 +184,8 @@ static AstryxTabsHostSeamColorScheme AstryxTabsHostSeamScheme(AstryxTabsHostColo
                withSurfaceTelemetry:(const SurfaceTelemetry &)surfaceTelemetry
 {
   [_surface endContentChanges];
-  // A reused scroll view whose drawn offset never reached Fabric (AstryxScrollOffsetSync.h).
-  AstryxReportStaleInsertedScrollOffsets(transaction, self);
+  // A scroll view whose drawn offset Fabric does not hold (AstryxScrollOffsetSync.h).
+  AstryxReportStaleMountedScrollOffsets(transaction, self);
 }
 
 #pragma mark Lifecycle

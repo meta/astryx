@@ -79,9 +79,9 @@
         "custom-mobile-nav"
       ],
       "gaps": [
-        "mobileNav's configuration object (hasToggle, isOpen/onOpenChange, content, breakpoint, defaultIsMobile) is not offered: the contract keeps its content form, so false disables the drawer and a node replaces it.",
+        "mobileNav's configuration object is the component's own type (the portable contract keeps the content form): isOpen/onOpenChange and content work; hasToggle, breakpoint and defaultIsMobile are accepted and have no effect.",
         "The mobile breakpoint is a fixed 768 dp: core resolves md through the Theme’s widthBreakpoints, which the React Native tokens do not carry.",
-        "Below the breakpoint the generated drawer opens only through AppShellContext, which MobileNavToggle reads (the default example puts one in its top nav).",
+        "Below the breakpoint the generated drawer opens through AppShellContext, which MobileNavToggle reads (the default example puts one in its top nav), or through mobileNav’s isOpen.",
         "No skip link and no banner/navigation/main landmarks: React Native has no landmark roles; screen-reader users move by headings and elements.",
         "height='auto' keeps the banner and top nav sticky together and lets the side nav scroll with the page (core keeps each nav sticky on its own)."
       ],
@@ -2423,7 +2423,7 @@
         "empty-panel"
       ],
       "gaps": [
-        "children is plain content: core’s render function (value, onChange, close, state) returns web UI, so the content reads value/onChange/close through useComplexSelectorContext() (exported from the ComplexSelector folder).",
+        "children is plain content: core’s render function (value, onChange, close, state) returns web UI, and the package exports no hook that passes value, onChange and close to the content.",
         "value is a string: core’s generic Value has no portable form.",
         "changeAction is web-only (it returns a promise), so there is no optimistic value or pending state.",
         "renderTrigger and handleRef are web-only: the trigger is always the selector’s own field control, opened by a tap or a screen reader’s activation.",
@@ -2703,7 +2703,7 @@
         "narrow"
       ],
       "gaps": [
-        "The default draws the Astryx field and calendar (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`). The OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks; it comes from the native platform (the controls capability: iOS UIDatePicker’s compact pill, Android’s Material date picker), and without it (Jest, the web, an app without the native code) `native` and `adaptive-native` open the Astryx bottom-sheet calendar, the popover on a fine pointer.",
+        "The default draws the Astryx field and calendar (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`). The OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks; it comes from the native controls, which every app links with the platform (iOS UIDatePicker’s compact pill, Android’s Material date picker), and without the native platform (Jest, the web, an app without the native code) `native` and `adaptive-native` open the Astryx bottom-sheet calendar, the popover on a fine pointer.",
         "iOS native: the system pill shows the system’s date style, not `format`; an empty field shows a pill drawn like it that opens the full picker in the native sheet (UIDatePicker cannot be empty); `pickerStyle` (a library prop) picks compact, inline or wheels. Android native: Material 3 colours, not the Astryx accent.",
         "`calendar` (core main) decides the presentation only: a non-Gregorian calendar never uses the native picker, but the Astryx calendar still draws Gregorian months. Inside an InputGroup the field is always the Astryx field.",
         "dateConstraints and changeAction are web-only (a predicate and a promise-returning action are not portable callbacks); format keeps its named values (the formatter function arm is not offered).",
@@ -3172,7 +3172,7 @@
         "bottom-sheet-many-open"
       ],
       "gaps": [
-        "renderTrigger is web-only (a render function returning web UI): the trigger is always the built-in button; MoreMenu is the icon-only form.",
+        "renderTrigger returns React Native content and receives the trigger props to spread onto the control: onClick, aria-haspopup and aria-expanded (as on the web), plus isDisabled. Without it the trigger is the built-in button; MoreMenu is the icon-only form.",
         "menuWidth is web-only (a number or CSS-length union): the anchored menu is at least as wide as its trigger and grows with its rows up to the safe area.",
         "Press-drag-release is not built in the drawn menu: a tap opens it and a second tap picks a row (core also lets a held finger or mouse drag into the menu and act on release; the iOS system menu does this itself).",
         "iOS system menu (an app that provides SystemMenuProvider with the platform package’s nativeSystemMenu): only a menu whose rows are data goes native. endContent, a React header or footer, a submenu inside a submenu, a DropdownMenuSubMenu with onOpenChange (UIKit reports no submenu opening) or a row that is not a menu part (a wrapper or custom component) keep the drawn menu, since React content cannot go inside UIMenu. A plain-text header becomes the menu title.",
@@ -3800,7 +3800,7 @@
         "nested"
       ],
       "gaps": [
-        "Responsive columns ({minWidth, max, repeat}) are not offered: core's columns mixes a number and an object, so only the numeric form (exactly N equal tracks) is kept; nothing reflows by width.",
+        "Responsive columns ({minWidth, max, repeat}) are the component's own GridColumns type: the portable contract keeps only the numeric arm (exactly N equal tracks), and Grid also takes core's object, reflowing by its measured width.",
         "A child's minimum content does not widen its track (core's 1fr tracks can grow to fit); a cell is exactly its share of the width and its content wraps or overflows inside it.",
         "align='stretch' (and unset) stretches each cell to the row height, but only a GridSpan grows with it; any other child keeps its own height, because a parent cannot size its child without cloning.",
         "No two-dimensional placement: a GridSpan with rows grows to that many row tracks (with rowHeight) but the items after it do not flow into the space beside it in later rows."
@@ -4616,7 +4616,7 @@
         "Video items are not played: React Native ships no video view, so a video shows a play mark and its alt text in a frame and hasAutoPlay has nothing to start.",
         "The backdrop is opaque black: core blurs the page under a translucent overlay, which React Native cannot draw.",
         "On iOS in light mode the status bar keeps its dark content over the black backdrop (React Native’s Modal does not take a status-bar style), so the time and battery are hard to read while the viewer is open.",
-        "hasZoom differs by platform. iOS: ScrollView pinch zoom, with no double-tap zoom. Android: the native zoom pager (pinch, double tap, pan while zoomed, swipe between items), from the controls capability; without it Android does not zoom.",
+        "hasZoom differs by platform. iOS: ScrollView pinch zoom, with no double-tap zoom. Android: the native zoom pager from the native controls, which every app links with the platform (pinch, double tap, pan while zoomed, swipe between items); without the native platform (Jest, the web) Android does not zoom.",
         "media takes an array only: core also takes a single object, which the generated contract cannot express (typeOverrides).",
         "iOS has no swipe between gallery items (Android swipes with hasZoom); Previous and Next are the navigation on both."
       ],
@@ -5494,7 +5494,7 @@
         "unlabelled-items"
       ],
       "gaps": [
-        "overflowRenderer is web-only (a render function returning web UI): the indicator is always a MoreMenu named \"<n> more\".",
+        "overflowRenderer returns React Native content (a \"+N\" badge, a custom menu), drawn in place of the default indicator, a MoreMenu named \"<n> more\", and measured the same way; core’s returns web UI.",
         "The indicator’s rows are built from each collapsed child’s label, icon, onClick, href and isDisabled props; a child without a string label is listed as \"1 more\".",
         "Widths are read from an invisible copy of the items, so each item is rendered twice; until the first layout every item up to maxVisibleItems is shown.",
         "maxRows assumes rows of equal height (as core does); items are not re-measured when only their height changes."
@@ -7476,7 +7476,7 @@
       ],
       "gaps": [
         "renderSelectionLabel is web-only (a render function): the count words come from the strings catalog’s selectedCount template",
-        "no useTableSelectionState hook: the Table selection plugin is web-only, so the caller builds the selection object"
+        "core’s useTableSelection plugin is web-only: the Table takes useTableSelectionState’s selectionConfig in its `selection` prop instead"
       ],
       "gapKinds": [
         "missing",
@@ -9178,7 +9178,7 @@
         "Core has no app-drawn tab bar; lab TabBar is its web counterpart and the API takes its shape (TabBarItem children, value / onChange / onReselect, moreValue); accessory (the circle), accessoryEdge and bottomAccessory are this library’s. The floating pill is its own look (`layout=\"pill\"`, with an IconButton as its `accessory`). TabBarItem panelId and TabBarMoreList are web-only.",
         "The bar does not own navigation: the app or its router keeps the selected tab (in a tab navigator’s `tabBar`, TabBar.ForNavigation).",
         "iOS: drawn on the chrome glass to the system bar’s sizes; it is not UITabBar (no system search tab, sidebar adaptation or customization). The minimize springs only where the platform’s glass view animates layout; drawn, the layout swaps.",
-        "Android: Material 3’s navigation bar, drawn; minimize hides the bar on scroll (both minimize values)."
+        "Android: Material 3’s navigation bar, drawn; minimize hides the bar on scroll (both minimize values). In a tab navigator the bar also hides while an on-screen keyboard is docked (it leaves touch, the accessibility tree and keyboard focus, and the screens’ bottom inset drops it) and comes back as the keyboard hides, as the keyboard covers the bar on iOS; a hardware keyboard with no on-screen keyboard keeps it."
       ],
       "gapKinds": [
         "missing",

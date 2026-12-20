@@ -9,13 +9,13 @@
  *
  * A pull-request push runs only the fast checks in its run's first attempt
  * and defers the heavy suites (the `heavy-ci` job). They run at a head that
- * passes the heavy turn (`heavyReviewPasses`): the spec half of the review
- * gate passes, and an engineering owner or the review app approved that exact
- * head. The app's approval counts for a write-access author and for a fork a
- * maintainer admitted with `ci:run`. In React Native lab, a write-access author
- * who is not an engineering owner needs an engineering owner's approval to
- * start them, as only it clears that author's gate there, unless a maintainer
- * admitted the fork with `ci:run`.
+ * passes the heavy turn (`heavyReviewPasses`): an engineering or design owner
+ * approved that exact head, or the spec half of the review gate passes and
+ * the review app approved it. The app's approval counts for a write-access
+ * author and for a fork a
+ * maintainer admitted with `ci:run`. In React Native lab, the review app's
+ * approval does not start them for a write-access author who is not an
+ * engineering owner, unless a maintainer admitted the fork with `ci:run`.
  * The heavy turn clears no gate: merging reads `review-required` (DEC-11,
  * unchanged). Then the deferred run is run again
  * in full, and a later attempt runs every suite. merge-guard's pre-merge
@@ -38,6 +38,18 @@ export const CI_WORKFLOW = 'ci.yml';
 /** The step every required check runs when its run deferred the heavy suites. */
 export const DEFERRED_STEP = 'Heavy CI deferred';
 
+/** The name `test` reports under when the per-author caps held its run. */
+export const HELD_TEST = 'test (held by the heavy-suite cap)';
+
+/**
+ * Whether the per-author caps (spec:AST-030 FR16) held a run's heavy suites:
+ * its `test` job reports under the held name.
+ * @param {Array<{name?: string}>} jobs
+ */
+export function held(jobs) {
+  return jobs.some(job => job.name === HELD_TEST);
+}
+
 /**
  * The oldest deferred run the heavy turn starts again. A re-run replays the
  * run's own merge commit, so an older run merges the head with a main that has
@@ -48,13 +60,16 @@ export const RERUN_MAX_AGE_MS = 6 * 60 * 60_000;
 
 /**
  * Whether a run's jobs show that it deferred its heavy suites: a required
- * check failed at the deferral step.
+ * check ran its notice step, which succeeds. A run from before that change
+ * failed the same step.
  * @param {Array<{steps?: Array<{name: string, conclusion: string | null}>}>} jobs
  */
 export function deferred(jobs) {
   return jobs.some(job =>
     (job.steps ?? []).some(
-      step => step.name === DEFERRED_STEP && step.conclusion === 'failure',
+      step =>
+        step.name === DEFERRED_STEP &&
+        (step.conclusion === 'success' || step.conclusion === 'failure'),
     ),
   );
 }
@@ -349,12 +364,13 @@ export function reviewAppOn(value) {
 /**
  * Whether a pull request's head may start its heavy suites (the heavy turn
  * only, spec:AST-030 FR20 and DEC-32). It clears no gate: merging still reads
- * `review-required`. The spec half of the review gate passes at the head, and a
- * review of that exact head approves the code: an engineering owner, or the
- * review app's latest verdict when the author has write access or the pull
- * request comes from a fork a maintainer admitted with `ci:run`. In React
- * Native lab a write-access author who is not an engineering owner needs an
- * engineering owner's approval, unless a maintainer admitted the fork.
+ * `review-required`. An engineering or design owner's approval of that exact
+ * head passes it whatever the spec gate says. Otherwise the spec half of the
+ * review gate passes at the head, and the review app's latest verdict
+ * approves it, when the author has write access or the pull request comes
+ * from a fork a maintainer admitted with `ci:run`. In React Native lab the
+ * review app's approval does not count for a write-access author who is not
+ * an engineering owner, unless a maintainer admitted the fork.
  * The workflow
  * token cannot see a reader's access (a private organization member shows as
  * a contributor), so the maintainer's label is the access signal. The author's
@@ -369,8 +385,10 @@ export function reviewAppOn(value) {
  *     user?: {login?: string},
  *   },
  *   engOwners: string[],
+ *   designOwners?: string[],
  *   reviewApp?: string,
  *   onReason?: (text: string) => void,
+ *   onOwnerApproval?: (approvedAt: string) => void,
  * }} input
  */
 export async function heavyReviewPasses({
@@ -379,8 +397,10 @@ export async function heavyReviewPasses({
   repo,
   pull,
   engOwners,
+  designOwners = [],
   reviewApp = '',
   onReason = () => {},
+  onOwnerApproval = () => {},
 }) {
   const sha = pull.head.sha;
   const {data: statuses} = await github.rest.repos.listCommitStatusesForRef({
@@ -389,10 +409,6 @@ export async function heavyReviewPasses({
     ref: sha,
     per_page: 100,
   });
-  if (!reviewDecision.readSpecGate(statuses).satisfied) {
-    onReason('the spec gate is not satisfied at this head');
-    return false;
-  }
   const author = pull.user?.login?.toLowerCase() ?? '';
   const reviews = (
     await github.paginate(github.rest.pulls.listReviews, {
@@ -446,16 +462,41 @@ export async function heavyReviewPasses({
     repo,
     sha,
   });
-  const approved = reviewDecision.resolveReviewApprovals({
+  const approvals = reviewDecision.resolveReviewApprovals({
     reviews,
     headSha: sha,
     headPushedAt,
     engOwners,
-    designOwners: [],
+    designOwners,
     reviewApp: app,
     authorHasWrite: appCounts,
     engineeringOwnerOnly,
-  }).codeApproved;
+  });
+  // An engineering or design owner's approval of this head starts the full
+  // suites whatever the spec gate says. The review app's verdict waits for
+  // the spec gate.
+  if (approvals.codeApprovedBy === 'owner' || approvals.designApproved) {
+    onReason('an engineering or design owner approved this head');
+    // When the newest owner approval of this head was submitted.
+    const owners = new Set([...engOwners, ...designOwners]);
+    const approvedAt = reviews
+      .filter(
+        review =>
+          review.commit_id === sha &&
+          review.state === 'APPROVED' &&
+          owners.has(review.user?.login?.toLowerCase() ?? ''),
+      )
+      .map(review => review.submitted_at ?? '')
+      .sort()
+      .at(-1);
+    onOwnerApproval(approvedAt ?? '');
+    return true;
+  }
+  if (!reviewDecision.readSpecGate(statuses).satisfied) {
+    onReason('the spec gate is not satisfied at this head');
+    return false;
+  }
+  const approved = approvals.codeApproved;
   const appVerdict = engineeringOwnerOnly
     ? "the review app's verdict does not count in React Native lab for this author"
     : `the review app's verdict ${appCounts ? 'counts' : 'does not count'} for this author`;
@@ -479,6 +520,7 @@ export async function heavyReviewPasses({
  *   repo: string,
  *   pull: {number: number, base?: {ref?: string}, head: {sha: string}, user?: {login?: string}},
  *   engOwners: string[],
+ *   designOwners?: string[],
  *   reviewApp?: string,
  * }} input
  */
@@ -488,10 +530,12 @@ export async function startHeavy({
   repo,
   pull,
   engOwners,
+  designOwners = [],
   reviewApp = '',
 }) {
   const sha = pull.head.sha;
   const at = `#${pull.number} at ${sha.slice(0, 8)}`;
+  let ownerApprovedAt = '';
   if (
     !(await heavyReviewPasses({
       github,
@@ -499,10 +543,14 @@ export async function startHeavy({
       repo,
       pull,
       engOwners,
+      designOwners,
       reviewApp,
+      onOwnerApproval: at => (ownerApprovedAt = at),
     }))
   )
     return `${at}: review has not passed`;
+  // A draft runs no CI until it is marked ready, which runs every suite.
+  if (pull.draft) return `${at}: a draft runs no CI until it is marked ready`;
   const waiting = await pushPending({github, owner, repo, sha});
   if (waiting)
     return `${at}: a push is pending (${waiting.description || 'no reason given'}), so its heavy suites wait for the new head`;
@@ -531,7 +579,17 @@ export async function startHeavy({
     filter: 'latest',
     per_page: 100,
   });
-  if (!deferred(jobs)) return `${at}: run ${run.id} ran its heavy suites`;
+  // An owner's approval also starts a run the per-author caps held: the caps
+  // exempt a head an owner approved, so its re-run runs every suite. It does
+  // so once per approval: only a held attempt that started before the
+  // approval. The re-run's own start is the record that it started.
+  const attemptStartedAt = Date.parse(run.run_started_at ?? run.created_at);
+  const ownerStartsHeld =
+    held(jobs) &&
+    Number.isFinite(Date.parse(ownerApprovedAt)) &&
+    attemptStartedAt < Date.parse(ownerApprovedAt);
+  if (!deferred(jobs) && !ownerStartsHeld)
+    return `${at}: run ${run.id} ran its heavy suites`;
   await github.rest.actions.reRunWorkflow({owner, repo, run_id: run.id});
   return `${at}: started run ${run.id} again in full`;
 }

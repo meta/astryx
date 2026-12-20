@@ -75,7 +75,12 @@ export function StoryRail(): React.JSX.Element {
               placement="bottom-end"
               id="photo-story-me-badge">
               <StoryRing size={RAIL_AVATAR_DP} state="none">
-                <Avatar name={ME.name} size={RAIL_AVATAR} tooltip={false} />
+                <Avatar
+                  name={ME.name}
+                  alt=""
+                  size={RAIL_AVATAR}
+                  tooltip={false}
+                />
               </StoryRing>
             </Badge>
           </VStack>
@@ -101,7 +106,12 @@ export function StoryRail(): React.JSX.Element {
                 size={RAIL_AVATAR_DP}
                 state={seen ? 'seen' : 'unseen'}
                 testID={`photo-story-ring-${index}`}>
-                <Avatar name={who.name} size={RAIL_AVATAR} tooltip={false} />
+                <Avatar
+                  name={who.name}
+                  alt=""
+                  size={RAIL_AVATAR}
+                  tooltip={false}
+                />
               </StoryRing>
               <Text
                 type="supporting"

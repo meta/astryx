@@ -82,7 +82,7 @@ export function LayerProvider({
   // The declared inset reaches anchored layers through context. Each layer
   // writes it inline on itself, so a corrective portal cannot escape it. The
   // toast viewport gets it through the outlet. Nothing resolves placement
-  // through the provider (spec:AST-059 FR6). With no inset, no layer or toast
+  // through the provider. With no inset, no layer or toast
   // viewport gets a layer-inset custom property. A surface with no provider
   // therefore renders as one under the default provider.
   return (

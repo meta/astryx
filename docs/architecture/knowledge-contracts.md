@@ -450,11 +450,8 @@ Every record is either:
   cited claim, such as `AST-108 FR4`. A claim-scoped reference in the file's
   own component, module, or theme record keeps it, in the reference field for
   the cited record's kind, such as `system_specs: [spec:AST-108/FR4]` in the
-  `Spinner` record for `Spinner.tsx`. `pnpm check:knowledge` resolves only a
-  `/DEC-N` claim in a theme or module record's `references`, so a claim
-  citation in a theme or module file, such as `AST-079 FR2` in
-  `butterTheme.ts`, stays until that check resolves any claim suffix. Until a
-  record holds one of these links, the citation stays. Comments follow the
+  `Spinner` record for `Spinner.tsx`. Until a record holds one of these
+  links, the citation stays. Comments follow the
   ASD-STE100 Simplified Technical English style: at most 20 words in an
   instruction and 25 in a description,
   one topic per sentence, active voice, present tense, simple words with one
@@ -1538,6 +1535,12 @@ FR20); a maintainer-admitted fork keeps FR20's route, which starts the suites
 only and clears no gate. A React Native-only pull request (`spec:AST-030`
 FR33) defers nothing, so its React Native jobs run on every push that may run
 CI, whoever the author is; only its merge waits for the review gate.
+
+Amended by `spec:AST-030` DEC-34: every push runs the heavy suites whatever
+the review state, so no approval, the review app's included, starts them,
+except the owner route `spec:AST-030` FR20 states (an engineering or design
+owner's approval of a head lifts the per-author limits and starts a held run
+again in full, within FR20's limits); the review gate decides only whether the pull request may merge.
 
 A current record that any of these pull requests changes still takes an
 engineering owner's `/approve-spec` at the head (DEC-14). The pull request that

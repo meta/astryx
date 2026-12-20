@@ -49,7 +49,15 @@ architecture:
     architecture:interaction-modality,
   ]
 contributing: []
-system_specs: [spec:AST-021, spec:AST-085, spec:AST-086]
+system_specs:
+  [
+    spec:AST-021,
+    spec:AST-085,
+    spec:AST-086,
+    spec:AST-085/FR1,
+    spec:AST-085/FR3,
+    spec:AST-086/FR8,
+  ]
 ---
 
 # CheckboxInput component contract

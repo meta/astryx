@@ -17,7 +17,13 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: []
+families:
+  [
+    family:action-groups/FR1,
+    family:action-groups/FR2,
+    family:action-groups/FR3,
+    family:action-groups/FR5,
+  ]
 design_specs: []
 architecture:
   [architecture:container-padding, architecture:public-component-api]

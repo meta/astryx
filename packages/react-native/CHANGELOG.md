@@ -2,6 +2,204 @@
 
 ## Unreleased
 
+- **Android: Chat's scroll-to-latest button is no keyboard stop while it is faded out.** At the end of a transcript the
+  button stays mounted for its fade, hidden from touch and screen readers, but Tab, a D-pad or switch access could still
+  land on it. It now sits in the platform's inert view while hidden, as an unselected drawn tab does, and comes back
+  when shown. iOS is unchanged (the hidden button already takes no keyboard focus there). No app change is needed.
+
+- **Android, in activity and navigator windows: Tab no longer stops under the system bars or a bar drawn over a library
+  scroll view, or off screen in a snapping carousel.** In an activity's window or a window with an Astryx stack or tabs
+  host, a focus change out of touch mode (Tab, the arrow keys, a D-pad, switch access) now scrolls every scroll view
+  around the focused view, innermost first, until the view is clear of the system bars, the soft keyboard and a bar
+  drawn over the scroll view. Surfaces in their own modal window (Dialog, AlertDialog, BottomSheet, Lightbox, a modal
+  Drawer and other React Native Modals without a stack or tabs host), rows under a sticky header and a tab bar that
+  hides while its screen scrolls are unchanged.
+  - A carousel that snaps (`hasSnap` and other `snapToInterval`/`snapToOffsets` rows, which React Native's ScrollView
+    turns into paging on Android) never scrolled for focus, so Tab walked onto cards off screen. It now scrolls the
+    card into view; its offset is then where the card shows, not a snap point, until the next drag.
+  - A screen's scroll view lies under the system bars in an edge-to-edge window and under a header, tab bar or docked
+    bar drawn over it, and React Native scrolls a focused row only into the scroll view's frame, so Tab could stop on a
+    row under the navigation bar or the tab bar. What covers the scroll view now counts: the window's system bar,
+    display cutout and soft keyboard insets, and a view drawn over it (by drawing order or a higher elevation) that
+    draws something, spans at least half its width and less than half its height, and lies across the focused view's
+    columns (a small floating button does not count).
+  - React Native's `scrollsChildToFocus={false}` still turns it off for a scroll view, and a scroll stops at the
+    content's end. Touch focus (a tapped text field) is unchanged. No app change is needed.
+- **Android 9 and later: hidden words are no longer invisible keyboard stops.** `VisuallyHidden` (a Carousel's region
+  name, a group's name) and a Popover's or HoverCard's hidden name were `accessible`, and React Native makes an
+  `accessible` view keyboard-focusable on Android, so Tab and the arrow keys stopped on them with nothing to see (a
+  2 × 2 "Carousel" stop between a carousel's cards). On Android 9 (API 28) and later these views now set
+  `screenReaderFocusable` and `collapsable: false` instead of `accessible`, as a plain Avatar or Badge does: they are
+  not keyboard-focusable. Android 8.1 and older keep `accessible`, so there they stay keyboard stops. iOS is unchanged.
+  Undrawn close buttons (Popover, BottomSheet) are unchanged.
+
+- **Android: a tab navigator's bar hides while an on-screen keyboard is docked.** Under edge-to-edge (enforced from
+  Android 15; React Native 0.88 turns it on by default), `adjustResize` no longer shrinks the window for the keyboard,
+  so the tab bar stayed at the window's bottom under the keyboard, which drew over it and took the taps meant for it.
+  While a docked on-screen keyboard is up, the bar and a docked bottom accessory now hide (drawn tabs and the system
+  tabs host's bar alike; they are GONE / `display: 'none'`, so they leave touch, the accessibility tree and keyboard
+  focus), and the tab screens' bottom inset drops them, as on iOS, where the keyboard covers the bar. On Android 11
+  and later, with the platform's keyboard dock (the system tabs host always), the bar goes when the keyboard's show
+  animation ends and comes back when its hide starts, so the keyboard covers it through both; on older versions the
+  system tabs host changes it when the keyboard's insets change; drawn tabs in a binary without the dock follow React
+  Native's keyboard events instead (the bar goes as the show starts and comes back after the keyboard has gone). A
+  hardware keyboard with no on-screen keyboard, or a floating keyboard, keeps the bar. Surfaces that already ride the
+  keyboard (KeyboardAccessoryView, a drawn sheet's lift) keep their place above it. While drawn tabs are mounted, the
+  shared keyboard frame hears the keyboard's hide as its animation starts (it did so already whenever a
+  KeyboardAccessoryView was mounted). The rail on wide windows stays. No app change is needed.
+
+- **Android 9 and later: a plain Avatar or a Badge that is not a press target is no keyboard focus stop.** React
+  Native makes an `accessible` view keyboard-focusable on Android, so a named Avatar without `onClick`, `href` or a
+  tooltip, a label Badge and an anchored Badge that is not a button each took a Tab, arrow key and D-pad stop of its
+  own: an Item row with an Avatar at its start took two stops, a duration Badge on a thumbnail took one, and in a
+  scroll view whose last stop was such an element at the start edge, Tab went back to a control higher up instead of
+  leaving the list (to a tab bar below it). On Android 9 (API 28) and later these views now set `screenReaderFocusable`
+  and `collapsable: false` instead of `accessible`: they are not keyboard-focusable, and their text stays inside them.
+  Android 8.1 and older keep `accessible`, so there they stay keyboard stops. iOS is unchanged. No app change is
+  needed.
+- **Android: a hardware keyboard's Escape in a Modal is the same press as Back.** Android's Dialog cancels a
+  cancelable dialog as the Escape key goes down, and a React Native Modal's dialog let that key through, so Escape
+  removed the whole Modal window without `onRequestClose`: a menu open in a full-screen modal route closed together with
+  the route's window (the route stayed presented in JavaScript), and a dialog, sheet or palette in a Modal went away
+  without its owner hearing it. Escape is now the same press as Back there, answered once on its release: a stack in the
+  Modal that can go back pops, otherwise `onRequestClose` lets the topmost layer close, and the window stays up until its
+  owner closes it. While the software keyboard shows in the Modal, Escape first hides it, as Back does. No app change
+  is needed.
+- **Android: a screen in a stack nested in another stack's new screen takes its initial focus from its own top.** Out
+  of touch mode, when a stack's new screen holds another stack whose own new screen is still settling (an app opened
+  inside another app), the outer screen could settle first and focus whatever of the inner screen was ready at that
+  moment: a lower control, before the top one was laid out. A keyboard user's first focus then landed below the top
+  (on a cold open of an embedded app at the default text size, in about one open in five). While a nested stack's new
+  screen is still settling, the outer screen now waits, and the nested stack gives the focus from its screen's top when
+  its change settles. If that screen settles with no control to focus (empty, read-only, a failed load), the outer
+  screen gives its own initial focus, as before. No app change is needed.
+- **Drawn tabs on Android: leaving a tab by keyboard closes the soft keyboard a text field there left up.** A keyboard
+  user leaves a tab by moving the focus from the text field to the tab bar, or to a button in the tab that switches
+  tabs, and pressing Enter, so the field has already lost the focus when the tab turns inert, and its soft keyboard
+  stayed up over the next tab. When a tab turns inert while no text field holds the focus and the last text field that
+  held it is inside that tab, the soft keyboard now closes. A text field outside the tab keeps its keyboard, and
+  leaving by touch while the field still holds the focus is unchanged; a tap on another tab after Tab moved the focus
+  off the field now closes the keyboard too. No app change is needed.
+- **iOS: under a stack or tabs host, a scroll view whose offset a later commit puts back reports its drawn offset
+  again.** On a surface with an Astryx stack or tabs host, UIKit can move a list's offset when the list reaches the
+  window under a navigation bar (the automatic top inset), and the scroll view reports the new offset to the shadow
+  tree. In React Native 0.88 a JavaScript commit that started before that report landed could still mount the older
+  offset a moment later: it lays the list out from the older state and keeps that state when it retries. Until the
+  person scrolled, `measure` and `measureInWindow` inside the list then read the bar's height off. When a mount
+  transaction updates a scroll view to a state that is not newer than the one it replaces, or to a state that keeps the
+  replaced state's offset, and the offset UIKit draws differs from that state's, the scroll view now reports its drawn
+  offset again once that transaction ends: one state update, and one `onScroll` with the true offset when its
+  `scrollEventThrottle` allows it. Updates that move the offset to a newer state are left to React Native. A surface
+  with no stack or tabs host is not checked, and inside an app extension a mount is checked only while a stack or tabs
+  host of its surface is in a window. No app change is needed.
+- **Android: a repeated `assertive` announcement changes its live region again.** On Android, an `assertive`
+  announcement of the same words as the last one now changes the window's live region again (it used to keep the old
+  words, so nothing changed), and the region empties 2 s after the last message. Each window's region has two slots
+  with an empty label when idle; an announcement writes its words into the slot the previous one emptied. Limits: the
+  same words sent twice within one frame are joined into one change, and a change that comes about a second after the
+  last one is still made, whatever speech is already queued. Polite announcements and iOS are unchanged. No app
+  change is needed.
+- **Drawn tabs (`render="drawn"`): keyboard focus no longer reaches an unselected tab.** The drawn tabs view keeps a
+  visited tab mounted and laid out when another tab is selected, so the tab keeps its state, and draws it transparent,
+  out of touch and out of the accessibility tree. On Android, keyboard focus (Tab, the arrow keys, a D-pad, switch
+  access) moves by position over every focusable view in the window, so Tab from a control near the top of the
+  selected tab could land on a control of the hidden tab, and no visible control showed the focus. An unselected tab
+  is now inert, as the web hides an inactive tab panel: no touch, no screen reader and no keyboard focus. Selecting
+  it restores all three. TalkBack and VoiceOver already skipped it and still do. On Android a control focused in the
+  tab being left now loses the focus when another tab is selected. In touch mode (a tap or TalkBack) a text field
+  there blurs (its `onBlur` runs), its soft keyboard closes and no other field takes the focus; after a hardware key
+  press the window focuses its first focusable view outside the tab. A new Android native view,
+  `AstryxInertView` (prop `inert`), blocks keyboard focus for its subtree while `inert`. iOS does not register it, and
+  a binary without it renders a plain View with the touch and accessibility props, as before. No app change is
+  needed.
+- **Android: an `assertive` announcement interrupts TalkBack.** `announce(message, 'assertive')` from `useAnnounce()`,
+  `useAnnounceOnChange(message, {priority: 'assertive'})` and the components that announce assertively (an error
+  `Toast`, a `FieldStatus` error) now change an assertive live region that each window keeps on Android.
+  TalkBack stops its current speech and reads the words at once, as the web's assertive live region does. React
+  Native's Android announcement drops the queue option, so an assertive message waited behind TalkBack's current
+  speech, such as the readout of a newly focused element. The window on top takes the words: each window has one
+  region (the app's root `LayerProvider`, a modal route or sheet, a `Dialog` or modal `Drawer`, an open `Lightbox` or
+  `AppShell` mobile drawer), and a `LayerProvider` nested in a page has none. Messages of one frame are joined, the same
+  words again are spoken again, and the region is emptied two seconds after the last message. Without a mounted
+  `LayerProvider` (`AstryxAppRoot` mounts one), an assertive message still waits like a polite one. Polite
+  announcements and iOS are unchanged. Android gives an app no signal when TalkBack has finished speaking, so there is
+  no Android counterpart of iOS's `announcementFinished` event. No app change is needed.
+- **Android: a screen a stack brings on top while a keyboard, D-pad or switch access is in use opens at its top.** Out of
+  touch mode the window gave its focus to the first view that turned focusable while a new screen was still mounting,
+  often a row far down a long list, and the list scrolled to it, so the screen opened scrolled (a feed at a large text
+  size opened with its bars hidden). A screen a stack pushes, replaces or shows first now holds those offers until it has
+  its initial focus from its top: when its change settles, it focuses its control nearest its top that is wholly in view
+  (never a text field); while it shows no such control yet (content that loads, moves or fades in later), no control in
+  it takes focus and it stays at its top until one is in view, which then takes the focus. A focus anywhere else in the
+  window stays where it is: an autofocus, a nested stack's own new screen, or a control beside the stack the person
+  moved to. Touch input is unchanged, and so is a pop: the revealed screen gets the focus the platform gives it (its
+  first control, not the one that pushed). No app change is needed.
+- **Android: `TopNav`'s edge fades no longer log a warning.** The fades, and the placeholder art in the components'
+  examples, now give each gradient stop its position, at the place CSS gives a stop that states none (evenly spaced
+  from 0% to 100%). React Native passes a stop without a position to Android as a null length, which Android rejected
+  with an "Unsupported type for radius property: Null" warning for each stop each time it applied the gradient to a
+  view (a fade appears when its strip first shows hidden items, and again each time it returns as the strip scrolls).
+  The gradients draw as before. The gradient helpers that the `create` templates copy into a new app are not part of
+  this change. No app change is needed.
+- **Android: the app shell's activity no longer reports a soft exception on some cold starts.** `AstryxReactActivity`
+  (the generated `MainActivity`'s base) passes a window focus change on to React Native only once the React context
+  exists. When the window gained focus before the React instance had loaded, React Native's host reported "Tried to
+  access onWindowFocusChange while context is not ready" and dropped the change. That is a race at a cold start of a
+  Debug build that loads its bundle from Metro (about one first launch in three on an Android 16 emulator); Release
+  builds showed no such report. Nothing in the app hears a focus change before that context exists (`AppState`
+  registers for them with it), so the early change is still dropped, now without the report; later changes reach
+  `AppState`'s `focus` and `blur` events as before. No app change is needed.
+- **Contributor tooling: a component doc's web-text review is keyed to the code it cites.** Each review in
+  `scripts/component-docs-web-text-reviewed.json` digests its sentence, the text of its `where` lines and the whole
+  top-level declaration they sit in (or the whole file outside any), instead of the component's whole source. A review
+  never stays current when the code it cites changes (spacing and trailing commas aside): it goes stale, and the docs
+  test, which checks every review, fails until it is read again. It also goes stale when anything else in that
+  declaration changes, or when lines are added or removed above the cited lines (its `where` moved). An edit to
+  another declaration (including a comment on the same line after it) that leaves the cited lines where they are keeps
+  it current. `node scripts/component-docs.mjs --update-reviewed-digests` gives each stale review a new `where` when
+  exactly one other place in the file gives its digest (the same lines at the same offset in the same declaration), or
+  else a new digest at the old `where`, and lists each one to read again, checking that `where` still names the cited
+  code. When a review's file is gone or its lines are past the end, it lists the review, writes nothing and exits 1. A
+  review stays current when an identical copy of its cited lines, at the same offset in an identical declaration,
+  slides into its `where`: the cited text is unchanged. The existing 337 reviews were re-stamped with no sentence or
+  verdict change. No app change is needed.
+
+- **A menu, popover or tooltip in a `LayerProvider` draws in the theme of the place it opens from.** The surface's
+  panel and its contents now both use the theme at its trigger, as core's layers do: a `MediaTheme`, a nested `Theme`,
+  a component's token scope (such as a `Card` variant's), a stack screen's `appearance` and a size scope. This covers
+  `DropdownMenu`, `MoreMenu`, `ContextMenu` and their sub-menus, the menus built on them (`TabList`'s overflow menu,
+  `TopNav`'s menus, a drawn `AppHeader`'s menus), `Popover`, `HoverCard`, `Tooltip`, the `Selector` and `Tokenizer`
+  lists and `TopNavMegaMenu`. The drawn menus and `HoverCard` took their panel's colours from the trigger's theme but
+  drew their contents in the `LayerProvider`'s theme: under `<MediaTheme mode="dark">` in a light app, their labels
+  were near-black on a dark panel (about 1.0:1 to 1.8:1). The other surfaces drew wholly in the `LayerProvider`'s theme
+  and now follow the trigger's theme too. This entry does not change toasts, `Drawer` and `BottomSheet`. No app change
+  is needed.
+
+- **A release build is about 140 KB smaller.** The generated themes' component reports (`componentReport`: the upstream
+  rules a theme declares that React Native cannot draw, takes from literal colours, restates or approximates) restate
+  the same long upstream selectors in many entries; each generated theme module now writes every string its report
+  repeats once, as a report constant, instead of once per entry (a first app with `AstryxAppRoot` and one `Button`, iOS,
+  minified: about 140 KB less). The tokens and component rules stay written out, so the same strings still appear where
+  they use them (41 strings in 576 places across the seven themes) and a module can carry such a string more than once.
+  The themes hold the same values. Development's unknown-prop reports now run only inside `if (__DEV__)` at every call
+  site, so a release build carries none of those calls (a further 2.4 KB). No app change is needed.
+
+- **A toast in a `LayerProvider`'s region stays within the screen's width at large text sizes.** In the region, a card's
+  words keep a minimum width that grows with the text size. Above about 2.7 times the default size that minimum was
+  wider than the card, so the words ran past the screen's edge (at iOS's largest size, about 55 pt past a 402 pt
+  screen). In the region, the words' minimum width now never exceeds the card's inner width. When the text size makes
+  the words' minimum width and the card's padding wider than the region's usual maximum (six `space.s12` steps, 288 dp),
+  the region takes the full width between its `space.s4` gutters in every position. The words wrap inside the card. A
+  region narrower than the words' minimum width and the card's padding now also wraps the words inside the card, at any
+  text size. Elsewhere nothing changes, and a `Toast` rendered outside a `LayerProvider` keeps its earlier layout. This
+  bounds the card's width only: a card tall enough (many wrapped lines at the largest text sizes) can still run past the
+  region's far edge. No app change is needed.
+- **iOS: the native search field keeps its fill through quick theme switches.** After a switch from a theme that
+  sends the field a fill to one that does not (or to iOS Default), the field could draw no capsule at all until a
+  relaunch. The field's fill now follows the current theme alone: the theme's fill, else UIKit's own system fill. It is
+  written again when the theme's colours or the interface style change and when the screen lays out or appears. No app
+  change is needed.
+
 - **A prop or option an entry point does not take is a development error.** Passing a name that is not in the
   entry's types (a typo, or a name the package does not take) was silently ignored where the value is untyped (a
   cast, a spread, JavaScript). A development build now reports each such name once per entry with `console.error`,
@@ -30,18 +228,22 @@
   side of the screen, the same edge as the bar's floating action button and iOS's accessory line, instead of the
   theme's `s3` space (12 dp in most themes). The card is narrower by twice the difference. No app change is needed.
 
-- **iOS: a reused scroll view that an update inserts on screen under an Astryx stack or tabs host measures where it is
-  drawn.** When React Native reuses a scroll view that was removed while its screen was still on screen (under a
+- **iOS: a reused scroll view that an update inserts on a surface with an Astryx stack or tabs host measures where it
+  is drawn.** When React Native reuses a scroll view that was removed while its screen was still on screen (under a
   navigation bar with automatic insets), the scroll position it draws could stay unknown to React Native until the
   person scrolled, so `measure` and `measureInWindow` placed everything in the list off by that distance (for example a
   floating button stepping aside onto the wrong control). When an update ends, the stack and tabs hosts now tell React
-  Native the real position of each scroll view the update inserted into a window on their surface, while one of those
-  hosts is itself in a window. Such a reused scroll view may get one `onScroll` with its true offset (when its
-  `scrollEventThrottle` allows); one whose position React Native already knows gets none. Limits, until React Native
-  fixes this itself: a scroll view that is in no window when it is inserted (a tab that is not selected, a screen under
-  the top one or one still waiting to be pushed) is not checked; nor is one inside a full-screen presentation (a
-  full-screen `Modal` or a `fullScreenModal` route) that holds no stack or tabs host of its own, because the screens
-  behind it leave the window; and a React Native `ScrollView` on a surface with no Astryx stack or tabs host stays
+  Native the real position of each scroll view the update inserted on their surface: one in a window, and one in a
+  stack or tab screen that no window holds yet (the first screen of a stack that mounts inside a full-screen route,
+  which its stack puts on screen at its next layout; a route still waiting to be presented; a tab that is not selected;
+  a screen under the top one). In an app, the host that handles the update looks in every window, also when it is in
+  no window itself (behind a full-screen presentation), so a reused scroll view on screen in a full-screen route or
+  `Modal` with no stack or tabs host of its own is covered too. Such a reused scroll view may get one `onScroll` with
+  its true offset (when its `scrollEventThrottle` allows); one whose position React Native already knows gets none.
+  Limits, until React Native fixes this itself: a scroll view that is in no window and in no stack or tab screen when
+  it is inserted (for example inside a full-screen `Modal` that holds no stack or tabs host and is still waiting to be
+  presented) is not checked; inside an app extension, an update is checked only when a stack or tabs host of its
+  surface is in a window; and a React Native `ScrollView` on a surface with no Astryx stack or tabs host stays
   affected. No app change is needed.
 
 - **iOS: the native search field keeps a visible fill in every theme.** The native header search field takes the
@@ -149,3 +351,55 @@
   `contentInsetAdjustmentBehavior` of `never` opts out. The screen scroll helpers pad the navigation bar on Android
   screens with no bottom bar and under chrome reported with `useReportChromeInset` too (before, only under a native or
   drawn tab bar). iOS is unchanged.
+- Component docs for the Astryx CLI: a component has a `<Name>.doc.mjs` beside its source in the CLI's
+  `ComponentDoc` shape (usage with the React Native differences from the web component, the React Native props and,
+  where the component has them, code examples), and the integration manifest declares `components: './src'`, so
+  `astryx component <Name>` answers for a React Native app. That covers every component the package exports with its
+  own source under `src/`: the catalog components, the library additions, the providers, surfaces and Pressable (not
+  `./internal` or the native views under `platform/`). Each doc names its import: the package root, or the entry that
+  exports the component. A component neither `@astryxdesign/core` nor `@astryxdesign/lab` exports says "this library
+  only" and lists notes, if any, rather than differences. The ContextMenu and Breadcrumbs docs name the menu parts exported
+  there under a second name (ContextMenuItem, BreadcrumbMenuItem and their siblings) and the DropdownMenu part each is.
+  A web-doc sentence that names web code this package does not have is left out and recorded in
+  `scripts/component-docs-dropped.json`, with the fact it carried, reviewed by hand (restated in the doc, or web-only
+  with a reason), and the web names it used are listed under the doc's differences as not offered. A test checks that
+  each such component has a doc, that each doc's import is an entry that exports the component, that each doc's props
+  and defaults match the component's contract (or its source, or the component's own props type where that type
+  restates a prop) in React Native terms, that every documented prop whose React Native type differs in any way from the
+  web component's prop (both read by the TypeScript checker all the way down, including function return types and every
+  object key; the web's from `scripts/component-docs-web-prop-types.json`,
+  itself checked against `@astryxdesign/core` and `@astryxdesign/lab` in this repository) has a hand-reviewed entry in
+  `scripts/component-docs-prop-types-reviewed.json` for its current types, saying its words fit the React Native type or
+  how they were rewritten, that no prop's default is a value its type rejects, that no "not offered" or "is web-only" name
+  in a difference is a prop of the component or a name the package exports (a list led by "core's" names core's forms
+  and is not checked), that no difference calls a form the component's own props type takes not offered (an object
+  form written in braces, or a prop's config object, read from the component's own type), that only a component core or lab exports says it matches or differs from it, and that each doc
+  example compiles against the package's types on every platform it is for, and that every sentence a doc carries word
+  for word from the web component's doc (a purpose, best-practice or prop sentence; the web doc is
+  `@astryxdesign/core`'s in this repository) has a hand review for its words and the component's current source saying
+  React Native does what it says, with the code line (`scripts/component-docs-web-text-reviewed.json`). Web sentences
+  not yet reviewed are omitted (a prop with no reviewed words reads as its name; a purpose waiting for review reads as the component's own one-line
+  summary, and a best practice with any waiting sentence is left out whole, so none reads in part) and listed in
+  `scripts/component-docs-web-text-backlog.json`; they come back in reviewed batches. Reviewed so far: Button,
+  IconButton, Text, Heading, TextInput, Card, Dialog, DialogHeader, DropdownMenu, DropdownMenuItem, Table, TabList, Tab
+  and Toast in full, and single sentences of Avatar (its `status` prop), Banner and SelectableCard (their summaries)
+  and PowerSearchFilterEditor (its save-button label). It checks these code names in each doc's words: hooks; theme, registry,
+  factory and parser functions; plugins; backticked calls; camelCase names; the web props each contract lists, as a
+  camelCase name, `prop.key`, `prop="…"` (also of a component the sentence names), or a word right after pass,
+  provide, supply, set or add; types with two capitals where a sentence says to import, type, cast, pass or use them;
+  types with a leading acronym; `as` casts; browser types (any name with HTML or SVG in it); ARIA attributes; HTML
+  elements in prose (div, a span item, an anchor element); names a sentence calls exported; and JSX with its props.
+  Each must be something an app can use: an export of a public entry, React or React Native; a prop of a documented
+  component's public type, or a field or string value of a prop's type; a key of an exported object; or a React
+  Native host prop or style key. Other words pass too: a sentence that says a name is absent here (not offered, web-only,
+  or has no effect) or that starts "On the web"; a name a sentence attributes to core or the web ("core's
+  useTableSortable"), which compares rather than instructs; a JavaScript built-in (`Intl.…`, `Date.…` and the like); a
+  type named for an app's own code (`My…`); a platform or product name (iOS, VoiceOver, SwiftUI); and the native API
+  a prop maps to (an Apple framework type such as a `UI…`, `NS…` or `WK…` name, and three native property names a
+  prop is passed to: showsCancelButton, allowedExternalSchemes and selectedDetentIdentifier). It also checks each recorded sentence: every name is listed as not offered, none is an
+  internal name, and each carries its reviewed fact. The iOS Default theme's words move to
+  `iosDefaultTheme.words.mjs`, outside the component docs.
+- `ChromeRoute` (TabBar.ForNavigation's navigator state): a nested route's `key` is optional. A nested navigator's
+  partial state (a deep link's, before that navigator mounts) leaves its routes' keys out, so a tab navigator's
+  `tabBar` render prop passes its props straight to `TabBar.ForNavigation`. Code that reads
+  `route.state.routes[i].key` handles `undefined`.

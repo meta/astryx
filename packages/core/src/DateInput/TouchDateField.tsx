@@ -649,7 +649,7 @@ export function TouchDateField({
   const isEffectivelyDisabled = isDisabled || isBusy;
 
   // Same contract as DateInput: a disabled or busy field never renders native
-  // `disabled` (spec:AST-085 FR1); the input stays focusable via
+  // `disabled`; the input stays focusable via
   // aria-disabled. The disabled-reason tooltip's listeners attach to the
   // wrapper. Only the persistent disabled state surfaces a reason, never the
   // transient busy one.
@@ -683,8 +683,8 @@ export function TouchDateField({
 
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const sheetBodyRef = useRef<HTMLDivElement | null>(null);
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8). A date picked under a pending changeAction starts it
+  // The busy Spinner is decorative; this control announces its busy start.
+  // A date picked under a pending changeAction starts it
   // while the modal sheet is open, so it is announced from inside the sheet.
   useBusyAnnouncement(
     isBusy,
@@ -1379,8 +1379,7 @@ export function TouchDateField({
           inputRowSizeStyles[size],
           styles.wrapper,
           // Disabled paint belongs to the disabled state only; a busy field
-          // keeps its ordinary paint and shows the Spinner (spec:AST-085
-          // FR6, family:buttons FR4).
+          // keeps its ordinary paint and shows the Spinner.
           isDisabled && inputWrapperStyles.disabled,
           isEffectivelyDisabled && inputDisabledFocusStyles.inputFocusRing,
           status && inputStatusBorderStyles[status.type],

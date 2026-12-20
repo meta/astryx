@@ -1,0 +1,1523 @@
+{
+  "$comment": "Every documented prop whose React Native type differs from the web's (component-docs-contract.mjs propsWithOtherTypes: the TS checker's reading of core or lab against the contract), reviewed by hand against its generated words. 'fits': the words promise nothing the React Native type rejects (the reason says why); 'rewritten': a copy override, a contract text or a reader fix rewrote them (the reason says how). The generator stops when a listed prop has no entry here, or the type or digest it was reviewed for changed.",
+  "props": {
+    "AlertDialog.onAction": {
+      "type": "() => void",
+      "digest": "caafe179",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "AlertDialog.onOpenChange": {
+      "type": "(isOpen: boolean) => void",
+      "digest": "60054c01",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "Avatar.onClick": {
+      "type": "() => void",
+      "digest": "81cb0201",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "Avatar.size": {
+      "type": "'xsm' | 'sm' | 'md' | 'lg' | 'xl' | 16 | 20 | 24 | 32 | 36 | 40 | 48 | 60 | 64 | 72 | 96 | 128 | 144 | 180",
+      "digest": "f99894a3",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "AvatarGroup.size": {
+      "type": "'xsm' | 'sm' | 'md' | 'lg' | 'xl' | 16 | 20 | 24 | 32 | 36 | 40 | 48 | 60 | 64 | 72 | 96 | 128 | 144 | 180",
+      "digest": "f99894a3",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "AvatarGroupOverflow.children": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "Badge.icon": {
+      "type": "IconName",
+      "digest": "24aa84b3",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "Badge.label": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "rewritten",
+      "reason": "The number label and hover title are removed: the type is a string and the badge sets no title."
+    },
+    "Banner.collapsible": {
+      "type": "boolean",
+      "digest": "b38ac946",
+      "verdict": "rewritten",
+      "reason": "The object forms ({defaultIsOpen}, {isOpen, onOpenChange}) are removed: the type takes a boolean only."
+    },
+    "Banner.description": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "Banner.icon": {
+      "type": "IconName",
+      "digest": "24aa84b3",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "Banner.title": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "BaseTypeahead.emptySearchText": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "BaseTypeahead.onChange": {
+      "type": "(item: TypeaheadValue) => void",
+      "digest": "a3dd1f86",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "BaseTypeahead.searchSource": {
+      "type": "SearchSource",
+      "digest": "3ac67708",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "BaseTypeahead.value": {
+      "type": "TypeaheadValue",
+      "digest": "31d4c5b0",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "BottomSheet.height": {
+      "type": "'hug' | 'capped' | 'tall'",
+      "digest": "84ec4a41",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "BottomSheet.snapPoints": {
+      "type": "ReadonlyArray<number>",
+      "digest": "e08231ae",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "BreadcrumbItem.children": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "BreadcrumbItem.onClick": {
+      "type": "() => void",
+      "digest": "ccdc9d3f",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "BreadcrumbItem.startIcon": {
+      "type": "IconName",
+      "digest": "24aa84b3",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "Button.icon": {
+      "type": "IconName",
+      "digest": "24aa84b3",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "Button.onClick": {
+      "type": "() => void",
+      "digest": "20e9d7a5",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "Button.width": {
+      "type": "'content' | 'fill'",
+      "digest": "3f96d3c7",
+      "verdict": "rewritten",
+      "reason": "'Numbers are treated as pixels, strings are used as-is' becomes what 'fill' does: the type is 'content' | 'fill'."
+    },
+    "Calendar.defaultValue": {
+      "type": "string",
+      "digest": "701cd165",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "Calendar.focusDate": {
+      "type": "string",
+      "digest": "02153a6c",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "Calendar.max": {
+      "type": "string",
+      "digest": "02153a6c",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "Calendar.min": {
+      "type": "string",
+      "digest": "02153a6c",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "Calendar.onChange": {
+      "type": "(value: string) => void",
+      "digest": "51c5ab1c",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "Calendar.onFocusDateChange": {
+      "type": "(focusDate: string) => void",
+      "digest": "789d367e",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "Calendar.value": {
+      "type": "string",
+      "digest": "701cd165",
+      "verdict": "rewritten",
+      "reason": "null is removed: the type is a string."
+    },
+    "Calendar.weekStartsOn": {
+      "type": "0 | 1 | 2 | 3 | 4 | 5 | 6",
+      "digest": "8091fa35",
+      "verdict": "rewritten",
+      "reason": "The day-name values are removed: the type is 0 to 6."
+    },
+    "Card.variant": {
+      "type": "'default' | 'transparent' | 'muted' | 'blue' | 'cyan' | 'gray' | 'green' | 'orange' | 'pink' | 'purple' | 'red' | 'teal' | 'yellow' | 'body' | 'surface'",
+      "digest": "fa9231d2",
+      "verdict": "rewritten",
+      "reason": "The CSS custom property wording is replaced by the theme color the variant uses."
+    },
+    "Carousel.hasSnap": {
+      "type": "boolean",
+      "digest": "93ef1b73",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "ChatComposerTokenElement.token": {
+      "type": "ChatComposerToken",
+      "digest": "9a23b1e1",
+      "verdict": "rewritten",
+      "reason": "The custom render form is removed: the type is the badge config only."
+    },
+    "ChatMessageBubble.width": {
+      "type": "'fill'",
+      "digest": "1b233792",
+      "verdict": "rewritten",
+      "reason": "The numeric and CSS widths are removed: the type is 'fill'."
+    },
+    "ChatSendButton.sendIcon": {
+      "type": "IconName",
+      "digest": "24aa84b3",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "ChatSendButton.stopIcon": {
+      "type": "IconName",
+      "digest": "24aa84b3",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "ChatTokenizedText.tokens": {
+      "type": "ReadonlyArray<ChatComposerToken>",
+      "digest": "aac950a8",
+      "verdict": "rewritten",
+      "reason": "Custom-render tokens are removed: each token is a badge config."
+    },
+    "ChatToolCalls.calls": {
+      "type": "ReadonlyArray<ChatToolCallItem>",
+      "digest": "7f425c46",
+      "verdict": "rewritten",
+      "reason": "node, stats and data are removed from the field list: the item type lacks them."
+    },
+    "CheckboxInput.labelIcon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "rewritten",
+      "reason": "'or custom content' is removed: the type takes an icon name."
+    },
+    "CheckboxInput.onChange": {
+      "type": "(checked: boolean) => void",
+      "digest": "96ceb587",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "CheckboxInput.status": {
+      "type": "{type: 'error' | 'warning' | 'success'; message: string}",
+      "digest": "9f29474c",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "CheckboxListItem.description": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "CheckboxListItem.label": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "Citation.source": {
+      "type": "CitationSource",
+      "digest": "e6c1bf78",
+      "verdict": "rewritten",
+      "reason": "The icon node is removed: the source type has title, url and src."
+    },
+    "ClickableCard.onClick": {
+      "type": "() => void",
+      "digest": "ccdc9d3f",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "Code.children": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "CodeBlock.language": {
+      "type": "string",
+      "digest": "52981c68",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "CodeBlock.maxHeight": {
+      "type": "number",
+      "digest": "0a192ba6",
+      "verdict": "fits",
+      "reason": "The words describe a number only; no CSS length or string is offered."
+    },
+    "CodeBlock.syntaxTheme": {
+      "type": "SyntaxThemeDefinition",
+      "digest": "9dcf3688",
+      "verdict": "rewritten",
+      "reason": "The core package path and defineSyntaxTheme become the library's syntaxThemes presets or a SyntaxThemeDefinition."
+    },
+    "CodeBlock.width": {
+      "type": "'content' | 'fill'",
+      "digest": "00f422f8",
+      "verdict": "rewritten",
+      "reason": "Web widths are mapped to 'content' and 'fill' (Native values line): the type is that union."
+    },
+    "CollapsibleGroup.defaultValue": {
+      "type": "ReadonlyArray<string>",
+      "digest": "4e36b6a8",
+      "verdict": "rewritten",
+      "reason": "The string form is removed: the type is an array of values."
+    },
+    "CollapsibleGroup.onChange": {
+      "type": "(value: ReadonlyArray<string>) => void",
+      "digest": "c6958a8a",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "CollapsibleGroup.value": {
+      "type": "ReadonlyArray<string>",
+      "digest": "4e36b6a8",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "CommandPalette.searchSource": {
+      "type": "SearchSource",
+      "digest": "3ac67708",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "ComplexSelector.children": {
+      "type": "React.ReactNode",
+      "digest": "4007945e",
+      "verdict": "rewritten",
+      "reason": "The render-function arguments are removed: children are content here."
+    },
+    "ComplexSelector.onChange": {
+      "type": "(value: string) => void",
+      "digest": "3e306ecf",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "ComplexSelector.placeholder": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "ComplexSelector.startIcon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "ComplexSelector.triggerLabel": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "rewritten",
+      "reason": "'Label/content' becomes 'Label': the type is a string."
+    },
+    "ComplexSelector.value": {
+      "type": "string",
+      "digest": "679a076f",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "ContextMenu.items": {
+      "type": "ReadonlyArray<ContextMenuOption>",
+      "digest": "99f631ec",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "ContextMenu.presentation": {
+      "type": "'popover' | 'bottom-sheet' | 'adaptive' | 'auto' | 'native'",
+      "digest": "9d0b4f89",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "DateInput.format": {
+      "type": "'date' | 'date_long' | 'date_weekday' | 'system_date'",
+      "digest": "67c363e0",
+      "verdict": "rewritten",
+      "reason": "The function form is removed: the type is the four named formats."
+    },
+    "DateInput.max": {
+      "type": "string",
+      "digest": "02153a6c",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "DateInput.min": {
+      "type": "string",
+      "digest": "02153a6c",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "DateInput.onChange": {
+      "type": "(value: string) => void",
+      "digest": "789d367e",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "DateInput.value": {
+      "type": "string",
+      "digest": "02153a6c",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "DateInput.weekStartsOn": {
+      "type": "0 | 1 | 2 | 3 | 4 | 5 | 6",
+      "digest": "8091fa35",
+      "verdict": "rewritten",
+      "reason": "The day-name values are removed: the type is 0 to 6."
+    },
+    "DateRangeInput.max": {
+      "type": "string",
+      "digest": "02153a6c",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "DateRangeInput.min": {
+      "type": "string",
+      "digest": "02153a6c",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "DateRangeInput.onChange": {
+      "type": "(value: DateRange) => void",
+      "digest": "f40faf71",
+      "verdict": "rewritten",
+      "reason": "Clearing commits {start: '', end: ''} (DateRangeInput.tsx), not null."
+    },
+    "DateRangeInput.presentation": {
+      "type": "'popover' | 'bottom-sheet' | 'native' | 'adaptive-bottom-sheet' | 'adaptive-native'",
+      "digest": "f9e06c0a",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "DateRangeInput.presets": {
+      "type": "ReadonlyArray<DateRangePreset>",
+      "digest": "3a20f5ef",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "DateRangeInput.value": {
+      "type": "DateRange",
+      "digest": "8cb4cd55",
+      "verdict": "rewritten",
+      "reason": "'or null' is removed: the type is a DateRange."
+    },
+    "DateRangeInput.weekStartsOn": {
+      "type": "0 | 1 | 2 | 3 | 4 | 5 | 6",
+      "digest": "8091fa35",
+      "verdict": "rewritten",
+      "reason": "The day-name values are removed: the type is 0 to 6."
+    },
+    "DateTimeInput.max": {
+      "type": "string",
+      "digest": "0e045192",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "DateTimeInput.min": {
+      "type": "string",
+      "digest": "0e045192",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "DateTimeInput.onChange": {
+      "type": "(value: string) => void",
+      "digest": "b8ffacfb",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "DateTimeInput.value": {
+      "type": "string",
+      "digest": "0e045192",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "DateTimeInput.weekStartsOn": {
+      "type": "0 | 1 | 2 | 3 | 4 | 5 | 6",
+      "digest": "8091fa35",
+      "verdict": "rewritten",
+      "reason": "The day-name values are removed: the type is 0 to 6."
+    },
+    "Dialog.onOpenChange": {
+      "type": "(isOpen: boolean) => void",
+      "digest": "60054c01",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "DialogHeader.onOpenChange": {
+      "type": "(isOpen: boolean) => void",
+      "digest": "60054c01",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "Divider.label": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "rewritten",
+      "reason": "Numbers, null and booleans are removed: the type is a string."
+    },
+    "DrawerHeader.onOpenChange": {
+      "type": "(isOpen: boolean) => void",
+      "digest": "60054c01",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "DropdownMenu.button": {
+      "type": "DropdownMenuButtonProps",
+      "digest": "1e4bcece",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "DropdownMenu.items": {
+      "type": "ReadonlyArray<DropdownMenuOption>",
+      "digest": "e16052b2",
+      "verdict": "rewritten",
+      "reason": "target and rel are removed from the action-item fields: the option type lacks them."
+    },
+    "DropdownMenu.presentation": {
+      "type": "'popover' | 'bottom-sheet' | 'adaptive' | 'auto' | 'native'",
+      "digest": "9d0b4f89",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "DropdownMenu.renderTrigger": {
+      "type": "DropdownMenuTriggerRenderer",
+      "digest": "340ceb64",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "DropdownMenuCheckboxItem.description": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "DropdownMenuCheckboxItem.icon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "DropdownMenuCheckboxItem.label": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "DropdownMenuGroup.title": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "DropdownMenuItem.description": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "DropdownMenuItem.icon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "DropdownMenuItem.label": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "DropdownMenuItem.onClick": {
+      "type": "() => void",
+      "digest": "87e62059",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "DropdownMenuRadioItem.description": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "DropdownMenuRadioItem.icon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "DropdownMenuRadioItem.label": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "DropdownMenuSubMenu.description": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "DropdownMenuSubMenu.icon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "DropdownMenuSubMenu.label": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "EmptyState.icon": {
+      "type": "IconName",
+      "digest": "24aa84b3",
+      "verdict": "rewritten",
+      "reason": "'or illustration' becomes an icon name: the type takes an icon name."
+    },
+    "Field.labelIcon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "FieldLabel.description": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "rewritten",
+      "reason": "'content' becomes 'text': the type is a string."
+    },
+    "FieldLabel.labelIcon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "rewritten",
+      "reason": "'rendered icon content' is removed: the type takes an icon name."
+    },
+    "FieldStatus.variant": {
+      "type": "'attached' | 'detached'",
+      "digest": "db5d53d4",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "FileInput.onChange": {
+      "type": "(files: ReadonlyArray<FileInputFile>) => void",
+      "digest": "b2df3fe3",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "FileInput.value": {
+      "type": "ReadonlyArray<FileInputFile>",
+      "digest": "ca40f7bb",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "GridSpan.columns": {
+      "type": "number",
+      "digest": "9639e01e",
+      "verdict": "rewritten",
+      "reason": "The 'full' value is removed: the type is a number."
+    },
+    "HStack.align": {
+      "type": "'start' | 'center' | 'end' | 'stretch' | 'baseline'",
+      "digest": "3e1faeac",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "HStack.vAlign": {
+      "type": "'start' | 'center' | 'end' | 'stretch' | 'baseline'",
+      "digest": "3e1faeac",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "Heading.children": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "Icon.color": {
+      "type": "'primary' | 'secondary' | 'tertiary' | 'disabled' | 'accent' | 'info' | 'success' | 'error' | 'warning' | 'inherit'",
+      "digest": "06366fe7",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "Icon.icon": {
+      "type": "IconName",
+      "digest": "6cef74a0",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "IconButton.icon": {
+      "type": "IconName | React.ReactElement",
+      "digest": "9f4378cc",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "IconButton.onClick": {
+      "type": "() => void",
+      "digest": "20e9d7a5",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "IconButton.size": {
+      "type": "'sm' | 'md' | 'lg' | 'xl'",
+      "digest": "008eaa33",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "IconButton.width": {
+      "type": "'content' | 'fill'",
+      "digest": "3f96d3c7",
+      "verdict": "rewritten",
+      "reason": "'Numbers are treated as pixels, strings are used as-is' becomes what 'fill' does: the type is 'content' | 'fill'."
+    },
+    "InputClearButton.onClick": {
+      "type": "() => void",
+      "digest": "96a76f07",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "InternationalizationProvider.messages": {
+      "type": "StringMessagesByLocale",
+      "digest": "e15b6073",
+      "verdict": "rewritten",
+      "reason": "'a rich or generated runtime catalog' becomes that locale's strings: the type is a map of locale to a subset of the strings catalog."
+    },
+    "InternationalizationProvider.overrides": {
+      "type": "StringMessagesByLocale",
+      "digest": "9ae455eb",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "Item.density": {
+      "type": "'compact' | 'balanced' | 'spacious' | 'table'",
+      "digest": "041e35c3",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "Item.label": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "Item.onClick": {
+      "type": "() => void",
+      "digest": "87e62059",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "LayerProvider.toast": {
+      "type": "LayerToastConfig",
+      "digest": "104bb6dd",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "LayoutPanel.resizable": {
+      "type": "ResizableProps | UseResizableResult",
+      "digest": "5b3fb4d4",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "LayoutPanel.width": {
+      "type": "number",
+      "digest": "0a192ba6",
+      "verdict": "rewritten",
+      "reason": "'Numbers are treated as pixels, strings are used as-is' becomes 'in dp': the type is a number."
+    },
+    "Lightbox.media": {
+      "type": "ReadonlyArray<LightboxMedia>",
+      "digest": "97e7dff4",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "Link.children": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "Link.onClick": {
+      "type": "() => void",
+      "digest": "93654b6d",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "LinkProvider.component": {
+      "type": "(href: string) => void",
+      "digest": "b337e86e",
+      "verdict": "rewritten",
+      "reason": "Reworded as the opener function the type is ((href) => void), not a link component."
+    },
+    "List.density": {
+      "type": "'compact' | 'balanced' | 'spacious' | 'table'",
+      "digest": "041e35c3",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "ListItem.label": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "ListItem.onClick": {
+      "type": "() => void",
+      "digest": "87e62059",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "Markdown.contentWidth": {
+      "type": "number",
+      "digest": "0a192ba6",
+      "verdict": "fits",
+      "reason": "The words describe a number only; no CSS length or string is offered."
+    },
+    "Markdown.onLinkClick": {
+      "type": "(href: string) => void",
+      "digest": "111cf2ed",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "MetadataList.columns": {
+      "type": "'multi' | 'single'",
+      "digest": "1d152afa",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "MetadataList.label": {
+      "type": "{position?: 'start' | 'top'; width?: number}",
+      "digest": "c0351f7a",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "MoreMenu.icon": {
+      "type": "IconName",
+      "digest": "24aa84b3",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "MoreMenu.items": {
+      "type": "ReadonlyArray<DropdownMenuOption>",
+      "digest": "e16052b2",
+      "verdict": "fits",
+      "reason": "The words describe content the React Native type takes; no web-only form is offered."
+    },
+    "MoreMenu.presentation": {
+      "type": "'popover' | 'bottom-sheet' | 'adaptive' | 'auto' | 'native'",
+      "digest": "9d0b4f89",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "MultiSelector.emptySearchText": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "rewritten",
+      "reason": "'Content' becomes 'Text': the type is a string."
+    },
+    "MultiSelector.emptyText": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "rewritten",
+      "reason": "'Content' becomes 'Text': the type is a string."
+    },
+    "MultiSelector.options": {
+      "type": "ReadonlyArray<MultiSelectorOption>",
+      "digest": "41d01954",
+      "verdict": "rewritten",
+      "reason": "Strings, icons, dividers, sections and `action` are removed: the option type is {value, label?, disabled?}."
+    },
+    "MultiSelector.startIcon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "NavHeadingMenu.minWidth": {
+      "type": "number",
+      "digest": "0a192ba6",
+      "verdict": "fits",
+      "reason": "The words describe a number only; no CSS length or string is offered."
+    },
+    "NavHeadingMenuItem.description": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "NavHeadingMenuItem.icon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "NavHeadingMenuItem.label": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "NumberInput.labelIcon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "NumberInput.startIcon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "NumberInput.width": {
+      "type": "number",
+      "digest": "0a192ba6",
+      "verdict": "fits",
+      "reason": "The words describe a number only; no CSS length or string is offered."
+    },
+    "Outline.items": {
+      "type": "ReadonlyArray<OutlineItem>",
+      "digest": "520cbb57",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "OverflowList.onOverflowChange": {
+      "type": "(overflowItems: ReadonlyArray<OverflowItem>) => void",
+      "digest": "a79f0662",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "OverflowList.overflowRenderer": {
+      "type": "OverflowRenderer",
+      "digest": "710ccae2",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "Overlay.scrim": {
+      "type": "'dark' | 'light' | 'none'",
+      "digest": "a2e01859",
+      "verdict": "rewritten",
+      "reason": "'Set to false' becomes 'Set to none': the type has 'none', not false."
+    },
+    "Popover.children": {
+      "type": "React.ReactNode",
+      "digest": "97f528a6",
+      "verdict": "fits",
+      "reason": "The words describe content the React Native type takes; no web-only form is offered."
+    },
+    "PowerSearch.config": {
+      "type": "PowerSearchConfig",
+      "digest": "cd2a01f2",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "PowerSearch.filters": {
+      "type": "ReadonlyArray<PowerSearchFilter>",
+      "digest": "51b2256a",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "PowerSearch.onChange": {
+      "type": "(filters: ReadonlyArray<PowerSearchFilter>, changeType: 'add' | 'edit' | 'remove', index: number) => void",
+      "digest": "df48aedd",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "PowerSearch.resultCount": {
+      "type": "string",
+      "digest": "20633cf2",
+      "verdict": "rewritten",
+      "reason": "Reworded as 'shown as given': the type is a string."
+    },
+    "PowerSearch.startIcon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "PowerSearch.statusVariant": {
+      "type": "'attached' | 'detached'",
+      "digest": "aa7c2166",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "PowerSearchFilterEditor.config": {
+      "type": "PowerSearchConfig",
+      "digest": "cd2a01f2",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "PowerSearchFilterEditor.filter": {
+      "type": "PowerSearchFilter",
+      "digest": "626d2b1b",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "PowerSearchFilterEditor.mode": {
+      "type": "'add' | 'edit'",
+      "digest": "cdf43be4",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "PowerSearchFilterEditor.onSave": {
+      "type": "(filter: PowerSearchFilter) => void",
+      "digest": "d8a2a51d",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "PowerSearchToken.config": {
+      "type": "PowerSearchConfig",
+      "digest": "cd2a01f2",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "PowerSearchToken.field": {
+      "type": "PowerSearchField",
+      "digest": "f3a5f9b6",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "PowerSearchToken.filter": {
+      "type": "PowerSearchFilter",
+      "digest": "784ef4c9",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "PowerSearchToken.operator": {
+      "type": "PowerSearchOperator",
+      "digest": "d01c002f",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "RadioListItem.description": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "rewritten",
+      "reason": "The links-and-buttons sentence is removed: the type is a string."
+    },
+    "RadioListItem.label": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "rewritten",
+      "reason": "The rich-label sentence is removed: the type is a string."
+    },
+    "ResizeHandle.resizable": {
+      "type": "ResizableProps",
+      "digest": "e4f2f2aa",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "SegmentedControlItem.icon": {
+      "type": "IconName",
+      "digest": "24aa84b3",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "SelectableCard.isSelected": {
+      "type": "boolean",
+      "digest": "2c913e1d",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "SelectableCard.onChange": {
+      "type": "(isSelected: boolean) => void",
+      "digest": "e557d859",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "Selector.emptySearchText": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "rewritten",
+      "reason": "'Content' becomes 'Text': the type is a string."
+    },
+    "Selector.emptyText": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "rewritten",
+      "reason": "'Content' becomes 'Text': the type is a string."
+    },
+    "Selector.options": {
+      "type": "ReadonlyArray<SelectorOptionData>",
+      "digest": "41d01954",
+      "verdict": "rewritten",
+      "reason": "Strings, descriptions, icons, dividers and sections are removed: the option type is {value, label?, disabled?}."
+    },
+    "Selector.startIcon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "SelectorOption.description": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "SelectorOption.icon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "SelectorOption.label": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "SideNav.collapsible": {
+      "type": "{defaultIsCollapsed?: boolean; isCollapsed?: boolean; onCollapsedChange?: (arg0: boolean) => void; hasButton?: boolean; buttonLabel?: string}",
+      "digest": "406806c5",
+      "verdict": "rewritten",
+      "reason": "The `true` form is removed: the type is the config object."
+    },
+    "SideNavCollapseButton.collapsible": {
+      "type": "{isCollapsed: boolean; onCollapsedChange: (arg0: boolean) => void}",
+      "digest": "6e0b65e1",
+      "verdict": "rewritten",
+      "reason": "'with all its keys' becomes isCollapsed and onCollapsedChange: the type has those two."
+    },
+    "SideNavItem.collapsible": {
+      "type": "{defaultIsCollapsed?: boolean; isCollapsed?: boolean; onCollapsedChange?: (arg0: boolean) => void}",
+      "digest": "8971587b",
+      "verdict": "rewritten",
+      "reason": "The `true` form is removed: the type is the config object."
+    },
+    "SideNavItem.icon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "SideNavItem.onClick": {
+      "type": "() => void",
+      "digest": "87e62059",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "SideNavItem.selectedIcon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "Skeleton.height": {
+      "type": "number",
+      "digest": "0a192ba6",
+      "verdict": "fits",
+      "reason": "The words describe a number only; no CSS length or string is offered."
+    },
+    "Skeleton.radius": {
+      "type": "'0' | '1' | '2' | '3' | '4' | 'none' | 'rounded'",
+      "digest": "f15b45fd",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "Skeleton.width": {
+      "type": "number",
+      "digest": "0a192ba6",
+      "verdict": "fits",
+      "reason": "The words describe a number only; no CSS length or string is offered."
+    },
+    "Slider.onChange": {
+      "type": "(value: number) => void",
+      "digest": "cac31374",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "Slider.onChangeEnd": {
+      "type": "(value: number) => void",
+      "digest": "cac31374",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "Slider.value": {
+      "type": "number",
+      "digest": "8b2fc532",
+      "verdict": "rewritten",
+      "reason": "The [number, number] range form is removed: the type is a number."
+    },
+    "Spinner.label": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "rewritten",
+      "reason": "'content' becomes 'text': the type is a string."
+    },
+    "StatusDot.icon": {
+      "type": "IconName",
+      "digest": "24aa84b3",
+      "verdict": "rewritten",
+      "reason": "The booleans and `cond && <Icon />` sentence is removed: the type takes an icon name."
+    },
+    "Step.indicator": {
+      "type": "'auto' | 'number' | 'none'",
+      "digest": "281ee06f",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "Switch.labelIcon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "Switch.onChange": {
+      "type": "(checked: boolean) => void",
+      "digest": "96ceb587",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "SyntaxTheme.theme": {
+      "type": "SyntaxThemeDefinition",
+      "digest": "9dcf3688",
+      "verdict": "rewritten",
+      "reason": "The core package path and defineSyntaxTheme become the library's syntaxThemes presets or a SyntaxThemeDefinition."
+    },
+    "TabList.overflow": {
+      "type": "'auto' | 'scroll' | 'visible' | 'menu'",
+      "digest": "96e09956",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "TabMenu.options": {
+      "type": "ReadonlyArray<TabMenuOption>",
+      "digest": "68c1406e",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "Table.columns": {
+      "type": "ReadonlyArray<TableColumn>",
+      "digest": "cc37597e",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "Table.data": {
+      "type": "ReadonlyArray<TableRowData>",
+      "digest": "a41a65cc",
+      "verdict": "rewritten",
+      "reason": "The generic `T extends Record` wording becomes TableRowData, the type here."
+    },
+    "Table.idKey": {
+      "type": "string",
+      "digest": "439e50e3",
+      "verdict": "rewritten",
+      "reason": "The function form is removed: the type is a property name."
+    },
+    "TableSelectionToolbar.selection": {
+      "type": "TableSelectionState",
+      "digest": "b10e5c42",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "Text.children": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "Text.color": {
+      "type": "'primary' | 'secondary' | 'disabled' | 'placeholder' | 'accent' | 'inherit' | 'success' | 'warning' | 'error' | 'info'",
+      "digest": "1f22d8a8",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "TextArea.autoCapitalize": {
+      "type": "'none' | 'sentences' | 'words' | 'characters'",
+      "digest": "225e5c95",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "TextArea.onBlur": {
+      "type": "() => void",
+      "digest": "4708fd16",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "TextArea.onChange": {
+      "type": "(value: string) => void",
+      "digest": "f130e12d",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "TextArea.onFocus": {
+      "type": "() => void",
+      "digest": "4708fd16",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "TextArea.startIcon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "TextInput.autoCapitalize": {
+      "type": "'none' | 'sentences' | 'words' | 'characters'",
+      "digest": "225e5c95",
+      "verdict": "fits",
+      "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
+    },
+    "TextInput.onChange": {
+      "type": "(value: string) => void",
+      "digest": "0a22ed4f",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "TextInput.startIcon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "Theme.theme": {
+      "type": "ThemeDefinition",
+      "digest": "21e1c682",
+      "verdict": "rewritten",
+      "reason": "The motion tempo and character sentence is removed: this package's MotionTokens has neither."
+    },
+    "Thumbnail.onClick": {
+      "type": "() => void",
+      "digest": "87e62059",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "Thumbnail.onRemove": {
+      "type": "() => void",
+      "digest": "87e62059",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "TimeInput.max": {
+      "type": "string",
+      "digest": "c03da59b",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "TimeInput.min": {
+      "type": "string",
+      "digest": "c03da59b",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "TimeInput.onChange": {
+      "type": "(value: string) => void",
+      "digest": "8a6550ec",
+      "verdict": "rewritten",
+      "reason": "Clearing commits '' (internal/TimeSegment.tsx), not undefined."
+    },
+    "TimeInput.value": {
+      "type": "string",
+      "digest": "c03da59b",
+      "verdict": "fits",
+      "reason": "The words describe the string value (its format where they give one); they offer no other form."
+    },
+    "Timestamp.value": {
+      "type": "string",
+      "digest": "20633cf2",
+      "verdict": "rewritten",
+      "reason": "Reworded for the string type: digits are read as Unix seconds (internal/format.ts parseInstant), else an ISO 8601 date-time."
+    },
+    "ToggleButton.children": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "ToggleButton.icon": {
+      "type": "IconName",
+      "digest": "24aa84b3",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "ToggleButton.onPressedChange": {
+      "type": "(isPressed: boolean) => void",
+      "digest": "b0e7c6cc",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "ToggleButton.pressedIcon": {
+      "type": "IconName",
+      "digest": "24aa84b3",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "ToggleButtonGroup.onChange": {
+      "type": "(value: ReadonlyArray<string>) => void",
+      "digest": "07ef02e2",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "ToggleButtonGroup.value": {
+      "type": "ReadonlyArray<string>",
+      "digest": "4e36b6a8",
+      "verdict": "rewritten",
+      "reason": "The single-string form is removed: the type is an array."
+    },
+    "Token.icon": {
+      "type": "IconName",
+      "digest": "24aa84b3",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "Token.onClick": {
+      "type": "() => void",
+      "digest": "87e62059",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "Token.onRemove": {
+      "type": "() => void",
+      "digest": "87e62059",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "Tokenizer.emptySearchText": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "Tokenizer.onChange": {
+      "type": "(items: ReadonlyArray<TokenizerItem>, change: TokenizerChange) => void",
+      "digest": "05fe154d",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "Tokenizer.searchSource": {
+      "type": "TokenizerSearchSource",
+      "digest": "3fc5b850",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "Tokenizer.startIcon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "Tokenizer.value": {
+      "type": "ReadonlyArray<TokenizerItem>",
+      "digest": "040a3476",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "TopNavItem.icon": {
+      "type": "IconName",
+      "digest": "24aa84b3",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "TopNavMegaMenuItem.icon": {
+      "type": "IconName",
+      "digest": "24aa84b3",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "TopNavMenu.items": {
+      "type": "ReadonlyArray<TopNavMenuItemData>",
+      "digest": "c0726b26",
+      "verdict": "rewritten",
+      "reason": "The hasCloseOnSelect sentence and the mouse case are removed: the item type has no hasCloseOnSelect."
+    },
+    "TreeList.items": {
+      "type": "ReadonlyArray<TreeListItemData>",
+      "digest": "ffe2ced5",
+      "verdict": "fits",
+      "reason": "The words describe content the React Native type takes; no web-only form is offered."
+    },
+    "Typeahead.emptySearchText": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
+    "Typeahead.onChange": {
+      "type": "(item: TypeaheadValue) => void",
+      "digest": "a3dd1f86",
+      "verdict": "fits",
+      "reason": "The words name no callback argument beyond what the React Native callback passes."
+    },
+    "Typeahead.searchSource": {
+      "type": "SearchSource",
+      "digest": "3ac67708",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "Typeahead.startIcon": {
+      "type": "IconName",
+      "digest": "82eba32c",
+      "verdict": "fits",
+      "reason": "The words name an icon (an icon name); the type takes an icon name, and offer no element."
+    },
+    "Typeahead.value": {
+      "type": "TypeaheadValue",
+      "digest": "31d4c5b0",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    },
+    "TypeaheadItem.item": {
+      "type": "SearchableItem",
+      "digest": "31d4c5b0",
+      "verdict": "fits",
+      "reason": "The words name only fields and forms the React Native type has."
+    }
+  }
+}

@@ -80,7 +80,9 @@ export function Carousel({
   ...base
 }: CarouselProps): React.JSX.Element {
   useInspectable('Carousel', base);
-  reportUnknownProps('Carousel', base);
+  if (__DEV__) {
+    reportUnknownProps('Carousel', base);
+  }
   const s = useCarouselStyles();
   const stack = useStackStyles();
   const a = useAstryx();

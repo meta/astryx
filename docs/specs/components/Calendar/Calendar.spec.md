@@ -50,6 +50,7 @@ system_specs:
     spec:AST-085,
     spec:AST-102,
     spec:AST-111,
+    spec:AST-085/FR1,
   ]
 ---
 

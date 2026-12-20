@@ -109,10 +109,12 @@ export function toNativeMenu(
 function isDisabledOf(
   node: SystemMenuAction | SystemMenuGroup,
 ): boolean | undefined {
-  reportUnknownProps(
-    node.type === 'menu' ? 'SystemMenuView menu' : 'SystemMenuView action',
-    node,
-  );
+  if (__DEV__) {
+    reportUnknownProps(
+      node.type === 'menu' ? 'SystemMenuView menu' : 'SystemMenuView action',
+      node,
+    );
+  }
   let value = node.isDisabled;
   return value;
 }

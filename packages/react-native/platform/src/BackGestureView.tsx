@@ -39,7 +39,9 @@ export function BackGestureView(
   allProps: BackGestureViewProps,
 ): React.JSX.Element {
   // Checked under this view's name; the gesture owner view it renders skips the check.
-  reportUnknownProps('BackGestureView', allProps);
+  if (__DEV__) {
+    reportUnknownProps('BackGestureView', allProps);
+  }
   const {backGesture = 'atLeadingEdge', children, ...props} = allProps;
   return GestureOwnerViewContent({
     ...props,

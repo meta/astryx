@@ -162,7 +162,7 @@ export type TimeInputHourFormat = '12h' | '24h';
 /** @deprecated Use {@link TimeInputPresentation} via the `presentation` prop. */
 export type TimeInputNativePicker = 'touch' | 'always' | 'never';
 
-/** Which surface TimeInput uses for time selection (`spec:AST-043` FR1). */
+/** Which surface TimeInput uses for time selection. */
 export type TimeInputPresentation = InputPresentation;
 
 // Re-export shared types for convenience
@@ -553,8 +553,7 @@ function TimeField({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), containerRef);
 
   // In grouped mode the status message renders as a visually-hidden node that
@@ -574,10 +573,10 @@ function TimeField({
     }
   }, [announce, inputGroup, status?.message, status?.type]);
 
-  // A disabled field never renders native `disabled` (spec:AST-085 FR1): the
-  // input stays focusable via aria-disabled, and readOnly plus the value
-  // mutation guards block typing. The disabled-reason tooltip's listeners
-  // attach to the input container.
+  // A disabled field never renders native `disabled`: the input stays focusable
+  // via aria-disabled, and readOnly plus the value mutation guards block
+  // typing. The disabled-reason tooltip's listeners attach to the input
+  // container.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
   const disabledMessageTooltip = useTooltip({
     placement: 'above',
@@ -919,7 +918,7 @@ function TimeField({
             aria-disabled={isDisabled ? 'true' : undefined}
             readOnly={isDisabled || undefined}
             // The browser still dispatches a click on an aria-disabled input,
-            // so a caller's onClick is skipped too (spec:AST-085 FR2).
+            // so a caller's onClick is skipped too.
             onClick={isDisabled ? undefined : controlProps.onClick}
             autoFocus={hasAutoFocus}
             data-autofocus={hasAutoFocus || undefined}

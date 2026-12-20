@@ -183,7 +183,7 @@ export type DateInputSize = keyof typeof sizeStyles;
 /** @deprecated Use {@link DateInputPresentation} via the `presentation` prop. */
 export type DateInputNativePicker = 'touch' | 'always' | 'never';
 
-/** Which surface collects the date (`spec:AST-043` FR1; no `text-input` — TimeInput-only). */
+/** Which surface collects the date (no `text-input`: that one is TimeInput-only). */
 export type DateInputPresentation = PickerPresentation;
 
 export type DateInputFormat = Extract<
@@ -680,13 +680,12 @@ function PointerDateField({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), inputRef);
   const isEffectivelyDisabled = isDisabled || isBusy;
 
-  // A disabled or busy field never renders native `disabled` (spec:AST-085
-  // FR1): the input and calendar button stay focusable via aria-disabled.
+  // A disabled or busy field never renders native `disabled`: the input
+  // and calendar button stay focusable via aria-disabled.
   // Typing is blocked with readOnly and value mutation guards; calendar
   // activation is blocked by the isEffectivelyDisabled guards. The
   // disabled-reason tooltip's listeners attach to the input container. Only
@@ -975,8 +974,7 @@ function PointerDateField({
           sizeStyles[size],
           inputRowSizeStyles[size],
           // Disabled paint belongs to the disabled state only; a busy field
-          // keeps its ordinary paint and shows the Spinner (spec:AST-085
-          // FR6, family:buttons FR4).
+          // keeps its ordinary paint and shows the Spinner.
           isDisabled && inputWrapperStyles.disabled,
           isEffectivelyDisabled && inputDisabledFocusStyles.inputFocusRing,
           fieldStatus && inputStatusBorderStyles[fieldStatus.type],

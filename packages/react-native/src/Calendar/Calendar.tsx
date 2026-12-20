@@ -26,6 +26,8 @@ export type CalendarProps = CalendarCoreProps & RNBaseProps;
 
 export function Calendar(props: CalendarProps): React.JSX.Element {
   useInspectable('Calendar', props);
-  reportUnknownProps('Calendar', props);
+  if (__DEV__) {
+    reportUnknownProps('Calendar', props);
+  }
   return <CalendarView {...inspectProps(props)} isStandalone />;
 }
