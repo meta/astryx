@@ -77,6 +77,27 @@ None.
 
 No component-local concept beyond the consumer props.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: CommandPaletteGroup
+cites: [FR1, AV1, FR4, AR1]
+outcome:
+  role: group
+  name: visible-label
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  heading: {type: string, required: true, doc: Group heading text.}
+  children: {type: content, required: true, doc: CommandPaletteItem children.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                         | Basis                    |

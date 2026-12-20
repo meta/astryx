@@ -108,6 +108,60 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Availability  | enabled; disabled                                   | Whether pointer activation is available.          | All uses                 | enabled | `component:CommandPaletteItem` | Stable    | Disabled suppresses consumer and component callbacks.     |
 | Item identity | context-generated id; standalone caller-provided id | DOM identity used by active-descendant or caller. | Contextual or standalone | absent  | component or caller            | Stable    | Context identity wins only for a registered item.         |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: CommandPaletteItem
+cites: [FR1, AR1, AR3, AV1, AV3, FR5, ORD3, PR1, PR2]
+outcome:
+  role: option
+  name: visible-label
+  reachable: when-enabled
+  sequential: confirm
+  states: [selected, disabled]
+parts:
+  root: {}
+  item: {}
+  content: {}
+props:
+  value:
+    type: string
+    required: true
+    doc: Unique value used for item identity, highlight lookup, and selection.
+  children:
+    type: content
+    required: true
+    doc: Non-interactive item content such as a label, icon, description, or keyboard shortcut.
+  onSelect:
+    type: callback(string)
+    doc: Called after this item is activated by pointer.
+  isHighlighted:
+    type: boolean
+    default: false
+    doc: Whether this item is the active keyboard result.
+  isSelected:
+    type: boolean
+    default: false
+    doc: Whether this item represents the selected value in picker mode.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Whether the item is unavailable and suppresses pointer activation.
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                              | Basis                                                         |

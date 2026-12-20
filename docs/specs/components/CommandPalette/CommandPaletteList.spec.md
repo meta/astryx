@@ -103,6 +103,30 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Accessible name | caller `aria-label`; caller `label`; translated default | Name announced for the results listbox.           | All uses                                  | `@astryx.commandPalette.list.label` ("Commands" in English) | `component:CommandPaletteList` | Stable    | An empty `label` leaves the listbox unnamed; callers supply a real name. |
 | List identity   | context list id; caller `id`                            | DOM id the CommandPalette query field references. | Inside CommandPalette; standalone         | Context id inside CommandPalette; caller `id` standalone    | `component:CommandPalette`     | Stable    | Inside CommandPalette a caller `id` is replaced by the context id.       |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: CommandPaletteList
+cites: [FR1, AR1, AV1, AV2, FR2, FR4, ORD1, ORD2, PR1]
+outcome:
+  role: list-box
+  name: label-prop
+  reachable: when-enabled
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  children: {type: content, required: true, doc: 'Items, groups, and empty states.'}
+  label:
+    type: string
+    default: Commands
+    doc: Accessible label for the listbox.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Basis                    |
