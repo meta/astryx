@@ -36,6 +36,9 @@ test.afterAll(async () => {
 test('a disabled editor shows the focus ring under keyboard focus, and only then', async ({
   page,
 }) => {
+  // The field fades its border and ring in. Reduced motion makes the
+  // change take effect at once, so each read sees the settled ring.
+  await page.emulateMedia({reducedMotion: 'reduce'});
   const url = `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story&globals=astryxTheme:neutral;colorMode:light`;
   await page.goto(url, {waitUntil: 'load'});
   const editor = page.getByRole('textbox', {name: 'Notes'});
