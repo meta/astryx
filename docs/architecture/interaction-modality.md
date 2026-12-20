@@ -159,8 +159,12 @@ work.
   the control one level down, as in a numbered Item whose own button or link
   sits in the cell beside its marker, the wrapper marks that cell with the
   module's group props, so the ring still reaches the control. Implementation
-  gap: Thumbnail, MultiSelector, SideNavItem, and ChatComposer's body write
-  their own ring conditions.
+  gap: Thumbnail, MultiSelector, and SideNavItem write their own ring
+  conditions. ChatComposer's body keeps its own keyboard-only ring condition,
+  because the shared `:focus-visible` style would also ring the body on a
+  pointer click, which `component:ChatComposer` FR8 rules out; and keyboard
+  focus on its Send button shows the body's `:focus-within` ring beside Send's
+  own, two indicators for one focus move.
 - **INV4 — Every modality has an operable path.** Keyboard, pointer, and touch or
   pen can reach each supported interaction. Hover is never the only discovery or
   activation path. A tooltip's scrolling overflow is the one exception, as
