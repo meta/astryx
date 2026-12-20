@@ -3,8 +3,9 @@
 /**
  * iOS assistive activation of the library's press targets: VoiceOver's double-tap and Full Keyboard Access's Space call
  * the focused element's `accessibilityActivate`, which React Native's new architecture answers only through
- * `onAccessibilityTap`. Every library Pressable carries one that runs its `onPress` (a disabled one none); on Android
- * nothing changes (TalkBack's double-tap goes through the press). Render-model facts; VoiceOver itself is not run here.
+ * `onAccessibilityTap`. Every library Pressable carries one that runs its `onPress` (a disabled one none), except inside
+ * a wrapper that opens from its child's touches, where UIKit's centre tap stays; on Android nothing changes (TalkBack's
+ * double-tap goes through the press). Render-model facts; VoiceOver itself is not run here.
  */
 import React from 'react';
 import {Platform, Text} from 'react-native';
@@ -402,7 +403,7 @@ describe('iOS, no screen reader: inside a wrapper that opens from its child’s 
     });
   });
 
-  it('nested wrappers compose: a Popover whose trigger wraps its Button in a Tooltip or a HoverCard still opens; a Tooltip alone keeps the Pressable’s own activation', () => {
+  it('nested wrappers compose: a Popover whose trigger wraps its Button in a Tooltip or a HoverCard still opens; a Tooltip alone or a default HoverCard keeps the Pressable’s own activation', () => {
     withOS('ios', () => {
       for (const wrap of [
         (child: React.ReactElement) => (
@@ -440,6 +441,16 @@ describe('iOS, no screen reader: inside a wrapper that opens from its child’s 
       assistiveActivate(target);
       expect(onPress).toHaveBeenCalledTimes(1);
       act(() => alone.unmount());
+      // A default HoverCard (auto) opens only from a touch its wrapper is granted, which a press target inside takes.
+      const card = renderWithTheme(
+        <HoverCard content={<Text>Card</Text>}>
+          <Button id="trigger" label="Ada" />
+        </HoverCard>,
+      );
+      expect(
+        typeof findByTestID(card.root, 'trigger').props.onAccessibilityTap,
+      ).toBe('function');
+      act(() => card.unmount());
     });
   });
 
