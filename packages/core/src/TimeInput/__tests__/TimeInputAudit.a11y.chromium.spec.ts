@@ -29,6 +29,7 @@ import {
 const OUTPUT = path.resolve('time-input-audit-evidence');
 const WIDE = {width: 640, height: 480};
 const PHONE = {width: 390, height: 844};
+const NARROW = {width: 320, height: 640};
 
 type Mode = 'light' | 'dark';
 type Theme = 'neutral' | 'gothic' | 'y2k';
@@ -63,6 +64,7 @@ function add(
     modes?: Mode[];
     drive?: Drive;
     isTouch?: boolean;
+    isNarrow?: boolean;
   } = {},
 ) {
   const theme = options.theme ?? 'neutral';
@@ -73,6 +75,9 @@ function add(
     const parts = [story, drive === 'rest' ? '' : drive];
     if (isTouch) {
       parts.push('touch');
+    }
+    if (options.isNarrow) {
+      parts.push('320');
     }
     parts.push(theme);
     if (direction === 'rtl') {
@@ -86,7 +91,7 @@ function add(
       direction,
       drive,
       isTouch,
-      viewport: isTouch ? PHONE : WIDE,
+      viewport: options.isNarrow ? NARROW : isTouch ? PHONE : WIDE,
     });
   }
 }
@@ -106,6 +111,7 @@ add('with-clear-button');
 add('with-clear-button', {drive: 'focus-clear', modes: ['light']});
 add('with-clear-button', {isTouch: true, modes: ['light']});
 add('with-description', {modes: ['light']});
+add('with-description', {isNarrow: true, modes: ['light']});
 add('small-size', {modes: ['light']});
 add('disabled');
 add('disabled-with-message', {drive: 'focus-disabled'});
@@ -556,7 +562,7 @@ for (const item of cases) {
       } else if (item.isTouch) {
         check(control.type === 'time', `touch surface ${control.type}`);
         check(
-          field.openPicker != null && field.openPicker.name.startsWith('Open '),
+          (field.openPicker?.name ?? '').startsWith('Open '),
           'native surface has no named picker button',
         );
       } else {
