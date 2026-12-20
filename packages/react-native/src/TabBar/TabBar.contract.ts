@@ -7,15 +7,9 @@
 // pill with the accessory circle beside it) or system (spanning the width); badges; `minimize` with the screen's scroll
 // (iOS 26's tabBarMinimizeBehavior, drawn: the pill shrinks to the selected tab and the bottom accessory moves inline;
 // Android hides the bar on scroll); a `bottomAccessory` (iOS 26's UITabAccessory). Core TabList's vocabulary names the parts (a tab list, tabs, the selected one).
-// On-screen keyboard (Android): in a tab navigator (drawn, or the system tabs host's bar) the bar and its docked
-// accessory hide while a docked on-screen keyboard is up (GONE / display: none: they leave touch, the accessibility
-// tree and keyboard focus), and the tab screens' bottom inset drops them; they come back as the keyboard hides, as
-// on iOS, where the keyboard covers the bar. On Android 11 and later, with the platform's keyboard dock (the system
-// tabs host always), the bar goes once the keyboard's show has settled and returns as its hide starts, so the
-// keyboard covers it through both; on older versions the system tabs host changes it when the keyboard's insets
-// change; drawn tabs in a binary without the dock follow React Native's keyboard events (the bar goes as the show
-// starts and returns after the keyboard has gone). A hardware keyboard with no on-screen keyboard, or a floating
-// keyboard, keeps the bar.
+// Android: in a tab navigator, the bar and its docked accessory hide while a docked on-screen keyboard is up.
+// They leave touch, the accessibility tree and keyboard focus. The tab screens' bottom inset drops them.
+// They come back as the keyboard hides. A hardware or floating keyboard keeps the bar.
 // web-only, not offered here: TabBarItem panelId (no panel element to point at on a phone screen), aria-label and
 //   aria-labelledby (label names the tab list), TabBarMoreList (the More list is the app's screen)
 // diverges from upstream: onLongPress, layout, minimize, accessory (an IconButton),
