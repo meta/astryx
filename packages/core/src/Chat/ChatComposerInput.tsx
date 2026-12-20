@@ -41,6 +41,7 @@ import {
 } from 'react';
 import {createPortal} from 'react-dom';
 import {useCommittedRefInto} from '../hooks/useCommittedRef';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
 import type {SearchableItem, SearchSource} from '../Typeahead/types';
 import * as stylex from '@stylexjs/stylex';
@@ -78,6 +79,7 @@ import {
 } from './keyboardSurface';
 import {themeProps} from '../utils/themeProps';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
+import {observeContent} from '../utils/sharedMutationObserver';
 import type {EnterKeyHint} from '../Field/textEntryTraits';
 import {
   registerEnglishFallback,
@@ -175,7 +177,7 @@ export type ChatComposerTrigger = {
    */
   deserialize?: (value: string) => ChatComposerToken | null;
   /**
-   * Content shown when the query matched nothing (`spec:AST-056` FR1).
+   * Content shown when the query matched nothing.
    * Takes a `ReactNode`, so a dead end can carry a link or a create row.
    *
    * `null` means "not given", exactly as `undefined` does, so it falls
@@ -370,6 +372,14 @@ function serialize(node: Node): string {
   return result;
 }
 
+function draftKey(editable: HTMLDivElement): string {
+  const hasTokens =
+    editable.querySelector(
+      '[data-astryx-token], [data-astryx-dictation-interim]',
+    ) != null;
+  return `${hasTokens ? '1' : '0'}:${serialize(editable)}`;
+}
+
 // =============================================================================
 // Component
 // =============================================================================
@@ -557,32 +567,86 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     };
   }, [inputControlRef, focusEditableAtEnd]);
 
-  // Syncs the contentEditable DOM with the controlled `value`.
-  useEffect(() => {
-    if (controlledValue === undefined || !editableRef.current) {
-      return;
-    }
-    const pendingEchoes = pendingEchoesRef.current;
-    if (pendingEchoes[0] === controlledValue) {
-      pendingEchoes.shift();
-      return;
-    }
-    const editable = editableRef.current;
-    if (serialize(editable) !== controlledValue) {
-      pendingEchoes.length = 0;
-      const wasFocused = document.activeElement === editable;
-      restoreValueRef.current(controlledValue);
-      // Replacing the children moves any caret in the editable to offset 0.
-      // If the editable had focus, put the caret at the end.
-      // The next keystroke then appends.
-      if (wasFocused) {
-        placeCaretAtEnd(editable);
+  // Syncs the contentEditable DOM with the controlled `value`. The callback
+  // changes with the value, so React calls it at each commit that changes the
+  // value, before paint. The text and the empty state then change in the same
+  // frame, and the placeholder never shows over the text.
+  // React attaches the same node with the same callback again on a Suspense
+  // or Activity reveal and in a StrictMode replay. Nothing changed then. A
+  // sync would write the old value over an uncommitted draft.
+  const lastDraftRef = useRef('0:');
+  const emitChangeRef = useRef<() => void>(() => {});
+  const lastSyncRef = useRef<{
+    editable: HTMLDivElement | null;
+    callback: unknown;
+  }>({editable: null, callback: null});
+  const editableCallbackRef = useCallback(
+    (editable: HTMLDivElement | null) => {
+      editableRef.current = editable;
+      if (editable == null) {
+        return;
       }
-      setIsEmpty(controlledValue.length === 0);
-    } else {
-      pendingEchoes.length = 0;
-    }
-  }, [controlledValue]);
+      const lastSync = lastSyncRef.current;
+      if (
+        lastSync.editable !== editable ||
+        lastSync.callback !== editableCallbackRef
+      ) {
+        const isNewEditable = lastSync.editable !== editable;
+        lastSyncRef.current = {editable, callback: editableCallbackRef};
+        if (controlledValue !== undefined) {
+          const pendingEchoes = pendingEchoesRef.current;
+          if (pendingEchoes[0] === controlledValue) {
+            pendingEchoes.shift();
+          } else if (serialize(editable) !== controlledValue) {
+            pendingEchoes.length = 0;
+            const wasFocused = document.activeElement === editable;
+            restoreValueRef.current(controlledValue);
+            // Replacing the children moves any caret in the editable to offset 0.
+            // If the editable had focus, put the caret at the end.
+            // The next keystroke then appends.
+            if (wasFocused) {
+              placeCaretAtEnd(editable);
+            }
+            setIsEmpty(controlledValue.length === 0);
+            lastDraftRef.current = draftKey(editable);
+          } else {
+            pendingEchoes.length = 0;
+            lastDraftRef.current = draftKey(editable);
+          }
+        } else if (isNewEditable) {
+          lastDraftRef.current = draftKey(editable);
+        }
+      }
+
+      return () => {
+        editableRef.current = null;
+      };
+    },
+    [controlledValue],
+  );
+
+  // The content observer is its own ref callback, keyed on `isDisabled`: a
+  // disabled toggle releases the subscription without touching the
+  // controlled-value sync in `editableCallbackRef` above. `useMergedRefs`
+  // re-invokes that callback with the same node and callback identity, so its
+  // `lastSyncRef` guard skips the sync.
+  const contentObserverRef = useCallback(
+    (editable: HTMLDivElement | null) => {
+      if (editable == null || isDisabled) {
+        return;
+      }
+      return observeContent(editable, () => {
+        if (draftKey(editable) !== lastDraftRef.current) {
+          emitChangeRef.current();
+        }
+      });
+    },
+    [isDisabled],
+  );
+  const mergedEditableRef = useMergedRefs(
+    editableCallbackRef,
+    contentObserverRef,
+  );
 
   const cleanupPortalsRef = useRef<(() => void) | null>(null);
   const emitChangeVersionRef = useRef(0);
@@ -591,13 +655,12 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     if (isDisabled || !editableRef.current) {
       return;
     }
-    const text = serialize(editableRef.current);
+    const key = draftKey(editableRef.current);
+    const hasTokens = key.startsWith('1');
+    const text = key.slice(2);
+    lastDraftRef.current = key;
     // Browsers may leave a trailing <br> when all content is deleted,
     // which serializes to "\n". Treat whitespace-only as empty.
-    const hasTokens =
-      editableRef.current.querySelector(
-        '[data-astryx-token], [data-astryx-dictation-interim]',
-      ) != null;
     const trimmedEmpty = text.trim().length === 0 && !hasTokens;
     const nextValue = trimmedEmpty ? '' : text;
     queueEcho(nextValue);
@@ -615,6 +678,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   cleanupPortalsRef.current = tokens.cleanupPortals;
   const handleTokenKeyDown = tokens.handleKeyDown;
   useCommittedRefInto(controlledValueRef, controlledValue);
+  useCommittedRefInto(emitChangeRef, emitChange);
   useCommittedRefInto(restoreValueRef, (value: string) =>
     tokens.restoreValue(value, triggers),
   );
@@ -693,7 +757,12 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     if (isDisabled) {
       return;
     }
-    emitChange();
+    if (
+      editableRef.current &&
+      draftKey(editableRef.current) !== lastDraftRef.current
+    ) {
+      emitChange();
+    }
     triggerMenu.handleInput();
   }, [isDisabled, emitChange, triggerMenu]);
 
@@ -758,6 +827,9 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         triggerMenu.reset();
         onSubmit?.(text);
         restoreValueRef.current('');
+        if (editableRef.current) {
+          lastDraftRef.current = draftKey(editableRef.current);
+        }
         setIsEmpty(true);
         queueEcho('');
         onChange?.('');
@@ -946,7 +1018,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         </div>
       )}
       <div
-        ref={editableRef}
+        ref={mergedEditableRef}
         aria-label={label}
         aria-describedby={rest['aria-describedby']}
         // Explicit in both states: losing editability must not lose focus.

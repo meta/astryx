@@ -422,9 +422,9 @@ export function TopNavHeading({
   });
 
   // A press that slides across the product menu's items acts on the item it
-  // lifts on, the highlight following the pointer (`family:action-groups`
-  // FR1-FR3, FR5); a mouse released outside closes it. Only the role="menu"
-  // region is tracked, not the heading above it.
+  // lifts on, the highlight following the pointer; a mouse released outside
+  // closes it. Only the role="menu" region is tracked, not the heading above
+  // it.
   const productMenuRef = useRef<HTMLDivElement>(null);
   const productMenuPress = useMenuPress({
     menuRef: productMenuRef,

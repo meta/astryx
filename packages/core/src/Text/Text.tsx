@@ -119,7 +119,7 @@ export interface TextProps extends Omit<BaseProps, 'children'> {
 
   /**
    * Word break behavior for truncated text.
-   * @default 'break-all' for maxLines=1, 'break-word' otherwise
+   * @default 'break-word'
    */
   wordBreak?: WordBreak;
 
@@ -258,9 +258,9 @@ export function Text({
   // class (see themeProps below).
   const styleColor = resolveStyleColor(resolvedColor);
 
-  // Resolve wordBreak with smart default
-  const resolvedWordBreak =
-    wordBreak ?? (maxLines === 1 ? 'break-all' : 'break-word');
+  // A single-line clamp does not wrap. If a caller restores wrapping,
+  // lines break where a multi-line clamp breaks them.
+  const resolvedWordBreak = wordBreak ?? 'break-word';
 
   // Resolve display - force block when maxLines > 0 or hasCapsize
   const resolvedDisplay = maxLines > 0 || hasCapsize ? 'block' : display;

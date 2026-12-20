@@ -18,8 +18,6 @@
  */
 
 import React, {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -74,6 +72,7 @@ import {
 } from '../theme/tokens.stylex';
 import {useSize} from '../SizeContext/SizeContext';
 import {isFocusDetached} from '../utils/isFocusDetached';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 import {isRenderable} from '../utils/isRenderable';
 import {useInternalConfig} from './useInternalConfig';
 import {usePowerSearchSource} from './usePowerSearchSource';
@@ -176,9 +175,8 @@ const popoverLayerStyles = stylex.create({
   layer: {
     width: 'anchor-size(width)',
     // Floor for comfortable editing, clamped by the layer runtime's viewport
-    // cap (spec:AST-059 FR7) rather than by the room beside the anchor; the
-    // runtime flips or slides the editor into view when it does not fit there
-    // (#4761).
+    // cap rather than by the room beside the anchor; the runtime flips or
+    // slides the editor into view when it does not fit there.
     minWidth: stylex.firstThatWorks(
       `min(400px, ${layerViewportInset.maxInlineSize})`,
       `min(400px, ${layerViewportInset.maxInlineSizeFallback})`,
@@ -300,7 +298,7 @@ const sheetTriggerStyles = stylex.create({
 // until a press.
 const loadPowerSearchBottomSheet = async () =>
   import('./PowerSearchBottomSheet');
-const LazyPowerSearchBottomSheet = lazy(async () =>
+const LazyPowerSearchBottomSheet = lazySurface(async () =>
   loadPowerSearchBottomSheet().then(module => ({
     default: module.PowerSearchBottomSheet,
   })),
@@ -318,17 +316,23 @@ const SHEET_EDITORS: PowerSearchSheetEditors = {
  * would leave server markup incomplete and abort hydration. The closed flow
  * has no visible markup, so it first renders right after hydration.
  */
-function PowerSearchSheetHost(
-  props: Omit<PowerSearchBottomSheetProps, 'editors'>,
-) {
+function PowerSearchSheetHost({
+  onLoadFailure,
+  ...props
+}: Omit<PowerSearchBottomSheetProps, 'editors'> & {onLoadFailure: () => void}) {
   const isHydrating = useIsHydrating();
   if (isHydrating) {
     return null;
   }
   return (
-    <Suspense fallback={null}>
+    <LazySurfaceBoundary
+      resetKey={props.isOpen}
+      onLoadFailure={() => {
+        props.onOpenChange(false);
+        onLoadFailure();
+      }}>
       <LazyPowerSearchBottomSheet {...props} editors={SHEET_EDITORS} />
-    </Suspense>
+    </LazySurfaceBoundary>
   );
 }
 
@@ -881,7 +885,8 @@ export function PowerSearch({
       // The sheet presentation preloads the flow's chunk, so the first press
       // opens without waiting for the network; nothing renders.
       if (isSheetRoot) {
-        void loadPowerSearchBottomSheet();
+        // A failed preload is silent: the press asks for the flow again.
+        loadPowerSearchBottomSheet().catch(() => {});
       }
       if (isSheetRoot && isPopoverOpenRef.current) {
         isPopoverOpenRef.current = false;
@@ -1759,6 +1764,7 @@ export function PowerSearch({
           <PowerSearchSheetHost
             isOpen={isSheetOpen}
             onOpenChange={setIsSheetOpen}
+            onLoadFailure={() => setIsSheetPresented(false)}
             finalFocusRef={triggerRef}
             resultCountText={resultCountText}
             config={config}

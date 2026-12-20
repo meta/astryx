@@ -1,5 +1,73 @@
 # @astryxdesign/build
 
+# 0.7.30
+
+---
+
+# 0.7.29
+
+---
+
+# 0.7.28
+
+---
+
+# 0.7.27
+
+---
+
+# 0.7.26
+
+---
+
+# 0.7.25
+
+---
+
+# 0.7.24
+
+---
+
+# 0.7.23
+
+#### Documentation
+
+- README: the Vite setup shows the zero-config `astryxStylex()` form with its imports. (#14643)
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @imdreamrunner
+
+---
+
+# 0.7.22
+
+---
+
+# 0.7.21
+
+---
+
+# 0.7.20
+
+---
+
+# 0.7.19
+
+#### Fixes
+
+- Keep StyleX rules separate when multiple projects build concurrently with Astryx's PostCSS plugin.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @jonxsong
+
+---
+
 # 0.7.18
 
 #### Fixes

@@ -268,8 +268,9 @@ describe('the Node leg plan', () => {
       'node scripts/vitest-node-legs.mjs plan --github-output',
     );
     // Room's sparse checkout holds the planner and what it reads.
-    const sparse = room.steps.find(each => each.with?.path === '.ci-admission')
-      .with['sparse-checkout'];
+    const sparse = room.steps.find(
+      each => each.with?.path === '.ci-admission-primary',
+    ).with['sparse-checkout'];
     expect(sparse.split('\n')).toEqual(
       expect.arrayContaining(['scripts/lib', '.github/scripts/lib']),
     );

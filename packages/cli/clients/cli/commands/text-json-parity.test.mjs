@@ -201,6 +201,46 @@ function jsonLeafValues(obj) {
 }
 
 /**
+ * The length of every array in a JSON value, as strings.  A text count such as
+ * "1 added" is data when it is the length of the array it counts.
+ * @param {unknown} obj
+ * @returns {Set<string>}
+ */
+function jsonArrayLengths(obj) {
+  /** @type {Set<string>} */
+  const lengths = new Set();
+  const visit = (/** @type {unknown} */ value) => {
+    if (Array.isArray(value)) {
+      lengths.add(String(value.length));
+      value.forEach(visit);
+    } else if (value && typeof value === 'object') {
+      Object.values(value).forEach(visit);
+    }
+  };
+  visit(obj);
+  return lengths;
+}
+
+/**
+ * True when a text block shares at least one word with the JSON values.
+ * Words shorter than four letters count only when they are numbers, because
+ * numbers are data.  A number also counts when it is the length of a JSON
+ * array, as in "1 added" over one added theme.
+ * @param {string} block
+ * @param {Set<string>} jsonValues
+ * @param {Set<string>} arrayLengths
+ */
+function textBlockOverlaps(block, jsonValues, arrayLengths) {
+  const words = block.split(/\s+/).filter(w => w.length > 3 || /^\d+$/.test(w));
+  if (words.length === 0) return true;
+  return words.some(
+    w =>
+      (/^\d+$/.test(w) && arrayLengths.has(w)) ||
+      [...jsonValues].some(jv => jv.includes(w)),
+  );
+}
+
+/**
  * Collect every PRIMITIVE leaf key from a JSON value.  Returns keys whose
  * values are strings, numbers, booleans, or arrays of primitives.  Does NOT
  * return intermediate container keys (objects, arrays of objects).
@@ -884,6 +924,31 @@ function providerApp(dir, themeProp, more = {}) {
 
 // ─── Suite ──────────────────────────────────────────────────────────────────
 
+describe('text block overlap', () => {
+  // A count in the text is data when the JSON carries the counted array, even
+  // when no JSON leaf spells the number: "App themes — 1 added" over
+  // data.themes with one entry, at a version with no "1" in it.
+  const data = {themes: [{slug: 'brand', owner: '@acme/ui'}]};
+  const meta = {versions: {cli: '0.7.20', core: '0.7.20'}};
+  const values = () => {
+    const v = jsonLeafValues(data);
+    for (const m of jsonLeafValues(meta)) v.add(m);
+    return v;
+  };
+
+  it('a count matches the length of the array it counts', () => {
+    expect(textBlockOverlaps('1 added', values(), jsonArrayLengths(data))).toBe(
+      true,
+    );
+  });
+
+  it('a number that is no value and no array length does not match', () => {
+    expect(textBlockOverlaps('3 added', values(), jsonArrayLengths(data))).toBe(
+      false,
+    );
+  });
+});
+
 describe('text-json-parity', () => {
   /** @type {string[]} */
   let manifestCommands;
@@ -1048,6 +1113,7 @@ describe('text-json-parity', () => {
           if (run.json.meta) {
             for (const v of jsonLeafValues(run.json.meta)) jsonValues.add(v);
           }
+          const arrayLengths = jsonArrayLengths(run.json.data);
           const items = extractListItems(run.text);
           const textBlocks = extractTextBlocks(run.text);
           const violations = [];
@@ -1065,15 +1131,8 @@ describe('text-json-parity', () => {
           for (const block of textBlocks) {
             // Each text block should contain at least one word that appears in
             // the JSON values.  A block with no JSON overlap is a fact the
-            // envelope does not carry.  Numbers (even short) count because
-            // they are data.
-            const words = block
-              .split(/\s+/)
-              .filter(w => w.length > 3 || /^\d+$/.test(w));
-            const anyOverlap = words.some(w =>
-              [...jsonValues].some(jv => jv.includes(w)),
-            );
-            if (!anyOverlap && words.length > 0) {
+            // envelope does not carry.
+            if (!textBlockOverlaps(block, jsonValues, arrayLengths)) {
               const forgiven = (tc.textBlockAllowlist ?? []).find(
                 a => a.split(' — ')[0] === block,
               );

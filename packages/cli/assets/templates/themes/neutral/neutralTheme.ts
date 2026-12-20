@@ -3,14 +3,96 @@
 import {
   defineTheme,
   defineSyntaxTheme,
+  type DataTokenName,
   type TokenValue,
 } from '@astryxdesign/core/theme';
 import {neutralIconRegistry} from './icons';
 import {neutralPaletteRefs} from './neutralPaletteRefs.generated';
 
-const {blue, cyan, green, neutral, orange, pink, purple, red, teal, yellow} =
-  neutralPaletteRefs;
+const {
+  blue,
+  brown,
+  cyan,
+  green,
+  indigo,
+  neutral,
+  orange,
+  pink,
+  purple,
+  red,
+  teal,
+  yellow,
+} = neutralPaletteRefs;
 const withAlpha = (color: string, alpha: string) => `${color}${alpha}`;
+
+// Keep chart roles portable while choosing both mode values from Neutral’s tonal palette.
+const chartColors = {
+  '--color-data-categorical-blue': [blue.light[55], blue.dark[65]],
+  '--color-data-categorical-orange': [orange.light[60], orange.dark[70]],
+  '--color-data-categorical-purple': [purple.light[50], purple.dark[60]],
+  '--color-data-categorical-green': [green.light[55], green.dark[70]],
+  '--color-data-categorical-pink': [pink.light[60], pink.dark[75]],
+  '--color-data-categorical-cyan': [cyan.light[50], cyan.dark[60]],
+  '--color-data-categorical-red': [red.light[60], red.dark[65]],
+  '--color-data-categorical-teal': [teal.light[55], teal.dark[65]],
+  '--color-data-categorical-brown': [brown.light[45], brown.dark[60]],
+  '--color-data-categorical-indigo': [indigo.light[60], indigo.dark[75]],
+  '--color-data-neutral': [neutral.light[55], neutral.dark[65]],
+
+  '--color-data-blue-1': [blue.light[90], blue.dark[90]],
+  '--color-data-blue-2': [blue.light[75], blue.dark[75]],
+  '--color-data-blue-3': [blue.light[60], blue.dark[60]],
+  '--color-data-blue-4': [blue.light[45], blue.dark[45]],
+  '--color-data-blue-5': [blue.light[30], blue.dark[30]],
+
+  '--color-data-shamrock-1': [green.light[90], green.dark[90]],
+  '--color-data-shamrock-2': [green.light[75], green.dark[75]],
+  '--color-data-shamrock-3': [green.light[60], green.dark[60]],
+  '--color-data-shamrock-4': [green.light[45], green.dark[45]],
+  '--color-data-shamrock-5': [green.light[30], green.dark[30]],
+
+  '--color-data-orange-1': [orange.light[90], orange.dark[90]],
+  '--color-data-orange-2': [orange.light[75], orange.dark[75]],
+  '--color-data-orange-3': [orange.light[60], orange.dark[60]],
+  '--color-data-orange-4': [orange.light[45], orange.dark[45]],
+  '--color-data-orange-5': [orange.light[30], orange.dark[30]],
+
+  '--color-data-pink-1': [pink.light[90], pink.dark[90]],
+  '--color-data-pink-2': [pink.light[75], pink.dark[75]],
+  '--color-data-pink-3': [pink.light[60], pink.dark[60]],
+  '--color-data-pink-4': [pink.light[45], pink.dark[45]],
+  '--color-data-pink-5': [pink.light[30], pink.dark[30]],
+
+  '--color-data-purple-1': [purple.light[90], purple.dark[90]],
+  '--color-data-purple-2': [purple.light[75], purple.dark[75]],
+  '--color-data-purple-3': [purple.light[60], purple.dark[60]],
+  '--color-data-purple-4': [purple.light[45], purple.dark[45]],
+  '--color-data-purple-5': [purple.light[30], purple.dark[30]],
+
+  '--color-data-red-1': [red.light[90], red.dark[90]],
+  '--color-data-red-2': [red.light[75], red.dark[75]],
+  '--color-data-red-3': [red.light[60], red.dark[60]],
+  '--color-data-red-4': [red.light[45], red.dark[45]],
+  '--color-data-red-5': [red.light[30], red.dark[30]],
+
+  '--color-data-teal-1': [teal.light[90], teal.dark[90]],
+  '--color-data-teal-2': [teal.light[75], teal.dark[75]],
+  '--color-data-teal-3': [teal.light[60], teal.dark[60]],
+  '--color-data-teal-4': [teal.light[45], teal.dark[45]],
+  '--color-data-teal-5': [teal.light[30], teal.dark[30]],
+
+  '--color-data-yellow-1': [yellow.light[90], yellow.dark[90]],
+  '--color-data-yellow-2': [yellow.light[75], yellow.dark[75]],
+  '--color-data-yellow-3': [yellow.light[60], yellow.dark[60]],
+  '--color-data-yellow-4': [yellow.light[45], yellow.dark[45]],
+  '--color-data-yellow-5': [yellow.light[30], yellow.dark[30]],
+
+  '--color-data-gray-1': [neutral.light[90], neutral.dark[90]],
+  '--color-data-gray-2': [neutral.light[75], neutral.dark[75]],
+  '--color-data-gray-3': [neutral.light[60], neutral.dark[60]],
+  '--color-data-gray-4': [neutral.light[45], neutral.dark[45]],
+  '--color-data-gray-5': [neutral.light[30], neutral.dark[30]],
+} satisfies Record<DataTokenName, TokenValue>;
 
 const neutralSyntax = defineSyntaxTheme({
   name: 'astryx-neutral',
@@ -90,14 +172,21 @@ export const neutralTheme = defineTheme({
   syntax: neutralSyntax,
 
   tokens: {
+    ...chartColors,
+
     '--color-background-surface': [neutral.light[100], neutral.dark[15]],
     '--color-background-body': [neutral.light[95], neutral.dark[10]],
     '--color-background-card': [neutral.light[100], neutral.dark[10]],
     '--color-background-popover': [neutral.light[100], neutral.dark[10]],
     '--color-background-muted': [neutral.light[95], neutral.dark[10]],
+    '--color-background-inverted': [neutral.light[10], neutral.dark[100]],
+    '--color-background-error-inverted': [red.light[40], red.dark[50]],
 
     '--color-accent': [neutral.light[10], neutral.dark[95]],
-    '--color-accent-muted': [neutral.light[85], neutral.dark[30]],
+    '--color-accent-muted': [
+      withAlpha(neutral.light[0], '0e'),
+      withAlpha(neutral.dark[100], '0c'),
+    ],
     '--color-neutral': [
       withAlpha(neutral.light[0], '0F'),
       withAlpha(neutral.dark[100], '1A'),
@@ -166,10 +255,11 @@ export const neutralTheme = defineTheme({
       withAlpha(neutral.dark[100], '1A'),
     ],
     '--color-border-emphasized': [neutral.light[85], neutral.dark[35]],
-    '--color-border-control': [neutral.light[55], neutral.dark[50]],
+    '--color-border-control': [neutral.light[85], neutral.dark[35]],
 
     // Effects
     '--color-skeleton': [neutral.light[85], neutral.dark[35]],
+    '--color-track': [neutral.light[80], neutral.dark[40]],
     '--color-shadow': [
       withAlpha(neutral.light[0], '1A'),
       withAlpha(neutral.dark[0], '4D'),

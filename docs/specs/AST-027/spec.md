@@ -19,6 +19,17 @@ affects_consumer_docs: []
 
 # Local stacking and browser top-layer routing system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/core/src/BottomSheet/BottomSheet.tsx",
+    "packages/core/src/Field/Field.tsx"
+  ]
+}
+```
+
 <!-- review-applicability:v1 -->
 
 ```json

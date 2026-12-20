@@ -498,6 +498,9 @@ export interface MarkerColor {
   readonly region?: Box;
 }
 
+/** The most decode batches that one `trackMarkers` call runs at once. */
+const MAX_DECODE_BATCHES = 4;
+
 /**
  * `trackMarker` for several colors at once. Each frame is decoded once and
  * searched for every color, so a proof that tracks a marker and a control
@@ -537,10 +540,22 @@ export async function trackMarkers(
   const scratch = await page.context().newPage();
   try {
     const out: TrackedFrame[][] = colors.map(() => []);
-    // Batches keep each evaluate payload moderate.
+    // Batches keep each evaluate payload moderate. Up to
+    // MAX_DECODE_BATCHES batches run at once, so their waits for the test
+    // process overlap and only those batches hold decoded frames.
+    const decodes = [];
+    const running = new Set<Promise<void>>();
+    // A failed batch fails the call, so no batch starts after one fails.
+    let failed = false;
     for (let i = 0; i < frames.length; i += 12) {
       const batch = frames.slice(i, i + 12);
-      const results = await scratch.evaluate(
+      while (running.size >= MAX_DECODE_BATCHES) {
+        await Promise.race(running);
+      }
+      if (failed) {
+        break;
+      }
+      const results = scratch.evaluate(
         async ({batch: items, palette, areas, tol, sub}) => {
           const found: {
             boxes: ({
@@ -552,11 +567,20 @@ export async function trackMarkers(
             pixels: number[];
             scale: number;
           }[] = [];
-          for (const item of items) {
-            const blob = await (
-              await fetch(`data:image/${item.format};base64,${item.data}`)
-            ).blob();
-            const bitmap = await createImageBitmap(blob);
+          // In WebKit, a routed context sends each image load, data: and
+          // blob: URLs too, to the test process and waits for its answer.
+          // The loads of a batch start together, so they wait for it once.
+          const bitmaps = await Promise.all(
+            items.map(async item =>
+              createImageBitmap(
+                await (
+                  await fetch(`data:image/${item.format};base64,${item.data}`)
+                ).blob(),
+              ),
+            ),
+          );
+          for (const [index, item] of items.entries()) {
+            const bitmap = bitmaps[index];
             const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
             const context = canvas.getContext('2d');
             if (context == null) {
@@ -721,6 +745,9 @@ export async function trackMarkers(
                         };
               }
             }
+            // Several batches decode at once. Each frame is released when
+            // its markers are read.
+            bitmap.close();
             found.push({boxes, pixels, scale});
           }
           return found;
@@ -737,7 +764,19 @@ export async function trackMarkers(
           sub: subpixel,
         },
       );
-      results.forEach((result, k) => {
+      const settled = results.then(
+        () => undefined,
+        () => {
+          failed = true;
+        },
+      );
+      running.add(settled);
+      void settled.then(() => running.delete(settled));
+      decodes.push({batch, results});
+    }
+    const decoded = await Promise.all(decodes.map(({results}) => results));
+    for (const [index, {batch}] of decodes.entries()) {
+      decoded[index].forEach((result, k) => {
         const block = isDefaultMarker.some(Boolean)
           ? colorBlockPx(batch[k].data, batch[k].format)
           : null;

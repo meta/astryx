@@ -140,7 +140,7 @@ export const doc = {
     {code: 'ERR_INVALID_VERSION', when: '`from` is not a valid semver string'},
     {
       code: 'ERR_PATH_TRAVERSAL',
-      when: '`path` resolves outside the project root',
+      when: '`path` resolves outside the project root or its location cannot be checked',
     },
     {
       code: 'ERR_VERSION_DETECT',

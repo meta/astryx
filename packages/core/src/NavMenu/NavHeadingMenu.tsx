@@ -130,8 +130,8 @@ export function NavHeadingMenu({
   });
 
   // A press that slides across the rows acts on the row it lifts on, the
-  // highlight following the pointer, as every menu does
-  // (`family:action-groups` FR1-FR3); a mouse released outside closes it.
+  // highlight following the pointer, as every menu does; a mouse released
+  // outside closes it.
   const menuPress = useMenuPress({
     menuRef: listRef,
     itemSelector: ENABLED_ITEM_SELECTOR,
