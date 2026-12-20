@@ -11,9 +11,10 @@
   focusable views in reading order (rows from the top, each row from its start edge), a carousel's cards one by one,
   then the first view of the next clipped row, then the next view after the scroll view; Tab into the list from outside
   it (a control above it, an app bar) takes its first view in reading order, and Shift+Tab into it from below takes its
-  last view on screen. An app's own order (`nextFocusForward`) is kept. Scroll views outside a stack screen (a tab
-  without a stack, a dialog or other modal window), other keys, touch and screen readers are unchanged. No app change is
-  needed.
+  last mounted view (the last on screen in a list that clips its rows). Rows read from the scroll view's own start edge,
+  so an app forced to right-to-left reads them from the right. A held Tab moves one stop per repeat. An app's own order
+  (`nextFocusForward`) is kept. Scroll views outside a stack screen (a tab without a stack, a dialog or other modal
+  window), other keys, touch and screen readers are unchanged. No app change is needed.
 
 - **Android: a tab bar hidden by scroll is no keyboard stop.** With `minimize="onScrollDown"` (drawn tabs) or
   `tabBarMinimizeBehavior: 'onScrollDown'` (the system tabs host), the bar slides below the screen as the content

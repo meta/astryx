@@ -16,21 +16,23 @@
 // the post and never leaves it.
 //
 // `moveFocus` runs when a key event reaches a window no view of which handled it (`install`; a stack screen installs it
-// for its own scroll views), and only when the app set no order itself (`nextFocusForward`, which the window follows). Inside a scroll view, Tab and
-// Shift+Tab follow that scroll view's reading order: the next (previous) focusable view in it. When the window's next
-// focus is that view, the window moves the focus as before (moveFocus returns false); otherwise moveFocus moves the
-// focus there itself. Past the scroll view's last focusable view (before its first, for Shift+Tab), a next focus that
-// leaves the scroll view is judged the same way in the scroll view around it (a carousel in a feed). A next focus that
-// stays inside stays the window's when it comes after the focused view (before it, for Shift+Tab): a clipped view the
-// scroll view mounted, such as a carousel's next card. Otherwise it goes to the next focusable view below (above) that
-// Fabric finds in a clipped row of a vertical React Native scroll view, and to that row's first view in reading order,
-// else to the next focusable view after (before) the scroll view in the window's order. Entering a scroll view from
-// outside it (a control before the list, a tab bar or an app bar, or a wrap from the window's end), Tab goes to its
-// first view in reading order and Shift+Tab to its last mounted one (the last on screen; rows below it stay clipped).
+// for its own scroll views), and only when the app set no order itself (`nextFocusForward`, which the window follows).
+// Inside a scroll view, Tab and Shift+Tab follow that scroll view's reading order: the next (previous) focusable view
+// in it. When the window's next focus is that view, the window moves the focus as before (moveFocus returns false; for
+// a held key's repeats, which come to the listener first once it has taken the key, the listener moves the focus as the
+// window would); otherwise moveFocus moves the focus there itself. Past the scroll view's last focusable view (before
+// its first, for Shift+Tab), a next focus that leaves the scroll view is judged the same way in the scroll view around
+// it (a carousel in a feed). A next focus that stays inside stays the window's when it comes after the focused view
+// (before it, for Shift+Tab): a clipped view the scroll view mounted, such as a carousel's next card. Otherwise it goes
+// to the next focusable view below (above) that Fabric finds in a clipped row of a vertical React Native scroll view,
+// and to that row's first view in reading order, else to the next focusable view after (before) the scroll view in the
+// window's order. Entering a scroll view from outside it (a control before the list, a tab bar or an app bar, or a wrap
+// from the window's end), Tab goes to its first view in reading order and Shift+Tab to its last mounted view (the last
+// on screen in a list that clips its rows).
 //
 // Reading order: views are grouped into rows, a view joining a row when its vertical range overlaps the row's first
-// view by at least half of the shorter one; rows go by their first view's top edge, and a row by the start edge (left
-// in a left-to-right layout).
+// view by at least half of the shorter one; rows go by their first view's top edge, and a row by the start edge in the
+// scroll view's own layout direction (React Native's, which can differ from the window's).
 package org.astryx.platform.focus
 
 import android.view.FocusFinder
@@ -68,7 +70,7 @@ internal object ForwardFocusOrder {
   fun install(root: View, owner: View, inScope: (ViewGroup) -> Boolean) {
     val entry =
         installed.getOrPut(root) {
-          val listener = ViewCompat.OnUnhandledKeyEventListenerCompat { _, event -> (root as? ViewGroup)?.let { moveFocus(it, event, inScope) } ?: false }
+          val listener = ViewCompat.OnUnhandledKeyEventListenerCompat { view, event -> (view as? ViewGroup)?.let { onUnhandledKey(it, event, inScope) } ?: false }
           ViewCompat.addOnUnhandledKeyEventListener(root, listener)
           Installed(listener)
         }
@@ -82,6 +84,19 @@ internal object ForwardFocusOrder {
     if (entry.owners.isNotEmpty()) return
     ViewCompat.removeOnUnhandledKeyEventListener(root, entry.listener)
     installed.remove(root)
+  }
+
+  /**
+   * The listener's work. Once it takes a key, Android hands it every later event of that key first (and counts it
+   * handled): a held Tab's repeats then come here even where the window would move the focus, so a repeat this leaves
+   * to the window is moved here, as the window would.
+   */
+  private fun onUnhandledKey(root: ViewGroup, event: KeyEvent, inScope: (ViewGroup) -> Boolean): Boolean {
+    if (moveFocus(root, event, inScope)) return true
+    val direction = direction(event)
+    if (direction == 0 || event.repeatCount == 0) return false
+    root.findFocus()?.focusSearch(direction)?.requestFocus(direction)
+    return true
   }
 
   /** How many owners hold the listener on [root] (0: none installed). For tests. */
@@ -108,11 +123,11 @@ internal object ForwardFocusOrder {
     val focused = host.findFocus()?.takeIf { it !== host } ?: return false
     if (hasExplicitOrder(focused, direction)) return false
     val next = focused.focusSearch(direction) ?: return false
-    val rtl = host.layoutDirection == View.LAYOUT_DIRECTION_RTL
     // Kept as React Native's search mounted it: a clipping update below must not detach it again.
     val keep = idsUpTo(next)
     for (scroller in scrollersAround(focused).filter(inScope)) {
       val nextInside = isInside(next, scroller)
+      val rtl = scroller.layoutDirection == View.LAYOUT_DIRECTION_RTL
       val order = orderIn(scroller, direction, rtl, keep)
       val at = order.indexOf(focused)
       if (at < 0) continue
@@ -134,7 +149,7 @@ internal object ForwardFocusOrder {
     // Entering a scroll view from outside it (a control before the list, or a wrap from the window's end): its first
     // view in reading order for Tab, its last for Shift+Tab.
     val entering = scrollersAround(next).filter(inScope).lastOrNull { !isInside(focused, it) } ?: return false
-    val order = orderIn(entering, direction, rtl, keep)
+    val order = orderIn(entering, direction, entering.layoutDirection == View.LAYOUT_DIRECTION_RTL, keep)
     val target = (if (direction == View.FOCUS_FORWARD) order.firstOrNull() else order.lastOrNull()) ?: return false
     return target !== next && target.requestFocus(direction)
   }

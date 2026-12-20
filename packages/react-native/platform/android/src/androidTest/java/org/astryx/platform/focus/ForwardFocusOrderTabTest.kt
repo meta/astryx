@@ -8,9 +8,10 @@
 // views in the test's screen (as a stack screen installs it), Tab goes author, More options, photo, Like, Comment,
 // Share, then the control after the list, and Shift+Tab goes back the same way. Tab from a control before the list
 // takes the author; Shift+Tab from a control outside the screen (a tab bar) takes Share; Shift+Tab from a list's first
-// view leaves the list even when a row below starts further to the start; an app's own `nextFocusForward` link wins.
-// This scroll view is no React Native scroll view, so the search into clipped rows (Fabric) is not part of this test:
-// emulator evidence.
+// view leaves the list even when a row below starts further to the start; a list whose layout direction differs from
+// the window's (either way) reads each row from its own start edge; a held Tab moves one stop per repeat; an app's own
+// `nextFocusForward` link wins. This scroll view is no React Native scroll view, so the search into clipped rows
+// (Fabric) is not part of this test: emulator evidence.
 // Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through `am instrument`.
 package org.astryx.platform.focus
 
@@ -36,9 +37,17 @@ internal class ForwardFocusOrderTabTest {
   /** The test's screen: ForwardFocusOrder takes the window's unhandled Tab presses for the scroll views in it. */
   private class Host(context: Context) : FrameLayout(context)
 
+  private companion object {
+    const val SCREEN_TAG = "forward-focus-order-test-screen"
+
+    /** The scope a stack screen gives, for the test's screen: it holds nothing, so the window is not kept alive. */
+    fun inTestScreen(scroller: ViewGroup): Boolean = generateSequence(scroller.parent) { it.parent }.any { (it as? View)?.tag == SCREEN_TAG }
+  }
+
   private fun guard(post: Mounted) {
     instrumentation.runOnMainSync {
-      ForwardFocusOrder.install(activity.window.decorView, activity.root) { scroller -> generateSequence(scroller.parent) { it.parent }.any { it === post.host } }
+      post.host.tag = SCREEN_TAG
+      ForwardFocusOrder.install(activity.window.decorView, activity.root, ::inTestScreen)
     }
   }
 
@@ -217,7 +226,8 @@ internal class ForwardFocusOrderTabTest {
     focus(channel)
     assertEquals("control: React Native's rule takes Like, below", like.id, press(shift = true))
     instrumentation.runOnMainSync {
-      ForwardFocusOrder.install(activity.window.decorView, activity.root) { scroller -> generateSequence(scroller.parent) { it.parent }.any { it === host } }
+      host.tag = SCREEN_TAG
+      ForwardFocusOrder.install(activity.window.decorView, activity.root, ::inTestScreen)
     }
     focus(channel)
     assertEquals("with the guard: the view before the scroll view", player.id, press(shift = true))
@@ -244,5 +254,73 @@ internal class ForwardFocusOrderTabTest {
       assertEquals(1, ForwardFocusOrder.ownersOn(otherRoot))
       ForwardFocusOrder.uninstall(otherRoot, third)
     }
+  }
+
+  /**
+   * A list whose layout direction differs from the window's: a row of two controls, then one below. Tab from a control
+   * before the list reads the row from the list's own start edge; Shift+Tab reads it back.
+   */
+  private fun walkARowAgainstTheWindow(windowRtl: Boolean) {
+    instrumentation.setInTouchMode(false)
+    lateinit var before: View
+    lateinit var right: View
+    lateinit var left: View
+    lateinit var below: View
+    instrumentation.runOnMainSync {
+      val context = activity
+      fun control(id: Int) = View(context).apply { this.id = id; isFocusable = true }
+      activity.window.decorView.layoutDirection = if (windowRtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+      val host = Host(context)
+      before = control(31)
+      host.addView(before, FrameLayout.LayoutParams(216, 150))
+      val scroll = ScrollView(context).apply { layoutDirection = if (windowRtl) View.LAYOUT_DIRECTION_LTR else View.LAYOUT_DIRECTION_RTL }
+      // The content takes the list's direction, as React Native's views do; the controls sit at fixed left edges.
+      val content = FrameLayout(context)
+      fun at(left: Int, top: Int, width: Int) = FrameLayout.LayoutParams(width, 120, android.view.Gravity.LEFT or android.view.Gravity.TOP).apply { leftMargin = left; topMargin = top }
+      right = control(32)
+      content.addView(right, at(700, 0, 300))
+      left = control(33)
+      content.addView(left, at(0, 0, 300))
+      below = control(34)
+      content.addView(below, at(0, 200, 1080))
+      scroll.addView(content, ViewGroup.LayoutParams(1080, 400))
+      host.addView(scroll, FrameLayout.LayoutParams(1080, 600).apply { topMargin = 200 })
+      activity.root.addView(host, FrameLayout.LayoutParams(1080, 1000))
+      host.tag = SCREEN_TAG
+      ForwardFocusOrder.install(activity.window.decorView, activity.root, ::inTestScreen)
+    }
+    instrumentation.waitForIdleSync()
+    // The list's start edge: its right in a right-to-left list (in a left-to-right window), its left otherwise.
+    val (start, end) = if (windowRtl) left to right else right to left
+    focus(before)
+    assertEquals(listOf(start.id, end.id, below.id), (0 until 3).map { press() })
+    assertEquals(listOf(end.id, start.id, before.id), (0 until 3).map { press(shift = true) })
+  }
+
+  @Test
+  fun aRightToLeftListInALeftToRightWindowReadsEachRowFromItsRightEdge() = walkARowAgainstTheWindow(windowRtl = false)
+
+  @Test
+  fun aLeftToRightListInARightToLeftWindowReadsEachRowFromItsLeftEdge() = walkARowAgainstTheWindow(windowRtl = true)
+
+  @Test
+  fun aHeldTabKeepsMoving() {
+    instrumentation.setInTouchMode(false)
+    val post = mount()
+    guard(post)
+    focus(post.author)
+    // The first press moves the focus itself (the window's next is not More options); the repeats then come to the
+    // listener first. Each of 5 repeats moves on one stop: 6 stops in reading order.
+    instrumentation.sendKeySync(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, 0))
+    var ids = ArrayList<Int?>()
+    fun focusedId(): Int? { var id: Int? = null; instrumentation.runOnMainSync { id = activity.window.decorView.findFocus()?.id }; return id }
+    instrumentation.waitForIdleSync(); ids.add(focusedId())
+    for (repeat in 1..5) {
+      instrumentation.sendKeySync(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, repeat, 0))
+      instrumentation.waitForIdleSync(); ids.add(focusedId())
+    }
+    instrumentation.sendKeySync(KeyEvent(0, 0, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, 0))
+    instrumentation.waitForIdleSync()
+    assertEquals(listOf(post.more.id, post.photo.id, post.like.id, post.comment.id, post.share.id, post.after.id), ids)
   }
 }
