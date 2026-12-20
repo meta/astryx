@@ -3,9 +3,9 @@
 // Instrumented: the tabs host under the on-screen keyboard. Under edge-to-edge the window keeps its full height with the
 // IME up, so the bar would stay under the IME. A real tabs host on the main looper with a text field in its tab screen:
 // the IME's show and hide (WindowInsetsCompat / WindowInsetsAnimationCompat, the system's own animation). While the IME
-// is docked the bar is GONE and the screen's bottom inset drops it; the bar stays through the show's animation and is
-// back when the hide's animation starts. Runs on an emulator with an on-screen keyboard (needs the `navigation`
-// capability): `:astryxdesign_react-native:connectedDebugAndroidTest`.
+// is docked the bar and a docked accessory are GONE and the screen's bottom inset drops them; the bar stays through the
+// show's animation and is back when the hide's animation starts. Runs on an emulator with an on-screen keyboard (needs
+// the `navigation` capability): `:astryxdesign_react-native:connectedDebugAndroidTest`.
 package org.astryx.platform.navigation.tabs
 
 import org.astryx.platform.navigation.ReactNavigationEngine
@@ -41,6 +41,7 @@ internal class TabBarImeTest {
   private lateinit var activity: AstryxWebTestActivity
   private lateinit var host: AstryxTabsHostView
   private lateinit var screen: AstryxTabScreenView
+  private lateinit var accessory: AstryxTabAccessoryView
   private lateinit var field: EditText
 
   /** The bar's visibility at each IME animation's start and end, seen from inside the content (after the host's own). */
@@ -71,6 +72,9 @@ internal class TabBarImeTest {
       field = EditText(activity)
       screen.addView(field)
       host.addReactChild(screen, 0)
+      // A docked bottom accessory (`bottomAccessory`): the host docks it above the bar.
+      accessory = AstryxTabAccessoryView(themed)
+      host.addReactChild(accessory, 1)
       activity.root.addView(host, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
       ViewCompat.setWindowInsetsAnimationCallback(
           screen,
@@ -113,6 +117,9 @@ internal class TabBarImeTest {
 
   private fun barState(): String = if (bar().visibility == View.VISIBLE) "bar" else "gone"
 
+  /** The accessory's slot (the host's docking view): GONE takes the accessory with it. */
+  private fun accessoryShown(): Boolean = (accessory.parent as View).visibility == View.VISIBLE && accessory.isShown
+
   private fun imeVisible(): Boolean = ViewCompat.getRootWindowInsets(host)?.isVisible(IME) == true
 
   private fun waitFor(what: String, condition: () -> Boolean) {
@@ -128,7 +135,10 @@ internal class TabBarImeTest {
 
   @Test
   fun theBarLeavesWhileADockedImeIsUpAndComesBackAsItHides() {
-    instrumentation.runOnMainSync { assertEquals(View.VISIBLE, bar().visibility) }
+    instrumentation.runOnMainSync {
+      assertEquals(View.VISIBLE, bar().visibility)
+      assertTrue("the accessory is docked and shown", accessoryShown())
+    }
     waitFor("the screen's first insets") { !screenBottom.isNaN() }
     val withBar = screenBottom
 
@@ -145,12 +155,14 @@ internal class TabBarImeTest {
     }
     assumeTrue("an on-screen keyboard shows on this device", up)
     waitFor("the bar to leave with the IME up") { imeVisible() && bar().visibility == View.GONE }
+    instrumentation.runOnMainSync { assertTrue("the accessory leaves with the bar", !accessoryShown()) }
     // The screen's bottom inset drops the bar (the system bars' inset is all that is left).
     waitFor("the screen's inset to drop the bar") { screenBottom < withBar }
     val withoutBar = screenBottom
 
     instrumentation.runOnMainSync { ViewCompat.getWindowInsetsController(field)?.hide(WindowInsetsCompat.Type.ime()) }
     waitFor("the bar to come back with the IME hidden") { !imeVisible() && bar().visibility == View.VISIBLE }
+    instrumentation.runOnMainSync { assertTrue("the accessory comes back with the bar", accessoryShown()) }
     waitFor("the screen's inset to take the bar back (was $withBar dp, $withoutBar dp with the IME up)") { screenBottom == withBar }
 
     // The IME's own animations: the bar stays through the show and is back when the hide starts.
