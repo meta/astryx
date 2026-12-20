@@ -158,6 +158,21 @@ Consumer migration instructions belong in consumer docs and release notes.
 press's pointer type, which DropdownMenu reads to choose its grow; the public
 hook does not expose it.
 
+### Contract module block
+
+This module's contract, in the vocabulary of `architecture:component-contracts`: the ports a component binds and the host events it takes. DropdownMenu, its sub-menus, ContextMenu, NavHeadingMenu, TabMenu, BreadcrumbItem and the navigation headings compose it.
+
+```astryx
+module: menu-press
+doc: 'Press, slide and release across a menu: the row lifted on acts once.'
+ports: {}
+events:
+  pointer-down: the part it runs on
+  pointer-move: the part it runs on
+  pointer-up: the part it runs on
+  activate: the part it runs on
+```
+
 ## Behavioral contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Basis                                                                                                                                                                           | Verification state             |

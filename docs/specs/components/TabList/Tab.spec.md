@@ -108,6 +108,71 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ------- | ----------------------- | --------------------------------------------------------- | ----------------------------------------- | ---------- | ------- | --------- | ---------------------- |
 | Pattern | navigation, tabs        | Set by the TabList `role`; decides element and semantics. | Every tab.                                | navigation | TabList | Stable    | Not settable on Tab.   |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Tab
+cites: [FR2, FR6, FR7, AR3, FR5, ORD1, ORD2, FR1]
+outcome:
+  role: button
+  name: visible-label
+  reachable: when-enabled
+  sequential: confirm
+  states: [disabled]
+parts:
+  root:
+    reflects:
+      selected: {set: 'all(set prop.is_selected; is prop:pattern tabs)'}
+      current: {set: 'all(set prop.is_selected; not(is prop:pattern tabs))'}
+    role_by:
+      source: prop.pattern
+      roles: {tabs: tab, navigation: null}
+  content: {}
+  icon: {filled_by: icon}
+  label text:
+    filled_by: label
+    marks: [labels]
+  end content: {filled_by: endContent}
+  indicator: {}
+props:
+  value: {type: string, required: true, doc: This tab's value.}
+  label: {type: text, required: true, doc: Names the tab; visible unless hidden.}
+  isLabelHidden:
+    type: boolean
+    default: false
+    doc: 'Icon only: the label only names (FR6).'
+  href: {type: destination, doc: A navigation tab goes here (FR1).}
+  panelId: {type: string, doc: The panel this tab controls (FR2).}
+  icon: {type: icon, doc: An icon before the label.}
+  selectedIcon: {type: icon, doc: Replaces the icon while selected (FR6).}
+  endContent: {type: content, doc: Trailing content (a count).}
+  aria-disabled:
+    type: runtime(boolean)
+    class: web
+    doc: 'Disables the tab: it keeps its focus stop but does not select or navigate (FR5).'
+reads:
+  choice:
+    selected: is_selected
+    tabStop: is_tab_stop
+    focused: is_focused
+    index: index
+    select: on_select
+    pattern: pattern
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                  | Basis                    |
