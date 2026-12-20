@@ -59,6 +59,39 @@ describe('isRendered', () => {
   });
 });
 
+describe('isRendered on older engines', () => {
+  it('reports a visibility: hidden element as not rendered where checkVisibility() ignores its visibility option', () => {
+    // Chrome and Edge before 121 have checkVisibility() but not
+    // `visibilityProperty`, so it answers true for this element.
+    const container = mount(
+      '<a href="/hidden" style="visibility: hidden">Hidden</a>',
+    );
+    const link = container.querySelector('a') as Element;
+    Object.defineProperty(link, 'checkVisibility', {value: () => true});
+    expect(isRendered(link)).toBe(false);
+  });
+
+  it('reports a visibility: collapse element as not rendered without checkVisibility()', () => {
+    const container = mount(
+      '<a href="/collapsed" style="visibility: collapse">Collapsed</a>',
+    );
+    expect(isRendered(container.querySelector('a') as Element)).toBe(false);
+  });
+
+  it('reports an element inside a closed popover as not rendered where the engine reports popover state', () => {
+    const container = mount(
+      '<div popover style="display: none"><a href="/inside">Inside</a></div>',
+    );
+    const popover = container.querySelector('[popover]') as HTMLElement;
+    // A native showPopover means `:popover-open` is real, and it does not
+    // match this closed popover.
+    Object.defineProperty(popover, 'showPopover', {
+      value: (() => {}).bind(null),
+    });
+    expect(isRendered(container.querySelector('a') as Element)).toBe(false);
+  });
+});
+
 describe('every caller reads one reachability check', () => {
   // A control under a wrapper that does not display, between two that are
   // rendered, and one inside a popover.
