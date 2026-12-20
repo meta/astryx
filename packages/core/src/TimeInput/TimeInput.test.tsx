@@ -604,6 +604,31 @@ describe('TimeInput', () => {
       // Non-error statuses stay on the polite channel.
       expect(assertiveRegion()).toHaveTextContent('');
     });
+
+    it('describes the grouped field by its own status message under statusVariant="tooltip"', () => {
+      render(
+        <InputGroup label="Schedule">
+          <InputGroupText>Starts</InputGroupText>
+          <TimeInput
+            label="Start time"
+            isLabelHidden
+            value={'09:00' as ISOTimeString}
+            onChange={() => {}}
+            statusVariant="tooltip"
+            status={{type: 'error', message: 'Start time is required'}}
+          />
+        </InputGroup>,
+      );
+
+      const input = screen.getByRole('textbox', {
+        name: 'Schedule Start time',
+      });
+      const describedText = (input.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map(id => document.getElementById(id)?.textContent)
+        .join(' ');
+      expect(describedText).toContain('Start time is required');
+    });
   });
 
   describe('disabledMessage', () => {
@@ -824,6 +849,63 @@ describe('TimeInput', () => {
       input.focus();
       fireEvent.focus(input);
       expect(input).toHaveAttribute('placeholder', 'Select a time');
+    });
+
+    it('drops the format hint when a focused, empty field becomes disabled', () => {
+      const field = (isDisabled: boolean) => (
+        <TimeInput
+          label="Time"
+          isDisabled={isDisabled}
+          placeholder="Select a time"
+        />
+      );
+      const {rerender} = render(field(false));
+      const input = screen.getByLabelText('Time');
+      fireEvent.focus(input);
+      expect(input).toHaveAttribute('placeholder', 'e.g., 2:30 PM');
+
+      rerender(field(true));
+      expect(input).toHaveAttribute('placeholder', 'Select a time');
+    });
+  });
+
+  describe('arrow-key stepping', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('steps from the current time when the field is empty', () => {
+      vi.useFakeTimers({toFake: ['Date']});
+      vi.setSystemTime(new Date(2026, 0, 5, 10, 15, 42));
+      const onChange = vi.fn();
+      render(<TimeInput label="Time" onChange={onChange} />);
+
+      fireEvent.keyDown(screen.getByRole('textbox'), {key: 'ArrowUp'});
+      expect(onChange).toHaveBeenLastCalledWith('10:16');
+
+      fireEvent.keyDown(screen.getByRole('textbox'), {key: 'ArrowDown'});
+      expect(onChange).toHaveBeenLastCalledWith('10:14');
+    });
+
+    it('commits and announces nothing for a step that would leave the range', () => {
+      const onChange = vi.fn();
+      render(
+        <TimeInput
+          label="Time"
+          value={'17:00' as ISOTimeString}
+          max={'17:00' as ISOTimeString}
+          increment={15}
+          onChange={onChange}
+        />,
+      );
+
+      fireEvent.keyDown(screen.getByRole('textbox'), {key: 'ArrowUp'});
+      expect(onChange).not.toHaveBeenCalled();
+      expect(politeRegion()?.textContent ?? '').toBe('');
+      expect(screen.getByRole('textbox')).toHaveValue('5:00 PM');
+
+      fireEvent.keyDown(screen.getByRole('textbox'), {key: 'ArrowDown'});
+      expect(onChange).toHaveBeenCalledWith('16:45');
     });
   });
 });
