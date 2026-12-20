@@ -263,8 +263,8 @@ function sampleOver(
   extraTimes: ReadonlyArray<number> = [],
 ): Keyframe[] {
   const count = sampleCount(durationMs);
-  // Each sample as [time, offset]. A frame sample keeps its exact offset.
-  const samples: [number, number][] = [];
+  // A frame sample keeps its exact offset, so the frames match the grid.
+  const samples: [time: number, offset: number][] = [];
   for (let i = 0; i < count; i++) {
     const offset = i / (count - 1);
     samples.push([offset * durationMs, offset]);
