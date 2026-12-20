@@ -189,6 +189,67 @@ it. Consumer props and usage remain documented in `BottomSheet.doc.mjs`.
 | `renderConfirmation` | A function of `{onConfirm, onDismiss}` that returns content or `null`; absent              | On a close the sheet asks for (FR21), the sheet calls it. `null`: the close goes to `onOpenChange` as it does without the prop. Content: the sheet waits at its peek while no sheet covers it and shows that content as its confirmation in a modal layer above itself; `onConfirm` requests the close through `onOpenChange`: the sheet leaves from the peek when it closes, and returns to the detent it left when the owner keeps it open; `onDismiss` returns it to the detent it left (FR21–FR24). The sheet keeps whether it is asking as its own state (DEC-5)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | A standalone scrim-backed sheet; a non-modal sheet (`hasScrim={false}`) never calls it (FR21); a `BottomSheetSwitcher` step takes none (`never`, as for `isOpen`) | Absent: every close the sheet asks for goes to `onOpenChange`                                           | `component:BottomSheet` | stable    | TypeScript rejects other values                                          |
 | Peek                 | The peek detent, or a quarter of the fully open height, never less than the grabber's band | Where a sheet waits while it asks before a close and no sheet covers it (FR21, FR22). **Fully open height**: the sheet's height in view at its tallest stop, which is always the sheet's own height, measured from its top edge to the viewport's bottom edge: the panel's border box at that stop, less the part of its surface that reaches below the screen (FR18). **Peek detent**: the sheet's shortest snap point, when that stop shows a quarter of the fully open height or less: the glance stop the sheet already slides to with its full layout height (FR19; `snapPoints`). The sheet's own height is always its tallest stop, so one snap point can be a peek detent. The rules: (1) a sheet with a peek detent waits there, at the height the caller gave that stop; (2) a sheet with no peek detent, such as one with no snap points, as the Tokenizer and PowerSearch sheets are, or one whose shortest stop is a working height, waits with a quarter of its fully open height in view, the measure that makes a stop a peek detent; (3) that quarter is never less than the band that holds its grabber (`--spacing-6`, FR4; 24 px in the default theme at the default root font size). Either way the sheet is low, with no more than its peek detent, that quarter, or its grabber's band in view, and its grabber above the viewport's bottom edge. The peek follows a resize, a rotation, or new snap points while the sheet waits. | A standalone sheet while it asks (FR21); a peek detent is also a stop the sheet rests at (FR19)                                                                   | A quarter of the fully open height, never less than the grabber's band, for a sheet without snap points | `component:BottomSheet` | stable    | Not set by a caller: derived from `snapPoints` and the fully open height |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: BottomSheet
+cites: [FR1, FR5, FR6, FR11, PR1, AR3, FR8, FR13]
+outcome:
+  role: dialog
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  bottom-sheet: {role: dialog}
+  handle: {}
+  content: {filled_by: children}
+  scrim: {}
+props:
+  isOpen: {type: boolean, doc: Controlled open state.}
+  onOpenChange:
+    type: callback(boolean)
+    doc: The layer asks to open or close; the owner decides (overlay-dismissal FR7).
+  finalFocusRef:
+    type: runtime(RefObject<HTMLElement | null>)
+    doc: Element that takes focus when the layer closes, if focus is stranded.
+  purpose:
+    type: enum[required,form,info]
+    default: info
+    doc: Controls implicit dismissal behavior, matching Dialog. info allows Escape, scrim click, and swipe-to-dismiss. form protects entered data by blocking scrim click and swipe while allowing Escape. required blocks every implicit dismissal path and uses role='alertdialog'. Explicit controls may still update the controlled state. Works for standalone and BottomSheetSwitcher-managed sheets.
+  sheetId:
+    type: string
+    doc: 'Deprecated with BottomSheetSwitcher: give each step its own standalone sheet with isOpen instead. Still works as released: the unique ID of this sheet inside a BottomSheetSwitcher, which opens it when activeSheet matches; omit isOpen and onOpenChange when sheetId is used.'
+  label:
+    type: text
+    doc: Accessible label for the sheet. Required; the sheet has no built-in heading to derive a name from.
+  children:
+    type: content
+    doc: Sheet content in a scrollable area. The named body is keyboard reachable while overflowing. Forward Tab entry may move directly to the first native link or button; input controls, composite widgets, and nested scroll areas retain the body stop. Shift+Tab from a delegated first child skips the body. Fitting content adds no body stop. The internal observed content box preserves block flow and percentage heights. If it includes a text-entry control that can bring up the mobile keyboard, use height='tall' and keep the sheet fully expanded while editing.
+  padding:
+    type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]
+    doc: Padding rung on the spacing scale.
+  height:
+    type: runtime('hug' | 'capped' | 'tall' | number | string)
+    default: capped
+    doc: 'How tall the sheet is. Named budgets: ''hug'' fits its content up to 92% of the viewport, ''capped'' is a scrolling mid-height panel (~62%), and ''tall'' is a pinned near-full panel (~92%) for content that streams in. Or pass a number (px) / CSS length for a custom budget. Give snapPoints to let the user drag between heights. On shorter viewports the sheet fills the available height. Only a fully expanded ''tall'' sheet provides mobile-keyboard accommodation: it stays put and scrolls each focused control above the keyboard. Hug, Capped, numeric and CSS-length heights never do, and a Tall sheet stops doing it the moment the user drags it to a shorter detent, resuming when they drag it back. Outside that state the sheet neither moves nor adds keyboard scroll space. A TextInput, TextArea or NumberInput in it is scrolled above the keyboard by a scroller in the sheet when that scroller can bring it there; otherwise the page brings it into view, which on iOS can shift the whole page. In Firefox for Android, where the page cannot scroll further, the field can stay under the keyboard. This accommodation applies where the visual viewport shrinks for the keyboard, as in Safari on iOS, Firefox for Android and Chrome on Android, where the sheet places the focused control just above the keyboard as it comes up, and the control rides the rest of Gboard’s slide up, and the slide down after it loses focus; a hide Chrome reports late, such as Back, rides down from Chrome’s report (`astryx docs browser-support`).'
+  snapPoints:
+    type: list[length]
+    doc: Resting heights; the shortest may be a peek.
+  hasScrim: {type: boolean, doc: 'false: a non-modal sheet (FR11).'}
+offers:
+  presentation: [bottom-sheet, centered-modal, lens-card, full-screen-focus, spoken]
+  dismissal: [back-input, drag-to-dismiss, outside-press, close-control]
+  focus-scope: [focus-region, conversation-turn]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  layer:
+    part: bottom-sheet
+    bind: {open: prop.isOpen, onOpenChange: prop.onOpenChange}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Basis                                                                                                                  |

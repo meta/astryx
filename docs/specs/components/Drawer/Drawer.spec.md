@@ -183,6 +183,89 @@ Consumer prop syntax and examples remain in `Drawer.doc.mjs`.
 | content inset       | spacing step, theme `drawer` padding, or the default | container padding of the scrolling Content area, published to descendants per `architecture:container-padding`                                        | all presentations                                               | `--spacing-4`, as in Dialog            | `component:Drawer`       | Core contract matching Dialog | closed numeric type rejects other values              |
 | sibling order       | earlier opened, later opened, exiting, closed        | shared-stack Escape eligibility and browser top-layer paint order                                                                                     | sibling Drawers in either presentation                          | later opened is topmost                | `component:Drawer`       | Core contract                 | nested composition is outside the documented contract |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Drawer
+cites:
+  - FR1
+  - FR4
+  - FR5
+  - FR7
+  - FR12
+  - FR15
+  - AR1
+  - AR2
+  - AR5
+  - AR6
+  - AV1
+  - AV2
+  - AV3
+  - AV4
+  - AV6
+  - FR9
+  - FR11
+  - FR14
+  - FR17
+  - FR19
+  - FR22
+  - ORD2
+  - PR1
+  - PR2
+  - PR3
+outcome:
+  role: dialog
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  panel: {role: dialog}
+  content area: {filled_by: children}
+  header: {}
+  scrim: {}
+props:
+  isOpen: {type: boolean, required: true, doc: Whether the drawer is open.}
+  onOpenChange:
+    type: callback(boolean)
+    required: true
+    doc: Called when the drawer requests an open-state change.
+  label: {type: string, required: true, doc: Accessible label for the drawer.}
+  children:
+    type: content
+    required: true
+    doc: Drawer content, rendered inside a full-height scrollable area.
+  side:
+    type: enum[start,end]
+    default: end
+    doc: 'Edge the drawer slides from: ''end'' is right in LTR (the inspector convention), ''start'' is left.'
+  width: {type: length, default: 400, doc: Desktop width budget.}
+  experimental:
+    type: 'runtime({ /** * Cover the full viewport width on mobile (below 640px) instead of * preserving the default 56px reveal of the page behind. The reveal makes * the drawer read as an overlay rather than a navigation. * @experimental * @default false */ isFullWidthOnMobile?: boolean; })'
+    class: web
+    doc: 'Experimental options: anything in this object may change or be removed in a patch release, and omitting it keeps the stable behavior.'
+  hasScrim: {type: boolean, default: true, doc: Modal scrim behind the drawer.}
+  purpose:
+    type: named(DialogPurpose:enum[required,form,info])
+    default: info
+    doc: Configures implicit dismissal, matching Dialog.
+  padding:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Internal padding of the drawer content using the spacing scale, matching Dialog.
+offers:
+  presentation: [edge-panel, lens-card, full-screen-focus, spoken]
+  dismissal: [back-input, outside-press, close-control]
+  focus-scope: [focus-region, conversation-turn]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  layer:
+    part: panel
+    bind: {open: prop.isOpen, onOpenChange: prop.onOpenChange}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Basis                                                                                          |
