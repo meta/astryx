@@ -120,6 +120,50 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Remove reveal | `hover`, `always`                                                         | Whether the remove button is shown at rest.                                                   | Only with `onRemove`                              | `hover`     | `component:Thumbnail` | Stable    | TypeScript rejects other values. |
 | Disabled      | enabled; disabled                                                         | Dims the thumbnail; its actions stay focusable and announced as disabled (FR6).               | All states                                        | enabled     | `component:Thumbnail` | Stable    | —                                |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Thumbnail
+cites: [FR1, FR2, FR3, AR1, AR2, AR3, AR6, FR5, FR7, ORD1, ORD2, PR1, ORD3]
+outcome:
+  role: group
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  image: {}
+  placeholder: {}
+  remove button: {}
+  upload overlay: {}
+  skeleton: {}
+props:
+  src: {type: string, doc: Image source URL.}
+  alt: {type: string, doc: Alt text for the image.}
+  label: {type: string, doc: Accessible label (e.g.}
+  onRemove:
+    type: callback( preventable)
+    doc: Callback for the overlaid remove button.
+  onClick: {type: callback( preventable), doc: Click handler.}
+  isLoading:
+    type: boolean
+    default: false
+    doc: Shows skeleton (no src) or upload overlay (with src).
+  isDisabled: {type: boolean, default: false, doc: Whether the thumbnail is disabled.}
+  showRemoveOn:
+    type: enum[always,hover]
+    default: hover
+    doc: When the remove button is visible.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  remove-press:
+    part: remove button
+    bind: {disabled: prop.isDisabled}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Basis                    |

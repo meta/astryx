@@ -82,6 +82,21 @@ Consumer migration instructions belong in consumer docs and release notes.
 | observed box  | `observeSelf` (the list's border box), `observeParent` (the parent's content width) | the size the measurement reads for the available width                                                                  | `observeSelf`                | `component:OverflowList`          | stable    |
 | measured size | per list, per observed element                                                      | the size the list last measured from: the border box of the list and of its measure copy, or the parent's content width | none until the first measure | `module:OverflowList/useOverflow` | stable    |
 
+### Contract module block
+
+This module's contract, in the vocabulary of `architecture:component-contracts`: the ports a component binds and the host events it takes. OverflowList composes it.
+
+```astryx
+module: overflow
+doc: Measures how many items fit; the rest overflow.
+ports:
+  minVisibleItems: {type: integer, doc: The minVisibleItems the component binds.}
+  maxVisibleItems: {type: integer, doc: The maxVisibleItems the component binds.}
+  maxRows: {type: integer, doc: The maxRows the component binds.}
+  collapseFrom: {type: 'enum[start,end]', doc: The collapseFrom the component binds.}
+  onOverflowChange: {type: callback(number), doc: The overflowing count after a measure.}
+```
+
 ## Behavioral contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Basis                                  |

@@ -140,6 +140,63 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Animated layout                | absent, a `useAnimatedLayout` handle | Inserted, removed, and moved rows animate, and the rows after a change glide to their new places (FR12)                                          | Every density, marker style, edge treatment, and divider setting                         | absent   | `spec:AST-105`   | accepted   | Other values are rejected by the public type |
 | Reordering                     | absent, a `createReorderable` object | Rows can be reordered by handle, keyboard, and assistive technology; `onReorder` receives the moved row's key and its new index (`spec:AST-103`) | Every density, marker style, edge treatment, and divider setting                         | absent   | `spec:AST-103`   | accepted   | Other values are rejected by the public type |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: List
+cites:
+  - FR1
+  - FR2
+  - FR13
+  - AR1
+  - AR2
+  - FR3
+  - FR4
+  - FR5
+  - FR6
+  - FR9
+  - FR12
+  - ORD1
+  - ORD2
+  - ORD4
+  - PR1
+  - PR2
+outcome: {role: list, name: visible-label, reachable: never, sequential: choices}
+parts:
+  root: {}
+  header: {filled_by: header}
+  rows: {filled_by: children}
+props:
+  children: {type: content, doc: The ListItem rows.}
+  density:
+    type: enum[compact,balanced,spacious]
+    default: balanced
+    doc: Row spacing for every row.
+  hasDividers: {type: boolean, default: false, doc: A divider between rows.}
+  header: {type: content, doc: Content above the rows.}
+  listStyle:
+    type: enum[none,disc,decimal,circle]
+    default: none
+    doc: Row markers.
+  start: {type: number, doc: The first number of a decimal list.}
+  edge:
+    type: enum[padded,flush,outset,bleed]
+    default: padded
+    doc: How rows meet the host's edges (FR1).
+  animatedLayout:
+    type: runtime(AnimatedLayout)
+    class: web
+    doc: Rows enter, leave and move (FR12).
+  reorderable:
+    type: runtime(Reorderable)
+    class: web
+    doc: Rows can be reordered (AST-103).
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Basis                                                                                                                             | Status                                                |

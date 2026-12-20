@@ -103,6 +103,57 @@ the accepted API direction. Consumer syntax and release timing belong in
 The three mechanisms are one styling concept, not three separate feature tiers.
 Supporting one does not justify omitting another from the durable contract.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TreeList
+cites: [FR1, AV1, AV3, AV4, FR4, FR5, FR6, FR9, ORD1]
+outcome:
+  role: tree
+  name: visible-label
+  reachable: when-enabled
+  sequential: read-then-actions
+  states: [expanded, selected, disabled]
+parts:
+  root: {}
+  tree list: {}
+  header: {}
+  item: {}
+  chevron: {}
+  chevron glyph: {}
+  item label: {}
+  item description: {}
+  start content: {}
+  end content: {}
+  guide: {}
+props:
+  items:
+    type: runtime(TreeListItemData[])
+    class: web
+    required: true
+    doc: Recursive tree item data with id, label, optional children and isExpanded, plus optional xstyle, className, and style applied to that item row.
+  density:
+    type: named(TreeListDensity:enum[compact,balanced,spacious])
+    default: balanced
+    doc: Spacing density for items.
+  variant:
+    type: runtime(TreeListVariant)
+    class: web
+    default: lineGuides
+    doc: Visual treatment of the hierarchy guide lines.
+  animatedLayout:
+    type: runtime(AnimatedLayout)
+    class: web
+    doc: The handle from useAnimatedLayout({containerRef}).
+  header:
+    type: content
+    doc: Header content, associated with the tree via aria-labelledby.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Basis                                                                               | Contract state                                      |

@@ -78,6 +78,26 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ------- | ----------------------- | ------------------------------- | ----------------------------------------- | ------- | ------ | --------- | ---------------------- |
 | Content | ReactNode (rows)        | The rows of the header section. | Children-mode Table                       | none    | caller | Stable    | —                      |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TableHeader
+cites: [FR1, AR1, AV1, FR2, ORD1, PR1]
+outcome:
+  role: row-group
+  name: visible-label
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  children: {type: content, required: true, doc: The <thead> rows.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                          | Basis                                                                   |

@@ -82,6 +82,31 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Icon    | ReactNode; unset        | Content shown before the label.          | Always                                    | unset        | caller                   | Stable    | —                      |
 | Layout  | side by side; stacked   | Set by the parent list, not by the item. | Always                                    | side by side | `component:MetadataList` | Stable    | —                      |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: MetadataListItem
+cites: [FR1, FR2, FR4]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  children:
+    type: content
+    required: true
+    doc: Content value for this metadata item.
+  label: {type: string, required: true, doc: Label text for this metadata item.}
+  icon: {type: content, doc: Icon rendered before the label text.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                               | Basis                                                                   |
