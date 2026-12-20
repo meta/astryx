@@ -81,6 +81,55 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 No component-local concept beyond the consumer props.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: LayerProvider
+cites: [FR1, AV1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  children:
+    type: content
+    required: true
+    doc: Application subtree that can use the shared layer context.
+  toast:
+    type: runtime(LayerToastConfig)
+    class: web
+    doc: Toast viewport configuration.
+  inset:
+    type: runtime(LayerInset)
+    class: web
+    doc: 'A persistent bar floating over a viewport edge, declared once: blockStart, blockEnd, inlineStart, inlineEnd as pixel numbers or CSS lengths.'
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  layer-provider:
+    part: root
+    bind: {toast: prop.toast, inset: prop.inset}
+```
+
+### Layer provider module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: layer-provider
+doc: 'Layer configuration for a subtree: toasts and viewport insets.'
+ports:
+  toast: {type: runtime(ToastConfig), doc: The toast the component binds.}
+  inset:
+    type: named(LayerInset:record{blockStart?:length,blockEnd?:length,inlineStart?:length,inlineEnd?:length})
+    doc: The inset the component binds.
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Basis                              |
