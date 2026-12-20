@@ -322,26 +322,25 @@ function recordIdentity(text) {
 /**
  * Why a block may not live in this record, or null when it may (INV1). A
  * component block lives in its component's spec record, a module block in
- * its module's record (a module record, or the architecture record of a
- * shared behavior), a shared block in a family record, and a platform block
- * in its platform's architecture record.
+ * the module record that names it, a shared block in a family record, and a
+ * platform block in the record whose id names that platform.
  */
 function placement(kind, value, record) {
-  const name = value?.[kind];
+  const name = String(value?.[kind] ?? '');
+  const names = new RegExp(
+    `(?:^|[:/-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
+  );
   if (kind === 'component' && record.kind !== 'component')
     return `the component block belongs in its component's spec record, not a ${record.kind || 'record without a kind'}`;
-  if (kind === 'module') {
-    const own =
-      (record.kind === 'module' &&
-        record.id.split(/[:/]/).pop() === String(name)) ||
-      record.kind === 'architecture';
-    if (!own)
-      return `the module block belongs in its module's record; ${record.id || 'this record'} is not module "${name}"'s`;
-  }
+  if (
+    kind === 'module' &&
+    !(record.kind === 'module' && record.id.split(/[:/]/).pop() === name)
+  )
+    return `the module block belongs in its module's record; ${record.id || 'this record'} is not module "${name}"'s`;
   if (kind === 'shared' && record.kind !== 'family')
     return `the shared block belongs in a family record, not a ${record.kind || 'record without a kind'}`;
-  if (kind === 'platform' && record.kind !== 'architecture')
-    return `the platform block belongs in its platform's architecture record, not a ${record.kind || 'record without a kind'}`;
+  if (kind === 'platform' && !names.test(record.id))
+    return `the platform block belongs in its platform's own record; ${record.id || 'this record'} does not name platform "${name}"`;
   return null;
 }
 
