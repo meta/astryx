@@ -6,13 +6,15 @@
   Android 15; React Native 0.88 turns it on by default), `adjustResize` no longer shrinks the window for the keyboard,
   so the tab bar stayed at the window's bottom under the keyboard, which drew over it and took the taps meant for it.
   While a docked on-screen keyboard is up, the bar and a docked bottom accessory now hide (drawn tabs and the system
-  tabs host's bar alike) and leave the touch, TalkBack and keyboard-focus order, and the tab screens' bottom inset
-  drops them, as on iOS, where the keyboard covers the bar. The bar goes when the keyboard's show animation ends and
-  comes back when its hide starts, so the keyboard covers it through both. A hardware keyboard with no on-screen
-  keyboard, or a floating keyboard, keeps the bar. Surfaces that already ride the keyboard (KeyboardAccessoryView, a
-  drawn sheet's lift) keep their place above it. While drawn tabs are mounted, the shared keyboard frame hears the
-  keyboard's hide as its animation starts (it did so already whenever a KeyboardAccessoryView was mounted). The rail
-  on wide windows stays. No app change is needed.
+  tabs host's bar alike; they are GONE / `display: 'none'`, so they leave touch, the accessibility tree and keyboard
+  focus), and the tab screens' bottom inset drops them, as on iOS, where the keyboard covers the bar. With the
+  platform's keyboard dock (the system tabs host always) the bar goes when the keyboard's show animation ends and
+  comes back when its hide starts, so the keyboard covers it through both; drawn tabs in a binary without the dock
+  follow React Native's keyboard events instead (the bar goes as the show starts and comes back after the keyboard has
+  gone). A hardware keyboard with no on-screen keyboard, or a floating keyboard, keeps the bar. Surfaces that already
+  ride the keyboard (KeyboardAccessoryView, a drawn sheet's lift) keep their place above it. While drawn tabs are
+  mounted, the shared keyboard frame hears the keyboard's hide as its animation starts (it did so already whenever a
+  KeyboardAccessoryView was mounted). The rail on wide windows stays. No app change is needed.
 
 - **Android: a screen in a stack nested in another stack's new screen takes its initial focus from its own top.** Out
   of touch mode, when a stack's new screen holds another stack whose own new screen is still settling (an app opened

@@ -17,13 +17,7 @@
  * plain values are kept as given). They change as the stack's push or pop transition starts on screen
  * (core/topScreenAppearance) and in the commit of a tab switch.
  *
- * Android: while an on-screen keyboard (IME) is docked, the bar and the docked accessory are hidden, as on iOS, where
- * the keyboard covers them. Under edge-to-edge the window keeps its full height with the IME up (`adjustResize` no longer
- * shrinks it), so the bar stays at the window's bottom under the IME, which draws over it and takes its taps. The bar
- * leaves the screen (`display: 'none'`: its React state kept, no touch, no screen reader, no keyboard focus) once the
- * IME's show has settled, and comes back as its hide starts, so the IME covers it through both animations
- * (`imeCoversBarAfter`); the screens' bottom insets drop the bar while it is gone. A hardware keyboard with no on-screen
- * IME, or a floating IME, leaves the bar as it is.
+ * Android: the bar and a docked accessory leave while a docked IME covers them (`imeCoversBarAfter`).
  */
 import React, {useCallback, useLayoutEffect, useMemo, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
@@ -200,9 +194,8 @@ export function TabsView({
   const [footReport, setFootReport] = useState<number | null>(null);
   const measured = footReport ?? barHeight;
   const showBar = tabBar !== undefined && options?.tabBarHidden !== true;
-  // Android: a docked on-screen IME covers the bar. With the platform's keyboard dock, a zero-size dock reports each IME
-  // animation's start and end (WindowInsetsAnimationCompat) and the bar follows them (`imeCoversBarAfter`); without it
-  // (an older binary) the shared keyboard frame (React Native's keyboard events) decides.
+  // The keyboard dock reports each IME animation's start and end. An older binary has no dock, so the shared keyboard
+  // frame decides.
   const android = isAndroid();
   const watchesIme = android && isKeyboardDockFollowingAvailable();
   const [imeSettledOverBar, setImeSettledOverBar] = useState(false);
@@ -222,7 +215,6 @@ export function TabsView({
   // The bar covers the screens' frames by its full height from the bottom edge (its foot over the home indicator
   // included; a bar that draws the accessory measures it too), a docked accessory above it: each tab screen's bottom
   // inset is at least that (a floor over its own).
-  // While the IME covers the bar, neither the bar nor the docked accessory covers a screen.
   const covered = imeCoversBar
     ? 0
     : (showBar ? measured : 0) + (docked ? accessoryHeight : 0);
@@ -317,10 +309,8 @@ const styles = StyleSheet.create({
   container: {flex: 1},
   content: {flex: 1},
   unfocused: {opacity: 0},
-  // The bar (and a docked accessory) while a docked IME covers it: still mounted in React (its state kept), with no
-  // native view (no touch, no screen reader, no keyboard focus). A wrapping native view would not do: a floating bar
-  // positions itself outside its zero-height wrapper, and Android leaves a child outside its parent's bounds out of the
-  // accessibility tree.
+  // No native view, so no touch or keyboard focus reaches the bar; React keeps its state. A native wrapper does not
+  // work: a floating bar sits outside its zero-height wrapper, and Android drops such a child from the accessibility tree.
   imeHidden: {display: 'none'},
   // The zero-size keyboard dock that reports the IME's animations (it has no children to move).
   imeWatch: {position: 'absolute', left: 0, bottom: 0, width: 0, height: 0},
