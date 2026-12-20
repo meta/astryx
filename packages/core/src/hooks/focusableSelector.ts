@@ -159,9 +159,10 @@ function isInvisible(style: CSSStyleDeclaration | undefined): boolean {
  * Whether an ancestor that computes `display: none` still shows its content.
  * This read applies only without `checkVisibility()`. An engine that lays
  * out pages computes `display` from a popover's or dialog's open state, so
- * there `display: none` always hides. An engine that does no layout (jsdom)
- * computes `display: none` for an open popover and for a closed dialog, even
- * one a test gives a box, so there neither is a reason to skip.
+ * there `display: none` always hides. jsdom does no layout. It computes
+ * `display: none` for an open popover and for every closed dialog, even one
+ * that a test gives a box. There a popover counts as shown, and a dialog
+ * counts as shown when it is open or has a box.
  */
 function isShownWithoutComputedDisplay(element: Element): boolean {
   if (hasLayout(element.ownerDocument)) {
