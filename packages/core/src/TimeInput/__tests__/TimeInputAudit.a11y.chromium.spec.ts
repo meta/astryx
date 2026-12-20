@@ -178,7 +178,7 @@ async function drive(page: Page, item: AuditCase): Promise<unknown> {
       await page.keyboard.press('Tab');
       const hint = await control.getAttribute('placeholder');
       // Storybook's preview channel sets a story arg without a remount.
-      await page.evaluate(() => {
+      await page.evaluate(storyId => {
         const channel = (
           window as unknown as {
             __STORYBOOK_ADDONS_CHANNEL__: {
@@ -187,10 +187,10 @@ async function drive(page: Page, item: AuditCase): Promise<unknown> {
           }
         ).__STORYBOOK_ADDONS_CHANNEL__;
         channel.emit('updateStoryArgs', {
-          storyId: `core-timeinput--${item.story}`,
+          storyId,
           updatedArgs: {isDisabled: true},
         });
-      });
+      }, `core-timeinput--${item.story}`);
       await root.locator('.astryx-time-input[data-disabled]').first().waitFor();
       return {
         hintWhileEnabled: hint,
