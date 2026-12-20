@@ -68,7 +68,10 @@ permissions: {}
 # first try failed, and the job stops with "checkout failed twice" when both
 # tries failed. A checkout in a job of eight minutes or less, and a
 # full-history checkout, keep one try: their jobs have no time for a second
-# (ci-checkout-timeout.test.mjs owns the bounds).
+# (ci-checkout-timeout.test.mjs owns the bounds). Before a second try, a step
+# clears the folder the first try left, the workspace included
+# (CLEAR_FIRST_TRY, below). No step after a workspace clear reads what an
+# earlier step put in the workspace (ci-workspace-clear.test.mjs).
 #
 # A step that repeats word for word is written once, with an anchor
 # (`- &name`), and every other copy is an alias of it (`- *name`). Edit the
@@ -145,6 +148,9 @@ env:
   # with bash -c "$CLEAR_FIRST_TRY" - <folder>. It first stops each git that
   # try left running in that folder (from /proc, or pgrep and lsof where there
   # is no /proc) and waits up to 2 s for them; an empty name clears nothing.
+  # Where pgrep lists its caller's own shell (Linux procps pgrep, which the
+  # test uses for this branch), the script skips its own process id; macOS
+  # pgrep already leaves out its ancestors.
   CLEAR_FIRST_TRY: |
     dir="$GITHUB_WORKSPACE/${1:?names no folder to clear}"; dir="${dir%/.}"
     pids=
@@ -155,6 +161,7 @@ env:
       done
     else
       for p in $(pgrep -x git; pgrep -f git-remote-http); do
+        [ "$p" = "$$" ] && continue
         case "$(lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" in "$dir" | "$dir"/*) pids="$pids $p" ;; esac
       done
     fi
@@ -959,6 +966,11 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - &clear-workspace-after-checkout-2
+        name: Clear the first try's folder
+        if: steps.checkout_2.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
+
       - name: Check out the repository (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -1105,6 +1117,11 @@ jobs:
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
+
+      - &clear-workspace-after-checkout
+        name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
 
       - &check-out-the-repository-second-try
         name: Check out the repository (second try)
@@ -1301,10 +1318,13 @@ jobs:
     needs: [admission, heavy-ci]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
     # One runner ran the whole UI project in ~16 minutes and set the PR's wall
-    # time. Vitest's --shard gives each leg an equal share of the files; the
-    # two slowest files (~3.5 minutes each) bound a leg, so more legs stop
-    # paying. `test` joins the legs: the job result is success only when
-    # every leg passed.
+    # time. Each leg runs files chosen by their recorded time
+    # (scripts/vitest-ui-durations.json, scripts/vitest-shard-sequencer.mjs),
+    # so the legs end together and the slowest file (~7 minutes) sets the
+    # floor. There are as many legs as end inside the job budget (AST-030
+    # DEC-17): four, about thirteen minutes each on the recorded suite.
+    # `test` joins the legs: the job result is success only when every leg
+    # passed.
     strategy:
       fail-fast: false
       # A pull request or merge-queue entry runs at most two legs at a time,
@@ -1362,6 +1382,7 @@ jobs:
         with:
           fetch-depth: 2
 
+      - *clear-workspace-after-checkout-2
       - &check-out-the-change-for-the-tests-that--2
         name: Check out the change for the tests that read its records (second try)
         id: checkout_2_again
@@ -1414,6 +1435,11 @@ jobs:
         continue-on-error: true
         with:
           fetch-depth: 2
+
+      - &clear-workspace-after-checkout-3
+        name: Clear the first try's folder
+        if: steps.checkout_3.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
 
       - name: Check out the repository (second try)
         id: checkout_3_again
@@ -1477,6 +1503,11 @@ jobs:
         env:
           SCOPED: ${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
+          # Leg 1 also runs the checks above and the isolated benchmark below:
+          # 85 to 165 s more than the other legs in the measured runs. At
+          # three workers, that is about 420 s of recorded test time. Every
+          # leg reads the same value, so all legs split the files the same way.
+          VITEST_UI_FIRST_LEG_RESERVE_SECONDS: 420
         run: |
           if [ "$LAB_ONLY" = true ]; then
             # A change only to the Lab package runs every Lab test across the
@@ -1546,6 +1577,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout-2
       - name: Check out the repository (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -1657,6 +1689,7 @@ jobs:
       # leg runs this project's readers; the lister needs only git and Node,
       # so a change no test here reads sets up nothing.
       - *check-out-the-change-for-the-tests-that-
+      - *clear-workspace-after-checkout-2
       - *check-out-the-change-for-the-tests-that--2
       - *stop-when-the-checkout-failed-twice-3
       - name: List the tests that read a changed record
@@ -1690,6 +1723,7 @@ jobs:
         with:
           fetch-depth: 2
 
+      - *clear-workspace-after-checkout-3
       - name: Check out the repository (second try)
         id: checkout_3_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
@@ -1814,6 +1848,7 @@ jobs:
         with:
           fetch-depth: 2
 
+      - *clear-workspace-after-checkout-2
       - name: Check out the repository (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -1984,6 +2019,7 @@ jobs:
         with:
           fetch-depth: 2
 
+      - *clear-workspace-after-checkout-2
       - name: Check out the repository (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -2034,6 +2070,7 @@ jobs:
         with:
           fetch-depth: 2
 
+      - *clear-workspace-after-checkout
       - name: Check out the repository (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -2094,6 +2131,7 @@ jobs:
       contents: read
     steps:
       - *check-out-the-repository
+      - *clear-workspace-after-checkout
       - *check-out-the-repository-second-try
       - *stop-when-the-checkout-failed-twice
       - *github-actions-setup
@@ -2174,6 +2212,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout
       - name: Check out the repository (second try)
         id: checkout_again
         if: (needs.native-swift-runner.outputs.applies == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -2293,6 +2332,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout
       - name: Check out the repository (second try)
         id: checkout_again
         if: (needs.react-native-runner.outputs.js == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -2343,6 +2383,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout
       - name: Check out the repository (second try)
         id: checkout_again
         if: (needs.react-native-runner.outputs.ios == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -2392,6 +2433,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout
       - name: Check out the repository (second try)
         id: checkout_again
         if: (needs.react-native-runner.outputs.android == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -2447,6 +2489,7 @@ jobs:
       contents: read
     steps:
       - *check-out-the-repository
+      - *clear-workspace-after-checkout
       - *check-out-the-repository-second-try
       - *stop-when-the-checkout-failed-twice
       - *github-actions-setup
@@ -2699,6 +2742,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout-3
       - name: Check out the repository (second try)
         id: checkout_3_again
         if: env.WITHHELD == '' && ((steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped')
@@ -2931,6 +2975,7 @@ jobs:
           # the analysis silently reported zero changed components.
           fetch-depth: 50
 
+      - *clear-workspace-after-checkout-2
       - name: Checkout (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -2948,8 +2993,12 @@ jobs:
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
 
-      - name: Fetch base branch for PR analysis
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request'
+      # Only an interaction check compares with the base branch tip: it skips
+      # the merge-base search below. Every other pull request gets its merge
+      # base from GitHub's compare, and fetches the base branch only when that
+      # call fails and merge-base.sh searches the history.
+      - name: 'Interaction check: fetch the base branch for the component analysis'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE == 'true'
         run: git fetch origin ${{ github.base_ref }} --depth=50
 
       - name: Setup Node and pnpm
@@ -2977,33 +3026,37 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        # Up to five deepens of 200 commits. A branch further behind gets its
-        # merge base from GitHub's compare, and that one commit is fetched, so
-        # how far a branch is behind never fails the job. The size records,
-        # the merge-base build, the component analysis, the Lab-only route
-        # lock and the API comparison read it. When neither finds it (the
-        # compare call or the fetch failed), the size and API comparisons are
-        # skipped, the component analysis stops by name, and a notice and the
-        # job summary say to re-run the job.
+        # GitHub's compare names the merge base with no git connection. When the
+        # 50-commit head checkout already holds it (the usual case) nothing is
+        # fetched; when the branch is further behind, that one commit is. Only
+        # when the compare call fails does merge-base.sh search the history,
+        # fetching the base branch up to five times 200 commits deeper. How far
+        # a branch is behind never fails the job. The size records, the
+        # merge-base build, the component analysis, the Lab-only route lock and
+        # the API comparison read it. When none finds it, the size and API
+        # comparisons are skipped, the component analysis stops by name, and a
+        # notice and the job summary say to re-run the job.
         run: |
-          sha=$(.github/scripts/merge-base.sh "$BASE_REF" 'the size comparisons' 5 || true)
-          if [ -z "$sha" ]; then
-            # Node can abort while it reads a pipe on fd 0, so the response goes to a file.
-            compare="$RUNNER_TEMP/compare-merge-base.json"
-            if curl -fsS --max-time 60 -H "Authorization: Bearer $GH_TOKEN" -o "$compare" \
-              "https://api.github.com/repos/$REPO/compare/$BASE_REF...$HEAD_SHA"; then
-              sha=$(jq -r '.merge_base_commit.sha // empty' "$compare" 2>/dev/null || true)
+          sha=""
+          # Node can abort while it reads a pipe on fd 0, so the response goes to a file.
+          compare="$RUNNER_TEMP/compare-merge-base.json"
+          if curl -fsS --max-time 60 -H "Authorization: Bearer $GH_TOKEN" -o "$compare" \
+            "https://api.github.com/repos/$REPO/compare/$BASE_REF...$HEAD_SHA"; then
+            sha=$(jq -r '.merge_base_commit.sha // empty' "$compare" 2>/dev/null || true)
+            if [ -n "$sha" ] && ! git cat-file -e "$sha^{commit}" 2>/dev/null; then
+              if git fetch -q --depth=1 origin "$sha"; then
+                echo "::notice title=Merge base::The merge base ${sha:0:8} is beyond the fetched history; GitHub's compare named it and it was fetched."
+                echo "Merge base ${sha:0:8} found via GitHub compare, fetched at depth 1." >> "$GITHUB_STEP_SUMMARY"
+              else
+                sha=""
+              fi
             fi
-            if [ -n "$sha" ] && git fetch -q --depth=1 origin "$sha"; then
-              echo "::notice title=Merge base::The merge base ${sha:0:8} is beyond the fetched history; GitHub's compare named it and it was fetched."
-              echo "Merge base ${sha:0:8} found via GitHub compare, fetched at depth 1." >> "$GITHUB_STEP_SUMMARY"
-            else
-              sha=""
-            fi
+          else
+            sha=$(.github/scripts/merge-base.sh "$BASE_REF" 'the size comparisons' 5 || true)
           fi
           if [ -z "$sha" ]; then
-            echo "::notice title=No merge base::No merge base with $BASE_REF was found: GitHub's compare or the fetch of its merge base failed. The size and API comparisons are skipped, and the component analysis stops by name. Re-run this job."
-            echo "No merge base with $BASE_REF was found (GitHub's compare or the fetch of its merge base failed): the size and API comparisons are skipped, and the component analysis stops by name. Re-run this job." >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=No merge base::No merge base with $BASE_REF was found: GitHub's compare, the fetch of its merge base or the history search failed. The size and API comparisons are skipped, and the component analysis stops by name. Re-run this job."
+            echo "No merge base with $BASE_REF was found (GitHub's compare, the fetch of its merge base or the history search failed): the size and API comparisons are skipped, and the component analysis stops by name. Re-run this job." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -3315,13 +3368,15 @@ jobs:
           # dependents, unless the change touches shared infrastructure.
           FORCE_FULL=()
           if [ "$FULL_SUITE" != false ]; then FORCE_FULL=(--force-full); fi
-          # The merge base found above, locally or through GitHub's compare,
-          # gives an exact three-dot diff. When the search ran and found none,
+          # The merge base found above, from GitHub's compare or the history,
+          # gives an exact diff with no fetch (--exact-base). When the search ran and found none,
           # no exact component list exists and the audits cannot be scoped, so
           # the step stops by name (spec:AST-030 FR4, FR13).
           BASE=origin/${{ github.base_ref }}
+          EXACT_BASE=()
           if [ -n "$MERGE_BASE" ]; then
             BASE=$MERGE_BASE
+            EXACT_BASE=(--exact-base)
           elif [ "$MERGE_BASE_SEARCH" = success ]; then
             echo "::error title=No merge base::No exact component list without a merge base: GitHub's compare or the fetch of the merge base failed. Re-run this job."
             exit 1
@@ -3334,6 +3389,7 @@ jobs:
             --base "$BASE" \
             --head HEAD \
             --output analysis.json \
+            "${EXACT_BASE[@]}" \
             "${BASE_RECORD[@]}" \
             "${FORCE_FULL[@]}"
 
@@ -3551,6 +3607,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - *clear-workspace-after-checkout-2
       - name: Checkout (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -3724,6 +3781,7 @@ jobs:
         with:
           fetch-depth: 2
 
+      - *clear-workspace-after-checkout
       - name: Checkout (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -3796,6 +3854,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - *clear-workspace-after-checkout
       - &checkout-second-try
         name: Checkout (second try)
         id: checkout_again
@@ -3858,6 +3917,7 @@ jobs:
           fi
 
       - *checkout
+      - *clear-workspace-after-checkout
       - *checkout-second-try
       - *stop-when-the-checkout-failed-twice
       - *setup-node-and-pnpm
@@ -3923,6 +3983,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - *clear-workspace-after-checkout-2
       - &checkout-second-try-2
         name: Checkout (second try)
         id: checkout_2_again
@@ -4078,6 +4139,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - *clear-workspace-after-checkout-2
       - name: Checkout (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.has_components == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -4160,6 +4222,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - *clear-workspace-after-checkout
       - name: Checkout (second try)
         id: checkout_again
         if: (env.RUNS == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -4295,6 +4358,7 @@ jobs:
       contents: read
     steps:
       - *checkout
+      - *clear-workspace-after-checkout
       - *checkout-second-try
       - *stop-when-the-checkout-failed-twice
       - *setup-node-and-pnpm-2
@@ -4902,6 +4966,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - *clear-workspace-after-checkout-3
       - &checkout-second-try-3
         name: Checkout (second try)
         id: checkout_3_again
@@ -5219,6 +5284,7 @@ jobs:
       # The daily heavy-run cap counts this step (spec:AST-030 FR16).
       - *heavy-suite-runs
       - *checkout-3
+      - *clear-workspace-after-checkout-3
       - *checkout-second-try-3
       - *stop-when-the-checkout-failed-twice-7
       # The container runs as root over a workspace the runner owns, and git
@@ -5371,6 +5437,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - *clear-workspace-after-checkout
       - &checkout-second-try-4
         name: Checkout (second try)
         id: checkout_again
@@ -5452,6 +5519,7 @@ jobs:
       contents: read
     steps:
       - *checkout-4
+      - *clear-workspace-after-checkout
       - *checkout-second-try-4
       - *stop-when-the-checkout-failed-twice
       - &trust-the-checkout-in-the-container
@@ -5529,6 +5597,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
+      - *clear-workspace-after-checkout
       - name: Checkout (second try)
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
@@ -5667,6 +5736,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout-2
       - name: Check out the repository (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -5753,6 +5823,7 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      - *clear-workspace-after-checkout-2
       - &checkout-second-try-5
         name: Checkout (second try)
         id: checkout_2_again
@@ -5917,6 +5988,7 @@ jobs:
       - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-component-scope
       - *checkout-5
+      - *clear-workspace-after-checkout-2
       - *checkout-second-try-5
       - *stop-when-the-checkout-failed-twice-6
       # Stable visual scope: Core and the non-private shipped themes take
@@ -6411,6 +6483,7 @@ jobs:
       - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-component-scope
       - *checkout-2
+      - *clear-workspace-after-checkout-2
       - *checkout-second-try-2
       - *stop-when-the-checkout-failed-twice-6
       - name: Verify RTL checkout
@@ -6602,6 +6675,7 @@ jobs:
       - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-component-scope
       - *checkout-2
+      - *clear-workspace-after-checkout-2
       - *checkout-second-try-2
       - *stop-when-the-checkout-failed-twice-6
       - name: Setup Node and pnpm
@@ -6761,6 +6835,7 @@ jobs:
         with:
           persist-credentials: false
 
+      - *clear-workspace-after-checkout-2
       - name: Checkout (second try)
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -7074,6 +7149,7 @@ jobs:
         with:
           persist-credentials: false
 
+      - *clear-workspace-after-checkout-2
       - name: Check out the selection scripts (second try)
         id: checkout_2_again
         if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -7182,6 +7258,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
+      - *clear-workspace-after-checkout-3
       - name: Check out the head that built the Storybook (second try)
         id: checkout_3_again
         if: (steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
@@ -7431,6 +7508,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
+      - *clear-workspace-after-checkout-2
       - name: Check out the head that built the Storybook (second try)
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
@@ -7750,6 +7828,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
+      - *clear-workspace-after-checkout-2
       - name: Check out the head that built the Storybook (second try)
         id: checkout_2_again
         if: (steps.leg.outputs.runs == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'

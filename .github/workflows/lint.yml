@@ -239,20 +239,47 @@ jobs:
         if: env.WITHHELD == '' && (github.event_name == 'pull_request' && steps.release-merge-back-scope.outputs.required != 'true')
         env:
           MERGE_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           set -eu
-          # The checked-out merge commit and its first parent (the base branch
-          # tip): exactly what this pull request lands.
-          git fetch --no-tags --depth=2 origin "$MERGE_SHA"
-          RELEASED=$(git ls-remote --tags --refs origin 'v*' \
-            | sed 's#.*refs/tags/##' \
-            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
-            | sort -V | tail -n 1)
-          if [ -z "$RELEASED" ]; then
-            echo 'No vX.Y.Z release tag found to compare CLI JSON ids against.'
+          # The checkout above is the merge commit at depth 50, so the merge
+          # commit and its first parent (the base branch tip), exactly what this
+          # pull request lands, are already here: no fetch.
+          if [ "$(git rev-parse HEAD)" != "$MERGE_SHA" ] || ! git cat-file -e "$MERGE_SHA^1^{commit}" 2>/dev/null; then
+            echo "::error title=Changeset coverage::The checkout is not the merge commit $MERGE_SHA with its first parent, so the pull request's change cannot be read."
             exit 1
           fi
-          git fetch --no-tags --depth=1 origin "+refs/tags/${RELEASED}:refs/tags/${RELEASED}"
+          # The newest vX.Y.Z tag, from GitHub's API into a file (no git
+          # connection, and Node can abort while it reads a pipe).
+          tags="$RUNNER_TEMP/release-tags.json"
+          headers="$RUNNER_TEMP/release-tags.headers"
+          if ! curl -fsS --max-time 60 -H "Authorization: Bearer $GH_TOKEN" -D "$headers" -o "$tags" \
+            "https://api.github.com/repos/$REPO/git/matching-refs/tags/v"; then
+            echo "::error title=Changeset coverage::Could not read the release tags from GitHub's API, so there is no released CLI JSON contract to compare against. Re-run this job."
+            exit 1
+          fi
+          # The newest tag is picked from this one response, so a response
+          # that names a next page stops the check: the newest tag could be on
+          # that page.
+          if grep -qi '^link:.*rel="next"' "$headers"; then
+            echo "::error title=Changeset coverage::GitHub's API returned the release tags in more than one page, so the newest release tag cannot be read from the first page. Read every page before picking it."
+            exit 1
+          fi
+          RELEASED=$(jq -r '.[].ref' "$tags" \
+            | sed 's#^refs/tags/##' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+            | sort -V | tail -n 1 || true)
+          if [ -z "$RELEASED" ]; then
+            echo "::error title=Changeset coverage::No vX.Y.Z release tag found to compare CLI JSON ids against."
+            exit 1
+          fi
+          # The released tree is read with git cat-file, so this one tag is
+          # fetched: nothing in the checkout has it.
+          if ! git fetch --no-tags --depth=1 origin "+refs/tags/${RELEASED}:refs/tags/${RELEASED}"; then
+            echo "::error title=Changeset coverage::Could not fetch the release tag $RELEASED, whose CLI JSON ids this check compares against. Re-run this job."
+            exit 1
+          fi
           node scripts/release/changeset-coverage.mjs pr \
             --base "$MERGE_SHA^1" --head "$MERGE_SHA" --released "$RELEASED"
 
@@ -445,4 +472,3 @@ jobs:
         if: env.WITHHELD == '' && (!cancelled() && steps.setup.outcome == 'success')
         continue-on-error: true
         run: node .github/scripts/lint-heap-peak.mjs report "$RUNNER_TEMP/lint-heap-peaks.jsonl"
-

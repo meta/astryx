@@ -816,7 +816,10 @@ describe('pr-component-a11y-contracts routing', () => {
     const skipIndex = contracts.steps.findIndex(
       candidate => candidate.name === 'Skip the contracts outside their scope',
     );
+    // A clear step runs only after a first checkout try that ran and failed,
+    // so that try's condition holds for it too.
     for (const candidate of contracts.steps.slice(skipIndex + 1)) {
+      if (candidate.name === "Clear the first try's folder") continue;
       expect(candidate.if, candidate.name).toMatch(
         /steps\.scope\.outputs\.applies == 'true'|steps\.touched\.outputs\.contract_owners != ''|steps\.contracts\.outcome/,
       );

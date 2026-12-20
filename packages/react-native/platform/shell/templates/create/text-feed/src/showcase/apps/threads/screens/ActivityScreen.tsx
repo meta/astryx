@@ -197,14 +197,14 @@ function ActivityRow({item}: {item: Activity}): React.JSX.Element {
           {row.layer(pressState)}
           <View style={s.row}>
             {isLargeText ? (
-              <Avatar name={who.name} size="md" tooltip={false} />
+              <Avatar name={who.name} alt="" size="md" tooltip={false} />
             ) : (
               <Badge
                 glyph={look.glyph}
                 variant={look.variant}
                 placement="bottom-end"
                 id={`${testID}-badge`}>
-                <Avatar name={who.name} size="md" tooltip={false} />
+                <Avatar name={who.name} alt="" size="md" tooltip={false} />
               </Badge>
             )}
             <View style={s.words}>

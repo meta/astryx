@@ -5632,6 +5632,12 @@ export const probeTheme = defineTheme({
         borderColor: 'hsl(183.1 79% 25%)',
         outlineColor: 'hsl(282.6 75% 25%)',
       },
+      disabled: {
+        backgroundColor: 'hsl(315.1 75% 47%)',
+        color: 'hsl(203.1 89% 12%)',
+        borderColor: 'hsl(153.1 82% 25%)',
+        outlineColor: 'hsl(263.3 88% 25%)',
+      },
     },
     'time-input': {
       base: {

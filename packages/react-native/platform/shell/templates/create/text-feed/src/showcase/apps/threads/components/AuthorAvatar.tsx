@@ -5,7 +5,7 @@
  * AvatarRing around it when the person has something new on their profile today, and the library Badge's plus on
  * people you do not follow yet. The whole is one press target (the PressableArea stand-in: the library Pressable with
  * its press state and a 44 pt hit area) that opens the profile; the ring and the plus are said in its name, never only
- * drawn (R46).
+ * drawn (R46). The face inside is decorative (`alt=""`): the press target is the one screen-reader and keyboard stop.
  */
 import React from 'react';
 import {Avatar, Badge, useAstryx} from '@astryxdesign/react-native';
@@ -56,7 +56,7 @@ export function AuthorAvatar({
   const isFollowing = personId === ME.id || state.following[personId] === true;
   const showBadge = hasFollowBadge && !isFollowing;
   let face: React.ReactNode = (
-    <Avatar name={who.name} size={size} tooltip={false} />
+    <Avatar name={who.name} alt="" size={size} tooltip={false} />
   );
   if (who.hasNew) {
     face = <AvatarRing>{face}</AvatarRing>;

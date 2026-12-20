@@ -252,10 +252,9 @@ function syncRootThemeAttrs(container: HTMLElement): void {
         }
       }
     }
-    // Pages whose built theme CSS pins color-scheme unconditionally (#3658)
-    // would otherwise resolve light-dark() tokens by OS preference while the
-    // mirrored mode above follows the app theme; the inline style wins over
-    // that CSS.
+    // Pages whose built theme CSS pins color-scheme unconditionally would
+    // otherwise resolve light-dark() tokens by OS preference while the mirrored
+    // mode above follows the app theme; the inline style wins over that CSS.
     if (mirroredMode === 'light' || mirroredMode === 'dark') {
       container.style.colorScheme = mirroredMode;
     } else {

@@ -197,7 +197,7 @@ const RECORD_ROOTS = [
 ];
 /** A path literal into a record root, relative (`../…/docs/specs/…`) or from the root. */
 const RECORD_LITERAL =
-  /(['"`])((?:\.\.?\/)*(?:docs(?=\/)|packages\/themes|scripts\/vitest-node-durations[^/'"`\n]*\.json|\.github\/playwright-leg-durations\.json)(?:\/[^'"`\n]*)?)\1/g;
+  /(['"`])((?:\.\.?\/)*(?:docs(?=\/)|packages\/themes|scripts\/vitest-node-durations[^/'"`\n]*\.json|scripts\/vitest-ui-durations\.json|\.github\/playwright-leg-durations\.json)(?:\/[^'"`\n]*)?)\1/g;
 /**
  * A Markdown file or the license at the repository root: a relative path
  * (`'../../README.md'`, `new URL('../AGENTS.md', import.meta.url)`) or a name
@@ -221,7 +221,7 @@ const DOCS_SEGMENT =
 // A changed record: a spec record, or the recorded test times, whose readers
 // run for a change only to them (spec:AST-030 FR13).
 const RECORD_PATH =
-  /^(?:docs\/|\.changeset\/|packages\/themes\/[^/]+\/[^/]+\.spec\.md$|scripts\/vitest-node-durations[^/]*\.json$|\.github\/playwright-leg-durations\.json$|[^/]+\.md$|LICENSE$)/;
+  /^(?:docs\/|\.changeset\/|packages\/themes\/[^/]+\/[^/]+\.spec\.md$|scripts\/vitest-node-durations[^/]*\.json$|scripts\/vitest-ui-durations\.json$|\.github\/playwright-leg-durations\.json$|[^/]+\.md$|LICENSE$)/;
 
 /** The source without block comments and whole-line `//` comments, where prose names records. */
 function code(source) {

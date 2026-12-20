@@ -29,9 +29,9 @@ import {
   radiusVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
-// TODO(#264): Lazy-load usePopover so the popover/layer bundle is not
-// eagerly imported when `menu` is not provided. See Text for an example
-// of lazy loading layer resources.
+// TODO: Lazy-load usePopover so the popover/layer bundle is not eagerly
+// imported when `menu` is not provided. See Text for an example of lazy loading
+// layer resources.
 import {usePopoverInternal} from '../Popover/usePopover';
 import {Link} from '../Link';
 import {Icon} from '../Icon';
@@ -516,9 +516,8 @@ export function SideNavHeading({
   });
 
   // A press that slides across the menu's items acts on the item it lifts on,
-  // the highlight following the pointer (`family:action-groups` FR1-FR3,
-  // FR5); a mouse released outside closes it. Only the role="menu" region is
-  // tracked, not the heading button above it.
+  // the highlight following the pointer; a mouse released outside closes it.
+  // Only the role="menu" region is tracked, not the heading button above it.
   const headingMenuRef = useRef<HTMLDivElement>(null);
   const headingMenuPress = useMenuPress({
     menuRef: headingMenuRef,
@@ -607,8 +606,7 @@ export function SideNavHeading({
   );
 
   // In collapsed mode: hide if no icon, show icon-only if has icon. Icon
-  // presence follows `isRenderable` (`architecture:react-component-runtime`
-  // INV16), so `0` is an icon like any other content.
+  // presence follows `isRenderable`, so `0` is an icon like any other content.
   if (isCollapsed && !isRenderable(icon)) {
     return null;
   }
