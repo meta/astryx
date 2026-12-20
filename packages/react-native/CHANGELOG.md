@@ -2,12 +2,12 @@
 
 ## Unreleased
 
-- **Android: Tab no longer stops out of sight in a library scroll view.** In an activity's window or a window with an
-  Astryx stack or tabs host, a focus change out of touch mode (Tab, the arrow keys, a D-pad, switch access) now scrolls
-  every scroll view around the focused view, innermost first, until the view is clear of the system bars, the soft
-  keyboard and a bar drawn over the scroll view. Surfaces in their own modal window (Dialog, AlertDialog, BottomSheet,
-  Lightbox, a modal Drawer and other React Native Modals without a stack or tabs host), rows under a sticky header and
-  a tab bar that hides while its screen scrolls are unchanged.
+- **Android, in activity and navigator windows: Tab no longer stops out of sight in a library scroll view.** In an
+  activity's window or a window with an Astryx stack or tabs host, a focus change out of touch mode (Tab, the arrow
+  keys, a D-pad, switch access) now scrolls every scroll view around the focused view, innermost first, until the view
+  is clear of the system bars, the soft keyboard and a bar drawn over the scroll view. Surfaces in their own modal
+  window (Dialog, AlertDialog, BottomSheet, Lightbox, a modal Drawer and other React Native Modals without a stack or
+  tabs host), rows under a sticky header and a tab bar that hides while its screen scrolls are unchanged.
   - A carousel that snaps (`hasSnap` and other `snapToInterval`/`snapToOffsets` rows, which React Native's ScrollView
     turns into paging on Android) never scrolled for focus, so Tab walked onto cards off screen. It now scrolls the
     card into view; its offset is then where the card shows, not a snap point, until the next drag.
@@ -18,12 +18,13 @@
     draws something and spans at least half its width (a small floating button does not count).
   - React Native's `scrollsChildToFocus={false}` still turns it off for a scroll view, and a scroll stops at the
     content's end. Touch focus (a tapped text field) is unchanged. No app change is needed.
-- **Android: words for screen readers are no longer invisible keyboard stops.** `VisuallyHidden` (a Carousel's region
-  name, a group's name) and a dialog or sheet's hidden name were `accessible`, and on Android that makes a view
-  focusable, so Tab and the arrow keys stopped on them with nothing to see (a 2 × 2 "Carousel" stop between a carousel's
-  cards). On Android 9 (API 28) and later they are now TalkBack stops through `screenReaderFocusable` (the read-only
-  element props Avatar and Badge use) and never keyboard stops. Android 8.1 and older keep `accessible`, so there they
-  stay keyboard stops. iOS is unchanged. Undrawn close buttons (Popover, BottomSheet) are unchanged.
+- **Android 9 and later: hidden words are no longer invisible keyboard stops.** `VisuallyHidden` (a Carousel's region
+  name, a group's name) and a Popover's or HoverCard's hidden name were `accessible`, and React Native makes an
+  `accessible` view keyboard-focusable on Android, so Tab and the arrow keys stopped on them with nothing to see (a
+  2 × 2 "Carousel" stop between a carousel's cards). On Android 9 (API 28) and later these views now set
+  `screenReaderFocusable` and `collapsable: false` instead of `accessible`, as a plain Avatar or Badge does: they are
+  not keyboard-focusable. Android 8.1 and older keep `accessible`, so there they stay keyboard stops. iOS is unchanged.
+  Undrawn close buttons (Popover, BottomSheet) are unchanged.
 - **Android 9 and later: a plain Avatar or a Badge that is not a press target is no keyboard focus stop.** React
   Native makes an `accessible` view keyboard-focusable on Android, so a named Avatar without `onClick`, `href` or a
   tooltip, a label Badge and an anchored Badge that is not a button each took a Tab, arrow key and D-pad stop of its

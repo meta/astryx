@@ -74,7 +74,7 @@ describe('VisuallyHidden', () => {
     expect(focusableNodes(tree.root)).toEqual([node]);
   });
 
-  it('Android 9+: a TalkBack stop, never a keyboard stop (an `accessible` Text is focusable there, so Tab and the arrow keys would stop on the invisible words)', () => {
+  it('Android 9+: `screenReaderFocusable` instead of `accessible` (an `accessible` Text is keyboard-focusable there, so Tab and the arrow keys would stop on the invisible words)', () => {
     const os = jest.replaceProperty(Platform, 'OS', 'android');
     const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue(28);
     try {
@@ -114,7 +114,7 @@ describe('VisuallyHidden', () => {
     }
   });
 
-  it('iOS: one accessibility element (`accessible`), with no Android-only prop', () => {
+  it('iOS: `accessible`, with no Android-only prop', () => {
     const os = jest.replaceProperty(Platform, 'OS', 'ios');
     try {
       const node = hiddenText(

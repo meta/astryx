@@ -36,8 +36,9 @@ export function VisuallyHidden({
   useInspectable('VisuallyHidden', inspectBase);
   const styles = useVisuallyHiddenStyles();
   const base = baseTargetProps(inspectBase);
-  // A screen reader's element of its own (a group name must be one), and on Android 9 and later no keyboard stop. No
-  // accessibilityLabel: the words are the element's text, so they are read as written.
+  // An element of its own (a group name must be one): `accessible`, or on Android 9 and later `screenReaderFocusable`,
+  // which is not keyboard-focusable. No accessibilityLabel: the words are the element's text, so they are read as
+  // written.
   return (
     <Text
       {...base}
