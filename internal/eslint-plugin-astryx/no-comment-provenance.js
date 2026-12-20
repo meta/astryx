@@ -17,7 +17,8 @@
  * Every comment is checked, public JSDoc and file headers included, except
  * the lines a tool reads and code samples:
  *   - lint, TypeScript, and other tool directives;
- *   - `@pr-a11y` routing lines and `SYNC:` blocks, with their continuation
+ *   - `@pr-a11y` routing lines, `SYNC:` blocks, and `@source measured:`
+ *     lines, whose date a measurement test reads, with their continuation
  *     lines;
  *   - the copyright line;
  *   - `@example` sections and fenced code.
@@ -157,7 +158,7 @@ const DIRECTIVE =
 
 // A line that a repository tool reads. Its continuation lines run to the next
 // tag, a blank line, or the end of the comment.
-const TOOL_TAG = /^(?:@pr-a11y|SYNC:)/;
+const TOOL_TAG = /^(?:@pr-a11y|SYNC:|@source measured:)/;
 const ANY_TAG = /^@\w/;
 const COPYRIGHT = /^Copyright\b/;
 
