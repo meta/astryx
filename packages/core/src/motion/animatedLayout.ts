@@ -263,17 +263,19 @@ function sampleOver(
   extraTimes: ReadonlyArray<number> = [],
 ): Keyframe[] {
   const count = sampleCount(durationMs);
-  const times: number[] = [];
+  // Each sample as [time, offset]. A frame sample keeps its exact offset.
+  const samples: [number, number][] = [];
   for (let i = 0; i < count; i++) {
-    times.push((i / (count - 1)) * durationMs);
+    const offset = i / (count - 1);
+    samples.push([offset * durationMs, offset]);
   }
   for (const t of extraTimes) {
-    if (t > 0 && t < durationMs && !times.includes(t)) {
-      times.push(t);
+    if (t > 0 && t < durationMs && !samples.some(([at]) => at === t)) {
+      samples.push([t, t / durationMs]);
     }
   }
-  times.sort((a, b) => a - b);
-  return times.map(t => ({...frame(t), offset: t / durationMs}));
+  samples.sort((a, b) => a[0] - b[0]);
+  return samples.map(([t, offset]) => ({...frame(t), offset}));
 }
 
 /**
