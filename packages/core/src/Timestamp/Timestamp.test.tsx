@@ -3126,3 +3126,58 @@ describe('Timestamp formatter builds', () => {
     }
   });
 });
+
+describe('Timestamp text direction', () => {
+  function timeIn(
+    locale: string,
+    pageDir: 'ltr' | 'rtl',
+    props: Partial<Parameters<typeof Timestamp>[0]> = {},
+  ) {
+    const {container} = render(
+      <div dir={pageDir}>
+        <InternationalizationProvider locale={locale} dir={pageDir}>
+          <Timestamp
+            value="2026-03-21T14:51:00Z"
+            format="date"
+            timezoneID="UTC"
+            {...props}
+          />
+        </InternationalizationProvider>
+      </div>,
+    );
+    return container.querySelector('time')!;
+  }
+
+  it('gives a left-to-right locale its direction on a right-to-left page', () => {
+    expect(timeIn('de-DE', 'rtl')).toHaveAttribute('dir', 'ltr');
+    expect(timeIn('en-US', 'rtl', {format: 'time'})).toHaveAttribute(
+      'dir',
+      'ltr',
+    );
+  });
+
+  it('gives a right-to-left locale its direction on a left-to-right page', () => {
+    expect(timeIn('ar', 'ltr')).toHaveAttribute('dir', 'rtl');
+    expect(timeIn('he', 'ltr', {format: 'date_time'})).toHaveAttribute(
+      'dir',
+      'rtl',
+    );
+    expect(timeIn('fa', 'ltr', {format: 'relative'})).toHaveAttribute(
+      'dir',
+      'rtl',
+    );
+  });
+
+  it("keeps a caller's dir", () => {
+    expect(timeIn('ar', 'ltr', {dir: 'auto'})).toHaveAttribute('dir', 'auto');
+  });
+
+  it('leaves the system and unix shapes to the page direction', () => {
+    expect(
+      timeIn('ar', 'ltr', {format: 'system_date_time'}),
+    ).not.toHaveAttribute('dir');
+    expect(timeIn('ar', 'ltr', {format: 'unix_seconds'})).not.toHaveAttribute(
+      'dir',
+    );
+  });
+});
