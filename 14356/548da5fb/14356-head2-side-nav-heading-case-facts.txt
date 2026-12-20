@@ -1,0 +1,8 @@
+side=head2 story=side-nav-heading-case vw=411 vh=746 dpr=2.628 webTop=255px
+page: {"sy":0,"trig":[93,34,121,62],"expanded":"false","menu":null,"beneath":[32,456,379,552],"clicks":0,"heard":""}
+tap trigger at 281,381 (css [93,34,121,62])
+open: {"sy":0,"trig":[93,34,121,62],"expanded":"true","menu":[28,72,296,154],"beneath":[32,456,379,552],"clicks":0,"heard":""}
+menuOpen=true beneathOutsideMenu=true
+tap beneath (outside the menu) at 540,1579 (css [32,456,379,552])
+after-tap: {"sy":0,"trig":[93,34,121,62],"expanded":"false","menu":null,"beneath":[32,456,379,552],"clicks":0,"heard":""}
+RESULT tap: closed=true beneathClicked=false heard=[]

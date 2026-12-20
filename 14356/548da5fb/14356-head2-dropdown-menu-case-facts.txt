@@ -1,0 +1,13 @@
+side=head2 story=dropdown-menu-case vw=411 vh=746 dpr=2.628 webTop=255px
+page: {"sy":0,"trig":[32,32,135,64],"expanded":"false","menu":null,"beneath":[32,456,379,552],"clicks":0,"heard":""}
+tap trigger at 219,381 (css [32,32,135,64])
+open: {"sy":0,"trig":[32,32,135,64],"expanded":"true","menu":[32,68,135,150],"beneath":[32,456,379,552],"clicks":0,"heard":""}
+menuOpen=true beneathOutsideMenu=true
+tap beneath (outside the menu) at 540,1579 (css [32,456,379,552])
+after-tap: {"sy":0,"trig":[32,32,135,64],"expanded":"false","menu":null,"beneath":[32,456,379,552],"clicks":0,"heard":""}
+RESULT tap: closed=true beneathClicked=false heard=[]
+tap trigger (again) at 219,381 (css [32,32,135,64])
+reopen: {"sy":0,"trig":[32,32,135,64],"expanded":"true","menu":[32,68,135,150],"beneath":[32,456,379,552],"clicks":0,"heard":""}
+pan from 540,2058 to 540,1269 (350ms)
+after-pan: {"sy":424,"trig":[32,-392,135,-360],"expanded":"false","menu":null,"beneath":[32,32,379,128],"clicks":0,"heard":""}
+RESULT pan: {"scrolled":true,"dismissed":true,"clicked":false,"sy0":0,"sy1":424}
