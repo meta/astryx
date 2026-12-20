@@ -21,6 +21,7 @@ import {useEffect, useRef, useState} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {getLocaleDirection} from '../i18n/getLocaleDirection';
 import type {Locale} from '../i18n/types';
 import {useLocale} from '../i18n/useLocale';
 import {Text} from '../Text';
@@ -261,6 +262,9 @@ export function Timer({
       xstyle={xstyle}
       {...timerProps}>
       <time
+        // A reading the locale formats takes the locale's direction, so its
+        // characters keep their order on a page of either direction.
+        dir={getLocaleDirection(locale)}
         {...rest}
         ref={mergedRef}
         dateTime="PT0S"
