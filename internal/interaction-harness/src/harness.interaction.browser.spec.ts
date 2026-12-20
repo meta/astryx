@@ -8745,6 +8745,34 @@ test.describe('page freeze', () => {
     ).toBe(true);
   });
 
+  test("sampleRects dates each frame of a frozen scene by the scene's time: two frames an advance apart are that advance apart", async ({
+    page,
+  }) => {
+    await installPageFreeze(page);
+    await freezeFixture(page);
+    await installTimerGate(page);
+    await startRun(page);
+    await waitForAnimation(page.locator('#box'), {minProgressMs: 50});
+    await freezePage(page);
+    const sampling = sampleRects(page.locator('#box'), 600);
+    await page.waitForTimeout(150);
+    await advanceFrozenPage(page, 120);
+    await page.waitForTimeout(150);
+    await thawPage(page);
+    const samples = await sampling;
+    const x = (index: number) => samples[index].box?.x ?? NaN;
+    // The first frame that shows the box moved is the first after the
+    // advance: the frozen scene stood still before it.
+    const moved = samples.findIndex(
+      (_sample, index) => index > 0 && x(index) - x(index - 1) > 1,
+    );
+    expect(moved, JSON.stringify(samples)).toBeGreaterThan(0);
+    expect(x(moved) - x(moved - 1)).toBeCloseTo(24, 1);
+    expect(samples[moved].pageT - samples[moved - 1].pageT).toBeCloseTo(120, 3);
+    // The callback's time holds at the freeze's instant across the advance.
+    expect(samples[moved].t).toBe(samples[moved - 1].t);
+  });
+
   test('a freeze on a condition stops the scene on the first frame it holds, and rejects when it never does', async ({
     page,
   }) => {
