@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {useState} from 'react';
+import {useState, type ComponentProps} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {TimeInput} from '@astryxdesign/core/TimeInput';
 import {FormLayout} from '@astryxdesign/core/FormLayout';
@@ -609,3 +609,59 @@ export const StylingParts: Story = {
     </div>
   ),
 };
+
+/** Args that the browser spec of the "In A Form" story sets. */
+interface InAFormArgs {
+  /** An `error` status message for the InputGroup. */
+  groupError?: string;
+  /** An `error` status message for the field inside the InputGroup. */
+  groupedFieldError?: string;
+}
+
+const errorStatus = (message?: string) =>
+  message ? {type: 'error' as const, message} : undefined;
+
+/**
+ * A native form. A rejected entry stops the submission, and the first
+ * rejected field takes focus; times the fields read submit. Save sits beside
+ * the fields, so a message that appears under a field does not move it.
+ */
+export const InAForm: StoryObj<ComponentProps<typeof TimeInput> & InAFormArgs> =
+  {
+    args: {groupError: '', groupedFieldError: ''},
+    render: function InAFormStory({groupError, groupedFieldError, ...args}) {
+      const [start, setStart] = useState<ISOTimeString | undefined>(undefined);
+      const [end, setEnd] = useState<ISOTimeString | undefined>(undefined);
+      const [submissions, setSubmissions] = useState(0);
+      return (
+        <form
+          style={{display: 'flex', gap: 16, alignItems: 'flex-start'}}
+          onSubmit={event => {
+            event.preventDefault();
+            setSubmissions(count => count + 1);
+          }}>
+          <div style={{display: 'grid', gap: 16, width: 200}}>
+            <TimeInput
+              {...args}
+              label="Start time"
+              value={start}
+              onChange={setStart}
+            />
+            <InputGroup label="Ends" status={errorStatus(groupError)}>
+              <TimeInput
+                {...args}
+                label="End time"
+                value={end}
+                onChange={setEnd}
+                status={errorStatus(groupedFieldError)}
+              />
+            </InputGroup>
+          </div>
+          <div style={{display: 'grid', gap: 8}}>
+            <button type="submit">Save</button>
+            <output>Submissions: {submissions}</output>
+          </div>
+        </form>
+      );
+    },
+  };

@@ -7,7 +7,7 @@
  * @position Test file; validates filter rendering, interaction, and accessibility
  */
 
-import {describe, it, expect} from 'vitest';
+import {describe, it, expect, vi} from 'vitest';
 import {useState} from 'react';
 import {fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -386,6 +386,49 @@ describe('date filter editor inside a FormLayout', () => {
     fireEvent.change(input, {target: {value: '02/31/2026'}});
     expect(input).toHaveAttribute('aria-invalid', 'true');
   });
+});
+
+describe('inline filter fields inside a form', () => {
+  const config: PowerSearchConfig = {
+    name: 'entries',
+    fields: [
+      {
+        key: 'at',
+        label: 'At',
+        defaultOperator: 'at',
+        operators: [{key: 'at', label: 'at', value: {type: 'time'}}],
+      },
+    ],
+  };
+
+  it.each([['time', 'At', 'at', 'textbox', '25:99']] as const)(
+    'a rejected %s filter entry stops the submission of the form around the table, and the filter field takes focus',
+    async (_kind, header, filter, role, rejected) => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn((event: {preventDefault(): void}) =>
+        event.preventDefault(),
+      );
+      render(
+        <form onSubmit={onSubmit}>
+          <FilterTable
+            columns={[{key: 'name', header, filter}]}
+            variant="inline"
+            config={config}
+          />
+          <button type="submit">Save</button>
+        </form>,
+      );
+      const input = screen.getByRole(role, {name: `Filter ${header}`});
+      await user.type(input, rejected);
+      await user.click(screen.getByRole('button', {name: 'Save'}));
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(input).toHaveFocus();
+
+      await user.clear(input);
+      await user.click(screen.getByRole('button', {name: 'Save'}));
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    },
+  );
 });
 
 /**
