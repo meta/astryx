@@ -1086,6 +1086,8 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    // Keyboard focus stays in sight in this window, a dialog's included (focus/AstryxFocusReveal.kt; idempotent).
+    org.astryx.platform.focus.AstryxFocusReveal.install(rootView)
     ViewCompat.requestApplyInsets(this)
     accessibilityManager()?.addTouchExplorationStateChangeListener(touchExplorationListener)
     display?.let { rotationGate.changed(it.rotation) }

@@ -5,7 +5,7 @@
  * TalkBack read; reading order on a device is an integrator wave gate.
  */
 import React from 'react';
-import {Pressable, Text, View} from 'react-native';
+import {Platform, Pressable, Text, View} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance} from 'react-test-renderer';
 import {accessibilityOf, focusableNodes} from '../../test/a11y';
@@ -72,6 +72,40 @@ describe('VisuallyHidden', () => {
     expect(node.props.accessibilityElementsHidden).toBeUndefined();
     expect(node.props.importantForAccessibility).toBeUndefined();
     expect(focusableNodes(tree.root)).toEqual([node]);
+  });
+
+  it('Android: a TalkBack stop, never a keyboard stop (an `accessible` Text is focusable there, so Tab and the arrow keys would stop on the invisible words)', () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      const tree = renderWithTheme(
+        <VisuallyHidden id="vh">Carousel</VisuallyHidden>,
+      );
+      const node = hiddenText(tree.root);
+      expect(node.props.accessible).toBe(false);
+      expect(node.props.screenReaderFocusable).toBe(true);
+      const hidden = renderWithTheme(
+        <VisuallyHidden id="vh" isHidden>
+          Carousel
+        </VisuallyHidden>,
+      );
+      expect(hiddenText(hidden.root).props.accessible).toBe(false);
+      expect(hiddenText(hidden.root).props.screenReaderFocusable).toBe(false);
+    } finally {
+      os.restore();
+    }
+  });
+
+  it('iOS: one accessibility element (`accessible`), with no Android-only prop', () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    try {
+      const node = hiddenText(
+        renderWithTheme(<VisuallyHidden id="vh">Carousel</VisuallyHidden>).root,
+      );
+      expect(node.props.accessible).toBe(true);
+      expect(node.props.screenReaderFocusable).toBeUndefined();
+    } finally {
+      os.restore();
+    }
   });
 
   it('takes no space and paints nothing: absolute 1 × 1 clip with transparent text, no negative margin (it would push the frame off screen at a corner)', () => {
