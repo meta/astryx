@@ -304,7 +304,7 @@ describe('check-contracts', () => {
         'platform',
         PLATFORM,
         'family',
-        /platform block belongs in its platform's architecture record/,
+        /platform block belongs in its platform's own record/,
       ],
     ];
     for (const [kind, body, recordKind, message] of cases) {
@@ -323,6 +323,37 @@ describe('check-contracts', () => {
       });
       expect(p.join('\n'), kind).toMatch(message);
     }
+  });
+
+  it("refuses a module block outside the module's own record", () => {
+    for (const [kind, id] of [
+      ['architecture', 'architecture:listbox'],
+      ['module', 'module:Pick/other'],
+    ]) {
+      const p = problems({
+        module: '',
+        extra: {'docs/misplaced/module.md': record(kind, id, fence(MODULE))},
+      });
+      expect(p.join('\n'), id).toMatch(
+        /module block belongs in its module's record/,
+      );
+    }
+  });
+
+  it("refuses a platform block outside the platform's own record", () => {
+    const p = problems({
+      platform: '',
+      extra: {
+        'docs/architecture/other.md': record(
+          'architecture',
+          'architecture:layer-runtime',
+          fence(PLATFORM),
+        ),
+      },
+    });
+    expect(p.join('\n')).toMatch(
+      /platform block belongs in its platform's own record/,
+    );
   });
 
   it('resolves the sources of satisfiers, reachability and provided fields', () => {
