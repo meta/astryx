@@ -77,19 +77,6 @@ describe('isRendered on older engines', () => {
     );
     expect(isRendered(container.querySelector('a') as Element)).toBe(false);
   });
-
-  it('reports an element inside a closed popover as not rendered where the engine reports popover state', () => {
-    const container = mount(
-      '<div popover style="display: none"><a href="/inside">Inside</a></div>',
-    );
-    const popover = container.querySelector('[popover]') as HTMLElement;
-    // A native showPopover means `:popover-open` is real, and it does not
-    // match this closed popover.
-    Object.defineProperty(popover, 'showPopover', {
-      value: (() => {}).bind(null),
-    });
-    expect(isRendered(container.querySelector('a') as Element)).toBe(false);
-  });
 });
 
 describe('every caller reads one reachability check', () => {

@@ -14,11 +14,7 @@
  *   public barrel — internal implementation detail.
  */
 
-import {
-  isDialogShown,
-  isDisplayedWhileClosed,
-  isShownAsPopover,
-} from '../utils/nodeType';
+import {isDialogShown, isDisplayedWhileClosed} from '../utils/nodeType';
 import {sharedWeakMap} from '../utils/sharedRealm';
 
 /**
@@ -166,32 +162,20 @@ function isInvisible(style: CSSStyleDeclaration | undefined): boolean {
 /**
  * Whether an ancestor that computes `display: none` still shows its content.
  * This read applies only without `checkVisibility()`, as in jsdom. There, an
- * open popover's computed display may not follow its open state. A dialog
- * shown as a popover, or displayed in flow while closed, also computes
+ * open popover's computed display may not follow its open state, so no
+ * popover ancestor is a reason to skip, a closed one included. A dialog shown
+ * as a popover, or displayed in flow while closed, also computes
  * `display: none` there.
  */
 function isShownWithoutComputedDisplay(element: Element): boolean {
   if (element.hasAttribute('popover')) {
-    return isShownAsPopover(element) || !hasNativePopovers(element);
+    return true;
   }
   if (element.tagName !== 'DIALOG') {
     return false;
   }
   const dialog = element as HTMLDialogElement;
   return isDialogShown(dialog) || isDisplayedWhileClosed(dialog);
-}
-
-/**
- * Whether the engine itself implements popovers, so `:popover-open` reports
- * their state. jsdom does not: its test setup adds a script `showPopover`,
- * and this check tells that script apart from a native one.
- */
-function hasNativePopovers(element: Element): boolean {
-  const show = (element as HTMLElement).showPopover as unknown;
-  return (
-    typeof show === 'function' &&
-    Function.prototype.toString.call(show).includes('[native code]')
-  );
 }
 
 /**
