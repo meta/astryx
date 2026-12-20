@@ -108,6 +108,29 @@ class AstryxDialogBackTest {
     assertEquals(KeyOutcome.PASS, main(isUp = true, pressDown = 900))
   }
 
+  // The adopted activities are held weakly: one destroyed by a configuration change is not retained (no leak).
+  @Test
+  fun anAdoptedKeyIsAddedOnceAndNotRetainedOnceUnreachable() {
+    val once = AstryxDialogBack.WeakOnce<Any>()
+    val kept = Any()
+    assertEquals(true, once.add(kept))
+    assertEquals(false, once.add(kept))
+    addUnreachable(once)
+    assertEquals(2, once.size)
+    val deadline = System.currentTimeMillis() + 10_000
+    while (once.size > 1 && System.currentTimeMillis() < deadline) {
+      System.gc()
+      Thread.sleep(20)
+    }
+    assertEquals("only the key still referenced stays", 1, once.size)
+    assertEquals(false, once.add(kept))
+  }
+
+  /** Adds a key nothing references once this returns (a destroyed activity). */
+  private fun addUnreachable(once: AstryxDialogBack.WeakOnce<Any>) {
+    once.add(Any())
+  }
+
   // When React Native's own dialog callback answers (an app Modal whose stack is at its root, or a namespaced
   // runtime at its root), the press must still be marked, or the key's UP would dispatch it a second time (two
   // onRequestClose). The guard sits between React Native's callback and ours: it marks and hands the press on.

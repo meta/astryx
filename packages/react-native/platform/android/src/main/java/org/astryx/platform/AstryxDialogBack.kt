@@ -45,7 +45,8 @@
 // something answers it: the software keyboard shows, or the activity's dispatcher has an enabled callback (a stack that
 // can go back, a JavaScript back consumer such as an open menu; the root back gate keeps it off otherwise). With neither,
 // Escape stays unhandled, as before: it never leaves the app as Back at the root does. A Modal, dialog or sheet is its own
-// window and answers its Escape first, as above.
+// window and answers its Escape first, as above. The listener answers the escape key only and returns false for every other
+// key, so other unhandled-key listeners on the same decor view (the Tab order's) keep theirs, in any order.
 //
 // Main thread only. Process-wide state: `adopted`, the dialogs adopted, and `adoptedActivities`, the activities whose
 // main window is adopted (weak keys) — platform/scripts/host-state.json.
@@ -71,7 +72,23 @@ import java.util.WeakHashMap
 internal object AstryxDialogBack {
   private const val TAG = "AstryxDialogBack"
   private val adopted = WeakHashMap<Dialog, Boolean>()
-  private val adoptedActivities = WeakHashMap<ComponentActivity, Boolean>()
+  private val adoptedActivities = WeakOnce<ComponentActivity>()
+
+  /**
+   * Keys adopted once, held weakly (JVM-tested): an activity destroyed by a configuration change is not retained. The
+   * listener reads its activity through a WeakReference too, so nothing process-wide holds it.
+   */
+  internal class WeakOnce<K : Any> {
+    private val keys = WeakHashMap<K, Boolean>()
+
+    /** True the first time [key] is offered, false after. */
+    fun add(key: K): Boolean = keys.put(key, true) == null
+
+    val size: Int
+      get() = keys.size
+
+    fun clear(): Unit = keys.clear()
+  }
 
   /** What the key listener does with one key event (JVM-tested). */
   enum class KeyOutcome {
@@ -190,9 +207,8 @@ internal object AstryxDialogBack {
 
   /** Adopts [activity]'s main window, once per activity: an Escape left unhandled there is the same press as Back. */
   fun adoptMainWindow(activity: ComponentActivity) {
-    if (adoptedActivities.containsKey(activity)) return
     val decor = activity.window?.decorView ?: return
-    adoptedActivities[activity] = true
+    if (!adoptedActivities.add(activity)) return
     val held = WeakReference(activity)
     // The down time of the escape press whose DOWN this window consumed, until its UP.
     var pressDown: Long? = null
