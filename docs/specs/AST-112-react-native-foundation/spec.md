@@ -209,7 +209,9 @@ shared icon names under FR17.
     permissions, and size.
   - The platform derives from the shared contracts: a private workspace
     package in this repository, `packages/contracts`, never published
-    (DEC-19). Core's types and React Native's types build them in; the Swift
+    (DEC-19). Their source is a compact contract block in each record that
+    governs a component, module, shared prop set or platform
+    (`architecture:component-contracts`, DEC-26). Core's types and React Native's types build them in; the Swift
     and Kotlin generated from them are committed, and a CI check fails when
     they drift. No published package depends on the contracts package, and
     web pages gain 0 bytes from it. `@astryxdesign/native` is deprecated: the
@@ -871,13 +873,20 @@ module package of its own (FR20); native code an app adds beside the package
 stays the app's (FR4). DEC-16 keeps its rule that the
 package ships every native piece Astryx's components and templates use.
 
+### DEC-26 — The contracts' source is a compact block in each governing record
+
+**Reference:** `spec:AST-112/DEC-26`
+**Decider:** cixzhang, 2026-12-18 08:46 PT
+
+A contributor who adds or changes a prop, state or behavior edits one
+machine-readable block in the record that governs it, with nothing to install.
+The block is a compact, YAML-like block in the contracts vocabulary, checked by
+one schema and a cross-reference check (`architecture:component-contracts`).
+`packages/contracts` stays the private package built from these blocks
+(DEC-19).
+
 ## Open questions
 
-- **OQ2 — What is the shared contracts' source-of-truth form?**
-  (`human-api`) The contracts package is private and built into each package
-  (FR4, DEC-19); the form its source takes is open. Options: a
-  language-neutral schema, from which TypeScript, Swift, and Kotlin are
-  generated; or TypeScript, from which Swift and Kotlin are generated.
 - **OQ3 — How does the package ship the contracts' generated Swift and
   Kotlin?** (`checkable`) Options: as source inside the platform layer, which
   the app's native build compiles; or as a prebuilt library per platform.
