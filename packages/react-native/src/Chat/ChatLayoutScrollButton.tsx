@@ -8,8 +8,8 @@
  * @position ChatLayout renders it by default above the composer dock; callers may place their own
  * RN/system control: B03 IconButton/Button (RN `Pressable` with the floor, audit and press feedback); no system
  *   jump-to-latest control exists. The fade is RN `Animated` with useMotion (native driver; none under Reduce Motion).
- * Accessibility: named by `label`, else by the catalog's "Scroll to latest messages"; hidden from screen readers while
- *   not visible.
+ * Accessibility: named by `label`, else by the catalog's "Scroll to latest messages"; hidden from screen readers and
+ *   out of the keyboard focus order while not visible (platform/internal/hiddenScope).
  * Material: under a capabilities provider's `surfaceMaterial` (translucent or material) the pill floats over the messages
  *   as a material surface (MaterialBackdrop) instead of the opaque popover fill.
  * Composition: none.
@@ -25,6 +25,10 @@ import {
   MaterialBackdrop,
   useSurfaceMaterial,
 } from '../platform/capabilities/MaterialSurface';
+import {
+  HiddenScope,
+  hiddenSubtreeProps,
+} from '../platform/internal/hiddenScope';
 import {useMotion} from '../platform/useMotion';
 import type {ChatLayoutScrollButtonCoreProps} from './ChatLayoutScrollButton.contract';
 import {
@@ -71,38 +75,40 @@ export function ChatLayoutScrollButton({
   const baseProps = baseTargetProps(base);
   const hasLabel = label !== undefined && label !== '';
   const paint = useSurfaceMaterial();
+  // Faded out, the button takes no keyboard focus either (it stays mounted for the fade).
   return (
-    <Animated.View
-      {...baseProps}
-      pointerEvents={isVisible ? 'box-none' : 'none'}
-      accessibilityElementsHidden={hidden}
-      importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
-      style={[s.frame, {opacity}, baseProps.style]}>
-      <View style={[s.pill, paint !== 'opaque' && s.pillMaterial]}>
-        <MaterialBackdrop
-          paint={paint}
-          fill={s.pill.backgroundColor}
-          cornerRadius={s.pill.borderRadius}
-        />
-        {hasLabel ? (
-          <Button
-            label={label}
-            icon={CHAT_SCROLL_ICON}
-            variant="ghost"
-            size="md"
-            onClick={onClick}
+    <HiddenScope isHidden={hidden}>
+      <Animated.View
+        {...baseProps}
+        pointerEvents={isVisible ? 'box-none' : 'none'}
+        {...hiddenSubtreeProps(hidden)}
+        style={[s.frame, {opacity}, baseProps.style]}>
+        <View style={[s.pill, paint !== 'opaque' && s.pillMaterial]}>
+          <MaterialBackdrop
+            paint={paint}
+            fill={s.pill.backgroundColor}
+            cornerRadius={s.pill.borderRadius}
           />
-        ) : (
-          <IconButton
-            label={strings.chatScrollToLatest}
-            icon={CHAT_SCROLL_ICON}
-            variant="ghost"
-            size="md"
-            onClick={onClick}
-          />
-        )}
-      </View>
-    </Animated.View>
+          {hasLabel ? (
+            <Button
+              label={label}
+              icon={CHAT_SCROLL_ICON}
+              variant="ghost"
+              size="md"
+              onClick={onClick}
+            />
+          ) : (
+            <IconButton
+              label={strings.chatScrollToLatest}
+              icon={CHAT_SCROLL_ICON}
+              variant="ghost"
+              size="md"
+              onClick={onClick}
+            />
+          )}
+        </View>
+      </Animated.View>
+    </HiddenScope>
   );
 }
 

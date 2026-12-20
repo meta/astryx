@@ -8,7 +8,11 @@ import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {expectAccessible} from '../../test/a11y';
 import {fakeAccessibilityInfo} from '../../test/fakeAccessibilityInfo';
-import {flattenedStyle, renderWithTheme} from '../../test/render';
+import {
+  flattenedStyle,
+  renderWithTheme,
+  themedElement,
+} from '../../test/render';
 import {renderEveryExample, storyCount} from '../../test/renderEveryExample';
 import {expectTwoThemes} from '../../test/themes';
 import {findAllByRole, findByTestID, press} from '../../test/tree';
@@ -50,6 +54,41 @@ describe('ChatLayoutScrollButton', () => {
     expectAccessible(button, {role: 'button', label: 'Aller en bas'});
     press(button);
     expect(calls).toEqual([[]]);
+  });
+
+  it('not visible: the button stays mounted for the fade but takes no keyboard focus; visible, it does', () => {
+    // A host the Android keyboard stops on: a press target that is focusable (a Pressable is unless told otherwise) or
+    // accessible (Android makes an accessible view focusable).
+    const keyboardStops = (tree: renderer.ReactTestRenderer) =>
+      tree.root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          typeof node.props.onResponderRelease === 'function' &&
+          (node.props.focusable !== false || node.props.accessible === true),
+      );
+    for (const label of [undefined, 'New messages']) {
+      const tree = renderWithTheme(
+        <ChatLayoutScrollButton
+          isVisible={false}
+          {...(label !== undefined ? {label} : null)}
+          onClick={() => undefined}
+        />,
+      );
+      expect(findAllByRole(tree.root, 'button')).toHaveLength(1);
+      expect(keyboardStops(tree)).toHaveLength(0);
+      act(() =>
+        tree.update(
+          themedElement(
+            <ChatLayoutScrollButton
+              isVisible
+              {...(label !== undefined ? {label} : null)}
+              onClick={() => undefined}
+            />,
+          ),
+        ),
+      );
+      expect(keyboardStops(tree)).toHaveLength(1);
+    }
   });
 
   it('with a label: a Button showing it', () => {
