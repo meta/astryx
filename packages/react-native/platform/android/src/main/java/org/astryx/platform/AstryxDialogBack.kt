@@ -46,8 +46,9 @@
 // can consume a back press at the root (a navigator that can go back, or a back consumer such as an open menu). The
 // activity's dispatcher alone cannot say so: below Android 12, and before JavaScript's first word, the root gate's
 // callback stays on so that Back reaches JavaScript, which then moves the app to the background. With neither, Escape
-// stays unhandled, as before. While it dispatches, `isDispatching` is true, so the activity can tell its own back
-// callback that this press is Escape's (it drops React Native's default back for exactly that press).
+// stays unhandled, as before. While it dispatches, `isDispatching` is true, so the activity's back callback knows the
+// press is Escape's: `EscapeDefaultGate` then drops React Native's default back (JavaScript took none of the press) for
+// that press only, until the press is finished, and a later BackHandler.exitApp() still leaves.
 //
 // Main thread only. Process-wide state: `adopted`, the dialogs adopted (weak keys) — platform/scripts/host-state.json.
 package org.astryx.platform
@@ -161,6 +162,32 @@ internal object AstryxDialogBack {
         KeyOutcome.PASS -> false
       }
     }
+  }
+
+  /**
+   * React Native's default back for the main window's Escape press (JVM-tested). React Native calls the default when
+   * JavaScript took none of a press, and also for BackHandler.exitApp(), with nothing to tell them apart; so the default
+   * is dropped only while an Escape press is unfinished. The activity starts each press it hands on, and finishes it once
+   * JavaScript's queue has run past it (a default JavaScript sends for that press arrives before that).
+   */
+  internal class EscapeDefaultGate {
+    private var lastPress = 0L
+    private var escapePress: Long? = null
+
+    /** A back press handed on; returns its id. */
+    fun pressStarted(isEscape: Boolean): Long {
+      lastPress += 1
+      escapePress = if (isEscape) lastPress else null
+      return lastPress
+    }
+
+    /** Press [id] is finished: a later default is not its own. */
+    fun pressFinished(id: Long) {
+      if (escapePress == id) escapePress = null
+    }
+
+    /** Whether the default arriving now answers an unfinished Escape press (it is then dropped, once). */
+    fun dropDefault(): Boolean = (escapePress != null).also { escapePress = null }
   }
 
   /** Whether the software keyboard shows in [view]'s window (its root insets: a nested view's own may be consumed). */

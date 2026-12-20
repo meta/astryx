@@ -129,6 +129,30 @@ class AstryxDialogBackTest {
     assertEquals(KeyOutcome.DISPATCHER, main(isUp = true, canConsumeBack = true))
   }
 
+  // React Native's default back is dropped only for an unfinished Escape press: a later BackHandler.exitApp() (the same
+  // default, with no press attached) still leaves.
+  @Test
+  fun theDefaultIsDroppedOnlyForAnUnfinishedEscapePress() {
+    val gate = AstryxDialogBack.EscapeDefaultGate()
+    // JavaScript takes the Escape press (no default), the press finishes, then the app calls exitApp(): it exits.
+    gate.pressFinished(gate.pressStarted(isEscape = true))
+    assertEquals("exitApp after a taken Escape press", false, gate.dropDefault())
+    // JavaScript declines the Escape press: its default arrives before the press finishes and is dropped, once.
+    val declined = gate.pressStarted(isEscape = true)
+    assertEquals("the declined Escape press's default", true, gate.dropDefault())
+    assertEquals("only once", false, gate.dropDefault())
+    gate.pressFinished(declined)
+    // Back (not Escape) keeps its default.
+    val back = gate.pressStarted(isEscape = false)
+    assertEquals("Back's default", false, gate.dropDefault())
+    gate.pressFinished(back)
+    // An earlier press finishing does not clear a later Escape press.
+    val first = gate.pressStarted(isEscape = false)
+    gate.pressStarted(isEscape = true)
+    gate.pressFinished(first)
+    assertEquals("the later Escape press is still unfinished", true, gate.dropDefault())
+  }
+
   // When React Native's own dialog callback answers (an app Modal whose stack is at its root, or a namespaced
   // runtime at its root), the press must still be marked, or the key's UP would dispatch it a second time (two
   // onRequestClose). The guard sits between React Native's callback and ours: it marks and hands the press on.
