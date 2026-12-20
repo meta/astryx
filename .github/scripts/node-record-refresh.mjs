@@ -212,9 +212,11 @@ export function normalizedTimes(log, recorded, {project = 'node'} = {}) {
 
 /**
  * The legs whose log does not time every test file Vitest counted: fewer
- * files than its `Test Files` summary, or no summary (a leg that crashed). A
- * log that stops early (a reader that drops a long line and all that follows)
- * would keep older times for the rest of the leg.
+ * files than the summary of the project's own run, or no summary (a leg that
+ * crashed). A log that stops early (a reader that drops a long line and all
+ * that follows) would keep older times for the rest of the leg. The first UI
+ * leg runs the isolated benchmark after its UI run, so its last summary is
+ * the benchmark's: the project's own run is the one that counts.
  * @param {string} log a Main run's log
  * @param {{project?: 'node' | 'ui'}} [options] whose legs (`node` by default)
  * @returns {{job: string, read: number, counted: number | null}[]}
@@ -224,7 +226,7 @@ export function incompleteLegs(log, {project = 'node'} = {}) {
     .map(([job, text]) => ({
       job,
       read: Object.keys(recordDurations(text, {project})).length,
-      counted: countedTestFiles(text),
+      counted: countedTestFiles(text, {project}),
     }))
     .filter(({read, counted}) => counted == null || read < counted)
     .sort((a, b) => a.job.localeCompare(b.job, 'en', {numeric: true}));

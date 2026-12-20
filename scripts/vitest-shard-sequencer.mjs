@@ -227,15 +227,34 @@ function legLogs(text, legJob) {
   return new Map([...legs].map(([job, lines]) => [job, lines.join('\n')]));
 }
 
+// Vitest prints this banner as each run starts.
+const RUN_BANNER = /\sRUN\s+v\d+\.\d+/;
+
 /**
  * How many test files a Vitest run counted, from its last `Test Files … (N)`
- * summary, or null when it printed none (a run that stopped early).
+ * summary, or null when it printed none (a run that stopped early). With
+ * `project`, the run is the last one in the log that names a file of that
+ * project, as its RUN banner starts it: a leg that runs another project after
+ * its own (the first UI leg's isolated benchmark) prints that run's summary
+ * last. A log with no file of the project reads its last summary.
  * @param {string} text
+ * @param {{project?: string}} [options]
  */
-export function countedTestFiles(text) {
-  const summary = plainLog(text)
-    .match(/Test Files\s+[^\n]*\(\d+\)/g)
-    ?.pop();
+export function countedTestFiles(text, {project} = {}) {
+  let run = plainLog(text);
+  if (project != null) {
+    const fileLine = new RegExp(
+      String.raw`[✓❯×↓]\s+\|?${project}\|?\s+\S+\.(?:test|spec)\.`,
+    );
+    const runs = [[]];
+    for (const line of run.split('\n')) {
+      if (RUN_BANNER.test(line) && runs.at(-1).length > 0) runs.push([]);
+      runs.at(-1).push(line);
+    }
+    const own = runs.filter(lines => lines.some(line => fileLine.test(line)));
+    if (own.length > 0) run = own.at(-1).join('\n');
+  }
+  const summary = run.match(/Test Files\s+[^\n]*\(\d+\)/g)?.pop();
   return summary ? Number(/\((\d+)\)\s*$/.exec(summary)[1]) : null;
 }
 

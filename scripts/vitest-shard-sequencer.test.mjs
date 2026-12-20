@@ -645,15 +645,18 @@ describe('duration-balanced UI legs', () => {
 
   // The measured shape of a pull request's UI leg on the four-core runner
   // (Vitest starts three workers): about 50 s before Vitest starts and after
-  // it ends, and for leg 1 about 165 s more for its checks and the isolated
-  // benchmark. The model below, three workers taking the slowest file first,
-  // matched four measured legs within 0.2 minutes.
+  // it ends, and for leg 1 85 to 165 s more for its checks and the isolated
+  // benchmark. The record comes from the run that measured 165 s, so the
+  // model books that. The model, three workers taking the slowest file
+  // first, matched the four measured legs of that run within 0.2 minutes.
+  // Thirteen minutes leaves the watchdog's minute and room for a slower
+  // runner inside the fifteen-minute budget.
   const WORKERS = 3;
   const LEG_SETUP_SECONDS = 50;
   const FIRST_LEG_EXTRA_SECONDS = 165;
-  const LEG_MINUTES_TARGET = 11;
+  const LEG_MINUTES_TARGET = 13;
 
-  it("keeps every PR UI leg within eleven minutes on the recorded suite, at ci.yml's leg count and reserve", () => {
+  it("keeps every PR UI leg within thirteen minutes on the recorded suite, at ci.yml's leg count and reserve", () => {
     const cost = uiFileCost(uiFiles, uiRecorded);
     const legs = partitionUiByDuration(uiFiles, legCount, uiRecorded, {
       firstLegReserve: ciReserve,
@@ -686,6 +689,31 @@ describe('duration-balanced UI legs', () => {
       'packages/lab/src/B/B.test.tsx': 1.5,
       'packages/core/src/E/E.test.tsx': 0,
     });
+  });
+
+  it("counts the files of a leg's own project's run, not of a later run of another project", () => {
+    const run = ' RUN  v4.1.12 /home/runner/work/astryx/astryx';
+    const log = [
+      run,
+      ' ✓  ui  packages/core/src/A/A.test.tsx (1 test) 5ms',
+      ' Test Files  7 passed (7)',
+      run,
+      ' ✓  perf  packages/core/src/B/B.perf.test.ts (1 test) 5ms',
+      ' Test Files  1 passed (1)',
+    ].join('\n');
+    expect(countedTestFiles(log)).toBe(1);
+    expect(countedTestFiles(log, {project: 'ui'})).toBe(7);
+    expect(countedTestFiles(log, {project: 'perf'})).toBe(1);
+    // A UI run that stopped before its summary counts nothing.
+    const cut = [
+      run,
+      ' ✓  ui  packages/core/src/A/A.test.tsx (1 test) 5ms',
+      run,
+      ' Test Files  1 passed (1)',
+    ].join('\n');
+    expect(countedTestFiles(cut, {project: 'ui'})).toBe(null);
+    // A log that names no file of the project reads its last summary.
+    expect(countedTestFiles(log, {project: 'node'})).toBe(1);
   });
 
   it('documents how to regenerate the UI record', () => {

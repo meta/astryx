@@ -1047,6 +1047,47 @@ describe('the UI record refresh', () => {
     ]);
   });
 
+  it("reads the first UI leg's own summary, not the isolated benchmark's after it", () => {
+    const name = 'test-ui (1)';
+    const files = uiFiles.slice(0, 5);
+    const at = text => `${name}\tlog\t2026-01-01T00:00:00.0000000Z ${text}`;
+    const uiRun = timed => [
+      at(' RUN  v4.1.12 /home/runner/work/astryx/astryx'),
+      ...files
+        .slice(0, timed)
+        .map(file => at(` ✓  ui  ${file} (3 tests) 2.0s`)),
+    ];
+    // The first UI leg runs the isolated benchmark after its UI run, so the
+    // log's last summary is the benchmark's one file.
+    const benchmark = [
+      at(' RUN  v4.1.12 /home/runner/work/astryx/astryx'),
+      at(
+        ' ✓  perf  packages/core/src/Markdown/Markdown.fr23.perf.test.ts (12 tests) 14126ms',
+      ),
+      at(' Test Files  1 passed (1)'),
+    ];
+    const complete = [
+      ...uiRun(5),
+      at(' Test Files  5 passed (5)'),
+      ...benchmark,
+    ].join('\n');
+    expect(incompleteLegs(complete, {project: 'ui'})).toEqual([]);
+    // A UI run whose log stops early, with no summary of its own.
+    const cut = [...uiRun(3), ...benchmark].join('\n');
+    expect(incompleteLegs(cut, {project: 'ui'})).toEqual([
+      {job: name, read: 3, counted: null},
+    ]);
+    // A UI run that timed fewer files than its own summary counts.
+    const short = [
+      ...uiRun(3),
+      at(' Test Files  5 passed (5)'),
+      ...benchmark,
+    ].join('\n');
+    expect(incompleteLegs(short, {project: 'ui'})).toEqual([
+      {job: name, read: 3, counted: 5},
+    ]);
+  });
+
   it('names the UI record in the refresh pull request when it is due', () => {
     const body = prBody({
       reasons: {

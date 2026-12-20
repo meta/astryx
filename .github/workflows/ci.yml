@@ -332,7 +332,7 @@ jobs:
         timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 125 || 13 }}
         with:
           phase: room
-          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 23 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 21 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
@@ -418,7 +418,7 @@ jobs:
           looks: ${{ needs.room.outputs.looks }}
           next: ${{ needs.room.outputs.next }}
           wide: ${{ needs.room.outputs.wide }}
-          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 23 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 21 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
@@ -1304,11 +1304,10 @@ jobs:
     # time. Each leg runs files chosen by their recorded time
     # (scripts/vitest-ui-durations.json, scripts/vitest-shard-sequencer.mjs),
     # so the legs end together and the slowest file (~7 minutes) sets the
-    # floor. On the recorded suite, six legs take about nine minutes each,
-    # where four balanced legs need about thirteen and five about ten. Two
-    # legs run at a time, so five or six legs both end in three waves; six
-    # end sooner. `test` joins the legs: the job result is success only when
-    # every leg passed.
+    # floor. There are as many legs as end inside the job budget (AST-030
+    # DEC-17): four, about thirteen minutes each on the recorded suite.
+    # `test` joins the legs: the job result is success only when every leg
+    # passed.
     strategy:
       fail-fast: false
       # A pull request or merge-queue entry runs at most two legs at a time,
@@ -1316,7 +1315,7 @@ jobs:
       # runner pool; the legs still all run, in waves.
       max-parallel: 2
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -1482,10 +1481,10 @@ jobs:
           SCOPED: ${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
           # Leg 1 also runs the checks above and the isolated benchmark below:
-          # about 165 s more than the other legs. At three workers, that is
-          # about 490 s of recorded test time. Every leg reads the same value,
-          # so all legs split the files the same way.
-          VITEST_UI_FIRST_LEG_RESERVE_SECONDS: 490
+          # 85 to 165 s more than the other legs in the measured runs. At
+          # three workers, that is about 420 s of recorded test time. Every
+          # leg reads the same value, so all legs split the files the same way.
+          VITEST_UI_FIRST_LEG_RESERVE_SECONDS: 420
         run: |
           if [ "$LAB_ONLY" = true ]; then
             # A change only to the Lab package runs every Lab test across the

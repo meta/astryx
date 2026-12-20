@@ -27,7 +27,10 @@ export declare function mergeRecord(
 export declare function readDurations(file?: string): Record<string, number>;
 export declare function plainLog(text: string): string;
 export declare function nodeLegLogs(text: string): Map<string, string>;
-export declare function countedTestFiles(text: string): number | null;
+export declare function countedTestFiles(
+  text: string,
+  options?: {project?: string},
+): number | null;
 export declare function recordDurations(
   text: string,
   options?: {project?: 'node' | 'ui'},
