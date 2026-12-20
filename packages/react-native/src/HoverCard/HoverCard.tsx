@@ -27,6 +27,7 @@ import type {RNBaseProps} from '../contract/base';
 import {useBackDismiss} from '../Dialog/internal/backDismiss';
 import {SurfaceContent} from '../Dialog/internal/SurfaceContent';
 import {baseTargetProps} from '../internal/base';
+import {CentreTapContext} from '../internal/accessibility/activateTap';
 import {useLayerContext} from '../Layer/internal/context';
 import {SurfaceName} from '../Dialog/internal/SurfaceName';
 import {
@@ -325,7 +326,9 @@ export function HoverCard({
           {children}
         </Text>
       ) : (
-        children
+        <CentreTapContext.Provider value={touchEnabled}>
+          {children}
+        </CentreTapContext.Provider>
       )}
       {visible && !layer ? card(false, anchor.localAnchor) : null}
       {isScreenReader && isEnabled && hasContent(content) ? (

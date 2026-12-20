@@ -62,6 +62,7 @@ import {
 } from './Tooltip.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {withInspectRef} from '../platform/inspect/registry';
+import {CentreTapContext} from '../internal/accessibility/activateTap';
 
 export type TooltipProps = TooltipCoreProps & RNBaseProps;
 
@@ -408,7 +409,9 @@ export function Tooltip({
       onLayout={onLayout}
       {...triggers}>
       <WrappedTooltipContext.Provider value={wrapped}>
-        {children}
+        <CentreTapContext.Provider value={tapEnabled}>
+          {children}
+        </CentreTapContext.Provider>
       </WrappedTooltipContext.Provider>
       {isEnabled && hasWords(content) && (wrapped === null || claims === 0) ? (
         <View

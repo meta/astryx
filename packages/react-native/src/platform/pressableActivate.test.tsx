@@ -11,9 +11,18 @@ import {Platform, Text} from 'react-native';
 import {act} from 'react-test-renderer';
 import type {ReactTestInstance} from 'react-test-renderer';
 import {renderWithTheme} from '../../test/render';
-import {findByTestID} from '../../test/tree';
+import {findByTestID, findByText, press} from '../../test/tree';
 import {AppShellContext} from '../AppShell/internal/context';
 import {Button} from '../Button/Button';
+import {DateInput} from '../DateInput/DateInput';
+import {DateRangeInput} from '../DateRangeInput/DateRangeInput';
+import {HoverCard} from '../HoverCard/HoverCard';
+import {Popover} from '../Popover/Popover';
+import {SideNav} from '../SideNav/SideNav';
+import {SideNavHeading} from '../SideNav/SideNavHeading';
+import {SideNavItem} from '../SideNav/SideNavItem';
+import {Table} from '../Table/Table';
+import {Tooltip} from '../Tooltip/Tooltip';
 import {PageDotsView} from '../Carousel/internal/pageDots';
 import {DropdownMenu} from '../DropdownMenu/DropdownMenu';
 import {IconButton} from '../IconButton/IconButton';
@@ -217,6 +226,205 @@ describe('iOS: a press that reads its touch answers the activation itself (an ac
       expect(setMobileNavOpen).toHaveBeenCalledWith(true);
       expect(sideFromLastToggle(false)).toBe('end');
       act(() => tree.unmount());
+    });
+  });
+});
+
+/**
+ * iOS's activation as React Native's new architecture runs it: the element's `onAccessibilityTap` when it has one, else
+ * UIKit's tap at its centre (the touch reaches every ancestor's touch handlers and the element's own press).
+ */
+function assistiveActivate(node: ReactTestInstance): void {
+  const tap = node.props.onAccessibilityTap as (() => void) | undefined;
+  if (tap !== undefined) {
+    act(() => tap());
+    return;
+  }
+  const chain: ReactTestInstance[] = [];
+  for (let at: ReactTestInstance | null = node; at; at = at.parent) {
+    if (typeof at.type === 'string') {
+      chain.push(at);
+    }
+  }
+  const touch = {nativeEvent: {pageX: 10, pageY: 10, touches: [{}]}};
+  act(() => {
+    for (const host of chain) {
+      (host.props.onTouchStart as ((e: unknown) => void) | undefined)?.(touch);
+    }
+  });
+  press(node);
+  act(() => {
+    for (const host of chain) {
+      (host.props.onTouchEnd as ((e: unknown) => void) | undefined)?.({
+        nativeEvent: {},
+      });
+    }
+  });
+}
+
+/** The host a VoiceOver user or a Full Keyboard Access user focuses: the innermost one named `label`. */
+function byLabel(root: ReactTestInstance, label: string): ReactTestInstance {
+  const found = root.findAll(
+    node =>
+      typeof node.type === 'string' && node.props.accessibilityLabel === label,
+  );
+  expect(found.length).toBeGreaterThan(0);
+  return found[found.length - 1]!;
+}
+
+describe('iOS, no screen reader: inside a wrapper that opens from its child’s touches, the activation stays UIKit’s centre tap', () => {
+  const popoverOpen = (root: ReactTestInstance) =>
+    root.findAllByType(Popover)[0]!.props.isOpen as boolean | undefined;
+
+  it('a Popover around a Button or an IconButton opens', () => {
+    withOS('ios', () => {
+      for (const child of [
+        <Button key="b" id="trigger" label="Share" />,
+        <IconButton key="i" id="trigger" label="More" icon="moreHorizontal" />,
+      ]) {
+        const onOpenChange = jest.fn();
+        const tree = renderWithTheme(
+          <Popover
+            label="Options"
+            content={<Text>Options</Text>}
+            onOpenChange={onOpenChange}>
+            {child}
+          </Popover>,
+        );
+        const target = findByTestID(tree.root, 'trigger');
+        expect(target.props.onAccessibilityTap).toBeUndefined();
+        assistiveActivate(target);
+        expect(onOpenChange).toHaveBeenLastCalledWith(true);
+        act(() => tree.unmount());
+      }
+    });
+  });
+
+  it('SideNavHeading: the whole-row menu and the chevron menu open', () => {
+    withOS('ios', () => {
+      const menu = <Button id="switch" label="Switch workspace" />;
+      const row = renderWithTheme(
+        <SideNavHeading id="h" heading="Acme Console" menu={menu} />,
+      );
+      assistiveActivate(findByTestID(row.root, 'h'));
+      expect(findByTestID(row.root, 'switch')).toBeTruthy();
+      act(() => row.unmount());
+      const withLink = renderWithTheme(
+        <SideNavHeading
+          id="h"
+          heading="Acme Console"
+          headingHref="https://example.com/"
+          menu={menu}
+        />,
+      );
+      assistiveActivate(
+        withLink.root
+          .findByType(IconButton)
+          .findAll(
+            node =>
+              typeof node.type === 'string' &&
+              node.props.accessibilityRole === 'button',
+          )[0]!,
+      );
+      expect(findByTestID(withLink.root, 'switch')).toBeTruthy();
+      act(() => withLink.unmount());
+    });
+  });
+
+  it('SideNavItem in a collapsed rail: its flyout opens', () => {
+    withOS('ios', () => {
+      const tree = renderWithTheme(
+        <SideNav collapsible={{isCollapsed: true}}>
+          <SideNavItem id="p" label="Projects" icon="funnel">
+            <SideNavItem id="child" label="Astryx" onClick={() => undefined} />
+          </SideNavItem>
+        </SideNav>,
+      );
+      assistiveActivate(findByTestID(tree.root, 'p'));
+      expect(findByTestID(tree.root, 'child')).toBeTruthy();
+      act(() => tree.unmount());
+    });
+  });
+
+  it('a Table column filter opens its content', () => {
+    withOS('ios', () => {
+      const tree = renderWithTheme(
+        <Table
+          id="t"
+          data={[{id: '1', name: 'Ada'}]}
+          idKey="id"
+          columns={[
+            {
+              key: 'name',
+              header: 'Name',
+              filter: {content: <Text>Name editor</Text>},
+            },
+          ]}
+        />,
+      );
+      assistiveActivate(byLabel(tree.root, 'Filter Name'));
+      expect(findByText(tree.root, 'Name editor')).toBeDefined();
+      act(() => tree.unmount());
+    });
+  });
+
+  it('DateInput and DateRangeInput popover calendars open', () => {
+    withOS('ios', () => {
+      const date = renderWithTheme(
+        <DateInput
+          label="Due"
+          value=""
+          onChange={() => undefined}
+          presentation="popover"
+        />,
+      );
+      assistiveActivate(byLabel(date.root, 'Choose date, Due'));
+      expect(popoverOpen(date.root)).toBe(true);
+      act(() => date.unmount());
+      const range = renderWithTheme(
+        <DateRangeInput
+          label="Stay"
+          value={{start: '', end: ''}}
+          onChange={() => undefined}
+          presentation="popover"
+        />,
+      );
+      const opener = range.root
+        .findAllByType(Popover)[0]!
+        .findAll(
+          node =>
+            typeof node.type === 'string' &&
+            node.props.accessibilityRole === 'button',
+        )[0]!;
+      assistiveActivate(opener);
+      expect(popoverOpen(range.root)).toBe(true);
+      act(() => range.unmount());
+    });
+  });
+
+  it('a HoverCard or a Tooltip that opens on a tap opens around a Button', () => {
+    withOS('ios', () => {
+      const onCard = jest.fn();
+      const card = renderWithTheme(
+        <HoverCard
+          content={<Text>Card</Text>}
+          touchTrigger="tap"
+          onOpenChange={onCard}>
+          <Button id="trigger" label="Ada" />
+        </HoverCard>,
+      );
+      assistiveActivate(findByTestID(card.root, 'trigger'));
+      expect(onCard).toHaveBeenLastCalledWith(true);
+      act(() => card.unmount());
+      const onTip = jest.fn();
+      const tip = renderWithTheme(
+        <Tooltip content="Full title" touchTrigger="tap" onOpenChange={onTip}>
+          <Button id="trigger" label="Ada" />
+        </Tooltip>,
+      );
+      assistiveActivate(findByTestID(tip.root, 'trigger'));
+      expect(onTip).toHaveBeenLastCalledWith(true);
+      act(() => tip.unmount());
     });
   });
 });

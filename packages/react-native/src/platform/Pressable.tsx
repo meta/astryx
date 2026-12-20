@@ -14,7 +14,7 @@
  *   is an exit, which the controller turns into a cancel.
  * - With `onLongPress`, the long-press delay makes the whole hold LONG_PRESS_MS whatever `unstable_pressDelay` is (R4).
  * - iOS: VoiceOver double-tap and Full Keyboard Access Space run `onPress`. A caller's `onAccessibilityTap` replaces
- *   it. A disabled target gets none.
+ *   it. A disabled target gets none. Inside a wrapper that opens from its child's touches, UIKit's centre tap stays.
  * Responder-model facts only; nothing here is device feel.
  */
 import React from 'react';
@@ -26,6 +26,7 @@ import {
   usePressControl,
   type PressCancelReason,
 } from './pressController';
+import {CentreTapContext} from '../internal/accessibility/activateTap';
 
 type RNPressableProps = React.ComponentProps<typeof RNPressable>;
 
@@ -77,8 +78,10 @@ export function Pressable({
       ? (state: PressableStateCallbackType) => style(settle(state))
       : style;
   // React Native's new architecture answers `accessibilityActivate` only through `onAccessibilityTap`.
+  const keepsCentreTap = React.useContext(CentreTapContext);
   const activate =
     Platform.OS === 'ios' &&
+    !keepsCentreTap &&
     onPress != null &&
     rest.onAccessibilityTap === undefined &&
     rest.disabled !== true
