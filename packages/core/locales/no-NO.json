@@ -747,6 +747,94 @@
     "defaultMessage": "{itemName} er allerede {boundary, select, first {først} last {sist} other {}} i listen.",
     "description": "Screen-reader-only live announcement when an arrow-key reorder attempt has no effect because the record is already at that end of the list. `{itemName}` is the consumer's singular noun for one record; `{boundary}` is always exactly \"first\" or \"last\"."
   },
+  "@astryx.codeDiff.label": {
+    "defaultMessage": "Diff",
+    "description": "Accessible name of a CodeDiff's scrollable code area when the file has no path to name it."
+  },
+  "@astryx.codeDiff.renamedPath": {
+    "defaultMessage": "{oldPath} → {newPath}",
+    "description": "File path shown in a CodeDiff header when the file was renamed. `{oldPath}` and `{newPath}` are file paths and must stay untranslated; keep the arrow pointing from the old path to the new one."
+  },
+  "@astryx.codeDiff.statusAdded": {
+    "defaultMessage": "Lagt til",
+    "description": "Badge in a CodeDiff file header marking a file that the change creates."
+  },
+  "@astryx.codeDiff.statusDeleted": {
+    "defaultMessage": "Slettet",
+    "description": "Badge in a CodeDiff file header marking a file that the change removes."
+  },
+  "@astryx.codeDiff.statusRenamed": {
+    "defaultMessage": "Omdøpt",
+    "description": "Badge in a CodeDiff file header marking a file that the change moves to a new path."
+  },
+  "@astryx.codeDiff.addedCount": {
+    "defaultMessage": "+{count, number}",
+    "description": "Compact count of added lines shown in a CodeDiff file header, e.g. \"+12\". Hidden from screen readers, which hear `@astryx.codeDiff.stats` instead."
+  },
+  "@astryx.codeDiff.removedCount": {
+    "defaultMessage": "−{count, number}",
+    "description": "Compact count of removed lines shown in a CodeDiff file header, e.g. \"−3\" (a minus sign). Hidden from screen readers, which hear `@astryx.codeDiff.stats` instead."
+  },
+  "@astryx.codeDiff.stats": {
+    "defaultMessage": "{added, plural, one {# linje lagt til} other {# linjer lagt til}}, {removed, plural, one {# linje fjernet} other {# linjer fjernet}}",
+    "description": "Screen-reader text for the line counts in a CodeDiff file header, e.g. \"12 lines added, 3 lines removed\"."
+  },
+  "@astryx.codeDiff.added": {
+    "defaultMessage": "Lagt til",
+    "description": "Screen-reader text marking one line of a CodeDiff as added by the change; sighted readers see a + sign and a tinted row."
+  },
+  "@astryx.codeDiff.removed": {
+    "defaultMessage": "Fjernet",
+    "description": "Screen-reader text marking one line of a CodeDiff as removed by the change; sighted readers see a - sign and a tinted row."
+  },
+  "@astryx.codeDiff.lineNumberButton": {
+    "defaultMessage": "{side, select, old {Opprinnelig linje {line, number}} other {Endret linje {line, number}}}",
+    "description": "Accessible label of a clickable line number in a CodeDiff (callers use it, for example, to start a comment on that line). `side` is `old` for the file before the change and `new` for the file after it; `line` is the line number in that version."
+  },
+  "@astryx.codeDiff.columnOldLine": {
+    "defaultMessage": "Opprinnelig linjenummer",
+    "description": "Screen-reader-only header of a CodeDiff column holding line numbers in the file before the change. Pairs with `@astryx.codeDiff.lineNumberButton` (\"Original line …\")."
+  },
+  "@astryx.codeDiff.columnNewLine": {
+    "defaultMessage": "Endret linjenummer",
+    "description": "Screen-reader-only header of a CodeDiff column holding line numbers in the file after the change. Pairs with `@astryx.codeDiff.lineNumberButton` (\"Changed line …\")."
+  },
+  "@astryx.codeDiff.columnChange": {
+    "defaultMessage": "Endring",
+    "description": "Screen-reader-only header of a CodeDiff column that marks each line as added or removed (noun: the kind of change)."
+  },
+  "@astryx.codeDiff.columnCode": {
+    "defaultMessage": "Kode",
+    "description": "Screen-reader-only header of the source-code column in a CodeDiff's single-column (unified) view."
+  },
+  "@astryx.codeDiff.columnOldCode": {
+    "defaultMessage": "Opprinnelig kode",
+    "description": "Screen-reader-only header of the source-code column for the file before the change, in a CodeDiff's side-by-side (split) view."
+  },
+  "@astryx.codeDiff.columnNewCode": {
+    "defaultMessage": "Endret kode",
+    "description": "Screen-reader-only header of the source-code column for the file after the change, in a CodeDiff's side-by-side (split) view."
+  },
+  "@astryx.codeDiff.binary": {
+    "defaultMessage": "Binærfil vises ikke",
+    "description": "Message in place of line changes in a CodeDiff when the file is binary and has no text diff."
+  },
+  "@astryx.codeDiff.noChanges": {
+    "defaultMessage": "Ingen innholdsendringer",
+    "description": "Message in a CodeDiff when a file changed only its path or mode, so there are no line changes to show."
+  },
+  "@astryx.codeDiff.largeChange": {
+    "defaultMessage": "Stor endring: {count, plural, one {# linje} other {# linjer}}",
+    "description": "Label of a folded block in a CodeDiff. The change was too large to compare line by line, so the block shows its old lines as removed and its new lines as added, folded until the reader opens it. `{count}` is the number of removed plus added lines in the block; some can be the same on both sides, because the block was not compared. Keep it short: it shares one row with the Show full diff button."
+  },
+  "@astryx.codeDiff.showFullDiff": {
+    "defaultMessage": "Vis hele diffen",
+    "description": "Button beside `@astryx.codeDiff.largeChange` in a CodeDiff that shows the folded lines of a large change. Pairs with `@astryx.codeDiff.hideFullDiff`."
+  },
+  "@astryx.codeDiff.hideFullDiff": {
+    "defaultMessage": "Skjul hele diffen",
+    "description": "Button beside `@astryx.codeDiff.largeChange` in a CodeDiff that folds the lines of a large change again after `@astryx.codeDiff.showFullDiff` showed them."
+  },
   "@astryx.markdownHeadingLinks.copied": {
     "defaultMessage": "Lenke kopiert",
     "description": "Accessible name on the Markdown heading copy button and text announced to a polite live region for ~1.5s after a successful copy. Sentence meaning \"Link copied\"; pairs with `markdownHeadingLinks.copy`."
