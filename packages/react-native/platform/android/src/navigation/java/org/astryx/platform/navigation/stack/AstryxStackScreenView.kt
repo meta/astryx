@@ -42,6 +42,7 @@ import org.astryx.platform.seam.AstryxStackScreenSeamVerticalBarBehavior
 import org.astryx.platform.seam.AstryxStackScreenSeamVerticalBarCompression
 import android.content.Context
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -53,6 +54,7 @@ import com.facebook.react.bridge.WritableMap
 import com.facebook.react.uimanager.PixelUtil
 import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.views.view.ReactViewGroup
+import org.astryx.platform.focus.ForwardFocusOrder
 import org.astryx.platform.navigation.StateFeedbackGate
 import org.astryx.platform.safeArea.SafeAreaEdges
 import org.astryx.platform.safeArea.SafeAreaFrame
@@ -154,6 +156,12 @@ public class AstryxStackScreenView(context: Context) : ReactViewGroup(context), 
     }
     return super.dispatchTouchEvent(event)
   }
+
+  /**
+   * Tab and Shift+Tab that no view in the screen handled: in reading order when React Native's scroll view would send
+   * the focus back against it (ForwardFocusOrder); otherwise the window moves the focus as usual.
+   */
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean = super.dispatchKeyEvent(event) || ForwardFocusOrder.moveFocus(this, event)
 
   /** The physical index among content children for a child inserted at React index [reactIndex]. */
   internal fun contentIndexFor(reactIndex: Int): Int = reactChildren.take(reactIndex.coerceAtMost(reactChildren.size)).count { it !is AstryxHeaderSlotView }
