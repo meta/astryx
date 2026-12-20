@@ -138,7 +138,7 @@
     "globals": "17.14.0",
     "ignore": "^7.0.14",
     "jiti": "^2.7.0",
-    "jscodeshift": "^17.4.0",
+    "jscodeshift": "^17.4.1",
     "linkedom": "^0.18.15",
     "node-diff3": "3.2.1",
     "postcss": "^8.5.23",
