@@ -158,8 +158,8 @@ public class AstryxStackScreenView(context: Context) : ReactViewGroup(context), 
   }
 
   /**
-   * Tab and Shift+Tab that no view in the screen handled: in reading order when React Native's scroll view would send
-   * the focus back against it (ForwardFocusOrder); otherwise the window moves the focus as usual.
+   * Tab and Shift+Tab that no view in the screen handled: inside a scroll view, in that scroll view's reading order
+   * (ForwardFocusOrder); otherwise the window moves the focus as usual.
    */
   override fun dispatchKeyEvent(event: KeyEvent): Boolean = super.dispatchKeyEvent(event) || ForwardFocusOrder.moveFocus(this, event)
 
