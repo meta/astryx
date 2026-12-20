@@ -901,6 +901,7 @@ function PointerDateTimeField({
     hasTypedField: !usesNativeTimePicker,
     errorMessage: t('@astryx.timeInput.invalidTime'),
     isStatusAnnounced: true,
+    isInGroup: false,
     status,
     entryErrorBehavior: resolvedEntryErrorBehavior,
   });
@@ -1093,6 +1094,8 @@ function PointerDateTimeField({
     isInvalid: isDateInvalid,
     fieldStatus: typedFieldStatus,
     alertMessage: dateAlertMessage,
+    controlRef: typedDateControlRef,
+    validityRef: typedDateValidityRef,
     handleChange: handleTypedDateInput,
     commit: commitDatePendingInput,
     handleFocus: handleDateFocus,
@@ -1115,10 +1118,18 @@ function PointerDateTimeField({
     isDisabled: isEffectivelyDisabled || usesNativePicker,
     status,
     isStatusAnnounced: true,
+    isInGroup: false,
     onEntryErrorChange,
     hasPlaceholder: placeholderFromProps != null,
     entryErrorBehavior: resolvedEntryErrorBehavior,
   });
+  // Each segment's control fails constraint validation on its own entry.
+  const typedDateInputRef = useMergedRefs(
+    mergedDateInputRef,
+    typedDateControlRef,
+  );
+  const timeControlRef = useMergedRefs(timeInputRef, typedTime.controlRef);
+  const timeSegmentRef = useMergedRefs(timeContainerRef, typedTime.validityRef);
 
   const nativeDateRejection = useNativeDateRejection({
     source: 'DateTimeInput',
@@ -1131,6 +1142,7 @@ function PointerDateTimeField({
     status,
     onEntryErrorChange,
     isStatusAnnounced: true,
+    isInGroup: false,
   });
   const fieldStatus = usesNativePicker
     ? nativeDateRejection.fieldStatus
@@ -1142,10 +1154,12 @@ function PointerDateTimeField({
     : isDateInvalid;
   const timeStatus = isDateMessageShown ? status : typedTime.fieldStatus;
   const shownStatus = isDateMessageShown ? fieldStatus : timeStatus;
+  // The time alert also repeats its message after a stopped submission.
   const timeAlertMessage =
-    isDateMessageShown && typedTime.fieldStatus !== status
+    typedTime.alertMessage ||
+    (isDateMessageShown && typedTime.fieldStatus !== status
       ? t('@astryx.timeInput.invalidTime')
-      : typedTime.alertMessage;
+      : '');
 
   // The detached message box carries its own glyph, so the helper shows no
   // on-field icon.
@@ -1565,7 +1579,7 @@ function PointerDateTimeField({
       }
 
       // Blur commits the draft; a rejected draft stays in the field.
-      commitTypedTime(typedTime.commit('blur'));
+      commitTypedTime(typedTime.commit('blur', e.relatedTarget));
     },
     [typedTime, commitTypedTime, timePopover],
   );
@@ -1872,7 +1886,7 @@ function PointerDateTimeField({
               <input
                 {...controlProps}
                 name={hiddenFormValue === null ? formControl.name : undefined}
-                ref={mergedDateInputRef}
+                ref={typedDateInputRef}
                 id={dateInputId}
                 type="text"
                 role="combobox"
@@ -1921,9 +1935,14 @@ function PointerDateTimeField({
               )}
               {/*
             Announces the date rejection message that the field status does
-            not announce. The field status announces the rest.
+            not announce, and repeats it after a stopped submission. The
+            field status announces the rest.
           */}
-              <VisuallyHidden as="div" role="alert" aria-live="assertive">
+              <VisuallyHidden
+                as="div"
+                role="alert"
+                aria-live="assertive"
+                ref={typedDateValidityRef}>
                 {dateAlertMessage}
               </VisuallyHidden>
               {isRenderable(typedDate.calendarDescription) && (
@@ -1945,7 +1964,7 @@ function PointerDateTimeField({
 
         {/* Time input */}
         <div
-          ref={timeContainerRef}
+          ref={timeSegmentRef}
           onClick={usesNativeTimePicker ? undefined : handleTimeWrapperClick}
           onMouseUp={
             usesNativeTimePicker ? undefined : handleTimeWrapperMouseUp
@@ -1976,7 +1995,7 @@ function PointerDateTimeField({
           {usesNativeTimePicker ? (
             <NativeTimeSegment
               id={timeInputId}
-              inputRef={timeInputRef}
+              inputRef={timeControlRef}
               value={nativeTimeValue}
               onChange={handleNativeTimeChange}
               placeholder={timePlaceholder}
@@ -2014,7 +2033,7 @@ function PointerDateTimeField({
                 />
               </div>
               <input
-                ref={timeInputRef}
+                ref={timeControlRef}
                 id={timeInputId}
                 type="text"
                 value={timeDisplayValue}
@@ -2066,7 +2085,8 @@ function PointerDateTimeField({
               />
               {/*
                 Announces the time rejection message that the field status
-                does not announce. The field status announces the rest.
+                does not announce, and repeats it after a stopped submission.
+                The field status announces the rest.
               */}
               <VisuallyHidden as="div" role="alert" aria-live="assertive">
                 {timeAlertMessage}
