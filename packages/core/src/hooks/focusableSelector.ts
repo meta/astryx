@@ -114,9 +114,8 @@ export function isVisiblyFocusable(el: HTMLElement): boolean {
 
 /**
  * Whether the browser renders `element`: neither it nor an ancestor has
- * `hidden` or `display: none`, and it is not `visibility: hidden`. The focus
- * trap, a menu's own Tab stops, focus return and a bottom sheet's first stop
- * all read this, so they agree on what can take focus.
+ * `hidden` or `display: none`, and it is not `visibility: hidden` or
+ * `collapse`.
  */
 export function isRendered(element: Element): boolean {
   const checkVisibility = (
