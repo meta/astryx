@@ -674,6 +674,70 @@ test.describe('touch input', () => {
     );
   });
 
+  test('with scriptedStamps each touch and pointer event reports its scripted time, however long the page holds the one before; without it a WebKit page reads arrival', async ({
+    page,
+  }) => {
+    // Each pointer move holds the main thread for 30 ms, past the script's
+    // 16.7 ms between moves, so WebKit hands the page each next touch late.
+    await page.route('http://stamped-page.test/', route =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><body style="margin:0;height:3000px;touch-action:none"><script>window.__rec=[];for(const t of ["pointerdown","pointermove","pointerup","touchstart","touchmove","touchend"])addEventListener(t,e=>window.__rec.push([e.type,e.timeStamp]),{capture:true});addEventListener("pointermove",()=>{const end=performance.now()+30;while(performance.now()<end){}});</script>',
+      }),
+    );
+    await page.goto('http://stamped-page.test/');
+    const driver = await touchDriver(page);
+    const script = drag(
+      {x: 200, y: 400},
+      {x: 200, y: 300},
+      {
+        durationMs: 100,
+        hz: 60,
+      },
+    );
+    const gaps = (times: readonly number[]) =>
+      times.slice(1).map((t, i) => t - times[i]);
+    for (const scriptedStamps of [true, false]) {
+      const played = await driver.play(script, {
+        pacing: 'spacing',
+        releaseUnread: true,
+        scriptedStamps,
+      });
+      const recorded = await page.evaluate(() => {
+        const w = window as unknown as {__rec: [string, number][]};
+        const rec = w.__rec.slice();
+        w.__rec = [];
+        return rec;
+      });
+      const scripted = gaps(
+        played.filter(e => e.type === 'touchMove').map(e => e.t),
+      );
+      // Core's gesture host reads a move at its pointer event. Chromium
+      // coalesces touch moves the busy page has not taken yet.
+      for (const type of ['pointermove']) {
+        const read = gaps(
+          recorded.filter(([seen]) => seen === type).map(([, at]) => at),
+        );
+        expect(read.length, `${type} gaps`).toBe(scripted.length);
+        if (scriptedStamps || driver.scriptedTimestamps) {
+          // Chromium coarsens each stamp to 0.1 ms, so a gap of two stamps
+          // can be 0.2 ms off.
+          read.forEach((gap, i) =>
+            expect(
+              Math.abs(gap - scripted[i]),
+              `${type} gap ${i}: ${gap} ms where the script spaces ${scripted[i]} ms`,
+            ).toBeLessThanOrEqual(0.2 + 1e-6),
+          );
+        } else {
+          expect(
+            Math.min(...read),
+            `a WebKit page reads each held ${type} when it arrives`,
+          ).toBeGreaterThan(29);
+        }
+      }
+    }
+  });
+
   test('a lift whose page pointerup listener holds its touchend reads at the pointerup, as the gesture host does: the paced flick passes', async ({
     page,
     browserName,

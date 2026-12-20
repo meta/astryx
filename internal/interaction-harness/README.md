@@ -766,6 +766,14 @@ limits. A play whose
 proof reads no release from the lift, such as a pinch's end, passes
 `releaseUnread`.
 
+A proof whose claim is the component's answer to a scripted release, such
+as a flick that dismisses a sheet, not the page's delivery, passes
+`scriptedStamps`. Each of the play's touch and pointer events then reports its
+scripted time as its `timeStamp`, on the page's clock, in WebKit as Chromium's
+driver gives it. The page reads the script's release however late a stalled
+runner lets each event arrive, as the event clock reads a device's touches,
+and the play is not judged on arrival stamps.
+
 A proof whose component decides on a threshold names it in `boundaries`:
 the release speed a pager pages from (`releasePxPerS`), or the hold after
 which it catches the content (`holdMs`). In WebKit the play then fails by

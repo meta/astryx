@@ -27,7 +27,8 @@
  *   ~1 ms on an idle runner; after a slow dispatch each step waits for its
  *   gap, less 2 ms, after WebKit answered the step before, so a stall
  *   stretches the gesture instead of bunching it, unless a `'schedule'` play
- *   watches each step, `onEvent`);
+ *   watches each step, `onEvent`; a `scriptedStamps` play gives each event
+ *   its scripted time as its `timeStamp` in the page instead);
  *   integer coordinates only; no native scrolling, fling or pinch-zoom from
  *   these touches; a `touchstart` lists only the fingers that landed in it
  *   (pointer events are exact); no click synthesised from a raw touch sequence (use
@@ -158,6 +159,19 @@ export interface PlayOptions {
    * (see `pacing`).
    */
   readonly releaseUnread?: boolean;
+  /**
+   * Give each of the play's touch and pointer events its scripted time as its
+   * `timeStamp`, on the page's clock (default false). Chromium's driver
+   * always does, through CDP. WebKit takes no timestamp for a touch, so its
+   * page reads when each event arrived, and WebKit sends the next touch only
+   * once the page is done with the one before: a runner that stalls the page
+   * stretches the gaps the release reads. With this, the page reads the
+   * script's release however late each event arrives, as the event clock
+   * reads a device's touches, and the play is not judged on arrival stamps.
+   * For a proof whose claim is the component's answer to a scripted release,
+   * such as a flick that dismisses, not the page's delivery.
+   */
+  readonly scriptedStamps?: boolean;
   /**
    * Which release the page reads (default `'pan'`, a dragged surface's). A
    * scrolling surface, such as a pager, reads `'scroll'`: Core's
@@ -1564,6 +1578,8 @@ async function webkitDriver(page: Page): Promise<TouchDriver> {
   // (an empty list releases nothing), a move every finger down.
   const points = (fingers: readonly Finger[]) =>
     fingers.map(f => ({x: Math.round(f.x), y: Math.round(f.y), id: f.id}));
+  // A play gave the page scripted stamps, so the next play clears them.
+  let stamped = false;
   const held = heldFingers(async (type, changed, down, stampMs) => {
     if (stampMs != null) {
       throw new Error('touchDriver: WebKit takes no timestamp for a touch');
@@ -1581,6 +1597,18 @@ async function webkitDriver(page: Page): Promise<TouchDriver> {
     press: (at, options) => held.press(at, options),
     async play(script, options = {}) {
       assertNoneHeld(held);
+      const scripted = options.scriptedStamps === true;
+      // The stamps follow the wall clock the page's own clock is on. Each
+      // event leaves at or after its scripted time, so no stamp is ahead of
+      // its arrival.
+      const base = Date.now();
+      if (scripted || stamped) {
+        stamped = scripted;
+        await page.evaluate(
+          scriptedStampsScript,
+          scripted ? scriptedStampEntries(toTouchEvents(script), base) : null,
+        );
+      }
       return playSteps(
         script,
         options,
@@ -1592,15 +1620,168 @@ async function webkitDriver(page: Page): Promise<TouchDriver> {
             ),
           });
         },
-        () => Date.now(),
-        touchArrivalProbe(page),
-      ).then(played => played.map(p => ({...p, timestamp: null})));
+        t => base + t,
+        scripted ? null : touchArrivalProbe(page),
+      ).then(played =>
+        scripted ? played : played.map(p => ({...p, timestamp: null})),
+      );
     },
     async tap(at) {
       assertNoneHeld(held);
       await page.touchscreen.tap(Math.round(at.x), Math.round(at.y));
     },
   };
+}
+
+/** One step of a play whose page reads scripted stamps (`scriptedStamps`). */
+interface ScriptedStampEntry {
+  readonly kind: 'start' | 'move' | 'end' | 'cancel';
+  /** The step's scripted time, epoch ms. */
+  readonly at: number;
+  /** The fingers it pressed, moved or lifted, by the script's ids. */
+  readonly fingers: readonly number[];
+}
+
+const STAMP_KINDS = {
+  touchStart: 'start',
+  touchMove: 'move',
+  touchEnd: 'end',
+  touchCancel: 'cancel',
+} as const;
+
+function scriptedStampEntries(
+  steps: readonly TouchEventStep[],
+  base: number,
+): ScriptedStampEntry[] {
+  return steps.map(step => ({
+    kind: STAMP_KINDS[step.type],
+    at: base + step.t,
+    fingers: step.changed.map(f => f.id),
+  }));
+}
+
+/**
+ * Runs in the page. It makes each trusted touch and pointer event of a play
+ * report its step's scripted time as its `timeStamp`. A touch event takes the
+ * next step of its phase. A pointer event takes the next step of its phase
+ * that changed its finger: a pointer is paired with a finger at its
+ * `pointerdown`, in the order the step lists them. An event that matches no
+ * step keeps the engine's time. The time is fixed on the event when it is
+ * first read, and a capture listener reads it as the event is dispatched, so
+ * every listener reads the same time and no event is skipped. Null entries
+ * clear the play's stamps.
+ */
+function scriptedStampsScript(entries: ScriptedStampEntry[] | null): void {
+  type Stamps = {
+    entries: ScriptedStampEntry[];
+    touchFrom: number;
+    pointerFrom: Map<number, number>;
+    fingerOf: Map<number, number>;
+    paired: Map<number, number>;
+    read: WeakMap<Event, number | null>;
+  };
+  const w = window as unknown as {
+    __harnessStamps?: Stamps | null;
+    __harnessStampsPatched?: boolean;
+  };
+  w.__harnessStamps =
+    entries == null
+      ? null
+      : {
+          entries,
+          touchFrom: 0,
+          pointerFrom: new Map(),
+          fingerOf: new Map(),
+          paired: new Map(),
+          read: new WeakMap(),
+        };
+  if (w.__harnessStampsPatched === true) {
+    return;
+  }
+  const engine = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp');
+  const readEngine = engine?.get;
+  if (readEngine == null) {
+    return;
+  }
+  w.__harnessStampsPatched = true;
+  const kinds: Record<string, ScriptedStampEntry['kind']> = {
+    touchstart: 'start',
+    pointerdown: 'start',
+    touchmove: 'move',
+    pointermove: 'move',
+    touchend: 'end',
+    pointerup: 'end',
+    touchcancel: 'cancel',
+    pointercancel: 'cancel',
+  };
+  const stampEvent = (stamps: Stamps, event: Event): number | null => {
+    const kind = kinds[event.type];
+    if (kind == null) {
+      return null;
+    }
+    const isPointer =
+      event instanceof PointerEvent && event.pointerType === 'touch';
+    const isTouch =
+      typeof TouchEvent !== 'undefined' && event instanceof TouchEvent;
+    if (isTouch) {
+      for (let i = stamps.touchFrom; i < stamps.entries.length; i++) {
+        if (stamps.entries[i].kind === kind) {
+          stamps.touchFrom = i + 1;
+          return stamps.entries[i].at - performance.timeOrigin;
+        }
+      }
+      return null;
+    }
+    if (!isPointer) {
+      return null;
+    }
+    const pointer = (event as PointerEvent).pointerId;
+    for (
+      let i = stamps.pointerFrom.get(pointer) ?? 0;
+      i < stamps.entries.length;
+      i++
+    ) {
+      const entry = stamps.entries[i];
+      if (entry.kind !== kind) {
+        continue;
+      }
+      let finger = stamps.fingerOf.get(pointer);
+      if (finger == null && kind === 'start') {
+        const taken = stamps.paired.get(i) ?? 0;
+        finger = entry.fingers[taken];
+        if (finger == null) {
+          continue;
+        }
+        stamps.paired.set(i, taken + 1);
+        stamps.fingerOf.set(pointer, finger);
+      }
+      if (finger != null && entry.fingers.includes(finger)) {
+        stamps.pointerFrom.set(pointer, i + 1);
+        return entry.at - performance.timeOrigin;
+      }
+    }
+    return null;
+  };
+  Object.defineProperty(Event.prototype, 'timeStamp', {
+    configurable: true,
+    enumerable: engine?.enumerable ?? true,
+    get(this: Event) {
+      const stamps = w.__harnessStamps;
+      if (stamps == null || !this.isTrusted) {
+        return readEngine.call(this);
+      }
+      if (!stamps.read.has(this)) {
+        stamps.read.set(this, stampEvent(stamps, this));
+      }
+      return stamps.read.get(this) ?? readEngine.call(this);
+    },
+  });
+  for (const type of Object.keys(kinds)) {
+    window.addEventListener(type, event => void event.timeStamp, {
+      capture: true,
+      passive: true,
+    });
+  }
 }
 
 /**
