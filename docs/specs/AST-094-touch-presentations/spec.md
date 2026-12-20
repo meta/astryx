@@ -69,7 +69,8 @@ verified_by:
     "packages/core/src/dragToSnapPoints/compositorSettle.ts",
     "packages/core/src/Item/Item.sharedDrag.test.tsx",
     "packages/core/src/Item/Item.test.tsx",
-    "packages/core/src/Item/__tests__/ItemSwipeActions.interaction.browser.spec.ts"
+    "packages/core/src/Item/__tests__/ItemSwipeActions.interaction.browser.spec.ts",
+    "packages/core/src/internal/touch.ts"
   ]
 }
 ```

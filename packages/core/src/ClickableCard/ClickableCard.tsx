@@ -517,7 +517,7 @@ export function ClickableCard({
           {...(isDisabled ? disabledInteractionProps() : null)}
           aria-label={label}
           aria-disabled={isDisabled || undefined}
-          // A disabled card keeps its Tab stop (spec:AST-085 FR1).
+          // A disabled card keeps its Tab stop.
           tabIndex={0}
           {...focusOwnerProps}
           {...stylex.props(styles.srOnly)}

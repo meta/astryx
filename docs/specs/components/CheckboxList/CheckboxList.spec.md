@@ -46,7 +46,8 @@ architecture:
     architecture:interaction-modality,
   ]
 contributing: []
-system_specs: [spec:AST-011, spec:AST-021, spec:AST-038, spec:AST-085]
+system_specs:
+  [spec:AST-011, spec:AST-021, spec:AST-038, spec:AST-085, spec:AST-002/DEC-1]
 ---
 
 # CheckboxList component contract
