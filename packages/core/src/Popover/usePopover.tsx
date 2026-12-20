@@ -905,8 +905,11 @@ function usePopoverImplementation(
     }
   }, [touchOutsideHoldRef, contentRef, hideLayer]);
   useCommittedRefInto(holdTouchOutsideRef, holdTouchOutside);
-  // Releases the hold when the popover unmounts while it is shown. The layer
-  // reports no hide at unmount.
+  // Effect: synchronizes the touch-outside hold on the document with this
+  // hook's life, releasing it when the popover unmounts while shown. Not a
+  // callback, ref callback or CSS because the layer reports no hide at
+  // unmount, the hook renders no `[popover]` element, and a caller may attach
+  // `contentRef`, a ref object, itself, so no ref callback of the hook runs.
   useEffect(
     () => () => {
       releaseTouchOutsideRef.current?.();
