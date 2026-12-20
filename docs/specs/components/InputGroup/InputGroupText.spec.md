@@ -78,6 +78,27 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 No new public concept. Content is caller text or an icon.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: InputGroupText
+cites: [FR1, FR4, AR1, AV1, ORD1, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  text cell: {}
+props:
+  children: {type: content, required: true, doc: Text or icon content.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                        | Basis                                                    |

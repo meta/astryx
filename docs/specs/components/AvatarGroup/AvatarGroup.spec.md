@@ -101,6 +101,41 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Shape    | `circle`, `rounded`, `square`   | Applied to every member and the overflow indicator. | All groups                                | `circle` | `component:AvatarGroup` | Stable    | TypeScript rejects other values. |
 | Keyboard | static group; interactive group | Whether any member carries the avatar item marker.  | Read at each of the group's own renders   | static   | `component:AvatarGroup` | Stable    | —                                |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: AvatarGroup
+cites: [FR1, AR1, AV2, FR6, ORD2, ORD3, PR1]
+outcome:
+  role: group
+  name: own
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  avatar children: {}
+  overflow indicator: {}
+props:
+  children:
+    type: content
+    required: true
+    doc: Avatar children, optionally followed by one AvatarGroupOverflow.
+  size:
+    type: runtime(AvatarSize)
+    class: web
+    default: md
+    doc: 'Size applied to all avatars: named sizes are ''xsm'' (20px), ''sm'' (24px), ''md'' (36px), ''lg'' (48px), and ''xl'' (128px); numeric sizes must be one of the pixel values listed in the type. The group''s size always overrides each child Avatar''s size, including when the group uses its default size.'
+  shape:
+    type: named(AvatarShape:enum[circle,rounded,square])
+    default: circle
+    doc: Shape applied to all avatars via context, overriding each avatar's own shape prop.
+provides: {avatar-group: true}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Basis                    |

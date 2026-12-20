@@ -77,6 +77,39 @@ surfaces the message from the control's on-field icon. `tooltip` is not a
 FieldStatus presentation. The public extensible variant map currently permits a
 direct `tooltip` value; that is an implementation gap, not supported behavior.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: FieldStatus
+cites: [FR1, FR2, FR3, FR4, AR1, AR2, AR3, AR4, AR5, FR5, FR6, ORD1, ORD2, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  announces: [status]
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  message box: {}
+  detached icon: {}
+  message text: {}
+props:
+  type:
+    type: named(InputStatusType:enum[warning,error,success])
+    required: true
+    doc: Status type.
+  message: {type: string, required: true, doc: Status message text.}
+  variant:
+    type: runtime(FieldStatusVariant)
+    class: web
+    default: attached
+    doc: 'Visual variant: attached overlaps the input, detached floats below.'
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 Draft requirements identify their basis so observed code is not mistaken for an

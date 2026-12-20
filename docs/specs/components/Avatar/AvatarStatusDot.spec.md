@@ -102,6 +102,34 @@ Consumer syntax remains in `AvatarStatusDot.doc.mjs`.
 | Custom icon    | Renderable React content or absent                                                    | Replaces the built-in glyph where the size tier has room.           | Medium and large tiers; hidden on small.  | Absent                | Caller owns artwork; component owns placement and suppression rules | Stable    | Booleans and empty strings are ignored; a component that renders no DOM still suppresses the built-in glyph.                        |
 | DOM extension  | Supported BaseProps inputs and ref                                                    | Extends the root and combines consumer styles.                      | Every render branch.                      | No additional inputs. | `architecture:public-component-api`                                 | Stable    | BaseProps omissions remain unsupported.                                                                                             |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: AvatarStatusDot
+cites: [FR3, FR4, FR5, AR1, AR2, AR3, AV1, AV3, FR1, ORD1, ORD2, ORD3, PR1]
+outcome:
+  role: image
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  variant:
+    type: runtime(AvatarStatusDotVariant)
+    class: web
+    default: success
+    doc: 'Semantic variant pairing colour with a distinct shape: success = filled green dot, neutral = grey ring, error = red dot with a minus bar.'
+  label: {type: string, doc: Accessible label describing the status.}
+  icon:
+    type: content
+    doc: Icon centered inside the dot (hidden at tiny sizes).
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Basis                                                                                  |
