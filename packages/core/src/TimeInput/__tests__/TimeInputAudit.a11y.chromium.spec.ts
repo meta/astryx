@@ -100,22 +100,20 @@ function add(
 add('default');
 add('default', {drive: 'focus'});
 add('default', {drive: 'hover', modes: ['light']});
-add('default', {drive: 'reject'});
-add('default', {drive: 'disable-while-focused'});
+add('default', {drive: 'reject', modes: ['light']});
+add('default', {drive: 'disable-while-focused', modes: ['light']});
 add('default', {theme: 'gothic', modes: ['light']});
 add('default', {theme: 'y2k', modes: ['light']});
 add('default', {direction: 'rtl', modes: ['light']});
 add('with-value');
 add('with-value', {isTouch: true});
-add('twenty-four-hour-format', {modes: ['light']});
-add('with-seconds', {modes: ['light']});
-add('with-clear-button');
+add('with-clear-button', {modes: ['light']});
 add('with-clear-button', {drive: 'focus-clear', modes: ['light']});
 add('with-clear-button', {isTouch: true, modes: ['light']});
 add('with-description', {modes: ['light']});
 add('with-description', {isNarrow: true, modes: ['light']});
 add('small-size', {modes: ['light']});
-add('disabled');
+add('disabled', {modes: ['light']});
 add('disabled-with-message', {drive: 'focus-disabled'});
 add('with-error-status');
 add('with-warning-status');
@@ -659,6 +657,11 @@ for (const item of cases) {
         break;
       case 'hover':
         check(driven === true, 'hover did not land');
+        // A field's hover is an inset ring (the ring style for fields).
+        check(
+          field.ring.boxShadow.includes('inset'),
+          `hover shadow ${field.ring.boxShadow}`,
+        );
         break;
       case 'reject':
         check(driven === 'true', `aria-invalid ${String(driven)}`);

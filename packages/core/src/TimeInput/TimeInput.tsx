@@ -672,8 +672,7 @@ function TimeField({
       : '';
   }, [pendingInput, optimisticValue, formatDisplayTime, hasSeconds]);
 
-  // A focused, empty field shows the format hint. A disabled field keeps its
-  // placeholder, because it takes no typing.
+  // A disabled field keeps its placeholder, because it takes no typing.
   const displayPlaceholder = useMemo(() => {
     if (isFocused && !isDisabled && !displayValue) {
       return hourFormat === '12h'
