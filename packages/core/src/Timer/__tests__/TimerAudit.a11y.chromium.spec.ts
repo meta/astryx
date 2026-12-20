@@ -49,7 +49,7 @@ type AuditCase = {
   advanceMs: number;
   /** The readings expected after the move, in document order. */
   expected: Reading[];
-  /** The Timer takes its type and color from the sentence around it. */
+  /** The story sets `type` and `color` to `inherit` inside a sentence. */
   inheritsType: boolean;
 };
 
@@ -235,7 +235,7 @@ async function observe(page: Page) {
       const sentence = wrapper.parentElement as HTMLElement;
       const sentenceStyle = getComputedStyle(sentence);
       return {
-        direction: style.direction,
+        direction: time.closest('[dir]')?.getAttribute('dir') ?? null,
         firstCharLeft: charLeft(0),
         lastCharLeft: length > 1 ? charLeft(length - 1) : null,
         inherits: (
@@ -421,9 +421,9 @@ for (const item of cases) {
         },
         readings: item.expected,
         semantics:
-          'no role or aria-live on the time element or an ancestor; the astryx-timer target on the Text wrapper; the computed direction of each time element; the first character left of the last',
+          'no role or aria-live on the time element or an ancestor; the astryx-timer target on the Text wrapper; the page direction around each time element; the first character left of the last',
         inheritsType: item.inheritsType
-          ? 'font size, weight, line height and color equal the sentence Text'
+          ? 'with type and color set to inherit, font size, weight, line height and color equal the sentence Text'
           : null,
         contrast: 'the duration text reaches 4.5:1 on its surface',
       },
