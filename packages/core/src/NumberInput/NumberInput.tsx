@@ -13,6 +13,7 @@
  * - /packages/core/src/NumberInput/numberInputCommit.ts (draft commit policy)
  * - /packages/core/src/Field/useEntryErrorReport.ts (rejection status, alert, and report)
  * - /packages/core/src/Field/useValueReplacesEntry.ts (when a new value replaces a kept draft)
+ * - /packages/core/src/Field/useRejectedEntryValidity.ts (constraint validation of a rejected draft)
  * - /packages/core/src/NumberInput/NumberInput.doc.mjs (props table, features, implementation notes)
  * - /packages/core/src/NumberInput/NumberInput.test.tsx (tests for new/changed behavior)
  * - /packages/core/src/NumberInput/index.ts (exports if types change)
@@ -59,6 +60,7 @@ import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
+import {useCommittedRef} from '../hooks/useCommittedRef';
 import {lockSelection, locksSelectionFor} from '../utils/selectionLock';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {
@@ -247,6 +249,11 @@ import {
   useEntryErrorReport,
 } from '../Field/useEntryErrorReport';
 import {useValueReplacesEntry} from '../Field/useValueReplacesEntry';
+import {
+  commitRejectedEntryValidity,
+  rejectedEntryMessage,
+  useRejectedEntryValidity,
+} from '../Field/useRejectedEntryValidity';
 import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
 import {useMobileKeyboard} from '../keyboard/useMobileKeyboard';
 import {
@@ -822,14 +829,20 @@ export function NumberInput({
   // A held stepper shows a value on the grid, so it shows no rejection.
   const shownEntryError = holdDraft === null ? entryError : null;
   const invalidNumberMessage = t('@astryx.numberInput.invalidNumber');
-  const {fieldStatus, alertMessage, alertRef, reportEntryError} =
-    useEntryErrorReport({
-      entryError,
-      rejectionMessage: shownEntryError != null ? invalidNumberMessage : null,
-      status,
-      isStatusAnnounced: !inputGroup,
-      onEntryErrorChange,
-    });
+  const validityMessage = rejectedEntryMessage(invalidNumberMessage, status);
+  const {
+    fieldStatus,
+    alertMessage,
+    alertRef,
+    isShownByGroup,
+    reportEntryError,
+  } = useEntryErrorReport({
+    entryError,
+    rejectionMessage: shownEntryError != null ? invalidNumberMessage : null,
+    status,
+    isStatusAnnounced: !inputGroup,
+    onEntryErrorChange,
+  });
 
   const endDraft = useCallback(() => {
     setPendingInput(null);
@@ -979,7 +992,7 @@ export function NumberInput({
   );
 
   const commitPendingInput = useCallback(
-    (trigger: 'blur' | 'Enter') => {
+    (trigger: 'blur' | 'Enter', focusTarget: EventTarget | null = null) => {
       if (pendingInput === null) {
         return;
       }
@@ -998,6 +1011,11 @@ export function NumberInput({
       if (rejection != null) {
         setShownRejection(rejection);
         reportEntryError(rejection);
+        commitRejectedEntryValidity(
+          inputRef.current,
+          validityMessage,
+          focusTarget,
+        );
         if (trigger === 'blur') {
           setIsDraftKeptAtBlur(true);
         }
@@ -1006,6 +1024,7 @@ export function NumberInput({
       setShownRejection(null);
       setIsDraftKeptAtBlur(false);
       reportEntryError(null);
+      commitRejectedEntryValidity(inputRef.current, null);
 
       const decision = resolveNumberInputCommit(pendingInput, {
         ...rejectionRules,
@@ -1034,14 +1053,32 @@ export function NumberInput({
       pendingInput,
       rejectionRules,
       reportEntryError,
+      validityMessage,
       value,
     ],
   );
 
+  const validity = useRejectedEntryValidity({
+    message: shownEntryError != null ? validityMessage : null,
+    isDescribedByMessage: !inputGroup || isShownByGroup,
+    alertMessage,
+    commitRejectedEntry: () => {
+      if (
+        pendingInput === null ||
+        isDisabled ||
+        getNumberInputRejection(pendingInput, rejectionRules) === null
+      ) {
+        return false;
+      }
+      commitPendingInput('Enter');
+      return true;
+    },
+  });
+
   // Blur ends the edit and displays the resulting committed value.
   const handleBlur = useCallback(
     (e: FocusEvent<HTMLInputElement>) => {
-      commitPendingInput('blur');
+      commitPendingInput('blur', e.relatedTarget);
       setIsFocused(false);
       onBlur?.(e);
     },
@@ -1291,6 +1328,9 @@ export function NumberInput({
   // React's delegated wheel listener can be passive, so use a native,
   // explicitly non-passive listener to prevent page scrolling only when this
   // focused input is intentionally consuming the gesture to step its value.
+  // The listener reads the latest state. The input's ref then keeps its
+  // identity while the person types.
+  const wheelStateRef = useCommittedRef({isDisabled, isReadOnly, stepValue});
   const wheelListenerRef = useCallback(
     (input: HTMLInputElement | null) => {
       if (input == null || !isWheelEnabled) {
@@ -1298,12 +1338,13 @@ export function NumberInput({
       }
 
       const handleWheel = (event: WheelEvent) => {
+        const state = wheelStateRef.current;
         // Bail before preventDefault so a read-only input never swallows the
         // page scroll it cannot act on.
         if (
           document.activeElement !== input ||
-          isDisabled ||
-          isReadOnly ||
+          state.isDisabled ||
+          state.isReadOnly ||
           event.deltaY === 0 ||
           event.altKey ||
           event.ctrlKey ||
@@ -1314,18 +1355,18 @@ export function NumberInput({
         }
         event.preventDefault();
         event.stopPropagation();
-        stepValue(event.deltaY < 0 ? 1 : -1);
+        state.stepValue(event.deltaY < 0 ? 1 : -1);
       };
 
       input.addEventListener('wheel', handleWheel, {passive: false});
       return () => input.removeEventListener('wheel', handleWheel);
     },
-    [isDisabled, isReadOnly, isWheelEnabled, stepValue],
+    [isWheelEnabled, wheelStateRef],
   );
 
   const mergedInputRef = useMemo(
-    () => mergeRefs(ref, inputRef, wheelListenerRef),
-    [ref, wheelListenerRef],
+    () => mergeRefs(ref, inputRef, wheelListenerRef, validity.controlRef),
+    [ref, wheelListenerRef, validity.controlRef],
   );
 
   // While a hold runs, the steppers follow the value that it shows.
@@ -1375,6 +1416,7 @@ export function NumberInput({
         // Handlers are gated internally by isEnabled, and anchor names
         // compose, so attaching unconditionally is safe.
         disabledMessageTooltip.ref(el);
+        validity.validityRef(el);
       }}
       onClick={handleWrapperClick}
       onMouseUp={handleWrapperMouseUp}
@@ -1466,15 +1508,16 @@ export function NumberInput({
         </span>
       )}
       {/*
-        Announces the rejection message that no status announces. The field
-        status, or the group status of a grouped field, announces the rest.
+        Announces the rejection message that no status announces, and repeats
+        it after a stopped submission. The field status, or the group status
+        of a grouped field, announces the rest.
       */}
       <VisuallyHidden
         as="div"
         role="alert"
         aria-live="assertive"
         ref={alertRef}>
-        {alertMessage}
+        {validity.alertMessage}
       </VisuallyHidden>
       {hasClear && value != null && !isDisabled && !isReadOnly && (
         <InputClearButton
