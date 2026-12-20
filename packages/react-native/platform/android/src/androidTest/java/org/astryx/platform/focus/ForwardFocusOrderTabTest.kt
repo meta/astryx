@@ -37,7 +37,7 @@ internal class ForwardFocusOrderTabTest {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = super.dispatchKeyEvent(event) || (guarded && ForwardFocusOrder.moveFocus(this, event))
   }
 
-  private class Mounted(val host: Host, val author: View, val more: View, val photo: View, val like: View, val comment: View, val share: View, val after: View)
+  private class Mounted(val host: Host, val before: View, val author: View, val more: View, val photo: View, val like: View, val comment: View, val share: View, val after: View)
 
   @Before
   fun setUp() {
@@ -72,11 +72,13 @@ internal class ForwardFocusOrderTabTest {
       val comment = control(5).also { put(it, 371, 1255, 339, 94) }
       val share = control(6).also { put(it, 842, 1255, 95, 94) }
       scroll.addView(content, ViewGroup.LayoutParams(1080, 1450))
-      host.addView(scroll, FrameLayout.LayoutParams(1080, 1500))
+      val before = control(8)
+      host.addView(before, FrameLayout.LayoutParams(216, 150))
+      host.addView(scroll, FrameLayout.LayoutParams(1080, 1500).apply { topMargin = 200 })
       val after = control(7)
-      host.addView(after, FrameLayout.LayoutParams(216, 150).apply { topMargin = 1550 })
+      host.addView(after, FrameLayout.LayoutParams(216, 150).apply { topMargin = 1750 })
       activity.root.addView(host, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-      mounted = Mounted(host, author, more, photo, like, comment, share, after)
+      mounted = Mounted(host, before, author, more, photo, like, comment, share, after)
     }
     instrumentation.waitForIdleSync()
     return mounted
@@ -125,5 +127,23 @@ internal class ForwardFocusOrderTabTest {
     focus(post.share)
     val walk = (0 until 5).map { press(shift = true) }
     assertEquals(listOf(post.comment.id, post.like.id, post.photo.id, post.more.id, post.author.id), walk)
+  }
+
+  @Test
+  fun tabIntoTheListFromAControlBeforeItLandsOnTheFirstViewInReadingOrder() {
+    instrumentation.setInTouchMode(false)
+    val post = mount()
+    focus(post.before)
+    assertEquals("Tab into the list takes the post's author, not its photo", post.author.id, press())
+  }
+
+  @Test
+  fun anAppsNextFocusForwardLinkWins() {
+    instrumentation.setInTouchMode(false)
+    val post = mount()
+    instrumentation.runOnMainSync { post.author.nextFocusForwardId = post.share.id }
+    focus(post.author)
+    assertEquals("Tab follows the app's link", post.share.id, press())
+    assertEquals("Shift+Tab follows the link back", post.author.id, press(shift = true))
   }
 }

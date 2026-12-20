@@ -15,14 +15,18 @@
 // height. In a feed post the two together send Tab from the menu button back to the post's photo: the focus cycles in
 // the post and never leaves it.
 //
-// `moveFocus` runs when a key event reaches a host view (a stack screen) and no view under it handled it. Inside a
-// scroll view, Tab and Shift+Tab follow that scroll view's reading order: the next (previous) focusable view in it.
-// When the window's next focus is that view, the window moves the focus as before (moveFocus returns false); otherwise
-// moveFocus moves the focus there itself. Past the scroll view's last focusable view (before its first, for Shift+Tab),
-// a next focus that leaves the scroll view is judged the same way in the scroll view around it (a carousel in a feed),
-// and outside every scroll view it stays the window's. A next focus that stays inside goes, instead, to the next
-// focusable view below (above) that Fabric finds in a clipped row of a vertical React Native scroll view, else to the
-// next focusable view after (before) the scroll view in the window's order.
+// `moveFocus` runs when a key event reaches a host view (a stack screen) and no view under it handled it, and only
+// when the app set no order itself (`nextFocusForward`, which the window follows). Inside a scroll view, Tab and
+// Shift+Tab follow that scroll view's reading order: the next (previous) focusable view in it. When the window's next
+// focus is that view, the window moves the focus as before (moveFocus returns false); otherwise moveFocus moves the
+// focus there itself. Past the scroll view's last focusable view (before its first, for Shift+Tab), a next focus that
+// leaves the scroll view is judged the same way in the scroll view around it (a carousel in a feed). A next focus that
+// stays inside stays the window's when it comes after the focused view (before it, for Shift+Tab): a clipped view the
+// scroll view mounted, such as a carousel's next card. Otherwise it goes to the next focusable view below (above) that
+// Fabric finds in a clipped row of a vertical React Native scroll view, and to that row's first view in reading order,
+// else to the next focusable view after (before) the scroll view in the window's order. Entering a scroll view from
+// outside it (a control before the list, or a wrap from the window's end), Tab goes to its first view in reading order
+// and Shift+Tab to its last.
 //
 // Reading order: views are grouped into rows, a view joining a row when its vertical range overlaps the row's first
 // view by at least half of the shorter one; rows go by their first view's top edge, and a row by the start edge (left
@@ -65,52 +69,93 @@ internal object ForwardFocusOrder {
     val direction = direction(event)
     if (direction == 0) return false
     val focused = host.findFocus()?.takeIf { it !== host } ?: return false
+    if (hasExplicitOrder(focused, direction)) return false
     val next = focused.focusSearch(direction) ?: return false
     val rtl = host.layoutDirection == View.LAYOUT_DIRECTION_RTL
+    // Kept as React Native's search mounted it: a clipping update below must not detach it again.
+    val keep = idsUpTo(next)
     for (scroller in scrollersAround(focused)) {
-      val order = orderIn(scroller, direction, rtl)
+      val nextInside = isInside(next, scroller)
+      val order = orderIn(scroller, direction, rtl, keep)
       val at = order.indexOf(focused)
       if (at < 0) continue
       val inOrder = order.getOrNull(if (direction == View.FOCUS_FORWARD) at + 1 else at - 1)
-      if (inOrder != null) return inOrder !== next && inOrder.requestFocus(direction)
+      if (inOrder != null) {
+        val target = firstInEnteredRow(scroller, focused, inOrder, direction, rtl)
+        return target !== next && target.requestFocus(direction)
+      }
       // Past this scroll view's last focusable view: a next focus that leaves it is judged one scroll view out.
-      if (!isInside(next, scroller)) continue
+      if (!nextInside) continue
+      // A next focus inside it that comes after the focused view is a clipped view the scroll view mounted (a carousel's
+      // next card): the window moves the focus there.
+      if (comesAfter(frame(focused), frame(next), direction, rtl)) return false
       clippedBeyond(scroller, focused, direction)?.let { entered ->
-        if (!entered.requestFocus(direction)) return false
-        firstInEnteredRow(scroller, focused, entered, direction, rtl)?.requestFocus(direction)
-        return true
+        return firstInEnteredRow(scroller, focused, entered, direction, rtl).requestFocus(direction)
       }
       return outside(scroller, direction)?.requestFocus(direction) ?: false
     }
-    return false
+    // Entering a scroll view from outside it (a control before the list, or a wrap from the window's end): its first
+    // view in reading order for Tab, its last for Shift+Tab.
+    val entering = scrollersAround(next).lastOrNull { !isInside(focused, it) } ?: return false
+    val order = orderIn(entering, direction, rtl, keep)
+    val target = (if (direction == View.FOCUS_FORWARD) order.firstOrNull() else order.lastOrNull()) ?: return false
+    return target !== next && target.requestFocus(direction)
   }
 
   /**
-   * [scroller]'s focusable views in reading order. A React Native scroll view that clips its rows updates its clipping
-   * first: it does so on scroll events, which it throttles, so a row the last scroll brought into view could still be
-   * missing.
+   * Whether the app set the order itself: the focused view names its next view (`nextFocusForward`) for Tab, or a
+   * focusable view names the focused one as its next for Shift+Tab. The window follows those links; so does this.
    */
-  private fun orderIn(scroller: ViewGroup, direction: Int, rtl: Boolean): List<View> {
-    (scroller as? ReactClippingViewGroup)?.takeIf { it.removeClippedSubviews }?.updateClippingRect()
+  private fun hasExplicitOrder(focused: View, direction: Int): Boolean {
+    if (direction == View.FOCUS_FORWARD) return focused.nextFocusForwardId != View.NO_ID
+    if (focused.id == View.NO_ID) return false
+    val root = focused.rootView as? ViewGroup ?: return false
+    return ArrayList<View>().also { root.addFocusables(it, View.FOCUS_FORWARD) }.any { it.nextFocusForwardId == focused.id }
+  }
+
+  /** The ids of [view] and its ancestors (those that have one). */
+  private fun idsUpTo(view: View): Set<Int> =
+      generateSequence(view) { it.parent as? View }.map { it.id }.filter { it != View.NO_ID }.toSet()
+
+  /**
+   * [scroller]'s focusable views in reading order. A React Native scroll view that clips its rows updates its clipping
+   * first (it does so on scroll events, which it throttles, so a row the last scroll brought into view could still be
+   * missing), keeping the views in [keep] mounted.
+   */
+  private fun orderIn(scroller: ViewGroup, direction: Int, rtl: Boolean, keep: Set<Int>): List<View> {
+    (scroller as? ReactClippingViewGroup)?.takeIf { it.removeClippedSubviews }?.updateClippingRect(keep)
     val views = ArrayList<View>().also { scroller.addFocusables(it, direction) }.filter { it.isShown }
     return readingOrder(views.map(::frame), rtl).map { views[it] }
   }
 
   /**
-   * After the focus [entered] a clipped row (its scroll view scrolled it into view and mounted it), the view that comes
-   * right after [from] in reading order, when that is not [entered]: Fabric's search below takes the nearest view (a
-   * menu button at the end of a post's top row), not the row's first (the post's author).
+   * The view of [entered]'s row that comes first in reading order from [from] ([entered] itself when no other does),
+   * mounted: the row's start-most view for Tab, its end-most for Shift+Tab. In a React Native scroll view that clips its rows, a row's
+   * other views can stay clipped (React Native mounts the children of a view that only draws a background one by one),
+   * and Fabric's search below (above) takes the nearest view (a post's More options instead of its author). So the row
+   * is walked sideways through Fabric, which mounts each view it finds, while each view is in [entered]'s row.
    */
-  private fun firstInEnteredRow(scroller: ViewGroup, from: View, entered: View, direction: Int, rtl: Boolean): View? {
-    val order = orderIn(scroller, direction, rtl)
-    val at = order.indexOf(from)
-    val enteredAt = order.indexOf(entered)
-    if (at < 0 || enteredAt < 0) return null
+  private fun firstInEnteredRow(scroller: ViewGroup, from: View, entered: View, direction: Int, rtl: Boolean): View {
+    if (scroller !is ReactClippingViewGroup || scroller is HorizontalScrollView) return entered
     val forward = direction == View.FOCUS_FORWARD
-    val first = order.getOrNull(if (forward) at + 1 else at - 1) ?: return null
-    val between = if (forward) order.indexOf(first) < enteredAt else order.indexOf(first) > enteredAt
-    return first.takeIf { between }
+    val towardsStart = if (rtl) View.FOCUS_RIGHT else View.FOCUS_LEFT
+    val towardsEnd = if (rtl) View.FOCUS_LEFT else View.FOCUS_RIGHT
+    val sideways = if (forward) towardsStart else towardsEnd
+    val row = frame(entered)
+    var at = entered
+    var atIds = idsUpTo(entered)
+    for (step in 0 until MAX_ROW_STEPS) {
+      val found = runCatching { ReactScrollViewHelper.findNextFocusableView(scroller, at, sideways) }.getOrNull() ?: break
+      if (found === at || !found.isFocusable || found === from || !sameRow(row, frame(found))) break
+      at = found
+      atIds = idsUpTo(found)
+    }
+    // Each search mounts only the view it found and clips the rest again, the view chosen included.
+    scroller.updateClippingRect(atIds)
+    return at
   }
+
+  private const val MAX_ROW_STEPS = 8
 
   /**
    * The order of [frames] in reading order: indices into [frames], grouped into rows by vertical overlap with each row's
@@ -125,6 +170,12 @@ internal object ForwardFocusOrder {
       if (row != null) row.add(index) else rows.add(mutableListOf(index))
     }
     return rows.flatMap { row -> if (rtl) row.sortedByDescending { frames[it].right } else row.sortedBy { frames[it].left } }
+  }
+
+  /** Whether [to] comes after [from] in reading order (FOCUS_FORWARD), or before it (FOCUS_BACKWARD). */
+  fun comesAfter(from: Frame, to: Frame, direction: Int, rtl: Boolean): Boolean {
+    val order = readingOrder(listOf(from, to), rtl)
+    return if (direction == View.FOCUS_BACKWARD) order.first() == 1 else order.first() == 0
   }
 
   private fun sameRow(anchor: Frame, frame: Frame): Boolean {

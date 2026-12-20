@@ -6,6 +6,7 @@
 // (one row, by start edge), because the post's background view spans the whole post.
 package org.astryx.platform.focus
 
+import android.view.View
 import org.astryx.platform.focus.ForwardFocusOrder.Frame
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -43,5 +44,16 @@ class ForwardFocusOrderTest {
     val low = Frame(0, 950, 100, 1150)
     val frames = listOf(low, tall)
     assertEquals(listOf(tall, low), ForwardFocusOrder.readingOrder(frames, rtl = false).map { frames[it] })
+  }
+
+  @Test
+  fun aCarouselsNextCardComesAfterAndAPhotoAboveDoesNot() {
+    val card = Frame(282, 672, 1080, 1612)
+    val nextCard = Frame(1101, 672, 1899, 1612)
+    assertEquals(true, ForwardFocusOrder.comesAfter(card, nextCard, View.FOCUS_FORWARD, rtl = false))
+    assertEquals(false, ForwardFocusOrder.comesAfter(card, nextCard, View.FOCUS_BACKWARD, rtl = false))
+    // The photo the scroll view's rule picked from a post's last control is above it: not after.
+    assertEquals(false, ForwardFocusOrder.comesAfter(share, photo, View.FOCUS_FORWARD, rtl = false))
+    assertEquals(true, ForwardFocusOrder.comesAfter(share, nextAuthor, View.FOCUS_FORWARD, rtl = false))
   }
 }

@@ -2,15 +2,17 @@
 
 ## Unreleased
 
-- **Android: inside a scroll view, Tab and Shift+Tab follow reading order.** React Native mounts the children of a
-  view that only draws a background (a list item's root with a fill) beside that view, so the background view spans
-  the whole item, and the window's Tab order took the item's controls by their start edge alone. With React Native's
-  scroll view rule for Tab (when the next focus lies outside the scroll view, the topmost view below the focused one or
-  to its end side), Tab could cycle inside one list item and never leave it: in a feed post it went photo, Like, author,
-  Comment, Share, More options and back to the photo. In a stack screen, Tab and Shift+Tab now take the scroll view's
-  focusable views in reading order (rows from the top, each row from its start edge), then the next focusable view in
-  a clipped row below (above, for Shift+Tab), then the next one after the scroll view. Other keys, touch and screen
-  readers are unchanged. No app change is needed.
+- **Android: in a stack screen's scroll view, Tab and Shift+Tab follow reading order.** React Native mounts the
+  children of a view that only draws a background (a list item's root with a fill) beside that view, so the background
+  view spans the whole item, and the window's Tab order took the item's controls by their start edge alone. With React
+  Native's scroll view rule for Tab (when the next focus lies outside the scroll view, the topmost view below the
+  focused one or to its end side), Tab could cycle inside one list item and never leave it: in a feed post it went
+  photo, Like, author, Comment, Share, More options and back to the photo. In a stack screen, Tab and Shift+Tab now take
+  a scroll view's focusable views in reading order (rows from the top, each row from its start edge), a carousel's
+  cards one by one, then the first view of the next clipped row, then the next view after the scroll view; Tab into the
+  list takes its first view in reading order. An app's own order (`nextFocusForward`) is kept. Scroll views outside a
+  stack screen (a tab without a stack, a dialog or other modal window), other keys, touch and screen readers are
+  unchanged. No app change is needed.
 - **Android 9 and later: a plain Avatar or a Badge that is not a press target is no keyboard focus stop.** React
   Native makes an `accessible` view keyboard-focusable on Android, so a named Avatar without `onClick`, `href` or a
   tooltip, a label Badge and an anchored Badge that is not a button each took a Tab, arrow key and D-pad stop of its
