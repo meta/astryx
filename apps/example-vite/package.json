@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@stylexjs/stylex": "^0.19.1",
+    "@stylexjs/stylex": "^0.19.2",
     "@astryxdesign/core": "*",
     "@astryxdesign/theme-neutral": "*",
     "react": "^19.3.1",
