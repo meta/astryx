@@ -310,18 +310,6 @@
       "reason": "The React Native Modal dialogs (weak keys) given the back-key listener that skips a press our callbacks already took. A dialog belongs to whichever runtime rendered its Modal; the listener reads no runtime data."
     },
     {
-      "file": "android/src/main/java/org/astryx/platform/AstryxDialogBack.kt",
-      "symbol": "adoptedActivities",
-      "scope": "process",
-      "reason": "The activities (weak keys) whose main window has the unhandled Escape listener that sends the press to the activity's own dispatcher. An activity belongs to the app, not to one runtime; the listener reads no runtime data."
-    },
-    {
-      "file": "android/src/main/java/org/astryx/platform/AstryxDialogBack.kt",
-      "symbol": "escapePressInFlight",
-      "scope": "process",
-      "reason": "True only while the main window hands one Escape press to its activity's dispatcher, so the shell's JavaScript back callback can tell that press apart (main thread, synchronous). It holds no runtime data and is false again when the dispatch returns."
-    },
-    {
       "file": "android/src/main/java/org/astryx/platform/AstryxFragmentHosts.kt",
       "symbol": "hosts",
       "scope": "per-namespace",
@@ -1221,12 +1209,6 @@
       "symbol": "targets",
       "scope": "process",
       "reason": "The root back gate's registry (AstryxRootBack): weak activity keys to the app's back callback setter, written by the generated shell's activity or the app-lifecycle host. Only the app runtime's AstryxBack applies through it (a namespaced runtime returns before reaching it), and an activity that goes away is forgotten: nothing of a runtime is stored."
-    },
-    {
-      "file": "android/src/main/java/org/astryx/platform/app/AstryxShellHooks.kt",
-      "symbol": "words",
-      "scope": "process",
-      "reason": "JavaScript's last word on the root back gate per activity (AstryxRootBack, weak activity keys), read by the main window's Escape listener. Only the app runtime's AstryxBack writes it (a namespaced runtime returns before reaching it), withdrawn when that runtime goes away; an activity that goes away is forgotten."
     },
     {
       "file": "android/src/main/java/org/astryx/platform/app/AstryxAppLifecycleHost.kt",

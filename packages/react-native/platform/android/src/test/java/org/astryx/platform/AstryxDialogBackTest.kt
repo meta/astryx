@@ -5,7 +5,6 @@ package org.astryx.platform
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
 import org.astryx.platform.AstryxDialogBack.KeyOutcome
-import org.astryx.platform.app.AstryxRootBack
 import org.astryx.platform.app.RootBackGate
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -119,48 +118,15 @@ class AstryxDialogBackTest {
     for (sdk in listOf(24, 30)) {
       for (word in listOf(null, false)) {
         assertEquals("the gate stays on, API $sdk, word $word", true, RootBackGate.enabled(word, sdk))
-        assertEquals("Escape is not taken, API $sdk, word $word", KeyOutcome.PASS, main(isUp = false, pressDown = null, canConsumeBack = AstryxRootBack.answers(word)))
+        assertEquals("Escape is not taken, API $sdk, word $word", KeyOutcome.PASS, main(isUp = false, pressDown = null, canConsumeBack = word == true))
       }
     }
     // Before JavaScript's first word on any version: the gate is on, Escape is left alone.
     assertEquals(true, RootBackGate.enabled(null, sdk = 36))
-    assertEquals(KeyOutcome.PASS, main(isUp = false, pressDown = null, canConsumeBack = AstryxRootBack.answers(null)))
+    assertEquals(KeyOutcome.PASS, main(isUp = false, pressDown = null, canConsumeBack = false))
     // Once JavaScript says something takes back (a screen that can go back, an open menu), Escape is that press.
-    assertEquals(KeyOutcome.CONSUMED, main(isUp = false, pressDown = null, canConsumeBack = AstryxRootBack.answers(true)))
-    assertEquals(KeyOutcome.DISPATCHER, main(isUp = true, canConsumeBack = AstryxRootBack.answers(true)))
-  }
-
-  // The press the main window sends is marked as Escape's for the callback that answers it, once, and only during it.
-  @Test
-  fun theMainWindowsPressIsMarkedAsEscapeOnceAndOnlyWhileItIsDispatched() {
-    assertEquals(false, AstryxDialogBack.takeEscapePress())
-    val seen = AstryxDialogBack.asEscapePress { listOf(AstryxDialogBack.takeEscapePress(), AstryxDialogBack.takeEscapePress()) }
-    assertEquals("the answering callback sees it once", listOf(true, false), seen)
-    AstryxDialogBack.asEscapePress { Unit }
-    assertEquals("nothing is left marked after the dispatch", false, AstryxDialogBack.takeEscapePress())
-  }
-
-  // The adopted activities are held weakly: one destroyed by a configuration change is not retained (no leak).
-  @Test
-  fun anAdoptedKeyIsAddedOnceAndNotRetainedOnceUnreachable() {
-    val once = AstryxDialogBack.WeakOnce<Any>()
-    val kept = Any()
-    assertEquals(true, once.add(kept))
-    assertEquals(false, once.add(kept))
-    addUnreachable(once)
-    assertEquals(2, once.size)
-    val deadline = System.currentTimeMillis() + 10_000
-    while (once.size > 1 && System.currentTimeMillis() < deadline) {
-      System.gc()
-      Thread.sleep(20)
-    }
-    assertEquals("only the key still referenced stays", 1, once.size)
-    assertEquals(false, once.add(kept))
-  }
-
-  /** Adds a key nothing references once this returns (a destroyed activity). */
-  private fun addUnreachable(once: AstryxDialogBack.WeakOnce<Any>) {
-    once.add(Any())
+    assertEquals(KeyOutcome.CONSUMED, main(isUp = false, pressDown = null, canConsumeBack = true))
+    assertEquals(KeyOutcome.DISPATCHER, main(isUp = true, canConsumeBack = true))
   }
 
   // When React Native's own dialog callback answers (an app Modal whose stack is at its root, or a namespaced

@@ -15,6 +15,9 @@
 // callback stays on and invokeDefaultOnBackPressed moves the task to the back: RootBackGate). Until JavaScript first says (and after its runtime goes away) the callback is on, as
 // ReactActivity's is: JavaScript that predates the gate still gets every back press. Back only ever arrives through the
 // OnBackPressedDispatcher (no onBackPressed override, no back-key listener). The design: native-stack design note §4.1.2.
+// A hardware keyboard's Escape that no view handled reaches onKeyDown / onKeyUp after React Native's keys and is the same
+// press as Back when something in the app takes it (AstryxDialogBack.MainWindowEscape); React Native's default back for
+// that exact press is dropped, so Escape never leaves the app.
 // The software keyboard's press: while the IME is up, the callback only hides it and keeps the focused field focused,
 // as the IME's own back does (AstryxImeBack). The callback can be asked before the IME's own (it is re-registered as the
 // newest when it turns on after the keyboard showed, e.g. a search's back consumer registering on focus), and
@@ -42,7 +45,6 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import androidx.activity.OnBackPressedCallback
@@ -65,8 +67,6 @@ public open class AstryxReactActivity : AppCompatActivity(), DefaultHardwareBack
     /** The behaviour revision of the shell classes (AstryxPlatformInfo.components: `AstryxReactActivity`). */
     public const val REVISION: Int = 1
     private const val PLACEHOLDER_MODULE = "main"
-    /** How soon after an Escape press React Native's default back still answers that press (its JavaScript round trip). */
-    private const val ESCAPE_DEFAULT_WINDOW_MS = 1500L
     private const val TAG = "AstryxPlatform"
     private const val SCREENS_FRAGMENT_FACTORY = "com.swmansion.rnscreens.fragment.restoration.RNScreensFragmentFactory"
     @Volatile private var registered = false
@@ -95,18 +95,21 @@ public open class AstryxReactActivity : AppCompatActivity(), DefaultHardwareBack
   /** What JavaScript last said about the root (null: it has not, so back goes to it as ReactActivity sends it). */
   private var jsCanConsumeBack: Boolean? = null
 
+  /** Escape in the main window: the same press as Back when something in the app takes it (AstryxDialogBack). */
+  private val mainWindowEscape = AstryxDialogBack.MainWindowEscape(this) { jsCanConsumeBack == true }
+
   /**
-   * When the press JavaScript has now was the main window's Escape (AstryxDialogBack.takeEscapePress; uptime ms, else
-   * null): if JavaScript takes none of it, React Native's default back for it is dropped instead of leaving the app. Only
-   * the default that answers that press soon after counts, so a later BackHandler.exitApp() still leaves.
+   * Whether the latest back press JavaScript got was the main window's Escape: set by each press the callback hands on,
+   * cleared by the next press or by React Native's default back answering it. That default (JavaScript took none of
+   * the press) is dropped for an Escape press, so Escape never leaves the app.
    */
-  private var escapePressAt: Long? = null
+  private var escapePressPending = false
 
   /** The one back callback: React Native's back handling (BackHandler → the library's BackRegistry → the navigators). */
   private val jsBackCallback =
       object : OnBackPressedCallback(RootBackGate.enabled(null)) {
         override fun handleOnBackPressed() {
-          escapePressAt = if (AstryxDialogBack.takeEscapePress()) SystemClock.uptimeMillis() else null
+          escapePressPending = mainWindowEscape.isDispatching
           // The keyboard's press: hide the IME, keep the focus, reach nothing in JavaScript (the IME's own back).
           if (AstryxImeBack.hideIfVisible(window)) return
           // False: no React instance yet (still loading): nothing in JavaScript can take it; the system finishes.
@@ -189,9 +192,10 @@ public open class AstryxReactActivity : AppCompatActivity(), DefaultHardwareBack
     delegate.onActivityResult(requestCode, resultCode, data)
   }
 
-  override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = delegate.onKeyDown(keyCode, event) || super.onKeyDown(keyCode, event)
+  // Escape after React Native's own keys: an activity subclass that handles Escape in its own onKeyDown keeps it.
+  override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = delegate.onKeyDown(keyCode, event) || mainWindowEscape.onKey(event) || super.onKeyDown(keyCode, event)
 
-  override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = delegate.onKeyUp(keyCode, event) || super.onKeyUp(keyCode, event)
+  override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = delegate.onKeyUp(keyCode, event) || mainWindowEscape.onKey(event) || super.onKeyUp(keyCode, event)
 
   override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean = delegate.onKeyLongPress(keyCode, event) || super.onKeyLongPress(keyCode, event)
 
@@ -202,9 +206,8 @@ public open class AstryxReactActivity : AppCompatActivity(), DefaultHardwareBack
    */
   override fun invokeDefaultOnBackPressed() {
     // The main window's Escape that JavaScript did not take: nothing happens (Back here would leave the app).
-    val escapeAt = escapePressAt
-    escapePressAt = null
-    val escapeDropped = escapeAt != null && SystemClock.uptimeMillis() - escapeAt < ESCAPE_DEFAULT_WINDOW_MS
+    val escapeDropped = escapePressPending
+    escapePressPending = false
     if (!escapeDropped) {
       jsBackCallback.isEnabled = false
       // Below Android 12, when no other callback takes the press (a fragment back stack, an app's own callback), the

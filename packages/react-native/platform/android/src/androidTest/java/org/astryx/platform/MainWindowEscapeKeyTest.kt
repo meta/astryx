@@ -1,14 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Instrumented: Escape in an activity's main window, adopted as the AstryxBack module adopts the shell's activity when its
-// host resumes (here a test activity, adopted directly).
-// Real key events go through the window (the input dispatcher, its view tree, the activity's own key handling and then
-// the window's unhandled-key listeners) with the window out of touch mode, as a hardware keyboard leaves it. JavaScript's
-// word on the root back gate (AstryxRootBack) says whether a stack screen can go back or a back consumer is open, and an
+// Instrumented: Escape in an activity's main window, answered from the activity's own onKeyDown / onKeyUp as
+// AstryxReactActivity answers it (AstryxDialogBack.MainWindowEscape; here a test activity's key hooks call it).
+// Real key events go through the window (the input dispatcher, its view tree,
+// then the activity's onKeyDown / onKeyUp) with the window out of touch mode, as a hardware keyboard leaves it. JavaScript's
+// word on the root back gate says whether a stack screen can go back or a back consumer is open, and an
 // enabled callback on the activity's dispatcher stands for the root gate's (it stays on below Android 12): one Escape
 // reaches it once. With a React Native Modal's dialog open, Escape closes only the dialog. At the root (JavaScript said
-// nothing takes back) Escape is left alone even with the callback on, and the activity stays. A focused view, or the
-// activity's own onKeyDown, that takes Escape keeps it. Runs on an
+// nothing takes back) Escape is left alone even with the callback on, and the activity stays. A focused view that takes
+// Escape keeps it, and so does an activity subclass whose own onKeyDown takes it first. Runs on an
 // emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through `am instrument`.
 package org.astryx.platform
 
@@ -22,7 +22,6 @@ import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.test.platform.app.InstrumentationRegistry
 import com.facebook.react.bridge.BridgeReactContext
-import org.astryx.platform.app.AstryxRootBack
 import org.astryx.platform.web.AstryxWebTestActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -71,11 +70,14 @@ internal class MainWindowEscapeKeyTest {
             }
           }
       activity.onBackPressedDispatcher.addCallback(activity, callback)
-      // A React Native context reports the Modal windows (AstryxBack adopts each); the main window is adopted directly.
+      // A React Native context reports the Modal windows (AstryxBack adopts each).
       val context = BridgeReactContext(activity)
       module = AstryxBackModule(context)
       reactContext = context
-      AstryxDialogBack.adoptMainWindow(activity)
+      // The main window's Escape from the activity's own key path, as AstryxReactActivity calls it.
+      val escape = AstryxDialogBack.MainWindowEscape(activity) { jsCanConsumeBack }
+      activity.onKeyDownHook = { _, event -> escape.onKey(event) }
+      activity.onKeyUpHook = { _, event -> escape.onKey(event) }
     }
     instrumentation.waitForIdleSync()
     setJsCanConsumeBack(true)
@@ -89,7 +91,6 @@ internal class MainWindowEscapeKeyTest {
   fun tearDown() {
     instrumentation.runOnMainSync {
       dialog?.dismiss()
-      AstryxRootBack.apply(activity, null)
       module?.invalidate()
       activity.finish()
     }
@@ -99,10 +100,11 @@ internal class MainWindowEscapeKeyTest {
     instrumentation.setInTouchMode(true)
   }
 
-  /** JavaScript's word on the root back gate, as AstryxBack applies it to the current activity. */
+  /** JavaScript's last word on the root back gate (AstryxReactActivity keeps it from AstryxBack). */
+  private var jsCanConsumeBack = false
+
   private fun setJsCanConsumeBack(value: Boolean) {
-    instrumentation.runOnMainSync { AstryxRootBack.apply(activity, value) }
-    instrumentation.waitForIdleSync()
+    instrumentation.runOnMainSync { jsCanConsumeBack = value }
   }
 
   private fun awaitFocus(check: () -> Boolean) {
@@ -180,16 +182,21 @@ internal class MainWindowEscapeKeyTest {
   }
 
   @Test
-  fun anActivityWhoseOnKeyDownTakesEscapeKeepsIt() {
+  fun anActivitySubclassWhoseOnKeyDownTakesEscapeKeepsIt() {
     var activityEscapes = 0
-    activity.onKeyDownHook = { keyCode, _ -> keyCode == KeyEvent.KEYCODE_ESCAPE }
-    activity.onKeyUpHook = { keyCode, _ ->
-      if (keyCode == KeyEvent.KEYCODE_ESCAPE) activityEscapes++
-      keyCode == KeyEvent.KEYCODE_ESCAPE
+    // A subclass's own onKeyDown / onKeyUp run before the shell's (it handles Escape and does not call super).
+    instrumentation.runOnMainSync {
+      val shellDown = activity.onKeyDownHook
+      val shellUp = activity.onKeyUpHook
+      activity.onKeyDownHook = { keyCode, event -> keyCode == KeyEvent.KEYCODE_ESCAPE || shellDown?.invoke(keyCode, event) == true }
+      activity.onKeyUpHook = { keyCode, event ->
+        if (keyCode == KeyEvent.KEYCODE_ESCAPE) activityEscapes++
+        keyCode == KeyEvent.KEYCODE_ESCAPE || shellUp?.invoke(keyCode, event) == true
+      }
     }
     press(KeyEvent.KEYCODE_ESCAPE)
-    assertEquals("the activity's onKeyUp Escapes", 1, activityEscapes)
-    assertEquals("pops while the activity handles Escape", 0, pops)
+    assertEquals("the subclass's Escapes", 1, activityEscapes)
+    assertEquals("pops while the subclass handles Escape", 0, pops)
   }
 
   private companion object {
