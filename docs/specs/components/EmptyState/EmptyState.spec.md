@@ -90,6 +90,66 @@ Consumer migration instructions belong in consumer docs and release notes.
 | heading level  | `1` through `6`         | The title's HTML heading level in the surrounding document outline.       | all                                       | `3`      | product callsite       | stable    | type rejection                                          |
 | layout variant | default, compact        | Compact reduces spacing and stacks the action slot vertically.            | all                                       | default  | `component:EmptyState` | stable    | type rejection                                          |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: EmptyState
+cites: [FR1, FR2, FR3, FR4, AR1, AR2, AR3, AV1, FR5, ORD1, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  container: {}
+  icon: {}
+  title: {}
+  description: {}
+  actions: {}
+props:
+  title:
+    type: string
+    required: true
+    doc: Primary message rendered as the configured heading level inside the empty state.
+  description:
+    type: string
+    doc: Optional secondary text providing additional context below the title.
+  icon:
+    type: content
+    doc: Optional icon or illustration displayed above the title; rendered as decorative (aria-hidden="true").
+  actions:
+    type: content
+    doc: Optional action buttons displayed below the description, laid out horizontally by default and stacked vertically when isCompact is true.
+  headingLevel:
+    type: number-set[1,2,3,4,5,6]
+    default: 3
+    doc: Controls only the rendered HTML heading tag (h1-h6) so the title fits the document outline.
+  isCompact:
+    type: boolean
+    default: false
+    doc: Enables the compact variant with reduced spacing for constrained content areas.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  announce-on-appear:
+    part: root
+    bind: {}
+```
+
+### Announce on appear module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: announce-on-appear
+doc: Content speaks its message once when it appears or changes.
+ports:
+  liveAncestor: {type: boolean, doc: An ancestor is already a live region.}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                               | Basis                                                                                |

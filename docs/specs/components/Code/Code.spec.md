@@ -82,6 +82,35 @@ Consumer migration instructions belong in consumer docs and release notes.
 | size         | code scale, inherited             | Uses the code type scale when omitted or surrounding typography when inherited. | Every render | code scale | `component:Code` | stable    | rejected by the public type |
 | code content | caller-supplied React content     | Supplies the content inside the semantic code element.                          | Every render | required   | product callsite | stable    | ordinary React rendering    |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Code
+cites: [FR1, FR5, AR1, AR2, AV2, AV3, FR4, ORD1, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  container: {}
+props:
+  children: {type: content, required: true, doc: The inline code content.}
+  color:
+    type: named(CodeColor:enum[primary,secondary,inherit])
+    default: primary
+    doc: Text color.
+  size:
+    type: runtime(CodeSize)
+    class: web
+    doc: Set to 'inherit' to take the surrounding font size and line height.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                      | Basis                                                                           |

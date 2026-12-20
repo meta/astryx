@@ -28,7 +28,7 @@ Status: in progress.
 | System behavior         | One shared `copy-feedback` module: a copy control writes its value, then shows that the copy succeeded or failed for a while. |
 | End-user impact         | None directly. The members behave the same way wherever their records agree.                                                  |
 | Builder impact          | A member's contract block binds the module instead of restating the shared behavior.                                          |
-| Compatibility/readiness | Records only. INV1 gap: CodeBlock does not yet bind the module in a contract block.                                           |
+| Compatibility/readiness | Records only.                                                                                                                 |
 | Review checks           | Reject a member block that restates a port the module owns, and a port that broadens a member record's behavior.              |
 | Governing rules         | `spec:AST-082/FR3`; `architecture:component-contracts`.                                                                       |
 

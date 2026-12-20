@@ -122,6 +122,88 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Day state   | selected, in range, today, disabled, outside | What a day cell exposes and paints.              | Per cell                                  | none                                                                                                            | `component:Calendar` | stable    | Not applicable               |
 | `calendar`  | a `CalendarSystem` (`spec:AST-111` FR1)      | The calendar system whose months the grid shows. | Always                                    | the provider's resolved calendar, else `gregory` (`spec:AST-111` FR2)                                           | `spec:AST-111`       | stable    | Resolves to `gregory`        |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Calendar
+cites: [FR1, FR2, FR3, FR4, FR5, FR6, FR7, FR9, AR1, AV1, ORD1, ORD2]
+outcome:
+  role: grid
+  name: own
+  announces: [month, range-start, range, range-cleared]
+  reachable: when-enabled
+  sequential: choices
+  states: [selected, disabled]
+parts:
+  calendar root: {}
+  month header: {}
+  day grid: {}
+  day button: {}
+  range band: {}
+  range preview band: {}
+  selected day: {}
+  today marker: {}
+  day mark: {}
+props:
+  mode: {type: 'enum[single,range]', default: single, doc: Selection mode.}
+  value:
+    type: runtime(ISODateString | DateRange | null)
+    doc: Controlled selected value. Use null for no selection; omit value or pass undefined for uncontrolled mode.
+  defaultValue:
+    type: union[named(ISODateString:string),named(DateRange:record{start:string,end:string})]
+    doc: Uncontrolled default value.
+  onChange:
+    type: callback(runtime(ISODateString | DateRange))
+    doc: Selection callback. Single mode passes the ISO date string and the same date as a Date. Range mode passes the range as {start, end} ISO date strings.
+  numberOfMonths: {type: 'enum[1,2]', default: 1, doc: Number of months to display.}
+  min: {type: text, doc: 'ISO date: earlier days are disabled.'}
+  max: {type: text, doc: 'ISO date: later days are disabled.'}
+  dateConstraints:
+    type: 'runtime(Array<(date: Date) => boolean>)'
+    doc: Custom constraint functions.
+  maxRangeSpan:
+    type: integer
+    doc: 'Range mode: max days a range may span, both endpoints counted (7 = a 7-day window). Caps the window from the picked start; before a start is picked every day stays selectable.'
+  minRangeSpan:
+    type: integer
+    doc: 'Range mode: min days a range must span, both endpoints counted (2 forbids a single-day range). Clicking the start again commits a one-day range when allowed, or cancels the in-progress selection when the minimum is longer. Default 1.'
+  focusDate:
+    type: text
+    doc: Controlled visible month. Unset, the calendar opens on the selected date, else on today clamped into the min/max window.
+  onFocusDateChange: {type: callback(string), doc: Navigation callback.}
+  handleRef:
+    type: runtime(React.Ref<CalendarHandle>)
+    doc: Imperative handle for calendar navigation, including navigateTo().
+  hasOutsideDays: {type: boolean, default: true, doc: Show days from adjacent months.}
+  hasWeekNumbers:
+    type: boolean
+    default: false
+    doc: Show ISO 8601 week numbers. They are ISO 8601 week numbers in every calendar system.
+  hasVariableRowCount:
+    type: boolean
+    default: false
+    doc: Give each month only the rows it needs. The default fixed 6-row grid keeps the same height from month to month; a variable row count trades that fixed height for a more compact grid.
+  weekStartsOn:
+    type: enum[0,1,2,3,4,5,6,sun,mon,tue,wed,thu,fri,sat]
+    default: 0
+    doc: First day of week. Accepts a number (0=Sunday) or a three-letter day name (e.g. "mon").
+  calendar:
+    type: enum[gregory,iso8601,buddhist,roc,japanese,persian,indian,hebrew,chinese,dangi,coptic,ethiopic,ethioaa,islamic-civil,islamic-tbla,islamic-umalqura]
+    doc: Calendar system the grid shows, such as 'persian', 'hebrew', or 'islamic-umalqura'. It sets the months, their names, and month and year navigation. value, min, max, focusDate, and every callback stay Gregorian ISO dates. Calendars other than gregory, iso8601, buddhist, roc, and japanese need Temporal; where the runtime lacks it, load a polyfill such as temporal-polyfill/full/global on the server and in the browser, or the grid shows Gregorian months. Month starts in the Chinese and Dangi calendars come from the runtime's Temporal, and some polyfills start a few months one day apart from native Temporal; when server and browser markup must match, use one implementation on both sides, such as installImplementation() from temporal-polyfill/full/shim, which replaces a native Temporal.
+offers:
+  date-pick:
+    - date-scan
+    - date-point
+    - date-rotary
+    - date-spoken
+    - date-grid-keys
+    - date-choices
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Basis                                                                                              |

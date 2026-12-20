@@ -109,6 +109,77 @@ reflect `container` and `status`.
 Consumer props, defaults, and usage remain documented in `Banner.doc.mjs`. No
 prop vocabulary or extensibility rule changes.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Banner
+cites: [FR1, FR2, FR6, FR7, FR8, FR10, FR11, FR12, AV1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  banner frame: {}
+  status surface: {}
+  icon: {}
+  message: {}
+  title: {}
+  description: {}
+  action button: {}
+  dismiss button: {}
+  content surface: {}
+props:
+  status:
+    type: runtime(BannerStatus)
+    class: web
+    required: true
+    doc: Status type controlling icon and color.
+  title:
+    type: content
+    required: true
+    doc: Title text or ReactNode displayed in the header.
+  description:
+    type: content
+    doc: Description text rendered below the title in the header.
+  icon: {type: content, doc: Override the default status icon.}
+  isDismissable:
+    type: boolean
+    default: false
+    doc: Whether the banner can be dismissed by the user.
+  onDismiss:
+    type: callback()
+    doc: Called when the dismiss button is clicked; banner hides itself regardless of whether this is provided.
+  dismissLabel:
+    type: string
+    doc: Accessible name and visible tooltip for the dismiss button (pass it already translated).
+  endContent:
+    type: content
+    doc: Action content rendered in the header area, end-aligned.
+  container:
+    type: runtime(BannerContainer)
+    class: web
+    default: card
+    doc: 'Container type: card has border-radius; section is full-width with no border-radius for page-level use.'
+  elevation:
+    type: named(Elevation:enum[none,low,med,high])
+    default: none
+    doc: Resting shadow depth.
+  children:
+    type: content
+    doc: Content rendered in the card-background area below the colored header.
+  collapsible:
+    type: runtime(boolean | CollapsibleConfig)
+    class: web
+    default: true
+    doc: Whether the content area (children) sits behind an expand/collapse toggle in the header.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 The requirements below describe the current implementation and its additive

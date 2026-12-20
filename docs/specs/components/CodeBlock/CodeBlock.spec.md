@@ -106,6 +106,112 @@ Consumer migration instructions belong in consumer docs and release notes.
 | collapse                              | unavailable; expanded; collapsed                                                                                                                         | Turns an eligible visible header into a disclosure when the line threshold is met.                                                                                                       | Long blocks with a header and collapse enabled | unavailable | component:CodeBlock | stable    | missing-header or below-threshold blocks remain expanded and ordinary                                          |
 | container geometry                    | card/section; small/medium; fit-content/custom width; unbounded/bounded height                                                                           | Selects presentation and overflow geometry while preserving the read-only code task.                                                                                                     | Every render                                   | card/md     | component:CodeBlock | stable    | values follow their documented CSS/type behavior                                                               |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+````astryx
+component: CodeBlock
+cites:
+  - FR3
+  - AV3
+  - FR1
+  - FR7
+  - FR11
+  - FR13
+  - FR14
+  - ORD3
+  - PR1
+  - PR2
+  - PR3
+  - PR4
+  - AR4
+  - FR2
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  header bar: {}
+  header title: {}
+  line numbers: {}
+  code body: {}
+  highlighted lines: {}
+  copy button: {}
+props:
+  code: {type: string, required: true, doc: The code string to display.}
+  language:
+    type: runtime(string | CodeLanguage)
+    class: web
+    default: plaintext
+    doc: Language for syntax highlighting.
+  title: {type: string, doc: Filename or label shown in the header bar.}
+  hasLanguageLabel:
+    type: boolean
+    default: true
+    doc: Show the language name in the header bar.
+  hasLineNumbers: {type: boolean, default: false, doc: Show a line number gutter.}
+  startLineNumber: {type: integer, default: 1, doc: First line number shown in the gutter.}
+  highlightLines:
+    type: list[number]
+    doc: 1-indexed line numbers to highlight, in the same file coordinates as the gutter (see startLineNumber).
+  isDiff:
+    type: boolean
+    default: false
+    doc: 'Render the code as a unified diff over `language`: lines starting with + are added, - removed, @@ is a hunk header (a `--- `/`+++ ` file-header pair directly before one is a header too), anything else is context. The language label reads `diff` or `<language> diff`. The glyph sits in its own column and the rest of each line keeps syntax highlighting; copy returns the exact source. Markdown ```diff and ```diff-<lang> fences set this.'
+  hasCopyButton: {type: boolean, default: true, doc: Show a copy-to-clipboard button.}
+  onCopy: {type: callback(), doc: Callback after the code is copied.}
+  onCopyError:
+    type: 'runtime((error: unknown) => void)'
+    class: web
+    doc: Called once with the rejection when the clipboard write fails.
+  endContent:
+    type: content
+    doc: 'Your own controls, shown just before Copy: in the header when the block has one, otherwise beside the code in the top inline-end corner, never over it.'
+  isWrapped:
+    type: boolean
+    default: false
+    doc: Wrap long lines instead of enabling horizontal scroll.
+  maxHeight: {type: length, doc: Max height before the block scrolls vertically.}
+  size: {type: 'enum[sm,md]', default: md, doc: Text size variant.}
+  width: {type: string, default: fit-content, doc: Width of the code block.}
+  container:
+    type: enum[card,section]
+    default: card
+    doc: Container presentation style.
+  tokenizer:
+    type: 'runtime(( code: string, language: string, ) => {type: string; start: number; end: number}[])'
+    class: web
+    doc: 'Deprecated: pass language={createCodeLanguage({name, identifiers, tokenize})} with this same function instead.'
+  syntaxTheme:
+    type: runtime(SyntaxThemeDefinition)
+    class: web
+    doc: Per-instance syntax theme override.
+  highlightMode:
+    type: enum[auto,ranges,spans]
+    default: auto
+    doc: Syntax highlighting rendering mode.
+  isCollapsible:
+    type: boolean
+    default: false
+    doc: Allow collapsing the code body into just the header bar.
+  collapsibleThreshold:
+    type: integer
+    default: 10
+    doc: Minimum number of lines before the collapse toggle appears.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  copy-feedback:
+    part: copy button
+    bind: {}
+  scrollable-area:
+    part: code body
+    bind: {}
+````
+
 ## Behavioral and layout contract
 
 | ID   | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Basis                                                                                                            | Draft review state                 |

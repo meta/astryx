@@ -91,6 +91,73 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 Consumer syntax and description remain in `Stepper.doc.mjs` `theming.vars`.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Stepper
+cites: [FR1, AV1, AV2, FR3, FR6, FR8, FR14, FR16]
+outcome:
+  role: list
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  stepper: {}
+  frame: {}
+  compact summary: {}
+  step: {}
+  progress bar: {}
+  connector: {}
+  indicator: {}
+  label: {}
+  description: {}
+props:
+  activeStep:
+    type: integer
+    required: true
+    doc: Zero-based index of the currently active step.
+  children:
+    type: content
+    required: true
+    doc: Step elements to render in the stepper.
+  orientation:
+    type: named(StepperOrientation:enum[horizontal,vertical])
+    default: horizontal
+    doc: Layout direction of the stepper.
+  onStepClick:
+    type: callback(number)
+    doc: Called when a step is clicked or a compact summary control is used.
+  label:
+    type: string
+    default: '''Progress'' (localized)'
+    doc: Accessible label describing the set of steps (applied to the ordered list).
+  density:
+    type: enum[compact,balanced,spacious]
+    default: balanced
+    doc: Controls the padding of all steps.
+  indicatorPosition:
+    type: named(StepperIndicatorPosition:enum[separated,on-track])
+    default: separated
+    doc: Position of step indicators relative to the connector track.
+  horizontalOptions:
+    type: runtime(StepperHorizontalOptions)
+    class: web
+    default: '{ minimumStepWidth: 112, collapsedVariant: ''withLabelAndControls'' }'
+    doc: Options for horizontal collapse.
+provides:
+  stepper:
+    activeStep: activeStep
+    orientation: orientation
+    onStepClick: onStepClick
+    density: density
+    indicatorPosition: indicatorPosition
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID   | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Basis                                                                                                                                                                 | Draft review state        |

@@ -110,6 +110,50 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Seek offset        | Signed number of seconds                               | Direction and distance of `MediaSeekButton`                                                    | Every `MediaSeekButton`                     | Required                         | `component:MediaPlayer` | experimental | Clamped to the media at seek time |
 | Playback rates     | Ordered list of positive numbers                       | The speeds `MediaPlaybackRate` offers; the `<` and `>` shortcuts step through the default list | Every `MediaPlaybackRate`                   | 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2 | `component:MediaPlayer` | experimental | A non-positive rate is ignored    |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: MediaPlayer
+cites: [FR2, FR3, FR4, FR5, FR7, FR8, AR1, AR3, AR4, AR7, AR5, AV2]
+outcome:
+  role: group
+  name: label-prop
+  announces: [playing, paused, seeked, chapter, volume, rate, captions, failed]
+  actions:
+    - play
+    - pause
+    - skip-back
+    - skip-forward
+    - next-chapter
+    - previous-chapter
+    - captions
+    - mute
+  reachable: never
+  sequential: choices
+parts:
+  player root: {}
+  media element: {}
+  control bar: {}
+  timeline: {}
+  status layer: {}
+props:
+  label: {type: text, required: true, doc: Names the player group (AR1).}
+  onPlay: {type: callback(), doc: Called when playback starts or resumes.}
+  onPause: {type: callback(), doc: Called when playback pauses.}
+  onEnded: {type: callback(), doc: Called when playback reaches the end.}
+  onError:
+    type: callback(runtime(MediaPlayerError))
+    doc: Called when the browser cannot load or play the media. `error.code` is the MediaError code.
+  children: {type: content, doc: One media part and any control parts.}
+offers:
+  scrub: [scrub-scan, scrub-drag, scrub-rotary, scrub-spoken, scrub-keys]
+  media-progress: [progress-live, progress-still, progress-spoken]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 Draft requirements identify their basis so observed code is not mistaken for an
