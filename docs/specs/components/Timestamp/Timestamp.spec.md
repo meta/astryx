@@ -122,6 +122,98 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Live            | on; off                                                                                                                                                          | Whether relative output refreshes.                        | Relative output                             | off      | `component:Timestamp` | Stable    | —                                                              |
 | Link            | none; accepted `href`; rejected `href`                                                                                                                           | Whether the timestamp is a link to a destination.         | Always                                      | none     | `component:Timestamp` | Stable    | A rejected destination renders no link (FR11).                 |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Timestamp
+cites: [FR1, AR1, FR3, FR9, ORD3, PR1, FR4, FR8]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  formatted text: {}
+  hover card: {}
+  hover card row: {}
+  copy button: {}
+props:
+  value: {type: length, required: true, doc: The date/time to display.}
+  format:
+    type: named(TimestampFormat:enum[relative,relative_short,auto,date,date_long,date_weekday,date_time,time,system_date,system_date_time,system_time,unix_seconds])
+    default: auto
+    doc: Display format.
+  timezoneID:
+    type: string
+    doc: IANA time zone the absolute formats render in, such as 'UTC' or 'America/Los_Angeles'.
+  autoThreshold:
+    type: number
+    default: 604800
+    doc: Threshold in seconds for 'auto' format to switch from relative to date_time.
+  hasTooltip:
+    type: boolean
+    default: true
+    doc: Whether to show a copyable hover card with the full date/time on hover or keyboard focus.
+  tooltipEntries:
+    type: runtime(ReadonlyArray<TimestampTooltipEntry>)
+    class: web
+    doc: Lines to show on hover, so one instant can be read (and optionally copied) in several time zones and/or formats at once.
+  isTimezoneShown:
+    type: boolean
+    default: false
+    doc: Whether to append the timezone abbreviation to the visible text.
+  isLive:
+    type: boolean
+    default: false
+    doc: Whether the relative time should update live (e.g.
+  type:
+    type: runtime(TextType)
+    class: web
+    default: supporting
+    doc: Semantic text type from Text.
+  size:
+    type: named(TextSize:enum[4xs,3xs,2xs,xsm,sm,base,lg,xl,2xl,3xl,4xl])
+    doc: Explicit font size override.
+  color:
+    type: runtime(TextColor)
+    class: web
+    default: secondary
+    doc: Text color.
+  weight:
+    type: named(TextWeight:enum[normal,medium,semibold,bold])
+    doc: Font weight override.
+  href:
+    type: string
+    doc: When set, the timestamp is a link to this destination, such as a comment's permalink.
+  target: {type: string, class: web, doc: Link target attribute.}
+  rel: {type: string, class: web, doc: Link rel attribute.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  relative-clock:
+    part: formatted text
+    bind: {live: prop.isLive}
+  copy-feedback:
+    part: copy button
+    bind: {}
+```
+
+### Relative clock module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: relative-clock
+doc: A live relative time refreshes on tiered intervals and waits while focused.
+ports:
+  live: {type: boolean, doc: The live the component binds.}
+  relative: {type: boolean, doc: The output is relative.}
+  date: {type: number, doc: The timestamp in ms.}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Basis                                                                       |

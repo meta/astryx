@@ -118,6 +118,68 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Nested ownership | card surface; nested interactive descendant; selection | Only a surface press activates the card.                     | Enabled cards                             | surface | `component:ClickableCard`        | Stable    | —                                        |
 | Destination      | accepted; blocked                                      | Every navigation sink uses the shared destination decision.  | Navigation mode                           | none    | `family:navigation-destinations` | Stable    | A blocked destination does not navigate. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ClickableCard
+cites: [FR1, FR2, AR2, AV2, FR4, FR6, PR1, AR1]
+outcome:
+  role: button
+  name: label-prop
+  reachable: when-enabled
+  sequential: confirm
+  states: [disabled]
+parts:
+  root: {}
+  container: {}
+  content: {}
+props:
+  label: {type: string, required: true, doc: Accessibility label.}
+  onClick:
+    type: callback( preventable)
+    doc: 'Click handler: fires on card surface only.'
+  href: {type: string, doc: Navigation URL.}
+  target: {type: string, class: web, default: _self, doc: Link target.}
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Disables the card and removes a link destination; the card keeps its tab stop and is announced as disabled.
+  children: {type: content, doc: Card content.}
+  padding:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    default: 4
+    doc: Inner padding.
+  variant:
+    type: runtime(CardVariant)
+    class: web
+    default: default
+    doc: Background color variant.
+  elevation:
+    type: named(Elevation:enum[none,low,med,high])
+    default: none
+    doc: Resting shadow depth.
+  width: {type: 'named(SizeValue:length)', doc: Card width.}
+  height: {type: 'named(SizeValue:length)', doc: Card height.}
+  maxWidth: {type: 'named(SizeValue:length)', doc: Maximum card width.}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  pressable-surface:
+    part: root
+    bind: {isDisabled: prop.isDisabled, onClick: prop.onClick}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Basis                                                                   |
