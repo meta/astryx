@@ -18,15 +18,6 @@ catalogs:
     '@babel/preset-typescript':
       specifier: ^7.29.7
       version: 7.29.7
-    '@stylexjs/babel-plugin':
-      specifier: ^0.19.2
-      version: 0.19.2
-    '@stylexjs/postcss-plugin':
-      specifier: ^0.19.2
-      version: 0.19.2
-    '@stylexjs/stylex':
-      specifier: ^0.19.2
-      version: 0.19.2
     '@testing-library/jest-dom':
       specifier: ^6.6.0
       version: 6.9.1
@@ -51,6 +42,10 @@ overrides:
   shadcn@4.19.0>recast: 0.23.21
   '@babel/parser': 7.29.17
   '@babel/types': 7.29.17
+  '@stylexjs/stylex': 0.19.2
+  '@stylexjs/babel-plugin': 0.19.2
+  '@stylexjs/postcss-plugin': 0.19.2
+  '@stylexjs/unplugin': 0.19.2
   postcss: ^8.5.23
   esbuild: '>=0.28.1'
   read-yaml-file: ^2.1.0
@@ -91,7 +86,7 @@ importers:
         specifier: ^1.61.1
         version: 1.61.1
       '@stylexjs/babel-plugin':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       '@testing-library/jest-dom':
         specifier: 'catalog:'
@@ -250,7 +245,7 @@ importers:
         specifier: ^4.8.0-rc.3
         version: 4.8.0-rc.3(monaco-editor@0.58.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@stylexjs/stylex':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       '@vercel/analytics':
         specifier: ^2.0.1
@@ -299,10 +294,10 @@ importers:
         specifier: 'catalog:'
         version: 7.29.7(@babel/core@7.29.7)
       '@stylexjs/babel-plugin':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       '@stylexjs/postcss-plugin':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       '@testing-library/react':
         specifier: 'catalog:'
@@ -368,7 +363,7 @@ importers:
         specifier: ^2.2.0
         version: 2.2.0(react@19.3.1)
       '@stylexjs/stylex':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       react:
         specifier: ^19.3.1
@@ -390,10 +385,10 @@ importers:
         specifier: ^7.29.7
         version: 7.29.7
       '@stylexjs/babel-plugin':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       '@stylexjs/unplugin':
-        specifier: ^0.19.0
+        specifier: 0.19.2
         version: 0.19.2(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.16)(rollup@4.62.2)(vite@8.3.5(@types/node@25.9.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.0)(yaml@2.9.0))(webpack@5.112.2(esbuild@0.28.2)(postcss@8.5.25)))
       '@types/node':
         specifier: ^25.9.3
@@ -517,10 +512,10 @@ importers:
         specifier: ^10.4.6
         version: 10.4.6(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rollup@4.62.2)(storybook@10.6.2(@types/react@19.3.0)(prettier@3.9.10)(react@19.3.1))(typescript@6.0.3)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.0))(webpack@5.112.2(esbuild@0.28.2)(postcss@8.5.25))
       '@stylexjs/stylex':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       '@stylexjs/unplugin':
-        specifier: ^0.19.0
+        specifier: 0.19.2
         version: 0.19.2(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.16)(rollup@4.62.2)(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.0))(webpack@5.112.2(esbuild@0.28.2)(postcss@8.5.25)))
       lexical:
         specifier: ^0.52.0
@@ -544,7 +539,7 @@ importers:
         specifier: ^2.2.0
         version: 2.2.0(react@19.3.1)
       '@stylexjs/stylex':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       lucide-react:
         specifier: ^1.66.0
@@ -560,7 +555,7 @@ importers:
         specifier: '*'
         version: link:../../packages/build
       '@stylexjs/unplugin':
-        specifier: ^0.19.0
+        specifier: 0.19.2
         version: 0.19.2(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.16)(rollup@4.62.2)(vite@8.3.5(@types/node@25.9.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.0)(yaml@2.9.0))(webpack@5.112.2(esbuild@0.28.2)(postcss@8.5.25)))
       '@types/react':
         specifier: ^19.3.0
@@ -618,7 +613,7 @@ importers:
   internal/test-utils:
     dependencies:
       '@stylexjs/stylex':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       '@testing-library/jest-dom':
         specifier: 'catalog:'
@@ -727,10 +722,10 @@ importers:
         specifier: '>=7.0.0'
         version: 7.29.7
       '@stylexjs/babel-plugin':
-        specifier: '>=0.18.0'
+        specifier: 0.19.2
         version: 0.19.2
       '@stylexjs/unplugin':
-        specifier: '>=0.18.0'
+        specifier: 0.19.2
         version: 0.19.2(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.16)(rollup@4.62.2)(vite@8.3.5(@types/node@25.9.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.0)(yaml@2.9.0))(webpack@5.112.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.25)))
       autoprefixer:
         specifier: ^10.6.2
@@ -755,10 +750,10 @@ importers:
         version: 8.3.5(@types/node@25.9.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.0)(yaml@2.9.0)
     devDependencies:
       '@stylexjs/postcss-plugin':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       '@stylexjs/stylex':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       enhanced-resolve:
         specifier: ^5.21.6
@@ -776,7 +771,7 @@ importers:
         specifier: 0.7.32
         version: link:../core
       '@stylexjs/stylex':
-        specifier: '>=0.10.0'
+        specifier: 0.19.2
         version: 0.19.2
       d3-array:
         specifier: ^3.2.4
@@ -810,7 +805,7 @@ importers:
         specifier: 'catalog:'
         version: 7.29.7(@babel/core@7.29.7)
       '@stylexjs/babel-plugin':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       '@testing-library/react':
         specifier: 'catalog:'
@@ -846,7 +841,7 @@ importers:
         specifier: 1.1.6
         version: 1.1.6(css-tree@3.2.1)
       '@stylexjs/babel-plugin':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       ast-types:
         specifier: 0.16.3
@@ -910,7 +905,7 @@ importers:
         specifier: ^2.2.0
         version: 2.2.0(react@19.3.1)
       '@stylexjs/stylex':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       '@types/babel__core':
         specifier: ^7.20.5
@@ -925,7 +920,7 @@ importers:
   packages/core:
     dependencies:
       '@stylexjs/stylex':
-        specifier: ^0.19.0
+        specifier: 0.19.2
         version: 0.19.2
       intl-messageformat:
         specifier: ^11.2.9
@@ -962,7 +957,7 @@ importers:
         specifier: ^2.2.0
         version: 2.2.0(react@19.3.1)
       '@stylexjs/babel-plugin':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       '@testing-library/dom':
         specifier: ^10.0.0
@@ -992,7 +987,7 @@ importers:
         specifier: 0.7.32
         version: link:../core
       '@stylexjs/stylex':
-        specifier: '>=0.10.0'
+        specifier: 0.19.2
         version: 0.19.2
       d3-array:
         specifier: ^3.2.4
@@ -1032,7 +1027,7 @@ importers:
         specifier: 'catalog:'
         version: 7.29.7(@babel/core@7.29.7)
       '@stylexjs/babel-plugin':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       '@testing-library/react':
         specifier: 'catalog:'
@@ -1152,7 +1147,7 @@ importers:
         specifier: 0.7.32
         version: link:../core
       '@stylexjs/stylex':
-        specifier: '>=0.10.0'
+        specifier: 0.19.2
         version: 0.19.2
       react:
         specifier: '>=19.0.0'
@@ -1216,7 +1211,7 @@ importers:
         specifier: ^0.52.0
         version: 0.52.0(typescript@6.0.3)
       '@stylexjs/babel-plugin':
-        specifier: 'catalog:'
+        specifier: 0.19.2
         version: 0.19.2
       '@testing-library/react':
         specifier: 'catalog:'
@@ -10180,7 +10175,7 @@ snapshots:
       '@babel/helper-optimise-call-expression': 7.29.7
       '@babel/helper-replace-supers': 7.29.7(@babel/core@7.29.7)
       '@babel/helper-skip-transparent-expression-wrappers': 7.29.7
-      '@babel/traverse': 7.29.7
+      '@babel/traverse': 7.29.17
       semver: 6.3.1
     transitivePeerDependencies:
       - supports-color
@@ -10196,7 +10191,7 @@ snapshots:
     dependencies:
       '@babel/core': 7.29.7
       '@babel/helper-compilation-targets': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
       debug: 4.4.3
       lodash.debounce: 4.0.8
       resolve: 1.22.12
@@ -10217,7 +10212,7 @@ snapshots:
 
   '@babel/helper-member-expression-to-functions@7.29.7':
     dependencies:
-      '@babel/traverse': 7.29.7
+      '@babel/traverse': 7.29.17
       '@babel/types': 7.29.17
     transitivePeerDependencies:
       - supports-color
@@ -10231,7 +10226,7 @@ snapshots:
 
   '@babel/helper-module-imports@7.29.7':
     dependencies:
-      '@babel/traverse': 7.29.7
+      '@babel/traverse': 7.29.17
       '@babel/types': 7.29.17
     transitivePeerDependencies:
       - supports-color
@@ -10280,7 +10275,7 @@ snapshots:
       '@babel/core': 7.29.7
       '@babel/helper-member-expression-to-functions': 7.29.7
       '@babel/helper-optimise-call-expression': 7.29.7
-      '@babel/traverse': 7.29.7
+      '@babel/traverse': 7.29.17
     transitivePeerDependencies:
       - supports-color
 
@@ -10293,7 +10288,7 @@ snapshots:
 
   '@babel/helper-skip-transparent-expression-wrappers@7.29.7':
     dependencies:
-      '@babel/traverse': 7.29.7
+      '@babel/traverse': 7.29.17
       '@babel/types': 7.29.17
     transitivePeerDependencies:
       - supports-color
@@ -10350,22 +10345,22 @@ snapshots:
   '@babel/plugin-syntax-async-generators@7.8.4(@babel/core@7.29.7)':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-syntax-bigint@7.8.3(@babel/core@7.29.7)':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-syntax-class-properties@7.12.13(@babel/core@7.29.7)':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-syntax-class-static-block@7.14.5(@babel/core@7.29.7)':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-syntax-decorators@7.29.17(@babel/core@7.29.7)':
     dependencies:
@@ -10385,22 +10380,22 @@ snapshots:
   '@babel/plugin-syntax-flow@7.29.7(@babel/core@7.29.7)':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-syntax-import-attributes@7.29.7(@babel/core@7.29.7)':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-syntax-import-meta@7.10.4(@babel/core@7.29.7)':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-syntax-json-strings@7.8.3(@babel/core@7.29.7)':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-syntax-jsx@7.29.7(@babel/core@7.29.7)':
     dependencies:
@@ -10410,7 +10405,7 @@ snapshots:
   '@babel/plugin-syntax-logical-assignment-operators@7.10.4(@babel/core@7.29.7)':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-syntax-nullish-coalescing-operator@7.8.3(@babel/core@7.29.7)':
     dependencies:
@@ -10420,17 +10415,17 @@ snapshots:
   '@babel/plugin-syntax-numeric-separator@7.10.4(@babel/core@7.29.7)':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-syntax-object-rest-spread@7.8.3(@babel/core@7.29.7)':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-syntax-optional-catch-binding@7.8.3(@babel/core@7.29.7)':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-syntax-optional-chaining@7.8.3(@babel/core@7.29.7)':
     dependencies:
@@ -10440,17 +10435,17 @@ snapshots:
   '@babel/plugin-syntax-private-property-in-object@7.14.5(@babel/core@7.29.7)':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-syntax-top-level-await@7.14.5(@babel/core@7.29.7)':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-syntax-typescript@7.29.7(@babel/core@7.29.7)':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-plugin-utils': 7.29.7
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-transform-async-generator-functions@7.29.17(@babel/core@7.29.7)':
     dependencies:
@@ -13019,7 +13014,7 @@ snapshots:
 
   '@react-native/babel-plugin-codegen@0.88.0(@babel/core@7.29.7)':
     dependencies:
-      '@babel/traverse': 7.29.7
+      '@babel/traverse': 7.29.17
       '@react-native/codegen': 0.88.0(@babel/core@7.29.7)
     transitivePeerDependencies:
       - '@babel/core'
@@ -13027,7 +13022,7 @@ snapshots:
 
   '@react-native/babel-plugin-codegen@0.88.1(@babel/core@7.29.7)':
     dependencies:
-      '@babel/traverse': 7.29.7
+      '@babel/traverse': 7.29.17
       '@react-native/codegen': 0.88.1(@babel/core@7.29.7)
     transitivePeerDependencies:
       - '@babel/core'
@@ -13515,8 +13510,8 @@ snapshots:
   '@stylexjs/babel-plugin@0.19.2':
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/helper-module-imports': 7.29.7
-      '@babel/traverse': 7.29.7
+      '@babel/helper-module-imports': 7.29.17
+      '@babel/traverse': 7.29.17
       '@babel/types': 7.29.17
       '@dual-bundle/import-meta-resolve': 4.2.1
       '@stylexjs/shared': 0.19.2
@@ -14473,7 +14468,7 @@ snapshots:
   babel-preset-expo@58.0.28(@babel/core@7.29.7)(@babel/runtime@7.29.7)(expo@58.1.1)(react-refresh@0.14.2):
     dependencies:
       '@babel/generator': 7.29.7
-      '@babel/helper-module-imports': 7.29.7
+      '@babel/helper-module-imports': 7.29.17
       '@babel/plugin-proposal-decorators': 7.29.17(@babel/core@7.29.7)
       '@babel/plugin-proposal-export-default-from': 7.29.17(@babel/core@7.29.7)
       '@babel/plugin-syntax-dynamic-import': 7.8.3(@babel/core@7.29.7)
@@ -17548,8 +17543,8 @@ snapshots:
   metro-transform-plugins@0.87.3:
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/generator': 7.29.7
-      '@babel/template': 7.29.7
+      '@babel/generator': 7.29.17
+      '@babel/template': 7.29.17
       '@babel/traverse': 7.29.17
       flow-enums-runtime: 0.0.6
       nullthrows: 1.1.1
@@ -17573,7 +17568,7 @@ snapshots:
   metro-transform-worker@0.87.3:
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/generator': 7.29.7
+      '@babel/generator': 7.29.17
       '@babel/parser': 7.29.17
       '@babel/types': 7.29.17
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -18347,7 +18342,7 @@ snapshots:
   react-docgen@8.0.3:
     dependencies:
       '@babel/core': 7.29.7
-      '@babel/traverse': 7.29.7
+      '@babel/traverse': 7.29.17
       '@babel/types': 7.29.17
       '@types/babel__core': 7.20.5
       '@types/babel__traverse': 7.28.0
