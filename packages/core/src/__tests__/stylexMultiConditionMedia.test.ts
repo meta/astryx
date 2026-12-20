@@ -7,7 +7,7 @@
  * @output Proves the test runtime holds every rule StyleX generated under an
  *   at-rule its dev runtime keys by the prelude alone, as the build does,
  *   through the runtime injection in internal/test-utils/src/stylexInject.ts
- * @position Testing; guards that test setup, which compensates StyleX 0.19.0's
+ * @position Testing; guards that test setup, which compensates StyleX 0.19.2's
  *   dev-runtime rule key
  */
 
