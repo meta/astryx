@@ -37,8 +37,8 @@ export function tabbablesIn(region: HTMLElement | null): HTMLElement[] {
 
 /**
  * Whether a `display: none` ancestor between the element and its region hides
- * it — a control in a wrapper hidden at some widths, say. The trap's test reads
- * only the element's own display.
+ * it — a control in a wrapper hidden at some widths, say. Where the browser has
+ * no `checkVisibility()`, the trap's test reads only the element's own display.
  */
 function isInsideHiddenWrapper(
   element: HTMLElement,
