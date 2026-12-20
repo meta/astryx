@@ -235,7 +235,8 @@ async function observe(page: Page) {
       const sentence = wrapper.parentElement as HTMLElement;
       const sentenceStyle = getComputedStyle(sentence);
       return {
-        direction: time.closest('[dir]')?.getAttribute('dir') ?? null,
+        direction:
+          time.parentElement?.closest('[dir]')?.getAttribute('dir') ?? null,
         firstCharLeft: charLeft(0),
         lastCharLeft: length > 1 ? charLeft(length - 1) : null,
         inherits: (

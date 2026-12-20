@@ -193,10 +193,6 @@
     "reason": "TimeInput uses a native or typed text field with logical flex layout and non-directional clock/status glyphs. Its custom stepping uses only ArrowUp and ArrowDown, so it has no locale-dependent horizontal keyboard behavior, physical inline positioning, dragging, or scrolling action."
   },
   {
-    "component": "core/Timer",
-    "reason": "Timer renders one duration as inline text in a time element. Its digits and separators keep their order in both directions, and the clock notation does not change with the locale. It has no icons, contextual decorations, side-specific layout or position, order, scrolling, dragging, or keyboard behavior."
-  },
-  {
     "component": "core/Token",
     "reason": "Token is a symmetric inline-flex pill with logical padding/gap. Its optional remove control uses a non-directional close glyph, and the component owns no side-specific positioning, ordering algorithm, scrolling, dragging, overlay, or directional keyboard behavior."
   },
