@@ -124,7 +124,11 @@ export function NativeDateSegment({
   const textDirection = getLocaleDirection(locale);
   const isTouchPointer = useMediaQuery('(pointer: coarse)');
   const internalInputRef = useRef<HTMLInputElement | null>(null);
-  const mergedInputRef = useMergedRefs(inputRef, internalInputRef);
+  const mergedInputRef = useMergedRefs(
+    inputRef,
+    internalInputRef,
+    rejection.controlRef,
+  );
 
   const [isFocused, setIsFocused] = useState(false);
   const [isSegmentEditable, setIsSegmentEditable] = useState(false);
@@ -272,13 +276,13 @@ export function NativeDateSegment({
     lastCommitRef.current = null;
     // The sync effect restores the committed date once focus leaves. The
     // rejection stays shown, so the restore is never silent.
-    rejection.commit();
+    rejection.commit('blur');
   }, [commitValue, nativeValue, rejection]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key === 'Enter') {
-        rejection.commit();
+        rejection.commit('enter');
       }
     },
     [rejection],
@@ -374,9 +378,14 @@ export function NativeDateSegment({
       </span>
       {/*
           Announces the rejection message that the field status does not
-          announce. The field status announces the rest.
+          announce, and repeats it after a stopped submission. The field
+          status announces the rest.
         */}
-      <VisuallyHidden as="div" role="alert" aria-live="assertive">
+      <VisuallyHidden
+        as="div"
+        role="alert"
+        aria-live="assertive"
+        ref={rejection.validityRef}>
         {rejection.alertMessage}
       </VisuallyHidden>
     </>
