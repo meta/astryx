@@ -71,6 +71,25 @@ describe('isRendered on older engines', () => {
     expect(isRendered(link)).toBe(false);
   });
 
+  it('reports an element inside a closed popover as not rendered where the engine lays out pages', () => {
+    // Safari 17.0 to 17.3: no checkVisibility(), but layout and
+    // `:popover-open` are real, so a closed popover's display: none counts.
+    const container = mount(
+      '<div popover style="display: none"><a href="/inside">Inside</a></div>',
+    );
+    const root = document.documentElement;
+    const box = new DOMRect(0, 0, 360, 640);
+    Object.defineProperty(root, 'getClientRects', {
+      configurable: true,
+      value: () => ({length: 1, item: () => box, 0: box}),
+    });
+    try {
+      expect(isRendered(container.querySelector('a') as Element)).toBe(false);
+    } finally {
+      delete (root as unknown as {getClientRects?: unknown}).getClientRects;
+    }
+  });
+
   it('reports a visibility: collapse element as not rendered without checkVisibility()', () => {
     const container = mount(
       '<a href="/collapsed" style="visibility: collapse">Collapsed</a>',
