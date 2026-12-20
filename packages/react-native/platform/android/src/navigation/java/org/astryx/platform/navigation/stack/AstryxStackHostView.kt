@@ -719,9 +719,10 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
    * top when the focused view left with the outgoing screen, or wherever the person moved it while the screen waited.
    * A scroll view that took the focus itself, in the screen or around it, is no focus for this: it would hand it to
    * whichever of its children turns focusable next (a focused scroll view anywhere else keeps its focus). While a stack
-   * nested in the screen has its own new screen waiting (hasWaitingNestedStack), the screen leaves the focus to it. With
-   * nothing to focus yet, or a nested stack still waiting, the screen keeps holding the offers and looks again when a view
-   * in it becomes focusable or a frame is drawn (focusOfferHeld).
+   * nested in the screen has its own new screen still settling (hasWaitingNestedStack), the screen leaves the focus to
+   * it; once that screen settles with no control to focus, the screen gives its own initial focus. With nothing to focus
+   * yet, or a nested stack still settling, the screen keeps holding the offers and looks again when a view in it becomes
+   * focusable or a frame is drawn (focusOfferHeld), and when a nested stack's screen settles with nothing to focus.
    */
   private fun giveInitialFocus() {
     val screen = initialFocusScreen ?: return
@@ -739,6 +740,7 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
       if (!initialFocusWaits) {
         initialFocusWaits = true
         initialFocusFrames = viewTreeObserver.also { it.addOnPreDrawListener(initialFocusFrameLook) }
+        lookAgainInWaitingOuterStacks()
       }
       return
     }
@@ -825,19 +827,29 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
 
   /**
    * Whether a stack nested in [screen] (a screen of an app embedded in this one, or a tab's stack) has its own new top
-   * screen waiting for its initial focus. That stack gives it from its screen's top when its change settles, so this
-   * screen waits for it instead of focusing first: settling first, the outer stack would focus whatever of the nested
-   * screen is ready at that moment (a lower control, before the top one is laid out) or one of its own controls.
+   * screen still settling, before its initial focus. That stack gives it from its screen's top when its change settles,
+   * so this screen waits for it instead of focusing first: settling first, the outer stack would focus whatever of the
+   * nested screen is ready at that moment (a lower control, before the top one is laid out) or one of its own controls.
+   * A nested screen that settled with no control to focus (empty, read-only, a failed load) does not hold this screen.
    */
   private fun hasWaitingNestedStack(screen: View): Boolean {
     val stack = ArrayDeque<View>()
     stack.add(screen)
     while (stack.isNotEmpty()) {
       val view = stack.removeLast()
-      if (view is AstryxStackHostView && view !== this && view.initialFocusScreen != null) return true
+      if (view is AstryxStackHostView && view !== this && view.initialFocusScreen != null && !view.initialFocusWaits) return true
       if (view is ViewGroup) for (i in 0 until view.childCount) stack.add(view.getChildAt(i))
     }
     return false
+  }
+
+  /** This stack's new screen settled with nothing to focus: each waiting stack around it looks again (hasWaitingNestedStack). */
+  private fun lookAgainInWaitingOuterStacks() {
+    var at = parent
+    while (at != null) {
+      if (at is AstryxStackHostView && at.initialFocusWaits) at.focusOfferHeld()
+      at = at.parent
+    }
   }
 
   private fun popEntries(manager: FragmentManager, firstLeavingTag: String) {

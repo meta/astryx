@@ -438,6 +438,43 @@ internal class NewScreenInitialFocusTest {
     assertFeedAtTop(feed)
   }
 
+  @Test
+  fun anOuterScreenFocusesItsOwnControlWhenANestedStacksNewScreenSettlesWithNone() {
+    instrumentation.setInTouchMode(false)
+    instrumentation.runOnMainSync { activity.window.decorView.findFocus()?.clearFocus() }
+    // An app embedded in this one, beside the outer screen's own bar (a tab bar). Nothing is focusable when the outer
+    // screen settles, so it waits.
+    val outer = AstryxStackScreenView(themed)
+    outer.applyProp("routeKey", "outer")
+    outer.applyProp("headerShown", false)
+    var nested: AstryxStackHostView? = null
+    var bar: View? = null
+    instrumentation.runOnMainSync {
+      val content = ReactViewGroup(themed)
+      content.layout(0, 0, windowWidth, windowHeight)
+      outer.addView(content)
+      nested = AstryxStackHostView(themed, TestEngine())
+      content.addView(nested)
+      nested!!.measure(View.MeasureSpec.makeMeasureSpec(windowWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(windowHeight - ROW_PX, View.MeasureSpec.EXACTLY))
+      nested!!.layout(0, 0, windowWidth, windowHeight - ROW_PX)
+      bar = ReactViewGroup(themed).apply { id = BAR_ID }
+      content.addView(bar)
+      bar!!.layout(0, windowHeight - ROW_PX, ROW_PX, windowHeight)
+    }
+    push(outer, 0)
+    // The nested stack shows a screen with no control (empty, read-only, a failed load) while the bar turns focusable:
+    // the outer screen waits for the nested screen, then, once that settles with nothing to focus, focuses the bar.
+    val (empty, _) = plainScreen("empty", 0)
+    instrumentation.runOnMainSync {
+      nested!!.addScreen(empty, 0)
+      nested!!.reconcile()
+      bar!!.isFocusable = true
+    }
+    settleHost(nested!!)
+    settle()
+    assertSame("the outer screen's own control has the focus (got ${focused()?.id})", bar, focused())
+  }
+
   /** As [settle], for another stack host. */
   private fun settleHost(stack: AstryxStackHostView) {
     val deadline = System.currentTimeMillis() + SETTLE_MS
