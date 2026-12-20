@@ -15,17 +15,34 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parse as parseYaml} from 'yaml';
 import {validate} from './lib/json-schema-subset.mjs';
+import {parseKnowledgeFrontmatter} from './lib/knowledge-frontmatter.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(HERE, '..');
 const SCHEMA_PATH = 'docs/schemas/contract/v1.json';
-// An `astryx` fence of three or more backticks or tildes, at any indent, up
-// to a closing fence of the same character, at least as long, at that indent.
-const FENCE = /^([ \t]*)(`{3,}|~{3,})astryx[ \t]*\n([\s\S]*?)^\1\2\2*[ \t]*$/gm;
+// An `astryx` fence opens with three or more backticks or tildes at any
+// indent. As in CommonMark, it closes on a line of the same character, at
+// least as long, indented at most three spaces more than the opener.
+const OPEN = /^([ \t]*)(`{3,}|~{3,})astryx[ \t]*$/;
 const HAS_FENCE = /^[ \t]*(?:`{3,}|~{3,})astryx[ \t]*$/m;
 const ROW_ID = /^(?:(?:FR|AR|AV|ORD|PR|INV|OQ)[0-9]+[a-z]?|DEC-[0-9]+)$/;
 const KINDS = ['component', 'module', 'shared', 'platform'];
-// A source a rule may read: a prop, a module field, or a constant.
+// A source a rule may read: a prop, a module field, or a constant. A module
+// block reads only its own ports, as `prop.<port>`, and constants.
+const MODULE_SOURCE = /^(?:prop\.[A-Za-z][\w-]*(?:\.[\w-]+)*|const:.*)$/;
+const WORD_TYPES = new Set([
+  'text',
+  'string',
+  'boolean',
+  'number',
+  'integer',
+  'content',
+  'icon',
+  'destination',
+  'length',
+  'checked',
+  'host-data',
+]);
 const SOURCE =
   /^(?:prop\.[A-Za-z][\w-]*(?:\.[\w-]+)*|module\.[A-Za-z][\w-]*\.[\w-]+|const:.*)$/;
 
@@ -44,14 +61,27 @@ export function recordRowIds(text) {
 /** The blocks in one record, each with its line for messages. */
 export function recordBlocks(text, file) {
   const blocks = [];
-  for (const m of text.matchAll(FENCE)) {
-    const line = text.slice(0, m.index).split('\n').length;
-    const where = `${file}:${line}`;
-    const indent = m[1];
-    const body = m[3]
-      .split('\n')
-      .map(l => (l.startsWith(indent) ? l.slice(indent.length) : l))
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i += 1) {
+    const open = OPEN.exec(lines[i]);
+    if (!open) continue;
+    const where = `${file}:${i + 1}`;
+    const indent = open[1].length;
+    const fence = open[2];
+    const close = new RegExp(
+      `^ {0,${indent + 3}}${fence[0] === '`' ? '`' : '~'}{${fence.length},}[ \\t]*$`,
+    );
+    let end = i + 1;
+    while (end < lines.length && !close.test(lines[end])) end += 1;
+    if (end === lines.length) {
+      blocks.push({where, error: 'the astryx fence never closes'});
+      break;
+    }
+    const body = lines
+      .slice(i + 1, end)
+      .map(l => (l.startsWith(open[1]) ? l.slice(indent) : l))
       .join('\n');
+    i = end;
     let value;
     try {
       // `uniqueKeys` makes a key written twice an error, so a prop or a
@@ -67,6 +97,93 @@ export function recordBlocks(text, file) {
     blocks.push({where, value});
   }
   return blocks;
+}
+
+/** Why a prop type is not one the vocabulary names, or null when it is. */
+export function typeProblem(type) {
+  const t = String(type).trim();
+  if (WORD_TYPES.has(t)) return null;
+  const call = /^([a-z][a-z-]*)([[({])([\s\S]*)([\])}])$/.exec(t);
+  if (!call) return `"${t}" is not a type`;
+  const [, name, openBracket, inner, closeBracket] = call;
+  const pairs = {'[': ']', '(': ')', '{': '}'};
+  if (pairs[openBracket] !== closeBracket) return `"${t}" is not a type`;
+  const args = splitTop(inner);
+  const all = list => list.map(typeProblem).find(Boolean) ?? null;
+  const word = a => /^[A-Za-z0-9_.-]+$/.test(a);
+  switch (`${name}${openBracket}`) {
+    case 'enum[':
+    case 'open-enum[':
+      return args.length && args.every(word)
+        ? null
+        : `"${t}" lists a value that is not a word`;
+    case 'number-set[':
+      return args.length && args.every(a => /^-?[0-9]+(\.[0-9]+)?$/.test(a))
+        ? null
+        : `"${t}" lists a value that is not a number`;
+    case 'list[':
+      return args.length === 1 ? all(args) : `"${t}" takes one type`;
+    case 'union[':
+    case 'tuple[':
+      return args.length >= 2 ? all(args) : `"${t}" takes two or more types`;
+    case 'record{':
+      for (const field of args) {
+        const m = /^([A-Za-z][\w-]*)\??:([\s\S]+)$/.exec(field);
+        if (!m) return `"${t}" has a field that is not name:type`;
+        const p = typeProblem(m[2]);
+        if (p) return p;
+      }
+      return args.length ? null : `"${t}" has no fields`;
+    case 'callback(': {
+      const words = inner.trim().split(/\s+/).filter(Boolean);
+      const flags = new Set(['awaitable', 'preventable']);
+      const types = [];
+      while (words.length && !flags.has(words.at(-1)))
+        types.unshift(words.pop());
+      if (!words.every(w => flags.has(w))) return `"${t}" has an unknown flag`;
+      return types.length ? typeProblem(types.join(' ')) : null;
+    }
+    case 'function(': {
+      const arrow = inner.lastIndexOf('->');
+      if (arrow < 0) return `"${t}" has no return type`;
+      const params = splitTop(inner.slice(0, arrow));
+      return all([...params, inner.slice(arrow + 2)]);
+    }
+    case 'named(': {
+      const m = /^([A-Z][A-Za-z0-9]*):([\s\S]+)$/.exec(inner.trim());
+      return m ? typeProblem(m[2]) : `"${t}" is not Name:type`;
+    }
+    default:
+      return `"${t}" is not a type`;
+  }
+}
+
+/** Splits a list at the commas outside any bracket. */
+function splitTop(text) {
+  const out = [];
+  let depth = 0;
+  let current = '';
+  for (const ch of text) {
+    if ('[({'.includes(ch)) depth += 1;
+    if ('])}'.includes(ch)) depth -= 1;
+    if (ch === ',' && depth === 0) {
+      out.push(current.trim());
+      current = '';
+    } else current += ch;
+  }
+  if (current.trim()) out.push(current.trim());
+  return out;
+}
+
+/** Problems with the prop types in a set of props. */
+function typeProblems(where, label, props) {
+  const say = [];
+  for (const [name, def] of Object.entries(props ?? {})) {
+    if (!def || typeof def !== 'object' || def.type == null) continue;
+    const p = typeProblem(def.type);
+    if (p) say.push(`${where}: ${label} "${name}" type ${p}`);
+  }
+  return say;
 }
 
 /** The kind of a block: the one kind key it carries. */
@@ -167,11 +284,7 @@ function checkComponent(b, ctx) {
     if (src.startsWith('module.')) {
       const [, name, field] = src.split('.');
       const m = ctx.modules.get(name);
-      const fields = new Set(Object.keys(m?.ports ?? {}));
-      for (const provided of Object.values(m?.provides ?? {}))
-        if (provided && typeof provided === 'object')
-          for (const f of Object.keys(provided)) fields.add(f);
-      if (m && !fields.has(field))
+      if (m && !(field in (m.ports ?? {})))
         return `${where}: ${what} reads ${src}, which module "${name}" does not have`;
     }
     return null;
@@ -181,6 +294,7 @@ function checkComponent(b, ctx) {
     if (p) say.push(p);
   };
 
+  say.push(...typeProblems(where, 'prop', c.props));
   if (ctx.recordComponent && c.component !== ctx.recordComponent) {
     say.push(
       `${where}: describes ${c.component}, but the record is ${ctx.recordComponent}'s`,
@@ -287,6 +401,10 @@ function checkComponent(b, ctx) {
         );
     }
     for (const [event, part] of Object.entries(use?.event_parts ?? {})) {
+      if (m && !(event in (m.events ?? {})))
+        say.push(
+          `${where}: module "${module}" has no event "${event}"; its events are ${Object.keys(m.events ?? {}).join(', ') || 'none'}`,
+        );
       if (!(part in parts))
         say.push(
           `${where}: module "${module}" lands ${event} on part "${part}", which this component does not have`,
@@ -300,7 +418,6 @@ function checkComponent(b, ctx) {
     if (n !== '_use') portable.set(n, def);
   for (const [platform, rec] of ctx.platforms) {
     for (const [name, def] of Object.entries(rec.props ?? {})) {
-      if (def.components && !def.components.includes(c.component)) continue;
       const own = portable.get(name);
       if (own && own.class !== 'web')
         say.push(
@@ -311,11 +428,10 @@ function checkComponent(b, ctx) {
   return say;
 }
 
-/** A record's `kind` and `id`, read from its frontmatter. */
+/** A record's `kind` and `id`, read by the knowledge check's own reader. */
 function recordIdentity(text) {
-  const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
-  const field = name =>
-    new RegExp(`^${name}:\\s*(\\S+)\\s*$`, 'm').exec(front)?.[1] ?? '';
+  const {frontmatter} = parseKnowledgeFrontmatter(text);
+  const field = name => String(frontmatter.get(name) ?? '');
   return {kind: field('kind'), id: field('id')};
 }
 
@@ -346,11 +462,49 @@ function placement(kind, value, record) {
 
 /** Cross-reference problems in one shared block: every set it takes exists. */
 function checkShared(b, shared) {
-  const say = [];
+  const say = [...typeProblems(b.where, 'prop', b.value.props)];
   for (const set of [].concat(b.value.props?._use ?? [])) {
     if (!shared.has(set))
       say.push(
         `${b.where}: shared set "${b.value.shared}" takes "${set}", which no shared block declares`,
+      );
+  }
+  return say;
+}
+
+/** Cross-reference problems in one module block: its parts read only its
+ * ports, and each event lands on one of its parts. */
+function checkModule(b) {
+  const m = b.value;
+  const where = b.where;
+  const say = [...typeProblems(where, 'port', m.ports)];
+  const parts = m.parts ?? {};
+  const label = `${where}: module "${m.module}"`;
+  const check = (src, what) => {
+    if (typeof src !== 'string' || !MODULE_SOURCE.test(src))
+      say.push(
+        `${label}: ${what} reads ${src}, which is not a prop or const source`,
+      );
+    else if (src.startsWith('prop.') && !(src.split('.')[1] in (m.ports ?? {})))
+      say.push(
+        `${label}: ${what} reads ${src}, which this module has no port for`,
+      );
+  };
+  for (const [name, part] of Object.entries(parts)) {
+    for (const [state, cond] of Object.entries(part?.reflects ?? {}))
+      for (const src of sources(cond))
+        check(src, `part "${name}" reflects ${state} and`);
+    for (const [element, cond] of Object.entries(part?.element ?? {}))
+      for (const src of sources(cond))
+        check(src, `part "${name}" is ${element} when it`);
+    for (const [attr, src] of Object.entries(part?.data ?? {}))
+      check(src, `part "${name}" marks ${attr} and`);
+    if (part?.role_by) check(part.role_by.source, `part "${name}" role`);
+  }
+  for (const [event, part] of Object.entries(m.events ?? {})) {
+    if (!(part in parts))
+      say.push(
+        `${where}: module "${m.module}" lands ${event} on part "${part}", which it does not have`,
       );
   }
   return say;
@@ -378,7 +532,11 @@ export function checkContracts(root = DEFAULT_ROOT) {
   for (const {file, text} of findRecords(root)) {
     const rows = recordRowIds(text);
     const record = recordIdentity(text);
-    const id = /^component:([A-Z][A-Za-z0-9]*)$/.exec(record.id)?.[1];
+    // A component record's id ends in its component's name, as in
+    // `component:Button` or `component:swift/Button`.
+    const id = record.id.startsWith('component:')
+      ? record.id.split(/[:/]/).pop()
+      : undefined;
     for (const b of recordBlocks(text, file)) {
       if (b.error) {
         problems.push(`${b.where}: ${b.error}`);
@@ -424,6 +582,7 @@ export function checkContracts(root = DEFAULT_ROOT) {
       );
     if (kind === 'platform') problems.push(...checkPlatform(b));
     if (kind === 'shared') problems.push(...checkShared(b, shared));
+    if (kind === 'module') problems.push(...checkModule(b));
   }
   return {blocks: all.length, problems};
 }

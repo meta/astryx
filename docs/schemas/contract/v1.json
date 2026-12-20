@@ -80,7 +80,7 @@
     },
     "module": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$"
+      "pattern": "^[A-Za-z][A-Za-z0-9-]*$"
     },
     "element": {
       "enum": [
@@ -407,12 +407,9 @@
                 "items": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["when", "means"],
+                  "required": ["when"],
                   "properties": {
                     "when": {
-                      "type": "object"
-                    },
-                    "means": {
                       "type": "object"
                     }
                   }
@@ -446,15 +443,6 @@
       "properties": {
         "module": {
           "$ref": "#/$defs/module"
-        },
-        "doc": {
-          "type": "string"
-        },
-        "cites": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/row"
-          }
         },
         "ports": {
           "type": "object",
@@ -560,46 +548,6 @@
           "additionalProperties": {
             "type": "string"
           }
-        },
-        "provides": {
-          "type": "object",
-          "propertyNames": {
-            "$ref": "#/$defs/context"
-          },
-          "additionalProperties": {
-            "oneOf": [
-              {
-                "const": true
-              },
-              {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "string"
-                }
-              }
-            ]
-          },
-          "description": "Each context this component provides, and the prop each field comes from."
-        },
-        "reads": {
-          "type": "object",
-          "propertyNames": {
-            "$ref": "#/$defs/context"
-          },
-          "additionalProperties": {
-            "oneOf": [
-              {
-                "const": true
-              },
-              {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "string"
-                }
-              }
-            ]
-          },
-          "description": "Each context, and the names this component reads its fields as."
         }
       }
     },
@@ -683,24 +631,6 @@
               "doc": {
                 "type": "string",
                 "minLength": 1
-              },
-              "kind": {
-                "enum": ["host-feature", "system-piece"],
-                "default": "host-feature"
-              },
-              "meets": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "description": "for a system piece: the conformance row ids it passes"
-              },
-              "misses": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "description": "rows it fails; a floor row here means the piece is never chosen"
               }
             }
           }
@@ -719,17 +649,6 @@
               "needs": {
                 "type": "string",
                 "description": "the capability this prop depends on"
-              },
-              "forwards": {
-                "type": "string",
-                "description": "where the prop goes (an element attribute, a native prop)"
-              },
-              "components": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "description": "the components it applies to; every component when absent"
               },
               "doc": {
                 "type": "string",
