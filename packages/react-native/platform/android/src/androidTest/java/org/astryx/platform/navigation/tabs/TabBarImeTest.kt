@@ -4,8 +4,9 @@
 // IME up, so the bar would stay under the IME. A real tabs host on the main looper with a text field in its tab screen:
 // the IME's show and hide (WindowInsetsCompat / WindowInsetsAnimationCompat, the system's own animation). While the IME
 // is docked the bar and a docked accessory are GONE and the screen's bottom inset drops them; the bar stays through the
-// show's animation and is back when the hide's animation starts. Runs on an emulator with an on-screen keyboard (needs
-// the `navigation` capability): `:astryxdesign_react-native:connectedDebugAndroidTest`.
+// show's animation and is back when the hide's animation starts. Beside the rail (a window 600 dp wide or more) the rail
+// stays and the accessory leaves. Runs on an emulator with an on-screen keyboard (needs the `navigation` capability):
+// `:astryxdesign_react-native:connectedDebugAndroidTest`.
 package org.astryx.platform.navigation.tabs
 
 import org.astryx.platform.navigation.ReactNavigationEngine
@@ -27,6 +28,7 @@ import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.soloader.OpenSourceMergedSoMapping
 import com.facebook.soloader.SoLoader
 import com.google.android.material.navigation.NavigationBarView
+import com.google.android.material.navigationrail.NavigationRailView
 import org.astryx.platform.web.AstryxWebTestActivity
 import org.astryx.platform.web.NoInstanceReactHost
 import org.junit.After
@@ -80,14 +82,14 @@ internal class TabBarImeTest {
           screen,
           object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
             override fun onStart(animation: WindowInsetsAnimationCompat, bounds: WindowInsetsAnimationCompat.BoundsCompat): WindowInsetsAnimationCompat.BoundsCompat {
-              if (animation.typeMask and IME != 0) seen.add("start:${if (imeVisible()) "show" else "hide"}:${barState()}")
+              if (animation.typeMask and IME != 0) seen.add("start:${if (imeVisible()) "show" else "hide"}:${barState()}:${accessoryState()}")
               return bounds
             }
 
             override fun onProgress(insets: WindowInsetsCompat, runningAnimations: MutableList<WindowInsetsAnimationCompat>): WindowInsetsCompat = insets
 
             override fun onEnd(animation: WindowInsetsAnimationCompat) {
-              if (animation.typeMask and IME != 0) seen.add("end:${if (imeVisible()) "show" else "hide"}:${barState()}")
+              if (animation.typeMask and IME != 0) seen.add("end:${if (imeVisible()) "show" else "hide"}:${barState()}:${accessoryState()}")
             }
           })
     }
@@ -117,6 +119,30 @@ internal class TabBarImeTest {
 
   private fun barState(): String = if (bar().visibility == View.VISIBLE) "bar" else "gone"
 
+  /** The rail (a window 600 dp wide or more, `automatic`) instead of the bottom bar. */
+  private fun isRail(): Boolean {
+    var rail = false
+    instrumentation.runOnMainSync { rail = bar() is NavigationRailView }
+    return rail
+  }
+
+  private fun accessoryState(): String = if (accessoryShown()) "acc" else "noacc"
+
+  /** Shows the IME for the field; false when this device shows no on-screen keyboard. */
+  private fun showIme(): Boolean {
+    instrumentation.runOnMainSync {
+      field.requestFocus()
+      ViewCompat.getWindowInsetsController(field)?.show(WindowInsetsCompat.Type.ime())
+    }
+    val deadline = SystemClock.uptimeMillis() + 5_000
+    var up = false
+    while (!up && SystemClock.uptimeMillis() < deadline) {
+      instrumentation.runOnMainSync { up = imeVisible() }
+      if (!up) SystemClock.sleep(50)
+    }
+    return up
+  }
+
   /** The accessory's slot (the host's docking view): GONE takes the accessory with it. */
   private fun accessoryShown(): Boolean = (accessory.parent as View).visibility == View.VISIBLE && accessory.isShown
 
@@ -135,6 +161,7 @@ internal class TabBarImeTest {
 
   @Test
   fun theBarLeavesWhileADockedImeIsUpAndComesBackAsItHides() {
+    assumeTrue("a bottom bar (a window narrower than 600 dp)", !isRail())
     instrumentation.runOnMainSync {
       assertEquals(View.VISIBLE, bar().visibility)
       assertTrue("the accessory is docked and shown", accessoryShown())
@@ -142,18 +169,8 @@ internal class TabBarImeTest {
     waitFor("the screen's first insets") { !screenBottom.isNaN() }
     val withBar = screenBottom
 
-    instrumentation.runOnMainSync {
-      field.requestFocus()
-      ViewCompat.getWindowInsetsController(field)?.show(WindowInsetsCompat.Type.ime())
-    }
     // An image with no on-screen keyboard (or a hardware keyboard only) shows none: nothing to check there.
-    val deadline = SystemClock.uptimeMillis() + 5_000
-    var up = false
-    while (!up && SystemClock.uptimeMillis() < deadline) {
-      instrumentation.runOnMainSync { up = imeVisible() }
-      if (!up) SystemClock.sleep(50)
-    }
-    assumeTrue("an on-screen keyboard shows on this device", up)
+    assumeTrue("an on-screen keyboard shows on this device", showIme())
     waitFor("the bar to leave with the IME up") { imeVisible() && bar().visibility == View.GONE }
     instrumentation.runOnMainSync { assertTrue("the accessory leaves with the bar", !accessoryShown()) }
     // The screen's bottom inset drops the bar (the system bars' inset is all that is left).
@@ -168,9 +185,42 @@ internal class TabBarImeTest {
     // The IME's own animations: the bar stays through the show and is back when the hide starts.
     val starts = seen.filter { it.startsWith("start:") }
     val ends = seen.filter { it.startsWith("end:") }
-    assertTrue("the show's animation ran with the bar still there (seen: $seen)", starts.contains("start:show:bar"))
-    assertTrue("the show's end took the bar away (seen: $seen)", ends.contains("end:show:gone"))
-    assertTrue("the hide's start brought the bar back (seen: $seen)", starts.contains("start:hide:bar"))
+    assertTrue("the show's animation ran with the bar still there (seen: $seen)", starts.contains("start:show:bar:acc"))
+    assertTrue("the show's end took the bar away (seen: $seen)", ends.contains("end:show:gone:noacc"))
+    assertTrue("the hide's start brought the bar back (seen: $seen)", starts.contains("start:hide:bar:acc"))
+  }
+
+  @Test
+  fun besideTheRailTheAccessoryLeavesWhileADockedImeIsUpAndTheRailStays() {
+    assumeTrue("the rail (a window 600 dp wide or more)", isRail())
+    instrumentation.runOnMainSync {
+      assertEquals(View.VISIBLE, bar().visibility)
+      assertTrue("the accessory is docked and shown", accessoryShown())
+    }
+    waitFor("the screen's first insets") { !screenBottom.isNaN() }
+    val withAccessory = screenBottom
+
+    assumeTrue("an on-screen keyboard shows on this device", showIme())
+    // The accessory docks at the window's bottom, under the IME: it leaves; the rail at the start edge stays.
+    waitFor("the accessory to leave with the IME up") { imeVisible() && !accessoryShown() }
+    instrumentation.runOnMainSync { assertEquals("the rail stays", View.VISIBLE, bar().visibility) }
+    waitFor("the screen's inset to drop the accessory") { screenBottom < withAccessory }
+    val withoutAccessory = screenBottom
+
+    instrumentation.runOnMainSync { ViewCompat.getWindowInsetsController(field)?.hide(WindowInsetsCompat.Type.ime()) }
+    waitFor("the accessory to come back with the IME hidden") { !imeVisible() && accessoryShown() }
+    instrumentation.runOnMainSync { assertEquals("the rail stays", View.VISIBLE, bar().visibility) }
+    waitFor("the screen's inset to take the accessory back (was $withAccessory dp, $withoutAccessory dp with the IME up)") {
+      screenBottom == withAccessory
+    }
+
+    // The IME's own animations: the accessory stays through the show and is back when the hide starts; the rail never
+    // leaves.
+    val starts = seen.filter { it.startsWith("start:") }
+    val ends = seen.filter { it.startsWith("end:") }
+    assertTrue("the show's animation ran with the accessory still there (seen: $seen)", starts.contains("start:show:bar:acc"))
+    assertTrue("the show's end took the accessory away, not the rail (seen: $seen)", ends.contains("end:show:bar:noacc"))
+    assertTrue("the hide's start brought the accessory back (seen: $seen)", starts.contains("start:hide:bar:acc"))
   }
 
   @Test
@@ -178,17 +228,7 @@ internal class TabBarImeTest {
     // `tabBarHidden` and the IME are separate reasons: the IME going away never shows a bar the app hid.
     instrumentation.runOnMainSync { host.tabBarHidden = true }
     settle()
-    instrumentation.runOnMainSync {
-      field.requestFocus()
-      ViewCompat.getWindowInsetsController(field)?.show(WindowInsetsCompat.Type.ime())
-    }
-    val deadline = SystemClock.uptimeMillis() + 5_000
-    var up = false
-    while (!up && SystemClock.uptimeMillis() < deadline) {
-      instrumentation.runOnMainSync { up = imeVisible() }
-      if (!up) SystemClock.sleep(50)
-    }
-    assumeTrue("an on-screen keyboard shows on this device", up)
+    assumeTrue("an on-screen keyboard shows on this device", showIme())
     instrumentation.runOnMainSync { ViewCompat.getWindowInsetsController(field)?.hide(WindowInsetsCompat.Type.ime()) }
     waitFor("the IME to hide") { !imeVisible() }
     instrumentation.waitForIdleSync()
