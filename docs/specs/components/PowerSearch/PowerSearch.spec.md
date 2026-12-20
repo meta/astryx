@@ -302,6 +302,188 @@ the Filters rows, and the date editors: a date-only value is its day there,
 else the UTC day, and a value whose operator sets `isDateOnly: false` is its
 date and time there, else in the viewer's zone (FR11, FR12, FR17).
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: PowerSearch
+cites:
+  - FR10
+  - AR4
+  - AR1
+  - AR2
+  - AR3
+  - AV1
+  - AV2
+  - AV3
+  - AV4
+  - FR1
+  - FR2
+  - FR3
+  - FR4
+  - FR5
+  - FR6
+  - FR7
+  - FR8
+  - FR9
+  - ORD1
+  - ORD2
+  - ORD3
+  - ORD4
+  - PR1
+  - PR2
+  - PR3
+  - PR4
+  - FR22
+  - FR23
+outcome:
+  role: list-box
+  name: visible-label
+  reachable: when-enabled
+  sequential: choices
+  states: [expanded, disabled, busy, invalid]
+parts:
+  root: {}
+  label: {}
+  filter tokens: {}
+  search input: {}
+  filter editor: {}
+  clear all: {}
+  end content: {}
+  sheet trigger and sheets: {}
+props:
+  config:
+    type: runtime(PowerSearchConfig)
+    class: web
+    required: true
+    doc: Configuration defining available fields, operators, and their value types.
+  filters:
+    type: runtime(ReadonlyArray<PowerSearchFilter>)
+    class: web
+    required: true
+    doc: Currently active filters.
+  onChange:
+    type: 'runtime(( filters: ReadonlyArray<PowerSearchFilter>, changeType: PowerSearchChangeType, index: number, ) => void)'
+    class: web
+    required: true
+    doc: Called when filters change.
+  label:
+    type: string
+    default: Search
+    doc: Accessible label for the search input.
+  isLabelHidden:
+    type: boolean
+    default: true
+    doc: Visually hides the label while keeping it accessible.
+  placeholder:
+    type: string
+    default: Search...
+    doc: Placeholder text shown when no filters are selected.
+  hasAutoFocus: {type: boolean, default: false, doc: Auto-focus the input on mount.}
+  hasClear:
+    type: boolean
+    default: true
+    doc: Show a clear-all button that removes every editable filter.
+  isReadOnly:
+    type: boolean
+    default: false
+    doc: Prevent adding, editing, or removing filters.
+  isDisabled: {type: boolean, default: false, doc: Disables the entire component.}
+  disabledMessage: {type: string, doc: Explains why the search is disabled.}
+  status:
+    type: runtime(InputStatus)
+    class: web
+    doc: Validation status object with type and optional message.
+  startIcon:
+    type: icon
+    doc: Icon to display at the start of the input, before any filter tokens; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element. Forwarded to the internal Tokenizer.
+  statusVariant:
+    type: runtime(FieldStatusPlacement)
+    class: web
+    default: attached
+    doc: How the status message is placed relative to the input.
+  maxTokenLength:
+    type: integer
+    default: 40
+    doc: Max character length for filter value display in tokens.
+  maxOperatorMenuItems:
+    type: integer
+    default: 10
+    doc: Maximum suggestions shown in string and entity value typeaheads.
+  maxSearchResults:
+    type: integer
+    default: 10
+    doc: Max ranked results for a non-empty query.
+  menuWidth:
+    type: number
+    doc: Width in pixels for the main field/search menu; it never shrinks below the input width.
+  popoverSaveButtonLabel:
+    type: string
+    default: Apply
+    doc: Label for the save button in the edit popover.
+  timezoneID:
+    type: string
+    doc: 'IANA zone a date-only date_absolute value, and each absolute part of a date_range, is read and written in: the day shows, edits and stores (as that midnight) in it; unset, a day is its UTC day. A date_absolute with isDateOnly: false shows and edits its date and time in it; unset, in the viewer''s zone. E.g. "America/New_York". Date values are written in the InternationalizationProvider calendar, such as calendar="persian"; filter values stay Unix seconds.'
+  handleRef:
+    type: runtime(React.Ref<PowerSearchHandle>)
+    class: web
+    doc: Imperative handle with focusTypeahead() and blurTypeahead() methods.
+  endContent: {type: content, doc: Content to display at the end of the input row.}
+  resultCount: {type: length, doc: Number of results matching the current filters.}
+  size:
+    type: named(PowerSearchSize:enum[sm,md,lg])
+    default: md
+    doc: Size of the search input and tokens.
+  components:
+    type: runtime(PowerSearchComponents)
+    class: web
+    doc: Per-type overrides for the filter token and the filter editor.
+  tokenOverflowBehavior:
+    type: named(TokenizerOverflowBehavior:enum[none,unfocusedInline,unfocusedLayer])
+    default: none
+    doc: Controls how tokens overflow when the container is too narrow.
+  onFocus: {type: callback(), doc: Fires when focus enters the search input.}
+  onBlur: {type: callback(), doc: Fires when focus leaves the search input.}
+  presentation:
+    type: named(PowerSearchPresentation:named(AdaptivePresentation:enum[popover,bottom-sheet,adaptive]))
+    default: adaptive
+    doc: How the field presents filter editing.
+offers:
+  text-entry:
+    - physical-keys
+    - scan-keyboard
+    - touch-keyboard
+    - dictation
+    - character-wheel
+    - handwriting
+    - grid-keyboard
+    - handoff
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+  presentation: [anchored-popover, bottom-sheet, lens-card, full-screen-focus, spoken]
+  dismissal: [back-input, outside-press, close-control]
+  focus-scope: [menu-scope, focus-region, conversation-turn]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  filter-removal:
+    part: filter tokens
+    bind: {}
+  reason-tip:
+    part: root
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+```
+
+### Filter removal module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: filter-removal
+doc: Only editable filters are removed; Clear all keeps the read-only ones.
+ports: {}
+```
+
 ## Behavioral and layout contract
 
 Current requirements identify their basis and distinguish accepted contract from

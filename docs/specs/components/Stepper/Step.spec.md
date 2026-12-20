@@ -98,6 +98,76 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Status    | `accent`, `success`, `warning`, `error`   | Semantic color and glyph for the indicator.        | Every step.                               | Unset (progress color) | `component:Step` | Stable    | TypeScript rejects other values.                                                   |
 | Indicator | `auto`, `number`, `none`, node            | What the indicator shows.                          | Every step.                               | `auto`                 | `component:Step` | Stable    | A non-string node renders as given; another string shows the ring, then the check. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Step
+cites: [FR1, FR2, FR6, AR1, AR4, AV2]
+outcome:
+  role: list-item
+  name: visible-label
+  reachable: never
+  sequential: confirm
+parts:
+  root: {}
+  primary:
+    primary: true
+    element:
+      is view:form link: link
+      is view:form button: button
+      always: inline
+    reflects:
+      current: {set: view.current}
+      disabled: {set: view.disabled}
+props:
+  step: {type: integer, required: true, doc: Zero-based index of this step.}
+  label: {type: string, required: true, doc: Step label text.}
+  description:
+    type: string
+    doc: Optional description shown below the label for additional context.
+  children: {type: content, doc: Content rendered below the label and description.}
+  status:
+    type: named(StepStatus:enum[accent,success,warning,error])
+    doc: Semantic color for the step.
+  indicator:
+    type: runtime(StepIndicatorPreset | ReactNode)
+    class: web
+    default: auto
+    doc: What to show as the step indicator.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Disables interaction and dims the step indicator and label.
+  isOptional:
+    type: boolean
+    default: false
+    doc: Marks the step as optional, appending an "Optional" affordance after the label.
+  endContent:
+    type: content
+    doc: Trailing content rendered at the end of the label row.
+  density:
+    type: named(StepDensity:enum[compact,balanced,spacious])
+    doc: Controls vertical padding of the step.
+reads:
+  stepper:
+    onStepClick: has_on_click
+    activeStep: is_selected
+    orientation: orientation
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Basis                                                                                                                                             |

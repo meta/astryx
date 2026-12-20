@@ -28,7 +28,7 @@ Status: in progress.
 | System behavior         | One shared `focus-rescue` module: before a focused element leaves, focus moves to the first destination in the same region, so it is never lost to the document.                |
 | End-user impact         | None directly. The members behave the same way wherever their records agree.                                                                                                    |
 | Builder impact          | A member's contract block binds the module instead of restating the shared behavior.                                                                                            |
-| Compatibility/readiness | Records only. INV1 gap: CommentPin does not yet bind the module in a contract block.                                                                                            |
+| Compatibility/readiness | Records only.                                                                                                                                                                   |
 | Review checks           | Reject a member block that restates a port the module owns, and a port that broadens a member record's behavior.                                                                |
 | Governing rules         | `spec:AST-082/FR3`; `architecture:component-contracts`.                                                                                                                         |
 

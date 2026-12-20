@@ -102,6 +102,86 @@ the current format API.
 | Typography      | `type`, `size`, `color`, `weight`         | Same Text-backed surface and resolution as Timestamp | Always       | Timestamp defaults: supporting type, secondary color, type-derived size/weight | Timestamp/Text    | Stable    | Existing Text type behavior                                |
 | Time surface    | `<time>` with visible text and `dateTime` | Semantic elapsed duration and time-element props/ref | Always       | Selected format's zero value and `PT0S` before client synchronization          | `component:Timer` | Stable    | Timer-owned `dateTime` wins                                |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Timer
+cites:
+  - FR1
+  - AR2
+  - AR3
+  - AV1
+  - FR3
+  - FR4
+  - FR5
+  - FR6
+  - FR7
+  - FR8
+  - FR10
+  - ORD2
+  - PR1
+  - PR2
+  - PR3
+  - PR4
+  - FR2
+  - FR9
+  - ORD1
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  elapsed time: {}
+props:
+  startTime:
+    type: number
+    doc: Unix time in milliseconds when the measured operation began.
+  format:
+    type: named(TimerFormat:enum[elapsed,clock])
+    default: elapsed
+    doc: Standard duration representation.
+  type:
+    type: runtime(TextType)
+    class: web
+    default: supporting
+    doc: Semantic text type.
+  size:
+    type: named(TextSize:enum[4xs,3xs,2xs,xsm,sm,base,lg,xl,2xl,3xl,4xl])
+    doc: Explicit font size override.
+  color:
+    type: runtime(TextColor)
+    class: web
+    default: secondary
+    doc: Text color.
+  weight:
+    type: named(TextWeight:enum[normal,medium,semibold,bold])
+    doc: Font weight override.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  elapsed-readout:
+    part: elapsed time
+    bind: {start: prop.startTime, format: prop.format}
+```
+
+### Elapsed readout module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: elapsed-readout
+doc: An elapsed time floored to its visible precision, waking only at its next visible change.
+ports:
+  start:
+    type: number
+    doc: A finite `startTime` in ms; none uses the mount time.
+  format: {type: 'enum[elapsed,clock]', doc: The format the component binds.}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Candidate invariant                                                                                                                                                                                                                                                                | Basis                        | Draft review state |

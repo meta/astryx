@@ -262,6 +262,92 @@ unions. Enabled calls return the explicit `InlineNodeWithMath` and
 `BlockNodeWithMath` supersets, whose added leaves are `MathInlineNode` and
 `MathBlockNode`. Exact syntax and examples remain in `Markdown.doc.mjs`.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Markdown
+cites: [FR1, AV2, AV4, AV5, FR2, FR5, FR15, FR20, FR25, FR26, FR27]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  document: {}
+  heading: {}
+  paragraph: {}
+  list: {}
+  code block: {}
+  blockquote: {}
+  table: {}
+  divider: {}
+  image: {}
+props:
+  children: {type: string, required: true, doc: The markdown string to render.}
+  display:
+    type: named(TextDisplay:enum[inline,block])
+    default: block
+    doc: Display type.
+  density:
+    type: enum[default,compact]
+    default: default
+    doc: Controls spacing between block-level elements.
+  headingLevelStart:
+    type: number-set[1,2,3,4,5,6]
+    default: 1
+    doc: 'The HTML heading level that markdown # maps to.'
+  isStreaming:
+    type: boolean
+    default: false
+    doc: Enables streaming mode; it uses incremental parsing and a smooth fade-in animation for chunk-by-chunk text delivery.
+  onLinkClick:
+    type: 'runtime(( href: string, event: React.MouseEvent<HTMLAnchorElement>, ) => void | false)'
+    class: web
+    doc: Handler for link clicks.
+  sources:
+    type: runtime(Record<string, MarkdownSource>)
+    class: web
+    doc: Citation sources keyed by ID.
+  citationStyle:
+    type: enum[label,number]
+    class: web
+    default: label
+    doc: How citations are displayed inline.
+  contentWidth:
+    type: length
+    default: 680
+    doc: Max width for prose content (paragraphs, headings, lists, blockquotes).
+  contentAlign:
+    type: enum[start,center]
+    default: start
+    doc: Alignment of prose content within the container when contentWidth is narrower than the available space.
+  plugins:
+    type: runtime(Plugins)
+    class: web
+    doc: Ordered extensions created by createMarkdownPlugin().
+  inlinePlugins:
+    type: runtime(MarkdownInlinePlugin[])
+    class: web
+    doc: Transforms regex matches in parsed text nodes into custom inline React elements.
+  autolink:
+    type: runtime('gfm')
+    class: web
+    doc: Opt-in autolinking of bare URLs and emails.
+  codeLanguages:
+    type: runtime(ReadonlyArray<CodeLanguage>)
+    class: web
+    doc: CodeBlock language values a fence may name, each imported on its own (e.g.
+  components:
+    type: runtime(Partial<MarkdownComponents>)
+    class: web
+    doc: Custom React component overrides for rendered Markdown elements (code, inlineCode, math, link, heading, paragraph, image, blockquote, hr, citation).
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |

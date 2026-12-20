@@ -80,6 +80,30 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ----------- | ----------------------- | ----------------------------------------- | ----------------------------------------- | ------- | ---------------------- | --------- | -------------------------------------------------------------- |
 | Attribution | present; absent         | Renders the source of the quote after it. | Always                                    | absent  | `component:Blockquote` | Stable    | `false`, `true`, `null`, `undefined`, and `''` render nothing. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Blockquote
+cites: [FR1, FR2, AR2, FR4, ORD1, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  rule: {}
+  quotation: {}
+  attribution: {}
+props:
+  children: {type: content, required: true, doc: Content of the blockquote.}
+  cite: {type: content, doc: Optional attribution for the quote.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                             | Basis                    |
