@@ -97,6 +97,63 @@ Consumer migration instructions belong in consumer docs and release notes.
 | source icon | node, `src`, legacy string icon, absent | Supplies optional decorative source paint in the label variant. A non-string node wins over `src`; otherwise `src` wins over a legacy string icon URL. | Label variant only. | absent                              | `component:Citation`             | shipped compatibility behavior | ordinary React rendering behavior    |
 | number      | numeric value                           | Supplies the citation index and participates in the translated accessible name.                                                                        | Every variant.      | required                            | `component:Citation`             | stable                         | rejected by the public type          |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Citation
+cites:
+  - FR1
+  - FR2
+  - FR3
+  - FR4
+  - FR6
+  - AR2
+  - AR3
+  - AR1
+  - AV2
+  - AV3
+  - FR5
+  - FR7
+  - ORD2
+  - ORD3
+  - PR1
+  - PR2
+outcome: {role: link, name: own, reachable: when-enabled, sequential: confirm}
+parts:
+  root: {}
+  container: {}
+  icon: {}
+  label text: {}
+  number: {}
+props:
+  source:
+    type: runtime(CitationSource)
+    class: web
+    required: true
+    doc: The citation source object containing title, url, an optional image src, and an optional icon node.
+  number:
+    type: number
+    required: true
+    doc: The display index for this citation.
+  variant:
+    type: enum[label,number]
+    default: label
+    doc: 'Display style: a label chip showing the source title or a compact numbered badge.'
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Basis                                                                                     |

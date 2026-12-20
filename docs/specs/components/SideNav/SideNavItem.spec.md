@@ -108,6 +108,82 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Collapsible | `false`, `true`, `{defaultIsCollapsed, isCollapsed, onCollapsedChange}` | Whether and how nested children expand and collapse.                   | Items with children, expanded rail.       | Collapsible, expanded | `component:SideNavItem` | Stable    | Ignored without children. |
 | Row shape   | whole-row, split (link or `onClick` plus toggle), with actions          | Derived from `href`/`onClick`, children, `collapsible`, and `actions`. | Expanded rail and drawer.                 | Whole-row             | `component:SideNavItem` | Stable    | Not applicable.           |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: SideNavItem
+cites: [FR1, FR2, FR3, FR4, FR6, FR7, ORD1, ORD2, AR1, AR2, AR3, FR5, PR1]
+outcome:
+  role: link
+  name: visible-label
+  reachable: when-enabled
+  sequential: confirm
+  states: [expanded]
+parts:
+  root: {}
+  row: {}
+  primary:
+    primary: true
+    element:
+      is view:form link: link
+      is view:form button: button
+      always: inline
+    reflects:
+      current: {set: view.current}
+      disabled: {set: view.disabled}
+props:
+  label: {type: string, required: true, doc: Item label.}
+  icon:
+    type: icon
+    doc: Icon displayed in the outline (unselected) variant; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
+  selectedIcon:
+    type: icon
+    doc: Icon displayed when the item is selected (filled variant); pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
+  isSelected:
+    type: boolean
+    default: false
+    doc: Marks this item as the current page.
+  isDisabled: {type: boolean, default: false, doc: Disabled state.}
+  href: {type: string, doc: Navigation URL.}
+  onClick: {type: callback( preventable), doc: Click handler.}
+  endContent:
+    type: content
+    doc: 'Passive content only (badges, counts), after the label and before any chevron, expand toggle or actions: on the right of the label in a left-to-right layout, on the left in a right-to-left one. Interactive controls go in actions.'
+  actions:
+    type: content
+    doc: 'Row-level secondary controls (icon buttons, menus) rendered as siblings of the primary element at the trailing edge of the row: after the expand/collapse toggle, before any nested children in DOM and focus order. Each control owns its accessible name and behavior. Controls inherit the row control size through SizeContext, so an unsized icon button matches the built-in expand/collapse toggle; an explicit size still wins. Hidden while the SideNav rail is collapsed. Use endContent for passive content (badges, counts); use actions for anything interactive.'
+  children: {type: content, doc: Sub-items for nesting.}
+  collapsible:
+    type: 'runtime(| boolean | { defaultIsCollapsed?: boolean; isCollapsed?: boolean; onCollapsedChange?: (isCollapsed: boolean) => void; })'
+    class: web
+    default: false
+    doc: Enables collapse behavior for items with children.
+  size:
+    type: named(NavItemSize:enum[sm,md,lg])
+    default: md
+    doc: Size variant for the nav item row.
+reads:
+  side-nav: {isCollapsed: rail_collapsed}
+  link-provider: true
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  menu-hover:
+    part: row
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Basis                    |

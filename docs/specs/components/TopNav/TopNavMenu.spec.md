@@ -100,6 +100,62 @@ Consumer migration instructions belong in consumer docs and release notes.
 | --------- | ------------------------------------------------------------------------------ | -------------------------- | ----------------------------------------- | ------- | ---------------------- | --------- | ------------------------------------ |
 | Menu item | `title`, optional `description`, `icon`, `href`, `onClick`, `hasCloseOnSelect` | One destination or action. | Bar and drawer.                           | —       | `component:TopNavMenu` | Stable    | A rejected `href` renders no `href`. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TopNavMenu
+cites: [FR1, AV1, FR6, ORD1, PR1, FR3, FR11, FR8]
+outcome:
+  role: button
+  name: visible-label
+  reachable: when-enabled
+  sequential: confirm
+  states: [expanded]
+parts:
+  root: {}
+props:
+  label:
+    type: string
+    required: true
+    doc: Visible label for the trigger button.
+  items:
+    type: runtime(TopNavMenuItemData[])
+    class: web
+    required: true
+    doc: Menu items to display in the hover popover.
+  delay:
+    type: number
+    default: 150
+    doc: Delay in milliseconds before showing the menu on hover.
+  hideDelay:
+    type: number
+    default: 200
+    doc: Delay in milliseconds before hiding the menu after the mouse leaves.
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  destination:
+    part: root
+    bind: {inMenu: 'const:false'}
+  menu-press:
+    part: root
+    bind: {}
+  menu-hover:
+    part: root
+    bind: {showDelay: prop.delay, hideDelay: prop.hideDelay}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Basis                    |
