@@ -31,6 +31,7 @@ import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
+import {takeMenuActivationKey} from '../DropdownMenu/menuItemRoles';
 import {useListFocus} from '../hooks/useListFocus';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {Icon} from '../Icon';
@@ -475,13 +476,9 @@ export function TopNavMenu({
       if (e.key === 'Enter' || e.key === ' ') {
         const focused = document.activeElement as HTMLElement | null;
         if (focused?.getAttribute('role') === 'menuitem') {
-          e.preventDefault();
-          // The key that opened the menu, held down, auto-repeats into the menu
-          // once focus has moved there; a repeat is never an activation.
-          if (e.repeat) {
-            return;
+          if (takeMenuActivationKey(e)) {
+            focused.click();
           }
-          focused.click();
           return;
         }
       }

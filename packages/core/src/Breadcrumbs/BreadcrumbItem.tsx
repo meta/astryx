@@ -70,6 +70,7 @@ import {
   MENU_ITEM_ROLES,
   MENU_ITEM_SELECTOR,
   MENU_BOUNDARY_SELECTOR,
+  takeMenuActivationKey,
 } from '../DropdownMenu/menuItemRoles';
 import type {DropdownMenuOption} from '../DropdownMenu/DropdownMenu';
 
@@ -616,10 +617,7 @@ function BreadcrumbMenuTrigger({
         return;
       }
       if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        // The key that opened the menu, held down, auto-repeats into the menu
-        // once focus has moved there; a repeat is never an activation.
-        if (e.repeat) {
+        if (!takeMenuActivationKey(e)) {
           return;
         }
         const focused = document.activeElement as HTMLElement | null;

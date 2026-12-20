@@ -72,6 +72,7 @@ import {
   MENU_ROW_SELECTOR,
   MENU_BOUNDARY_SELECTOR,
   activateMenuItem,
+  takeMenuActivationKey,
 } from './menuItemRoles';
 import {
   DropdownMenuContext,
@@ -1496,10 +1497,7 @@ function DropdownMenuPopover({
         return;
       }
       if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        // The key that opened the menu, held down, auto-repeats into the menu
-        // once focus has moved there; a repeat is never an activation.
-        if (e.repeat) {
+        if (!takeMenuActivationKey(e)) {
           return;
         }
         const focused = document.activeElement as HTMLElement | null;
