@@ -124,13 +124,13 @@ props:
     type: string
     needs: dom-attributes
     forwards: target
-    components: [Link, Button, IconButton, Avatar, BreadcrumbItem]
+    components: [Link, Button, IconButton, Avatar, BreadcrumbItem, ListItem, TopNavItem]
     doc: The browsing context a link opens in.
   rel:
     type: string
     needs: dom-attributes
     forwards: rel
-    components: [Link, Button, IconButton, Avatar, BreadcrumbItem]
+    components: [Link, Button, IconButton, Avatar, BreadcrumbItem, ListItem, TopNavItem]
     doc: The link relation.
 
   containerClassName:
@@ -182,6 +182,24 @@ props:
     components: [Typeahead, MultiSelector, ComplexSelector, Tokenizer]
     doc: The caller's handle on the field's input and menu.
 
+  download:
+    type: runtime(string | boolean)
+    needs: dom-attributes
+    forwards: download
+    components: [Link, TopNavItem]
+    doc: The link downloads its target, under this file name when one is given.
+  referrerPolicy:
+    type: runtime(HTMLAttributeReferrerPolicy)
+    needs: dom-attributes
+    forwards: referrerpolicy
+    components: [Link, TopNavItem]
+    doc: The referrer the link sends.
+  type:
+    type: string
+    needs: dom-attributes
+    forwards: type
+    components: [Link]
+    doc: The media type of the link's target, as a hint.
 types:
   text: string
   string: string
