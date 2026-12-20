@@ -269,6 +269,20 @@ describe('Thumbnail', () => {
       expect(openTooltips()).toEqual([]);
     });
 
+    it('shows the label on a tap on a loading Open, which cannot act', async () => {
+      const onClick = vi.fn();
+      render(
+        <Thumbnail label="file.png" src="/a.png" onClick={onClick} isLoading />,
+      );
+      tap(screen.getByRole('button', {name: 'Open file.png'}));
+      expect(onClick).not.toHaveBeenCalled();
+      await waitFor(() => {
+        expect(openTooltips().map(tip => tip.textContent)).toEqual([
+          'file.png',
+        ]);
+      });
+    });
+
     it('shows the label on a tap on the image of a thumbnail without Open', async () => {
       render(<Thumbnail label="file.png" src="/a.png" onRemove={() => {}} />);
       tap(screen.getByRole('presentation', {hidden: true}));

@@ -21,7 +21,7 @@ export const docs = {
     {
       name: 'label',
       type: 'string',
-      description: 'Accessible label (e.g. file name). Shown as a tooltip on hover and when the open or remove button has keyboard focus. A tap on the open button opens the thumbnail and does not show it.',
+      description: 'Accessible label (e.g. file name). Shown as a tooltip on hover and when the open or remove button has keyboard focus. While the open button can act, a tap on it opens the thumbnail and does not show it.',
     },
     {
       name: 'onRemove',
