@@ -957,6 +957,56 @@ describe('TimeInput disabled theme state', () => {
     const root = container.querySelector('.astryx-time-input');
     expect(root).not.toHaveAttribute('data-disabled');
   });
+
+  it('reflects size and status on the root target', () => {
+    const {container} = render(
+      <TimeInput
+        label="Time"
+        onChange={() => {}}
+        size="sm"
+        status={{type: 'warning', message: 'Outside office hours'}}
+      />,
+    );
+    const root = container.querySelector('.astryx-time-input');
+    expect(root).toHaveAttribute('data-size', 'sm');
+    expect(root).toHaveAttribute('data-status', 'warning');
+  });
+});
+
+describe('TimeInput changeAction', () => {
+  it('shows the proposed time while the Action is pending, then the value', async () => {
+    let settle: () => void = () => {};
+    const changeAction = vi.fn(
+      async () =>
+        new Promise<void>(resolve => {
+          settle = resolve;
+        }),
+    );
+    render(
+      <TimeInput
+        label="Time"
+        value={'09:00' as ISOTimeString}
+        onChange={() => {}}
+        changeAction={changeAction}
+      />,
+    );
+    const input = screen.getByRole('textbox');
+
+    fireEvent.keyDown(input, {key: 'ArrowUp'});
+    expect(changeAction).toHaveBeenCalledWith('09:01');
+    await waitFor(() => {
+      expect(input).toHaveValue('9:01 AM');
+    });
+    expect(input).toHaveAttribute('aria-busy', 'true');
+
+    await act(async () => {
+      settle();
+    });
+    await waitFor(() => {
+      expect(input).toHaveValue('9:00 AM');
+    });
+    expect(input).not.toHaveAttribute('aria-busy');
+  });
 });
 
 describe('TimeInput locale time text (issue 8992)', () => {
