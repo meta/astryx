@@ -7,7 +7,7 @@
  *   onRestingHeightChange; id/isHidden
  * @output a frame filling its parent (pointer events pass through it) holding the sheet panel anchored to the bottom:
  *   grabber, pinned header, scrolling body. Stops are fractions of the parent's height, tallest first as BottomSheet's
- *   `detentIndex`; the lowest grows to show the grabber and the whole header
+ *   `detentIndex`; the lowest grows to show the grabber and the whole header (a middle stop below it is dropped)
  * @position the last child of a screen's content area (a map, a canvas), after the content it floats over; never in a
  *   Modal or a layer, so a screen pushed on top covers it and window-level overlays (the Showcase exit nub) stay above it
  * RN/system control: none — UIKit's sheet is a presented view controller (UISheetPresentationController) and cannot live
@@ -159,8 +159,11 @@ export const INLINE_SHEET_DRAG_SLOP = 6;
 const EDGE = 0.5;
 
 /**
- * The visible heights of the stops, tallest first: BottomSheet's geometry over the container, the lowest stop raised
- * to `peekFloor` (the grabber, the whole header and what lies under it) but never above the next stop.
+ * The visible heights of the stops, tallest first: BottomSheet's geometry over the container, the lowest stop set to
+ * `peekFloor` (the grabber, the whole header and what lies under it), never above the full stop. A header taller than
+ * a middle stop drops that stop (the lowest shows the whole header, so the controls in it are never cut at large text:
+ * capped at the next stop, the peek hid the header's last rows under the bar). A header as tall as the full stop
+ * leaves that stop alone.
  */
 export function inlineSheetHeights(input: {
   sheetHeight: number;
@@ -176,8 +179,16 @@ export function inlineSheetHeights(input: {
     offset => sheetHeight - offset,
   );
   if (heights.length > 1 && peekFloor > 0) {
-    const last = heights.length - 1;
-    heights[last] = Math.min(peekFloor, heights[last - 1]!);
+    const full = heights[0]!;
+    const lowest = Math.min(peekFloor, full);
+    if (lowest >= full) {
+      return [full];
+    }
+    return [
+      full,
+      ...heights.slice(1, -1).filter(height => height > lowest),
+      lowest,
+    ];
   }
   return heights;
 }

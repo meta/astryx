@@ -234,7 +234,7 @@ export function PostCard({
             post.location ? `${author.name}, ${post.location}` : author.name
           }
           testID={`${testID}-author`}>
-          <Avatar name={author.name} size="md" tooltip={false} />
+          <Avatar name={author.name} alt="" size="md" tooltip={false} />
           <View
             style={
               isAuthorStacked(a.textScale)

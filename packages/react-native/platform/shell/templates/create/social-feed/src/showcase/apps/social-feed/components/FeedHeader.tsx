@@ -182,6 +182,8 @@ export function ComposerPrompt(): React.JSX.Element {
   const a = useAstryx();
   const s = useHeaderStyles();
   const nav = useSocialNav();
+  // The press region is the one stop and names you; the face inside is decorative (`alt=""`), else Android takes the
+  // named image as a second Tab and TalkBack stop.
   const avatar = (
     <PressRegion
       onPress={() => nav.openProfile(ME.id)}
@@ -189,7 +191,7 @@ export function ComposerPrompt(): React.JSX.Element {
       radius={a.tokens.radius.full}
       hitSlop={COMPOSER_AVATAR_SLOP}
       testID="social-composer-avatar">
-      <Avatar name={ME.name} size={40} tooltip={false} />
+      <Avatar name={ME.name} alt="" size={40} tooltip={false} />
     </PressRegion>
   );
   const photo = (
@@ -337,7 +339,12 @@ export function StoriesRow(): React.JSX.Element {
                     style={s.ring}
                     testID={`social-story-ring-${index}-${seen ? 'seen' : 'unseen'}`}>
                     <AvatarRing variant={seen ? 'seen' : 'unseen'}>
-                      <Avatar name={who.name} size={32} tooltip={false} />
+                      <Avatar
+                        name={who.name}
+                        alt=""
+                        size={32}
+                        tooltip={false}
+                      />
                     </AvatarRing>
                   </View>
                 </View>
