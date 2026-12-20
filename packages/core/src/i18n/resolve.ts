@@ -141,8 +141,19 @@ export function getResolve(
     }
 
     if (values === undefined) {
-      // Static string — skip the parser entirely for the common case
-      return result;
+      // A message with no apostrophe needs no unquoting: it is returned as
+      // written, with no parse. An apostrophe can quote a literal brace or
+      // stand for itself doubled ('' is one apostrophe), so such a message is
+      // formatted. One that also needs values it was not given stays as
+      // written.
+      if (!result.includes("'")) {
+        return result;
+      }
+      try {
+        return getFormatter(result, locale).format() as string;
+      } catch {
+        return result;
+      }
     }
 
     const formatted = getFormatter(result, locale).format(values);
