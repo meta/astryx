@@ -282,6 +282,8 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    // Keyboard focus stays in sight in this window, a dialog's included (focus/AstryxFocusReveal.kt; idempotent).
+    org.astryx.platform.focus.AstryxFocusReveal.install(rootView)
     // An outer back owner (AstryxBackOrder): an embedder re-asserting itself has this runtime's stacks re-add after it.
     org.astryx.platform.AstryxBackOrder.registerOuter(this, { (it as AstryxStackHostView).engine.runtime }) { (it as AstryxStackHostView).reinstallBackCallback() }
     attachHostFragment()
