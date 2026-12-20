@@ -187,7 +187,7 @@ their public value/prop types, `useTranslator`, `TranslatorFn`, `useLocale`,
 `ProviderMessagesByLocale`, and `Overrides`, and the `Translator` interface.
 Shipped catalogs are published under `@astryxdesign/core/locales/`: `<tag>.json`
 is the rich authored catalog and `<tag>.generated.js` is its runtime string map,
-for all 30 shipped locales plus `pseudo`.
+for all 31 shipped locales plus `pseudo`.
 
 ## Boundaries and invariants
 
@@ -435,6 +435,8 @@ inferred from an implementation pull request.
   `packages/core/src/hooks/useStreamingText.ts` — locale-independent grapheme
   segmentation; this does not admit locale-sensitive word/sentence segmentation
   without the provider-locale helper contract.
+- `packages/charts/src/internal/wordSegments.ts` — word boundaries for the
+  provider locale, which category axis labels wrap at.
 - `packages/core/src/utils/typeaheadMatch.ts` — the shared fold that
   type-to-select matching uses (INV17): it ignores marks and folds stroked
   letters and dotless or dotted i, and changes no sorting, filtering, or

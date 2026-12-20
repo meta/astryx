@@ -106,10 +106,10 @@ export const SWIPE_DISTANCE = 32;
  * @source measured: UIKit lab, iOS 26.2 simulator, `.date` `.inline` in a
  *   medium-detent sheet, 100 pt drags from the grid at 45°, 47.5°, 50°,
  *   52.5° and 55°, slow and fast, three each, logged per touch sample
- *   (motion/MEASUREMENTS.md M-DP01), Oct 25 2026: every drag was decided on
- *   the first sample where |dx| or |dy| reached 10 pt; the grid took it when
- *   |dx| had (first samples (10.0, 11.0), (10.7, 12.7)) and the sheet when
- *   only |dy| had ((9.7, 11.3), (8.0, 10.3))
+ *   (motion/MEASUREMENTS.md M-DP01): every drag was decided on the first
+ *   sample where |dx| or |dy| reached 10 pt; the grid took it when |dx| had
+ *   (first samples (10.0, 11.0), (10.7, 12.7)) and the sheet when only |dy|
+ *   had ((9.7, 11.3), (8.0, 10.3))
  */
 const PAGER_DECISION_TRAVEL = UIKIT_GESTURES.pan.hysteresis.value;
 

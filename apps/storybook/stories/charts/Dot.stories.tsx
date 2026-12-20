@@ -14,6 +14,7 @@ const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Dot',
   component: Chart,
   tags: ['autodocs'],
+  parameters: {controls: {disable: true}},
 };
 export default meta;
 
@@ -30,8 +31,14 @@ const axes = (
  * than their weight predicts. Check: there are 60 dots on numeric x and y
  * axes. For thousands of points, use `dotGL`.
  */
-export const Scatter: StoryObj = {
-  render: () => (
+export const Scatter: StoryObj<{radius: number; opacity: number}> = {
+  args: {radius: 4, opacity: 0.7},
+  argTypes: {
+    radius: {control: {type: 'range', min: 1, max: 10, step: 1}},
+    opacity: {control: {type: 'range', min: 0.1, max: 1, step: 0.1}},
+  },
+  parameters: {controls: {disable: false, include: ['radius', 'opacity']}},
+  render: ({radius, opacity}) => (
     <Chart
       data={pageWeightLoadTimeData}
       xKey="pageWeightKb"
@@ -39,8 +46,8 @@ export const Scatter: StoryObj = {
       subtitle="Load time (ms) against page weight (KB), 60 pages of one site"
       series={[
         dot('loadTimeMs', {
-          radius: 4,
-          opacity: 0.7,
+          radius,
+          opacity,
           label: 'Load time',
         }),
       ]}

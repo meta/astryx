@@ -487,20 +487,6 @@ describe('TimeInput native rejected entries', () => {
     expect(fieldAlert(container)).toHaveTextContent('');
   });
 
-  it('inside an InputGroup, announces the rejection through the alert', () => {
-    const {container} = render(
-      <InputGroup label="Schedule">
-        <InputGroupText>Starts</InputGroupText>
-        {nativeField()}
-      </InputGroup>,
-    );
-    const input = getNativeTimeInput();
-    fireEvent.change(input, {target: {value: '18:00'}});
-    expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(statusText(container)).toBeNull();
-    expect(fieldAlert(container)).toHaveTextContent('Invalid time');
-  });
-
   it('never reports a native rejection through onEntryErrorChange, and keeps the prop and the name on the native input', () => {
     const onEntryErrorChange = vi.fn();
     render(

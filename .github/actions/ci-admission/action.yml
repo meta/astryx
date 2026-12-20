@@ -13,8 +13,8 @@
 #   (`phase: whole`). A waiting run so holds only its one waiting job, plus a
 #   Storybook build that found room. A step that uses this action MUST be named
 #   "Wait for room under the CI ceiling": a waiting run is found by that name.
-# - A pull-request run that finds no room waits like the others, on its slim
-#   runner, until its longest wait. One still without room there is turned
+# - A pull-request run that finds no room waits like the others until its
+#   longest wait. One still without room there is turned
 #   away (`full`): CI is full, and the run stops with that message, unless it
 #   is the only pull-request run to start there in ten minutes and no run that
 #   waited longer still waits. `main` runs are never turned away.
