@@ -548,7 +548,10 @@ function ConversionFunnel({segment}: {segment: Segment}) {
             tickLine={false}
             width={110}
           />
-          <Tooltip content={<FunnelTooltip />} cursor={{fill: GRID_STROKE}} />
+          <Tooltip
+            content={<FunnelTooltip />}
+            cursor={{fill: GRID_STROKE, stroke: 'none'}}
+          />
           <Bar dataKey="users" radius={4} isAnimationActive={false}>
             {bars.map(bar => (
               <Cell key={bar.key} fill={bar.color} />
