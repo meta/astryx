@@ -344,6 +344,17 @@ describe('slot pool', () => {
   });
 });
 
+/**
+ * Row mounts and unmounts (cumulative) after each step of the parking case, as the recycler before parked slots turned
+ * inert gives them: at rest, parked, back, after the fling.
+ */
+const MAIN_COUNTS: Array<[number, number]> = [
+  [114, 45],
+  [114, 53],
+  [122, 53],
+  [667, 597],
+];
+
 describe('Recycler', () => {
   it('mounts the visible rows plus a viewport (at least 900 pt) each way at rest', () => {
     const tree = mount({
@@ -839,6 +850,48 @@ describe('Recycler', () => {
         node => node.props.importantForAccessibility === 'no-hide-descendants',
       ),
     ).toBe(true);
+  });
+
+  it('parking adds no remount: a viewport that parks slots and brings them back, then a fling, mount and unmount the rows the earlier recycler does', () => {
+    let mounts = 0;
+    let unmounts = 0;
+    function Counted({title}: {title: string}): React.JSX.Element {
+      React.useEffect(() => {
+        mounts += 1;
+        return () => {
+          unmounts += 1;
+        };
+      }, []);
+      return (
+        <Pressable accessibilityRole="button" onPress={() => undefined}>
+          <Text>{title}</Text>
+        </Pressable>
+      );
+    }
+    const tree = mount({
+      data: items(400),
+      itemHeight: 44,
+      renderItem: item => <Counted title={item.title} />,
+      keepParked: 8,
+      slotOrder: 'row',
+    });
+    layout(tree, 1000);
+    scrollTo(tree, 3000);
+    const counts: Array<[number, number]> = [[mounts, unmounts]];
+    // A smaller viewport parks slots; the larger one brings slots back.
+    layout(tree, 500);
+    counts.push([mounts, unmounts]);
+    layout(tree, 1000);
+    counts.push([mounts, unmounts]);
+    // A fling down and back.
+    for (let step = 1; step <= 20; step += 1) {
+      scrollTo(tree, 3000 + step * 600);
+    }
+    for (let step = 19; step >= 0; step -= 1) {
+      scrollTo(tree, 3000 + step * 600);
+    }
+    counts.push([mounts, unmounts]);
+    expect(counts).toEqual(MAIN_COUNTS);
   });
 
   it('keyboard focus: a parked slot is inert (on Android its rows’ controls leave the focus search); a live one is not', () => {
