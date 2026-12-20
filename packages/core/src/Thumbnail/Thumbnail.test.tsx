@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, it, expect, vi} from 'vitest';
-import {render, screen, fireEvent} from '@testing-library/react';
+import {render, screen, fireEvent, waitFor} from '@testing-library/react';
 import {InternationalizationProvider} from '../i18n/InternationalizationProvider';
 import userEvent from '@testing-library/user-event';
 import {Thumbnail} from './Thumbnail';
@@ -211,6 +211,87 @@ describe('Thumbnail', () => {
     // Label should exist in DOM (tooltip) but not as a direct child text node
     const thumb = screen.getByTestId('thumb');
     expect(thumb.textContent).not.toContain('photo.png');
+  });
+
+  describe('label tooltip', () => {
+    /** A finger's tap, in the order a browser dispatches it. */
+    const tap = (element: HTMLElement) => {
+      fireEvent.pointerEnter(element, {pointerType: 'touch'});
+      fireEvent.pointerDown(element, {pointerType: 'touch'});
+      fireEvent.pointerUp(element, {pointerType: 'touch'});
+      fireEvent.mouseEnter(element);
+      fireEvent.click(element);
+    };
+    /** The open label tooltips: the layer mounts when it opens. */
+    const openTooltips = () => screen.queryAllByRole('tooltip', {hidden: true});
+
+    it.each(['Open', 'Remove'])(
+      'shows the label on keyboard focus of %s, which keeps focus',
+      async action => {
+        const user = userEvent.setup();
+        render(
+          <Thumbnail label="file.png" onClick={() => {}} onRemove={() => {}} />,
+        );
+        const button = screen.getByRole('button', {
+          name: `${action} file.png`,
+        });
+        await user.tab();
+        if (action === 'Remove') {
+          await user.tab();
+        }
+        expect(button).toHaveFocus();
+        await waitFor(() => {
+          expect(openTooltips().map(tip => tip.textContent)).toEqual([
+            'file.png',
+          ]);
+        });
+        expect(button).toHaveFocus();
+      },
+    );
+
+    it('opens the thumbnail on a tap on Open, without the label', async () => {
+      const onClick = vi.fn();
+      render(<Thumbnail label="file.png" onClick={onClick} />);
+      tap(screen.getByRole('button', {name: 'Open file.png'}));
+      expect(onClick).toHaveBeenCalledOnce();
+      await new Promise(resolve => setTimeout(resolve, 300));
+      expect(openTooltips()).toEqual([]);
+    });
+
+    it('removes on a tap on Remove of an openable thumbnail, without the label', async () => {
+      const onRemove = vi.fn();
+      render(
+        <Thumbnail label="file.png" onClick={() => {}} onRemove={onRemove} />,
+      );
+      tap(screen.getByRole('button', {name: 'Remove file.png'}));
+      expect(onRemove).toHaveBeenCalledOnce();
+      await new Promise(resolve => setTimeout(resolve, 300));
+      expect(openTooltips()).toEqual([]);
+    });
+
+    it('shows the label on a tap on a loading Open, which cannot act', async () => {
+      const onClick = vi.fn();
+      render(
+        <Thumbnail label="file.png" src="/a.png" onClick={onClick} isLoading />,
+      );
+      tap(screen.getByRole('button', {name: 'Open file.png'}));
+      expect(onClick).not.toHaveBeenCalled();
+      await waitFor(() => {
+        expect(openTooltips().map(tip => tip.textContent)).toEqual([
+          'file.png',
+        ]);
+      });
+    });
+
+    it('shows the label on a tap on the image of a thumbnail without Open', async () => {
+      render(<Thumbnail label="file.png" src="/a.png" onRemove={() => {}} />);
+      tap(screen.getByRole('presentation', {hidden: true}));
+      await waitFor(() => {
+        expect(openTooltips().map(tip => tip.textContent)).toEqual([
+          'file.png',
+        ]);
+      });
+    });
   });
 
   it('calls onRemove when remove button is clicked', async () => {
