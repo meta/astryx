@@ -129,21 +129,6 @@ Selector's and MultiSelector's options FR1–FR5
 - **Held pointer:** a press that has not lifted, tracked across the group.
 - **Lifted action:** the enabled action under the pointer when it lifts.
 
-### Menu press module block
-
-The press, slide and release model members compose, in the vocabulary of `architecture:component-contracts`: the row lifted on acts once.
-
-```astryx
-module: menu-press
-doc: 'Press, slide and release across a menu: the row lifted on acts once.'
-ports: {}
-events:
-  pointer-down: the part it runs on
-  pointer-move: the part it runs on
-  pointer-up: the part it runs on
-  activate: the part it runs on
-```
-
 ## Cross-component invariants
 
 - **FR1 — The lift decides.** Under the touch presentation (`spec:AST-094`
