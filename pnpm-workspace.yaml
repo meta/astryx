@@ -25,8 +25,11 @@ minimumReleaseAgeExclude:
   - '@astryxdesign/*'
 
 # Single source of truth for the workspace's vite version: every consumer
-# (root test config, packages/build) declares "vite": "catalog:", so a bump
-# lands here once and cannot split the workspace across two vite majors.
+# declares "vite": "catalog:", so a bump lands here once and cannot split the
+# workspace across two vite majors. packages/build is the exception: it
+# publishes vite as a peer, and a narrower published peer range is a breaking
+# change (spec:AST-017 FR12), so its peer stays a literal range at the oldest
+# vite it supports.
 # vite 8 requires @vitejs/plugin-react >= 5 (4.x peers stop at vite 7) —
 # bump them together. The standalone example apps and the vibe-tests
 # preview app pin their own vite; keep them on the same major by hand.
@@ -82,7 +85,7 @@ overrides:
   # Entries the graph now reaches on its own get pruned — no alignment or dedup
   # forces.
   # next@15 pins postcss 8.4.31. Drop when Next raises its postcss dep.
-  postcss: ^8.5.23
+  postcss: ^8.5.35
   # tsup@8.5 resolves esbuild 0.27.7. Drop when tsup raises its range.
   esbuild: '>=0.28.1'
   # read-yaml-file 1.x is stuck on js-yaml 3.x (`safeLoad`, no CVE-2026-53550

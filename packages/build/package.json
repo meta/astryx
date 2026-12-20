@@ -57,7 +57,7 @@
     "@babel/core": ">=7.0.0",
     "@stylexjs/babel-plugin": ">=0.18.0",
     "@stylexjs/unplugin": ">=0.18.0",
-    "vite": "catalog:"
+    "vite": "^8.1.3"
   },
   "dependencies": {
     "autoprefixer": "^10.7.1",
