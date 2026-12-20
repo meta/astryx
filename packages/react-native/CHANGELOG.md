@@ -7,7 +7,8 @@
   removed the whole Modal window without `onRequestClose`: a menu open in a full-screen modal route closed together with
   the route's window (the route stayed presented in JavaScript), and a dialog, sheet or palette in a Modal went away
   without its owner hearing it. Escape now reaches the Modal's `onRequestClose` once, on its release, as Back does: the
-  topmost layer closes and the window stays up until its owner closes it. No app change is needed.
+  topmost layer closes and the window stays up until its owner closes it. While the software keyboard shows in the
+  Modal, Escape first hides it, as Back does. No app change is needed.
 - **Android: a screen in a stack nested in another stack's new screen takes its initial focus from its own top.** Out
   of touch mode, when a stack's new screen holds another stack whose own new screen is still settling (an app opened
   inside another app), the outer screen could settle first and focus whatever of the inner screen was ready at that

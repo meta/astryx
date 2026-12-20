@@ -69,7 +69,18 @@ class AstryxDialogBackTest {
     assertEquals(KeyOutcome.CONSUMED, AstryxDialogBack.outcome(isBackKey = true, isUp = false, downTime = 1000, handledAt = null))
     assertEquals(KeyOutcome.CONSUMED, AstryxDialogBack.outcome(isBackKey = true, isUp = false, downTime = 1000, handledAt = 900))
     // Its UP then goes to the dispatcher once (no OnBackInvoked path answers the escape key).
-    assertEquals(KeyOutcome.DISPATCHER, up(handledAt = null))
+    assertEquals(KeyOutcome.DISPATCHER, AstryxDialogBack.outcome(isBackKey = true, isUp = true, downTime = 1000, handledAt = null, isEscape = true))
+  }
+
+  // The IME takes Back (its own back callback hides it) but never Escape: while the software keyboard shows, Escape's UP
+  // hides it as that callback would, and closes nothing; the next Escape closes the layer, as the next Back does.
+  @Test
+  fun escapeWhileTheKeyboardShowsHidesIt() {
+    assertEquals(KeyOutcome.HIDE_IME, AstryxDialogBack.outcome(isBackKey = true, isUp = true, downTime = 1000, handledAt = null, imeShown = true, isEscape = true))
+    // The keyboard went down during the press without Escape (the IME took nothing): the press goes to the dispatcher.
+    assertEquals(KeyOutcome.DISPATCHER, AstryxDialogBack.outcome(isBackKey = true, isUp = true, downTime = 1000, handledAt = null, imeHiddenAt = 1003, isEscape = true))
+    // A press the dispatcher already answered stays consumed.
+    assertEquals(KeyOutcome.CONSUMED, AstryxDialogBack.outcome(isBackKey = true, isUp = true, downTime = 1000, handledAt = 1040, imeShown = true, isEscape = true))
   }
 
   // When React Native's own dialog callback answers (an app Modal whose stack is at its root, or a namespaced

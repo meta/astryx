@@ -23,7 +23,8 @@
 //   window with no onRequestClose, so a menu open in a full-screen route closed with the route's window around it
 //   (the API 36 emulator runs: the Showcase's app window gone, its route still presented in JavaScript), where Back
 //   closes only the menu. With the DOWN consumed, Escape is the same press as Back: the UP goes to the dispatcher once,
-//   and onRequestClose lets JavaScript close the topmost layer.
+//   and onRequestClose lets JavaScript close the topmost layer. The IME never takes Escape, so while the software keyboard
+//   shows in the dialog's window, Escape's UP hides it (keeping the focus, as the IME's own back does) and goes no further.
 //   A press the software keyboard took is consumed too: while the IME shows in the dialog's window its own back callback
 //   (ImeBackAnimationController, the window's newest) hides it and marks nothing of ours, and the key's UP still reaches
 //   this listener (API 36: the IME hid, then the UP re-dispatched the press into JavaScript, whose keyboard rule —
@@ -50,6 +51,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.facebook.react.bridge.ReactContext
 import java.lang.ref.WeakReference
+import org.astryx.platform.app.AstryxImeBack
 import java.util.WeakHashMap
 
 internal object AstryxDialogBack {
@@ -64,6 +66,8 @@ internal object AstryxDialogBack {
     DISPATCHER,
     /** To the activity's onKeyUp, as React Native sends every other key. */
     ACTIVITY,
+    /** Hide the software keyboard and consume: an escape key's press while it shows (the IME's own back does this). */
+    HIDE_IME,
     /** Not ours: the dialog's own handling continues (another key's DOWN). */
     PASS,
   }
@@ -72,13 +76,16 @@ internal object AstryxDialogBack {
    * [isBackKey]: the back or escape key; [handledAt]: when the dispatcher last answered a back (uptime ms, or null);
    * [imeShown]: the software keyboard shows in the dialog's window at the key's UP; [imeHiddenAt]: when it last went
    * down there (uptime ms, or null). A press the IME took (shown now, or hidden since the key's down) is consumed. The
-   * back or escape key's DOWN is consumed too: Dialog.onKeyDown would cancel the dialog on the escape key's.
+   * back or escape key's DOWN is consumed too: Dialog.onKeyDown would cancel the dialog on the escape key's. [isEscape]:
+   * the escape key, which the IME never takes: while the IME shows, its press hides it as the IME's own back does, so
+   * Escape is the same press as Back there too (the next one closes the layer).
    */
-  fun outcome(isBackKey: Boolean, isUp: Boolean, downTime: Long, handledAt: Long?, imeShown: Boolean = false, imeHiddenAt: Long? = null): KeyOutcome =
+  fun outcome(isBackKey: Boolean, isUp: Boolean, downTime: Long, handledAt: Long?, imeShown: Boolean = false, imeHiddenAt: Long? = null, isEscape: Boolean = false): KeyOutcome =
       when {
         !isBackKey -> if (isUp) KeyOutcome.ACTIVITY else KeyOutcome.PASS
         !isUp -> KeyOutcome.CONSUMED
         handledAt != null && handledAt >= downTime -> KeyOutcome.CONSUMED
+        isEscape -> if (imeShown) KeyOutcome.HIDE_IME else KeyOutcome.DISPATCHER
         imeShown || (imeHiddenAt != null && imeHiddenAt >= downTime) -> KeyOutcome.CONSUMED
         else -> KeyOutcome.DISPATCHER
       }
@@ -135,7 +142,7 @@ internal object AstryxDialogBack {
       val isBackKey = keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
       val isUp = event.action == KeyEvent.ACTION_UP
       val ime = isBackKey && isUp && imeShown(held.get()?.window?.peekDecorView())
-      val result = outcome(isBackKey, isUp, event.downTime, AstryxBackOrder.handledAt(), ime, imeHiddenAt)
+      val result = outcome(isBackKey, isUp, event.downTime, AstryxBackOrder.handledAt(), ime, imeHiddenAt, keyCode == KeyEvent.KEYCODE_ESCAPE)
       if (isBackKey) android.util.Log.d(TAG, "back key ${if (event.action == KeyEvent.ACTION_DOWN) "down" else "up"}: $result")
       when (result) {
         KeyOutcome.CONSUMED -> true
@@ -144,6 +151,10 @@ internal object AstryxDialogBack {
           true
         }
         KeyOutcome.ACTIVITY -> context.get()?.currentActivity?.onKeyUp(keyCode, event) ?: false
+        KeyOutcome.HIDE_IME -> {
+          AstryxImeBack.hideIfVisible(held.get()?.window)
+          true
+        }
         KeyOutcome.PASS -> false
       }
     }
