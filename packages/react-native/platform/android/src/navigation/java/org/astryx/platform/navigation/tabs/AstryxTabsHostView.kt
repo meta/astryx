@@ -36,6 +36,15 @@
 // Insets: the window's system bars and cut-out within the host, with the bar (or rail) and the accessory folded in,
 // reach each tab as WindowInsets (a nested stack reads them normally) and, for a stack-less tab, as onScreenInsetsChange.
 //
+// On-screen keyboard: while a docked IME is up, the bar and the accessory are GONE. They leave touch, the
+// accessibility tree and keyboard focus. The content's insets drop them. On iOS the keyboard covers them.
+// Under edge-to-edge the window keeps its height with the IME up, so the IME would draw over the bar and take its
+// taps. The bar goes when the IME's show animation ends and comes back when its hide starts
+// (WindowInsetsAnimationCompat), so the IME covers it through both (AstryxTabsLogic.imeCoversBarAfter); a change
+// with no animation applies at once. A hardware keyboard with no on-screen IME, or a floating IME, has no bottom IME
+// inset and leaves the bar. The rail stays; an accessory beside it docks at the bottom, under the IME, and leaves as
+// with the bar.
+//
 // Work in progress: built and JVM-tested, not registered (AstryxPlatformNavigationPackage.kt); no device evidence yet,
 // so nothing here is a device, accessibility or support claim.
 // a11y-alternative: a long-clickable destination gets TalkBack's long-click action (ACTION_LONG_CLICK) by itself, running
@@ -78,6 +87,7 @@ import android.widget.TextView
 import androidx.core.graphics.Insets
 import androidx.core.view.MenuItemCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import com.facebook.react.uimanager.PixelUtil
 import com.google.android.material.badge.BadgeDrawable
@@ -295,10 +305,65 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
     set(value) {
       if (field == value) return
       field = value
-      navView?.visibility = if (value) View.GONE else View.VISIBLE
+      applyBarVisibility()
       requestMetrics()
       relayout()
     }
+
+  /** A docked on-screen IME covers the bar now (AstryxTabsLogic.imeCoversBarAfter); kept across a bar/rail switch. */
+  private var imeDocked = false
+  /** An IME animation is running (between its onPrepare and onEnd): its end-state insets dispatch is not applied. */
+  private var imeAnimating = false
+  /** The IME takes the bar away (the bar kind only: the rail stays). */
+  private val imeRemovesBar: Boolean
+    get() = AstryxTabsLogic.imeRemovesBar(kind, imeDocked)
+  /** The IME takes the docked bottom accessory away (beside the rail too: the accessory docks at the bottom). */
+  private val imeRemovesAccessory: Boolean
+    get() = AstryxTabsLogic.imeRemovesAccessory(imeDocked)
+  /** The bar (or rail) is out of the layout: `tabBarHidden`, or a docked IME covers the bar. */
+  private val isBarOut: Boolean
+    get() = tabBarHidden || imeRemovesBar
+
+  private fun setImeDocked(value: Boolean) {
+    if (imeDocked == value) return
+    imeDocked = value
+    applyBarVisibility()
+    requestMetrics()
+    relayout()
+  }
+
+  private fun applyBarVisibility() {
+    navView?.visibility = if (isBarOut) View.GONE else View.VISIBLE
+    accessorySlot.visibility = if (accessory != null && !imeRemovesAccessory) View.VISIBLE else View.GONE
+  }
+
+  /** The IME's bottom inset in [insets] (px), 0 while it is not visible. */
+  private fun imeBottom(insets: WindowInsetsCompat?): Int =
+      if (insets != null && insets.isVisible(IME_TYPE)) insets.getInsets(IME_TYPE).bottom else 0
+
+  /** Follows the IME's show and hide; the tabs' own content (a keyboard dock inside a tab) still gets every callback. */
+  private val imeAnimationCallback =
+      object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+        override fun onPrepare(animation: WindowInsetsAnimationCompat) {
+          if (animation.typeMask and IME_TYPE != 0) imeAnimating = true
+        }
+
+        override fun onStart(animation: WindowInsetsAnimationCompat, bounds: WindowInsetsAnimationCompat.BoundsCompat): WindowInsetsAnimationCompat.BoundsCompat {
+          if (animation.typeMask and IME_TYPE == 0) return bounds
+          imeAnimating = true
+          // The root insets carry the animation's end state here: a hide brings the bar back now, a show keeps it.
+          setImeDocked(AstryxTabsLogic.imeCoversBarAfter(imeDocked, imeBottom(ViewCompat.getRootWindowInsets(this@AstryxTabsHostView)), settled = false))
+          return bounds
+        }
+
+        override fun onProgress(insets: WindowInsetsCompat, runningAnimations: MutableList<WindowInsetsAnimationCompat>): WindowInsetsCompat = insets
+
+        override fun onEnd(animation: WindowInsetsAnimationCompat) {
+          if (animation.typeMask and IME_TYPE == 0) return
+          imeAnimating = false
+          setImeDocked(AstryxTabsLogic.imeCoversBarAfter(imeDocked, imeBottom(ViewCompat.getRootWindowInsets(this@AstryxTabsHostView)), settled = true))
+        }
+      }
   internal var activeTint: Int? = null
     set(value) {
       field = value
@@ -443,7 +508,7 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
       is AstryxTabAccessoryView -> {
         child.host = this
         accessorySlot.addView(child)
-        accessorySlot.visibility = View.VISIBLE
+        accessorySlot.visibility = if (imeRemovesAccessory) View.GONE else View.VISIBLE
         child.retagInteraction()
       }
       else -> content.addView(child) // not part of the contract; kept mounted so Fabric's bookkeeping holds
@@ -525,7 +590,7 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
     view.setLabelMaxLines(labels.maxLines)
     // This host rebuilds the bar at a new font size (onConfigurationChanged): core's font-scale finish must not rescale it too.
     view.setTag(org.astryx.platform.R.id.astryx_sizes_itself_with_font_scale, true)
-    view.visibility = if (tabBarHidden) View.GONE else View.VISIBLE
+    view.visibility = if (isBarOut) View.GONE else View.VISIBLE
     view.setOnItemSelectedListener { item ->
       // A user's tap never checks a destination by itself (a refused tab must stay unchecked): the host decides and
       // checks programmatically (checkSelected, which is the one path that answers true).
@@ -554,6 +619,7 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
     barHiddenByScroll = false
     hideOnScroll.reset()
     buildNavView()
+    applyBarVisibility()
     requestMetrics()
     relayout()
   }
@@ -951,6 +1017,9 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
       if (before != after) Log.d(TAG, "insets dispatched: $before -> $after")
     }
     rawInsets = compat
+    // An IME change with no animation (an older OS, a height change, rotation) applies at once; during an animation the
+    // dispatch carries its end state, which the animation's own start and end apply instead.
+    if (!imeAnimating) setImeDocked(AstryxTabsLogic.imeCoversBarAfter(imeDocked, imeBottom(compat), settled = true))
     // The bar pads itself for the insets (Material's own listener) and the rail is padded by the host: a padding change
     // re-measures the bar or rail (layoutNavAgain).
     if (dispatchInsetsToNav(compat)) layoutNavAgain()
@@ -1086,6 +1155,7 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    ViewCompat.setWindowInsetsAnimationCallback(this, imeAnimationCallback)
     ViewCompat.requestApplyInsets(this)
     accessibilityManager()?.addTouchExplorationStateChangeListener(touchExplorationListener)
     display?.let { rotationGate.changed(it.rotation) }
@@ -1097,6 +1167,8 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
 
   override fun onDetachedFromWindow() {
     super.onDetachedFromWindow()
+    ViewCompat.setWindowInsetsAnimationCallback(this, null)
+    imeAnimating = false
     accessibilityManager()?.removeTouchExplorationStateChangeListener(touchExplorationListener)
     displayManager()?.unregisterDisplayListener(displayListener)
     AstryxNightMode.remove(nightListener)
@@ -1142,9 +1214,9 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
     updateKind()
     val system = systemInsetsWithinHost()
     val view = navView
-    val barVisible = view != null && !tabBarHidden
+    val barVisible = view != null && !isBarOut
     val barHeight = if (barVisible && kind == TabBarKind.BAR) view!!.height else 0
-    val accessoryHeight = if (accessory != null) dpToPx(ACCESSORY_HEIGHT_DP) else 0
+    val accessoryHeight = if (accessory != null && !imeRemovesAccessory) dpToPx(ACCESSORY_HEIGHT_DP) else 0
     val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
     val insetsDp = AstryxTabsLogic.contentInsets(
         TabInsets(dp(system.top), dp(system.right), dp(system.bottom), dp(system.left)),
@@ -1196,7 +1268,7 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
     val w = r - l
     val h = b - t
     val view = navView
-    val railWidth = if (view != null && kind == TabBarKind.RAIL && !tabBarHidden) view.measuredWidth else 0
+    val railWidth = if (view != null && kind == TabBarKind.RAIL && !isBarOut) view.measuredWidth else 0
     if (railWidth != lastRailWidth) {
       if (rotationGate.seen) Log.d(TAG, "rail width $railWidth (padding start ${view?.paddingStart})")
       lastRailWidth = railWidth
@@ -1208,7 +1280,7 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
     content.measure(MeasureSpec.makeMeasureSpec(contentRight - contentLeft, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
     content.layout(contentLeft, 0, contentRight, h)
     var accessoryBottom = h
-    if (view != null && !tabBarHidden) {
+    if (view != null && !isBarOut) {
       if (kind == TabBarKind.RAIL) {
         view.layout(frames.railLeft, 0, frames.railRight, h)
         accessoryBottom = h - systemInsetsWithinHost().bottom
@@ -1445,6 +1517,7 @@ public class AstryxTabsHostView(context: Context, internal val engine: AstryxNav
     private const val MORE_ID = 0x7ab5
     private const val BAR_SLIDE_MS = 180L
     private val SYSTEM_TYPES = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+    private val IME_TYPE = WindowInsetsCompat.Type.ime()
 
     /** The docked accessory's height (iOS's UITabAccessory height; the iOS < 26 docked view uses the same). */
     const val ACCESSORY_HEIGHT_DP = 48f
