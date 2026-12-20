@@ -7,8 +7,9 @@
 // that becomes focusable, so a row far down a long list took it and the scroll view scrolled to it. The screen a change
 // brings on top takes its initial focus from its own top instead: its list stays at offset 0 and the control nearest its
 // top has the focus. Touch mode is unchanged (nothing takes focus), and a pop leaves the revealed screen the focus the
-// platform gives it. Tab and Shift+Tab from a pushed screen never land in the screen it covers, and walk the revealed
-// screen again after a pop. Runs on an emulator (needs the `navigation` capability):
+// platform gives it. Tab and Shift+Tab from a pushed screen never land in the screen it covers and reach every row of
+// its content (screens without an app bar here), and walk the revealed screen again after a pop. Runs on an emulator
+// (needs the `navigation` capability):
 // `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through `am instrument`.
 package org.astryx.platform.navigation.stack
 
