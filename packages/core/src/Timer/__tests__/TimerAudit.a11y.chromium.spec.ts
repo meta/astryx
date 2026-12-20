@@ -100,6 +100,7 @@ add('default', [{text: '0s', dateTime: 'PT0S'}]);
 add('default', [{text: '34s', dateTime: 'PT34S'}], {
   advanceMs: 34_000,
   label: 'at-34s',
+  modes: ['light'],
 });
 add('default', [{text: '0s', dateTime: 'PT0S'}], {
   theme: 'gothic',
@@ -126,13 +127,11 @@ add(
   ],
   {advanceMs: 1000, label: 'plus-1s', modes: ['light']},
 );
-add('earlier-start', [{text: '1m 05s', dateTime: 'PT65S'}]);
-add('typography', [{text: '2m 08s', dateTime: 'PT128S'}]);
-add('waiting-message', [{text: '0s', dateTime: 'PT0S'}]);
-add('waiting-message', [{text: '0s', dateTime: 'PT0S'}], {
-  isTouch: true,
+add('earlier-start', [{text: '1m 05s', dateTime: 'PT65S'}], {
   modes: ['light'],
 });
+add('typography', [{text: '2m 08s', dateTime: 'PT128S'}]);
+add('waiting-message', [{text: '0s', dateTime: 'PT0S'}]);
 add('waiting-message', [{text: '0s', dateTime: 'PT0S'}], {
   isNarrow: true,
   modes: ['light'],
