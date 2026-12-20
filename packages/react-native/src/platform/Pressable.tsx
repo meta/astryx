@@ -110,7 +110,7 @@ export function Pressable({
 
 /**
  * The press event an assistive activation passes to `onPress`. It has no position and no touches. A handler that reads
- * a position sets its own `onAccessibilityTap`. A library test checks inline handlers.
+ * a position sets its own `onAccessibilityTap`. A source rule (check:source) checks inline handlers.
  */
 function accessibilityTapEvent(): GestureResponderEvent {
   const timestamp = Date.now();
