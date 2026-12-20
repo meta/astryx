@@ -2736,7 +2736,8 @@ function rideNeighbour(
     };
     const hidden = (t: number) => Math.min(limit, Math.max(0, unheld(t)));
     // The edge starts or stops moving where the hidden length leaves or
-    // reaches 0 or `limit`. A crossing between two frame samples gets a frame.
+    // reaches 0 or `limit`. A crossing that two frame samples straddle gets a
+    // frame.
     const turns = boundCrossings(durationMs, unheld, [0, limit]);
     const sample = (frameAt: (t: number) => Keyframe) =>
       sampleOver(durationMs, frameAt, turns);
