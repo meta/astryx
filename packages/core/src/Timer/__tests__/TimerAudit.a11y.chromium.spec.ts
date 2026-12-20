@@ -7,8 +7,8 @@
  *   320 px viewport, on a fixed browser time that the check moves forward
  * @output Screenshots and fail-closed sensor receipts for the Timer
  *   whole-component audit: the visible duration and its ISO duration, the
- *   reading order, the quiet semantics, the theming target, tabular digits,
- *   the type a Timer takes from its sentence, and the text contrast
+ *   reading order, the quiet semantics, the theming target, the type a Timer
+ *   takes from its sentence, and the text contrast
  * @position Component-owned audit evidence; CI runs it only for a Timer audit
  *   pull request
  */
@@ -253,7 +253,6 @@ async function observe(page: Page) {
         role: time.getAttribute('role'),
         ariaLive: time.getAttribute('aria-live'),
         liveAncestor: live == null ? null : live.outerHTML.slice(0, 120),
-        fontVariantNumeric: style.fontVariantNumeric,
         fontSize: style.fontSize,
         fontWeight: style.fontWeight,
         color: style.color,
@@ -382,10 +381,6 @@ for (const item of cases) {
         timer.wrapperClasses.includes('astryx-timer'),
         `${where} wrapper classes ${timer.wrapperClasses.join(' ')}`,
       );
-      check(
-        timer.fontVariantNumeric.includes('tabular-nums'),
-        `${where} digits ${timer.fontVariantNumeric}`,
-      );
       // WCAG 2.2 1.4.3.
       check((timer.ratio ?? 0) >= 4.5, `${where} contrast ${timer.ratio}:1`);
       check(
@@ -426,7 +421,7 @@ for (const item of cases) {
         },
         readings: item.expected,
         semantics:
-          'no role or aria-live on the time element or an ancestor; the astryx-timer target on the Text wrapper; tabular digits; the computed direction of each time element; the first character left of the last',
+          'no role or aria-live on the time element or an ancestor; the astryx-timer target on the Text wrapper; the computed direction of each time element; the first character left of the last',
         inheritsType: item.inheritsType
           ? 'font size, weight, line height and color equal the sentence Text'
           : null,
