@@ -13,7 +13,8 @@
 // Any other focus, or a key with other modifiers, is left alone.
 //
 // Focus: React Native's views have no way for JavaScript to give one the keyboard focus, and the menu draws in a layer
-// above the screen, after it in the focus order. So after the action, on each of the next frames until it has drawn,
+// above the screen, after it in the focus order. So after the action, on each frame until it has drawn (for up to
+// MENU_WAIT_MS),
 // the first focusable view that was not in the window before the key takes the focus: the menu's first row. When the
 // menu closes and the focus was still in it (the window then has no focus, or gives it to its first focusable view),
 // the control the key opened it from takes the focus back, if it is still on screen. Focus that a person moved out of
@@ -23,6 +24,7 @@
 // Installed where key events for a screen's content pass: the stack screen (AstryxStackScreenView). Emulator evidence only.
 package org.astryx.platform.focus
 
+import android.os.SystemClock
 import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.View
@@ -36,8 +38,8 @@ internal object ContextMenuKey {
   /** The trigger's named action (src/internal/contextMenuAction.tsx SHOW_MENU_ACTION). */
   const val SHOW_MENU_ACTION: String = "showMenu"
 
-  /** How many frames after the action the menu may take to draw its first row. */
-  const val FRAMES_FOR_MENU: Int = 30
+  /** How long after the action the menu may take to draw its first row (it measures its trigger before it draws). */
+  const val MENU_WAIT_MS: Long = 1_000
 
   /** Whether [event] is a context-menu key: the Menu key with no modifiers, or Shift+F10. */
   fun isMenuKey(event: KeyEvent): Boolean =
@@ -112,7 +114,7 @@ internal object ContextMenuKey {
       private val window: WeakReference<View>,
       private val before: Set<View>,
   ) : Choreographer.FrameCallback, ViewTreeObserver.OnGlobalFocusChangeListener {
-    private var frames = 0
+    private val deadline = SystemClock.uptimeMillis() + MENU_WAIT_MS
     private var menu: List<View> = emptyList()
 
     fun start() = Choreographer.getInstance().postFrameCallback(this)
@@ -121,8 +123,7 @@ internal object ContextMenuKey {
       val root = window.get() ?: return
       val fresh = focusablesOf(root).filter { it !in before }
       if (fresh.isEmpty()) {
-        frames += 1
-        if (frames < FRAMES_FOR_MENU) Choreographer.getInstance().postFrameCallback(this)
+        if (SystemClock.uptimeMillis() < deadline) Choreographer.getInstance().postFrameCallback(this)
         return
       }
       menu = fresh

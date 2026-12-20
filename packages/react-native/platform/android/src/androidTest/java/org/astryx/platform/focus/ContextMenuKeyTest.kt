@@ -4,7 +4,7 @@
 // accessibility action (a ContextMenu trigger), through a host that hands them to ContextMenuKey as
 // AstryxStackScreenView does. The control's accessibility delegate stands in for React Native's: it lists the named
 // action under a custom id and, when the action runs, mounts a menu with two rows in a layer above the screen (as the
-// drawn ContextMenu does). The key's release runs the action, the menu's first row takes the keyboard focus, and when
+// drawn ContextMenu does). The key's down runs the action, the menu's first row takes the keyboard focus, and when
 // the menu closes the control has the focus again. Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`,
 // or the test APK through `am instrument`.
 package org.astryx.platform.focus
@@ -166,7 +166,7 @@ internal class ContextMenuKeyTest {
   fun theMenuKeyOpensTheFocusedControlsMenuAndTheMenuTakesTheFocus() {
     focusBubble()
     press(KeyEvent.KEYCODE_MENU)
-    assertEquals("the key's release ran the showMenu action once", 1, actionsRun)
+    assertEquals("the key down ran the showMenu action once", 1, actionsRun)
     waitForFocus(firstMenuRow(), "the menu's first row has the focus")
     closeMenu()
     waitForFocus(bubble, "the bubble has the focus back after the menu closed")

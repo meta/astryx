@@ -7,9 +7,12 @@
   action and from the More button a screen reader adds, and no key opened it. Now, on the focused trigger, the Menu
   key or Shift+F10 opens the menu against the trigger, as the web's keyboard-opened menu does: the key runs the
   trigger's "Show menu" action. The menu's first row then takes the keyboard focus. Escape or Back closes the menu,
-  and the trigger takes the focus back; focus that the person moved out of the open menu stays where they put it.
-  Other keys, and a focused control with no context menu, are left alone. This works in a stack screen; iOS is not
-  built (no key opens the menu there). No app change is needed.
+  and the trigger takes the focus back; focus that the person moved out of the open menu stays where they put it. It
+  works for a trigger in a stack screen whose focused element carries the "Show menu" action (the ContextMenu's single
+  child, or a library pressable inside it), and only when no view handled the key (a text field keeps its own); a
+  ContextMenu with several children, or one outside any stack screen (a Modal window without one: a Dialog, Drawer or
+  BottomSheet), gets no key. Other keys, and a focused control with no context menu, are left alone. iOS is not built
+  (no key opens the menu there). No app change is needed.
 - **Android: a tab bar hidden by scroll is no keyboard stop.** With `minimize="onScrollDown"` (drawn tabs) or
   `tabBarMinimizeBehavior: 'onScrollDown'` (the system tabs host), the bar slides below the screen as the content
   scrolls down, and Android's focus search ignores the slide, so Tab and the arrow keys stopped on tab items nobody could
