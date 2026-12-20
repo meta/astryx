@@ -773,7 +773,7 @@ importers:
   packages/charts:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../core
       '@stylexjs/stylex':
         specifier: '>=0.10.0'
@@ -989,7 +989,7 @@ importers:
   packages/lab:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../core
       '@stylexjs/stylex':
         specifier: '>=0.10.0'
@@ -1149,7 +1149,7 @@ importers:
   packages/richtext:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../core
       '@stylexjs/stylex':
         specifier: '>=0.10.0'
@@ -1240,7 +1240,7 @@ importers:
   packages/themes/butter:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1250,13 +1250,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../cli
 
   packages/themes/chocolate:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1266,13 +1266,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../cli
 
   packages/themes/gothic:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1282,13 +1282,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../cli
 
   packages/themes/matcha:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1298,13 +1298,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../cli
 
   packages/themes/neutral:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1314,20 +1314,20 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../cli
 
   packages/themes/probe:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../core
       react:
         specifier: '>=19'
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../cli
       tsup:
         specifier: ^8.3.0
@@ -1336,7 +1336,7 @@ importers:
   packages/themes/stone:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1346,13 +1346,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../cli
 
   packages/themes/y2k:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1362,7 +1362,7 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../../cli
 
   packages/vega:
@@ -1371,7 +1371,7 @@ importers:
         specifier: 0.1.9
         version: link:../charts
       '@astryxdesign/core':
-        specifier: 0.7.31
+        specifier: 0.7.32
         version: link:../core
       react:
         specifier: '>=19.2.0'
@@ -13656,7 +13656,7 @@ snapshots:
 
   '@testing-library/dom@10.4.2':
     dependencies:
-      '@babel/code-frame': 7.29.7
+      '@babel/code-frame': 7.29.17
       '@babel/runtime': 7.29.7
       '@types/aria-query': 5.0.4
       aria-query: 5.3.0
@@ -13840,7 +13840,7 @@ snapshots:
 
   '@types/ws@8.18.1':
     dependencies:
-      '@types/node': 25.9.4
+      '@types/node': 26.6.5
 
   '@types/yargs-parser@21.0.3': {}
 
@@ -14610,7 +14610,7 @@ snapshots:
 
   buffer-image-size@0.6.4:
     dependencies:
-      '@types/node': 25.9.4
+      '@types/node': 26.6.5
 
   bundle-name@4.1.0:
     dependencies:
@@ -16227,7 +16227,7 @@ snapshots:
 
   happy-dom@20.14.6:
     dependencies:
-      '@types/node': 25.9.4
+      '@types/node': 26.6.5
       '@types/whatwg-mimetype': 3.0.2
       '@types/ws': 8.18.1
       buffer-image-size: 0.6.4
