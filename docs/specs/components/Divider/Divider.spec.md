@@ -115,6 +115,42 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Full bleed   | false; true                                   | Consumes inherited logical container inset on the divider axis.                               | Every orientation                         | false        | component/container protocol | stable                                  | Missing variables resolve to zero                                                          |
 | Root surface | ref; DOM/data/ARIA; class/style/xstyle/events | Extends the semantic separator root.                                                          | Every divider                             | omitted      | public component API         | stable                                  | Accepted inputs compose; a caller `role` or `aria-orientation` is replaced today (FR6 gap) |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Divider
+cites: [FR1, FR2, FR5, AR1, AR2, AR3, AV1, AV3, FR4, FR6, ORD1, PR1]
+outcome:
+  role: separator
+  name: visible-label
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  divider group: {}
+  rule: {}
+  label: {}
+props:
+  orientation:
+    type: enum[horizontal,vertical]
+    default: horizontal
+    doc: Orientation of the divider.
+  label: {type: content, doc: Optional label centered on the divider.}
+  variant:
+    type: runtime(DividerVariant)
+    class: web
+    default: subtle
+    doc: Visual weight of the divider line.
+  isFullBleed:
+    type: boolean
+    default: false
+    doc: Extend the divider to container edges with negative margins.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                     | Basis                                                                       |

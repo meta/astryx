@@ -109,6 +109,98 @@ Consumer migration instructions belong in consumer docs and release notes.
 | field content  | label, description, status, labelIcon     | Names and explains the choice and communicates validation.                                                                           | All values and availability states.                     | label required        | caller and composed owners | stable                                 | typed values only                            |
 | size and width | `sm`, `md`; `SizeValue`                   | Sizes the indicator row and the complete field.                                                                                      | All states.                                             | `md`; intrinsic width | component                  | stable                                 | rejected by public types                     |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: CheckboxInput
+cites:
+  - FR1
+  - FR2
+  - FR3
+  - FR5
+  - FR7
+  - FR9
+  - AR4
+  - AV3
+  - FR8
+  - FR12
+  - FR13
+  - ORD1
+  - ORD2
+  - ORD3
+  - ORD4
+  - PR1
+  - AR1
+  - FR4
+  - FR14
+outcome:
+  role: checkbox
+  name: visible-label
+  described_by: visible-label
+  announces: [loading]
+  sequential: confirm
+  states: [checked, mixed, disabled, busy, required, invalid]
+parts:
+  root: {target: checkbox-input}
+  indicator: {target: checkbox-indicator}
+  mark: {target: checkbox-indicator-check}
+  spinner: {}
+  label text: {filled_by: label}
+  description:
+    filled_by: description
+    marks: [describes]
+props:
+  label:
+    type: text
+    required: true
+    doc: Accessible name; visible unless hidden.
+  value:
+    type: checked
+    required: true
+    doc: Checked, unchecked or mixed (controlled).
+  onChange:
+    type: callback(boolean preventable)
+    doc: Runs first with the next state; preventing it skips changeAction.
+  changeAction:
+    type: callback(boolean awaitable)
+    doc: Async change; shows the proposed state until it settles.
+  isLoading:
+    type: boolean
+    default: false
+    doc: 'Busy: refuses changes, keeps focus, spinner.'
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  isReadOnly:
+    type: boolean
+    default: false
+    doc: Keeps its value and focus; refuses changes (FR5).
+  size:
+    type: enum[sm,md]
+    default: md
+    doc: Control size; inherits the nearest size, else md.
+  labelIcon: {type: icon, doc: An icon before the label.}
+  _use: field
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  reason-tip:
+    part: root
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Basis                                                                                                               |

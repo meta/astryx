@@ -80,6 +80,28 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ------- | ------------------------------------------------------------------- | --------------------- | ----------------------------------------- | -------- | --------------- | --------- | ----------------------------------------- |
 | Keys    | `+`-separated key names; `mod`, named keys, aliases, any other text | The shortcut to show. | Always.                                   | required | `component:Kbd` | Stable    | An unknown key shows uppercased as typed. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Kbd
+cites: [FR1, FR2, FR4, AR1, AR2, AV1, FR3, ORD1, PR1]
+outcome:
+  role: image
+  name: own
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  shortcut: {}
+  key badge: {}
+props:
+  keys: {type: string, required: true, doc: Keyboard shortcut string.}
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Basis                                                                     |
