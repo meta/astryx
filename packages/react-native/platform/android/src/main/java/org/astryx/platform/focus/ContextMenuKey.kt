@@ -7,27 +7,30 @@
 // A ContextMenu's trigger carries the named accessibility action `showMenu` (TalkBack's actions list), which opens the
 // menu against the trigger. React Native keeps a view's accessibility actions on the view (its `accessibility_actions`
 // tag) and answers each one through the view's accessibility delegate, so the key needs no JavaScript of its own: as the
-// key goes down (a person may let go of Shift before F10), the view with the action (the focused view or its nearest
-// ancestor that has one) performs it, as TalkBack would. The key is consumed while such a view has the focus, so nothing
-// else acts on it; its release usually reaches the menu by then, outside the screen, where nothing acts on it either.
-// Any other focus, or a key with other modifiers, is left alone.
+// key goes down, the view with the action (the focused view or its nearest ancestor that has one) performs it, as
+// TalkBack would. That press is consumed, its release too, so nothing else acts on them (Android's own Menu key handling,
+// a development menu). Any other focus, or a key with other modifiers, is left alone.
 //
 // Focus: React Native's views have no way for JavaScript to give one the keyboard focus, and the menu draws in a layer
 // above the screen, after it in the focus order. So after the action, on each frame until it has drawn (for up to
 // MENU_WAIT_MS),
-// the first focusable view that was not in the window before the key takes the focus: the menu's first row. When the
-// menu closes and the focus was still in it (the window then has no focus, or gives it to its first focusable view),
+// the first focusable view that was not in the window before the key takes the focus: the menu's first row. The menu is
+// the layer around that row (a sub-menu's rows replace its rows inside it; when the focused row hides, its first row on
+// screen takes the focus). When the menu closes and the focus was still in it (the window then has no focus, or gives it to its first focusable view),
 // the control the key opened it from takes the focus back, if it is still on screen. Focus that a person moved out of
 // the open menu stays where they put it. Touch mode is left alone. Escape and Back close the menu through the back
 // path the menu already listens to (Escape falls back to Back in Android's key map; in a Modal's window, AstryxDialogBack).
 //
-// Installed where key events for a screen's content pass: the stack screen (AstryxStackScreenView). Emulator evidence only.
+// Installed with ForwardFocusOrder's listener: one per window that holds a stack screen, for the keys no view in the
+// window handled, so a Menu key or Shift+F10 that a control (a text field) handles stays with that control. Emulator
+// evidence only.
 package org.astryx.platform.focus
 
 import android.os.SystemClock
 import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.accessibility.AccessibilityNodeInfo
 import com.facebook.react.R
@@ -74,16 +77,34 @@ internal object ContextMenuKey {
   }
 
   /**
-   * The context-menu key under [root] (a stack screen): as it goes down (as the web's contextmenu event does), the focused
-   * control's `showMenu` action runs and the menu takes the focus. Returns true when the key is consumed (a control with
-   * the action has the focus).
+   * The context-menu keys that reach a window with no view handling them (ForwardFocusOrder's one listener per window).
+   * As a key goes down (as the web's contextmenu event does) on a focused control with the action, the action runs and
+   * the menu takes the focus; that press is consumed, its release too (by then the focus may be in the menu, and a
+   * person may let go of Shift before F10). It holds no view: the window root comes with each key.
    */
-  fun handle(root: View, event: KeyEvent): Boolean {
-    if (!isMenuKey(event)) return false
-    val target = menuTarget(root) ?: return false
-    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) open(target)
-    return true
+  class WindowKeys {
+    /** The down time of the press that opened a menu here (its release is consumed); NONE when there is none. */
+    private var openedAt = NONE
+
+    /** A key that reached [root]'s window with no view handling it; true when it is consumed. */
+    fun handle(root: View, event: KeyEvent): Boolean {
+      if (event.action == KeyEvent.ACTION_UP && openedAt != NONE && event.downTime == openedAt && isContextKeyCode(event.keyCode)) {
+        openedAt = NONE
+        return true
+      }
+      if (!isMenuKey(event)) return false
+      val target = menuTarget(root) ?: return false
+      if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+        openedAt = event.downTime
+        open(target)
+      }
+      return true
+    }
   }
+
+  private const val NONE = Long.MIN_VALUE
+
+  private fun isContextKeyCode(keyCode: Int): Boolean = keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_F10
 
   /** Runs [target]'s `showMenu` action through its accessibility delegate, then hands the focus to the menu. */
   fun open(target: View) {
@@ -115,7 +136,10 @@ internal object ContextMenuKey {
       private val before: Set<View>,
   ) : Choreographer.FrameCallback, ViewTreeObserver.OnGlobalFocusChangeListener {
     private val deadline = SystemClock.uptimeMillis() + MENU_WAIT_MS
-    private var menu: List<View> = emptyList()
+    /** The menu's layer: the outermost new view around its first row (a sub-menu's rows replace that row inside it). */
+    private var menu: View? = null
+    /** The view in the menu that last had the focus (the window may report the old focus as null). */
+    private var lastInMenu: WeakReference<View>? = null
 
     fun start() = Choreographer.getInstance().postFrameCallback(this)
 
@@ -126,20 +150,47 @@ internal object ContextMenuKey {
         if (SystemClock.uptimeMillis() < deadline) Choreographer.getInstance().postFrameCallback(this)
         return
       }
-      menu = fresh
-      if (!fresh.first().requestFocus()) return
+      val first = fresh.first()
+      menu = layerOf(first, root)
+      if (!first.requestFocus()) return
+      lastInMenu = WeakReference(first)
       root.viewTreeObserver.addOnGlobalFocusChangeListener(this)
     }
 
+    /**
+     * The outermost ancestor of [row] below [root] that holds none of the focusable views that were there before the key
+     * (the menu's own layer, not the screen around it).
+     */
+    private fun layerOf(row: View, root: View): View {
+      var layer = row
+      while (true) {
+        val parent = layer.parent as? ViewGroup ?: return layer
+        if (parent === root || before.any { isInside(it, parent) }) return layer
+        layer = parent
+      }
+    }
+
     override fun onGlobalFocusChanged(oldFocus: View?, newFocus: View?) {
-      if (newFocus != null && newFocus in menu) return
+      val layer = menu ?: return
+      if (newFocus != null && isInside(newFocus, layer)) {
+        lastInMenu = WeakReference(newFocus)
+        return
+      }
       val root = window.get()
-      if (newFocus != null && menu.any { it.isShown }) {
+      val open = layer.isAttachedToWindow && layer.isShown
+      val rowHid = listOfNotNull(oldFocus, lastInMenu?.get()).any { isInside(it, layer) && !it.isShown }
+      if (open && rowHid) {
+        // The focused row hid (a sub-menu replaced the rows): the window gave the focus away, not the person. Back
+        // into the menu: its first row on screen now.
+        layer.post { firstShownFocusable(layer)?.requestFocus() }
+        return
+      }
+      if (newFocus != null && open) {
         // Moved out of the open menu by the person: leave it there.
         stop(root)
         return
       }
-      if (menu.any { it.isShown && it.isAttachedToWindow }) return
+      if (open) return
       stop(root)
       val control = target.get() ?: return
       if (control.isAttachedToWindow && control.isShown && !control.isInTouchMode) {
@@ -150,5 +201,18 @@ internal object ContextMenuKey {
     private fun stop(root: View?) {
       root?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnGlobalFocusChangeListener(this)
     }
+  }
+
+  /** The first focusable view on screen inside [layer], in the window's focus order. */
+  private fun firstShownFocusable(layer: View): View? = layer.getFocusables(View.FOCUS_FORWARD).firstOrNull { it.isShown }
+
+  /** Whether [view] is [ancestor] or inside it. */
+  private fun isInside(view: View, ancestor: View): Boolean {
+    var current: View? = view
+    while (current != null) {
+      if (current === ancestor) return true
+      current = current.parent as? View
+    }
+    return false
   }
 }

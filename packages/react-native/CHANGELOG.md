@@ -6,13 +6,14 @@
   screen reader) could not open a context menu: it opened from a touch hold, from the screen reader's "Show menu"
   action and from the More button a screen reader adds, and no key opened it. Now, on the focused trigger, the Menu
   key or Shift+F10 opens the menu against the trigger, as the web's keyboard-opened menu does: the key runs the
-  trigger's "Show menu" action. The menu's first row then takes the keyboard focus. Escape or Back closes the menu,
-  and the trigger takes the focus back; focus that the person moved out of the open menu stays where they put it. It
-  works for a trigger in a stack screen whose focused element carries the "Show menu" action (the ContextMenu's single
-  child, or a library pressable inside it), and only when no view handled the key (a text field keeps its own); a
-  ContextMenu with several children, or one outside any stack screen (a Modal window without one: a Dialog, Drawer or
-  BottomSheet), gets no key. Other keys, and a focused control with no context menu, are left alone. iOS is not built
-  (no key opens the menu there). No app change is needed.
+  trigger's "Show menu" action. The popover menu's first row then takes the keyboard focus (a bottom-sheet menu opens
+  in its own window, which this does not reach). Escape or Back closes the menu, and the trigger takes the focus back;
+  focus that the person moved out of the open menu stays where they put it. It works for a trigger in a stack screen
+  whose focused element carries the "Show menu" action (the ContextMenu's single child, or a library pressable inside
+  it), and only when no view handled the key (a text field keeps its own); a ContextMenu with several children, or one
+  outside any stack screen (a Modal window without one: a Dialog, Drawer or BottomSheet), gets no key. Other keys, and
+  a focused control with no context menu, are left alone. iOS is not built (no key opens the menu there). No app
+  change is needed.
 - **Android: in a stack screen's scroll view, Tab and Shift+Tab follow reading order.** React Native mounts the children
   of a view that only draws a background (a list item's root with a fill) beside that view, so the background view spans
   the whole item, and the window's Tab order took the item's controls by their start edge alone. With React Native's

@@ -1,15 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Instrumented: the context-menu keys (the Menu key, Shift+F10) on a focused control with React Native's `showMenu`
-// accessibility action (a ContextMenu trigger), through a host that hands them to ContextMenuKey as
-// AstryxStackScreenView does. The control's accessibility delegate stands in for React Native's: it lists the named
+// accessibility action (a ContextMenu trigger), with ForwardFocusOrder's window listener installed as a stack screen
+// installs it (it takes the keys no view handled, ContextMenuKey among them). The control's accessibility delegate stands in for React Native's: it lists the named
 // action under a custom id and, when the action runs, mounts a menu with two rows in a layer above the screen (as the
 // drawn ContextMenu does). The key's down runs the action, the menu's first row takes the keyboard focus, and when
 // the menu closes the control has the focus again. Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`,
 // or the test APK through `am instrument`.
 package org.astryx.platform.focus
 
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
@@ -35,7 +34,7 @@ import org.junit.Test
 internal class ContextMenuKeyTest {
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private lateinit var activity: AstryxWebTestActivity
-  private lateinit var screen: Host
+  private lateinit var screen: LinearLayout
   private lateinit var before: View
   private lateinit var bubble: View
   private lateinit var plain: View
@@ -44,10 +43,8 @@ internal class ContextMenuKeyTest {
   private var menuRows: List<View> = emptyList()
   private var actionsRun = 0
 
-  /** A screen that hands keys no view handled to ContextMenuKey, as AstryxStackScreenView does. */
-  private class Host(context: Context) : LinearLayout(context) {
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = super.dispatchKeyEvent(event) || ContextMenuKey.handle(this, event)
-  }
+  /** Up and down keys a view in the window saw (the release of a press that opened the menu must reach none). */
+  private val keysSeenByViews = ArrayList<String>()
 
   @Before
   fun setUp() {
@@ -55,7 +52,7 @@ internal class ContextMenuKeyTest {
     activity = instrumentation.startActivitySync(intent) as AstryxWebTestActivity
     instrumentation.waitForIdleSync()
     instrumentation.runOnMainSync {
-      screen = Host(activity).apply { orientation = LinearLayout.VERTICAL }
+      screen = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
       fun control(): View = View(activity).apply { isFocusable = true }
       before = control()
       bubble = control()
@@ -79,6 +76,7 @@ internal class ContextMenuKeyTest {
           }
       for (view in listOf(before, bubble, plain)) screen.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
       activity.root.addView(screen, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+      ForwardFocusOrder.install(activity.window.decorView, screen) { false }
     }
     instrumentation.waitForIdleSync()
   }
@@ -86,13 +84,25 @@ internal class ContextMenuKeyTest {
   @After
   fun tearDown() {
     instrumentation.setInTouchMode(true)
-    instrumentation.runOnMainSync { activity.finish() }
+    instrumentation.runOnMainSync {
+      ForwardFocusOrder.uninstall(activity.window.decorView, screen)
+      activity.finish()
+    }
     instrumentation.waitForIdleSync()
   }
 
   private fun openMenu() {
     val layer = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-    val rows = List(2) { View(activity).apply { isFocusable = true } }
+    val rows =
+        List(2) {
+          View(activity).apply {
+            isFocusable = true
+            setOnKeyListener { _, keyCode, event ->
+              keysSeenByViews.add("${KeyEvent.keyCodeToString(keyCode)}:${if (event.action == KeyEvent.ACTION_UP) "up" else "down"}")
+              false
+            }
+          }
+        }
     for (row in rows) layer.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
     activity.root.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 2 * ROW_PX).apply { topMargin = 3 * ROW_PX })
     menu = layer
@@ -107,11 +117,15 @@ internal class ContextMenuKeyTest {
     instrumentation.waitForIdleSync()
   }
 
-  /** Sends [keyCode] (down, then up) with [meta] through the window, as a hardware keyboard does. */
-  private fun press(keyCode: Int, meta: Int = 0) {
+  /**
+   * Sends [keyCode] (down, then up) with [meta] through the window, as a hardware keyboard does; with [releaseLate] the
+   * release comes once the menu has the focus (a key held while the menu opens).
+   */
+  private fun press(keyCode: Int, meta: Int = 0, releaseLate: Boolean = false) {
     val now = SystemClock.uptimeMillis()
     instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, meta))
-    instrumentation.sendKeySync(KeyEvent(now, now + 20, KeyEvent.ACTION_UP, keyCode, 0, meta))
+    if (releaseLate) waitForFocus(firstMenuRow(), "the menu's first row has the focus while the key is held")
+    instrumentation.sendKeySync(KeyEvent(now, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, keyCode, 0, meta))
     instrumentation.waitForIdleSync()
   }
 
@@ -166,8 +180,9 @@ internal class ContextMenuKeyTest {
   fun theMenuKeyOpensTheFocusedControlsMenuAndTheMenuTakesTheFocus() {
     focusBubble()
     press(KeyEvent.KEYCODE_MENU)
-    assertEquals("the key down ran the showMenu action once", 1, actionsRun)
+    assertEquals("the key ran the showMenu action once", 1, actionsRun)
     waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    assertTrue("the press that opened the menu reached no view of it (got $keysSeenByViews)", keysSeenByViews.isEmpty())
     closeMenu()
     waitForFocus(bubble, "the bubble has the focus back after the menu closed")
   }
@@ -178,8 +193,39 @@ internal class ContextMenuKeyTest {
     press(KeyEvent.KEYCODE_F10, KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON)
     assertEquals(1, actionsRun)
     waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    assertTrue("the press that opened the menu reached no view of it (got $keysSeenByViews)", keysSeenByViews.isEmpty())
     closeMenu()
     waitForFocus(bubble, "the bubble has the focus back")
+  }
+
+  @Test
+  fun aKeyHeldWhileTheMenuOpensReleasesIntoNothing() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU, releaseLate = true)
+    assertEquals(1, actionsRun)
+    assertTrue("the release reached no view (the focus was in the menu by then; got $keysSeenByViews)", keysSeenByViews.isEmpty())
+    assertSame(firstMenuRow(), focused())
+  }
+
+  @Test
+  fun aSubMenuInsideTheMenuKeepsTheHandOffAndClosingItReturnsTheFocus() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    // A sub-menu replaces the rows inside the menu's layer (display: none, a GONE view, on the old rows; its rows added).
+    // Hiding the focused row makes the window give its focus away; the sub-menu's first row gets it.
+    lateinit var subRow: View
+    instrumentation.runOnMainSync {
+      subRow = View(activity).apply { isFocusable = true }
+      menu!!.addView(subRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+      for (row in menuRows) row.visibility = View.GONE
+    }
+    waitForFocus(subRow, "the sub-menu's first row has the focus after the focused row hid")
+    SystemClock.sleep(200)
+    assertSame("the sub-menu's row keeps the focus while the menu is open", subRow, focused())
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed from its sub-menu")
   }
 
   @Test
@@ -202,10 +248,13 @@ internal class ContextMenuKeyTest {
     assertEquals("no action ran", 0, actionsRun)
     // A focused control with no showMenu action: the key is not consumed and nothing opens.
     instrumentation.runOnMainSync { assertTrue(plain.requestFocus()) }
+    val keys = ContextMenuKey.WindowKeys()
+    val root = activity.window.decorView
     var consumed = true
     instrumentation.runOnMainSync {
       val now = SystemClock.uptimeMillis()
-      consumed = screen.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MENU, 0))
+      consumed = keys.handle(root, KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MENU, 0)) ||
+          keys.handle(root, KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MENU, 0))
     }
     assertFalse("the key is left to the window", consumed)
     assertEquals(0, actionsRun)

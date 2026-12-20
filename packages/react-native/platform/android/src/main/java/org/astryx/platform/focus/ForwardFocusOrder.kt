@@ -63,16 +63,22 @@ internal object ForwardFocusOrder {
 
   /**
    * Takes the Tab and Shift+Tab presses that no view in [root]'s window handled (the window would move the focus next),
-   * for the scroll views [inScope] accepts. One listener per window, however many [owner]s ask for it (each stack
-   * screen in the window); it goes when the last owner calls [uninstall]. At the window, not in the screen, so a press
-   * from a control outside the screen (a tab bar, an app bar) that enters a scroll view is handled too. A window none of
-   * whose views installs it (a dialog or sheet without a stack screen) keeps the platform's order.
+   * for the scroll views [inScope] accepts, and the context-menu keys (ContextMenuKey). One listener per window,
+   * however many [owner]s ask for it (each stack screen in the window); it goes when the last owner calls [uninstall].
+   * At the window, not in the screen, so a press from a control outside the screen (a tab bar, an app bar) that enters a
+   * scroll view is handled too. A window none of whose views installs it (a dialog or sheet without a stack screen)
+   * keeps the platform's order.
    */
   fun install(root: View, owner: View, inScope: (ViewGroup) -> Boolean) {
     val entry =
         installed.getOrPut(root) {
           val hold = TabHold()
-          val listener = ViewCompat.OnUnhandledKeyEventListenerCompat { view, event -> (view as? ViewGroup)?.let { onUnhandledKey(it, event, inScope, hold) } ?: false }
+          // The same window path takes the context-menu keys (ContextMenuKey), one state per window.
+          val menuKeys = ContextMenuKey.WindowKeys()
+          val listener =
+              ViewCompat.OnUnhandledKeyEventListenerCompat { view, event ->
+                ((view as? ViewGroup)?.let { onUnhandledKey(it, event, inScope, hold) } ?: false) || menuKeys.handle(view, event)
+              }
           ViewCompat.addOnUnhandledKeyEventListener(root, listener)
           Installed(listener)
         }
