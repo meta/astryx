@@ -204,6 +204,68 @@ describe('themeUse', () => {
     ]);
   });
 
+  /** Adds reef from @other/themes, then removes that package from the app. */
+  async function addReefThenRemoveItsPackage() {
+    await themeRemove('reef', {cwd: tmpDir});
+    const other = path.join(tmpDir, 'node_modules', '@other', 'themes');
+    fs.cpSync(path.join(tmpDir, 'node_modules', '@acme', 'themes'), other, {
+      recursive: true,
+    });
+    const pkg = JSON.parse(
+      fs.readFileSync(path.join(other, 'package.json'), 'utf-8'),
+    );
+    fs.writeFileSync(
+      path.join(other, 'package.json'),
+      JSON.stringify({...pkg, name: '@other/themes'}),
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'app',
+        dependencies: {'@acme/themes': '^1.0.0', '@other/themes': '^1.0.0'},
+      }),
+    );
+    await themeAdd('reef', {cwd: tmpDir, package: '@other/themes'});
+    fs.rmSync(path.join(tmpDir, 'node_modules/@other'), {recursive: true});
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({name: 'app', dependencies: {'@acme/themes': '^1.0.0'}}),
+    );
+  }
+
+  it('reports a change when it leaves out a theme whose package is gone, even with the same default', async () => {
+    await addReefThenRemoveItsPackage();
+
+    const result = await themeUse('ocean', {cwd: tmpDir});
+
+    expect(result.data.default).toBe('ocean');
+    expect(result.data.notes).toEqual([
+      expect.stringMatching(/^Removed "reef" from the app themes: @other\//),
+    ]);
+    expect(result.data.change.changed).toBe(true);
+    expect(
+      parseThemeModuleRecord(
+        fs.readFileSync(path.join(tmpDir, 'src/astryx-themes.ts'), 'utf-8'),
+      ).themes,
+    ).toEqual({ocean: '@acme/themes'});
+  });
+
+  it('theme add of an added theme reports a change when it leaves out a theme whose package is gone', async () => {
+    await addReefThenRemoveItsPackage();
+
+    const result = await themeAdd('ocean', {cwd: tmpDir});
+
+    expect(result.data.notes).toEqual([
+      expect.stringMatching(/^Removed "reef" from the app themes: @other\//),
+    ]);
+    expect(result.data.change.changed).toBe(true);
+    expect(
+      parseThemeModuleRecord(
+        fs.readFileSync(path.join(tmpDir, 'src/astryx-themes.ts'), 'utf-8'),
+      ).themes,
+    ).toEqual({ocean: '@acme/themes'});
+  });
+
   it('keeps refusing when an added theme is only missing from an installed package', async () => {
     fs.rmSync(path.join(tmpDir, 'node_modules/@acme/themes/themes/reef'), {
       recursive: true,
