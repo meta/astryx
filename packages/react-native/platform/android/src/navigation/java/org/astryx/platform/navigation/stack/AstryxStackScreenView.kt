@@ -53,6 +53,7 @@ import com.facebook.react.bridge.WritableMap
 import com.facebook.react.uimanager.PixelUtil
 import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.views.view.ReactViewGroup
+import org.astryx.platform.focus.ForwardFocusOrder
 import org.astryx.platform.navigation.StateFeedbackGate
 import org.astryx.platform.safeArea.SafeAreaEdges
 import org.astryx.platform.safeArea.SafeAreaFrame
@@ -158,14 +159,22 @@ public class AstryxStackScreenView(context: Context) : ReactViewGroup(context), 
   /** The physical index among content children for a child inserted at React index [reactIndex]. */
   internal fun contentIndexFor(reactIndex: Int): Int = reactChildren.take(reactIndex.coerceAtMost(reactChildren.size)).count { it !is AstryxHeaderSlotView }
 
+  /** The window root ForwardFocusOrder was installed on, so a detach removes this screen's claim on it. */
+  private var focusOrderRoot: View? = null
+
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    // Tab and Shift+Tab that no view of the window handled: inside a stack screen's scroll view, in that scroll view's
+    // reading order (ForwardFocusOrder), also when the press comes from outside the screen (a tab bar, an app bar).
+    focusOrderRoot = rootView.also { root -> ForwardFocusOrder.install(root, this) { scroller -> generateSequence(scroller.parent) { it.parent }.any { it is AstryxStackScreenView } } }
     scrollTarget.nativeId = options.scrollViewNativeID.ifEmpty { null }
     scrollTarget.attach()
   }
 
   override fun onDetachedFromWindow() {
     super.onDetachedFromWindow()
+    focusOrderRoot?.let { ForwardFocusOrder.uninstall(it, this) }
+    focusOrderRoot = null
     removeCallbacks(snapLargeTitle)
     scrollTarget.detach()
   }
