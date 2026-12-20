@@ -18,6 +18,18 @@ affects_consumer_docs: []
 
 # Public API admission and operation shape
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/core/src/hooks/AnnounceRenderedText.tsx",
+    "packages/core/src/hooks/useAnnounceRenderedText.ts",
+    "packages/core/src/hooks/useRenamedProp.ts"
+  ]
+}
+```
+
 <!-- review-applicability:v1 -->
 
 ```json
