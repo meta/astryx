@@ -71,20 +71,6 @@ shared behavior hook, not the exclusive owner of that behavior.
 | Sticky containment | `whenScrollable`, `always`                 | whether fitting content captures Sticky     | all                                       | `whenScrollable` | `spec:AST-025`                   | stable    | type error             |
 | viewport semantics | `group`, `region` plus required label      | names a conditional keyboard scroll target  | all                                       | `group`          | `component:ScrollableArea`       | stable    | type error             |
 
-### Scrollable area module block
-
-The scroll behavior this component owns and others compose, in the vocabulary of `architecture:component-contracts`: a viewport whose axes act only while their content overflows.
-
-```astryx
-module: scrollable-area
-doc: A scroll viewport whose axes act only while their content overflows.
-ports:
-  axis: {type: 'enum[x,y,both]', doc: The requested axes (FR1).}
-  overscroll:
-    type: enum[auto,contain]
-    doc: Overscroll containment while an axis is effective (FR5).
-```
-
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                        | Basis                            | Acceptance and implementation state |
