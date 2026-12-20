@@ -30,6 +30,11 @@ describe('InertView', () => {
     });
   });
 
+  it('an active container may let touches pass around its children (`activePointerEvents="box-none"`); inert, it takes none', () => {
+    expect(inertViewProps(false, 'box-none').pointerEvents).toBe('box-none');
+    expect(inertViewProps(true, 'box-none').pointerEvents).toBe('none');
+  });
+
   function Counter(): React.JSX.Element {
     const [count, setCount] = useState(0);
     return (
