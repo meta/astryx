@@ -2,17 +2,18 @@
 
 ## Unreleased
 
-- **Android: in a stack screen's scroll view, Tab and Shift+Tab follow reading order.** React Native mounts the
-  children of a view that only draws a background (a list item's root with a fill) beside that view, so the background
-  view spans the whole item, and the window's Tab order took the item's controls by their start edge alone. With React
-  Native's scroll view rule for Tab (when the next focus lies outside the scroll view, the topmost view below the
-  focused one or to its end side), Tab could cycle inside one list item and never leave it: in a feed post it went
-  photo, Like, author, Comment, Share, More options and back to the photo. In a stack screen, Tab and Shift+Tab now take
-  a scroll view's focusable views in reading order (rows from the top, each row from its start edge), a carousel's
-  cards one by one, then the first view of the next clipped row, then the next view after the scroll view; Tab into the
-  list takes its first view in reading order. An app's own order (`nextFocusForward`) is kept. Scroll views outside a
-  stack screen (a tab without a stack, a dialog or other modal window), other keys, touch and screen readers are
-  unchanged. No app change is needed.
+- **Android: in a stack screen's scroll view, Tab and Shift+Tab follow reading order.** React Native mounts the children
+  of a view that only draws a background (a list item's root with a fill) beside that view, so the background view spans
+  the whole item, and the window's Tab order took the item's controls by their start edge alone. With React Native's
+  scroll view rule for Tab (when the next focus lies outside the scroll view, the topmost view below the focused one or
+  to its end side), Tab could cycle inside one list item and never leave it: in a feed post it went photo, Like, author,
+  Comment, Share, More options and back to the photo. In a stack screen, Tab and Shift+Tab now take a scroll view's
+  focusable views in reading order (rows from the top, each row from its start edge), a carousel's cards one by one,
+  then the first view of the next clipped row, then the next view after the scroll view; Tab into the list from outside
+  it (a control above it, an app bar) takes its first view in reading order, and Shift+Tab into it from below takes its
+  last view on screen. An app's own order (`nextFocusForward`) is kept. Scroll views outside a stack screen (a tab
+  without a stack, a dialog or other modal window), other keys, touch and screen readers are unchanged. No app change is
+  needed.
 
 - **Android: Chat's scroll-to-latest button is no keyboard stop while it is faded out.** At the end of a transcript the
   button stays mounted for its fade, hidden from touch and screen readers, but Tab, a D-pad or switch access could still
