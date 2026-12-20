@@ -33,7 +33,7 @@
     "@stylexjs/stylex": "catalog:",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.5",
+    "react-router-dom": "^7.18.7",
     "recharts": "^3.10.1"
   },
   "devDependencies": {
@@ -42,7 +42,7 @@
     "@stylexjs/babel-plugin": "catalog:",
     "@stylexjs/unplugin": "^0.19.0",
     "@types/node": "^25.9.3",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
     "commander": "^12.1.0",
