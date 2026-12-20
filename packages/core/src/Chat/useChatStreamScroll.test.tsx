@@ -184,6 +184,21 @@ describe('useChatStreamScroll — initial positioning', () => {
     expect(api.current!.isScrolledUp).toBe(true);
   });
 
+  it('reaches the bottom of content that grew while it was off when it is enabled again, still following', () => {
+    const {api, el, rerender} = renderHook();
+    setGeometry(el, {scrollHeight: 1000, clientHeight: 400});
+    flushRaf();
+    expect(el.scrollTop).toBe(600);
+
+    rerender(<Harness options={{enabled: false}} api={api} />);
+    setGeometry(el, {scrollHeight: 1600, clientHeight: 400});
+    rerender(<Harness options={{enabled: true}} api={api} />);
+    expect(api.current!.isLocked).toBe(true);
+
+    flushRaf();
+    expect(el.scrollTop).toBe(1200);
+  });
+
   it('default: starts locked', () => {
     const {api} = renderHook();
     expect(api.current!.isLocked).toBe(true);
