@@ -18,17 +18,18 @@
 // `moveFocus` runs when a key event reaches a window no view of which handled it (`install`; a stack screen installs it
 // for its own scroll views), and only when the app set no order itself (`nextFocusForward`, which the window follows).
 // Inside a scroll view, Tab and Shift+Tab follow that scroll view's reading order: the next (previous) focusable view
-// in it. When the window's next focus is that view, the window moves the focus as before (moveFocus returns false; for
-// a held key's repeats, which come to the listener first once it has taken the key, the listener moves the focus as the
-// window would); otherwise moveFocus moves the focus there itself. Past the scroll view's last focusable view (before
-// its first, for Shift+Tab), a next focus that leaves the scroll view is judged the same way in the scroll view around
-// it (a carousel in a feed). A next focus that stays inside stays the window's when it comes after the focused view
-// (before it, for Shift+Tab): a clipped view the scroll view mounted, such as a carousel's next card. Otherwise it goes
-// to the next focusable view below (above) that Fabric finds in a clipped row of a vertical React Native scroll view,
-// and to that row's first view in reading order, else to the next focusable view after (before) the scroll view in the
-// window's order. Entering a scroll view from outside it (a control before the list, a tab bar or an app bar, or a wrap
-// from the window's end), Tab goes to its first view in reading order and Shift+Tab to its last mounted view (the last
-// on screen in a list that clips its rows).
+// in it. When the window's next focus is that view, the window moves the focus as before (moveFocus returns false).
+// Once the listener has taken a press, Android hands it the press's later events first; it passes each to the focused
+// view, so a view that handles Tab itself (a WebView) still gets a held Tab's repeats, and moves the focus itself only
+// for a repeat no view handles; otherwise moveFocus moves the focus there itself. Past the scroll view's last focusable
+// view (before its first, for Shift+Tab), a next focus that leaves the scroll view is judged the same way in the scroll
+// view around it (a carousel in a feed). A next focus that stays inside stays the window's when it comes after the
+// focused view (before it, for Shift+Tab): a clipped view the scroll view mounted, such as a carousel's next card.
+// Otherwise it goes to the next focusable view below (above) that Fabric finds in a clipped row of a vertical React
+// Native scroll view, and to that row's first view in reading order, else to the next focusable view after (before) the
+// scroll view in the window's order. Entering a scroll view from outside it (a control before the list, a tab bar or an
+// app bar, or a wrap from the window's end), Tab goes to its first view in reading order and Shift+Tab to its last
+// mounted view (the last on screen in a list that clips its rows).
 //
 // Reading order: views are grouped into rows, a view joining a row when its vertical range overlaps the row's first
 // view by at least half of the shorter one; rows go by their first view's top edge, and a row by the start edge in the
@@ -70,7 +71,8 @@ internal object ForwardFocusOrder {
   fun install(root: View, owner: View, inScope: (ViewGroup) -> Boolean) {
     val entry =
         installed.getOrPut(root) {
-          val listener = ViewCompat.OnUnhandledKeyEventListenerCompat { view, event -> (view as? ViewGroup)?.let { onUnhandledKey(it, event, inScope) } ?: false }
+          val hold = TabHold()
+          val listener = ViewCompat.OnUnhandledKeyEventListenerCompat { view, event -> (view as? ViewGroup)?.let { onUnhandledKey(it, event, inScope, hold) } ?: false }
           ViewCompat.addOnUnhandledKeyEventListener(root, listener)
           Installed(listener)
         }
@@ -86,16 +88,34 @@ internal object ForwardFocusOrder {
     installed.remove(root)
   }
 
+  /** Whether this window's listener took the Tab press being held, whose later events Android hands it first. */
+  private class TabHold {
+    var held = false
+  }
+
   /**
-   * The listener's work. Once it takes a key, Android hands it every later event of that key first (and counts it
-   * handled): a held Tab's repeats then come here even where the window would move the focus, so a repeat this leaves
-   * to the window is moved here, as the window would.
+   * The listener's work. Once it takes a key, Android hands it every later event of that key first, before any view,
+   * and counts each one handled. So for the press it took, each later event (a held Tab's repeat, the release) goes to
+   * the focused view first, as it would without the listener: a view that handles Tab itself (a WebView) gets it and
+   * keeps the focus. A repeat the focused view does not handle moves the focus here, by reading order inside a scroll
+   * view, else as the window would.
    */
-  private fun onUnhandledKey(root: ViewGroup, event: KeyEvent, inScope: (ViewGroup) -> Boolean): Boolean {
-    if (moveFocus(root, event, inScope)) return true
-    val direction = direction(event)
-    if (direction == 0 || event.repeatCount == 0) return false
-    root.findFocus()?.focusSearch(direction)?.requestFocus(direction)
+  private fun onUnhandledKey(root: ViewGroup, event: KeyEvent, inScope: (ViewGroup) -> Boolean, hold: TabHold): Boolean {
+    if (event.keyCode == KeyEvent.KEYCODE_TAB && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) hold.held = false
+    if (event.keyCode == KeyEvent.KEYCODE_TAB && hold.held && (event.action == KeyEvent.ACTION_UP || event.repeatCount > 0)) {
+      val focused = root.findFocus()
+      if (event.action == KeyEvent.ACTION_UP) {
+        hold.held = false
+        focused?.dispatchKeyEvent(event)
+        return true
+      }
+      if (focused?.dispatchKeyEvent(event) == true || moveFocus(root, event, inScope)) return true
+      val direction = direction(event)
+      if (direction != 0) focused?.focusSearch(direction)?.requestFocus(direction)
+      return true
+    }
+    if (!moveFocus(root, event, inScope)) return false
+    if (event.keyCode == KeyEvent.KEYCODE_TAB && event.action == KeyEvent.ACTION_DOWN) hold.held = true
     return true
   }
 

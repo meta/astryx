@@ -9,7 +9,8 @@
 // Share, then the control after the list, and Shift+Tab goes back the same way. Tab from a control before the list
 // takes the author; Shift+Tab from a control outside the screen (a tab bar) takes Share; Shift+Tab from a list's first
 // view leaves the list even when a row below starts further to the start; a list whose layout direction differs from
-// the window's (either way) reads each row from its own start edge; a held Tab moves one stop per repeat; an app's own
+// the window's (either way) reads each row from its own start edge; a held Tab moves one stop per repeat, and a held
+// Tab onto a view that handles Tab itself (a WebView) stays there and that view gets every repeat; an app's own
 // `nextFocusForward` link wins. This scroll view is no React Native scroll view, so the search into clipped rows
 // (Fabric) is not part of this test: emulator evidence.
 // Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through `am instrument`.
@@ -36,6 +37,19 @@ internal class ForwardFocusOrderTabTest {
 
   /** The test's screen: ForwardFocusOrder takes the window's unhandled Tab presses for the scroll views in it. */
   private class Host(context: Context) : FrameLayout(context)
+
+  /** A view that handles Tab itself (as a WebView does): it takes every Tab event and counts the repeats and releases. */
+  private class TabEater(context: Context) : View(context) {
+    var repeats = 0
+    var releases = 0
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+      if (event.keyCode != KeyEvent.KEYCODE_TAB) return super.dispatchKeyEvent(event)
+      if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0) repeats++
+      if (event.action == KeyEvent.ACTION_UP) releases++
+      return true
+    }
+  }
 
   private companion object {
     const val SCREEN_TAG = "forward-focus-order-test-screen"
@@ -67,7 +81,7 @@ internal class ForwardFocusOrderTabTest {
     instrumentation.waitForIdleSync()
   }
 
-  private fun mount(withAfter: Boolean = true): Mounted {
+  private fun mount(withAfter: Boolean = true, moreEatsTab: Boolean = false): Mounted {
     lateinit var mounted: Mounted
     instrumentation.runOnMainSync {
       val context = activity
@@ -80,7 +94,7 @@ internal class ForwardFocusOrderTabTest {
       // The post's background view (its root, which only draws a fill), then its controls beside it.
       put(View(context), 0, 0, 1080, 1450)
       val author = control(1).also { put(it, 32, 30, 922, 137) }
-      val more = control(2).also { put(it, 965, 30, 94, 95) }
+      val more = (if (moreEatsTab) TabEater(context).apply { id = 2; isFocusable = true } else control(2)).also { put(it, 965, 30, 94, 95) }
       val photo = control(3).also { put(it, 0, 520, 1080, 810) }
       val like = control(4).also { put(it, 21, 1255, 339, 94) }
       val comment = control(5).also { put(it, 371, 1255, 339, 94) }
@@ -311,16 +325,39 @@ internal class ForwardFocusOrderTabTest {
     focus(post.author)
     // The first press moves the focus itself (the window's next is not More options); the repeats then come to the
     // listener first. Each of 5 repeats moves on one stop: 6 stops in reading order.
-    instrumentation.sendKeySync(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, 0))
+    // A held key's events share the press's down time (sendKeySync stamps a zero one with the current time).
+    val down = android.os.SystemClock.uptimeMillis()
+    instrumentation.sendKeySync(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, 0))
     var ids = ArrayList<Int?>()
     fun focusedId(): Int? { var id: Int? = null; instrumentation.runOnMainSync { id = activity.window.decorView.findFocus()?.id }; return id }
     instrumentation.waitForIdleSync(); ids.add(focusedId())
     for (repeat in 1..5) {
-      instrumentation.sendKeySync(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, repeat, 0))
+      instrumentation.sendKeySync(KeyEvent(down, android.os.SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, repeat, 0))
       instrumentation.waitForIdleSync(); ids.add(focusedId())
     }
-    instrumentation.sendKeySync(KeyEvent(0, 0, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, 0))
+    instrumentation.sendKeySync(KeyEvent(down, android.os.SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, 0))
     instrumentation.waitForIdleSync()
     assertEquals(listOf(post.more.id, post.photo.id, post.like.id, post.comment.id, post.share.id, post.after.id), ids)
+  }
+
+  @Test
+  fun aHeldTabOntoAViewThatHandlesTabStaysThereAndThatViewGetsTheRepeats() {
+    instrumentation.setInTouchMode(false)
+    val post = mount(moreEatsTab = true)
+    guard(post)
+    focus(post.author)
+    // The first press is the listener's (the window's next is not More options); More options handles Tab itself.
+    val down = android.os.SystemClock.uptimeMillis()
+    instrumentation.sendKeySync(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, 0))
+    instrumentation.waitForIdleSync()
+    for (repeat in 1..5) instrumentation.sendKeySync(KeyEvent(down, android.os.SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, repeat, 0))
+    instrumentation.sendKeySync(KeyEvent(down, android.os.SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, 0))
+    instrumentation.waitForIdleSync()
+    var focusedId: Int? = null
+    instrumentation.runOnMainSync { focusedId = activity.window.decorView.findFocus()?.id }
+    val eater = post.more as TabEater
+    assertEquals("the focus stays on the view that handles Tab", post.more.id, focusedId)
+    assertEquals("it gets all 5 repeats", 5, eater.repeats)
+    assertEquals("and the release", 1, eater.releases)
   }
 }
