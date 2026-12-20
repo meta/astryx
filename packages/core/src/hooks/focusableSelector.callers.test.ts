@@ -90,6 +90,23 @@ describe('isRendered on older engines', () => {
     }
   });
 
+  it('reports an element inside an open dialog that a style keeps at display: none as not rendered where the engine lays out pages', () => {
+    const container = mount(
+      '<dialog open style="display: none"><a href="/inside">Inside</a></dialog>',
+    );
+    const root = document.documentElement;
+    const box = new DOMRect(0, 0, 360, 640);
+    Object.defineProperty(root, 'getClientRects', {
+      configurable: true,
+      value: () => ({length: 1, item: () => box, 0: box}),
+    });
+    try {
+      expect(isRendered(container.querySelector('a') as Element)).toBe(false);
+    } finally {
+      delete (root as unknown as {getClientRects?: unknown}).getClientRects;
+    }
+  });
+
   it('reports a visibility: collapse element as not rendered without checkVisibility()', () => {
     const container = mount(
       '<a href="/collapsed" style="visibility: collapse">Collapsed</a>',
