@@ -36,9 +36,9 @@ export function isLocaleDayFirst(locale: Locale = 'en'): boolean {
 // build whose Babel lacks the Unicode data.
 const LETTER_FREE = new RegExp('^[^\\p{L}]+$', 'u');
 const YEAR_FIRST = new RegExp('^\\d{4}[^\\p{L}\\d]', 'u');
-// A four-digit year, then a numeric month and day, in any separators.
+// Month and day may carry leading zeros, as in `2026/04/031`.
 const YEAR_FIRST_NUMERIC = new RegExp(
-  '^(\\d{4})[^\\p{L}\\d]+(\\d{1,2})[^\\p{L}\\d]+(\\d{1,2})(?!\\d)',
+  '^(\\d{4})[^\\p{L}\\d]+0*(\\d{1,2})[^\\p{L}\\d]+0*(\\d{1,2})(?!\\d)',
   'u',
 );
 
@@ -162,8 +162,8 @@ export function parseDateInput(
 
   const parsed = new Date(trimmed);
   if (!isNaN(parsed.getTime())) {
-    // Native `Date` moves a day the month lacks into the next month, so
-    // "2026/04/31" reads as May 1. Reject a year-first date that does not exist.
+    // Native `Date` moves a day the month lacks into the next month: it reads
+    // `2026/04/31` as May 1.
     const yearFirst = trimmed.match(YEAR_FIRST_NUMERIC);
     if (
       yearFirst != null &&

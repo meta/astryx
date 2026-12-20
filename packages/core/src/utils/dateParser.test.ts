@@ -44,10 +44,17 @@ describe('parseDateInput', () => {
       expect(parseDateInput('2026.04.31.')).toBeNull();
       expect(parseDateInput('2026/04-31')).toBeNull();
       expect(parseDateInput('2026/4/31 10:00')).toBeNull();
+      expect(parseDateInput('2026/04/031')).toBeNull();
+      expect(parseDateInput('2026/004/31')).toBeNull();
     });
 
     it('still parses a year-first date in other separators that exists', () => {
       expect(parseDateInput('2026/04/30')).toEqual({
+        year: 2026,
+        month: 4,
+        day: 30,
+      });
+      expect(parseDateInput('2026/04/0030')).toEqual({
         year: 2026,
         month: 4,
         day: 30,
