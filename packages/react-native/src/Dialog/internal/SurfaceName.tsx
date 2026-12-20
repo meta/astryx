@@ -14,7 +14,6 @@ import React from 'react';
 import {Platform, Text} from 'react-native';
 import type {HostInstance} from 'react-native';
 import {useVisuallyHiddenStyles} from '../../VisuallyHidden/VisuallyHidden.styles';
-import {screenReaderOnlyStop} from '../../platform/internal/screenReaderStop';
 
 export interface SurfaceNameProps {
   readonly label: string;
@@ -40,7 +39,9 @@ export function SurfaceName({
   return (
     <Text
       ref={isElement ? nameRef : undefined}
-      {...screenReaderOnlyStop(isElement)}
+      {...(Platform.OS === 'android'
+        ? {accessible: false, screenReaderFocusable: isElement}
+        : {accessible: isElement})}
       {...(isElement && isHeading
         ? {accessibilityRole: 'header' as const}
         : null)}

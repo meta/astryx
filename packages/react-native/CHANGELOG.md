@@ -2,27 +2,27 @@
 
 ## Unreleased
 
-- **Android: keyboard focus keeps the focused view in sight.** Out of touch mode (Tab, the arrow keys, a D-pad,
-  switch access), a focus change now scrolls every scroll view around the focused view, innermost first, until the
-  view is fully inside the part of it nothing covers.
+- **Android: Tab no longer stops out of sight in a library scroll view.** In an activity's window or a window with an
+  Astryx stack or tabs host, a focus change out of touch mode (Tab, the arrow keys, a D-pad, switch access) now scrolls
+  every scroll view around the focused view, innermost first, until the view is clear of the system bars, the soft
+  keyboard and a bar drawn over the scroll view. Surfaces in their own modal window (Dialog, AlertDialog, BottomSheet,
+  Lightbox, a modal Drawer and other React Native Modals without a stack or tabs host), rows under a sticky header and
+  a tab bar that hides while its screen scrolls are unchanged.
   - A carousel that snaps (`hasSnap` and other `snapToInterval`/`snapToOffsets` rows, which React Native's ScrollView
     turns into paging on Android) never scrolled for focus, so Tab walked onto cards off screen. It now scrolls the
     card into view; its offset is then where the card shows, not a snap point, until the next drag.
   - A screen's scroll view lies under the system bars in an edge-to-edge window and under a header, tab bar or docked
     bar drawn over it, and React Native scrolls a focused row only into the scroll view's frame, so Tab could stop on a
     row under the navigation bar or the tab bar. What covers the scroll view now counts: the window's system bar,
-    display cutout and soft keyboard insets, and a view drawn over it that draws something and spans at least half its
-    width (a small floating button does not count).
+    display cutout and soft keyboard insets, and a view drawn over it (by drawing order or a higher elevation) that
+    draws something and spans at least half its width (a small floating button does not count).
   - React Native's `scrollsChildToFocus={false}` still turns it off for a scroll view, and a scroll stops at the
-    content's end. Touch focus (a tapped text field) is unchanged.
-  - It runs in every activity's window and in any window an Astryx stack or tabs host is in (a React Native Modal's
-    window, where a full-screen modal route lives); a Modal with neither is not covered. No app change is needed.
+    content's end. Touch focus (a tapped text field) is unchanged. No app change is needed.
 - **Android: words for screen readers are no longer invisible keyboard stops.** `VisuallyHidden` (a Carousel's region
   name, a group's name) and a dialog or sheet's hidden name were `accessible`, and on Android that makes a view
   focusable, so Tab and the arrow keys stopped on them with nothing to see (a 2 × 2 "Carousel" stop between a
-  carousel's cards). On Android they are now TalkBack stops through
-  `screenReaderFocusable` and never keyboard stops; iOS is unchanged. Below API 28 TalkBack reads a hidden name as the
-  text it is.
+  carousel's cards). On Android they are now TalkBack stops through `screenReaderFocusable` (API 28 and later) and
+  never keyboard stops; iOS is unchanged. Undrawn close buttons (Popover, BottomSheet) are unchanged.
 - **Android: a screen in a stack nested in another stack's new screen takes its initial focus from its own top.** Out
   of touch mode, when a stack's new screen holds another stack whose own new screen is still settling (an app opened
   inside another app), the outer screen could settle first and focus whatever of the inner screen was ready at that

@@ -13,13 +13,12 @@
  *   is `isHeading`, not a Heading child: a View nested in this Text is dropped from the iOS accessibility tree.
  */
 import React from 'react';
-import {Text} from 'react-native';
+import {Platform, Text} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {baseTargetProps} from '../internal/base';
 import type {VisuallyHiddenCoreProps} from './VisuallyHidden.contract';
 import {useVisuallyHiddenStyles} from './VisuallyHidden.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
-import {screenReaderOnlyStop} from '../platform/internal/screenReaderStop';
 
 export type VisuallyHiddenProps = VisuallyHiddenCoreProps & RNBaseProps;
 
@@ -36,12 +35,17 @@ export function VisuallyHidden({
   useInspectable('VisuallyHidden', inspectBase);
   const styles = useVisuallyHiddenStyles();
   const base = baseTargetProps(inspectBase);
-  // A screen reader stop of its own (a group name must be one), never a keyboard stop (platform/internal/screenReaderStop). No
-  // accessibilityLabel: the words are the element's text, so they are read as written.
+  // A screen reader stops here (a group name must be its own stop); keyboard focus does not. On Android `accessible`
+  // makes the view focusable, so Tab would stop on it; `screenReaderFocusable` makes it a TalkBack stop only (API 28+).
+  // No accessibilityLabel: the words are the element's text, so they are read as written.
+  const stop =
+    Platform.OS === 'android'
+      ? {accessible: false, screenReaderFocusable: !isHidden}
+      : {accessible: !isHidden};
   return (
     <Text
       {...base}
-      {...screenReaderOnlyStop(!isHidden)}
+      {...stop}
       {...(isHeading ? {accessibilityRole: 'header' as const} : null)}
       style={[styles.root.clip, base.style]}>
       {children}
