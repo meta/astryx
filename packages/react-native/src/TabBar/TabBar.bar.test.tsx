@@ -664,6 +664,75 @@ describe('TabBar', () => {
     }
   });
 
+  it('Android: scrolled wholly away or hidden, the bar and its bottom accessory are inert (no keyboard focus, touch or accessibility); back, they are not', () => {
+    const original = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      value: 'android',
+      configurable: true,
+    });
+    try {
+      const source = createChromeScroll();
+      const element = (isVisible = true) => (
+        <AstryxCapabilitiesProvider
+          isPlatformEnabled={false}
+          isHapticsEnabled={false}>
+          <InsetsProvider insets={{top: 59, right: 0, bottom: 34, left: 0}}>
+            <TabBar
+              id="bar"
+              label="Tabs"
+              value="library"
+              onChange={() => undefined}
+              scrollSource={source}
+              minimize="onScrollDown"
+              isVisible={isVisible}
+              bottomAccessory={<View testID="mini" style={{height: 56}} />}>
+              {tabChildren(ITEMS)}
+            </TabBar>
+          </InsetsProvider>
+        </AstryxCapabilitiesProvider>
+      );
+      const tree = renderWithTheme(element());
+      act(() =>
+        findByTestID(tree.root, 'bar').props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 412, height: 160}},
+        }),
+      );
+      // The one inert container holding the tabs and the bottom accessory.
+      const inert = () => {
+        const holder = tree.root.find(
+          node =>
+            node.props.inert !== undefined &&
+            node.findAll(child => child.props.testID === 'mini').length > 0 &&
+            node.findAll(child => child.props.testID === 'bar-tabs').length > 0,
+        );
+        // What it renders: a View (no native inert view under Jest) with the touch rule.
+        const host = holder.children[0] as ReactTestInstance;
+        return {
+          inert: holder.props.inert as boolean,
+          pointerEvents: host.props.pointerEvents as string,
+        };
+      };
+      expect(inert()).toEqual({inert: false, pointerEvents: 'box-none'});
+      // Partly away (80 of 160): still reachable.
+      act(() => source.scrollY.setValue(80));
+      expect(inert().inert).toBe(false);
+      act(() => source.scrollY.setValue(400));
+      expect(inert()).toEqual({inert: true, pointerEvents: 'none'});
+      // Back up by part of its height: partly on screen again, so reachable.
+      act(() => source.scrollY.setValue(300));
+      expect(inert().inert).toBe(false);
+      act(() => source.scrollY.setValue(0));
+      expect(inert().inert).toBe(false);
+      act(() => tree.update(themedElement(element(false))));
+      expect(inert().inert).toBe(true);
+    } finally {
+      Object.defineProperty(Platform, 'OS', {
+        value: original,
+        configurable: true,
+      });
+    }
+  });
+
   it('Android: minimize hides the bar on scroll (all tabs stay in the tree), never shrinks it', () => {
     const original = Platform.OS;
     Object.defineProperty(Platform, 'OS', {
