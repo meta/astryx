@@ -95,6 +95,11 @@ describe('ShadCN JavaScript source variants', () => {
       "'shadcn@4.19.0>@babel/plugin-transform-typescript': 7.29.7",
     );
     expect(workspace).toContain("'shadcn@4.19.0>recast': 0.23.21");
+    // The workspace overrides hold every package on the CLI's parser and types.
+    for (const name of ['@babel/parser', '@babel/types'])
+      expect(workspace).toContain(
+        `  '${name}': ${manifest.dependencies[name]}\n`,
+      );
   });
 
   it('emits a narrow declaration for precompiled JavaScript', () => {
