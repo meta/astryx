@@ -109,6 +109,82 @@ Consumer migration instructions belong in consumer docs and release notes.
 No component-local concept. Action data and presentation values are
 DropdownMenu's; consumer props are documented in `MoreMenu.doc.mjs`.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: MoreMenu
+cites: [FR1, FR2, FR3, FR4, FR5, AR1, ORD1, AV1, AV3]
+outcome:
+  role: menu
+  name: label-prop
+  reachable: when-enabled
+  sequential: choices
+  states: [expanded, disabled]
+parts:
+  root: {}
+  trigger button: {}
+  icon-resolved trigger icon: {}
+  caller-rendered trigger content: {}
+  menu surface: {}
+  pointer action row: {}
+  touch action row: {}
+props:
+  items:
+    type: runtime(DropdownMenuOption[])
+    class: web
+    required: true
+    doc: 'Menu items: data array of actions, dividers, and sections.'
+  label:
+    type: string
+    default: More options
+    doc: Accessible label for the trigger button (aria-label) and tooltip text.
+  variant:
+    type: runtime(ButtonVariant)
+    class: web
+    default: ghost
+    doc: Visual style variant of the trigger button.
+  size:
+    type: runtime(ButtonSize)
+    class: web
+    default: md
+    doc: Size of the trigger button.
+  icon: {type: content, doc: Override the default three-dot icon.}
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Whether the menu trigger is disabled.
+  placement:
+    type: named(LayerPlacement:enum[above,below,start,end])
+    default: below
+    doc: Position of the menu relative to the trigger.
+  alignment:
+    type: named(LayerAlignment:enum[start,center,end])
+    default: start
+    doc: Alignment along the placement axis.
+  presentation:
+    type: named(DropdownMenuPresentation:named(AdaptivePresentation:enum[popover,bottom-sheet,adaptive]))
+    doc: Presentation policy forwarded to DropdownMenu.
+  isMenuOpen: {type: boolean, doc: Controlled open state of the menu.}
+  onOpenChange:
+    type: callback(boolean)
+    doc: Callback fired when the menu opens or closes.
+offers:
+  presentation: [anchored-popover, bottom-sheet, lens-card, full-screen-focus, spoken]
+  dismissal: [back-input, outside-press, close-control]
+  focus-scope: [menu-scope, focus-region, conversation-turn]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  layer:
+    part: menu surface
+    bind: {}
+  menu:
+    part: menu surface
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                    | Basis                           |
