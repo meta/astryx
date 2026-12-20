@@ -201,6 +201,20 @@ const a = 1;`,
         },
       ],
     },
+    // ❌ A measured line keeps only its date: its other findings are reported.
+    {
+      code: `/**
+ * @source measured: Settings, iOS 26.2, 2026-10-06, per spec:AST-094
+ *   and FR4 (#9428)
+ */
+export const FLASH = 90;`,
+      filename: file,
+      errors: [
+        {messageId: 'record', data: {entry: 'spec:AST-094'}},
+        {messageId: 'claim', data: {entry: 'FR4'}},
+        {messageId: 'reference', data: {entry: '#9428'}},
+      ],
+    },
     // ❌ A date in another @source line, or after a measurement block.
     {
       code: `/**
