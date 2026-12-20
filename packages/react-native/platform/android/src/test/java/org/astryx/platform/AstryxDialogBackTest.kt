@@ -50,14 +50,26 @@ class AstryxDialogBackTest {
   fun aKeyboardThatWentDownBeforeThePressDoesNotTakeIt() {
     // The next Back, the keyboard already down: the press goes to the dispatcher (the field's screen goes back).
     assertEquals(KeyOutcome.DISPATCHER, AstryxDialogBack.outcome(isBackKey = true, isUp = true, downTime = 5000, handledAt = null, imeShown = false, imeHiddenAt = 1003))
-    assertEquals(KeyOutcome.PASS, AstryxDialogBack.outcome(isBackKey = true, isUp = false, downTime = 1000, handledAt = null, imeShown = true))
+    assertEquals(KeyOutcome.CONSUMED, AstryxDialogBack.outcome(isBackKey = true, isUp = false, downTime = 1000, handledAt = null, imeShown = true))
     assertEquals(KeyOutcome.ACTIVITY, AstryxDialogBack.outcome(isBackKey = false, isUp = true, downTime = 1000, handledAt = null, imeShown = true))
   }
 
   @Test
-  fun otherKeysAndDownsAreReactNativesBehaviour() {
+  fun otherKeysAreReactNativesBehaviour() {
     assertEquals(KeyOutcome.ACTIVITY, AstryxDialogBack.outcome(isBackKey = false, isUp = true, downTime = 1000, handledAt = null))
-    assertEquals(KeyOutcome.PASS, AstryxDialogBack.outcome(isBackKey = true, isUp = false, downTime = 1000, handledAt = null))
+    assertEquals(KeyOutcome.PASS, AstryxDialogBack.outcome(isBackKey = false, isUp = false, downTime = 1000, handledAt = null))
+  }
+
+  // Measured (API 36, the Showcase's full-screen app window, a menu open in it): a hardware keyboard's Escape went down
+  // through the listener to Dialog.onKeyDown, which cancels a cancelable dialog on the escape key's DOWN (API 28 and
+  // later). The whole window went away with no onRequestClose and its UP never reached the listener. The back and escape
+  // keys' DOWN is consumed, so the press is answered on its UP alone, as Back's is.
+  @Test
+  fun theBackAndEscapeKeysDownIsConsumed() {
+    assertEquals(KeyOutcome.CONSUMED, AstryxDialogBack.outcome(isBackKey = true, isUp = false, downTime = 1000, handledAt = null))
+    assertEquals(KeyOutcome.CONSUMED, AstryxDialogBack.outcome(isBackKey = true, isUp = false, downTime = 1000, handledAt = 900))
+    // Its UP then goes to the dispatcher once (no OnBackInvoked path answers the escape key).
+    assertEquals(KeyOutcome.DISPATCHER, up(handledAt = null))
   }
 
   // When React Native's own dialog callback answers (an app Modal whose stack is at its root, or a namespaced

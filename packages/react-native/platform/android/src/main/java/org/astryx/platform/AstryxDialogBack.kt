@@ -17,6 +17,13 @@
 // - a key listener that does what React Native's does, except that a back key whose press the dispatcher already answered
 //   (marked at or after the key's down time) is consumed, and one it never saw (no OnBackInvoked path: API 32 and lower,
 //   or an app that opted out) goes to the dispatcher — once. Other keys go to the activity as React Native sends them.
+//   The back and escape keys' DOWN is consumed: the press is answered on the UP, and Dialog's own key handling must never
+//   see it. From API 28 Dialog.onKeyDown cancels a cancelable dialog on the escape key's DOWN (React Native's Modal dialog
+//   is one), and React Native's listener lets that DOWN through: a hardware keyboard's Escape removed the whole Modal
+//   window with no onRequestClose, so a menu open in a full-screen route closed with the route's window around it
+//   (the API 36 emulator runs: the Showcase's app window gone, its route still presented in JavaScript), where Back
+//   closes only the menu. With the DOWN consumed, Escape is the same press as Back: the UP goes to the dispatcher once,
+//   and onRequestClose lets JavaScript close the topmost layer.
 //   A press the software keyboard took is consumed too: while the IME shows in the dialog's window its own back callback
 //   (ImeBackAnimationController, the window's newest) hides it and marks nothing of ours, and the key's UP still reaches
 //   this listener (API 36: the IME hid, then the UP re-dispatched the press into JavaScript, whose keyboard rule —
@@ -24,7 +31,9 @@
 //   having taken the press while the window's insets still show it at the UP, or when it went down at or after the key's
 //   down time (a per-dialog layout watch).
 // React Native builds a new dialog on some prop changes (its listener and callback come back with it): the stack and
-// Embedders adopt again whenever they attach or re-register.
+// Embedders adopt again whenever they attach or re-register, and AstryxBackModule adopts every Modal dialog of its runtime
+// as React Native reports the window (ReactContext.onExtraWindowCreate, after each dialog's show), so a Modal with no stack
+// inside it (a dialog, a sheet, a palette) answers Escape the same way.
 //
 // Main thread only. Process-wide state: `adopted`, the dialogs adopted (weak keys) — platform/scripts/host-state.json.
 package org.astryx.platform
@@ -49,25 +58,26 @@ internal object AstryxDialogBack {
 
   /** What the key listener does with one key event (JVM-tested). */
   enum class KeyOutcome {
-    /** Consumed: the dispatcher already answered this press. */
+    /** Consumed: a back or escape key's DOWN, or a press the dispatcher (or the IME) already answered. */
     CONSUMED,
     /** To the dialog's dispatcher: its newest callback answers the press. */
     DISPATCHER,
     /** To the activity's onKeyUp, as React Native sends every other key. */
     ACTIVITY,
-    /** Not ours: the dialog's own handling continues. */
+    /** Not ours: the dialog's own handling continues (another key's DOWN). */
     PASS,
   }
 
   /**
    * [isBackKey]: the back or escape key; [handledAt]: when the dispatcher last answered a back (uptime ms, or null);
    * [imeShown]: the software keyboard shows in the dialog's window at the key's UP; [imeHiddenAt]: when it last went
-   * down there (uptime ms, or null). A press the IME took (shown now, or hidden since the key's down) is consumed.
+   * down there (uptime ms, or null). A press the IME took (shown now, or hidden since the key's down) is consumed. The
+   * back or escape key's DOWN is consumed too: Dialog.onKeyDown would cancel the dialog on the escape key's.
    */
   fun outcome(isBackKey: Boolean, isUp: Boolean, downTime: Long, handledAt: Long?, imeShown: Boolean = false, imeHiddenAt: Long? = null): KeyOutcome =
       when {
-        !isUp -> KeyOutcome.PASS
-        !isBackKey -> KeyOutcome.ACTIVITY
+        !isBackKey -> if (isUp) KeyOutcome.ACTIVITY else KeyOutcome.PASS
+        !isUp -> KeyOutcome.CONSUMED
         handledAt != null && handledAt >= downTime -> KeyOutcome.CONSUMED
         imeShown || (imeHiddenAt != null && imeHiddenAt >= downTime) -> KeyOutcome.CONSUMED
         else -> KeyOutcome.DISPATCHER
@@ -96,11 +106,19 @@ internal object AstryxDialogBack {
   /** Adopts the dialog [view] sits in (a React Native Modal's), once per dialog. Call before adding a callback of ours. */
   fun adopt(view: View) {
     val dialog = view.findViewTreeOnBackPressedDispatcherOwner() as? ComponentDialog ?: return
+    adoptDialog(dialog, view.context as? ReactContext)
+  }
+
+  /**
+   * Adopts [dialog] (a React Native Modal's, once per dialog); [reactContext] is the runtime whose activity hears the
+   * dialog's other keys, as React Native's listener sends them.
+   */
+  fun adoptDialog(dialog: ComponentDialog, reactContext: ReactContext?) {
     if (adopted.containsKey(dialog)) return
     adopted[dialog] = true
     // Owned by the dialog's lifecycle, as React Native's is: both re-added on its start, ours after (registration order).
     dialog.onBackPressedDispatcher.addCallback(dialog, Guard(dialog.onBackPressedDispatcher))
-    val context = WeakReference(view.context as? ReactContext)
+    val context = WeakReference(reactContext)
     val held = WeakReference(dialog)
     // The IME in this dialog's window: whether it showed at the last layout, and when it last went down (uptime ms).
     var imeWasShown = false
