@@ -561,9 +561,6 @@
           "pattern": "^[a-z][a-z0-9-]*$",
           "description": "the set's name, which a component's props name in `_use`"
         },
-        "doc": {
-          "type": "string"
-        },
         "props": {
           "type": "object",
           "description": "Keyed by the prop's name, so a prop declared twice is a duplicate key.",
@@ -605,7 +602,7 @@
     },
     "platformBlock": {
       "type": "object",
-      "required": ["platform", "announces", "capabilities"],
+      "required": ["platform", "capabilities"],
       "additionalProperties": false,
       "properties": {
         "platform": {
@@ -613,26 +610,11 @@
           "pattern": "^[a-z][a-z-]*$",
           "description": "the announced id (web, react-native, swiftui, compose, brick)"
         },
-        "announces": {
-          "type": "string",
-          "description": "how the platform names itself to a theme rule's platform condition"
-        },
-        "doc": {
-          "type": "string"
-        },
         "capabilities": {
           "type": "object",
-          "description": "Each capability the platform offers, and the evidence for it.",
+          "description": "Each capability the platform offers, named once.",
           "additionalProperties": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["doc"],
-            "properties": {
-              "doc": {
-                "type": "string",
-                "minLength": 1
-              }
-            }
+            "const": true
           }
         },
         "props": {

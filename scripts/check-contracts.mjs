@@ -99,17 +99,20 @@ export function recordBlocks(text, file) {
   return blocks;
 }
 
-/** Why a prop type is not one the vocabulary names, or null when it is. */
-export function typeProblem(type) {
+/** Why a prop type is not one the vocabulary names, or null when it is. A
+ * platform record may also use `runtime(<text>)`, a platform-only type. */
+export function typeProblem(type, {runtime = false} = {}) {
   const t = String(type).trim();
   if (WORD_TYPES.has(t)) return null;
+  if (runtime && /^runtime\([\s\S]+\)$/.test(t)) return null;
   const call = /^([a-z][a-z-]*)([[({])([\s\S]*)([\])}])$/.exec(t);
   if (!call) return `"${t}" is not a type`;
   const [, name, openBracket, inner, closeBracket] = call;
   const pairs = {'[': ']', '(': ')', '{': '}'};
   if (pairs[openBracket] !== closeBracket) return `"${t}" is not a type`;
   const args = splitTop(inner);
-  const all = list => list.map(typeProblem).find(Boolean) ?? null;
+  const one = a => typeProblem(a, {runtime});
+  const all = list => list.map(one).find(Boolean) ?? null;
   const word = a => /^[A-Za-z0-9_.-]+$/.test(a);
   switch (`${name}${openBracket}`) {
     case 'enum[':
@@ -130,32 +133,56 @@ export function typeProblem(type) {
       for (const field of args) {
         const m = /^([A-Za-z][\w-]*)\??:([\s\S]+)$/.exec(field);
         if (!m) return `"${t}" has a field that is not name:type`;
-        const p = typeProblem(m[2]);
+        const p = one(m[2]);
         if (p) return p;
       }
       return args.length ? null : `"${t}" has no fields`;
     case 'callback(': {
-      const words = inner.trim().split(/\s+/).filter(Boolean);
-      const flags = new Set(['awaitable', 'preventable']);
-      const types = [];
-      while (words.length && !flags.has(words.at(-1)))
-        types.unshift(words.pop());
-      if (!words.every(w => flags.has(w))) return `"${t}" has an unknown flag`;
-      return types.length ? typeProblem(types.join(' ')) : null;
+      // `callback(T awaitable preventable)`: the type first, then its flags.
+      const text = inner.trim();
+      if (!text) return null;
+      const space = topLevelSpace(text);
+      const head = space < 0 ? text : text.slice(0, space);
+      const flags = space < 0 ? [] : text.slice(space).trim().split(/\s+/);
+      const known = new Set(['awaitable', 'preventable']);
+      if (!flags.every(f => known.has(f))) return `"${t}" has an unknown flag`;
+      return known.has(head) ? null : one(head);
     }
     case 'function(': {
-      const arrow = inner.lastIndexOf('->');
+      const arrow = topLevelArrow(inner);
       if (arrow < 0) return `"${t}" has no return type`;
       const params = splitTop(inner.slice(0, arrow));
       return all([...params, inner.slice(arrow + 2)]);
     }
     case 'named(': {
       const m = /^([A-Z][A-Za-z0-9]*):([\s\S]+)$/.exec(inner.trim());
-      return m ? typeProblem(m[2]) : `"${t}" is not Name:type`;
+      return m ? one(m[2]) : `"${t}" is not Name:type`;
     }
     default:
       return `"${t}" is not a type`;
   }
+}
+
+/** The index of the first space outside any bracket, or -1. */
+function topLevelSpace(text) {
+  let depth = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    if ('[({'.includes(text[i])) depth += 1;
+    else if ('])}'.includes(text[i])) depth -= 1;
+    else if (/\s/.test(text[i]) && depth === 0) return i;
+  }
+  return -1;
+}
+
+/** The index of the first `->` outside any bracket, or -1. */
+function topLevelArrow(text) {
+  let depth = 0;
+  for (let i = 0; i < text.length - 1; i += 1) {
+    if ('[({'.includes(text[i])) depth += 1;
+    else if ('])}'.includes(text[i])) depth -= 1;
+    else if (text[i] === '-' && text[i + 1] === '>' && depth === 0) return i;
+  }
+  return -1;
 }
 
 /** Splits a list at the commas outside any bracket. */
@@ -176,11 +203,11 @@ function splitTop(text) {
 }
 
 /** Problems with the prop types in a set of props. */
-function typeProblems(where, label, props) {
+function typeProblems(where, label, props, options) {
   const say = [];
   for (const [name, def] of Object.entries(props ?? {})) {
     if (!def || typeof def !== 'object' || def.type == null) continue;
-    const p = typeProblem(def.type);
+    const p = typeProblem(def.type, options);
     if (p) say.push(`${where}: ${label} "${name}" type ${p}`);
   }
   return say;
@@ -500,6 +527,10 @@ function checkModule(b) {
     for (const [attr, src] of Object.entries(part?.data ?? {}))
       check(src, `part "${name}" marks ${attr} and`);
     if (part?.role_by) check(part.role_by.source, `part "${name}" role`);
+    if (part?.filled_by && !(part.filled_by in (m.ports ?? {})))
+      say.push(
+        `${label}: part "${name}" is filled by "${part.filled_by}", which this module has no port for`,
+      );
   }
   for (const [event, part] of Object.entries(m.events ?? {})) {
     if (!(part in parts))
@@ -512,7 +543,9 @@ function checkModule(b) {
 
 /** Cross-reference problems in one platform block. */
 function checkPlatform(b) {
-  const say = [];
+  const say = [
+    ...typeProblems(b.where, 'platform prop', b.value.props, {runtime: true}),
+  ];
   const caps = b.value.capabilities ?? {};
   for (const [name, def] of Object.entries(b.value.props ?? {})) {
     if (!(def.needs in caps))
