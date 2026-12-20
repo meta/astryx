@@ -279,9 +279,10 @@ function sampleOver(
 }
 
 /**
- * The times inside the frame samples over `durationMs` where `value` crosses
- * one of `bounds`. A value clamped to a bound turns there. Linear frames
- * between two samples cut that turn, so a keyframe must mark it.
+ * For each frame interval over `durationMs` whose two samples lie on opposite
+ * sides of a bound, the time `value` crosses it. A value clamped to a bound
+ * turns there. Linear frames between two samples cut that turn, so a keyframe
+ * must mark it.
  */
 function boundCrossings(
   durationMs: number,
@@ -2735,7 +2736,7 @@ function rideNeighbour(
     };
     const hidden = (t: number) => Math.min(limit, Math.max(0, unheld(t)));
     // The edge starts or stops moving where the hidden length leaves or
-    // reaches 0 or `limit`, usually between two frames.
+    // reaches 0 or `limit`. A crossing between two frame samples gets a frame.
     const turns = boundCrossings(durationMs, unheld, [0, limit]);
     const sample = (frameAt: (t: number) => Keyframe) =>
       sampleOver(durationMs, frameAt, turns);
