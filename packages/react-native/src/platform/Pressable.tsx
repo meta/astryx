@@ -13,10 +13,14 @@
  * - `pressRetentionOffset` is PRESS_RETENTION_OFFSET (0): the press rect is the frame + hitSlop, so leaving the element
  *   is an exit, which the controller turns into a cancel.
  * - With `onLongPress`, the long-press delay makes the whole hold LONG_PRESS_MS whatever `unstable_pressDelay` is (R4).
+ * - iOS: VoiceOver's double-tap and Full Keyboard Access's Space run `onPress`, as a tap does, unless the caller gives
+ *   its own activation; a disabled target runs nothing. Without this, iOS taps the element's centre, and another
+ *   control there can take that touch.
  * Responder-model facts only; nothing here is device feel.
  */
 import React from 'react';
-import {Animated, Pressable as RNPressable} from 'react-native';
+import {Animated, Platform, Pressable as RNPressable} from 'react-native';
+import type {GestureResponderEvent} from 'react-native';
 import type {PressableStateCallbackType} from 'react-native';
 import {
   longPressDelay,
@@ -73,9 +77,18 @@ export function Pressable({
     typeof style === 'function'
       ? (state: PressableStateCallbackType) => style(settle(state))
       : style;
+  // React Native's new architecture answers `accessibilityActivate` only through `onAccessibilityTap`.
+  const activate =
+    Platform.OS === 'ios' &&
+    onPress != null &&
+    rest.onAccessibilityTap === undefined &&
+    rest.disabled !== true
+      ? {onAccessibilityTap: () => onPress(accessibilityTapEvent())}
+      : null;
   return (
     <RNPressable
       {...rest}
+      {...activate}
       {...control.props}
       {...(unstable_pressDelay !== undefined ? {unstable_pressDelay} : null)}
       {...(control.props.onLongPress
@@ -91,6 +104,14 @@ export function Pressable({
       {content}
     </RNPressable>
   );
+}
+
+/** The press event an assistive activation passes to `onPress`: no touch, so no position (a press handler reads none). */
+function accessibilityTapEvent(): GestureResponderEvent {
+  return {
+    nativeEvent: {},
+    persist: () => undefined,
+  } as unknown as GestureResponderEvent;
 }
 
 /** The library Pressable as an Animated component (the press shrink's transform, platform/usePressScale). */
