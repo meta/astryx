@@ -120,6 +120,67 @@ inline-size`, and the `chat-layout` theming target with its `density` axis.
 has a safe theme-independent baseline, so it stays closed under
 `architecture:component-theming-surface/INV14`.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChatLayout
+cites:
+  - FR1
+  - FR5
+  - FR6
+  - FR7
+  - AR4
+  - AR1
+  - AV1
+  - AV2
+  - AV3
+  - FR2
+  - FR3
+  - FR4
+  - FR8
+  - FR9
+  - PR1
+  - PR2
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  message area: {}
+  frosted glass dock: {}
+  scroll-to-bottom button: {}
+  composer: {}
+  empty state: {}
+props:
+  children:
+    type: content
+    required: true
+    doc: 'Message content: typically ChatMessageList.'
+  composer:
+    type: content
+    required: true
+    doc: 'Composer element: typically ChatComposer.'
+  emptyState: {type: content, doc: Content shown when children is empty.}
+  scrollButton:
+    type: content
+    doc: Scroll-to-bottom button rendered above the composer.
+  scrollRef:
+    type: runtime(React.RefObject<HTMLElement | null>)
+    class: web
+    doc: External scroll container ref.
+  density:
+    type: runtime(Density)
+    class: web
+    default: balanced
+    doc: 'Visual density: controls dock padding, message-area max-width and inline padding, and the height of the frosted glass blur layer.'
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                           | Basis                                               |

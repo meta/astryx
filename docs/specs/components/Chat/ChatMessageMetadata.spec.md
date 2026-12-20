@@ -109,6 +109,38 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Sender context | `user`, `assistant`, `system`, absent                              | Selects user-reversed or other forward row order                  | Within `ChatMessage` or standalone                  | Assistant when absent                       | `ChatMessage` / local fallback      | Stable    | Non-user values share the forward path                                                               |
 | Root surface   | `BaseProps<HTMLDivElement>`, `ref`, `xstyle`, `className`, `style` | Extends the metadata row when it exists                           | Slot passes scalar-presence check or status present | Absent for empty scalar slots and no status | `architecture:public-component-api` | Stable    | Non-scalar values remain opaque; target and consumer styles combine                                  |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChatMessageMetadata
+cites: [FR1, FR2, AR1, AR2, AR3, AV1, FR5, ORD2, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  metadata row: {}
+  timestamp: {}
+  footer: {}
+  status: {}
+props:
+  timestamp:
+    type: content
+    doc: 'Timestamp content: a string or Timestamp component.'
+  footer:
+    type: content
+    doc: 'Footer content: model info, reaction buttons, copy button.'
+  status:
+    type: named(ChatMessageStatus:enum[sending,sent,delivered,read,error])
+    doc: Message delivery status.
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                     | Basis                             |
