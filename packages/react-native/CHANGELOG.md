@@ -2,12 +2,13 @@
 
 ## Unreleased
 
-- **Android, in activity and navigator windows: Tab no longer stops out of sight in a library scroll view.** In an
-  activity's window or a window with an Astryx stack or tabs host, a focus change out of touch mode (Tab, the arrow
-  keys, a D-pad, switch access) now scrolls every scroll view around the focused view, innermost first, until the view
-  is clear of the system bars, the soft keyboard and a bar drawn over the scroll view. Surfaces in their own modal
-  window (Dialog, AlertDialog, BottomSheet, Lightbox, a modal Drawer and other React Native Modals without a stack or
-  tabs host), rows under a sticky header and a tab bar that hides while its screen scrolls are unchanged.
+- **Android, in activity and navigator windows: Tab no longer stops under the system bars or a bar drawn over a library
+  scroll view, or off screen in a snapping carousel.** In an activity's window or a window with an Astryx stack or tabs
+  host, a focus change out of touch mode (Tab, the arrow keys, a D-pad, switch access) now scrolls every scroll view
+  around the focused view, innermost first, until the view is clear of the system bars, the soft keyboard and a bar
+  drawn over the scroll view. Surfaces in their own modal window (Dialog, AlertDialog, BottomSheet, Lightbox, a modal
+  Drawer and other React Native Modals without a stack or tabs host), rows under a sticky header and a tab bar that
+  hides while its screen scrolls are unchanged.
   - A carousel that snaps (`hasSnap` and other `snapToInterval`/`snapToOffsets` rows, which React Native's ScrollView
     turns into paging on Android) never scrolled for focus, so Tab walked onto cards off screen. It now scrolls the
     card into view; its offset is then where the card shows, not a snap point, until the next drag.
@@ -15,7 +16,8 @@
     bar drawn over it, and React Native scrolls a focused row only into the scroll view's frame, so Tab could stop on a
     row under the navigation bar or the tab bar. What covers the scroll view now counts: the window's system bar,
     display cutout and soft keyboard insets, and a view drawn over it (by drawing order or a higher elevation) that
-    draws something and spans at least half its width (a small floating button does not count).
+    draws something, spans at least half its width and less than half its height, and lies across the focused view's
+    columns (a small floating button does not count).
   - React Native's `scrollsChildToFocus={false}` still turns it off for a scroll view, and a scroll stops at the
     content's end. Touch focus (a tapped text field) is unchanged. No app change is needed.
 - **Android 9 and later: hidden words are no longer invisible keyboard stops.** `VisuallyHidden` (a Carousel's region
