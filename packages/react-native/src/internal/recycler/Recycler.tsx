@@ -23,8 +23,8 @@
  *   - No motion in JS: the scroll is the platform's; JS only places a slot when it changes rows. Sticky rows follow the
  *     scroll through a native-driver interpolation of the scroll offset (UI thread).
  *   - Assistive technology reads live rows in row order (screen readers order siblings by their frames; with `slotOrder`
- *     `row` the views are in row order too); parked slots are off screen and hidden from assistive technology. While a
- *     screen reader runs, the row it focused keeps its slot through the page scroll it makes at the edge.
+ *     `row` the views are in row order too); parked slots are off screen and inert (InertView: hidden from
+ *     assistive technology, no touch and, on Android, no keyboard focus). While a screen reader runs, the row it focused keeps its slot through the page scroll it makes at the edge.
  */
 import React from 'react';
 import {
@@ -67,6 +67,7 @@ import {
   type SideInsets,
 } from './contentPadding';
 import {isIOS} from '../../platform/constants';
+import {InertView} from '../../../platform/src/focus/InertView';
 
 export interface RecyclerHandle {
   /** Scrolls so row `index`'s item sits at `viewPosition` (0 top, 0.5 middle, 1 bottom) of the viewport. */
@@ -366,14 +367,16 @@ function SlotViewInner<T>({
       </Animated.View>
     );
   }
+  // Inert while parked: off screen and hidden from assistive technology, a parked row's controls would still be
+  // keyboard focus stops on Android, whose focus search ignores position and the accessibility tree.
   return (
-    <View
+    <InertView
       ref={parked ? undefined : hostRef}
       style={style}
       onLayout={parked ? undefined : onLayout}
-      {...hidden}>
+      inert={parked}>
       {content}
-    </View>
+    </InertView>
   );
 }
 

@@ -27,6 +27,8 @@ import {
   stickyAt,
   stickyRange,
 } from './geometry';
+import {InertView} from '../../../platform/src/focus/InertView';
+import {Pressable} from '../../platform/Pressable';
 import {SlotPool} from './pool';
 import {splitContentPadding} from './contentPadding';
 import {Recycler, type RecyclerHandle, type RecyclerProps} from './Recycler';
@@ -837,6 +839,42 @@ describe('Recycler', () => {
         node => node.props.importantForAccessibility === 'no-hide-descendants',
       ),
     ).toBe(true);
+  });
+
+  it('keyboard focus: a parked slot is inert (on Android its rows’ controls leave the focus search); a live one is not', () => {
+    const tree = mount({
+      data: items(200),
+      itemHeight: 44,
+      renderItem: item => (
+        <Pressable accessibilityRole="button" onPress={() => undefined}>
+          <Text>{item.title}</Text>
+        </Pressable>
+      ),
+      keepParked: 4,
+      slotOrder: 'row',
+    });
+    layout(tree, 1000);
+    scrollTo(tree, 3000);
+    layout(tree, 500);
+    const slots = tree.root.findAll(
+      node => node.type === InertView && node.props.inert !== undefined,
+    );
+    const parked = slots.filter(node => node.props.inert === true);
+    const live = slots.filter(node => node.props.inert === false);
+    expect(parked.length).toBeGreaterThan(0);
+    expect(live.length).toBeGreaterThan(0);
+    // A parked slot's host: off screen, no touch, hidden from assistive technology.
+    for (const slot of parked) {
+      const host = slot.children[0] as ReactTestInstance;
+      expect(host.props.pointerEvents).toBe('none');
+      expect(host.props.importantForAccessibility).toBe('no-hide-descendants');
+    }
+    // Live rows are what the rows show; each live row's button is reachable.
+    for (const slot of live) {
+      expect((slot.children[0] as ReactTestInstance).props.pointerEvents).toBe(
+        'auto',
+      );
+    }
   });
 
   it('scrollToIndex makes the target rows live in the render that issues the native scroll', () => {

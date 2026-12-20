@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Android: a List row parked off screen is no keyboard stop.** The List recycler parks the slots it does not need
+  far above the content, hidden from assistive technology, and a parked slot keeps the row it last showed. Android's
+  focus search ignores position and the accessibility tree, so a parked row's controls (a photo cell in a grid) stayed
+  in the keyboard focus order. A parked slot is now inert (the platform's inert view): its row takes no keyboard focus
+  and no touch, and it is hidden from assistive technology as before. A slot that shows a row again takes all three
+  back. No app change is needed.
 - **Android: a tab bar hidden by scroll is no keyboard stop.** With `minimize="onScrollDown"` (drawn tabs) or
   `tabBarMinimizeBehavior: 'onScrollDown'` (the system tabs host), the bar slides below the screen as the content
   scrolls down, and Android's focus search ignores the slide, so Tab and the arrow keys stopped on tab items nobody could
