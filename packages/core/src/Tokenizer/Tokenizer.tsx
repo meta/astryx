@@ -694,13 +694,10 @@ const styles = stylex.create({
     inset: 0,
   },
   // An aria-disabled button gets no system disabled paint in forced colors;
-  // GrayText is the platform's disabled affordance there. Defaults repeat the
-  // base values, since StyleX merges per property.
+  // GrayText is the platform's disabled affordance there. The box's border
+  // comes from inputDisabledFocusStyles.buttonRing, which also draws the
+  // keyboard focus ring.
   sheetTriggerDisabled: {
-    borderColor: {
-      default: colorVars['--color-border-control'],
-      '@media (forced-colors: active)': 'GrayText',
-    },
     color: {
       default: null,
       '@media (forced-colors: active)': 'GrayText',
@@ -2302,6 +2299,7 @@ export function Tokenizer<T extends SearchableItem>({
               value.length > 0 && styles.wrapperWithTokens,
               isDisabled && inputWrapperStyles.disabled,
               isDisabled && styles.sheetTriggerDisabled,
+              isDisabled && inputDisabledFocusStyles.buttonRing,
               status && inputStatusBorderStyles[status.type],
               status &&
                 !isDisabled &&
