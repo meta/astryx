@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Android: Chat's scroll-to-latest button is no keyboard stop while it is faded out.** At the end of a transcript the
+  button stays mounted for its fade, hidden from touch and screen readers, but Tab, a D-pad or switch access could still
+  land on it. It now sits in the platform's inert view while hidden, as an unselected drawn tab does, and comes back
+  when shown. iOS is unchanged (the hidden button already takes no keyboard focus there). No app change is needed.
+
 - **Android, in activity and navigator windows: Tab no longer stops under the system bars or a bar drawn over a library
   scroll view, or off screen in a snapping carousel.** In an activity's window or a window with an Astryx stack or tabs
   host, a focus change out of touch mode (Tab, the arrow keys, a D-pad, switch access) now scrolls every scroll view
