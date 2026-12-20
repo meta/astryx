@@ -643,6 +643,12 @@ instead, and the proof acts at an instant of the scene's own time.
   predicate holds, and rejects after its timeout.
 - `advanceFrozenPage(page, ms)` moves the page's clock and every held
   animation on together by `ms`; timers and frame callbacks stay held.
+  `sampleRects` dates each frame twice. `pageT` is the time its frame
+  callback receives, on the page's clock: the time of the scene the frame
+  shows. `t` adds the span the page was frozen back, so it stays at the
+  instant a freeze began until the thaw. Two frames an advance apart are that
+  far apart in `pageT`, so a proof that compares consecutive frames of a
+  stepped scene reads `pageT`.
 - `holdInputUntil(page, {afterResumeMs})` makes the page handle its next lift
   late, after the thaw, while the scene runs (below).
 
