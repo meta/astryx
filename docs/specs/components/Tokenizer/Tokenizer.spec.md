@@ -228,6 +228,203 @@ output, and Changesets. Current `handleRef` remains the public focus/blur handle
 and closes the inline menu (`open()`, `close()`; FR28); it does not become an
 element or geometry escape hatch.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Tokenizer
+cites:
+  - FR1
+  - FR16
+  - FR30
+  - AR5
+  - AR4
+  - AV2
+  - AV3
+  - AV4
+  - AV5
+  - AV6
+  - AV7
+  - FR4
+  - FR8
+  - FR12
+  - ORD5
+  - PR1
+  - PR2
+  - PR3
+  - PR4
+  - PR5
+  - PR6
+  - FR17
+  - FR7
+  - FR9
+  - FR10
+  - FR11
+  - ORD1
+  - ORD2
+  - ORD3
+  - ORD4
+  - ORD6
+  - AR1
+outcome: {role: group, name: visible-label, sequential: choices}
+parts:
+  root: {}
+  label: {}
+  token chips: {}
+  search input:
+    role: combobox
+    primary: true
+    reflects:
+      expanded: {set: view.open}
+      disabled: {set: prop.isDisabled}
+      required: {set: prop.isRequired}
+      invalid:
+        is: [prop.status.type, error]
+  dropdown menu: {role: listBox}
+  spinner: {}
+  end content: {}
+  clear button: {}
+  status icon: {}
+props:
+  label: {type: string, required: true, doc: Accessible label for the input.}
+  searchSource:
+    type: runtime(SearchSource<T>)
+    class: web
+    required: true
+    doc: Data source providing search and bootstrap methods.
+  value:
+    type: list[host-data]
+    required: true
+    doc: Array of currently selected items.
+  onChange:
+    type: 'runtime((items: T[], change: TokenizerChange<T>) => void)'
+    class: web
+    required: true
+    doc: Called when selection changes.
+  placeholder: {type: string, doc: Input placeholder text.}
+  maxEntries: {type: integer, doc: Maximum number of selections allowed.}
+  hasClear:
+    type: boolean
+    default: false
+    doc: Show a clear-all button for bulk removal of all tokens.
+  renderToken:
+    type: function(host-data,callback()->content)
+    doc: Custom render function for selected tokens.
+  renderItem:
+    type: function(host-data->content)
+    doc: Custom render function for dropdown items.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Disables the input and all token interactions.
+  statusVariant:
+    type: runtime(FieldStatusPlacement)
+    class: web
+    default: attached
+    doc: How the status message is placed relative to the input.
+  labelTooltip: {type: string, doc: Tooltip text shown on the label.}
+  hasEntriesOnFocus:
+    type: boolean
+    default: false
+    doc: Show bootstrap results on focus before typing.
+  maxMenuItems:
+    type: integer
+    default: 10
+    doc: Maximum number of search results to display.
+  menuWidth: {type: number, doc: Fixed dropdown width in pixels.}
+  minQueryLength:
+    type: integer
+    default: 1
+    doc: Minimum query length before the search source is queried.
+  emptySearchText:
+    type: content
+    default: No results found
+    doc: Content shown when the query matched nothing.
+  hasAutoFocus: {type: boolean, default: false, doc: Auto-focus the input on mount.}
+  size:
+    type: named(TokenizerSize:enum[sm,md,lg])
+    default: md
+    doc: Input and token size.
+  debounceMs:
+    type: number
+    default: 150
+    doc: Debounce delay in ms before triggering search.
+  hasCreate:
+    type: boolean
+    default: false
+    doc: Allow users to create new tokens from free-text input.
+  onChangeQuery:
+    type: callback(string)
+    doc: Callback fired when the search query text changes.
+  startIcon:
+    type: icon
+    doc: Icon to display at the start of the input, before any tokens; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
+  endContent: {type: content, doc: Content to display at the end of the input row.}
+  menu:
+    type: runtime(BaseTypeaheadMenu)
+    class: web
+    doc: What the menu shows.
+  onOpenChange:
+    type: callback(boolean)
+    doc: Called when the inline menu opens or closes.
+  tokenOverflowBehavior:
+    type: named(TokenizerOverflowBehavior:enum[none,unfocusedInline,unfocusedLayer])
+    default: none
+    doc: Controls how tokens overflow when the container is too narrow.
+  onFocus: {type: callback(), doc: Fires when focus enters the tokenizer input.}
+  onBlur: {type: callback(), doc: Fires when focus leaves the tokenizer input.}
+  presentation:
+    type: named(TokenizerPresentation:named(AdaptivePresentation:enum[popover,bottom-sheet,adaptive]))
+    default: adaptive
+    doc: How the field presents its choices.
+  _use: field
+reads: {input-group: true, form-layout: true}
+offers:
+  text-entry:
+    - physical-keys
+    - scan-keyboard
+    - touch-keyboard
+    - dictation
+    - character-wheel
+    - handwriting
+    - grid-keyboard
+    - handoff
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+  presentation: [anchored-popover, bottom-sheet, lens-card, full-screen-focus, spoken]
+  dismissal: [back-input, outside-press, close-control]
+  focus-scope: [menu-scope, focus-region, conversation-turn]
+availability:
+  runtimes: [web, react-native/ios, react-native/android]
+uses:
+  layer:
+    part: dropdown menu
+    bind: {open: view.open}
+  listbox:
+    part: dropdown menu
+    bind: {open: view.open}
+  opening-edge:
+    part: root
+    bind: {}
+  scrollable-area:
+    part: dropdown menu
+    bind: {}
+  reason-tip:
+    part: search input
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+```
+
+### Opening edge module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: opening-edge
+doc: A field's surface aligns to the edge nearer its opening control, latched until close.
+ports:
+  rtl: {type: boolean, doc: The writing direction is right to left.}
+```
+
 ## Behavioral and layout contract
 
 Each requirement identifies its basis. This current record defines the approved
