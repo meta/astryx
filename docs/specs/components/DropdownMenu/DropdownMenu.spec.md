@@ -35,9 +35,23 @@ architecture:
     architecture:component-theming-surface,
     architecture:interaction-modality,
     architecture:layer-runtime,
+    architecture:component-style-authoring/INV7,
+    architecture:interaction-modality/INV1,
   ]
 contributing: []
-system_specs: [spec:AST-020/FR15, spec:AST-094, spec:AST-102, spec:AST-116]
+system_specs:
+  [
+    spec:AST-020/FR15,
+    spec:AST-094,
+    spec:AST-102,
+    spec:AST-116,
+    spec:AST-012/FR9,
+    spec:AST-013/FR9,
+    spec:AST-059/FR2,
+    spec:AST-059/FR3,
+    spec:AST-059/FR7,
+    spec:AST-086/FR8,
+  ]
 ---
 
 # DropdownMenu component contract

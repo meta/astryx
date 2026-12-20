@@ -137,7 +137,7 @@ const ActivityWrapper = HasActivity
  * synchronously in the same commit as the mode flip, and re-runs the
  * cleanup of every effect inside it — which would otherwise clear
  * MobileNav's own scheduled `dialog.close()` before it fires, or cut off
- * its slide-out CSS transition before it plays (#5701). Waiting strictly
+ * its slide-out CSS transition before it plays. Waiting strictly
  * longer than MobileNav's own cap, rather than the same duration, means
  * this never turns into a race decided by browser timer-firing order.
  */
@@ -486,7 +486,7 @@ const styles = stylex.create({
   },
   // Sticky header for auto height mode. The header stays at its local
   // stacking level — Field-owned input surfaces contain their own local
-  // z-index layers (AST-027), so no escalated page-level value is needed
+  // z-index layers, so no escalated page-level value is needed
   // for the header to paint above scrolled content.
   headerSticky: {
     position: 'sticky',
@@ -669,7 +669,7 @@ export function AppShell({
   // Holds the mobile nav's `Activity` boundary visible for a beat after a
   // close, so MobileNav's own close effect gets a real chance to run its
   // slide-out transition and schedule its delayed `dialog.close()` before
-  // Activity hides the subtree (#5701). Only the CLOSE is deferred: opening
+  // Activity hides the subtree. Only the CLOSE is deferred: opening
   // reads `isMobileNavOpen` directly below, so a controlled open is visible in
   // the commit that carries it instead of one effect later.
   const [isMobileNavCloseHeld, setIsMobileNavCloseHeld] =
@@ -1062,7 +1062,7 @@ export function AppShell({
         }
         const motion = layoutMotionFor(main);
         // Only a glide moves the column; under Reduce Motion the two wraps
-        // cross-fade over a steady surface (`design:reduced-motion` DR2).
+        // cross-fade over a steady surface.
         let change: LayoutChange | null = null;
         if (motion.kind === 'glide') {
           change = reportLayoutChange(contentLayout, railRef);
@@ -1135,7 +1135,7 @@ export function AppShell({
         }
         // Under Reduce Motion nothing glides: the old wrap's copy paints the
         // surface it sat on, so that surface fades out with it where it was
-        // (`design:reduced-motion` DR2) instead of leaving a bare strip.
+        // instead of leaving a bare strip.
         if (!glides && isPainted) {
           pending.swap.copy.style.backgroundColor = color;
         }

@@ -253,9 +253,17 @@ jobs:
           # The newest vX.Y.Z tag, from GitHub's API into a file (no git
           # connection, and Node can abort while it reads a pipe).
           tags="$RUNNER_TEMP/release-tags.json"
-          if ! curl -fsS --max-time 60 -H "Authorization: Bearer $GH_TOKEN" -o "$tags" \
+          headers="$RUNNER_TEMP/release-tags.headers"
+          if ! curl -fsS --max-time 60 -H "Authorization: Bearer $GH_TOKEN" -D "$headers" -o "$tags" \
             "https://api.github.com/repos/$REPO/git/matching-refs/tags/v"; then
             echo "::error title=Changeset coverage::Could not read the release tags from GitHub's API, so there is no released CLI JSON contract to compare against. Re-run this job."
+            exit 1
+          fi
+          # The newest tag is picked from this one response, so a response
+          # that names a next page stops the check: the newest tag could be on
+          # that page.
+          if grep -qi '^link:.*rel="next"' "$headers"; then
+            echo "::error title=Changeset coverage::GitHub's API returned the release tags in more than one page, so the newest release tag cannot be read from the first page. Read every page before picking it."
             exit 1
           fi
           RELEASED=$(jq -r '.[].ref' "$tags" \

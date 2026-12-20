@@ -161,7 +161,7 @@ function ProfileHeader({
           })}>
           <AvatarGroup size="xsm">
             {faces.map(item => (
-              <Avatar key={item.id} name={item.name} tooltip={false} />
+              <Avatar key={item.id} name={item.name} alt="" tooltip={false} />
             ))}
           </AvatarGroup>
           <Text type="supporting" color="secondary">

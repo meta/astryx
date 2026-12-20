@@ -47,8 +47,7 @@ export const inputWrapperStyles = stylex.create({
     borderStyle: 'solid',
     // Forced colors drop the inset shadow below and repaint author border
     // colors in one system color, so the field-focus treatment would vanish
-    // there. A focused field's border takes the system Highlight color instead
-    // (`spec:AST-020` FR1).
+    // there. A focused field's border takes the system Highlight color instead.
     borderColor: {
       default: colorVars['--color-border-control'],
       ':focus-within': {
