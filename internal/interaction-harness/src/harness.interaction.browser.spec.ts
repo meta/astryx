@@ -442,6 +442,31 @@ async function starveAcrossDeadline(
   );
 }
 
+// A page that records each touch and pointer event's type and timeStamp, and
+// whose pointer-move listener holds the main thread 30 ms.
+const STAMPED_PAGE =
+  '<!doctype html><body style="margin:0;height:3000px;touch-action:none"><script>window.__rec=[];for(const t of ["pointerdown","pointermove","pointerup","touchstart","touchmove","touchend"])addEventListener(t,e=>window.__rec.push([e.type,e.timeStamp]),{capture:true});addEventListener("pointermove",()=>{const end=performance.now()+30;while(performance.now()<end){}});</script>';
+
+// A one-finger drag at 60 Hz, 16.7 ms between moves.
+const STAMPED_DRAG = drag(
+  {x: 200, y: 400},
+  {x: 200, y: 300},
+  {
+    durationMs: 100,
+    hz: 60,
+  },
+);
+
+/** The page's record of touch and pointer events since the last take. */
+async function takeStampRecord(page: Page): Promise<[string, number][]> {
+  return page.evaluate(() => {
+    const w = window as unknown as {__rec: [string, number][]};
+    const rec = w.__rec.slice();
+    w.__rec = [];
+    return rec;
+  });
+}
+
 test.describe('touch input', () => {
   test('the page receives trusted touches and pointers at the scripted positions and times', async ({
     page,
@@ -674,7 +699,7 @@ test.describe('touch input', () => {
     );
   });
 
-  test('with scriptedStamps each touch and pointer event reports its scripted time, however long the page holds the one before; without it a WebKit page reads arrival', async ({
+  test('with scriptedStamps each touch event and touch pointer event reports its scripted time, however long the page holds the one before; without it a WebKit page reads arrival', async ({
     page,
   }) => {
     // Each pointer move holds the main thread for 30 ms, past the script's
@@ -682,60 +707,177 @@ test.describe('touch input', () => {
     await page.route('http://stamped-page.test/', route =>
       route.fulfill({
         contentType: 'text/html',
-        body: '<!doctype html><body style="margin:0;height:3000px;touch-action:none"><script>window.__rec=[];for(const t of ["pointerdown","pointermove","pointerup","touchstart","touchmove","touchend"])addEventListener(t,e=>window.__rec.push([e.type,e.timeStamp]),{capture:true});addEventListener("pointermove",()=>{const end=performance.now()+30;while(performance.now()<end){}});</script>',
+        body: STAMPED_PAGE,
       }),
     );
     await page.goto('http://stamped-page.test/');
     const driver = await touchDriver(page);
-    const script = drag(
-      {x: 200, y: 400},
-      {x: 200, y: 300},
-      {
-        durationMs: 100,
-        hz: 60,
-      },
-    );
-    const gaps = (times: readonly number[]) =>
-      times.slice(1).map((t, i) => t - times[i]);
     for (const scriptedStamps of [true, false]) {
-      const played = await driver.play(script, {
+      const played = await driver.play(STAMPED_DRAG, {
         pacing: 'spacing',
         releaseUnread: true,
         scriptedStamps,
       });
-      const recorded = await page.evaluate(() => {
-        const w = window as unknown as {__rec: [string, number][]};
-        const rec = w.__rec.slice();
-        w.__rec = [];
-        return rec;
-      });
-      const scripted = gaps(
-        played.filter(e => e.type === 'touchMove').map(e => e.t),
+      const recorded = await takeStampRecord(page);
+      // The finger's pointer events, from its pointerdown to its pointerup,
+      // one per step: Core's gesture host reads the gesture from them.
+      // Chromium coalesces touch moves the busy page has not taken yet.
+      const pointer = recorded
+        .filter(([seen]) => seen.startsWith('pointer'))
+        .map(([, at]) => at);
+      expect(
+        recorded
+          .filter(([seen]) => seen.startsWith('pointer'))
+          .map(([seen]) => seen),
+      ).toEqual(
+        played.map(step =>
+          step.type === 'touchStart'
+            ? 'pointerdown'
+            : step.type === 'touchEnd'
+              ? 'pointerup'
+              : 'pointermove',
+        ),
       );
-      // Core's gesture host reads a move at its pointer event. Chromium
-      // coalesces touch moves the busy page has not taken yet.
-      for (const type of ['pointermove']) {
-        const read = gaps(
-          recorded.filter(([seen]) => seen === type).map(([, at]) => at),
-        );
-        expect(read.length, `${type} gaps`).toBe(scripted.length);
-        if (scriptedStamps || driver.scriptedTimestamps) {
-          // Chromium coarsens each stamp to 0.1 ms, so a gap of two stamps
-          // can be 0.2 ms off.
-          read.forEach((gap, i) =>
-            expect(
-              Math.abs(gap - scripted[i]),
-              `${type} gap ${i}: ${gap} ms where the script spaces ${scripted[i]} ms`,
-            ).toBeLessThanOrEqual(0.2 + 1e-6),
-          );
-        } else {
+      if (scriptedStamps || driver.scriptedTimestamps) {
+        // Chromium coarsens each stamp to 0.1 ms, so a gap of two stamps can
+        // be 0.2 ms off.
+        played.slice(1).forEach((step, i) => {
+          const gap = pointer[i + 1] - pointer[i];
+          const scripted = step.t - played[i].t;
           expect(
-            Math.min(...read),
-            `a WebKit page reads each held ${type} when it arrives`,
-          ).toBeGreaterThan(29);
+            Math.abs(gap - scripted),
+            `pointer event ${i + 1} (${step.type}): ${gap} ms after the one before where the script spaces ${scripted} ms`,
+          ).toBeLessThanOrEqual(0.2 + 1e-6);
+        });
+        if (scriptedStamps && !driver.scriptedTimestamps) {
+          // The play returns the stamps its page read, epoch ms.
+          const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+          played.forEach((step, i) =>
+            expect(
+              Math.abs((step.timestamp ?? NaN) - (timeOrigin + pointer[i])),
+              `step ${i}'s returned timestamp`,
+            ).toBeLessThan(0.01),
+          );
         }
+      } else {
+        const moves = played
+          .map((step, i) =>
+            step.type === 'touchMove' && played[i - 1]?.type === 'touchMove'
+              ? i
+              : -1,
+          )
+          .filter(i => i > 0);
+        // Each move after a held move reaches the page late.
+        expect(
+          Math.min(...moves.map(i => pointer[i] - pointer[i - 1])),
+          'a WebKit page reads each held pointermove when it arrives',
+        ).toBeGreaterThan(29);
       }
     }
+  });
+
+  test('a scriptedStamps play needs real-time pacing: with realtime false it throws, since its events would leave ahead of their stamps', async ({
+    page,
+  }) => {
+    await page.route('http://stamped-page.test/', route =>
+      route.fulfill({contentType: 'text/html', body: STAMPED_PAGE}),
+    );
+    await page.goto('http://stamped-page.test/');
+    const driver = await touchDriver(page);
+    const outcome = await driver
+      .play(STAMPED_DRAG, {realtime: false, scriptedStamps: true})
+      .then(
+        () => 'resolved',
+        (error: unknown) => error,
+      );
+    expect(String(outcome)).toMatch(
+      /a scriptedStamps play needs real-time pacing/,
+    );
+    // Nothing was sent.
+    expect(await takeStampRecord(page)).toEqual([]);
+  });
+
+  test("a play from another driver on the page never reads a scriptedStamps play's stamps, even one that threw", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(
+      browserName !== 'webkit',
+      'only the WebKit driver stamps a page: Chromium carries the scripted times through CDP',
+    );
+    await page.route('http://stamped-page.test/', route =>
+      route.fulfill({contentType: 'text/html', body: STAMPED_PAGE}),
+    );
+    await page.goto('http://stamped-page.test/');
+    const first = await touchDriver(page);
+    // The play stops after its second event, with its later steps unread.
+    const stopped = await first
+      .play(STAMPED_DRAG, {
+        pacing: 'spacing',
+        releaseUnread: true,
+        scriptedStamps: true,
+        onEvent: (_step, index) => {
+          if (index === 1) {
+            throw new Error('stopped');
+          }
+        },
+      })
+      .then(
+        () => 'resolved',
+        (error: unknown) => String(error),
+      );
+    expect(stopped).toMatch(/stopped/);
+    // A second driver plays without stamps. Its touch-down lands on the
+    // finger the stopped play left down.
+    await takeStampRecord(page);
+    const second = await touchDriver(page);
+    const played = await second.play(STAMPED_DRAG, {
+      pacing: 'spacing',
+      releaseUnread: true,
+    });
+    const pointer = (await takeStampRecord(page))
+      .filter(([seen]) => seen.startsWith('pointer'))
+      .map(([, at]) => at);
+    const moves = played
+      .map((step, i) =>
+        step.type === 'touchMove' && played[i - 1]?.type === 'touchMove'
+          ? i
+          : -1,
+      )
+      .filter(i => i > 0);
+    expect(
+      Math.min(...moves.map(i => pointer[i] - pointer[i - 1])),
+      "the second driver's page reads each held pointermove when it arrives",
+    ).toBeGreaterThan(29);
+  });
+
+  test('a scriptedStamps double tap whose second touch-down reaches the page past the tap interval, after a frame, fails the play by name', async ({
+    page,
+  }) => {
+    // The driver comes first, so its mark does too.
+    const driver = await touchDriver(page);
+    await fixture(page);
+    const boundaries = {tapIntervalMs: 350};
+    // On time, the second tap lands 120 ms after the lift.
+    await driver.play(DOUBLE_TAP, {boundaries, scriptedStamps: true});
+    // The runner stalls after the lift, so the second touch-down leaves
+    // 450 ms later, though its stamp keeps the script's 120 ms.
+    const stall = async (_step: unknown, index: number) => {
+      if (index === 1) {
+        await new Promise(resolve => setTimeout(resolve, 450));
+      }
+    };
+    const late = await driver
+      .play(DOUBLE_TAP, {boundaries, onEvent: stall, scriptedStamps: true})
+      .then(
+        () => null,
+        (error: unknown) => error,
+      );
+    expect((late as Error | null)?.name).toBe('TouchTapIntervalError');
+    const {fault} = late as Error & {fault: TapIntervalFault};
+    expect(fault.step).toBe(2);
+    expect(fault.scriptedGapMs).toBe(120);
+    expect(fault.gapMs).toBeGreaterThan(350);
   });
 
   test('a lift whose page pointerup listener holds its touchend reads at the pointerup, as the gesture host does: the paced flick passes', async ({
