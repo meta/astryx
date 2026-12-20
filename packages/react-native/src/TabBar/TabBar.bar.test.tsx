@@ -113,6 +113,28 @@ function renderBar(
   );
   return {tree, onSelect, source};
 }
+/** The innermost InertView around the node with `testID`: its `inert` and the touch rule it renders with; null when none. */
+function inertHolderOf(
+  root: ReactTestInstance,
+  testID: string,
+): {inert: boolean; pointerEvents: string} | null {
+  const holders = root.findAll(
+    node =>
+      node.props.inert !== undefined &&
+      typeof node.type !== 'string' &&
+      node.findAll(child => child.props.testID === testID).length > 0,
+  );
+  const holder = holders[holders.length - 1];
+  if (holder === undefined) {
+    return null;
+  }
+  // What it renders: a View (no native inert view under Jest) with the touch rule.
+  const host = holder.children[0] as ReactTestInstance;
+  return {
+    inert: holder.props.inert as boolean,
+    pointerEvents: host.props.pointerEvents as string,
+  };
+}
 const tabs = (root: ReactTestInstance) =>
   root
     .findAll(
@@ -657,6 +679,149 @@ describe('TabBar', () => {
       expect(style()).toEqual({opacity: 1, shift: 160});
       expect(findByTestID(tree.root, 'mini')).toBeDefined();
     } finally {
+      Object.defineProperty(Platform, 'OS', {
+        value: original,
+        configurable: true,
+      });
+    }
+  });
+
+  it('Android: scrolled wholly away or hidden, the bar and its bottom accessory are inert (no keyboard focus, touch or accessibility); back, they are not', () => {
+    const original = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      value: 'android',
+      configurable: true,
+    });
+    try {
+      const source = createChromeScroll();
+      const element = (isVisible = true) => (
+        <AstryxCapabilitiesProvider
+          isPlatformEnabled={false}
+          isHapticsEnabled={false}>
+          <InsetsProvider insets={{top: 59, right: 0, bottom: 34, left: 0}}>
+            <TabBar
+              id="bar"
+              label="Tabs"
+              value="library"
+              onChange={() => undefined}
+              scrollSource={source}
+              minimize="onScrollDown"
+              isVisible={isVisible}
+              bottomAccessory={<View testID="mini" style={{height: 56}} />}>
+              {tabChildren(ITEMS)}
+            </TabBar>
+          </InsetsProvider>
+        </AstryxCapabilitiesProvider>
+      );
+      const tree = renderWithTheme(element());
+      act(() =>
+        findByTestID(tree.root, 'bar').props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 412, height: 160}},
+        }),
+      );
+      // The inert containers around the tabs and around the bottom accessory: both in one state.
+      const inert = () => {
+        const [tabsState, miniState] = ['bar-tabs', 'mini'].map(testID =>
+          inertHolderOf(tree.root, testID),
+        );
+        expect(miniState).toEqual(tabsState);
+        return tabsState!;
+      };
+      expect(inert()).toEqual({inert: false, pointerEvents: 'box-none'});
+      // Partly away (80 of 160): still reachable.
+      act(() => source.scrollY.setValue(80));
+      expect(inert().inert).toBe(false);
+      act(() => source.scrollY.setValue(400));
+      expect(inert()).toEqual({inert: true, pointerEvents: 'none'});
+      // Back up by part of its height: partly on screen again, so reachable.
+      act(() => source.scrollY.setValue(300));
+      expect(inert().inert).toBe(false);
+      act(() => source.scrollY.setValue(0));
+      expect(inert().inert).toBe(false);
+      act(() => tree.update(themedElement(element(false))));
+      expect(inert().inert).toBe(true);
+    } finally {
+      Object.defineProperty(Platform, 'OS', {
+        value: original,
+        configurable: true,
+      });
+    }
+  });
+
+  it('Android: with the bar wholly scrolled away the floating action button, whose lane stays on screen, keeps its touch and keyboard focus while the tabs are inert', () => {
+    const original = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      value: 'android',
+      configurable: true,
+    });
+    try {
+      const onClick = jest.fn();
+      const {tree, source} = renderBar({
+        minimize: 'onScrollDown',
+        accessory: {label: 'Create', icon: 'plus', onClick},
+      });
+      const lane = flattenedStyle(findByTestID(tree.root, 'bar'))
+        .paddingTop as number;
+      act(() =>
+        findByTestID(tree.root, 'bar').props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 402, height: 114 + lane}},
+        }),
+      );
+      act(() => source.scrollY.setValue(600));
+      expect(inertHolderOf(tree.root, 'bar-tabs')).toEqual({
+        inert: true,
+        pointerEvents: 'none',
+      });
+      // Its own container is not inert: it keeps its touch and focus.
+      expect(inertHolderOf(tree.root, 'bar-accessory')).toEqual({
+        inert: false,
+        pointerEvents: 'box-none',
+      });
+      press(findByTestID(tree.root, 'bar-accessory'));
+      expect(onClick).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(Platform, 'OS', {
+        value: original,
+        configurable: true,
+      });
+    }
+  });
+
+  it('Android: the floating action button is inert while the bar is hidden, and while it is faded away under Reduce Motion (no slide keeps its lane in sight)', () => {
+    const original = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      value: 'android',
+      configurable: true,
+    });
+    try {
+      const accessory = {
+        label: 'Create',
+        icon: 'plus' as const,
+        onClick: jest.fn(),
+      };
+      const hidden = renderBar({accessory, isVisible: false});
+      expect(inertHolderOf(hidden.tree.root, 'bar-accessory')).toEqual({
+        inert: true,
+        pointerEvents: 'none',
+      });
+      act(() => fakeAccessibilityInfo.set('reduceMotion', true));
+      const {tree, source} = renderBar({
+        accessory,
+        minimize: 'onScrollDown',
+      });
+      act(() =>
+        findByTestID(tree.root, 'bar').props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 402, height: 200}},
+        }),
+      );
+      expect(inertHolderOf(tree.root, 'bar-accessory')?.inert).toBe(false);
+      act(() => source.scrollY.setValue(800));
+      expect(inertHolderOf(tree.root, 'bar-accessory')?.inert).toBe(true);
+      expect(inertHolderOf(tree.root, 'bar-tabs')?.inert).toBe(true);
+      act(() => source.scrollY.setValue(0));
+      expect(inertHolderOf(tree.root, 'bar-accessory')?.inert).toBe(false);
+    } finally {
+      act(() => fakeAccessibilityInfo.set('reduceMotion', false));
       Object.defineProperty(Platform, 'OS', {
         value: original,
         configurable: true,

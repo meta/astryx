@@ -21,7 +21,7 @@ export const docs = {
     {
       name: 'label',
       type: 'string',
-      description: 'Accessible label (e.g. file name). Shown as tooltip on hover.',
+      description: 'Accessible label (e.g. file name). Shown as a tooltip on hover and when the open or remove button has keyboard focus. While the open button can act, a tap on it opens the thumbnail and does not show it.',
     },
     {
       name: 'onRemove',
@@ -85,7 +85,7 @@ export const docs = {
     description:
       'Thumbnail displays a compact, square preview of an image attachment. It shows a pulsing skeleton while uploading, the image on success, and a placeholder icon when no source is set. Use it in chat composers, file upload lists, or anywhere you need a small image preview with optional remove and click actions.',
     bestPractices: [
-      {guidance: true, description: 'Always provide a label prop with the file name so the thumbnail and its remove button are accessible to screen readers and show a tooltip on hover.'},
+      {guidance: true, description: 'Always provide a label prop with the file name so the thumbnail and its buttons are accessible to screen readers, and the file name shows in a tooltip on hover and on keyboard focus.'},
       {guidance: true, description: 'Use isLoading without a src to show a skeleton during initial upload, and isLoading with a src to show a spinner overlay once a preview URL is available.'},
       {guidance: true, description: 'Pair onClick with a lightbox or detail view so users can inspect the full image; the thumbnail adds button semantics and a hover overlay automatically.'},
       {guidance: false, description: "Don't use Thumbnail for non-image file types like PDFs or spreadsheets; use a file attachment component with an appropriate icon instead."},
