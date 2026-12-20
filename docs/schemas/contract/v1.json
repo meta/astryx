@@ -103,7 +103,7 @@
     },
     "type": {
       "type": "string",
-      "pattern": "^(text|string|boolean|number|integer|content|icon|destination|length|checked|host-data|runtime\\(.*\\)|callback\\(.*\\)|function\\(.*\\)|enum\\[.*\\]|open-enum\\[.*\\]|number-set\\[.*\\]|list\\[.*\\]|named\\(.*\\)|record\\{.*\\}|union\\[.*\\]|tuple\\[.*\\]|opt-number|opt-integer)$"
+      "pattern": "^(text|string|boolean|number|integer|content|icon|destination|length|checked|host-data|callback\\(.*\\)|function\\(.*\\)|enum\\[.*\\]|open-enum\\[.*\\]|number-set\\[.*\\]|list\\[.*\\]|named\\(.*\\)|record\\{.*\\}|union\\[.*\\]|tuple\\[.*\\])$"
     },
     "when": {
       "type": "object",
@@ -147,9 +147,6 @@
           "pattern": "^[A-Z][A-Za-z0-9]*$",
           "description": "the component this block describes; the spec record's own component"
         },
-        "spec": {
-          "type": "string"
-        },
         "cites": {
           "type": "array",
           "items": {
@@ -174,9 +171,6 @@
             },
             "described_by": {
               "enum": ["visible-label", "description", "none"]
-            },
-            "adjustable": {
-              "type": "boolean"
             },
             "announces": {
               "type": "array",
@@ -267,17 +261,11 @@
                   "$ref": "#/$defs/element"
                 }
               },
-              "shown": {
-                "enum": ["painted", "transparent", "absent"]
-              },
               "data": {
                 "type": "object",
                 "additionalProperties": {
                   "type": "string"
                 }
-              },
-              "primary": {
-                "type": "boolean"
               },
               "reflects": {
                 "type": "object",
@@ -448,38 +436,6 @@
               "type": "string"
             }
           }
-        },
-        "availability": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "needs": {
-              "type": "array"
-            },
-            "runtimes": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          }
-        },
-        "theme": {
-          "type": "object",
-          "description": "The theme intents this component's parts carry, each a row.",
-          "additionalProperties": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["part"],
-            "properties": {
-              "part": {
-                "type": "string"
-              },
-              "target": {
-                "type": "string"
-              }
-            }
-          }
         }
       }
     },
@@ -580,17 +536,11 @@
                   "$ref": "#/$defs/element"
                 }
               },
-              "shown": {
-                "enum": ["painted", "transparent", "absent"]
-              },
               "data": {
                 "type": "object",
                 "additionalProperties": {
                   "type": "string"
                 }
-              },
-              "primary": {
-                "type": "boolean"
               },
               "reflects": {
                 "type": "object",

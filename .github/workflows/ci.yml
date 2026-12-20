@@ -1044,8 +1044,10 @@ jobs:
         if: (steps.scope.outputs.spec_only == 'true' || steps.scope.outputs.decided != 'true')
         run: node scripts/check-knowledge.mjs
 
+      # Contract blocks sit in records that code pull requests change too, so
+      # the check runs on every lane that installs the workspace.
       - name: Validate contract blocks
-        if: (steps.scope.outputs.spec_only == 'true' || steps.scope.outputs.decided != 'true')
+        if: steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         run: node scripts/check-contracts.mjs
 
       - name: Build docsite workspace dependencies

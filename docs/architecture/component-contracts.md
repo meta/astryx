@@ -94,9 +94,8 @@ record. Each block has one kind, named by its first key:
 
 A condition is one of `always`, `set`, `unset`, `is` (a source and a value),
 or `all`, `any` and `not` over other conditions. A source is `prop.<name>`
-(with a field path, such as `prop.status.type`), `module.<name>.<field>`,
-`view.<field>` (a field of the component's own behavior, such as whether its
-popup is open), or `const:<value>`. The same grammar serves part states, elements, satisfiers and
+(with a field path, such as `prop.status.type`), `module.<name>.<field>`, or
+`const:<value>`. The same grammar serves part states, elements, satisfiers and
 module bindings.
 
 ### Types
@@ -160,13 +159,13 @@ schema version, and the records that use the old shape move with it.
 
 ## Verification
 
-| Invariant | Evidence                                                           | Failure signal                                                        |
-| --------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| INV1      | `check-contracts.test.mjs`: a block for another component          | A block names a component its record does not govern                  |
-| INV2      | `check-contracts.test.mjs`: a misspelled type, with its path       | A block that fails the schema passes                                  |
-| INV3      | `check-contracts.test.mjs`: each kind of unresolved reference      | A rule, binding, cited row or shared set that does not resolve passes |
-| INV4      | `check-contracts.test.mjs`: a prop written twice                   | The second declaration silently replaces the first                    |
-| INV5      | `check-contracts.test.mjs`: a state written in both places         | `outcome.states` repeats a reflected state and passes                 |
-| INV6      | `check-contracts.test.mjs`: a platform prop named like a core prop | A platform prop shadows a core prop                                   |
-| INV7      | `check-contracts.test.mjs`: a platform key in a component block    | A component block names a platform and passes                         |
-| INV8      | `check-contracts.test.mjs`: a shared set declared twice            | Two blocks declare one component, module, set or platform             |
+| Invariant | Evidence                                                                                                      | Failure signal                                                                            |
+| --------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| INV1      | `check-contracts.test.mjs`: a block for another component, and each kind of block in the wrong kind of record | A block names a component its record does not govern, or sits in a record of another kind |
+| INV2      | `check-contracts.test.mjs`: a misspelled type, with its path                                                  | A block that fails the schema passes                                                      |
+| INV3      | `check-contracts.test.mjs`: each kind of unresolved reference                                                 | A rule, binding, cited row or shared set that does not resolve passes                     |
+| INV4      | `check-contracts.test.mjs`: a prop written twice                                                              | The second declaration silently replaces the first                                        |
+| INV5      | `check-contracts.test.mjs`: a state written in both places                                                    | `outcome.states` repeats a reflected state and passes                                     |
+| INV6      | `check-contracts.test.mjs`: a platform prop named like a core prop                                            | A platform prop shadows a core prop                                                       |
+| INV7      | `check-contracts.test.mjs`: a platform key in a component block                                               | A component block names a platform and passes                                             |
+| INV8      | `check-contracts.test.mjs`: a shared set declared twice                                                       | Two blocks declare one component, module, set or platform                                 |
