@@ -211,9 +211,9 @@ shared icon names under FR17.
     package in this repository, `packages/contracts`, never published
     (DEC-19). Their source is a compact contract block in each record that
     governs a component, module, shared prop set or platform
-    (`architecture:component-contracts`, DEC-26). Core's types and React Native's types build them in; the Swift
-    and Kotlin generated from them are committed, and a CI check fails when
-    they drift. No published package depends on the contracts package, and
+    (`architecture:component-contracts`, DEC-26). Core's types and React
+    Native's types build them in; the Swift and Kotlin generated from them are
+    committed, and a CI check fails when they drift. No published package depends on the contracts package, and
     web pages gain 0 bytes from it. `@astryxdesign/native` is deprecated: the
     shared contracts replace it (DEC-19).
 
