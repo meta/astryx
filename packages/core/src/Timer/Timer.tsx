@@ -17,7 +17,7 @@
  * - /packages/cli/assets/templates/blocks/components/Timer/
  */
 
-import {useCallback, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -191,33 +191,36 @@ export function Timer({
   ...rest
 }: TimerProps) {
   const [mountTime] = useState(() => Date.now());
+  const timerRef = useRef<HTMLTimeElement>(null);
+  const mergedRef = useMergedRefs(ref, timerRef);
   const resolvedFormat = resolveFormat(format);
   const locale = useLocale();
   const initialPresentation = getPresentation(0, resolvedFormat, locale);
 
-  // The ref callback owns the tick for the time node it receives. React calls
-  // its cleanup and a new callback when an input changes.
-  const syncTicks = useCallback(
-    (node: HTMLTimeElement) => {
-      const resolvedStartTime =
-        startTime !== undefined && Number.isFinite(startTime)
-          ? startTime
-          : mountTime;
-      let timeoutID: ReturnType<typeof setTimeout> | undefined;
-      let previousDateTime: string | undefined;
-      let previousText: string | undefined;
+  // Syncs the elapsed-time text with a timer.
+  useEffect(() => {
+    const resolvedStartTime =
+      startTime !== undefined && Number.isFinite(startTime)
+        ? startTime
+        : mountTime;
+    let timeoutID: ReturnType<typeof setTimeout> | undefined;
+    let previousDateTime: string | undefined;
+    let previousText: string | undefined;
 
-      const tick = () => {
-        const now = Date.now();
-        const elapsedMilliseconds = getElapsedMilliseconds(
-          now,
-          resolvedStartTime,
-        );
-        const presentation = getPresentation(
-          elapsedMilliseconds,
-          resolvedFormat,
-          locale,
-        );
+    const tick = () => {
+      const now = Date.now();
+      const elapsedMilliseconds = getElapsedMilliseconds(
+        now,
+        resolvedStartTime,
+      );
+      const presentation = getPresentation(
+        elapsedMilliseconds,
+        resolvedFormat,
+        locale,
+      );
+      const node = timerRef.current;
+
+      if (node != null) {
         if (presentation.text !== previousText) {
           node.textContent = presentation.text;
           previousText = presentation.text;
@@ -226,28 +229,26 @@ export function Timer({
           node.dateTime = presentation.dateTime;
           previousDateTime = presentation.dateTime;
         }
+      }
 
-        timeoutID = setTimeout(
-          tick,
-          getMillisecondsUntilNextChange(
-            now,
-            resolvedStartTime,
-            elapsedMilliseconds,
-            resolvedFormat,
-          ),
-        );
-      };
+      timeoutID = setTimeout(
+        tick,
+        getMillisecondsUntilNextChange(
+          now,
+          resolvedStartTime,
+          elapsedMilliseconds,
+          resolvedFormat,
+        ),
+      );
+    };
 
-      tick();
-      return () => {
-        if (timeoutID !== undefined) {
-          clearTimeout(timeoutID);
-        }
-      };
-    },
-    [mountTime, resolvedFormat, startTime, locale],
-  );
-  const mergedRef = useMergedRefs(ref, syncTicks);
+    tick();
+    return () => {
+      if (timeoutID !== undefined) {
+        clearTimeout(timeoutID);
+      }
+    };
+  }, [mountTime, resolvedFormat, startTime, locale]);
 
   const timerProps = mergeProps(themeProps('timer'), {className, style});
 
