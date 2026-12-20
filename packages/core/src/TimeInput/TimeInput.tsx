@@ -319,8 +319,9 @@ export interface TimeInputProps extends Omit<
    * Native time pickers cannot preserve seconds or Astryx's arrow-key cadence,
    * so `hasSeconds` or `increment !== 1` keeps the typed field.
    * @default 'touch'
-   * @deprecated Use `presentation`: `'touch'` → `'adaptive-native'`, `'always'`
-   * → `'native'`, `'never'` → `'text-input'`. Still works exactly as released;
+   * @deprecated Use `presentation` (`spec:AST-043` FR3):
+   * `'touch'` → `'adaptive-native'`, `'always'` → `'native'`,
+   * `'never'` → `'text-input'`. Still works exactly as released;
    * `presentation` wins when both are set.
    */
   nativePicker?: TimeInputNativePicker;
