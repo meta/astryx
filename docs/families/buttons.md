@@ -103,6 +103,26 @@ Membership follows public responsibility, not an import of Button or a rendered
 | elevation        | `none`, `low`, `med`, `high`                                            | `none`; the element painting the visible surface owns the shadow                                                                                                                                                                                 | shipped family axis; ToggleButton adoption approved |
 | grouping         | standalone, spaced set, connected surface                               | semantics and painted containment decide ownership; grouping alone does not                                                                                                                                                                      | family rule                                         |
 
+### Truncation tip module block
+
+The full-label tip a member composes when its label is cut, in the vocabulary of `architecture:component-contracts`.
+
+```astryx
+module: truncation-tip
+doc: A cut label shows its full text in a tooltip that describes nothing.
+ports:
+  keyboardOnly:
+    type: boolean
+    doc: Only keyboard focus measures and opens (Button FR18).
+  enabled:
+    type: boolean
+    doc: A tip may show (no caller tooltip; not icon-only; hasTruncateTooltip not false).
+events:
+  hover: the part it runs on
+  dismiss-key: the part it runs on
+  activate: the part it runs on
+```
+
 ## Cross-component invariants
 
 - **FR1 — Every control has an accessible name.** A Button-family control MUST

@@ -574,6 +574,28 @@ interaction-local. `useKeyboardHint` uses Layer rendering and joins Escape
 dismissal while its hint shows. Carousel's control overlay and visual-only
 layers use Layer rendering without joining Escape/platform dismissal.
 
+### Layer module block
+
+The layer behaviour a component composes, in the vocabulary of `architecture:component-contracts`: the ports a component binds and the host events the layer takes.
+
+```astryx
+module: layer
+doc: 'A layered surface: open state, topmost dismissal, focus in and back.'
+ports:
+  open: {type: boolean, doc: Controlled open state.}
+  modal: {type: boolean, doc: Blocks what is behind it and holds focus.}
+  onOpenChange:
+    type: callback(boolean)
+    doc: Requests open or closed; the owner answers.
+events:
+  dismiss-key: the part it runs on
+  outside-press: the part it runs on
+  outside-pan: the part it runs on
+  platform-close: the part it runs on
+  composition: the part it runs on
+  focus-change: the part it runs on
+```
+
 ## Boundaries and invariants
 
 - **INV1 — Corrective portals preserve locality.** A context layer stays inline
