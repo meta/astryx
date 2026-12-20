@@ -2385,6 +2385,29 @@ describe('DateInput onEntryErrorChange', () => {
     expect(onEntryErrorChange).toHaveBeenLastCalledWith(expected);
   });
 
+  it.each(['2026/04/31', '2026.02.30', '2026 04 31'])(
+    'rejects %s, a year-first date that does not exist, instead of moving it',
+    text => {
+      const onChange = vi.fn();
+      const onEntryErrorChange = vi.fn();
+      render(
+        <DateInput
+          label="Due"
+          onChange={onChange}
+          onEntryErrorChange={onEntryErrorChange}
+        />,
+      );
+      const input = screen.getByRole('combobox');
+      fireEvent.change(input, {target: {value: text}});
+      fireEvent.blur(input);
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onEntryErrorChange).toHaveBeenLastCalledWith({
+        kind: 'nonexistent',
+        text,
+      });
+    },
+  );
+
   it('reports null when the rejection ends, by typing or by a calendar pick', () => {
     const onEntryErrorChange = vi.fn();
     render(

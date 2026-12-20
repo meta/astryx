@@ -3615,6 +3615,20 @@ describe('DateTimeInput onEntryErrorChange', () => {
     );
   }
 
+  it('rejects a year-first date that does not exist instead of moving it', () => {
+    const onChange = vi.fn();
+    const onEntryErrorChange = vi.fn();
+    render(field({onChange, onEntryErrorChange}));
+    const dateInput = screen.getByRole('combobox');
+    fireEvent.change(dateInput, {target: {value: '2026/04/31'}});
+    fireEvent.blur(dateInput);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onEntryErrorChange).toHaveBeenLastCalledWith({
+      kind: 'nonexistent',
+      text: '2026/04/31',
+    });
+  });
+
   it('reports the date segment rejection kinds, with the date for a date out of range', () => {
     const onEntryErrorChange = vi.fn();
     render(field({onEntryErrorChange}));

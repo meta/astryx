@@ -34,6 +34,37 @@ describe('parseDateInput', () => {
       expect(parseDateInput('2026-13-25')).toBeNull();
       expect(parseDateInput('2026-02-30')).toBeNull();
     });
+
+    it('returns null for a year-first date in other separators that does not exist', () => {
+      expect(parseDateInput('2026/04/31')).toBeNull();
+      expect(parseDateInput('2026/02/30')).toBeNull();
+      expect(parseDateInput('2026.02.30')).toBeNull();
+      expect(parseDateInput('2026/2/29')).toBeNull();
+      expect(parseDateInput('2026 04 31')).toBeNull();
+      expect(parseDateInput('2026.04.31.')).toBeNull();
+      expect(parseDateInput('2026/04-31')).toBeNull();
+      expect(parseDateInput('2026/4/31 10:00')).toBeNull();
+    });
+
+    it('still parses a year-first date in other separators that exists', () => {
+      expect(parseDateInput('2026/04/30')).toEqual({
+        year: 2026,
+        month: 4,
+        day: 30,
+      });
+      expect(parseDateInput('2024.2.29')).toEqual({
+        year: 2024,
+        month: 2,
+        day: 29,
+      });
+      // A time with an offset can move the local date, which stays allowed.
+      const fromOffset = new Date('2026-04-30T00:30:00Z');
+      expect(parseDateInput('2026-04-30T00:30:00Z')).toEqual({
+        year: fromOffset.getFullYear(),
+        month: fromOffset.getMonth() + 1,
+        day: fromOffset.getDate(),
+      });
+    });
   });
 
   describe('full month name formats', () => {
