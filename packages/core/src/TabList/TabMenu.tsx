@@ -32,7 +32,7 @@ import {
 } from '../theme/tokens.stylex';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
-import {holdMenuTouchOutside} from '../Layer/touchOutsideHold';
+import {holdMenuTouchOutside} from '../Layer/inputHold';
 import {MENU_ITEM_SELECTOR} from '../DropdownMenu/menuItemRoles';
 import {useListFocus} from '../hooks/useListFocus';
 import {useMenuPress} from '../hooks/useMenuPress';

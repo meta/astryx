@@ -33,7 +33,7 @@ import {
 // imported when `menu` is not provided. See Text for an example of lazy loading
 // layer resources.
 import {usePopoverInternal} from '../Popover/usePopover';
-import {holdMenuTouchOutside} from '../Layer/touchOutsideHold';
+import {holdMenuTouchOutside} from '../Layer/inputHold';
 import {Link} from '../Link';
 import {Icon} from '../Icon';
 import {Tooltip} from '../Tooltip';

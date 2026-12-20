@@ -25,7 +25,7 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
-import {holdMenuTouchOutside} from '../Layer/touchOutsideHold';
+import {holdMenuTouchOutside} from '../Layer/inputHold';
 import {useMenuHover} from '../hooks/useMenuHover';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';

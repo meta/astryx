@@ -51,7 +51,7 @@ import {labelledByText, readAccessibleName} from '../utils/accessibleName';
 import * as stylex from '@stylexjs/stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
 import {holdEntranceInput} from '../Layer/holdEntranceInput';
-import {holdMenuTouchOutside} from '../Layer/touchOutsideHold';
+import {holdMenuTouchOutside} from '../Layer/inputHold';
 import {usePopoverSurfaceMotion} from '../Popover/usePopoverSurfaceMotion';
 import {
   claimPress,

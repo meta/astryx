@@ -31,7 +31,7 @@ import React, {
 import * as stylex from '@stylexjs/stylex';
 import {useLayerInternal, type ContextRenderProps} from '../Layer/useLayer';
 import {watchOutsidePans, watchOutsidePresses} from '../Layer/outsidePanClaim';
-import type {TouchOutsideHold} from '../Layer/touchOutsideHold';
+import type {TouchOutsideHold} from '../Layer/inputHold';
 import {currentInputTarget} from '../Layer/gestureCounter';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {resolvePopoverAnchor} from './popoverAnchor';

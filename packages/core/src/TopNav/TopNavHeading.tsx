@@ -30,7 +30,7 @@ import {
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
-import {holdMenuTouchOutside} from '../Layer/touchOutsideHold';
+import {holdMenuTouchOutside} from '../Layer/inputHold';
 import {Link} from '../Link';
 import {Icon} from '../Icon';
 import {useLinkComponent} from '../Link/useLinkComponent';
