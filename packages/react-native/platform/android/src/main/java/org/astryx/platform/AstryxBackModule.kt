@@ -15,7 +15,8 @@
 //
 // It also adopts every React Native Modal dialog of its runtime (AstryxDialogBack) as React Native reports the window
 // (ReactContext.onExtraWindowCreate, after each dialog's show), so with or without a stack inside it Escape is the same
-// press as Back there (onRequestClose once, or first the software keyboard hidden) and never cancels the dialog natively.
+// press as Back there (one press to the dialog's dispatcher, or first the software keyboard hidden) and never cancels the
+// dialog natively.
 package org.astryx.platform
 
 import android.view.Window

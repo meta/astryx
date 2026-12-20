@@ -23,7 +23,8 @@
 //   window with no onRequestClose, so a menu open in a full-screen route closed with the route's window around it
 //   (the API 36 emulator runs: the Showcase's app window gone, its route still presented in JavaScript), where Back
 //   closes only the menu. With the DOWN consumed, Escape is the same press as Back: the UP goes to the dispatcher once,
-//   and onRequestClose lets JavaScript close the topmost layer. The IME never takes Escape, so while the software keyboard
+//   whose newest callback answers it (a stack inside that can go back pops; otherwise React Native's callback sends
+//   onRequestClose, and JavaScript closes the topmost layer). The IME never takes Escape, so while the software keyboard
 //   shows in the dialog's window, Escape's UP hides it (keeping the focus, as the IME's own back does) and goes no further.
 //   A press the software keyboard took is consumed too: while the IME shows in the dialog's window its own back callback
 //   (ImeBackAnimationController, the window's newest) hides it and marks nothing of ours, and the key's UP still reaches
