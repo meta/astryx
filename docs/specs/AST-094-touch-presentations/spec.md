@@ -1752,16 +1752,15 @@ it.
 
 Applied within the pressed control's own container (FR42).
 
-The press check shares five internal exports across component folders; they
+The press check shares four internal exports across component folders; they
 replace the page-watch exports, because `useTouchHitArea` and
 `touchHitAreaStyles` give their callers no group state, no box geometry, no
 option values and no tap choice: `HitAreaGroupContext`, the group flag that a
 Button in a toggle group reads; `touchTargetRect`, the box reader that grows a
-box toward 44 px; `distanceTo`, the distance from the finger to a box;
-`BAND_ON_DESCENDANT`, the band option for a host whose band is on a
-descendant; and `targetUnderFinger`, the press check's choice. A group that
-takes its members' presses runs it before it claims one, so a member's band
-takes no tap on a control outside the group. The group reuses the lone
+box toward 44 px; `BAND_ON_DESCENDANT`, the band option for a host whose band
+is on a descendant; and `targetUnderFinger`, the press check's choice. A group
+that takes its members' presses runs it before it claims one, so a member's
+band takes no tap on a control outside the group. The group reuses the lone
 Button's check rather than its own, so both paths make the same hand-off
 decision (`architecture:knowledge-contracts` DEC-22).
 
