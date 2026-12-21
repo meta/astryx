@@ -8,7 +8,9 @@
  *   Drawer that opens or closes over it moves the viewport. The toast does not
  *   enter again: its row and card start no transition. A Dialog that closes
  *   after a save does not hide the toast for a frame. A move before anything
- *   has seen the entrance start shows one entrance
+ *   has seen the entrance start shows one entrance. A toast dismissed while
+ *   a Dialog closes or opens over it leaves no row, no landmark and no F6
+ *   stop
  * @position Testing; validates ToastViewport.tsx and Toast.tsx in a real
  *   browser
  */
@@ -522,5 +524,82 @@ test.describe('a toast in a top-layer viewport', () => {
         starts.filter(start => start === 'row grid-template-rows'),
       ).toHaveLength(1);
     }
+  });
+});
+
+/**
+ * Dismisses the shown toast and, two frames later, presses `button`. Its press
+ * moves the viewport to another outlet while the toast's row collapses.
+ */
+async function dismissAndPress(page: Page, button: string) {
+  await page.evaluate(async label => {
+    const dismiss = document.querySelector<HTMLButtonElement>(
+      '[data-toast-id] button[aria-label]',
+    );
+    const other = [...document.querySelectorAll('button')].find(
+      candidate => candidate.textContent?.trim() === label,
+    );
+    if (dismiss == null || other == null) {
+      throw new Error(`no dismiss button or no "${label}" button`);
+    }
+    dismiss.click();
+    // The collapse starts on the next frame. The move comes while it runs.
+    for (let frame = 0; frame < 2; frame += 1) {
+      await new Promise(resolve => {
+        requestAnimationFrame(resolve);
+      });
+    }
+    other.click();
+  }, button);
+}
+
+/** The toast is gone: no row, no landmark, and F6 reaches no toast control. */
+async function expectToastGone(page: Page) {
+  await expect(toastRow(page)).toHaveCount(0);
+  await expect(page.getByRole('region', {name: 'Notifications'})).toHaveCount(
+    0,
+  );
+  await page.locator('body').focus();
+  await page.keyboard.press('F6');
+  expect(
+    await page.evaluate(
+      () => document.activeElement?.closest('[data-toast-id]') != null,
+    ),
+  ).toBe(false);
+}
+
+test.describe('a toast dismissed while its viewport moves', () => {
+  // A desktop page: there a Dialog closes without an exit that outlasts the
+  // row's collapse, so the move cancels the collapse.
+  test.use({
+    hasTouch: false,
+    isMobile: false,
+    viewport: {width: 1000, height: 800},
+  });
+
+  test('leaves no row, landmark or F6 stop when the Dialog that hosts it closes', async ({
+    page,
+  }) => {
+    await openStory(page, storybook(), STORY);
+    const dialog = await openDialog(page);
+    await dialog.getByRole('button', {name: 'Show toast'}).click();
+    await waitForRest(toastRow(page));
+    await dismissAndPress(page, 'Close');
+    await expect(dialog).toBeHidden();
+    await expectToastGone(page);
+  });
+
+  test('leaves no row, landmark or F6 stop when a Dialog opens over it', async ({
+    page,
+  }) => {
+    await openStory(page, storybook(), STORY);
+    const dialog = await openDialog(page);
+    await dialog.getByRole('button', {name: 'Show toast'}).click();
+    await dialog.getByRole('button', {name: 'Close'}).click();
+    await expect(dialog).toBeHidden();
+    await waitForRest(toastRow(page));
+    await dismissAndPress(page, 'Open dialog');
+    await waitForRest(page.getByRole('dialog'));
+    await expectToastGone(page);
   });
 });

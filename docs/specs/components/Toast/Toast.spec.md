@@ -63,7 +63,7 @@ system_specs:
 | Behavior                | A stack of non-modal notification cards at one viewport corner. Each toast is announced once, can auto-hide (pausing while hovered, focused, touched, or the window is blurred), and dismisses by its button, a vertical swipe toward its edge, or code. F6 moves focus into the newest toast.                                                                                                                                                         |
 | End-user impact         | Users get brief notices without losing their place; screen-reader users hear each toast once; keyboard users reach toast controls with F6 and land somewhere sensible after dismissing; touch users swipe toasts away.                                                                                                                                                                                                                                 |
 | Builder impact          | A theme styles the close button through `toast-close` (FR15).                                                                                                                                                                                                                                                                                                                                                                                          |
-| Compatibility/readiness | Records shipped behavior; no public change. Eighteen implementation gaps, listed under Current-state impact.                                                                                                                                                                                                                                                                                                                                           |
+| Compatibility/readiness | Records shipped behavior; no public change. Seventeen implementation gaps, listed under Current-state impact.                                                                                                                                                                                                                                                                                                                                          |
 | Review checks           | Reject a toast announced more than once per show, a dismissal that drops focus to the body, an auto-hide that runs while the user is reading or interacting, or a swipe as the only way to dismiss.                                                                                                                                                                                                                                                    |
 | Governing rules         | `spec:AST-086` FR1; `spec:AST-003` (modal rehosting); `spec:AST-094`; `spec:AST-100`; `spec:AST-059` FR6; `architecture:layer-runtime`; `design:bidirectionality`; `design:reduced-motion`.                                                                                                                                                                                                                                                            |
 
@@ -131,12 +131,6 @@ Consumer migration instructions belong in consumer docs and release notes.
   Core whose viewport registers after this copy's own download failed
   announces a waiting toast a second time; older viewports do not read the
   plain fallback's announcement (FR16).
-- **A toast collapsing through an outlet move can linger.** A toast that is
-  still collapsing when its viewport moves into or out of any outlet FR12
-  names comes back as an invisible zero-height row that never unmounts: it
-  keeps the notifications landmark exposed and F6 focuses its hidden dismiss
-  button, and it holds one of the `maxVisible` places (FR5, FR7, FR10,
-  FR11, FR12).
 - **A plain-text toast is announced at dispatch, not when shown.** The
   viewport announces a toast whose body is plain text when it is raised rather
   than when it appears, so a toast shown and

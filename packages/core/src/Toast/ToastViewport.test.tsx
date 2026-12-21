@@ -2043,6 +2043,7 @@ describe('Toast native motion contract', () => {
     const id = wrapper.getAttribute('data-toast-id')!;
     const collapse = {
       transitionProperty: 'grid-template-rows',
+      finished: new Promise<Animation>(() => {}),
     } as unknown as Animation;
     wrapper.getAnimations = () => [collapse];
     act(() => {
@@ -2054,6 +2055,31 @@ describe('Toast native motion contract', () => {
     expect(wrapper).toBeInTheDocument();
     act(() => {
       completeExit(id);
+    });
+    expect(document.querySelector(`[data-toast-id="${id}"]`)).toBeNull();
+  });
+
+  it('ends the exit when a move between outlets cancels the collapse with no transition event', async () => {
+    const {wrapper} = renderMotionToast('bottomEnd');
+    const id = wrapper.getAttribute('data-toast-id')!;
+    // A cancelled transition rejects its `finished` promise.
+    const cancelled = Promise.reject(
+      new DOMException('The transition was cancelled', 'AbortError'),
+    );
+    cancelled.catch(() => {});
+    const collapse = {
+      transitionProperty: 'grid-template-rows',
+      finished: cancelled,
+    } as unknown as Animation;
+    wrapper.getAnimations = () => [collapse];
+    act(() => {
+      fireEvent.click(
+        within(wrapper).getByRole('button', {name: 'Dismiss notification'}),
+      );
+    });
+
+    await act(async () => {
+      await Promise.resolve();
     });
     expect(document.querySelector(`[data-toast-id="${id}"]`)).toBeNull();
   });

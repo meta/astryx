@@ -358,15 +358,22 @@ function ToastRow({
       // A dismissal before the entrance starts finds the row collapsed. The
       // browser then starts no transition, so no transitionend event comes.
       if (isExiting && typeof row.getAnimations === 'function') {
-        const collapses = row
+        const collapse = row
           .getAnimations()
-          .some(
+          .find(
             animation =>
               'transitionProperty' in animation &&
               animation.transitionProperty === 'grid-template-rows',
           );
-        if (!collapses) {
+        if (collapse == null) {
           onExited(entry.id);
+        } else {
+          // A move between modal outlets can cancel the collapse, sometimes
+          // with no transitioncancel event. No transitionend comes then, so a
+          // cancelled collapse ends the exit too.
+          collapse.finished.catch(() => {
+            onExited(entry.id);
+          });
         }
       }
       return () => {
