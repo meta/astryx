@@ -159,21 +159,37 @@ internal class RecyclerParkedSlotFocusTest {
         layout(0, top, width / 3, top + ROW)
       }
 
-  /** A control above a list, the list (one live slot, one parked slot holding a cell) and a control after it. */
-  private fun listBetweenControls(liveSlot: ReactViewGroup): Map<Int, View> {
+  /**
+   * A control above a list, the list (one live slot and one parked slot holding a cell; with [withHeader] a header
+   * holding a control above the slot) and a control after it; with [inPage], the list sits in a page scroll view that
+   * answers a leaving search the same way.
+   */
+  private fun listBetweenControls(liveSlot: ReactViewGroup, inPage: Boolean = false, withHeader: Boolean = false): Map<Int, View> {
     val views = HashMap<Int, View>()
     val inner = ReactViewGroup(themed)
     lateinit var parked: View
     val scroller = FabricLikeScrollView(themed) { parked }
     scroller.addView(inner)
-    views[LIVE] = slot(liveSlot, 0, LIVE, into = inner)
+    if (withHeader) views[HEADER] = slot(AstryxInertView(themed), 0, HEADER, into = inner)
+    views[LIVE] = slot(liveSlot, if (withHeader) ROW else 0, LIVE, into = inner)
     val parkedSlot = AstryxInertView(themed).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
     parked = slot(parkedSlot, PARKED_TOP, PARKED, into = inner)
     parkedSlot.host.inert = true
     views[PARKED] = parked
     views[ABOVE] = focusable(ABOVE, 0).also { content.addView(it) }
-    content.addView(scroller)
-    scroller.layout(0, ROW, width, 4 * ROW)
+    if (inPage) {
+      val pageInner = ReactViewGroup(themed)
+      val page = FabricLikeScrollView(themed) { parked }
+      page.addView(pageInner)
+      pageInner.addView(scroller)
+      content.addView(page)
+      page.layout(0, ROW, width, 4 * ROW)
+      pageInner.layout(0, 0, width, 3 * ROW)
+      scroller.layout(0, 0, width, 3 * ROW)
+    } else {
+      content.addView(scroller)
+      scroller.layout(0, ROW, width, 4 * ROW)
+    }
     inner.layout(0, 0, width, 3 * ROW)
     views[AFTER] = focusable(AFTER, 5 * ROW).also { content.addView(it) }
     return views
@@ -203,6 +219,34 @@ internal class RecyclerParkedSlotFocusTest {
       var focusedId = 0
       instrumentation.runOnMainSync { focusedId = activity.window.decorView.findFocus()?.id ?: 0 }
       assertEquals("key $key meta $meta from the live row", expected, focusedId)
+    }
+  }
+
+  @Test
+  fun fromTheListsHeaderAndInsideAPageScrollViewTheSearchStillLeavesTheList() {
+    for (inPage in listOf(false, true)) {
+      lateinit var views: Map<Int, View>
+      instrumentation.runOnMainSync {
+        content.removeAllViews()
+        views = listBetweenControls(AstryxInertView(themed), inPage, withHeader = true)
+      }
+      instrumentation.waitForIdleSync()
+      instrumentation.runOnMainSync {
+        val header = views.getValue(HEADER)
+        assertSame("inPage=$inPage: Up from the header", views[ABOVE], header.focusSearch(View.FOCUS_UP))
+        assertSame("inPage=$inPage: Shift+Tab from the header", views[ABOVE], header.focusSearch(View.FOCUS_BACKWARD))
+        val live = views.getValue(LIVE)
+        assertSame("inPage=$inPage: Down from the last live row", views[AFTER], live.focusSearch(View.FOCUS_DOWN))
+        assertSame("inPage=$inPage: Up from the live row reaches the header", views[HEADER], live.focusSearch(View.FOCUS_UP))
+      }
+      for ((key, meta) in listOf(KeyEvent.KEYCODE_TAB to KeyEvent.META_SHIFT_ON, KeyEvent.KEYCODE_DPAD_UP to 0)) {
+        instrumentation.runOnMainSync { views.getValue(HEADER).requestFocus() }
+        instrumentation.waitForIdleSync()
+        press(key, meta)
+        var focusedId = 0
+        instrumentation.runOnMainSync { focusedId = activity.window.decorView.findFocus()?.id ?: 0 }
+        assertEquals("inPage=$inPage key $key meta $meta from the header", ABOVE, focusedId)
+      }
     }
   }
 
@@ -238,5 +282,6 @@ internal class RecyclerParkedSlotFocusTest {
     const val PLAIN_PARKED = 0x5103
     const val ABOVE = 0x5104
     const val AFTER = 0x5105
+    const val HEADER = 0x5106
   }
 }

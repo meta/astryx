@@ -26,7 +26,8 @@
  *     `slotOrder` `row` the views are in row order too. While a screen reader runs, the row it focused keeps its slot
  *     through the page scroll it makes at the edge.
  *   - Parked slots are off screen and inert (InertView). They are hidden from assistive technology and take no touch.
- *     On Android they take no keyboard focus, and a focus search from a live row passes over them.
+ *     On Android they take no keyboard focus, and a focus search from a live row, the header or the footer passes over
+ *     them.
  */
 import React from 'react';
 import {
@@ -1644,8 +1645,10 @@ function RecyclerInner<T>(
       ) : null}
       {hasHeader ? (
         // Always this wrapper (the header keeps its place in the tree when the padding comes or goes): the padding's top
-        // and sides; the inner view measures the header alone, again on every size change.
-        <View
+        // and sides; the inner view measures the header alone, again on every size change. An InertView that is never
+        // inert: on Android a focus search from the header passes over a parked row, as from a live slot.
+        <InertView
+          inert={false}
           style={
             padding.top > 0 || side !== null
               ? [
@@ -1663,11 +1666,12 @@ function RecyclerInner<T>(
             }}>
             {header}
           </View>
-        </View>
+        </InertView>
       ) : null}
       {slotViews}
       {hasFooter ? (
-        <View
+        <InertView
+          inert={false}
           style={[styles.slot, side, {top: headerHeight + total}]}
           onLayout={event => {
             const height = event.nativeEvent.layout.height;
@@ -1676,7 +1680,7 @@ function RecyclerInner<T>(
             );
           }}>
           {footer}
-        </View>
+        </InertView>
       ) : null}
       {onFirstRows !== undefined ? (
         <View

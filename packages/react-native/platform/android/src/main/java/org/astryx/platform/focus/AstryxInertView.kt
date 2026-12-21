@@ -23,6 +23,7 @@
 package org.astryx.platform.focus
 
 import android.content.Context
+import android.view.FocusFinder
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -95,18 +96,27 @@ public class AstryxInertView(context: ThemedReactContext) : ReactViewGroup(conte
    * A focus search from a view inside this one. React Native's scroll view answers a search that leaves it with a view
    * from Fabric's tree, which does not know a blocked subtree, so it can offer a control in an inert view (a parked List
    * row). That view refuses the focus and the key would move nothing. Such a result is replaced by the search one level
-   * above the scroll view: the window's next focus outside it (the control above the list, or the next one after it).
+   * above the scroll view that offered it: the window's next focus outside it (the control above the list, or the next
+   * one after it). An outer scroll view (a page around the list) can offer the same view again, so the search goes on
+   * above each one in turn. If no search above gives a view that takes the focus, the window's own focus finder, which
+   * skips blocked subtrees, picks the next focus.
    */
   override fun focusSearch(focused: View?, direction: Int): View? {
-    val next = super.focusSearch(focused, direction)
+    var next = super.focusSearch(focused, direction)
+    var below: View = this
+    while (next != null && AstryxFocusBlock.isBlocked(next)) {
+      val scroller = scrollerAround(below, next) ?: break
+      next = scroller.parent?.focusSearch(focused, direction)
+      below = scroller
+    }
     if (next == null || !AstryxFocusBlock.isBlocked(next)) return next
-    val scroller = scrollerAround(next) ?: return null
-    return scroller.parent?.focusSearch(focused, direction)?.takeUnless { AstryxFocusBlock.isBlocked(it) }
+    val root = rootView as? ViewGroup ?: return null
+    return FocusFinder.getInstance().findNextFocus(root, focused, direction)
   }
 
-  /** The nearest scroll view above this view that also holds [view]. */
-  private fun scrollerAround(view: View): ViewGroup? {
-    var at = parent
+  /** The nearest scroll view above [from] that also holds [view]. */
+  private fun scrollerAround(from: View, view: View): ViewGroup? {
+    var at = from.parent
     while (at is ViewGroup) {
       if ((at is ScrollView || at is HorizontalScrollView) && isDescendant(view, at)) return at
       at = at.parent
