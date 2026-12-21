@@ -22,15 +22,13 @@ import * as path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
-import {resetAuditEvidence} from '@astryxdesign/a11y-spec/evidence';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 
-const EVIDENCE = path.resolve('test-results/timestamp-audit-evidence');
-let OUTPUT = EVIDENCE;
+const OUTPUT = path.resolve('test-results/timestamp-audit-evidence');
 const WIDE = {width: 640, height: 480};
 const PHONE = {width: 390, height: 844};
 const NARROW = {width: 320, height: 640};
@@ -483,7 +481,9 @@ async function observe(page: Page) {
 const RELATIVE_FORMATS = new Set(['relative', 'relative_short']);
 
 test.beforeAll(async () => {
-  OUTPUT = resetAuditEvidence(EVIDENCE, test.info());
+  // A failed case restarts the worker and runs this hook again, so it keeps
+  // the receipts that earlier cases wrote.
+  fs.mkdirSync(OUTPUT, {recursive: true});
   checkoutSha = execFileSync('git', ['rev-parse', 'HEAD'], {
     encoding: 'utf8',
   }).trim();
