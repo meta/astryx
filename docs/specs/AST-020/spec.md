@@ -151,34 +151,34 @@ review. It does not claim that one automated pass proves complete accessibility.
 
 - **FR10 — Every pattern uses one completeness review.** The review starts with
   the source map below, then adds applicable WCAG 2.2 component outcomes such as
-  focus not obscured, status messages, target size, contrast, forced colors, and
+  focus not obscured, status messages, target size, forced colors, and
   the pattern's APG interactions. Page-owned rows are considered only for fixtures
   or surfaces that own a page. Every row follows FR5 and FR6 rather than being
   forced into the reusable runtime contract.
 
-| WCAG 2.2 source                     | Outcome to consider                                                                                                                                                                                                               | Usual ownership                       |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| 1.1.1 Non-text Content              | Informative non-text content has an equivalent alternative; decorative content is ignored.                                                                                                                                        | Component or content                  |
-| 1.3.1 Info and Relationships        | Visual structure and relationships are programmatically available.                                                                                                                                                                | Component or composition              |
-| 1.3.2 Meaningful Sequence           | Programmatic reading sequence preserves meaning.                                                                                                                                                                                  | Component or composition              |
-| 1.4.1 Use of Color                  | Color is not the only way to convey information or state.                                                                                                                                                                         | Component, theme, and caller content  |
-| 1.4.3 Contrast (Minimum)            | Text and images of text meet the required contrast.                                                                                                                                                                               | Component and theme                   |
-| 1.4.10 Reflow                       | Content reflows at 320 CSS px wide (256 CSS px tall when it scrolls horizontally) without loss of information or functionality or two-dimensional scrolling, except parts that need two-dimensional layout, such as data tables.  | Component or composition              |
-| 1.4.11 Non-text Contrast            | Visual information required to identify controls and states, and parts of graphics required to understand content, meet applicable non-text contrast; `design:non-text-contrast` decides which treatments carry that information. | Component and theme                   |
-| 2.1.1 Keyboard                      | Every component-owned function is operable by keyboard.                                                                                                                                                                           | Component                             |
-| 2.1.2 No Keyboard Trap              | Keyboard focus can leave any component unless the user has a documented exit.                                                                                                                                                     | Component or composition              |
-| 2.4.2 Page Titled                   | A page has a descriptive title.                                                                                                                                                                                                   | Page only                             |
-| 2.4.3 Focus Order                   | Sequential focus preserves meaning and operation.                                                                                                                                                                                 | Component or composition              |
-| 2.4.4 Link Purpose (In Context)     | A link's purpose is determinable.                                                                                                                                                                                                 | Component and caller content          |
-| 2.4.6 Headings and Labels           | Headings and labels describe their topic or purpose.                                                                                                                                                                              | Component and caller content          |
-| 2.4.7 Focus Visible                 | Keyboard focus has a visible indicator.                                                                                                                                                                                           | Component and theme                   |
-| 2.4.11 Focus Not Obscured (Minimum) | Focused content is not entirely hidden by author-created content.                                                                                                                                                                 | Component or composition              |
-| 2.5.8 Target Size (Minimum)         | Pointer targets meet the minimum size or an allowed exception.                                                                                                                                                                    | Component or composition              |
-| 3.1.1 Language of Page              | The page language is programmatically available.                                                                                                                                                                                  | Page only                             |
-| 3.2.4 Consistent Identification     | Repeated functions are identified consistently.                                                                                                                                                                                   | System, component, and caller content |
-| 3.3.2 Labels or Instructions        | Inputs have persistent labels or needed instructions.                                                                                                                                                                             | Component and caller content          |
-| 4.1.2 Name, Role, Value             | Name, role, state, value, and changes are programmatically available.                                                                                                                                                             | Component                             |
-| 4.1.3 Status Messages               | Status changes are exposed without moving focus.                                                                                                                                                                                  | Component or composition              |
+| WCAG 2.2 source                     | Outcome to consider                                                                                                                                                                                                              | Usual ownership                       |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| 1.1.1 Non-text Content              | Informative non-text content has an equivalent alternative; decorative content is ignored.                                                                                                                                       | Component or content                  |
+| 1.3.1 Info and Relationships        | Visual structure and relationships are programmatically available.                                                                                                                                                               | Component or composition              |
+| 1.3.2 Meaningful Sequence           | Programmatic reading sequence preserves meaning.                                                                                                                                                                                 | Component or composition              |
+| 1.4.1 Use of Color                  | Color is not the only way to convey information or state.                                                                                                                                                                        | Component, theme, and caller content  |
+| 1.4.3 Contrast (Minimum)            | Not an Astryx requirement (DEC-7).                                                                                                                                                                                               | None                                  |
+| 1.4.10 Reflow                       | Content reflows at 320 CSS px wide (256 CSS px tall when it scrolls horizontally) without loss of information or functionality or two-dimensional scrolling, except parts that need two-dimensional layout, such as data tables. | Component or composition              |
+| 1.4.11 Non-text Contrast            | A visible cue identifies each control and state (`design:non-text-contrast` DR1); no contrast threshold (DEC-7).                                                                                                                 | Component and theme                   |
+| 2.1.1 Keyboard                      | Every component-owned function is operable by keyboard.                                                                                                                                                                          | Component                             |
+| 2.1.2 No Keyboard Trap              | Keyboard focus can leave any component unless the user has a documented exit.                                                                                                                                                    | Component or composition              |
+| 2.4.2 Page Titled                   | A page has a descriptive title.                                                                                                                                                                                                  | Page only                             |
+| 2.4.3 Focus Order                   | Sequential focus preserves meaning and operation.                                                                                                                                                                                | Component or composition              |
+| 2.4.4 Link Purpose (In Context)     | A link's purpose is determinable.                                                                                                                                                                                                | Component and caller content          |
+| 2.4.6 Headings and Labels           | Headings and labels describe their topic or purpose.                                                                                                                                                                             | Component and caller content          |
+| 2.4.7 Focus Visible                 | Keyboard focus has a visible indicator.                                                                                                                                                                                          | Component and theme                   |
+| 2.4.11 Focus Not Obscured (Minimum) | Focused content is not entirely hidden by author-created content.                                                                                                                                                                | Component or composition              |
+| 2.5.8 Target Size (Minimum)         | Pointer targets meet the minimum size or an allowed exception.                                                                                                                                                                   | Component or composition              |
+| 3.1.1 Language of Page              | The page language is programmatically available.                                                                                                                                                                                 | Page only                             |
+| 3.2.4 Consistent Identification     | Repeated functions are identified consistently.                                                                                                                                                                                  | System, component, and caller content |
+| 3.3.2 Labels or Instructions        | Inputs have persistent labels or needed instructions.                                                                                                                                                                            | Component and caller content          |
+| 4.1.2 Name, Role, Value             | Name, role, state, value, and changes are programmatically available.                                                                                                                                                            | Component                             |
+| 4.1.3 Status Messages               | Status changes are exposed without moving focus.                                                                                                                                                                                 | Component or composition              |
 
 - **FR11 — The contract itself has positive and negative proof.** Each expectation
   MUST pass against a minimally conforming fixture or binding and fail when its
@@ -350,6 +350,21 @@ names. The rule holds for a mouse and a pen as for a finger.
 
 Rejected: a cancel zone a fixed distance off the control; slide-off cancelling
 for one-axis controls.
+
+### DEC-7 — Contrast thresholds are not requirements
+
+**Reference:** `spec:AST-020/DEC-7`
+**Decider:** `cixzhang`, `2026-12-21`
+
+> "I think we should focus on functional accessibility and leave contrast
+> along from now on." — Owner direction, 2026-12-21 09:48 PT (Cindy)
+
+> "I think we should eliminate this requirement." — Owner decision,
+> 2026-12-21 09:51 PT (Cindy)
+
+The completeness review keeps every functional row, 1.4.1 Use of Color, focus
+and forced colors included. 1.4.3 and 1.4.11 set no threshold:
+`design:non-text-contrast` DEC-1 decides how they apply.
 
 ## Open questions
 

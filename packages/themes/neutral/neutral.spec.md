@@ -28,6 +28,7 @@ references:
     spec:AST-012,
     spec:AST-082,
     design:mobile-typography,
+    design:non-text-contrast,
   ]
 ---
 
@@ -152,14 +153,15 @@ rendered light/dark evidence; shared color alone is not enough.
 
 Neutral's shared control border, `--color-border-control`, is
 `neutral.light[85]` / `neutral.dark[35]` (`#d4d4d4` / `#525252`).
+The soft control border and the translucent selection fill are Neutral's
+design, and they are intended (DEC-8).
 
 Neutral's `--color-accent-muted` is a translucent tint: `neutral.light[0]`
 with alpha `0e` (`#0000000e`) and `neutral.dark[100]` with alpha `0c`
 (`#ffffff0c`). It blends with the underlying surface rather than replacing it
 with an opaque gray. It draws approximately `#f1f1f1` over white and `#262626`
 over the dark page (`#1b1b1b`). These token mappings apply to Neutral, not to
-the fallback stops used when generating a color scale. Normal text on the tint
-must meet 4.5:1 against the composited background. The tint alone does not
+the fallback stops used when generating a color scale. The tint alone does not
 guarantee a visible selection or focus cue.
 
 In dark mode Neutral lifts `--color-text-secondary` to
@@ -198,9 +200,9 @@ before Neutral's rules (`spec:AST-012` FR7).
 
 ## Accessibility and contrast evidence
 
-A current cross-theme design record for contrast methodology does not yet exist,
-so this draft does not select or restate a methodology. The future record is an
-unresolved dependency and therefore is not listed in frontmatter.
+`design:non-text-contrast` decides what makes a control and its state
+identifiable; under its DEC-1 Astryx sets no contrast threshold for this
+theme.
 
 Current Neutral-specific receipts include the Badge contrast check and pairings
 documented beside Neutral source. The candidate accent fill uses `#0074e2` in
@@ -400,6 +402,19 @@ platform rule for iOS and one for Android (`spec:AST-012` FR2), so the two
 platforms may carry different values, such as sizes, spacing, and type, without
 a second theme. The values are Neutral's theme data, and the web keeps its
 values.
+
+### DEC-8 — Soft control borders and a translucent selection fill are intended
+
+**Reference:** `theme:neutral/DEC-8`
+**Decider:** `cixzhang`, `2026-12-21`
+
+> "The comtrast reduction is intentional." — Owner decision, 2026-12-21
+> 09:47 PT (Cindy), on Neutral's unchecked checkbox and radio edge
+
+Neutral draws `--color-border-control` at `neutral.light[85]` /
+`neutral.dark[35]` and `--color-accent-muted` as a translucent tint, for a
+quieter control surface. Their lower contrast is part of the design, not a
+defect.
 
 ## Open questions
 
