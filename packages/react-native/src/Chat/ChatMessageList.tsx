@@ -35,9 +35,9 @@
  *   - Only the reader moves the "at the latest" state: it changes on user drags and their momentum (and a status-bar
  *     tap, which scrolls to the top), and on the scrolls keyboard focus makes while it is on a view in the list (a Tab
  *     walk up the thread stops following). Keyboard focus landing on the newest row turns following on, wherever its
- *     focus scroll stops (a walk back down). While the focus stays there, a scroll with no drag (a wheel, a trackpad)
- *     keeps it on only while any of that row is on screen. It never changes on the list's own scrolls (an append, a
- *     stream step, an inset delta), so following never switches itself off.
+ *     focus scroll stops (a walk back down). While the focus stays there, a scroll with no drag keeps it on only while
+ *     any of that row is on screen. It never changes on the list's own scrolls (an append, a stream step, an inset
+ *     delta), so following never switches itself off.
  *   - The reader's scroll is never interrupted: while a finger is on the list or the fling it let go with is moving, no
  *     follow scrolls (a size report, a frame or dock change, its settle); a follow passed over is made once the scroll
  *     rests, if the reader is still at the latest. Scrolling commits nothing in React per frame: the short thread's
@@ -493,8 +493,8 @@ export function ChatMessageList({
     setWindowed(true);
   }, []);
   const lastOffset = React.useRef<number | null>(null);
-  // Whether any of the newest row is on screen: its top is above the frame's bottom. A wheel or trackpad scroll sends no
-  // drag and keeps the focus on the row. Once the row leaves the screen, the reader has scrolled away.
+  // Whether any of the newest row is on screen: its top is above the frame's bottom. A scroll with no drag can leave the
+  // focus on the row. Once the row leaves the screen, the reader has scrolled away.
   const newestRowInView = React.useCallback(
     (event: NativeScrollEvent): boolean => {
       const rowsMetrics = metrics.current;

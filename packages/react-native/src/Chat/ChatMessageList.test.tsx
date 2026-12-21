@@ -688,7 +688,7 @@ describe('ChatMessageList', () => {
     expect(calls).toEqual([{offset: 600, animated: true}]);
   });
 
-  it('keyboard focus resting on the newest row: a wheel or trackpad scroll up (no drag) that takes the row off screen stops following', () => {
+  it('keyboard focus resting on the newest row: a scroll up with no drag that takes the row off screen stops following', () => {
     const view = (texts: string[]) => (
       <ChatMessageList>
         {texts.map((text, i) => (
