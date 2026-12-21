@@ -237,6 +237,39 @@ test('a Section first in a wrapper at its parent edge does not escape it, and a 
   expect(both.sections[0]).toBe(parseFloat(both.padding));
 });
 
+test('a direct last child Section does not escape the bottom edge while a last-child Section sits deeper in a wrapper', async ({
+  page,
+}) => {
+  await open(page, 'nested-in-wrapper');
+  const edges = await page
+    .locator('[data-evidence="direct-and-deeper-end"]')
+    .evaluate(wrapper => {
+      const parent = wrapper.firstElementChild as HTMLElement;
+      const outer = parent.getBoundingClientRect().bottom;
+      return {
+        padding: getComputedStyle(parent).paddingBottom,
+        sections: [...parent.querySelectorAll('.astryx-section')].map(
+          painted => ({
+            gap:
+              outer -
+              (painted.parentElement as HTMLElement).getBoundingClientRect()
+                .bottom,
+            marginBottom: getComputedStyle(painted.parentElement as Element)
+              .marginBottom,
+          }),
+        ),
+      };
+    });
+  expect(edges.padding).not.toBe('0px');
+  const [deeper, direct] = edges.sections;
+  // The deeper Section is last only in its wrapper: it takes no padding.
+  expect(deeper.marginBottom).toBe('0px');
+  // While it sits there, the direct last child keeps the parent's bottom
+  // padding below it, the block-end mirror of the direct-and-deeper case.
+  expect(direct.marginBottom).toBe('0px');
+  expect(direct.gap).toBe(parseFloat(edges.padding));
+});
+
 test('a direct first child Section still escapes its parent top edge beside a wrapper that holds no Section', async ({
   page,
 }) => {

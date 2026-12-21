@@ -348,8 +348,8 @@ A nested Section reads its block escape the same way, from
 `--_section-bleed-block-start` and `--_section-bleed-block-end`, which the
 same publishers set beside the Table values. A publisher sets its block-start
 value to its block-start padding only while a Section is its first child, and
-to 0 while a Section sits deeper inside it as a first child; the block-end
-value follows the same rule at the last child. The Section mark is separate
+to 0 while a first-child Section sits under one of its children that is not
+a Section; the block-end value follows the same rule at the last child. The Section mark is separate
 from the Table reader, so a Section that holds a Table keeps its own escape
 (`component:Section` FR4).
 

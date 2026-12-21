@@ -368,6 +368,25 @@ export const NestedInWrapper: Story = {
       </div>
       <div>
         <h4 {...stylex.props(styles.heading)}>
+          direct last child, and one deeper in a wrapper
+        </h4>
+        <Section
+          data-evidence="direct-and-deeper-end"
+          variant="section"
+          width={260}>
+          <div>
+            <Section variant="muted">
+              <p {...stylex.props(styles.text)}>Last in its wrapper, deeper.</p>
+            </Section>
+          </div>
+          <p {...stylex.props(styles.text)}>Text between.</p>
+          <Section variant="muted">
+            <p {...stylex.props(styles.text)}>Direct last child.</p>
+          </Section>
+        </Section>
+      </div>
+      <div>
+        <h4 {...stylex.props(styles.heading)}>
           direct first child beside a wrapper
         </h4>
         <Section
