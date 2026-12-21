@@ -19,7 +19,7 @@
  */
 import React from 'react';
 import {Platform, View} from 'react-native';
-import type {HostComponent, ViewProps} from 'react-native';
+import type {HostComponent, HostInstance, ViewProps} from 'react-native';
 import {AstryxPlatform} from '../platform';
 import NativeInertView from '../specs/AstryxInertViewNativeComponent';
 import type {NativeProps as InertViewNativeProps} from '../specs/AstryxInertViewNativeComponent';
@@ -41,6 +41,8 @@ export type InertViewProps = Omit<
   inert: boolean;
   /** The touch rule while not inert (default `auto`; `box-none` for a container that lets touches pass around its children). */
   activePointerEvents?: 'auto' | 'box-none';
+  /** The host view (React 19 passes `ref` as a prop). */
+  ref?: React.Ref<HostInstance> | undefined;
   children?: React.ReactNode;
 };
 
