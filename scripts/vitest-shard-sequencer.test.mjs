@@ -645,15 +645,14 @@ describe('duration-balanced UI legs', () => {
 
   // The measured shape of a pull request's UI leg on the four-core runner
   // (Vitest starts three workers): about 50 s before Vitest starts and after
-  // it ends, and for leg 1 85 to 165 s more for its checks and the isolated
-  // benchmark. The record comes from the run that measured 165 s, so the
-  // model books that. The model, three workers taking the slowest file
-  // first, matched the four measured legs of that run within 0.2 minutes.
-  // Thirteen minutes leaves room for a slower runner inside the
-  // fifteen-minute budget.
+  // it ends, and for leg 1 the isolated benchmark, 17 to 31 s more; the model
+  // books the most. The repository checks run in repo-checks, not in a leg.
+  // The model, three workers taking the slowest file first, matched the four
+  // measured legs of the record's run within 0.2 minutes. Thirteen minutes
+  // leaves room for a slower runner inside the fifteen-minute budget.
   const WORKERS = 3;
   const LEG_SETUP_SECONDS = 50;
-  const FIRST_LEG_EXTRA_SECONDS = 165;
+  const FIRST_LEG_EXTRA_SECONDS = 31;
   const LEG_MINUTES_TARGET = 13;
 
   it("keeps every PR UI leg within thirteen minutes on the recorded suite, at ci.yml's leg count and reserve", () => {

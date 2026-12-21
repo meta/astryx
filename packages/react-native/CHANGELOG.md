@@ -18,6 +18,16 @@
   Dialog, or a Drawer or BottomSheet with its scrim) gets no key, nor does a ContextMenu whose several children carry
   no element with the action. Other keys, and a focused control with no context menu, are left alone. iOS is not built
   (no key opens the menu there). No app change is needed.
+- **Android: a hardware keyboard's Escape on a stack screen in the activity's main window is the same press as
+  Back.** Escape already went back one level inside a Modal's window, but on a stack screen in the app's main window it
+  did nothing while Back went up a level. Now, in the generated shell's activity, an Escape that no view or the activity
+  handles goes to the activity's back dispatcher once, on the key's release: an open menu or other back consumer closes
+  first, a stack that can go back pops one screen, and the software keyboard, when it shows, hides first. A Modal,
+  dialog or sheet still answers its own Escape. Escape never leaves the app: when nothing in the app takes back it stays
+  unhandled, and when a `BackHandler` listener gets the press but none takes it, nothing happens. An activity subclass
+  whose `onKeyDown` handles Escape before calling `super` keeps it, and an app's own React Native activity keeps Escape as
+  before. No app change is needed.
+
 - **Android 9 and later: read-only views are no keyboard focus stops.** React Native makes an `accessible` view
   keyboard-focusable on Android, so Tab, the arrow keys and a D-pad stopped on views that are only a picture, a status,
   words or a row with no action: a labelled Icon, an Image or Thumbnail with `alt` and no press, a labelled Vector,

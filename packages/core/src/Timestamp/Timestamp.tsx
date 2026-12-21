@@ -26,7 +26,6 @@ import type {TextType, TextSize, TextColor, TextWeight} from '../theme/types';
 import {mergeProps} from '../utils';
 import {useDevWarning} from '../hooks/useDevWarning';
 import {useLocale} from '../i18n/useLocale';
-import {getLocaleDirection} from '../i18n/getLocaleDirection';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
@@ -37,7 +36,7 @@ import {
   ROLELESS_TRIGGER,
   labelledTriggerAttributes,
 } from '../HoverCard/popupTrigger';
-import {formatInstant, formatZoneName} from './formatInstant';
+import {formatInstant, formatZoneName, textDirection} from './formatInstant';
 import {formatRelativeTime} from './formatRelativeTime';
 import {formatTooltipLines, resolveTimezoneID} from './tooltipEntries';
 import type {
@@ -314,14 +313,6 @@ function isRelativeFormat(
   format: TimestampFormat,
 ): format is 'relative' | 'relative_short' {
   return format === 'relative' || format === 'relative_short';
-}
-
-/**
- * Whether the locale writes the text. The `system_*` shapes and
- * `unix_seconds` are the same in every locale.
- */
-function isLocaleText(format: TimestampFormat): boolean {
-  return !format.startsWith('system_') && format !== 'unix_seconds';
 }
 
 // =============================================================================
@@ -604,6 +595,7 @@ export function Timestamp({
               timeZone: undefined,
               calendar,
             }),
+            dir: textDirection('full', locale),
             zoneName: formatZoneName(date, locale),
             isCopyable: true,
           },
@@ -620,12 +612,9 @@ export function Timestamp({
       ref={mergedTimeRef}
       dateTime={isoString}
       data-testid={testId}
-      // Text the locale writes takes the locale's direction, so its
-      // characters keep their order on a page of either direction. A
-      // caller's dir wins.
-      dir={
-        isLocaleText(effectiveFormat) ? getLocaleDirection(locale) : undefined
-      }
+      // The text keeps its character order on a page of either direction.
+      // A caller's dir wins.
+      dir={textDirection(effectiveFormat, locale)}
       {...stylex.props(styles.time)}
       {...rest}
       // `ariaLabelText` is '' only for an invalid date, which bails out
