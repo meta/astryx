@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **ChatMessageList: a keyboard-focus walk up the thread stays where the focus is.** The list follows its newest row
+  only while the reader is at the latest messages, and only a drag (or its fling) moved that state. Tab and Shift+Tab
+  through the rows scroll the focused row into view with no drag, so the list still followed the end: the next size
+  report (the rows rendering above as the focus went up) pinned it back to the bottom, and the focused row was left off
+  screen. While keyboard focus is on a view inside the list, the scroll the focus makes now moves "at the latest" as a
+  drag does: a walk up the thread stops following, and focus back on the newest row follows again. With the focus
+  outside the list (the composer focused), the list's own scrolls and the keyboard keep their rules. Android: Tab or
+  Shift+Tab entering a scroll view from outside it takes its first or last view in sight (on screen and clear of a
+  header or bar drawn over it), not a mounted row out of sight; with none in sight, the nearest one. No app change is
+  needed.
 - **Android: a hardware keyboard's Escape on a stack screen in the activity's main window is the same press as
   Back.** Escape already went back one level inside a Modal's window, but on a stack screen in the app's main window it
   did nothing while Back went up a level. Now, in the generated shell's activity, an Escape that no view or the activity
