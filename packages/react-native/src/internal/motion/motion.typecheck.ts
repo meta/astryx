@@ -155,6 +155,16 @@ export function useSources(): void {
   useMotionScroll({y: fade});
   const view = useMotionGestureView({y: root});
   view.snapTo({index: 1});
+  motionStyle({transform: [{translateY: view.values.y ?? 0}]});
+  // prettier-ignore
+  // @ts-expect-error A gesture view's values have no JavaScript write.
+  view.values.y?.setValue(1);
+  // prettier-ignore
+  // @ts-expect-error Nor a read.
+  consume(view.values.progress?.__getValue());
+  // prettier-ignore
+  // @ts-expect-error Nor are they roots another source could write.
+  animate(view.values.y, 0, transition);
   // prettier-ignore
   // @ts-expect-error A gesture view writes roots only.
   useMotionGestureView({progress: fade});

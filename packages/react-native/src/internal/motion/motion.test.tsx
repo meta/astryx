@@ -50,6 +50,7 @@ import type {
   MotionValue,
 } from './motion';
 import {animatedNodeOf} from './motionValue';
+import {gestureViewNodesOf} from './sources';
 import * as nativeAnimatedFlush from '../../platform/internal/nativeAnimatedFlush';
 
 type Detach = jest.Mock<void, []>;
@@ -882,7 +883,12 @@ describe('hooks and the live count', () => {
       animations: 0,
     });
     const view = source as unknown as ReturnType<typeof useMotionGestureView>;
-    expect(view.values.y).toBe(animatedNodeOf(driven as unknown as MotionRoot));
+    // Read-only values back; the view's props get the Animated values through the internal accessor only.
+    expect(view.values.y).toBe(driven);
+    expect(Object.isFrozen(view.values.y)).toBe(true);
+    expect(gestureViewNodesOf(view).y).toBe(
+      animatedNodeOf(driven as unknown as MotionRoot),
+    );
     view.snapTo({index: 1});
     view.placeAt({position: 120, index: 0});
     expect(commands.snapTo).toHaveBeenCalledWith({index: 1});

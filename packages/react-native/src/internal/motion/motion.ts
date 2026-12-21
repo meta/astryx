@@ -55,6 +55,7 @@ export type {
   MotionGestureCommands,
   MotionGestureDrives,
   MotionGestureSource,
+  MotionGestureViewNodes,
   MotionScrollOffset,
   MotionScrollSource,
   MotionSettled,

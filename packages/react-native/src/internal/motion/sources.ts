@@ -21,7 +21,7 @@ import {
   registerAttachment,
   stopAnimations,
 } from './motionValue';
-import type {MotionAttachment, MotionRoot} from './motionValue';
+import type {MotionAttachment, MotionRoot, MotionValue} from './motionValue';
 import type {MotionTransition} from './transitions';
 
 /** A native event's fields below `nativeEvent` → the roots they write (nested like the event: `{contentOffset: {y}}`). */
@@ -281,17 +281,20 @@ export interface MotionGestureDrives {
   readonly progress?: MotionRoot;
 }
 
-/** A native gesture view as a source: its frame props, its handle and its commands. */
+/** A native gesture view as a source: its values, its handle and its commands. */
 export interface MotionGestureSource<H extends MotionGestureCommands> {
   /** Give to the gesture view's `ref`. */
   readonly ref: React.RefObject<H | null>;
-  /** Spread onto the gesture view: the roots' Animated values, which the view's own frame event writes natively. */
+  /**
+   * The driven values, read-only (no read or write in the type): bind them with `motionStyle` or derive from them. The
+   * view's own frame event writes them natively.
+   */
   readonly values: {
-    readonly x?: Animated.Value;
-    readonly y?: Animated.Value;
-    readonly progress?: Animated.Value;
+    readonly x?: MotionValue<'number'>;
+    readonly y?: MotionValue<'number'>;
+    readonly progress?: MotionValue<'number'>;
   };
-  /** Moves the view (and its values) to detent `index`: the only JavaScript write of the values. */
+  /** Moves the view (and its values) to detent `index`: with `placeAt`, the only JavaScript write of the values. */
   snapTo(options: {
     readonly index: number;
     readonly isAnimated?: boolean;
@@ -300,12 +303,32 @@ export interface MotionGestureSource<H extends MotionGestureCommands> {
   placeAt(options: {readonly position: number; readonly index: number}): void;
 }
 
+/** The Animated values a native gesture view's `x` / `y` / `progress` props take. */
+export interface MotionGestureViewNodes {
+  readonly x?: Animated.Value;
+  readonly y?: Animated.Value;
+  readonly progress?: Animated.Value;
+}
+
+const gestureViewNodes = new WeakMap<object, MotionGestureViewNodes>();
+
 /**
- * A native gesture view (drag snap, swipe row) as the source of [drives]. The hook maps nothing itself: it hands the
- * roots' Animated values to the view (`values`), whose own frame event writes them natively, and forwards the view's
- * commands, the only JavaScript writes. It counts as an attachment of the roots while mounted. After a driven root is
- * released, the commands do nothing (with a dev warning); the view still writes the values it was given until it is
- * unmounted or given others.
+ * @internal The Animated values for the native gesture view's `x` / `y` / `progress` props: only the code that renders
+ * the view calls it (the view's frame event writes them). Not on the source object, so the values a component gets back
+ * have no write.
+ */
+export function gestureViewNodesOf(
+  source: MotionGestureSource<MotionGestureCommands>,
+): MotionGestureViewNodes {
+  return gestureViewNodes.get(source) ?? {};
+}
+
+/**
+ * A native gesture view (drag snap, swipe row) as the source of [drives]. The hook maps nothing itself: the code that
+ * renders the view gives it the roots' Animated values (`gestureViewNodesOf`), whose own frame event writes them
+ * natively; the hook returns the values read-only and forwards the view's commands, the only JavaScript writes. It
+ * counts as an attachment of the roots while mounted. After a driven root is released, the commands do nothing (with a
+ * dev warning); the view still writes the values it was given until it is unmounted or given others.
  */
 export function useMotionGestureView<
   H extends MotionGestureCommands = MotionGestureCommands,
@@ -334,18 +357,26 @@ export function useMotionGestureView<
   }, [x, y, progress]);
   return React.useMemo(() => {
     const values: {
+      x?: MotionValue<'number'>;
+      y?: MotionValue<'number'>;
+      progress?: MotionValue<'number'>;
+    } = {};
+    const nodes: {
       x?: Animated.Value;
       y?: Animated.Value;
       progress?: Animated.Value;
     } = {};
     if (x) {
-      values.x = animatedValueOf(x);
+      values.x = x;
+      nodes.x = animatedValueOf(x);
     }
     if (y) {
-      values.y = animatedValueOf(y);
+      values.y = y;
+      nodes.y = animatedValueOf(y);
     }
     if (progress) {
-      values.progress = animatedValueOf(progress);
+      values.progress = progress;
+      nodes.progress = animatedValueOf(progress);
     }
     const view = (): H | null => {
       const attachment = live.current;
@@ -359,11 +390,13 @@ export function useMotionGestureView<
       }
       return ref.current;
     };
-    return {
+    const source: MotionGestureSource<H> = {
       ref,
       values,
       snapTo: options => view()?.snapTo(options),
       placeAt: options => view()?.placeAt?.(options),
     };
+    gestureViewNodes.set(source, nodes);
+    return source;
   }, [x, y, progress]);
 }
