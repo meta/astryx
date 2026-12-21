@@ -798,6 +798,53 @@ describe('ChatMessageList', () => {
     expect(calls).toEqual([]);
   });
 
+  it('keyboard focus entering an older row during a fling that rests short of the end, or during a held drag released there: following stops and a re-measure does not move that row', () => {
+    for (const withFling of [true, false]) {
+      const scrolls: boolean[] = [];
+      const layout: ChatLayoutValue = {
+        density: 'balanced',
+        registerList: () => undefined,
+        reportScroll: atLatest => scrolls.push(atLatest),
+        reportAdded: () => undefined,
+      };
+      const view = (texts: string[]) => (
+        <ChatLayoutContext.Provider value={layout}>
+          <ChatMessageList>
+            {texts.map((text, i) => (
+              <Row key={i} id={String(i)} text={text} />
+            ))}
+          </ChatMessageList>
+        </ChatLayoutContext.Provider>
+      );
+      const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+      reveal(list);
+      ownScroll(list(), 500);
+      act(() => list().props.onScrollBeginDrag(event(500)));
+      act(() => list().props.onScroll(event(470)));
+      if (withFling) {
+        act(() => list().props.onMomentumScrollBegin(event(470)));
+        act(() => list().props.onScrollEndDrag(event(470)));
+      }
+      // Tab onto an older row while the reader's scroll still moves the list.
+      focusCell(tree, 0);
+      act(() => list().props.onFocus({nativeEvent: {}}));
+      act(() => list().props.onScroll(event(490)));
+      // The scroll rests 10 pt short of the end (within the drag's at-the-latest distance).
+      if (withFling) {
+        act(() => list().props.onMomentumScrollEnd(event(490)));
+      } else {
+        act(() => list().props.onScrollEndDrag(event(490)));
+      }
+      act(() => jest.runOnlyPendingTimers());
+      expect(scrolls[scrolls.length - 1]).toBe(false);
+      calls.length = 0;
+      contentSized(list(), 1076);
+      act(() => jest.runOnlyPendingTimers());
+      expect(calls).toEqual([]);
+      act(() => tree.unmount());
+    }
+  });
+
   it('keyboard focus resting on the newest row: a scroll up with no drag that takes the row off screen stops following', () => {
     const view = (texts: string[]) => (
       <ChatMessageList>

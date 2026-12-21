@@ -34,11 +34,11 @@
  *     scrolling by the same delta, without animation, in the layout pass that reported it.
  *   - Only the reader moves the "at the latest" state: it changes on user drags and their momentum (and a status-bar
  *     tap, which scrolls to the top), and on the scrolls keyboard focus makes while it is on a view in the list (a Tab
- *     walk up the thread stops following: with the focus on an older row, only the very end is at the latest, and the
- *     scroll that brought it into view just before the focus entered the list counts). Keyboard focus landing on the
- *     newest row turns following on, wherever its focus scroll stops (a walk back down). While the focus stays there, a
- *     scroll with no drag keeps it on only while any of that row is on screen. It never changes on the list's own
- *     scrolls (an append, a stream step, an inset delta), so following never switches itself off.
+ *     walk up the thread stops following. With the focus on an older row, only the very end is at the latest. The
+ *     scroll that brought that row into view just before the focus entered the list counts.) Keyboard focus landing on
+ *     the newest row turns following on, wherever its focus scroll stops (a walk back down). While the focus stays
+ *     there, a scroll with no drag keeps it on only while any of that row is on screen. It never changes on the list's
+ *     own scrolls (an append, a stream step, an inset delta), so following never switches itself off.
  *   - The reader's scroll is never interrupted: while a finger is on the list or the fling it let go with is moving, no
  *     follow scrolls (a size report, a frame or dock change, its settle); a follow passed over is made once the scroll
  *     rests, if the reader is still at the latest. Scrolling commits nothing in React per frame: the short thread's
@@ -453,6 +453,7 @@ export function ChatMessageList({
   const ownScrollAt = React.useRef<number | null>(null);
   const onBlurInside = React.useCallback(() => {
     focusInside.current = false;
+    focusEnteredWhileScrolling.current = false;
     focusedKey.current = null;
   }, []);
   const reportScroll = layout?.reportScroll;
@@ -530,12 +531,17 @@ export function ChatMessageList({
     [isNewestKey, newestRowInView],
   );
   const lastScroll = React.useRef<NativeScrollEvent | null>(null);
+  const focusEnteredWhileScrolling = React.useRef(false);
   // The scroll that brings the focused row into view can come just before the focus event. That scroll is judged
   // here, also on a move between rows (each blur comes first). Android's focus reveal makes such a scroll. While the
   // list's own scroll to the end is in flight, its own events close it.
   const onFocusInside = React.useCallback(() => {
     const entering = !focusInside.current;
     focusInside.current = true;
+    // During the reader's drag or fling, the judgment waits for that scroll to rest.
+    if (entering && userScrolling.current) {
+      focusEnteredWhileScrolling.current = true;
+    }
     const last = lastScroll.current;
     if (
       entering &&
@@ -610,16 +616,26 @@ export function ChatMessageList({
       updateVisibleHeight,
     ],
   );
+  // "At the latest" where the reader's drag or fling rests. Keyboard focus that entered an older row during it is
+  // judged here, by the focus scroll's rule.
+  const readerScrollAtLatest = React.useCallback(
+    (event: NativeScrollEvent): boolean => {
+      const focused = focusEnteredWhileScrolling.current && focusInside.current;
+      focusEnteredWhileScrolling.current = false;
+      return focused ? focusScrollAtLatest(event) : isAtEnd(event);
+    },
+    [focusScrollAtLatest],
+  );
   const onScrollEnd = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       if (!userScrolling.current) {
         return;
       }
-      setAtLatest(isAtEnd(event.nativeEvent));
+      setAtLatest(readerScrollAtLatest(event.nativeEvent));
       userScrolling.current = false;
       followSkippedRef.current();
     },
-    [setAtLatest],
+    [readerScrollAtLatest, setAtLatest],
   );
   // A drag that ends with momentum keeps the user's scroll open until the momentum ends; one without it closes here.
   const onMomentumScrollBegin = React.useCallback(() => {
@@ -631,7 +647,7 @@ export function ChatMessageList({
         return;
       }
       // Momentum, when it comes, begins after this event; give it a frame before closing the user's scroll.
-      setAtLatest(isAtEnd(event.nativeEvent));
+      setAtLatest(readerScrollAtLatest(event.nativeEvent));
       requestAnimationFrame(() => {
         if (momentum.current) {
           return;
@@ -640,7 +656,7 @@ export function ChatMessageList({
         followSkippedRef.current();
       });
     },
-    [setAtLatest],
+    [readerScrollAtLatest, setAtLatest],
   );
   const onMomentumScrollEnd = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
