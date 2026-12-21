@@ -37,6 +37,7 @@ import {useAstryx, type Astryx} from '../theme/useAstryx';
 import {ChatMessage} from './ChatMessage';
 import {ChatMessageBubble} from './ChatMessageBubble';
 import {ChatMessageList} from './ChatMessageList';
+import {MeasuredCell} from './internal/rowMetrics';
 import {classifyRows, isAtEnd} from './internal/listRules';
 import {CHAT_MESSAGE_LIST_CONTRACT} from './ChatMessageList.contract';
 import {examples} from './ChatMessageList.examples';
@@ -181,16 +182,30 @@ const opacityOf = (list: renderer.ReactTestInstance): number => {
 
 /** Keyboard focus moves into a row's cell (the focus event a view inside it bubbles), by the cell's position. */
 const focusCell = (tree: renderer.ReactTestRenderer, at: 'newest' | number) => {
-  const cells = tree.root.findAll(
-    node =>
-      typeof node.type !== 'string' && typeof node.props.cellKey === 'string',
-  );
+  const cells = tree.root.findAll(node => node.type === MeasuredCell);
   const cell = at === 'newest' ? cells[cells.length - 1]! : cells[at]!;
   const host = cell.find(
     node =>
       typeof node.type === 'string' && typeof node.props.onFocus === 'function',
   );
   act(() => host.props.onFocus({nativeEvent: {}}));
+};
+
+/** Each cell reports its laid-out height (the row metrics' offsets come from these). */
+const sizeCells = (tree: renderer.ReactTestRenderer, heights: number[]) => {
+  const cells = tree.root.findAll(node => node.type === MeasuredCell);
+  cells.forEach((cell, i) => {
+    const host = cell.find(
+      node =>
+        typeof node.type === 'string' &&
+        typeof node.props.onLayout === 'function',
+    );
+    act(() =>
+      host.props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 300, height: heights[i]}},
+      }),
+    );
+  });
 };
 
 describe('ChatMessageList', () => {
@@ -660,16 +675,42 @@ describe('ChatMessageList', () => {
     act(() => list().props.onFocus({nativeEvent: {}}));
     focusCell(tree, 0);
     ownScroll(list(), 100);
-    // Tab back down: the newest row takes the focus; its focus scroll stops 400 px short of the end.
-    focusCell(tree, 'newest');
-    ownScroll(list(), 100 + 0);
+    // Tab back down: the scroll view scrolls the newest row into view first (400 px short of the end), then the row's
+    // focus event comes.
+    focusCell(tree, 1);
     ownScroll(list(), 100);
+    focusCell(tree, 'newest');
     // Focus moves on to the composer (out of the list), then a message is sent: followed.
     act(() => list().props.onBlur({nativeEvent: {}}));
     calls.length = 0;
     act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
     contentSized(list(), 1100);
     expect(calls).toEqual([{offset: 600, animated: true}]);
+  });
+
+  it('keyboard focus resting on the newest row: a wheel or trackpad scroll up (no drag) that takes the row off screen stops following', () => {
+    const view = (texts: string[]) => (
+      <ChatMessageList>
+        {texts.map((text, i) => (
+          <Row key={i} id={String(i)} text={text} />
+        ))}
+      </ChatMessageList>
+    );
+    const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+    reveal(list);
+    // The rows fill the 1,000 pt content: the newest row's top is at 800.
+    sizeCells(tree, [400, 400, 200]);
+    ownScroll(list(), 500);
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    focusCell(tree, 'newest');
+    // Scrolled up by 400 with no drag: the newest row (its top at 800, below 100 + 500) is off screen.
+    ownScroll(list(), 300);
+    ownScroll(list(), 100);
+    calls.length = 0;
+    act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
+    contentSized(list(), 1100);
+    act(() => jest.runOnlyPendingTimers());
+    expect(calls).toEqual([]);
   });
 
   it('keyboard focus on a row that is not the newest, after a walk up, keeps following off', () => {

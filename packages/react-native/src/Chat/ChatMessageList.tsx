@@ -436,11 +436,17 @@ export function ChatMessageList({
   // into view with no drag. That scroll is the reader's, so it judges "at the latest" as a drag does. The list's own
   // follow scrolls judge nothing (`ownScrollAt`). With the focus outside the list, no scroll without a drag judges.
   const focusInside = React.useRef(false);
-  // The row that keyboard focus is in, and the newest row's key. Focus on the newest row is at the latest: the reader
-  // reads the newest message. A focus scroll that only brings that row into view stops short of the end.
+  // Keyboard focus on the newest row is at the latest. The focus scroll that brings that row into view can stop short
+  // of the end, so the end test alone never passes.
   const focusedKey = React.useRef<string | null>(null);
-  const newestRowKey = React.useRef<string | undefined>(undefined);
-  newestRowKey.current = keys[keys.length - 1];
+  // The rows' keys as last committed (the rows Effect below writes them).
+  const previousKeys = React.useRef<readonly string[]>(keys);
+  const isNewestKey = React.useCallback(
+    (key: string | null) =>
+      key !== null &&
+      key === previousKeys.current[previousKeys.current.length - 1],
+    [],
+  );
   // When the list last started its own scroll to the end, or null when none is in flight.
   const ownScrollAt = React.useRef<number | null>(null);
   const onFocusInside = React.useCallback(() => {
@@ -461,15 +467,15 @@ export function ChatMessageList({
     },
     [reportScroll],
   );
-  // Keyboard focus moved into a row. On the newest row the list follows again (a Tab walk back down the thread).
+  // A Tab walk back down the thread: the scroll view scrolls the newest row into view before its focus event.
   const onRowFocus = React.useCallback(
     (key: string) => {
       focusedKey.current = key;
-      if (key === newestRowKey.current && shown.current) {
+      if (isNewestKey(key) && shown.current) {
         setAtLatest(true);
       }
     },
-    [setAtLatest],
+    [isNewestKey, setAtLatest],
   );
   // The reader's drag ended in a fling that is still moving (`momentum`), and whether a pin was passed over while the
   // reader held the scroll — the finger or its fling, `userScrolling` (made once the scroll rests at the latest:
@@ -488,6 +494,20 @@ export function ChatMessageList({
   const lastOffset = React.useRef<number | null>(null);
   // Whether a scroll event belongs to the list's own scroll to the end. An animated follow sends an event per frame
   // short of the end. The scroll is done when an event reaches the end or the time is over.
+  // Whether the newest row's top is on screen. A wheel or trackpad scroll sends no drag and keeps the focus on the row:
+  // once that row leaves the screen, the reader has scrolled away.
+  const newestRowInView = React.useCallback(
+    (event: NativeScrollEvent): boolean => {
+      const rowsMetrics = metrics.current;
+      const count = previousKeys.current.length;
+      if (rowsMetrics === null || count === 0) {
+        return false;
+      }
+      const top = rowsMetrics.layout(count - 1).offset;
+      return top < event.contentOffset.y + event.layoutMeasurement.height;
+    },
+    [],
+  );
   const ownScrollInFlight = React.useCallback((event: NativeScrollEvent) => {
     const at = ownScrollAt.current;
     if (at === null) {
@@ -548,7 +568,8 @@ export function ChatMessageList({
         if (focusInside.current && shown.current && !own) {
           setAtLatest(
             isAtEnd(event.nativeEvent) ||
-              focusedKey.current === newestRowKey.current,
+              (isNewestKey(focusedKey.current) &&
+                newestRowInView(event.nativeEvent)),
           );
         }
         return;
@@ -556,7 +577,9 @@ export function ChatMessageList({
       setAtLatest(isAtEnd(event.nativeEvent));
     },
     [
+      isNewestKey,
       layout?.overlay,
+      newestRowInView,
       ownScrollInFlight,
       reveal,
       setAtLatest,
@@ -770,7 +793,6 @@ export function ChatMessageList({
   }, [registerList, scrollToLatest]);
 
   // Rows changed: an append follows (or lights the button), a prepend keeps the place, a stream step follows.
-  const previousKeys = React.useRef<readonly string[]>(keys);
   const change = React.useRef<'append' | 'prepend' | 'same' | 'replaced'>(
     'same',
   );
