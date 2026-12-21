@@ -156,6 +156,21 @@ describe('React Native routing', () => {
         'packages/react-native/platform/ios/AstryxPlatform.mm',
       ),
     ).toBe(false);
+    // What the Android JVM tests read or run.
+    for (const file of [
+      'packages/react-native/platform/test-vectors/a.json',
+      'packages/react-native/platform/declarations/web.json',
+      'packages/react-native/platform/resources/public-suffix.txt',
+      'packages/react-native/platform/src/specs/NativeAstryxBack.ts',
+      'packages/react-native/platform/src/performance/launchHold.ts',
+      'packages/react-native/platform/src/vector/conformance.json',
+      'packages/react-native/src/navigation/stack/StackHostView.tsx',
+      'packages/react-native/src/navigation/tabs/TabsView.tsx',
+      'packages/react-native/platform/cli/index.js',
+      'packages/react-native/platform/scripts/android-jvm-tests.sh',
+    ]) {
+      expect(filter('android').test(file), file).toBe(true);
+    }
   });
 
   for (const [id, leg, runsOn] of LEGS) {
@@ -289,5 +304,17 @@ describe('React Native routing', () => {
     expect(android.indexOf('wrapper.jar.sha256')).toBeLessThan(
       android.indexOf('sh ./gradlew'),
     );
+  });
+
+  it('runs the JVM unit tests from the source tree in the Android shell, required', () => {
+    const script = fs.readFileSync(
+      path.join(root, '.github/scripts/react-native.sh'),
+      'utf8',
+    );
+    const android = script.slice(script.indexOf('  android)'));
+    const run = android.indexOf('platform/scripts/android-jvm-tests.sh');
+    expect(run).toBeGreaterThan(android.indexOf('sh ./gradlew'));
+    expect(android.slice(0, run)).toContain('ASTRYX_JVM_APP="$dir"');
+    expect(android.slice(0, run)).toContain('ASTRYX_JVM_REQUIRED=1');
   });
 });

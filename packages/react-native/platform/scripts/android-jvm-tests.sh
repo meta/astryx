@@ -8,7 +8,8 @@
 # The tests need an app's Android build to host the module. The host is the repository's example app (the folder the
 # root `.doc-app` file names) when there is one, or ASTRYX_JVM_APP, else a shell generated into a temporary folder
 # (platform/cli create, linked to this package). That app installs the package as packed, and the pack leaves out the
-# test sources and test vectors. So the run builds a copy of the installed package with this source tree laid over it,
+# test sources and test vectors. So the run builds a copy of the installed package with this source tree laid over it
+# (platform/android exactly the tree's),
 # points the app's link at the copy for the run, and puts the link back afterwards (also on failure or a signal). The
 # Kotlin under test is this tree's, and the app's own install is left as it was.
 #
@@ -28,12 +29,23 @@ cd "$(dirname "$0")/../.." || exit 2
 src=$(pwd -P)
 pkg=$(node -p 'require("./package.json").name')
 
+# An Android SDK: ANDROID_HOME or ANDROID_SDK_ROOT, or an existing app's android/local.properties. Checked before any
+# shell is generated (generating one installs a whole app).
+no_sdk() {
+  if [ "${ASTRYX_JVM_REQUIRED:-0}" = 1 ]; then echo "android-jvm-tests: FAIL (no Android SDK: ANDROID_HOME or android/local.properties)"; exit 1; fi
+  echo "android-jvm-tests: skipped (no Android SDK: ANDROID_HOME or android/local.properties)"; exit 0
+}
+has_sdk() {
+  [ -n "${ANDROID_HOME:-}${ANDROID_SDK_ROOT:-}" ] || grep -q '^sdk.dir=' "$1/android/local.properties" 2>/dev/null
+}
+
 # The app the module builds in.
 if [ -n "${ASTRYX_JVM_APP:-}" ]; then
   app=$ASTRYX_JVM_APP
 elif [ -f ../../.doc-app ]; then
   app=../../$(head -n1 ../../.doc-app)
 else
+  [ -n "${ANDROID_HOME:-}${ANDROID_SDK_ROOT:-}" ] || no_sdk
   parent=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/astryx-jvm-shell
   app=$parent/AstryxJvmShell
   if [ ! -f "$app/android/gradlew" ]; then
@@ -42,13 +54,9 @@ else
       { echo "android-jvm-tests: FAIL (generating the shell failed)"; exit 1; }
   fi
 fi
+has_sdk "$app" || no_sdk
 if [ ! -f "$app/android/gradlew" ]; then
   node platform/shell/cli.js --platform android --app "$app" || { echo "android-jvm-tests: FAIL (generating the Android shell failed)"; exit 1; }
-fi
-
-if [ -z "${ANDROID_HOME:-}${ANDROID_SDK_ROOT:-}" ] && ! grep -q '^sdk.dir=' "$app/android/local.properties" 2>/dev/null; then
-  if [ "${ASTRYX_JVM_REQUIRED:-0}" = 1 ]; then echo "android-jvm-tests: FAIL (no Android SDK: ANDROID_HOME or android/local.properties)"; exit 1; fi
-  echo "android-jvm-tests: skipped (no Android SDK: ANDROID_HOME or android/local.properties)"; exit 0
 fi
 
 # The installed package, a copy of it with this source tree laid over it, and the app's link pointed at the copy.
@@ -63,6 +71,9 @@ else
   cp -R "$installed" "$under" || { echo "android-jvm-tests: FAIL (copying $installed)"; exit 1; }
   rsync -a --exclude node_modules --exclude consumer-host --exclude build --exclude .gradle --exclude .cxx "$src/" "$under/" ||
     { echo "android-jvm-tests: FAIL (laying the source tree over the copy)"; exit 1; }
+  # The Android module is the tree's exactly: a file the install has and the tree does not goes.
+  rsync -a --delete --exclude build --exclude .gradle --exclude .cxx "$src/platform/android/" "$under/platform/android/" ||
+    { echo "android-jvm-tests: FAIL (syncing platform/android)"; exit 1; }
   # The link as it was (its own text: a relative link stays relative); a folder installed in place is not a link.
   [ -n "$target" ] || { echo "android-jvm-tests: FAIL ($link is not a link; nothing to point at the copy)"; rm -rf "$under"; exit 1; }
   restore() { ln -sfn "$target" "$link"; rm -rf "$under"; }
