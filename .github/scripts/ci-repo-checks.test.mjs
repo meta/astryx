@@ -64,7 +64,11 @@ describe('repo-checks', () => {
 
   it('starts when the UI tests start, behind the same admission', () => {
     expect(job.if).toBe(testUi.if);
-    expect(job.needs).toEqual(testUi.needs);
+    // The legs also wait for ui-test-list, which starts beside this job.
+    expect(job.needs).toEqual(
+      testUi.needs.filter(need => need !== 'ui-test-list'),
+    );
+    expect(job.needs).toEqual(ci.jobs['ui-test-list'].needs);
     expect(job.strategy).toBeUndefined();
     expect(job['timeout-minutes']).toBeLessThanOrEqual(15);
   });

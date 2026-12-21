@@ -46,7 +46,9 @@ describe('ui-test-list', () => {
     // One decision, the mode, for every step and every leg.
     const decide = step(list, 'Decide what the UI legs run');
     expect(decide.env.LISTED).toBe(`\${{ ${LISTED} }}`);
-    expect(decide.env.LAB).toBe("${{ steps.scope.outputs.lab_only == 'true' }}");
+    expect(decide.env.LAB).toBe(
+      "${{ steps.scope.outputs.lab_only == 'true' }}",
+    );
     expect(list.outputs.mode).toBe('${{ steps.mode.outputs.mode }}');
     const listed = "steps.mode.outputs.mode == 'list'";
     const lister = step(list, 'List the UI tests a scoped change runs');
@@ -129,7 +131,13 @@ describe('ui-test-list', () => {
      * its arguments and `node` stubbed to list no guard tests, and returns
      * what it ran and its exit code.
      */
-    function runLeg({MODE, list, LEG_SCOPED = 'false', LAB_ONLY = 'false', leg = 1}) {
+    function runLeg({
+      MODE,
+      list,
+      LEG_SCOPED = 'false',
+      LAB_ONLY = 'false',
+      leg = 1,
+    }) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-leg-'));
       try {
         const bin = path.join(dir, 'bin');
@@ -280,7 +288,7 @@ describe('ui-test-list', () => {
         expect(leg.out.trim()).toBe(fullRun(1));
       });
 
-      it("runs every test, with one warning, when ui-test-list decided full (or gave no mode) for a scoped leg", () => {
+      it('runs every test, with one warning, when ui-test-list decided full (or gave no mode) for a scoped leg', () => {
         for (const MODE of ['full', '']) {
           const leg = runLeg({MODE, LEG_SCOPED: 'true'});
           expect(leg.status).toBe(0);
@@ -292,8 +300,12 @@ describe('ui-test-list', () => {
         }
       });
 
-      it("runs every test, with one warning, when ui-test-list decided full for a leg that says Lab-only", () => {
-        const leg = runLeg({MODE: 'full', LEG_SCOPED: 'true', LAB_ONLY: 'true'});
+      it('runs every test, with one warning, when ui-test-list decided full for a leg that says Lab-only', () => {
+        const leg = runLeg({
+          MODE: 'full',
+          LEG_SCOPED: 'true',
+          LAB_ONLY: 'true',
+        });
         expect(leg.status).toBe(0);
         expect(leg.out).toContain(fullRun(1));
         expect(warnings(leg.out)).toHaveLength(1);
