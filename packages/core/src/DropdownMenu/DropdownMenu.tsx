@@ -2012,7 +2012,8 @@ function DropdownMenuPopover({
           }}
           aria-haspopup={hasRegions ? 'dialog' : 'menu'}
           aria-expanded={isOpen}
-          // A closed trigger names no popup.
+          // A screen reader offers a jump to the named popup. A closed
+          // trigger names none.
           aria-controls={
             isOpen ? (hasRegions ? popover.id : menuId) : undefined
           }
