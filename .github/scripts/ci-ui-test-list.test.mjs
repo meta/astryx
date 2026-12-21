@@ -6,7 +6,9 @@
  * building it again (spec:AST-030 FR22).
  */
 
+import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import {describe, expect, it} from 'vitest';
@@ -83,10 +85,10 @@ describe('ui-test-list', () => {
     expect(testUi.steps.indexOf(download)).toBeLessThan(
       testUi.steps.indexOf(run),
     );
-    // The legs' scoped branch reads the list. A leg whose own scope is
-    // scoped but has no list fails at the read, never splits another one.
+    // The legs take the scoped branch only on ui-test-list's own decision,
+    // made once, and only when their own scope agrees.
     expect(run.env.SCOPED).toBe(
-      "${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}",
+      "${{ needs.ui-test-list.outputs.listed == 'true' && steps.scope.outputs.vitest_full_suite == 'false' }}",
     );
     expect(run.run).toContain(
       'mapfile -t TESTS < "$RUNNER_TEMP/ui-test-list/ui-tests.txt"',
@@ -98,6 +100,90 @@ describe('ui-test-list', () => {
       'pnpm test:ui --shard=${{ matrix.shard }}/${{ strategy.job-total }}',
     );
     expect(run.run).toContain('--json="$RUNNER_TEMP/already-run.json"');
+  });
+
+  describe("a leg's branch, from ui-test-list's decision", () => {
+    const run = step(testUi, 'Run this shard of the UI tests');
+    /** SCOPED as Actions sets it, from the list job's and the leg's scopes. */
+    const scoped = (listed, fullSuite) =>
+      String(
+        Function(
+          'needs',
+          'steps',
+          `return (${run.env.SCOPED.replace(/^\$\{\{\s*|\s*\}\}$/g, '').replaceAll('needs.ui-test-list', "needs['ui-test-list']")});`,
+        )(
+          {'ui-test-list': {outputs: {listed}}},
+          {scope: {outputs: {vitest_full_suite: fullSuite}}},
+        ),
+      );
+    /**
+     * Runs the leg's script with `pnpm` stubbed to print its arguments, as
+     * leg 1 of the matrix, and returns what it ran and its exit code.
+     */
+    function runLeg({SCOPED, list}) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-leg-'));
+      try {
+        const bin = path.join(dir, 'bin');
+        fs.mkdirSync(bin);
+        fs.writeFileSync(
+          path.join(bin, 'pnpm'),
+          '#!/usr/bin/env bash\necho "pnpm $*"\n',
+          {mode: 0o755},
+        );
+        if (list != null) {
+          fs.mkdirSync(path.join(dir, 'ui-test-list'));
+          fs.writeFileSync(
+            path.join(dir, 'ui-test-list', 'ui-tests.txt'),
+            `${list.join('\n')}\n`,
+          );
+        }
+        const script = run.run
+          .replaceAll('${{ matrix.shard }}', '1')
+          .replaceAll('${{ strategy.job-total }}', '4');
+        const result = spawnSync('bash', ['-e', '-c', script], {
+          cwd: path.resolve(import.meta.dirname, '../..'),
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            PATH: `${bin}:${process.env.PATH}`,
+            RUNNER_TEMP: dir,
+            SCOPED,
+            LAB_ONLY: 'false',
+          },
+        });
+        return {status: result.status, out: result.stdout};
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    }
+
+    it("runs every test when ui-test-list built no list, whatever the leg's own scope says", () => {
+      expect(scoped('false', 'false')).toBe('false');
+      expect(scoped('', 'false')).toBe('false');
+      const leg = runLeg({SCOPED: scoped('false', 'false')});
+      expect(leg.status).toBe(0);
+      expect(leg.out.trim()).toBe('pnpm test:ui --shard=1/4');
+    });
+
+    it("runs every test when the leg's own scope fell back to the full suite", () => {
+      expect(scoped('true', 'true')).toBe('false');
+    });
+
+    it('runs the list when ui-test-list built it and the leg agrees, and fails without the file', () => {
+      expect(scoped('true', 'false')).toBe('true');
+      const leg = runLeg({
+        SCOPED: 'true',
+        list: [
+          'packages/core/src/A/A.test.tsx',
+          'packages/core/src/B/B.test.tsx',
+        ],
+      });
+      expect(leg.status).toBe(0);
+      expect(leg.out).toContain(
+        'pnpm exec vitest run --project ui --passWithNoTests --shard=1/4 packages/core/src/A/A.test.tsx packages/core/src/B/B.test.tsx',
+      );
+      expect(runLeg({SCOPED: 'true'}).status).not.toBe(0);
+    });
   });
 
   it('splits a provided list over the legs so each file runs in exactly one leg', () => {

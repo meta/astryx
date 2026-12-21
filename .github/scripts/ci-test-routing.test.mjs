@@ -230,8 +230,9 @@ describe.each(Object.entries(WORKFLOWS))(
             'fi',
           ].join('\n'),
         );
+        // The scoped list exists only when ui-test-list built it.
         expect(share.env.SCOPED).toBe(
-          "${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}",
+          "${{ needs.ui-test-list.outputs.listed == 'true' && steps.scope.outputs.vitest_full_suite == 'false' }}",
         );
         // The Node lane runs its scoped tests and guards in one run, so its
         // duration legs balance both lists together.
@@ -267,7 +268,9 @@ describe.each(Object.entries(WORKFLOWS))(
             'fi',
           ].join('\n'),
         );
-        expect(node.env.SCOPED).toBe(share.env.SCOPED);
+        expect(node.env.SCOPED).toBe(
+          "${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}",
+        );
       } else {
         expect(share.run.trim()).toBe(`pnpm test:ui ${SHARD_ARG}`);
       }
@@ -432,14 +435,14 @@ describe('Vitest scoping for shared infrastructure the module graph reaches (spe
     workflow.jobs[job].steps.find(step => step.name === name).env.SCOPED;
 
   it('scopes the UI and Node Vitest lanes by vitest_full_suite', () => {
-    for (const [job, name] of [
-      ['test-ui', 'Run this shard of the UI tests'],
-      ['test-node', 'Run this shard of the Node tests'],
-    ]) {
-      expect(scopedEnv(job, name)).toBe(
-        "${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}",
-      );
-    }
+    expect(scopedEnv('test-node', 'Run this shard of the Node tests')).toBe(
+      "${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}",
+    );
+    // The UI legs also need the list ui-test-list built, which it builds
+    // for a pull request whose vitest_full_suite is false.
+    expect(scopedEnv('test-ui', 'Run this shard of the UI tests')).toBe(
+      "${{ needs.ui-test-list.outputs.listed == 'true' && steps.scope.outputs.vitest_full_suite == 'false' }}",
+    );
   });
 
   it('keeps every other owner on full_suite', () => {

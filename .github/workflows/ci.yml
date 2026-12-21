@@ -1595,7 +1595,12 @@ jobs:
       # Anything else runs every test.
       - name: Run this shard of the UI tests
         env:
-          SCOPED: ${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}
+          # A leg runs the scoped list only when ui-test-list built it and the
+          # leg's own scope agrees. When either decided otherwise (a scope
+          # step that fell back to the full suite), the leg runs every test,
+          # as a run that is not scoped does, and never waits for a list that
+          # does not exist.
+          SCOPED: ${{ needs.ui-test-list.outputs.listed == 'true' && steps.scope.outputs.vitest_full_suite == 'false' }}
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
           # Leg 1 also runs the checks above and the isolated benchmark below:
           # 85 to 165 s more than the other legs in the measured runs. At
