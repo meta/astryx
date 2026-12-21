@@ -2645,15 +2645,6 @@ jobs:
         if: needs.react-native-runner.outputs.android == 'true'
         run: bash .github/scripts/react-native.sh android
 
-      - name: Upload the Android JVM test report
-        if: failure() && needs.react-native-runner.outputs.android == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: react-native-android-jvm-report
-          path: ${{ runner.temp }}/android-jvm-report
-          if-no-files-found: ignore
-          retention-days: 7
-
   # The full shadcn registry install, preview and hidden production legs
   # (spec:AST-026 FR10, draft): every item through the pinned client. It runs
   # for an explicit release check until the production registry launches; the
