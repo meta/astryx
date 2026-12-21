@@ -16,9 +16,8 @@
 // It also adopts every React Native Modal dialog of its runtime (AstryxDialogBack) as React Native reports the window
 // (ReactContext.onExtraWindowCreate, after each dialog's show), so with or without a stack inside it Escape is the same
 // press as Back there (one press to the dialog's dispatcher, or first the software keyboard hidden) and never cancels the
-// dialog natively. The same report has keyboard focus kept in sight in each such window (focus/AstryxFocusReveal.kt): a
-// drawn sheet's body at a partial stop runs below the window's edge, and a Modal with no stack or tabs host inside it
-// had no reveal, so Tab moved onto rows nobody could see.
+// dialog natively. The same report installs the focus reveal on each such window (focus/AstryxFocusReveal.kt). A drawn
+// sheet's body at a partial stop runs below the window's edge.
 package org.astryx.platform
 
 import android.view.Window
