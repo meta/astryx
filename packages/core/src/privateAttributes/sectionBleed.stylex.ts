@@ -24,9 +24,9 @@ export const sectionBleedReaderProps = {
 /**
  * The publisher gives its block-start padding only to a direct first child
  * Section, and its block-end padding only to a direct last child Section. The
- * value inherits through wrappers, so it goes out as zero while a Section sits
- * deeper as a first or last child under a child that is not a Section. Then
- * that deeper Section cannot pull over the content above or below its wrapper.
+ * value inherits through wrappers. So it goes out as zero while a first (last)
+ * child Section sits under a child that is not a Section. Then that Section
+ * cannot pull over the content above or below its wrapper.
  */
 export const sectionBleedPublishStyles = stylex.create({
   publish: {
